@@ -9,6 +9,12 @@
 # and this publish are on different commits, and then the difference is read: an empty diff means the
 # measurement is about this app, a diff means it is not.
 #
+# The verdict must name the commit the gate-store run measured, not the commit this publish ships. When the
+# two are the same commit that is one fact; when they differ, --source is what makes them one app, and the
+# success line names both. Measured 2026-12-16: the source-diff block accepted a later commit and line 238 then
+# refused any verdict that did not name it, so --source could never succeed and a publish could only happen in
+# the minutes when main stood still - which is not a rule, it is a race with the rest of the tree.
+#
 # Exit 0: that run measured this exact cut on the gate store, and its verdict is PASS. The rows it judged
 #         are the rows this publish stands on, and it prints them.
 # Exit 1: it did not - a named mismatch, or a verdict that is not a pass. Nothing ships.
@@ -51,6 +57,22 @@ esac
 STUB
   chmod +x "$st/bin/gh"
   export PATH="$st/bin:$PATH"
+  # The source-diff path asks git two questions - can this commit be fetched, and is the app's source the same
+  # in the two commits. Both are stubbed here, so each case proves the comparison rather than the network.
+  cat > "$st/bin/git" <<'STUB'
+#!/usr/bin/env bash
+case "${1:-}" in
+  fetch) exit 0 ;;
+  diff)
+    case "${2:-}" in
+      --quiet) exit "${GIT_DIFF_QUIET_RC:-0}" ;;
+      --name-only) printf '%s\n' "${GIT_DIFF_FILES:-}"; exit 0 ;;
+    esac ;;
+esac
+exit 0
+STUB
+  chmod +x "$st/bin/git"
+  GIT="$st/bin/git"; export GIT
   n=0; bad=0
   st_ok() { echo "PASS self-test: $1"; }
   st_bad() { bad=$((bad+1)); echo "SELF-TEST FAIL $1 :: $2"; }
@@ -107,8 +129,24 @@ STUB
   meta completed success bbb "Almahdy Android build and gate"
   run_case "a failed count that is not a number is could-not-run" 3 "which is not a number" $ARGS
 
+  # The case that made this file useless for a publish: two commits, the app identical, the verdict naming the
+  # commit the gate-store run measured. It has to pass, and it has to say both commits out loud.
+  SRC_ARGS="--repo o/r --run 42 --version 1.2.3 --version-code 12 --store gate.example --commit ccc --source almahdy-android-src"
+  verdict PASS 1.2.3 12 gate.example bbb 0 20
+  meta completed success bbb "Almahdy Android build and gate"
+  GIT_DIFF_QUIET_RC=0; GIT_DIFF_FILES=""; export GIT_DIFF_QUIET_RC GIT_DIFF_FILES
+  run_case "a later commit with the app byte-identical passes, naming both commits" 0 "byte-identical between the two" $SRC_ARGS
+  verdict PASS 1.2.3 12 gate.example aaa 0 20
+  meta completed success bbb "Almahdy Android build and gate"
+  run_case "a verdict naming a third commit is a failure even when the app is identical" 1 "the commit this run measured is bbb" $SRC_ARGS
+  verdict PASS 1.2.3 12 gate.example bbb 0 20
+  meta completed success bbb "Almahdy Android build and gate"
+  GIT_DIFF_QUIET_RC=1; GIT_DIFF_FILES="almahdy-android-src/app/build.gradle"; export GIT_DIFF_QUIET_RC GIT_DIFF_FILES
+  run_case "an app that changed between the two commits is a failure, naming the file" 1 "is not the same in the two" $SRC_ARGS
+  GIT_DIFF_QUIET_RC=0; GIT_DIFF_FILES=""; export GIT_DIFF_QUIET_RC GIT_DIFF_FILES
+
   if [ "$bad" -ne 0 ]; then echo "SELF-TEST FAILED: $bad of $n case(s) did not behave"; exit 1; fi
-  echo "SELF-TEST PASS: $n cases - the pass path, and every refusal: another workflow, a run that has not finished, a red run, two commits with no source to compare, a verdict that is not PASS, a red row, another version, another versionCode, another store, another commit, a missing field and a failed count that is not a number"
+  echo "SELF-TEST PASS: $n cases - the pass path, and every refusal: another workflow, a run that has not finished, a red run, two commits with no source to compare, a verdict that is not PASS, a red row, another version, another versionCode, another store, another commit, a missing field and a failed count that is not a number - and the pass a later publish earns when the app is byte-identical, with a third commit and a changed app both refused"
   exit 0
 fi
 
@@ -203,6 +241,9 @@ if [ "$HEAD" != "$COMMIT" ]; then
   fi
   echo "commits differ ($HEAD measured, $COMMIT shipping) and $SOURCE is byte-identical between them, so the measurement is about this app"
 fi
+# What the verdict is allowed to name: the commit this run measured. Same commit as the publish means they are
+# the same string; a later shipping commit means the source diff above already established the app is one app.
+MEASURED=${HEAD:-$COMMIT}
 
 D=$(mktemp -d) || { echo "COULD-NOT-RUN: no temp dir, so the verdict could not be fetched"; exit 3; }
 trap 'rm -rf "$D"' EXIT
@@ -235,7 +276,11 @@ test "$verdict" = "PASS" || { echo "FAIL: run $RUN's verdict is '$verdict', not 
 test "$v_version" = "$VERSION" || { echo "FAIL: run $RUN measured version $v_version and this publish ships $VERSION."; exit 1; }
 test "$v_code" = "$CODE" || { echo "FAIL: run $RUN measured versionCode $v_code and this publish ships $CODE. A version that names one artifact cannot be shipped off a run that measured another."; exit 1; }
 [ "$(norm "$v_store")" = "$STORE_N" ] || { echo "FAIL: run $RUN measured $(norm "$v_store") and this publish's gate store is $STORE_N. The gate-store run must be the one for the store the fixture lives on."; exit 1; }
-test "$v_commit" = "$COMMIT" || { echo "FAIL: run $RUN's verdict names commit $v_commit and this publish is shipping $COMMIT."; exit 1; }
+test "$v_commit" = "$MEASURED" || { echo "FAIL: run $RUN's verdict names commit $v_commit, and the commit this run measured is $MEASURED (this publish ships $COMMIT). A verdict is about the commit it measured and about no other."; exit 1; }
 
-echo "OK: run $RUN measured $VERSION ($CODE) on $STORE_N at $COMMIT and its verdict is PASS, $v_passed row(s) passed and none failed. The publishing run does not re-judge the session rows; this is what it stands on."
+if [ "$MEASURED" = "$COMMIT" ]; then
+  echo "OK: run $RUN measured $VERSION ($CODE) on $STORE_N at $COMMIT and its verdict is PASS, $v_passed row(s) passed and none failed. The publishing run does not re-judge the session rows; this is what it stands on."
+else
+  echo "OK: run $RUN measured $VERSION ($CODE) on $STORE_N at $MEASURED and its verdict is PASS, $v_passed row(s) passed and none failed. This publish ships $COMMIT and $SOURCE is byte-identical between the two, so the measurement is about this app. The publishing run does not re-judge the session rows; this is what it stands on."
+fi
 exit 0
