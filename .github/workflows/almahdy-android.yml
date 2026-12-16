@@ -701,6 +701,10 @@ jobs:
           # failed to measure. The destination check above has already refused a run whose site disagrees
           # with what the record marks, so this cannot be used to point a gate run at the real store.
           ALMAHDY_STORE_KIND: ${{ inputs.gate_run == '1' && 'gate' || 'publish' }}
+          # The gate-store run this publish names, so the rows that need a session are declared against that
+          # run's verdict instead of being measured against a store that carries no fixture account by rule.
+          # Empty on a gate run, and empty on a publish that names none - and then nothing is stood down.
+          ALMAHDY_GATE_STORE_RUN: ${{ inputs.gate_store_run }}
           # The cut, so the verdict file can name what it judged: a publish reads another run's file and
           # refuses unless the version, the code, the store and the commit are the ones it is shipping.
           ALMAHDY_VERSION: ${{ inputs.version }}

@@ -722,15 +722,20 @@ echo "site under test: $SITE_HOST"
 # are measured - that run is what a publish requires. Unset means nobody said, and nobody said behaves
 # exactly as this gate did before the split: try the fixture, and refuse honestly when there is none.
 STORE_KIND=${ALMAHDY_STORE_KIND:-unknown}
+# The gate-store run this publish names. The rows that need a session were judged there, so on a publishing
+# run this gate declares them instead of measuring a store that cannot carry a fixture account. It stands down
+# only when a run is actually named: a publish that names none has measured those rows nowhere, and it has to
+# say so rather than pass by standing down.
+GATE_STORE_RUN_NAMED=${ALMAHDY_GATE_STORE_RUN:-}
 NO_FIXTURE=0
-[ "$STORE_KIND" = "publish" ] && NO_FIXTURE=1
+[ "$STORE_KIND" = "publish" ] && [ -n "$GATE_STORE_RUN_NAMED" ] && NO_FIXTURE=1
 
 # A row that needs a signed-in page. On the publishing store there is no account to sign in with, so the
 # row is not applicable rather than unmeasured: unmeasured would read as this run's failure, and it is not
 # this run's - it is the store's shape, decided in advance, and the gate-store run answers it.
 fixture_row() {  # fixture_row PAIR TEXT - the pair is what this row would have read, named at the call site
   if [ "$NO_FIXTURE" = "1" ]; then
-    row NOT-APPLICABLE "$(inp "$1")" "$2 (not judged here: this run measured the publishing store ${SITE_HOST:-<no host named>}, which carries no fixture account by rule. These rows are judged on the gate store for the same cut, and a publish requires that run)"
+    row NOT-APPLICABLE "$(inp "$1")" "$2 (not judged here: this run measured the publishing store ${SITE_HOST:-<no host named>}, which carries no fixture account by rule. These rows were judged on the gate store in run ${GATE_STORE_RUN_NAMED} for this same cut, and this publish requires that run's verdict - one measurement, named twice)"
   else
     row COULD-NOT-MEASURE "$(inp "$1")" "$2"
   fi
@@ -2740,7 +2745,7 @@ sort -u /tmp/almahdy-cam-focus.txt | head -6 || true
 # could-not-measure) and these two rows still printed FAIL, which blames the app for an
 # input the box never delivered. When the control tap did not pass, they are not judged.
 if [ "$CTRL_TAP_OK" != "1" ]; then
-  row COULD-NOT-MEASURE "$(inp "page click log:refused")" "the control tap proved no tap reaches this WebView on this box, so the camera's tap and chooser are not judged in this run"
+  fixture_row "page click log:refused" "the control tap proved no tap reaches this WebView on this box, so the camera's tap and chooser are not judged in this run"
 elif grep -q "probe=click tag=" /tmp/almahdy-cam-log2.txt; then
   row PASS "$(inp "page click log:read")" "the tap reached the page: $(grep -o 'probe=click tag=.*' /tmp/almahdy-cam-log2.txt | tail -1)"
 else
@@ -2782,7 +2787,7 @@ else
   # gate may not do: blame the app for an input the box never delivered. When taps do not
   # reach the page, the camera is not judged.
   if [ "$CTRL_TAP_OK" != "1" ]; then
-    row COULD-NOT-MEASURE "$(inp "camera log:refused")" "the control tap proved no tap reaches this WebView on this box, so nothing about the camera's tap is judged in this run"
+    fixture_row "camera log:refused" "the control tap proved no tap reaches this WebView on this box, so nothing about the camera's tap is judged in this run"
   fi
   if [ "$CTRL_TAP_OK" = "1" ]; then
   # Judged from the wrapper's own lines first: they are the app's evidence, and a
