@@ -85,7 +85,7 @@ final class RoomScreen implements NativeRoot.Screen {
         codeBtn.setAllCaps(false);
         codeBtn.setTextSize(13f);
         codeBtn.setTextColor(r.p.text);
-        codeBtn.setBackground(r.p.rounded(r.p.card, 12, r.act));
+        codeBtn.setBackground(r.p.glassPane(12, r.act));
         codeBtn.setStateListAnimator(null);
         codeBtn.setContentDescription("room-code");
         LinearLayout.LayoutParams cblp = new LinearLayout.LayoutParams(
@@ -108,7 +108,7 @@ final class RoomScreen implements NativeRoot.Screen {
         msgs.setOrientation(LinearLayout.VERTICAL);
         int mp = Palette.dp(r.act, 10);
         msgs.setPadding(mp, mp, mp, mp);
-        msgs.setBackground(r.p.rounded(r.p.card, 16, r.act));
+        msgs.setBackground(r.p.glassPane(16, r.act));
         scroll.addView(msgs);
 
         LinearLayout row = new LinearLayout(r.act);

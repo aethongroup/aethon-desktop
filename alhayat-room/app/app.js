@@ -50,7 +50,7 @@ const state = {
   room: { connected: false, people: [], messages: [], me: null, beat: null,
           sharer: null, sharing: false, micOn: false, remote: false, note: null, degraded: false },
   authMode: LS.get("ah.authMode", "login"),
-  view: LS.get("ah.view", {}),            // {section: {route, scroll}} - where he was in each section
+  view: SCREEN_OK ? {} : LS.get("ah.view", {}),   // a named screen starts at the top; the saved scroll belongs to the section he was in
   pic: LS.get("ah.pic", null),            // his picture: the device keeps it, the account owns it
   picAt: LS.get("ah.picAt", 0),
   cam: null, camBusy: false, picMsg: "", avatars: false,
@@ -580,7 +580,7 @@ function viewSubjects() {
   return `<div class="hd" style="padding-bottom:2px"><div><h1>${t("subjects")}</h1><span class="lic">${o.total} ${t("lessons")} · ${o.exTotal} ${t("exercises")} · ${window.CONTENT.subjects.length} ${t("subjects")}</span></div></div>
   ${cont}
   ${statStrip()}
-  <section class="sect subgrid"><div class="sect-h"><h2>${t("subjects")}</h2><span>${window.CONTENT.subjects.length} ${t("subjects")}</span></div>
+  <section class="sect subgrid">
   ${window.CONTENT.subjects.map((s) => {
     const d = subjDetail(s);
     return `<div class="subcard">

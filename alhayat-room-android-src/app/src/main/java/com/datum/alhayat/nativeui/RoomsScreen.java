@@ -81,7 +81,7 @@ final class RoomsScreen implements NativeRoot.Screen {
 
         LinearLayout card = new LinearLayout(r.act);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(r.p.rounded(r.p.card, 18, r.act));
+        card.setBackground(r.p.glassPane(18, r.act));
         int cp = Palette.dp(r.act, 16);
         card.setPadding(cp, cp, cp, cp);
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(

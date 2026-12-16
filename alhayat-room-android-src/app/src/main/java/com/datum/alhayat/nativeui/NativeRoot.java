@@ -58,9 +58,20 @@ public final class NativeRoot extends FrameLayout {
         this.prefs = a.getSharedPreferences("ah", Activity.MODE_PRIVATE);
         this.p = Palette.of(a, dark());
         this.api = new Api(base);
-        setBackgroundColor(p.ground);
+        setBackground(p.groundGlow(a));
         setLayoutDirection(rtl() ? LAYOUT_DIRECTION_RTL : LAYOUT_DIRECTION_LTR);
 
+        /* DIRECTION 6's cycle: one of the six colours every nine seconds. The ground carries a glow of the colour that
+           is passing, so the app is visibly alive without repainting a screen under the learner's finger - the accent
+           itself is picked up by whatever screen is drawn next. Nine seconds, because that is what he asked for. */
+        final android.os.Handler tick = new android.os.Handler(android.os.Looper.getMainLooper());
+        tick.postDelayed(new Runnable() {
+            @Override public void run() {
+                Palette.step();
+                setBackground(Palette.of(act, dark()).groundGlow(act));
+                tick.postDelayed(this, 9000);
+            }
+        }, 9000);
         content = new FrameLayout(a);
         content.setLayoutDirection(getLayoutDirection());
         addView(content, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
@@ -174,7 +185,7 @@ public final class NativeRoot extends FrameLayout {
 
     private void applyPrefs() {
         p = Palette.of(act, dark());
-        setBackgroundColor(p.ground);
+        setBackground(p.groundGlow(act));
         setLayoutDirection(rtl() ? LAYOUT_DIRECTION_RTL : LAYOUT_DIRECTION_LTR);
         content.setLayoutDirection(getLayoutDirection());
         if (current != null) go(current.fresh());

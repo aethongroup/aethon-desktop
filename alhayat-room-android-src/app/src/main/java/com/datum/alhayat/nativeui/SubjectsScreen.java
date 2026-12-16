@@ -98,7 +98,7 @@ final class SubjectsScreen implements NativeRoot.Screen {
 
             LinearLayout card = new LinearLayout(root.act);
             card.setOrientation(LinearLayout.VERTICAL);
-            card.setBackground(root.p.rounded(root.p.card, 16, root.act));
+            card.setBackground(root.p.glassPane(16, root.act));
             int cp = Palette.dp(root.act, 14);
             card.setPadding(cp, cp, cp, cp);
             LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(

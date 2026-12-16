@@ -784,3 +784,43 @@ html[data-theme="dark"] .simcanvas{
 html[data-theme="dark"] .simtools button{background:rgba(255,255,255,.09) !important;color:#eaf2ff !important;border-color:rgba(255,255,255,.16) !important}
 html[data-theme="dark"] .simtabs button{color:#b9c8dd !important}
 html[data-theme="dark"] .simtabs button.on{color:#fff !important;border-bottom-color:hsl(var(--h) 70% 62%) !important}
+
+/* ---------- the header owns its band, and nothing sits under the status bar ----------
+   He has asked for this in every program: nothing drawn under the status bar, nothing cut at the bottom. The subjects
+   screen showed the cost of getting it wrong - the stat row scrolled up under the clock and its three labels were left
+   with no numbers under them, while the section title rode over the top edge of the first card. So the header is a
+   band of its own: it holds the safe-area inset at the top, it sticks, and the list scrolls UNDER it rather than into
+   it. Every screen with a header gets the same treatment, because the rule is the rule. */
+.hd{
+  position:sticky; top:0; z-index:6;
+  padding-top:calc(env(safe-area-inset-top,0px) + 8px);
+  padding-bottom:8px;
+  background:linear-gradient(180deg, rgba(6,9,15,.99) 0%, rgba(6,9,15,.97) 82%, rgba(6,9,15,.72) 100%);
+  -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px);
+}
+html[data-theme="light"] .hd{
+  background:linear-gradient(180deg, rgba(233,237,245,.96) 0%, rgba(233,237,245,.8) 70%, rgba(233,237,245,0) 100%);
+}
+/* the section title is a band, not a label riding the first card */
+.sect-h{
+  padding:10px 0 8px; margin-bottom:6px;
+  background:linear-gradient(180deg, rgba(6,9,15,.98), rgba(6,9,15,.94) 78%, rgba(6,9,15,.62));
+  -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px);
+}
+html[data-theme="light"] .sect-h{
+  background:linear-gradient(180deg, rgba(233,237,245,.9), rgba(233,237,245,.55) 75%, rgba(233,237,245,0));
+}
+/* the three numbers are a row of their own, never clipped by the header above them */
+.stats{margin:2px 0 10px; padding-bottom:2px}
+.stats .stat{padding:10px 6px 8px}
+
+/* nothing under the home indicator either: the nav sits above the safe area, not in it */
+#nav{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 6px)}
+
+/* the switch rows: the two lines of text get their own width and the control sits at the far end, because a control
+   drawn on top of its own label is the defect he has already complained about twice tonight */
+.row{display:flex;align-items:center;gap:14px}
+.row>.tx{flex:1 1 auto;min-width:0}
+.row>.tx b,.row>.tx small{display:block}
+.row>.tx small{line-height:1.45}
+.row>.sw,.row>.seg,.row>button,.row>.chip{flex:0 0 auto}
