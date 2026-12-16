@@ -202,6 +202,16 @@ jobs:
       # From here the APK is installed, started and seen in front on an emulator before the publish step
       # runs, by the same tools/release/apk-install-proof.sh IDENT uses: uninstall, install, resolve the
       # launcher activity, start it, and read the window in front.
+      # THE HARNESS, FROM THIS RUN'S OWN COMMIT. The composite actions that run this product's gates take
+      # their scripts from whatever workspace called them, so the harness has to be in it: the action copies
+      # harness/tools over tools/ and refuses to run a checker it cannot vouch for. Without this the device
+      # step stops before measuring anything ("this workspace has no harness/tools"), which is what run
+      # 49720627270 did.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: harness
+
       - name: A device takes the APK this run would publish
         uses: ./.github/actions/android-emu
         with:
