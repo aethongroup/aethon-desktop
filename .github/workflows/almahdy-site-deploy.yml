@@ -123,7 +123,13 @@ jobs:
 
       - name: Record it, so provenance can trace this surface to this run
         env:
-          CF_API_TOKEN: ${{ secrets.ALMAHDY_CF_API_TOKEN }}
+          # The same fallback the deploy step above already uses. Without it this step asked only for
+          # ALMAHDY_CF_API_TOKEN, which is not set in this repository, so it answered "this run holds neither"
+          # and could not read the host at all - while the deploy step one screen up had just published with
+          # CLOUDFLARE_API_TOKEN. Measured 2026-12-16 on run 49813803738: the deploy landed and its record could
+          # not look. A record step that needs a different credential from the deploy it records is a record
+          # step that will always be the one that fails.
+          CF_API_TOKEN: ${{ secrets.ALMAHDY_CF_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: 958e5017e0e74e6858938ea978382ae9
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
