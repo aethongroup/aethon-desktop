@@ -1,14 +1,14 @@
 {
- "version": "1.5.20",
- "date": "2026-12-16",
- "notes": {
-  "ar": "الافتتاحية التي اخترتها: العلامة وحدها، الحياة تصعد من الأسفل.",
-  "en": "The opening you picked: the mark alone, with الحياة rising from below."
- },
- "versionCode": 10518,
- "versionName": "1.5.18",
- "size": 5140456,
- "sha256": "5a784ce85d8811d11b427d4e9467be4abbaf1c362a4c40f23b2b8ba28410aafa",
- "apk": "https://github.com/aethongroup/aethon-desktop/releases/download/alhayat-room-android-v1.5.18/AlHayat-Room-1.5.18.apk",
- "webVersion": "1.5.20"
+  "version": "1.5.20",
+  "date": "2026-12-16",
+  "notes": {
+    "ar": "الافتتاحية التي اخترتها: العلامة وحدها، الحياة تصعد من الأسفل.",
+    "en": "The opening you picked: the mark alone, with الحياة rising from below."
+  },
+  "versionCode": 10520,
+  "versionName": "1.5.20",
+  "size": 5021065,
+  "sha256": "47fad651fadf8bcd0148aaf666cf2902777efaeefe50ded11008ba6e065fe40f",
+  "apk": "https://github.com/aethongroup/aethon-desktop/releases/download/alhayat-room-android-v1.5.20/AlHayat-Room-1.5.20.apk",
+  "webVersion": "1.5.20"
 }
