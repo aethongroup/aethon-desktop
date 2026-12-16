@@ -21,13 +21,19 @@ SITE=${CORTEX_SITE:-cortex/site-src}
 # WHERE it runs, not on what it does. Measured 2026-12-15: this file was callable by hand and would build, stamp and
 # upload from a workstation, which is how the site once came to be served from a tree no workflow had produced.
 # CORTEX_SELFTEST=1 keeps the self-test paths working, because those exercise the refusals themselves.
+# One convention for running the refusals: the flag every other gate in this tree answers to. The script
+# answered only CORTEX_SELFTEST=1, so `--self-test` fell through this guard and came back as the REFUSED text
+# with exit 3 - a gate that refuses to be tested. The variable still works, because the cases below set it
+# around the child they run; the flag is what a person and a runner type.
+if [ "${1:-}" = "--self-test" ]; then CORTEX_SELFTEST=1; fi
 if [ "${GITHUB_ACTIONS:-}" != "true" ] && [ "${CORTEX_SELFTEST:-}" != "1" ]; then
   cat >&2 <<'REFUSED'
 REFUSED: this repository deploys CORTEX through .github/workflows/cortex-web-deploy.yml, and this script is the
 body of that workflow. A local production deploy needs a decision, not an override: a tree published from a
 workstation is a tree no gate saw and no record can trace, which is exactly what the provenance record exists
 to catch. Push to main and let the workflow deploy it, or dispatch the workflow with workflow_dispatch.
-To exercise this script's own refusals without deploying, set CORTEX_SELFTEST=1.
+To exercise this script's own refusals without deploying, run it with --self-test (CORTEX_SELFTEST=1 does the
+same and is what the cases inside this file set for the child they run).
 REFUSED
   exit 3
 fi
@@ -63,6 +69,14 @@ selftest() {
   cp -a "cortex/site-src/functions" "$T/cortex/site-src/functions"
   cp -a "cortex/site-src/tools" "$T/cortex/site-src/tools"
   cp -a "cortex/site-src/package.json" "$T/cortex/site-src/package.json"
+  # A throwaway REPOSITORY, not just a throwaway directory: tools/release/build-id.py refuses to derive an id
+  # outside a git work tree, and it is right to - an id from a disk walk would hash untracked files. The
+  # comment above has said "throwaway repo" since this harness was written, but nothing ever ran git init, so
+  # every case that derives or re-derives an id died on "is not in a git work tree". Nothing to do with the
+  # machine it runs on: it could not pass anywhere.
+  git -C "$T" init -q
+  git -C "$T" -c user.name=selftest -c user.email=selftest@example.invalid add -A >/dev/null 2>&1
+  git -C "$T" -c user.name=selftest -c user.email=selftest@example.invalid commit -qm "selftest tree" >/dev/null 2>&1
   cp -a "$T/cortex/site-src/public" "$T/public.orig"
   cp -a "$T/cortex/site-src/functions" "$T/functions.orig"
   # A host that serves one thing: an old build.json, so the backwards-deploy guard can be satisfied without
