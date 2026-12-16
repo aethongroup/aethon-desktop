@@ -151,7 +151,17 @@ judge() { # version tag repo product
   fi
   # gh release list has no --json field for assets, and whether an APK is attached is half the fact:
   # a published release with no asset is a tag, not a build. The API returns both in one page.
-  if ! list=$(gh api --paginate "repos/$repo/releases?per_page=100" 2>&1); then
+  # Bounded. On 2026-12-16 the PRISM deploy hung here for twenty minutes and died on the step's own outer
+  # bound with the last line being this section's heading: --paginate walks every page of a repository with
+  # hundreds of releases, and a slow or throttled API turns that into an unbounded wait. A read that cannot
+  # finish is a could-not-look, not a verdict, and it says which it was.
+  _vhr_rc=0
+  list=$(timeout 120 gh api --paginate "repos/$repo/releases?per_page=100" 2>&1) || _vhr_rc=$?
+  if [ "$_vhr_rc" = "124" ]; then
+    echo "COULD NOT LOOK: the release list did not come back within 120s (the paginated read was still running), so whether $tag is published was not measured"
+    return 3
+  fi
+  if [ "$_vhr_rc" != "0" ]; then
     # Say what came back, not one character of it. gh writes an error body to stdout as pretty JSON, so
     # head -1 printed "{" and the next reader had to run the job again to learn why: a rate limit, a
     # permissions error and a truncated response all looked identical. The message now carries the HTTP

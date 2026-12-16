@@ -75,11 +75,28 @@ esac
 # is not a row that failed.
 echo
 echo "=== the rect the tap rows place a press from, read from the device's own logcat"
-WORIGIN_LINE=$(adb shell logcat -d -v brief 2>/dev/null | grep -o 'probe=weborigin x=-\{0,1\}[0-9]* y=-\{0,1\}[0-9]*' | tail -1)
+# Read the session's capture, not a snapshot of the ring buffer. The emulator action starts
+# `adb logcat -v time > /tmp/gate-logcat.txt` before the app is installed and leaves it running, so a line the
+# app logs on page load is in that file even after the buffer has rotated it away. Measured 2026-12-16 on NUR:
+# the four probe=audio lines, logged later, survived an `adb shell logcat -d` dump while the load-time
+# probe=weborigin did not appear at all, and run 49584367952 lost all five. A snapshot answers "what is in the
+# buffer now", which is not the question this row asks. The dump stays as the fallback for a machine with no file.
+WORIGIN_SRC=""
+if [ -s /tmp/gate-logcat.txt ]; then
+  WORIGIN_SRC=/tmp/gate-logcat.txt
+  echo "   reading the session's own capture: $(wc -l < "$WORIGIN_SRC") line(s) in $WORIGIN_SRC"
+else
+  echo "   no session capture on this machine, so this row falls back to a snapshot of the buffer"
+fi
+if [ -n "$WORIGIN_SRC" ]; then
+  WORIGIN_LINE=$(grep -o 'probe=weborigin x=-\{0,1\}[0-9]* y=-\{0,1\}[0-9]*' "$WORIGIN_SRC" | tail -1)
+else
+  WORIGIN_LINE=$(adb shell logcat -d -v brief 2>/dev/null | grep -o 'probe=weborigin x=-\{0,1\}[0-9]* y=-\{0,1\}[0-9]*' | tail -1)
+fi
 if [ -n "$WORIGIN_LINE" ]; then
   echo "PASS [weborigin evidence] the app reported its page origin: $WORIGIN_LINE"
 else
-  echo "NOT MEASURED [weborigin evidence] the device's logcat carries no probe=weborigin line, so the two tap rows have no rect to press from - the app did not report one on this run"
+  echo "NOT MEASURED [weborigin evidence] neither the session capture nor the device's logcat carries a probe=weborigin line, so the two tap rows have no rect to press from - the app did not report one on this run"
   [ "$RC" = 0 ] && RC=3
 fi
 
