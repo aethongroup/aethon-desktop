@@ -61,10 +61,19 @@ in_front() {
 # trying to detect, so nothing here runs a command that does work.
 box_probe() {
   local t0 t1 ms out la mem ncpu
-  t0=$(date +%s%3N)
+  # The round trip is timed on a monotonic clock, not the wall clock. On 2026-12-16 this probe reported
+  # "adb round trip -867ms" in CI - the wall clock moved backwards between the two readings - and a
+  # negative number failed the probe's own digit check, so the whole reading came back unread and the
+  # box-probe test failed on its memory case while the memory figure was right there in the line. An
+  # instrument that can go backwards is not measuring the thing it names.
+  t0=$(cut -d' ' -f1 /proc/uptime 2>/dev/null || echo "")
   out=$(adb shell 'cat /proc/loadavg; grep MemAvailable /proc/meminfo; nproc' 2>/dev/null | tr -d '\r' || true)
-  t1=$(date +%s%3N)
-  ms=$(( t1 - t0 ))
+  t1=$(cut -d' ' -f1 /proc/uptime 2>/dev/null || echo "")
+  if [ -n "$t0" ] && [ -n "$t1" ]; then
+    ms=$(awk -v a="$t0" -v b="$t1" 'BEGIN{printf "%d", (b-a)*1000}')
+  else
+    ms=""
+  fi
   la=$(printf '%s\n' "$out" | awk 'NR==1{print $1}')
   mem=$(printf '%s\n' "$out" | awk '/MemAvailable/{print int($2/1024)}')
   ncpu=$(printf '%s\n' "$out" | awk 'NF==1 && $1 ~ /^[0-9]+$/{print $1}' | tail -1)
