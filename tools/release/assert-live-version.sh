@@ -19,6 +19,9 @@
 set -uo pipefail
 
 self_test() {
+  # The poll waits a second per read and reads three times at most: the suite asserts outcomes, not durations,
+  # and at the production cadence (six reads ten seconds apart) its one disagreeing case alone takes a minute.
+  export LIVE_VERSION_STEP=1 LIVE_VERSION_ATTEMPTS=3
   local tmp rc fails=0
   tmp=$(mktemp -d)
   run() { # name expected-rc json-or-empty
@@ -32,11 +35,27 @@ self_test() {
   run "site serves the version and build" 0 '{"version":"1.0.37","build":"forge-vabc1234"}'
   run "site serves the same build, spelled without the product prefix" 0 '{"version":"1.0.37","build":"vabc1234"}'
   run "site serves a different build" 1 '{"version":"1.0.37","build":"forge-vffffffff"}'
+  # The two cases the poll exists for, on the same file:// fixture: a document that still names the previous
+  # build on the first read and this run's on the second, and one that never moves. A background writer flips
+  # the file once, one second in, so the first case can only pass by reading twice.
+  local late
+  late=$(mktemp -d); mkdir -p "$late/v"
+  printf '%s' '{"version":"1.0.37","build":"forge-vffffffff"}' > "$late/v/version.json"
+  ( sleep 1; printf '%s' '{"version":"1.0.37","build":"forge-vabc1234"}' > "$late/v/version.json" ) &
+  local writer=$!
+  LIVE_VERSION_STEP=1 LIVE_VERSION_ATTEMPTS=3 bash "$0" "file://$late/v" 1.0.37 forge-vabc1234 >"$tmp/out" 2>&1; got=$?
+  wait $writer 2>/dev/null
+  if [ "$got" = 0 ]; then echo "  ok   a document that moves on the second read is VERIFIED -> $got"; else echo "  FAIL a document that moves on the second read -> $got, wanted 0"; cat "$tmp/out" | sed 's/^/       /'; fails=$((fails+1)); fi
+  local still
+  still=$(mktemp -d); mkdir -p "$still/v"
+  printf '%s' '{"version":"1.0.37","build":"forge-vffffffff"}' > "$still/v/version.json"
+  LIVE_VERSION_STEP=1 LIVE_VERSION_ATTEMPTS=3 bash "$0" "file://$still/v" 1.0.37 forge-vabc1234 >"$tmp/out2" 2>&1; got=$?
+  if [ "$got" = 1 ] && grep -q 'and it still served that after' "$tmp/out2"; then echo "  ok   a document that never moves refuses, and names the wait -> $got"; else echo "  FAIL a document that never moves -> $got, wanted 1 with the wait in the sentence"; cat "$tmp/out2" | sed 's/^/       /'; fails=$((fails+1)); fi
   run "site serves a different version" 1 '{"version":"1.0.36","build":"forge-vabc1234"}'
   run "site answers no build at all" 3 '{"version":"1.0.37"}'
   run "site cannot be read" 3 ''
   rm -rf "$tmp"
-  [ "$fails" = 0 ] && { echo "self-test: all six cases behaved"; exit 0; }
+  [ "$fails" = 0 ] && { echo "self-test: all eight cases behaved"; exit 0; }
   echo "self-test: $fails case(s) wrong"; exit 1
 }
 
@@ -48,13 +67,27 @@ if [ -z "$SITE" ] || [ -z "$WANT_V" ] || [ -z "$WANT_B" ]; then
 fi
 command -v curl >/dev/null 2>&1 || { echo "cannot compare: no curl on this machine, so the site was not asked"; exit 3; }
 
-BODY=$(curl -fsS --max-time 20 -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$SITE/version.json" 2>&1) || {
-  echo "cannot compare: $SITE/version.json could not be read, so what the site serves is unknown"
-  echo "curl said: $(printf '%s' "$BODY" | head -c 300)"; exit 3; }
-GOT_V=$(printf '%s' "$BODY" | jq -r '.version // empty' 2>/dev/null)
-GOT_B=$(printf '%s' "$BODY" | jq -r '.build // empty' 2>/dev/null)
+# POLL, because the document moves after the deployment exists, not with it. Measured on 2026-12-16 on
+# the CORTEX alias: the deploy printed "Deployment complete" and the alias still answered the previous
+# build one second later, then answered the new one by the next minute. One read right after an upload
+# measures propagation, and it reports a working deploy as a wrong one.
+# Bounded: six reads ten seconds apart is fifty seconds, short enough that a document still naming the old
+# build after it is not late, and both refusals name the wait so a reader can tell the two apart.
+norm_b() { printf '%s' "${1#*-}"; }
+ATTEMPTS=${LIVE_VERSION_ATTEMPTS:-6}
+STEP=${LIVE_VERSION_STEP:-10}
+BODY=""; GOT_V=""; GOT_B=""; i=0
+while [ "$i" -lt "$ATTEMPTS" ]; do
+  i=$((i+1))
+  BODY=$(curl -fsS --max-time 20 -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$SITE/version.json" 2>&1) || BODY=""
+  GOT_V=$(printf '%s' "$BODY" | jq -r '.version // empty' 2>/dev/null)
+  GOT_B=$(printf '%s' "$BODY" | jq -r '.build // empty' 2>/dev/null)
+  [ -n "$GOT_V" ] && [ -n "$GOT_B" ] && [ "$GOT_V" = "$WANT_V" ] && [ "$(norm_b "$GOT_B")" = "$(norm_b "$WANT_B")" ] && break
+  [ "$i" -lt "$ATTEMPTS" ] && sleep "$STEP"
+done
+WAITED=$(( (i - 1) * STEP ))
 if [ -z "$GOT_V" ] || [ -z "$GOT_B" ]; then
-  echo "cannot compare: $SITE/version.json answered no version or no build, so it cannot be held against $WANT_V $WANT_B"
+  echo "cannot compare: $SITE/version.json answered no version or no build in $i read(s) over ${WAITED}s, so it cannot be held against $WANT_V $WANT_B"
   echo "it answered: $(printf '%s' "$BODY" | head -c 300)"; exit 3
 fi
 # One build id has two spellings in this chain and both are correct: a payload manifest records the bare hash
@@ -63,9 +96,9 @@ fi
 # forge-vf88cd2d, and this deploy was version 1.0.39 build vf88cd2d" about a deploy that was exactly right - a
 # red on the one line a person reads to decide whether the site moved. The prefix is stripped on both sides and
 # only there; a real disagreement still differs, which the different-build case proves on every self-test run.
-norm_b() { printf '%s' "${1#*-}"; }
+# (norm_b is defined above the poll, because the poll compares builds with it.)
 if [ "$GOT_V" != "$WANT_V" ] || [ "$(norm_b "$GOT_B")" != "$(norm_b "$WANT_B")" ]; then
-  echo "DISAGREES: the site serves version $GOT_V build $GOT_B, and this deploy was version $WANT_V build $WANT_B"; exit 1
+  echo "DISAGREES: the site serves version $GOT_V build $GOT_B, and this deploy was version $WANT_V build $WANT_B, and it still served that after $i read(s) over ${WAITED}s"; exit 1
 fi
 echo "the site serves version $GOT_V build $GOT_B, which is what was deployed"
 exit 0

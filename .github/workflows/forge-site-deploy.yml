@@ -261,19 +261,13 @@ jobs:
           echo "served id matches: $SERVED"
           # The version document, which is what a reader trusts to learn what the site is running. On
           # 2026-12-16 this step was green while that document named another build than build.json did, so the
-          # deploy had two ids and nothing refused. Bounded re-read, the same rule as the alias elsewhere: a
-          # document still carrying the old build after the wait is a refusal that names both.
-          VJ=''; VB=''; i=0
-          for i in $(seq 1 10); do
-            VJ=$(curl -fsS -H 'cache-control: no-cache' "$BASE/version.json" || true)
-            VB=$(printf '%s' "$VJ" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("build",""))' 2>/dev/null || true)
-            [ "$VB" = "${{ steps.id.outputs.id }}" ] && break
-            sleep 6
-          done
-          VV=$(printf '%s' "$VJ" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("version",""))' 2>/dev/null || true)
-          echo "$BASE/version.json -> build ${VB:-nothing}, version ${VV:-nothing} after $i sample(s)"
-          [ "$VB" = "${{ steps.id.outputs.id }}" ] || { echo "RED: $BASE/version.json says build ${VB:-nothing} after $i sample(s) over ~$((i*6))s, and this run named ${{ steps.id.outputs.id }}"; exit 1; }
-          [ "$VV" = "$(cat /tmp/forge-src/VERSION)" ] || { echo "RED: $BASE/version.json says version ${VV:-nothing}, and the tree this run published is $(cat /tmp/forge-src/VERSION)"; exit 1; }
+          # deploy had two ids and nothing refused. The reader is tools/release/assert-live-version.sh - the
+          # shared one, so this deploy answers in the same words as every other: 0 verified, 1 disagrees and
+          # names both, 3 could not measure. It polls inside itself, so a document that moves after the upload
+          # is not read as a wrong one.
+          VRC=0
+          bash tools/release/assert-live-version.sh "$BASE" "$(cat /tmp/forge-src/VERSION)" "${{ steps.id.outputs.id }}" || VRC=$?
+          if [ "$VRC" != "0" ]; then echo "RED: the shared version read-back did not verify $BASE (exit $VRC: 0 verified, 1 disagrees, 3 could not measure); its own sentence is above"; exit 1; fi
           SERVEDMETA=$(curl -fsS -H 'cache-control: no-cache' "$BASE/" | grep -o '<meta name="build" content="[^"]*"' | sed 's/.*content="//;s/"//' | head -1)
           echo "served page declares: $SERVEDMETA"
           [ "$SERVEDMETA" = "${{ steps.id.outputs.id }}" ] || { echo "RED: the served page declares $SERVEDMETA, this run named ${{ steps.id.outputs.id }}"; exit 1; }

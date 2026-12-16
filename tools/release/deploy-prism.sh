@@ -657,6 +657,12 @@ PAGEB=$(node tools/release/stamp-id.mjs --page /tmp/live-page.html) \
 [ "$VJB" = "$B" ] || { echo "FAIL: /version.json answers build '$VJB', not $B"; exit 1; }
 [ "$PAGEB" = "$VJB" ] || { echo "FAIL: the page carries '$PAGEB' while /version.json says '$VJB'"; exit 1; }
 echo "   /version.json answers JSON build=$VJB, the page carries $PAGEB"
+# And the same question in the one implementation every product can answer to: 0 verified, 1 disagrees naming
+# both values, 3 could not measure. The loop above is PRISM's own, bounded to eighteen seconds; this one is
+# bounded to fifty and speaks the shared verdict, so a reader comparing two products is comparing one rule.
+VRC=0
+bash "$(dirname "$0")/assert-live-version.sh" "https://${PROJECT}-axd.pages.dev" "$PV" "$B" || VRC=$?
+[ "$VRC" = "0" ] || { echo "FAIL: the shared version read-back did not verify /version.json (exit $VRC: 0 verified, 1 disagrees, 3 could not measure); its own sentence is above"; exit 1; }
 
 echo "== 5/6 publish prism-web-${B} and prove the route (CI, not memory)"
 # A deploy and the release behind it are two outcomes, not one. This script used to end with a single

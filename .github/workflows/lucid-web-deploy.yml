@@ -914,6 +914,26 @@ jobs:
           set -e
           bash tools/release/gate-exit.sh "LUCID's precache list" "$RC" /tmp/precache.txt
 
+      - name: The shared version read-back
+        # LUCID already writes version.json from the derivation (build from build-id.py, version from the desk
+        # package, commit, generated and id_def), and the site gate below compares the served document byte for
+        # byte. This is the other half in the shared words: tools/release/assert-live-version.sh says whether
+        # the host serves this run's version and build, with 0 verified, 1 disagrees and 3 could not measure,
+        # so a reader comparing products is comparing one rule rather than four. It polls inside itself.
+        shell: bash
+        run: |
+          set -uo pipefail
+          if [ "${PREVIEW}" = 1 ]; then
+            echo "NOT CHECKED (preview): a preview alias is not the production document, so the shared read-back is asked of the production host only."
+            exit 0
+          fi
+          V=$(python3 -c "import json;print(json.load(open('lucid-web/version.json')).get('version') or '')")
+          B=$(python3 -c "import json;print(json.load(open('lucid-web/version.json')).get('build') or '')")
+          [ -n "$V" ] && [ -n "$B" ] || { echo "COULD-NOT-RUN: the tree's version.json carries no version or no build, so nothing could be compared with the host"; exit 3; }
+          VRC=0
+          bash tools/release/assert-live-version.sh "$SITE" "$V" "$B" || VRC=$?
+          [ "$VRC" = "0" ] || { echo "FAIL: the shared version read-back did not verify $SITE (exit $VRC: 0 verified, 1 disagrees, 3 could not measure); its own sentence is above"; exit 1; }
+
       - name: The site read back, including its backend
         # A Pages deploy uploads what is in the directory, so a deploy that leaves the Functions behind
         # turns every /api/* route into the app page with a 200 - the TTS and every model call go
