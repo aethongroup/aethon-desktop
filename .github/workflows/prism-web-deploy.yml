@@ -130,6 +130,14 @@ jobs:
       # which printed COULD-NOT-RUN because ASSERT_PAGES_API_CONTROL is not set. The site went live one build
       # ahead of the feed and the APK with the run red. A preview deployment is served at its own address and
       # leaves the alias alone, so the page can be read before a visitor's page changes.
+      - name: The bytes do not move under a version that did not
+        # One version number belongs to the whole product family, so new web bytes under an unchanged label do
+        # not fail here and now - they strand the release two steps later, when the payload cut at that number
+        # is refused by its own guard and reaches nobody. LUCID's deploy caught exactly this on 2026-12-16.
+        # The comparison reads the served build from the HOST, not from a record: a record is what goes stale.
+        shell: bash
+        run: bash tools/release/web-bytes-guard.sh prism
+
       - name: Deploy a preview of this build
         id: preview
         shell: bash

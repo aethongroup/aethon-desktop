@@ -156,6 +156,14 @@ jobs:
           print('PASS: the tree is the build of its own source, and version.json differs only in source_commit')
           PY
 
+      - name: The bytes do not move under a version that did not
+        # One version number belongs to the whole product family, so new web bytes under an unchanged label do
+        # not fail here and now - they strand the release two steps later, when the payload cut at that number
+        # is refused by its own guard and reaches nobody. LUCID's deploy caught exactly this on 2026-12-16.
+        # The comparison reads the served build from the HOST, not from a record: a record is what goes stale.
+        shell: bash
+        run: bash tools/release/web-bytes-guard.sh cortex
+
       - name: Deploy, and read the host back
         # The page's asset pins (app.css?v=<counter>-<hash>) are written by cortex/site-src/build.mjs, and a
         # CSS change without that build ships a page that pins the previous bytes - a returning visitor then

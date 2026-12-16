@@ -309,7 +309,7 @@ jobs:
         # content. A label-only move passes: that is a release being named, not content changing under a
         # name. tests/lucid-bytes-guard.sh plants all five outcomes, this one included, and asserts both the
         # exit code and the sentence printed.
-        run: bash tools/release/lucid-bytes-guard.sh
+        run: bash tools/release/web-bytes-guard.sh lucid
 
       - name: version.json carries the product version, not only a build id
         # The download feed reads this field for its web row, and a version.json without it published a

@@ -1,0 +1,154 @@
+#!/usr/bin/env bash
+# A product's web tree may not serve new bytes under a version that did not move.
+#
+#   bash tools/release/web-bytes-guard.sh lucid
+#   bash tools/release/web-bytes-guard.sh cortex
+#   bash tools/release/web-bytes-guard.sh prism --preview
+#
+# WHY THIS EXISTS. On 2026-12-16 LUCID's deploy refused a push: the tree's bytes derived vdb5bc68, the site
+# already served vc3144b7, and both were labelled 1.10.65. An installed app compares versions, so a payload
+# cut at 1.10.65 would have been refused by its own guard and reached nobody - the release would have been
+# stranded two steps later, at the APK, with nothing pointing at this deploy as the cause. The rule belongs
+# at the site's edge because the site is what a payload is packed against.
+#
+# WHY IT IS ONE SCRIPT AND NOT THREE. CORTEX's and PRISM's deploy paths live in this repository next to
+# LUCID's (deploy-cortex.sh, deploy-prism.sh, lucid-web-deploy.yml) and already share tools/release, so this
+# is one file with three callers rather than three copies of one comparison. A copy is how one of them keeps
+# a rule the other two lost.
+#
+# WHAT IT COMPARES, AND WHY THOSE TWO THINGS. The served build is read from THE HOST, not from a record:
+# a record is exactly what goes stale, and LUCID's collision was two records agreeing with each other and
+# both wrong. The tree's build is derived from the tree's own bytes by build-id.py, the one derivation.
+#   same build            -> nothing moves, pass.
+#   different build, same version -> the bytes moved under a label that did not: FAIL.
+#   different build, different version -> a release being named: pass. That is the normal path.
+#   anything unreadable   -> COULD-NOT-RUN (3). A guard that could not look has not answered.
+#
+# THE LABEL IS SHARED. One version number belongs to the whole product family - the web label must equal
+# the desk package, and the deploy refuses if they disagree - so a collision here burns that number for the
+# desktop payload and the APK too. The refusal says so, because that is what makes it expensive.
+set -uo pipefail
+
+PRODUCT="${1:-}"
+if [ "$PRODUCT" = "--self-test" ]; then SELFTEST=1; else SELFTEST=0; fi
+case "$PRODUCT" in -*|"") [ "$SELFTEST" = "1" ] || { echo "usage: web-bytes-guard.sh <product in tools/release/products.json> [--site URL] [--tree DIR] [--preview]" >&2; exit 3; } ;; esac
+shift
+SITE=""; TREE=""; PREVIEW=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --site) SITE="${2:-}"; shift 2 ;;
+    --tree) TREE="${2:-}"; shift 2 ;;
+    --preview) PREVIEW=1; shift ;;
+    *) echo "unknown argument: $1" >&2; exit 3 ;;
+  esac
+done
+
+# The verdict as a function, so --self-test drives the code the real path runs rather than a copy of it.
+decide() { # <served_version> <served_build> <tree_version> <tree_build>
+  local sv="$1" sb="$2" tv="$3" tb="$4"
+  if [ -z "$sv" ] || [ -z "$sb" ] || [ -z "$tv" ] || [ -z "$tb" ]; then printf 'couldnotrun\n'; return; fi
+  if [ "$tb" = "$sb" ]; then printf 'same\n'; return; fi
+  if [ "$tv" != "$sv" ]; then printf 'moved\n'; return; fi
+  printf 'collision\n'
+}
+
+if [ "$SELFTEST" = "1" ]; then
+  F=0
+  want() { # <wanted> <sv> <sb> <tv> <tb>
+    got=$(decide "$2" "$3" "$4" "$5")
+    if [ "$got" = "$1" ]; then echo "PASS self-test: served $2/$3 vs tree $4/$5 -> $got"
+    else echo "SELF-TEST FAIL: served $2/$3 vs tree $4/$5 wanted $1, got $got"; F=$((F+1)); fi
+  }
+  want same       1.10.65 vc3144b7 1.10.65 vc3144b7   # nothing moved
+  want collision  1.10.65 vc3144b7 1.10.65 vdb5bc68   # the LUCID case this was written for
+  want moved      1.10.65 vc3144b7 1.10.66 va20d303   # a release being named
+  want couldnotrun ''      ''       1.10.66 va20d303   # the host said nothing
+  want couldnotrun 1.10.65 vc3144b7 ''      ''         # the tree could not be derived
+  want couldnotrun 1.10.65 ''       1.10.65 vc3144b7   # a build id nobody could read
+  [ "$F" = 0 ] && { echo "self-test: 6 of 6 outcomes correct, and a collision is one of them"; exit 0; }
+  echo "self-test: $F outcome(s) wrong"; exit 1
+fi
+
+if [ "$PREVIEW" = "1" ]; then
+  echo "NOT CHECKED (preview): a preview deploys beside production under its own alias, so it is not held to the production version"
+  exit 0
+fi
+
+spec=$(python3 - "$PRODUCT" <<'PY' 2>/dev/null
+import json,sys
+p=sys.argv[1]
+d=json.load(open('tools/release/products.json',encoding='utf-8'))
+s=d.get(p)
+if not isinstance(s,dict): sys.exit(1)
+web=s.get('web') or {}
+print(web.get('dir') or '')
+print(s.get('site') or '')
+print((s.get('desktop') or {}).get('dir') or '')
+PY
+)
+TREE_FROM_SPEC=$(printf '%s' "$spec" | sed -n 1p)
+SITE_FROM_SPEC=$(printf '%s' "$spec" | sed -n 2p)
+DESK_FROM_SPEC=$(printf '%s' "$spec" | sed -n 3p)
+[ -n "$TREE" ] || TREE="$TREE_FROM_SPEC"
+[ -n "$SITE" ] || SITE="$SITE_FROM_SPEC"
+
+if [ -z "$TREE" ] || [ -z "$SITE" ]; then
+  echo "COULD-NOT-RUN: $PRODUCT has no web tree or no site in tools/release/products.json (tree '${TREE:-<none>}', site '${SITE:-<none>}'), so there was nothing to compare."
+  exit 3
+fi
+
+served_json=$(curl -sS --max-time 20 "$SITE/version.json" 2>/dev/null || true)
+SERVED_VERSION=$(printf '%s' "$served_json" | python3 -c "import json,sys
+try: print(json.load(sys.stdin).get('version') or '')
+except Exception: print('')" 2>/dev/null)
+SERVED_BUILD=$(printf '%s' "$served_json" | python3 -c "import json,sys
+try: print(json.load(sys.stdin).get('build') or '')
+except Exception: print('')" 2>/dev/null)
+# A version.json from before the build field existed still names its build in the service worker, which is
+# the carrier the id is read out of. Read it there rather than calling the site unreadable.
+if [ -z "$SERVED_BUILD" ]; then
+  SERVED_BUILD=$(python3 tools/release/build-id.py "$PRODUCT" "$SITE/sw.js" 2>/dev/null | tail -1)
+fi
+
+# The label a payload would carry: the tree's own version.json when it names one, otherwise the package the
+# family is held to. PRISM's tree says "unstamped" and its number lives in the desk package.
+TREE_VERSION=$(python3 - "$TREE" "${DESK_FROM_SPEC:-}" <<'PY' 2>/dev/null
+import json,sys,os,re
+tree,desk=sys.argv[1],sys.argv[2]
+def xyz(v): return bool(v) and bool(re.match(r'^\d+\.\d+\.\d+$',str(v)))
+v=''
+try: v=json.load(open(os.path.join(tree,'version.json'),encoding='utf-8')).get('version') or ''
+except Exception: pass
+if not xyz(v):
+    try: v=json.load(open(os.path.join(tree,'package.json'),encoding='utf-8')).get('version') or ''
+    except Exception: pass
+# CORTEX's web tree is public/ inside site-src/, and the label its deploy publishes is the package one level
+# up: the tree itself carries no version.json and no package.json.
+if not xyz(v):
+    try: v=json.load(open(os.path.join(tree,'..','package.json'),encoding='utf-8')).get('version') or ''
+    except Exception: pass
+if not xyz(v) and desk:
+    try: v=json.load(open(os.path.join(desk,'package.json'),encoding='utf-8')).get('version') or ''
+    except Exception: pass
+print(v if xyz(v) else '')
+PY
+)
+TREE_BUILD=$(python3 tools/release/build-id.py "$PRODUCT" --from-tree "$TREE" 2>/dev/null | tail -1)
+
+case "$(decide "$SERVED_VERSION" "$SERVED_BUILD" "$TREE_VERSION" "$TREE_BUILD")" in
+  same)
+    echo "$PRODUCT: this tree is the bytes the site already serves ($TREE_BUILD, $TREE_VERSION); nothing moves"
+    exit 0 ;;
+  moved)
+    echo "$PRODUCT: the bytes move and the version moves with them: $SERVED_BUILD/$SERVED_VERSION -> $TREE_BUILD/$TREE_VERSION"
+    exit 0 ;;
+  collision)
+    echo "FAIL: $PRODUCT's web tree derives $TREE_BUILD and $SITE already serves $SERVED_BUILD, and both are labelled $TREE_VERSION."
+    echo "      An installed app compares versions, so a payload cut at $TREE_VERSION would be refused by its own guard and this"
+    echo "      release would reach nobody - and $TREE_VERSION is one number for the whole $PRODUCT family, so it is burned for the"
+    echo "      desktop payload and the APK too. Bump the web label and the desk package, re-stamp, then deploy."
+    exit 1 ;;
+  *)
+    echo "COULD-NOT-RUN: $SITE said version '${SERVED_VERSION:-<none>}' build '${SERVED_BUILD:-<none>}', this tree says version '${TREE_VERSION:-<none>}' build '${TREE_BUILD:-<none>}'. Not every value was read, so nothing was compared."
+    exit 3 ;;
+esac
