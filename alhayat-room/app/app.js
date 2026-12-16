@@ -1,5 +1,24 @@
 /* Al-Hayat — working app. Design 6 (glass / dark) with a live lighting cycle. */
-const APP_VERSION = "__BUILD__";
+/* The version this page is. The build writes an alhayat-web-<x.y.z> marker into the head of every page
+   it serves and every page it packages, so the page can never claim a version other than the one it was
+   built from and nothing has to be bumped by hand beside version.json. Before this, the page carried a
+   constant the build filled in and the banner compared with !==, so a bump that missed the constant - or
+   a feed and a page that merely differed - showed a banner nobody could clear, which is what 1.5.11 under
+   a 1.5.16 feed did. No marker means no version, and no version means no banner: the build refuses a page
+   without the marker, so an empty answer here is a broken build, not a page that is behind. */
+const APP_VERSION = (function () {
+  try {
+    const m = document.documentElement.outerHTML.match(/alhayat-web-(\d+\.\d+\.\d+)/);
+    if (m) return m[1];
+  } catch {}
+  return "";
+})();
+function verCmp(a, b) {
+  const x = String(a || "0").split(".").map((n) => parseInt(n, 10) || 0);
+  const y = String(b || "0").split(".").map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; }
+  return 0;
+}
 /* the update feed and the shell's own report. Inside the Android package the page has no origin of
    its own, so the shell fetches the feed (see Updater.java) and calls window.__upd with the result;
    in a browser the page reads version.json next to itself, as before. */
@@ -1387,7 +1406,7 @@ async function checkForUpdate(manual) {
   const reg = await navigator.serviceWorker?.getRegistration();
   if (reg) { try { await reg.update(); } catch {} }
   const v = await serverVersion();
-  if (v && v.version && v.version !== APP_VERSION) {
+  if (v && v.version && APP_VERSION && verCmp(v.version, APP_VERSION) > 0) {
     state.banner = v;
     state.updateState = "ready";
   } else {
