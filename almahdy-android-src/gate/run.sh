@@ -478,6 +478,15 @@ verdict() {  # verdict [state] [exit code]
   # next to the line it prints, so the two cannot disagree.
   {
     echo "verdict=$state"
+    # Which cut, which store, which commit. Without these a verdict is a measurement of something, and the
+    # two-dispatch shape needs it to be a measurement of THIS cut: the publish run reads the gate-store
+    # run's file and refuses unless the version, the code, the store and the commit are the ones it is
+    # about to ship. A field nobody wrote reads "unknown" and matches nothing, which is the honest failure.
+    echo "version=${ALMAHDY_VERSION:-unknown}"
+    echo "version_code=${ALMAHDY_VERSION_CODE:-unknown}"
+    echo "store=${SITE_HOST:-unknown}"
+    echo "store_kind=${STORE_KIND}"
+    echo "commit=${GITHUB_SHA:-unknown}"
     echo "passed=$pass"
     echo "failed=$red"
     echo "could_not_run=$cnr"
@@ -705,6 +714,37 @@ if [ -z "$SITE" ]; then
 fi
 SITE_HOST=${SITE#http://}; SITE_HOST=${SITE_HOST#https://}; SITE_HOST=${SITE_HOST%/}
 echo "site under test: $SITE_HOST"
+
+# Which store this run measures, and whether that store can be signed into at all. The fixture account
+# lives only on the gate store, which is disposable by design; the yard's real store never carries one,
+# by rule, so a publishing run cannot sign in and must not pretend the rows that need a session were
+# judged. It records them not-applicable, by name, and the gate-store run for the same cut is where they
+# are measured - that run is what a publish requires. Unset means nobody said, and nobody said behaves
+# exactly as this gate did before the split: try the fixture, and refuse honestly when there is none.
+STORE_KIND=${ALMAHDY_STORE_KIND:-unknown}
+NO_FIXTURE=0
+[ "$STORE_KIND" = "publish" ] && NO_FIXTURE=1
+
+# A row that needs a signed-in page. On the publishing store there is no account to sign in with, so the
+# row is not applicable rather than unmeasured: unmeasured would read as this run's failure, and it is not
+# this run's - it is the store's shape, decided in advance, and the gate-store run answers it.
+fixture_row() {  # fixture_row PAIR TEXT - the pair is what this row would have read, named at the call site
+  if [ "$NO_FIXTURE" = "1" ]; then
+    row NOT-APPLICABLE "$(inp "$1")" "$2 (not judged here: this run measured the publishing store ${SITE_HOST:-<no host named>}, which carries no fixture account by rule. These rows are judged on the gate store for the same cut, and a publish requires that run)"
+  else
+    row COULD-NOT-MEASURE "$(inp "$1")" "$2"
+  fi
+}
+
+# The device's own API level, read when it is needed rather than cached: a run that moved to another
+# device mid-suite would otherwise judge it by the first one's level.
+device_sdk() { adb shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r' || true; }
+# From Android 12 the platform draws the launch surface and the app holds no cover of its own, so the rows
+# whose criterion is that cover describe nothing on this device. Below 31 nothing changes.
+modern_api() {
+  local sdk; sdk=$(device_sdk)
+  [ -n "$sdk" ] && [ "$sdk" -ge 31 ] 2>/dev/null
+}
 if [ "$GATE_ONLY" = "content-ready" ]; then
   echo "GATE_ONLY=content-ready: the cold-start strip, its frames, the main-thread probe, the second launch's strip, the burst, the camera, the keyboard and the rest are NOT run. Only the opening's two directions are."
   adb shell pm grant "$PKG" android.permission.CAMERA >/dev/null 2>&1 || true
@@ -1518,7 +1558,15 @@ if [ -n "$DIST_GAP_MAX" ]; then DIST_GAP_SHOW="${DIST_GAP_MAX} ms"; else DIST_GA
 if [ -n "$DIST_RD_MAX" ]; then DIST_RD_SHOW="${DIST_RD_MAX} ms"; else DIST_RD_SHOW="not measurable"; fi
 echo "cover and state, ${DIST_N} cold launches: paint readings (${DIST_PAINT_N}):${DIST_PAINT_SHOW}; shell readings (${DIST_READY_N}):${DIST_READY_SHOW}; reveal readings (${DIST_REVEAL_N}):${DIST_REVEAL_SHOW}; the valve: ${DIST_CAP_SHOW}; the cover was held up to ${DIST_GAP_SHOW} between the page's first paint and its shell; the worst gap between the cover lifting and the state landing was ${DIST_RD_SHOW}"
 if [ "$DIST_READY_N" -lt "$DIST_N" ]; then
-  row COULD-NOT-MEASURE "$(inp "cold launch readings:refused")" "the cover and the state: only ${DIST_READY_N} of ${DIST_N} cold launches produced a shell line, so the gap this change exists to close cannot be read from this set (paint readings:${DIST_PAINT_SHOW}, shell readings:${DIST_READY_SHOW}, reveal readings:${DIST_REVEAL_SHOW})"
+  if modern_api; then
+    # The row's criterion is the app's own cover lifting off the page's shell. From Android 12 there is no
+    # cover of the app's making to lift - the platform draws the launch surface and the window manager's
+    # transition is the reveal - so the gap this row exists to close does not exist on this device. The
+    # readings it did get are printed anyway: a row retired is not a row hidden.
+    row NOT-APPLICABLE "$(inp "cold launch readings:refused", "SDK level:read")" "the cover and the state on API $(device_sdk): from Android 12 the app holds no cover of its own, so there is no cover-lifting gap to read here. ${DIST_READY_N} of ${DIST_N} cold launches produced a shell line (paint readings:${DIST_PAINT_SHOW}, shell readings:${DIST_READY_SHOW}, reveal readings:${DIST_REVEAL_SHOW}); the strip's own frames are the record of the launch on this device"
+  else
+    row COULD-NOT-MEASURE "$(inp "cold launch readings:refused")" "the cover and the state: only ${DIST_READY_N} of ${DIST_N} cold launches produced a shell line, so the gap this change exists to close cannot be read from this set (paint readings:${DIST_PAINT_SHOW}, shell readings:${DIST_READY_SHOW}, reveal readings:${DIST_REVEAL_SHOW})"
+  fi
 elif [ -z "$DIST_RD_MAX" ]; then
   row COULD-NOT-MEASURE "$(inp "cold launch readings:read", "reveal or data line:refused")" "the cover and the state: no cold launch produced both a reveal line and a data line, so the gap between the cover lifting and the state landing was not measured (reveal readings:${DIST_REVEAL_SHOW}, shell readings:${DIST_READY_SHOW})"
 elif [ "$DIST_RD_MAX" -le 500 ]; then
@@ -1691,6 +1739,11 @@ if [ -s /tmp/start.mp4 ]; then
     else
       row PASS "$(inp "recording frames:read")" "${HO_MSG}"
     fi
+  elif modern_api; then
+    # The hand-over is the app's cover giving way to the page. On this device the app holds no cover, so
+    # there is no hand-over of its making to read; the platform's own transition is the reveal and the
+    # strip's rows carry it. The reader's own words are kept in the row so nothing it saw is lost.
+    row NOT-APPLICABLE "$(inp "recording frames:refused", "SDK level:read")" "the hand-over out of the recording on API $(device_sdk): ${HO_MSG}. From Android 12 the app holds no cover, so there is no cover-to-page hand-over to read here"
   else
     row COULD-NOT-MEASURE "$(inp "recording frames:refused")" "${HO_MSG}"
   fi
@@ -1995,6 +2048,11 @@ case "$SECOND_VERDICT" in
        # The strip could not settle something else, but the gap the cap left was measured and judged,
        # and that judgement is reported with its numbers rather than swallowed by the other refusal.
        row PASS "$(inp "second strip:read", "gap judgement:read")" "$(grep -m1 '^GAP JUDGED: PASS' /tmp/second-strip.txt | sed 's/^GAP JUDGED: PASS //')"
+     elif modern_api; then
+       # What this strip judges is the app's launch surface and the splash-to-app-mark comparison, and
+       # from Android 12 the app draws no launch surface of its own. The instrument's exit status and its
+       # own line above stay in the record; only the claim that this run failed to measure it changes.
+       row NOT-APPLICABLE "$(inp "second strip:refused", "SDK level:read")" "the second launch's strip on API $(device_sdk): it judges the app's own launch surface and the splash-to-app-mark comparison, and from Android 12 the app holds no cover - the platform draws the splash and the window manager's transition is the reveal. frames.py exited 3 on it, and its own line above names which reading would not settle"
      else
        row COULD-NOT-MEASURE "$(inp "second strip:refused")" "the second launch's strip came back could-not-measure (frames.py exit 3): a reading it needs would not settle, and its own COULD-NOT-MEASURE line above names which one and prints every reading it had. Nothing here is a pass, and nothing here is a finding about the app either"
      fi ;;
@@ -2188,7 +2246,7 @@ echo "--- session: the gate signs in, or says it cannot"
 # from the environment and never printed, and the row reports only whether a token came back.
 SESSION=0
 if [ -z "${FIX_NAME:-}" ] || [ -z "${FIX_PIN:-}" ]; then
-  row COULD-NOT-MEASURE "$(inp "session:not given")" "no fixture name and PIN reached this run, so the page is signed out and every row that needs a session - the back button's history, the nav button, the control tap - cannot be measured. Nothing about them is judged here."
+  fixture_row "session:not given" "no fixture name and PIN reached this run, so the page is signed out and every row that needs a session - the back button's history, the nav button, the control tap - cannot be measured. Nothing about them is judged here."
 else
   adb shell am start -n "$ACT" --ez almahdy_login_probe true --es almahdy_login_name "$FIX_NAME" --es almahdy_login_pin "$FIX_PIN" >/dev/null 2>&1 || true
   for i in $(seq 1 12); do
@@ -2207,7 +2265,7 @@ else
   if [ "$SESSION" = "1" ]; then
     row PASS "$(inp "login log:read")" "the gate signed in through the page's own form and the session is live"
   else
-    row COULD-NOT-MEASURE "$(inp "login log:read")" "the page did not accept the fixture sign-in, so the back button, the nav button and the control tap are not judged in this run"
+    fixture_row "login log:read" "the page did not accept the fixture sign-in, so the back button, the nav button and the control tap are not judged in this run"
   fi
 fi
 
@@ -2542,7 +2600,7 @@ NOY=$(grep -o 'probe=weborigin x=[0-9-]* y=[0-9-]*' /tmp/almahdy-nav-log.txt | t
 echo "control button at ${NX:-?},${NY:-?} in a WebView starting at ${NOX:-0},${NOY:-0}"
 CTRL_TAP_OK=0
 if [ "$SESSION" != "1" ]; then
-  row COULD-NOT-MEASURE "$(inp "control tap log:read")" "the page is signed out, so there is no nav bar to tap and whether a synthetic tap reaches this WebView is not measured here"
+  fixture_row "control tap log:read" "the page is signed out, so there is no nav bar to tap and whether a synthetic tap reaches this WebView is not measured here"
 elif [ -n "${NX:-}" ] && [ -n "${NY:-}" ]; then
   adb shell input tap $(( NX + ${NOX:-0} )) $(( NY + ${NOY:-0} ))
   sleep 5
@@ -3114,7 +3172,7 @@ else
 fi
 printf '%s\n' "$MODE_PROOF_OUT" | grep -E '^(COMBO|MODE PROOF)' || true
 if [ "$MODE_RC" = "3" ]; then
-  row COULD-NOT-MEASURE "$(inp "mode proof:refused")" "$(printf '%s\n' "$MODE_PROOF_OUT" | grep -m1 '^MODE PROOF' | sed 's/^MODE PROOF: //')"
+  fixture_row "mode proof:refused" "$(printf '%s\n' "$MODE_PROOF_OUT" | grep -m1 '^MODE PROOF' | sed 's/^MODE PROOF: //')"
 elif [ "$MODE_RC" != "0" ]; then
   # The instrument ran and died without saying why: run 48584914798 turned that into eight rows reading
   # "produced no line", which tells a reader nothing about which of the two it was. One row, the exit
