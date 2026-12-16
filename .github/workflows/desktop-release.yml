@@ -1922,6 +1922,18 @@ jobs:
             ''|mac) ;;
             *) echo "FAIL: allow_missing is '$ALLOW'; the only platform this release note can describe as missing is mac, so nothing else may be declared missing"; exit 1 ;;
           esac
+          # The phrase default belongs to the waiver, not to the branch that happens to set the flag. A run
+          # dispatched with allow_missing=mac skips the auto branch above, so OTHERS_PHRASE stayed empty and
+          # the guard further down refused the release with "allow_missing=mac needs others_phrase" - a
+          # waiver that exists so nobody has to remember, refusing when someone does remember. Measured on
+          # run 49821329335 (2026-12-16), which was dispatched with allow_missing=mac and died on its own
+          # phrase with both Windows and Linux assets already on the tag. The default is only used when both
+          # of those legs really built, so the sentence cannot name a platform this release does not carry.
+          if [ "$ALLOW" = "mac" ] && [ -z "${OTHERS_PHRASE:-}" ] && [ "$LINUX_RESULT" = "success" ] && [ "$WINDOWS_RESULT" = "success" ]; then
+            OTHERS_PHRASE="Windows and Linux"
+            export OTHERS_PHRASE
+            echo "note: allow_missing=mac was passed without others_phrase, and both Windows and Linux built, so the note names those two"
+          fi
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' > assets.txt \
             || { echo "FAIL: $TAG does not exist, so no leg published"; exit 1; }
           cat assets.txt
