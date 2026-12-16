@@ -28,6 +28,11 @@ on:
     paths:
       - 'tools/release/datum-dl-worker/**'
       - 'tools/release/derive-downloads.mjs'
+      # The generator reads this table into AVAILABILITY and a declaration there wins over the feed, so
+      # it decides what the document this deploy bakes in says about a route. On 2026-12-17 the hub's
+      # android cell was removed here and no deploy ran, because this list did not name the file: the
+      # worker kept answering 404 no_apk_yet for an APK /version was already naming.
+      - 'tools/release/availability-reasons.json'
       - 'tools/release/dl-static-rules.mjs'
       - 'tools/release/duplicate-names.mjs'
       - 'tools/release/held-dl-paths.mjs'

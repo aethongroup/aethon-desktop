@@ -32,6 +32,10 @@ on:
     paths:
       - '.github/workflows/downloads-page.yml'
       - 'tools/release/derive-downloads.mjs'
+      # An availability declaration overrules the feed, so this file decides rows the page prints and
+      # routes it withholds. It was missing from this list until 2026-12-17, when a cell removed for the
+      # hub's android APK changed the page without regenerating it.
+      - 'tools/release/availability-reasons.json'
       - 'tools/release/mirror-version-redirects.mjs'
       - 'tools/release/held-dl-paths.mjs'
       - 'tools/release/version-parity.mjs'
