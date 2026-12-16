@@ -7982,6 +7982,18 @@ var handler = {
     const path = url.pathname.replace(/\/+$/, "") || "/";
     const method = request.method.toUpperCase();
     try {
+      if ((method === "GET" || method === "HEAD") && (path === "/version.json" || path === "/build.json")) {
+        const doc = await buildDocument(console_default);
+        return new Response(method === "HEAD" ? null : doc, {
+          status: 200,
+          headers: {
+            "content-type": "application/json; charset=utf-8",
+            "cache-control": "no-store",
+            "referrer-policy": "no-referrer",
+            "access-control-allow-origin": "*"
+          }
+        });
+      }
       if ((method === "GET" || method === "HEAD") && (path === "/" || path === "/console" || path === "/index.html")) {
         const page = await htmlResponse(console_default);
         return method === "HEAD" ? new Response(null, { status: 200, headers: page.headers }) : page;
@@ -8160,6 +8172,148 @@ var entry_default = {
   },
   scheduled: /* @__PURE__ */ __name22222222222((event, env, ctx) => handler.scheduled(event, env, ctx), "scheduled")
 };
+function md5hex(bytes2) {
+  const K = new Int32Array(64);
+  for (let i = 0; i < 64; i++)
+    K[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296) | 0;
+  const S = [
+    7,
+    12,
+    17,
+    22,
+    7,
+    12,
+    17,
+    22,
+    7,
+    12,
+    17,
+    22,
+    7,
+    12,
+    17,
+    22,
+    5,
+    9,
+    14,
+    20,
+    5,
+    9,
+    14,
+    20,
+    5,
+    9,
+    14,
+    20,
+    5,
+    9,
+    14,
+    20,
+    4,
+    11,
+    16,
+    23,
+    4,
+    11,
+    16,
+    23,
+    4,
+    11,
+    16,
+    23,
+    4,
+    11,
+    16,
+    23,
+    6,
+    10,
+    15,
+    21,
+    6,
+    10,
+    15,
+    21,
+    6,
+    10,
+    15,
+    21,
+    6,
+    10,
+    15,
+    21
+  ];
+  const len = bytes2.length;
+  const padded = new Uint8Array(((len + 8 >>> 6) + 1) * 64);
+  padded.set(bytes2);
+  padded[len] = 128;
+  const bitLen = len * 8;
+  for (let i = 0; i < 8; i++)
+    padded[padded.length - 8 + i] = Math.floor(bitLen / Math.pow(256, i)) & 255;
+  let a0 = 1732584193, b0 = 4023233417, c0 = 2562383102, d0 = 271733878;
+  for (let off = 0; off < padded.length; off += 64) {
+    const M = new Int32Array(16);
+    for (let i = 0; i < 16; i++)
+      M[i] = padded[off + i * 4] | padded[off + i * 4 + 1] << 8 | padded[off + i * 4 + 2] << 16 | padded[off + i * 4 + 3] << 24;
+    let A = a0, B = b0, C = c0, D = d0;
+    for (let i = 0; i < 64; i++) {
+      let F, g;
+      if (i < 16) {
+        F = B & C | ~B & D;
+        g = i;
+      } else if (i < 32) {
+        F = D & B | ~D & C;
+        g = (5 * i + 1) % 16;
+      } else if (i < 48) {
+        F = B ^ C ^ D;
+        g = (3 * i + 5) % 16;
+      } else {
+        F = C ^ (B | ~D);
+        g = 7 * i % 16;
+      }
+      F = F + A + K[i] + M[g] | 0;
+      const n = S[i];
+      A = D;
+      D = C;
+      C = B;
+      B = B + (F << n | F >>> 32 - n) | 0;
+    }
+    a0 = a0 + A | 0;
+    b0 = b0 + B | 0;
+    c0 = c0 + C | 0;
+    d0 = d0 + D | 0;
+  }
+  const out = [];
+  for (const v of [a0, b0, c0, d0])
+    for (let i = 0; i < 4; i++)
+      out.push((v >>> 8 * i & 255).toString(16).padStart(2, "0"));
+  return out.join("");
+}
+__name(md5hex, "md5hex");
+async function sha256hex(bytes2) {
+  const d = await crypto.subtle.digest("SHA-256", bytes2);
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+__name(sha256hex, "sha256hex");
+async function buildDocument(page) {
+  const bytes2 = new TextEncoder().encode(page);
+  const sha = await sha256hex(bytes2);
+  const md5 = md5hex(bytes2);
+  const stamp = (page.match(/<meta name="build" content="([^"]*)"/) || [])[1] || "";
+  return JSON.stringify({
+    product: "sentrix",
+    surface: "console",
+    version: stamp.replace(/^ident-console\//, "") || sha.slice(0, 7),
+    versionCode: null,
+    pageId: "ident-console/" + sha.slice(0, 12),
+    pageStamp: stamp || "ident-console/" + sha.slice(0, 12),
+    pageMd5: md5,
+    pageSha256: sha,
+    bytes: bytes2.length,
+    built: null,
+    note: "derived at request time from the bytes this host serves at /; versionCode and commit are the packaged app's and are not properties of a web page"
+  }, null, 2);
+}
+__name(buildDocument, "buildDocument");
 export {
   entry_default as default
 };
