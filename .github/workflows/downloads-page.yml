@@ -30,6 +30,12 @@ on:
       - 'tools/release/held-dl-paths.mjs'
       - 'tools/release/version-parity.mjs'
       - 'tools/release/datum-dl-worker/worker.js'
+      # The families record is compared against the router inside this job, so a commit that
+      # regenerates it has to be able to prove itself. On 2026-12-16 a family was claimed in
+      # worker.js without the record being regenerated; the next generation refused at the
+      # record check and nothing here ran on the fix commit, because this list did not name it.
+      - 'tools/release/router-families.mjs'
+      - 'tools/release/router-families.json'
   # Measured 2026-12-10 with the Actions API, event-filtered: this trigger has fired 36 times, most
   # recently 2026-12-10T01:17Z. An earlier note here said it had never fired and could not; that was
   # wrong, and it came from one publish on 9 Dec that produced no run at all (lucid-web-vfb7d905,
