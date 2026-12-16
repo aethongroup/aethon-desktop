@@ -3473,3 +3473,23 @@ printed nothing or the log was not retrievable - those are different facts and o
 A real instance of the other case: in the same run 49753863457, the `half-strings (cortex/desk-src/app/i18n)`
 job failed while every other matrix leg passed, and its log carries only the checkout lines - no RESULT, no
 FAIL. That one is "the step printed nothing", and it is still unexplained.
+
+## A credential projection that is two days stale looks exactly like a live one
+
+2026-12-16. Two lanes on the same vault path held different values for the same entry. One had the live token
+(93 characters, 200 on /user); this sandbox held the value from before the rotation (40 characters, mtime
+2026-12-14T21:42, 401 on /user). Nothing in either sandbox could tell the difference until something read it,
+and every read looked identical: the file existed, it was mode 600, and `cat` returned a token-shaped string.
+
+The cheap tell is the length and the mtime, and it costs one command:
+
+    TOK=$(cat ~/.vault/github-pat-aethon-ci-agent-b4ca71/password); echo "len=${#TOK}"; ls -l --time-style=long-iso ~/.vault/github-pat-aethon-ci-agent-b4ca71/password
+
+A token whose length and mtime do not match what the lane that minted it reports is a stale projection, not a
+wrong request shape - and the two failures look the same from a 401. `tools vault list` is not the check: it
+shows which entries are meant to be projected into a sandbox (`sandbox_access`), not whether the copy on disk
+is the current value.
+
+Why this matters beyond one token: the vault entry being present and readable is not evidence that a lane holds
+the live credential, so "read the vault entry" cannot be the whole rule. A credential probe that runs per
+sandbox and never compares across sandboxes will call every stale copy alive.
