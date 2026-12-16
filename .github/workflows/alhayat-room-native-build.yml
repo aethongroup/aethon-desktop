@@ -263,6 +263,11 @@ jobs:
           BAD=""
           say "1. the entry screen"
           adb shell am start -W -n "$LAUNCHER" --es base "$BASE" 2>&1 | sed 's/^/  /'
+          # The opening, photographed before it clears. -W returns when the launch is complete and the
+          # opening holds for 1.25s after that, so this lands inside it - the one picture that shows the
+          # app has an opening rather than starting on the entry screen. If the machine is slow enough to
+          # miss the window the picture is the entry screen, which the log will show next to 1-entry.
+          shot 0-opening
           sleep 8
           shot 1-entry
           GOT="entry"
