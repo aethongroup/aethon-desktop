@@ -574,6 +574,26 @@ could not measure must print each one with the identifier a person can act on an
 are the lead. The same rule applies to a count of things that DID fail: the first ten named, never only the
 total.
 
+### Two records of one fact need something that compares them
+
+The feed document and the site's pin table are two records of the same fact - what a product's current
+release is - and the deploy is the only thing that compares them. On 2026-12-16 LUCID 1.10.65 went public on
+every platform, the feed named it on all four rows, and the downloads-site deploy stopped:
+
+    STOP: install/versions.json differs from HEAD.
+      lucid/mac: this build lucid-desktop-v1.10.65, HEAD lucid-desktop-v1.10.64
+    The feed moved and this build followed it. A pin decides what the store tells a person to install, so it
+    goes into a commit before it goes to a site.
+
+That refusal is exactly right - a pin nobody committed must not reach a store - and for three hours it read as
+a broken site, because the run was red and the only sentence saying "this is a commit owed" was forty lines
+into a deploy log. A correct refusal still has to say what it is asking for, in the run's own verdict, not
+only in the evidence above it.
+
+The general rule: when two records describe one fact, name the thing that compares them, and make its refusal
+name the commit or the action that would settle it. A comparator that can only say "they differ" leaves every
+reader to work out which side is wrong.
+
 ### "Did not answer" and "never answered" are different failures with different owners
 
 The door check keeps two buckets, and collapsing them into one "2 failures" is how the wrong person gets
