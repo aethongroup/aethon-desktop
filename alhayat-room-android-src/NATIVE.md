@@ -42,9 +42,12 @@ the same server called over HTTP. `MainActivity` keeps the WebView path behind `
 
 ## What is NOT checked
 
-- It compiles. Run 49786137959 on b6b6f4e, workflow "Al-Hayat Room native build check", every step
-  green, artifact 3,264,052 bytes, nothing published. The classroom page was fetched from the live host
-  at build time (alhayat-web-2.7.7, 896,057 bytes).
+- It has never been compiled. Two green runs exist and neither one is this code: 49786137959 (compile)
+  and 49787498487 (compile + a smoke job that booted a guest and photographed screens) both ran on main
+  at b6b6f4e and e43164d, and main does not contain this package at all - at those commits
+  `com/datum/alhayat/` holds six files and no `nativeui`, and `build-apk.sh` has no classroom fetch.
+  Checked through the GitHub contents API, not assumed. So those greens are greens for the shell as it
+  shipped, and the frames from that smoke run are of the shell, not of these screens.
 - It has never been *run*. No emulator here and no `/dev/kvm`. Two launch-level defects were found by
   reading, not running, and fixed in 1cda67a: the root read its preferences before they existed (a null
   on the first frame, every launch), and the update check had no caller on this path. There may be more
