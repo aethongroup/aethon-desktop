@@ -62,6 +62,13 @@ def main():
         src = src.replace('</script>', '<\\/script>')
         html = html.replace('<script src="%s"></script>' % js, '<script>\n%s\n</script>' % src)
 
+    # every brand image the page names, not just the centre mark. The mark arrived after this script was
+    # written and the script refused the whole composition for it - which is why the packaged page stayed at
+    # the build that predates it while three releases edited only the comment on top. A list of one filename
+    # is what let that happen, so this walks what the page actually references.
+    for brand in sorted(set(re.findall(r'["\'](brand/[^"\']+\.png)["\']', html))):
+        if os.path.exists(os.path.join(S, brand)):
+            html = html.replace('"%s"' % brand, '"%s"' % datauri(brand, 'image/png'))
     # the subject icons are built at runtime from a path, so the files themselves are inlined
     for name in ('access', 'excel', 'outlook', 'powerpoint', 'word'):
         p = 'icons/%s.svg' % name
