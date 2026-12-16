@@ -111,7 +111,7 @@ def _rel(path, root):
         return path
 
 
-def findings(targets, ratchet, root=ROOT):
+def problems(targets, ratchet, root=ROOT):
     frozen = set(ratchet)
     bad, seen = [], set()
     for path in targets:
@@ -230,33 +230,33 @@ def self_test():
 
     pre = '.github/workflows/'
     ratchet = [pre + 'frozen.yml', pre + 'now-complete.yml', pre + 'gone.yml']
-    bad = findings(targets(root), ratchet, root=root)
+    bad = problems(targets(root), ratchet, root=root)
     caught = {rel: why for rel, why in bad}
-    problems = []
+    faults = []
     if pre + 'neither.yml' not in caught:
-        problems.append('an inline emulator that states neither cores nor RAM was not caught')
+        faults.append('an inline emulator that states neither cores nor RAM was not caught')
     if pre + 'both.yml' in caught:
-        problems.append('an inline emulator that states cores and RAM was flagged')
+        faults.append('an inline emulator that states cores and RAM was flagged')
     if pre + 'frozen.yml' in caught:
-        problems.append('a frozen file was flagged for stating neither - the ratchet is not being honoured')
+        faults.append('a frozen file was flagged for stating neither - the ratchet is not being honoured')
     if pre + 'shared.yml' in caught:
-        problems.append('a file that delegates to the shared action was flagged')
+        faults.append('a file that delegates to the shared action was flagged')
     if pre + 'shell.yml' not in caught or 'cores' not in caught.get(pre + 'shell.yml', ''):
-        problems.append('a shell launch that states RAM but not cores was not caught naming cores')
+        faults.append('a shell launch that states RAM but not cores was not caught naming cores')
     if pre + 'now-complete.yml' not in caught:
-        problems.append('a frozen file that now states both was not caught as stale')
+        faults.append('a frozen file that now states both was not caught as stale')
     if pre + 'gone.yml' not in caught:
-        problems.append('a ratchet entry that matches no file was not caught as stale')
+        faults.append('a ratchet entry that matches no file was not caught as stale')
     # prose.yml is inline and states neither, so it must be caught - and caught for BOTH numbers, which
     # is what proves the -memory it passes to the shared action was not read as its own RAM.
     if pre + 'prose.yml' not in caught or 'no cores and no RAM' not in caught.get(pre + 'prose.yml', ''):
-        problems.append('a -memory passed to the shared action was read as the inline emulator stating RAM')
+        faults.append('a -memory passed to the shared action was read as the inline emulator stating RAM')
     noted = notes(targets(root), ratchet, root=root)
     if not any(n.startswith('NOTE ' + pre + 'frozen.yml:') for n in noted):
-        problems.append('the frozen file was not printed as a NOTE')
-    if problems:
+        faults.append('the frozen file was not printed as a NOTE')
+    if faults:
         print('FAIL: the emulator-drift check no longer works:')
-        for p in problems:
+        for p in faults:
             print('  ' + p)
         return 1
     print('PASS: the check still catches an inline emulator that states neither cores nor RAM, a shell '
@@ -270,7 +270,7 @@ def main(argv):
         return self_test()
     ratchet = load_ratchet()
     files = targets()
-    bad = findings(files, ratchet)
+    bad = problems(files, ratchet)
     for line in notes(files, ratchet):
         print(line)
     inline = len(notes(files, ratchet))
