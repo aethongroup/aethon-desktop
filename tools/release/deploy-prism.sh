@@ -371,6 +371,21 @@ PROJECT=prism
 ACCOUNT="${CLOUDFLARE_ACCOUNT_ID:-958e5017e0e74e6858938ea978382ae9}"
 REPO=aethongroup/aethon-desktop
 
+# A heartbeat, so a stall is visible while it is happening and the log says which step it was on. Six runs in
+# a row stopped at their outer bound with an artifact of 1319 or 1382 bytes that could not name the call - and,
+# worse, with no time in it at all, so a log that ends cannot be told apart from a log whose process was
+# killed. That is a defect in the evidence, not only in the calls: it is why three different theories fitted
+# the same bytes. One line every fifteen seconds costs nothing and makes the artifact answer on its own.
+MARKER_FILE=$(mktemp)
+printf '%s' "preflight" > "$MARKER_FILE"
+# The heartbeat reads the marker from a file: a background subshell keeps the value it forked with, so a
+# variable would report "preflight" for ever and say nothing about where the run actually was.
+_heartbeat() { local t0=$SECONDS; while sleep 15; do printf '   … %ss elapsed, last step reached: %s\n' "$((SECONDS-t0))" "$(cat "$MARKER_FILE" 2>/dev/null)"; done; }
+_heartbeat &
+_heartbeat_pid=$!
+trap 'kill "$_heartbeat_pid" 2>/dev/null || true; rm -f "$MARKER_FILE"; true' EXIT
+
+printf '%s' "1/6 build id" > "$MARKER_FILE"
 echo "== 1/6 the tree's own bytes are $B"
 # The source tree carries the placeholder, not an id: an id in a committed tree is a claim about bytes
 # that were built, sitting in bytes that stopped being those bytes the moment anyone edited the file.
@@ -378,6 +393,7 @@ echo "== 1/6 the tree's own bytes are $B"
 grep -q 'const CACHE="prism-static-vunstamped"' "$APP/sw.js" \
   || { echo "FAIL: the source tree does not carry the placeholder CACHE=\"prism-static-vunstamped\", so it is either stamped (an id describing bytes it may no longer have) or malformed"; grep -o 'prism-static-v[0-9a-z]*' "$APP/sw.js" | head -1; exit 1; }
 
+printf '%s' "2/6 stamp and gates" > "$MARKER_FILE"
 echo "== 2/6 stamp and gates"
 rm -rf "$OUT"
 node tools/release/stamp-build.mjs --src "$APP" --out "$OUT" --version-from prism/desk-src/package.json
@@ -405,6 +421,7 @@ bash "$(dirname "$0")/jqbody.sh" --file "$OUT/version.json" --arg b "$B" --arg v
 # the version is in the bytes, before anything is uploaded - so a version with nothing installable behind it
 # stops the deploy instead of becoming the label a visitor reads.
 # Exit 3 is could-not-look and stops too: a label nobody could check is not a measured deploy.
+printf '%s' "2b/6 the published-release check" > "$MARKER_FILE"
 echo "== 2b/6 the version this deploy advertises has a published release behind it"
 set +e
 VHR_OUT=$(bash tools/release/version-has-release.sh --version "$PV" --product prism --repo "${GITHUB_REPOSITORY:-aethongroup/aethon-desktop}" 2>&1); VHR_RC=$?
@@ -598,10 +615,12 @@ rm -f "$SERVED"
 # site shipped every time and no run said so. The subdomain is a fact about the project rather than a
 # guess, so it is read from the Pages API here, and the extractor is proved against a line in wrangler's
 # own shape. A wrong pattern now costs a red with nothing uploaded. The rules live in resolve_address_host.
+printf '%s' "2c/6 the deployment address" > "$MARKER_FILE"
 echo "== 2c/6 the deployment address is known before anything is uploaded"
 SUBDOMAIN=$(resolve_address_host) || exit $?
 echo "   a deployment answers on https://<hash>.$SUBDOMAIN, and the extractor reads that shape"
 
+printf '%s' "3/6 deploy" > "$MARKER_FILE"
 echo "== 3/6 deploy"
 # The self-test's flow case stops here. Reaching this line with nothing supplied is the thing that case
 # exists to prove, and everything below it needs a live account. It is a hook rather than a truncated copy
@@ -671,6 +690,7 @@ else
   deploy_step
 fi
 
+printf '%s' "4/6 the alias" > "$MARKER_FILE"
 echo "== 4/6 wait for the alias to serve these bytes"
 WANT=$(sha256sum "$OUT/index.html" | cut -d' ' -f1)
 for i in $(seq 1 12); do
@@ -699,6 +719,7 @@ if [ "$API_RC" = "1" ]; then
 fi
 bash tools/release/gate-exit.sh "PRISM's /api/health after the alias moved" "$API_RC" /tmp/prism-api-assert.txt
 
+printf '%s' "4a/6 the served bytes" > "$MARKER_FILE"
 echo "== 4a/6 what the host actually serves is what was built"
 # check-cache-version.mjs --post compares the SERVED bytes - the page, the worker and one pack - against
 # the bytes on disk, plus the served cache name against the build's. The step above proves the alias
@@ -710,6 +731,7 @@ echo "== 4a/6 what the host actually serves is what was built"
 node tools/release/check-cache-version.mjs --post "$OUT" "https://${PROJECT}-axd.pages.dev" \
   || { echo "FAIL: the host does not serve the bytes this deploy built; the site is live and the download behind it is not published"; exit 4; }
 
+printf '%s' "4b/6 version.json" > "$MARKER_FILE"
 echo "== 4b/6 /version.json names this deploy, and the page agrees with it"
 # A drift check reads /version.json and expects JSON. Without the file the site's fallback serves the page: a
 # 200 with 640 KB of HTML, which looks like a hit and parses as nothing.
@@ -733,6 +755,7 @@ PAGEB=$(node tools/release/stamp-id.mjs --page /tmp/live-page.html) \
 [ "$PAGEB" = "$B" ] || { echo "FAIL: the page carries '$PAGEB' while this deploy is $B"; exit 1; }
 echo "   /version.json names version $PV build $B, the page carries $PAGEB"
 
+printf '%s' "5/6 the release" > "$MARKER_FILE"
 echo "== 5/6 publish prism-web-${B} and prove the route (CI, not memory)"
 # A deploy and the release behind it are two outcomes, not one. This script used to end with a single
 # exit code for both, and on 10 Dec 2026 that produced the bad half twice in one afternoon: vc3c9c83
@@ -803,6 +826,7 @@ if [ "$CONC" != "success" ]; then
 fi
 echo "   run $ID concluded success"
 
+printf '%s' "6/6 the route" > "$MARKER_FILE"
 echo "== 6/6 route"
 NUM=${B#v}
 GOTV=$(curl -s -m 20 --connect-timeout 10 "https://aethon-dl.aethongroup.workers.dev/version/prism/web?refresh=1" | tee /tmp/webroute.json | jq -r '.version // empty')
