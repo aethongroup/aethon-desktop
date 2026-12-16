@@ -24,7 +24,48 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # An account made before the deploy, and the same account read after it. The only thing this proves is
+  # the thing that matters: that a student's account and progress are still there once the Worker has been
+  # replaced. Durable Object storage should make this true; a green here is the evidence, not the assumption.
+  before:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      name: ${{ steps.make.outputs.name }}
+      pin: ${{ steps.make.outputs.pin }}
+    steps:
+      - name: Make an account and leave some progress on the live Worker
+        id: make
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE="https://alhayat-room.aethongroup.workers.dev/room/hayat"
+          NAME="durability-${{ github.run_id }}"
+          PIN="4821"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "pin=$PIN" >> "$GITHUB_OUTPUT"
+
+          # a machine that cannot reach the Worker has not tested the app
+          curl -fsS -m 10 "$BASE/state" > /dev/null || {
+            echo "COULD-NOT-RUN: the live Worker did not answer /state, so no account was made and nothing was proved"
+            exit 3
+          }
+
+          MADE=$(curl -fsS -m 15 -X POST "$BASE/account" -H 'content-type: application/json' \
+            -d "{\"mode\":\"create\",\"name\":\"$NAME\",\"pin\":\"$PIN\"}")
+          echo "made: $MADE"
+          echo "$MADE" | grep -q '"ok":true' || { echo "FAIL: the account could not be created on the live Worker"; exit 1; }
+          TOKEN=$(echo "$MADE" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("token",""))')
+          [ -n "$TOKEN" ] || { echo "FAIL: the create reply carried no token"; exit 1; }
+
+          WROTE=$(curl -fsS -m 15 -X POST "$BASE/progress" -H 'content-type: application/json' \
+            -d "{\"token\":\"$TOKEN\",\"progress\":{\"durability\":{\"ex\":{\"1\":true},\"done\":false}}}")
+          echo "wrote progress: $WROTE"
+          echo "$WROTE" | grep -q '"ok":true' || { echo "FAIL: the progress write was refused, so there is nothing to look for afterwards"; exit 1; }
+          echo "account $NAME has lesson durability exercise 1 marked, on the Worker that is about to be replaced"
+
   deploy:
+    needs: before
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -74,3 +115,54 @@ jobs:
           echo "-- live sw.js says:"; grep -m1 'const VERSION' /tmp/live-sw.js || echo "   (no VERSION line read)"
           echo "-- live page says:";  grep -m1 'name="build"' /tmp/live-index.html || echo "   (no build meta read)"
           exit 1
+
+  # Runs after the deploy has landed and been read back. The account is the one made before it.
+  after:
+    needs: [before, deploy]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Sign in with the same name and PIN, and require the progress to still be there
+        shell: bash
+        env:
+          NAME: ${{ needs.before.outputs.name }}
+          PIN: ${{ needs.before.outputs.pin }}
+        run: |
+          set -euo pipefail
+          BASE="https://alhayat-room.aethongroup.workers.dev/room/hayat"
+          echo "looking for $NAME after the deploy"
+
+          REPLY=""
+          for i in $(seq 1 10); do
+            REPLY=$(curl -fsS -m 15 -X POST "$BASE/account" -H 'content-type: application/json' \
+              -d "{\"mode\":\"login\",\"name\":\"$NAME\",\"pin\":\"$PIN\"}" || true)
+            if [ -z "$REPLY" ]; then
+              echo "  attempt $i: no reply from the Worker"
+              sleep 6
+              continue
+            fi
+            if echo "$REPLY" | grep -q '"ok":true'; then break; fi
+            echo "  attempt $i: $REPLY"
+            sleep 6
+          done
+
+          [ -n "$REPLY" ] || { echo "COULD-NOT-RUN: the Worker never answered the sign-in, so nothing was proved either way"; exit 3; }
+          echo "sign-in reply: $REPLY"
+
+          if echo "$REPLY" | grep -q '"error":"no_account"'; then
+            echo "FAIL: the account made before the deploy no longer exists after it - accounts are not surviving a deploy"
+            exit 1
+          fi
+          echo "$REPLY" | grep -q '"ok":true' || { echo "FAIL: sign-in failed after the deploy with a reply that is not no_account: $REPLY"; exit 1; }
+
+          python3 - "$REPLY" <<'PY'
+          import json, sys
+          reply = json.loads(sys.argv[1])
+          prog = (reply.get("progress") or {}).get("durability") or {}
+          ex = prog.get("ex") or {}
+          if not ex.get("1"):
+              print("FAIL: the account survived the deploy but its progress did not - lesson durability exercise 1 is gone")
+              print("progress after deploy:", json.dumps(reply.get("progress") or {}, ensure_ascii=False)[:400])
+              sys.exit(1)
+          print("the account signed in after the deploy and its progress is intact: lesson durability, exercise 1 marked")
+          PY
