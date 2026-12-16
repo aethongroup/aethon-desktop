@@ -74,6 +74,11 @@ jobs:
           echo "the page says $VN / $VC; this run was asked for $WANT_VN / $WANT_VC"
           [ "$VN" = "$WANT_VN" ] || { echo "FAIL: the page inside the package says versionName $VN and this run was asked for $WANT_VN"; exit 1; }
           [ "$VC" = "$WANT_VC" ] || { echo "FAIL: the page inside the package derives versionCode $VC and this run was asked for $WANT_VC"; exit 1; }
+          # And the page has to agree with the version.json this publish would write. A feed that names
+          # 1.5.18 over a page that is 1.5.17 is a permanent banner nobody can clear - the exact defect
+          # that shipped once already - so the two are compared here, before anything is built.
+          FEED_VN=$(node -e 'process.stdout.write(String(require("./alhayat-room/app/version.json").version))')
+          [ "$VN" = "$FEED_VN" ] || { echo "FAIL: the page inside the package says $VN and the version.json this publish would write says $FEED_VN; bump both in one commit"; exit 1; }
 
       - uses: actions/setup-java@v4
         with:
