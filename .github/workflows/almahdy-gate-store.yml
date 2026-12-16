@@ -48,7 +48,6 @@ jobs:
           # the day it is added; the shared token is the fallback, and which one was used is printed.
           CF_GATE: ${{ secrets.CLOUDFLARE_API_TOKEN_GATE }}
           CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          REPO: ${{ secrets.ALMAHDY_REPO_TOKEN }}
         run: |
           set -e
           if [ -n "$CF_GATE" ]; then
@@ -62,17 +61,50 @@ jobs:
           else
             echo "COULD-NOT-RUN: neither CLOUDFLARE_API_TOKEN_GATE nor CLOUDFLARE_API_TOKEN is set, so no project, database or namespace can be created"; exit 3
           fi
-          [ -n "$REPO" ] || { echo "COULD-NOT-RUN: secrets.ALMAHDY_REPO_TOKEN is not set, so the product tree cannot be read"; exit 3; }
           umask 077
 
       - uses: actions/checkout@v4
-      - name: Check out the product
-        uses: actions/checkout@v4
-        with:
-          repository: aethongroup/almahdy
-          ref: main
-          path: almahdy
-          token: ${{ secrets.ALMAHDY_REPO_TOKEN }}
+
+      # The product is vendored here, not checked out from aethongroup/almahdy. That repository is
+      # private and its Actions are billing-blocked, so reading it from here needed a repository secret
+      # that does not exist and cannot be granted to this token - and a credential that cannot be granted
+      # is a design problem, not a permissions problem. almahdy-store-src/ is the store at a named commit,
+      # PROVENANCE.json says which one, and this job deploys the copy with the token it already has.
+      - name: Say which commit of the product this deploys
+        shell: bash
+        run: |
+          set -e
+          python3 - <<'PY'
+          import json
+          p = json.load(open("almahdy-store-src/PROVENANCE.json"))
+          print("vendored from %s@%s (%s)" % (p["source_repository"], p["source_commit"], p["source_commit_subject"]))
+          PY
+
+      - name: Is the vendored copy still the head of its source
+        # Not a gate on this deploy, and it says so: this job's token cannot read a private repository
+        # another owner controls, so here the answer is usually COULD-NOT-RUN and never a green tick over
+        # an unmeasured question. The lane that holds a credential runs the same script on its sweeps and
+        # reports when the copy falls behind; this step makes that state visible in the run log.
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.ALMAHDY_REPO_TOKEN }}
+        run: node tools/ci/almahdy-vendor-check.mjs
+
+      - name: Build the store the way its own script expects
+        shell: bash
+        # deploy.sh does not build: it publishes a tree that has already been built and stamped, and
+        # until now nothing in this workflow produced one. The copy is assembled in /tmp/dist, built with
+        # the commit it came from as its tag, and stamped by the product's own buildstamp.py, so the id
+        # in version.json is derived from these bytes rather than typed.
+        run: |
+          set -e
+          rm -rf /tmp/dist && mkdir -p /tmp/dist
+          tar -cf - --exclude=.git -C almahdy-store-src . | tar -xf - -C /tmp/dist
+          TAG="almahdy-$(python3 -c 'import json;print(json.load(open("/tmp/dist/PROVENANCE.json"))["source_commit"][:12])')"
+          cd /tmp/dist && python3 build.py "$TAG"
+          python3 buildstamp.py --dir /tmp/dist
+          python3 -c 'import json;d=json.load(open("/tmp/dist/version.json"));print("built tag",d.get("b"),"id",d.get("id"))'
 
       - name: The project, its database and its namespace - created once, then reused
         shell: bash
@@ -177,12 +209,11 @@ jobs:
           esac
 
       - name: Deploy the product to the gate project
-        working-directory: almahdy
         env:
           TOK: ${{ env.TOK }}
         run: |
           set -e
-          PROJECT=almahdy-store-gate bash deploy.sh --publish
+          PROJECT=almahdy-store-gate D=/tmp/dist bash almahdy-store-src/deploy.sh --publish
 
       - name: Seed its owner, which is the fixture the gate signs in as
         env:

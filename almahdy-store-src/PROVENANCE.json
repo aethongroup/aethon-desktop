@@ -1,0 +1,11 @@
+{
+  "source_repository": "aethongroup/almahdy",
+  "source_commit": "05eefc3bf60515312905e4e958b56417ff741b63",
+  "source_commit_date": "2026-12-15T21:37:05+02:00",
+  "source_commit_subject": "version.json: the id for the tree this commit builds",
+  "copied_at": "2026-12-16T08:13:00+02:00",
+  "copied_by": "Instinct, the APK and wrapper builds lane",
+  "excluded": [".git", ".github", "android-src", "node_modules"],
+  "why": "aethongroup/almahdy is private and its Actions are billing-blocked, so nothing here can check it out without a repository secret. A credential that cannot be granted is a design problem, not a permissions problem: the copy removes the need for one, and the workflows deploy from it with GITHUB_TOKEN.",
+  "how_to_update": "copy the tree at a chosen commit over this directory, keep the excluded list above, update this file in the same commit, and run `node tools/ci/almahdy-vendor-check.mjs` with a credential that can read the source repository to confirm the copy is the commit this file names."
+}

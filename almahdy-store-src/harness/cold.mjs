@@ -1,0 +1,34 @@
+import {spawn} from 'child_process';import fs from 'fs';
+const B='http://localhost:8811';const PORT=9922;
+const chrome=spawn('google-chrome',['--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--remote-debugging-port='+PORT,'--user-data-dir=/tmp/ud_cd'+Date.now(),'about:blank'],{stdio:'ignore'});
+setTimeout(()=>{try{chrome.kill()}catch(e){};process.exit(0)},150000);
+let list=null;for(let i=0;i<40;i++){try{const r=await fetch('http://localhost:'+PORT+'/json');if(r.ok){list=await r.json();if(list.length)break}}catch(e){}await new Promise(r=>setTimeout(r,500))}
+const ws=new WebSocket(list.find(t=>t.type=='page').webSocketDebuggerUrl);
+let id=0;const pend={};const send=(m,p)=>new Promise(r=>{const i=++id;pend[i]=r;ws.send(JSON.stringify({id:i,method:m,params:p}))});
+ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id&&pend[m.id]){pend[m.id](m.result)}};
+await new Promise(r=>ws.onopen=r);
+await send('Page.enable');
+await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:2,mobile:true});
+await send('Page.navigate',{url:B+'/?demo=1'});
+await new Promise(r=>setTimeout(r,4500));
+const q=async(e,aw)=>{const r=await send('Runtime.evaluate',{returnByValue:true,awaitPromise:!!aw,timeout:140000,expression:e});return r.result&&r.result.value};
+const shot=async(n)=>{const s=await send('Page.captureScreenshot',{format:'png'});fs.writeFileSync('/downloads/cr/'+n+'.png',Buffer.from(s.data,'base64'));};
+await q("try{S.me.su=1;S.me.photo=1;S.me.perm={sell:1,cust:1,tot:1,work:1,daily:1,stock:1};render()}catch(e){}");
+await new Promise(r=>setTimeout(r,1000));
+await q("try{setTheme(3)}catch(e){}");await q("setMode('cl')");await new Promise(r=>setTimeout(r,800));
+const file=process.argv[2],out=process.argv[3];
+if(process.argv[4]=='pad'){await q("try{S.custs.push({id:'cx1',n:'حسن عبيد'},{id:'cx2',n:'حسن عبد الرحمن'});render()}catch(e){}");await new Promise(r=>setTimeout(r,600));}
+await q("try{go('home')}catch(e){}");await new Promise(r=>setTimeout(r,600));
+const b64=fs.readFileSync(file).toString('base64');
+const t0=Date.now();
+await q(`(async()=>{const bin=atob(${JSON.stringify(b64)});const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);const fl=new File([u],'p.png',{type:'image/png'});await sendPaper({files:[fl]});})()`,true);
+console.log('read ms',Date.now()-t0);
+await new Promise(r=>setTimeout(r,700));
+console.log('STATE',JSON.stringify(await q("(function(){return {rows:SR.map(r=>({ri:r.item||'',nm:r.nm,wk:r.wk||'',ci:r.ci||null,wi:r.wi||null,cc:(r.cc||[]).map(c=>c.n+':'+c.s.toFixed(2)),wc:(r.wc||[]).map(c=>c.n+':'+c.s.toFixed(2)),it:r.it,q:r.q,p:r.p}))}})()")));
+console.log('UI',JSON.stringify(await q("(function(){const out=[];document.querySelectorAll('#sr0,#sr1').forEach(c=>{const g=s=>{const e=c.querySelector(s);return e?{v:e.value,txt:(e.options&&e.selectedIndex>=0)?e.options[e.selectedIndex].text:''}:null};out.push({id:c.id,nm:(c.querySelector('.snm')||{}).value,sc:g('.sc'),sw:g('.sw'),nchc:c.querySelectorAll('.nchc button').length,nchw:c.querySelectorAll('.nchw button').length,chips:[...c.querySelectorAll('.nchc button')].map(b=>b.textContent)})});return out})()")));
+console.log('DBG',JSON.stringify(await q("(function(){return {trace:(typeof TRACE!=='undefined'?TRACE:null),perr:(typeof PERR!=='undefined'?PERR:null),pn:(typeof PN!=='undefined'?PN.length:null),tf:(typeof TF!=='undefined'?TF:null),raw:(typeof RAWLOG!=='undefined'?RAWLOG.length:null),rtxt:(typeof RAWLOG!=='undefined'&&RAWLOG.length)?RAWLOG[RAWLOG.length-1].txt:null}})()")));
+console.log('RAW',JSON.stringify(await q("(function(){try{return (window.RAWLOG||[]).map(x=>({conf:x.conf,txt:x.txt})).slice(-1)[0]||null}catch(e){return 'no'}})()")));
+console.log('FUZZ',JSON.stringify(await q("(function(){try{return {f:fuzzyItem('أسمنت أ سود'),s1:nScore('أسمنت أ سود','أسمنت أسود (طن)'),s2:nScore('أسمنت أ سود','أسمنت أسود'),dn:dN('أسمنت أسود (طن)','طن'),items:S.items.map(function(x){return x.n})}}catch(e){return 'ERR '+e}})()")));
+console.log('TRACEOUT',JSON.stringify(await q("(function(){try{return TRACE}catch(e){return 'no'}})()")));
+await shot(out);
+process.exit(0);
