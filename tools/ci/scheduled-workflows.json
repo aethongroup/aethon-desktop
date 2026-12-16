@@ -5,10 +5,6 @@
       "owner": "Al-Hayat lane",
       "why": "The site pointer against the release lane, every six hours. site/version.json named 2.7.4 while the page offered 2.7.5, so every installed build was told it was current and nobody was offered the update; the derivation lives on one road and the release publishes on another, so only a comparison of production against production sees the seam."
     },
-    "almahdy-site-deploy.yml": {
-      "owner": "AlMahdy lane",
-      "why": "The Mahdy site is deployed from here on a six-hour cron. If it stops, the site quietly stops updating and every other gate keeps passing on the old build."
-    },
     "apk-behind-site.yml": {
       "owner": "CORTEX lane, for every product that packages a web build",
       "why": "Every published APK against the site it packages, every four hours. The newest APK packaged v88298dc while the site had served vc3ab7e9 since 14:26Z, and the build-time comparison had passed when the artifact was made - a check that grades once, at the moment of writing, is a receipt. A family whose site serves no build id is printed as NOT MEASURED rather than left out."
@@ -105,5 +101,6 @@
       "owner": "LUCID lane",
       "why": "Packaged page against live site, every three hours, for every product. Drift here is what a person is actually served, which no build-time check can see."
     }
-  }
+  },
+ "_dropped_almahdy_site_deploy": "Dropped 2026-12-16: the entry said the Mahdy site deploys from here on a six-hour cron. It does not. 48ebbdc7f replaced the push and schedule triggers with workflow_dispatch alone, deliberately - Al-Mahdy's Actions are billing-blocked, so deploy.sh had only ever run by hand, and the workflow now refuses with a named exit 3 when ALMAHDY_CF_API_TOKEN or RELEASE_TOKEN is absent, which that commit records as not existing yet. Nothing dispatches it either: no workflow_run and no repository_dispatch names it. Restoring the cron would add a six-hourly exit 3 and still not deploy the site. The real gap is the two credentials, and it belongs to the AlMahdy lane."
 }
