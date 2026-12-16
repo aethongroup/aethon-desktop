@@ -9,6 +9,13 @@ name: EON Windows install check
 # The silent switch is not optional: an assisted installer launched bare opens a wizard and waits,
 # which is what produced the false hangs in the sweep. /S is the switch electron-builder's NSIS
 # installer answers to.
+#
+# ONE INSTALL IS A SAMPLE, NOT A MEASUREMENT. electron-builder 25.1.8's NSIS multiUser.nsh does a
+# fixed-length System::Call over a short heap string and crashes on roughly one in three true first
+# installs, so a single green says almost nothing and a single red cannot say which draw it was. This
+# job therefore performs `installs` true first installs in a row (six by default), each one preceded by
+# a full removal of the previous installation so it is a first install again, and each one reporting its
+# own outcome. Six draws catch a one-in-three fault with high confidence; a failure names the draw.
 on:
   workflow_dispatch:
     inputs:
@@ -23,6 +30,10 @@ on:
         description: The version the installed app must report
         required: true
         default: '1.12.14'
+      installs:
+        description: How many true first installs to perform, one after another. Six by default, because the fault this measures is about one in three.
+        required: false
+        default: '6'
 
 # contents: write, and not for writing anything: GitHub hides DRAFT releases from a token that only has read
 # access, so a read-only check cannot see the installer it is supposed to measure before the release is public.
@@ -40,7 +51,7 @@ concurrency:
 jobs:
   install:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - name: Fact 1 - download the published installer and hash it
         shell: pwsh
@@ -77,80 +88,130 @@ jobs:
           }
           "PASS: the file on the release is the file this job downloaded" | Tee-Object -FilePath "$env:RUNNER_TEMP\facts.txt" -Append
 
-      - name: Fact 2 - the silent install exits 0
+      - name: The installs - each one a true first install, each reporting its own outcome
         shell: pwsh
+        env:
+          EXPECT_VERSION: ${{ inputs.expect_version }}
+          INSTALLS: ${{ inputs.installs }}
         run: |
           $ErrorActionPreference = 'Stop'
+          $facts = "$env:RUNNER_TEMP\facts.txt"
           $exe = Get-ChildItem "$env:RUNNER_TEMP\dl\*.exe" | Select-Object -First 1
-          $p = Start-Process -FilePath $exe.FullName -ArgumentList '/S' -PassThru -Wait
-          "2. install_exit=$($p.ExitCode) switch=/S" | Tee-Object -FilePath "$env:RUNNER_TEMP\facts.txt" -Append
-          if ($p.ExitCode -ne 0) { Write-Error "FAIL: the silent install exited $($p.ExitCode)"; exit 1 }
-          "PASS: /S exited 0" | Tee-Object -FilePath "$env:RUNNER_TEMP\facts.txt" -Append
+          $draws = [int]$env:INSTALLS
+          if ($draws -lt 1) { Write-Error "FAIL: installs=$($env:INSTALLS) asks for no install at all"; exit 1 }
 
-      - name: Fact 3 - the app is where the install put it
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $roots = @("$env:LOCALAPPDATA\Programs", $env:ProgramFiles, ${env:ProgramFiles(x86)})
-          $app = $null
-          foreach ($r in $roots) {
-            if (-not $r) { continue }
-            $app = Get-ChildItem -Path $r -Filter 'EON.exe' -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
-            if ($app) { break }
+          function Find-App {
+            $roots = @("$env:LOCALAPPDATA\Programs", $env:ProgramFiles, ${env:ProgramFiles(x86)})
+            foreach ($r in $roots) {
+              if (-not $r) { continue }
+              $a = Get-ChildItem -Path $r -Filter 'EON.exe' -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+              if ($a) { return $a }
+            }
+            return $null
           }
-          if (-not $app) {
-            Write-Error "FAIL: no EON.exe under $($roots -join ', ') after a clean install - the install went somewhere this check does not know"
-            exit 1
-          }
-          "3. installed_path=$($app.FullName)" | Tee-Object -FilePath "$env:RUNNER_TEMP\facts.txt" -Append
-          $app.FullName | Set-Content "$env:RUNNER_TEMP\apppath.txt"
-          "PASS: the install put EON.exe at $($app.FullName)" | Tee-Object -FilePath "$env:RUNNER_TEMP\facts.txt" -Append
-
-      - name: Fact 4 - a window opens, and the running app says the published version
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          Add-Type -AssemblyName System.Drawing, System.Windows.Forms
-          $path = Get-Content "$env:RUNNER_TEMP\apppath.txt"
-          $proc = Start-Process -FilePath $path -PassThru
-          $deadline = (Get-Date).AddSeconds(90)
-          $win = $null
-          while ((Get-Date) -lt $deadline) {
+          function Remove-Install {
+            # A true first install needs the machine to look like it never had EON: no app, no uninstall
+            # entry, no install directory. Without this the second draw would be an over-install, which is
+            # the other question and not the one this job measures.
+            Get-Process -Name 'EON' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+            $app = Find-App
+            if ($app) {
+              $un = Join-Path $app.DirectoryName 'Uninstall EON.exe'
+              if (Test-Path $un) {
+                $p = Start-Process -FilePath $un -ArgumentList '/S' -PassThru -Wait
+                "  removal: uninstaller exit=$($p.ExitCode)" | Write-Host
+              }
+            }
+            Start-Sleep -Seconds 3
+            foreach ($k in @('HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*')) {
+              Get-ItemProperty $k -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like '*EON*' } | ForEach-Object {
+                Remove-Item $_.PSPath -Recurse -Force -ErrorAction SilentlyContinue
+                "  removal: uninstall entry $($_.DisplayName)" | Write-Host
+              }
+            }
+            foreach ($d in @("$env:LOCALAPPDATA\Programs\eon", "$env:LOCALAPPDATA\Programs\EON", "$env:ProgramFiles\EON", "${env:ProgramFiles(x86)}\EON")) {
+              if ($d -and (Test-Path $d)) { Remove-Item $d -Recurse -Force -ErrorAction SilentlyContinue }
+            }
             Start-Sleep -Seconds 2
-            $proc.Refresh()
-            if ($proc.HasExited) { break }
-            if ($proc.MainWindowHandle -ne 0) { $win = $proc; break }
+            return (Find-App)
           }
-          if (-not $win) {
-            $state = if ($proc.HasExited) { "exited with $($proc.ExitCode)" } else { 'still running with no window' }
-            Write-Error "FAIL: the installed app never opened a window - after 90 s it was $state"
-            exit 1
-          }
-          $running = (Get-Process -Id $win.Id)
-          $fileVersion = $running.Path | ForEach-Object { (Get-Item $_).VersionInfo.FileVersion }
-          "4. window_title=$($running.MainWindowTitle)" | Tee-Object -FilePath "$env:RUNNER_TEMP\facts.txt" -Append
-          "4. running_from=$($running.Path)" | Tee-Object -FilePath "$env:RUNNER_TEMP\facts.txt" -Append
-          "4. file_version=$fileVersion" | Tee-Object -FilePath "$env:RUNNER_TEMP\facts.txt" -Append
-          # The screenshot is the visual half of the same fact: a window that exists and is painted.
-          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
-          $g = [System.Drawing.Graphics]::FromImage($bmp)
-          $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
-          $shot = Join-Path $env:RUNNER_TEMP 'eon-window.png'
-          $bmp.Save($shot, [System.Drawing.Imaging.ImageFormat]::Png)
-          $g.Dispose(); $bmp.Dispose()
-          if ($fileVersion -notlike "${{ inputs.expect_version }}*") {
-            Write-Error "FAIL: the running app reports version $fileVersion, the published version is ${{ inputs.expect_version }}"
-            exit 1
-          }
-          "PASS: a window titled '$($running.MainWindowTitle)' opened from $($running.Path) and reports $fileVersion" | Tee-Object -FilePath "$env:RUNNER_TEMP\facts.txt" -Append
 
-      - name: Upload the four facts and the screenshot
+          $failures = 0
+          for ($i = 1; $i -le $draws; $i++) {
+            "draw $i of $draws" | Write-Host
+            if ($i -gt 1) {
+              $left = Remove-Install
+              if ($left) {
+                "draw $i: FAIL - the previous installation could not be removed ($($left.FullName)), so this draw would not be a first install" | Tee-Object -FilePath $facts -Append
+                $failures++
+                continue
+              }
+              "draw $i: the machine has no EON on it, so this is a first install" | Tee-Object -FilePath $facts -Append
+            }
+            $p = Start-Process -FilePath $exe.FullName -ArgumentList '/S' -PassThru -Wait
+            "draw $i: install_exit=$($p.ExitCode) switch=/S" | Tee-Object -FilePath $facts -Append
+            if ($p.ExitCode -ne 0) {
+              "draw $i: FAIL - the silent install exited $($p.ExitCode)" | Write-Host
+              $failures++
+              continue
+            }
+            Start-Sleep -Seconds 3
+            $app = Find-App
+            if (-not $app) {
+              "draw $i: FAIL - no EON.exe after the install, so the install went somewhere this check does not know" | Tee-Object -FilePath $facts -Append
+              $failures++
+              continue
+            }
+            "draw $i: installed_path=$($app.FullName)" | Tee-Object -FilePath $facts -Append
+            $proc = Start-Process -FilePath $app.FullName -PassThru
+            $deadline = (Get-Date).AddSeconds(90); $win = $null
+            while ((Get-Date) -lt $deadline) {
+              Start-Sleep -Seconds 2; $proc.Refresh()
+              if ($proc.HasExited) { break }
+              if ($proc.MainWindowHandle -ne 0) { $win = $proc; break }
+            }
+            if (-not $win) {
+              $state = if ($proc.HasExited) { "exited with $($proc.ExitCode)" } else { 'still running with no window' }
+              "draw $i: FAIL - the installed app never opened a window ($state)" | Tee-Object -FilePath $facts -Append
+              $failures++
+              if (-not $proc.HasExited) { $proc.Kill() }
+              continue
+            }
+            $running = Get-Process -Id $win.Id
+            $fv = (Get-Item $running.Path).VersionInfo.FileVersion
+            "draw $i: window_title=$($running.MainWindowTitle)" | Tee-Object -FilePath $facts -Append
+            "draw $i: running_from=$($running.Path)" | Tee-Object -FilePath $facts -Append
+            "draw $i: file_version=$fv" | Tee-Object -FilePath $facts -Append
+            Add-Type -AssemblyName System.Drawing, System.Windows.Forms
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $shot = Join-Path $env:RUNNER_TEMP "eon-window-$i.png"
+            $bmp.Save($shot, [System.Drawing.Imaging.ImageFormat]::Png)
+            $g.Dispose(); $bmp.Dispose()
+            if ($fv -notlike "$($env:EXPECT_VERSION)*") {
+              "draw $i: FAIL - the running app reports $fv, the published version is $($env:EXPECT_VERSION)" | Tee-Object -FilePath $facts -Append
+              $failures++
+            } else {
+              "draw $i: PASS - installed, opened a window from $($running.Path) and reports $fv" | Tee-Object -FilePath $facts -Append
+            }
+            if (-not $running.HasExited) { $running.Kill() }
+            Start-Sleep -Seconds 2
+          }
+          "summary: draws=$draws failures=$failures" | Tee-Object -FilePath $facts -Append
+          if ($failures -gt 0) {
+            Write-Error "FAIL: $failures of $draws true first installs failed - the per-draw lines above name which"
+            exit 1
+          }
+          "PASS: $draws true first installs, each from a machine with no EON on it, each installing, opening a window and reporting the published version" | Tee-Object -FilePath $facts -Append
+
+      - name: Upload every draw's facts and screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: eon-windows-install-facts
           path: |
             ${{ runner.temp }}/facts.txt
-            ${{ runner.temp }}/eon-window.png
+            ${{ runner.temp }}/eon-window-*.png
           if-no-files-found: warn
