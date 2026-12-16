@@ -112,7 +112,15 @@ async function verifyRun(ctx, repo, row) {
     return n > 0 && String(a).slice(0, n) === String(b).slice(0, n);
   };
   if (row.commit && run.head_sha && !sameCommit(run.head_sha, row.commit)) {
-    return `recorded, but run ${row.run_id} ran on ${run.head_sha.slice(0, 12)} and the record claims ${row.commit.slice(0, 12)}`;
+    /* A workflow that stamps and pushes a new commit inside its own run deploys a commit that is not its
+       head_sha, and the host records the stamp. The recorder writes run_commit beside stamped_commit for that
+       case, so the proof is that the run's own head is the commit the line says it stamped - not that the
+       host's commit equals the run's head. Measured 2026-12-16: alhayat-pointer-site run 49592598647 stamped
+       069c1df6 while running on 7161e2ad, and this check called its own record a falsehood over it. */
+    const stampedByThisRun = row.stamped_commit === true && row.run_commit && sameCommit(run.head_sha, row.run_commit);
+    if (!stampedByThisRun) {
+      return `recorded, but run ${row.run_id} ran on ${run.head_sha.slice(0, 12)} and the record claims ${row.commit.slice(0, 12)}`;
+    }
   }
   if (row.workflow && run.path && !run.path.endsWith('/' + row.workflow)) {
     return `recorded, but run ${row.run_id} is ${run.path}, not ${row.workflow}`;
@@ -246,7 +254,11 @@ function selfTest() {
     { surface: 's-deploying', project: 'dep2', repo: 'o/r', record: 'rec.jsonl', workflow: 'dw.yml' },
     /* The same deployment recorded twice: the first line names a run that shipped and failed, the second names a
        run that succeeded. The deployment is accounted for, and the check must not stay red on the first line. */
-    { surface: 's-recovered', project: 'dep3', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' }
+    { surface: 's-recovered', project: 'dep3', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
+    /* The stamp case: the host serves the commit the run stamped, not the run's own head. Both directions,
+       because a line that merely says "stamped" would otherwise excuse any commit at all. */
+    { surface: 's-stamped', project: 'stamp', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
+    { surface: 's-stamped-wrong', project: 'stamp2', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' }
   ]};
   const hostFor = {
     p: { id: 'dep-1', created_on: '2026-12-15T10:24:21Z', deployment_trigger: { metadata: { commit_hash: 'c0ffee123456aaa', branch: 'main' } } },
@@ -254,7 +266,9 @@ function selfTest() {
     old: { id: 'dep-ancient', created_on: '2026-12-13T00:00:00Z', deployment_trigger: { metadata: { commit_hash: 'aaaa11112222' } } },
     pend: { id: 'dep-waiting', created_on: '2026-12-15T12:22:45Z', deployment_trigger: { metadata: { commit_hash: 'cc1122334455' } } },
     dep2: { id: 'dep-fresh', created_on: new Date(Date.now() - 2 * 60000).toISOString(), deployment_trigger: { metadata: { commit_hash: 'dd4455667788' } } },
-    dep3: { id: 'dep-twice', created_on: '2026-12-16T04:00:00Z', deployment_trigger: { metadata: { commit_hash: 'c0ffee123456' } } }
+    dep3: { id: 'dep-twice', created_on: '2026-12-16T04:00:00Z', deployment_trigger: { metadata: { commit_hash: 'c0ffee123456' } } },
+    stamp: { id: 'dep-stamp', created_on: '2026-12-16T04:00:00Z', deployment_trigger: { metadata: { commit_hash: 'e7e7e7e7e7e7' } } },
+    stamp2: { id: 'dep-stamp2', created_on: '2026-12-16T04:00:00Z', deployment_trigger: { metadata: { commit_hash: 'e7e7e7e7e7e7' } } }
   };
   const record = [
     JSON.stringify({ surface: 's-pass', deployment_id: 'dep-1', commit: 'c0ffee123456', run_id: 111, workflow: 'w.yml', at: '2026-12-15T10:24:25Z' }),
@@ -268,6 +282,8 @@ function selfTest() {
     /* First line: the run that shipped and then failed at the step that wrote it. Second line: the same
        deployment recorded again by a run that succeeded. */
     JSON.stringify({ surface: 's-recovered', deployment_id: 'dep-twice', commit: 'c0ffee123456', run_id: 111, workflow: 'w.yml', run_conclusion: 'failure', failed_step: 'Commit the line', at: '2026-12-16T04:00:10Z' }),
+    JSON.stringify({ surface: 's-stamped', deployment_id: 'dep-stamp', commit: 'e7e7e7e7e7e7', run_id: 333, run_commit: 'f00df00df00d', stamped_commit: true, workflow: 'w.yml', at: '2026-12-16T04:00:02Z' }),
+    JSON.stringify({ surface: 's-stamped-wrong', deployment_id: 'dep-stamp2', commit: 'e7e7e7e7e7e7', run_id: 334, run_commit: 'beefbeefbeef', stamped_commit: true, workflow: 'w.yml', at: '2026-12-16T04:00:02Z' }),
     JSON.stringify({ surface: 's-recovered', deployment_id: 'dep-twice', commit: 'c0ffee123456', run_id: 222, workflow: 'w.yml', at: '2026-12-16T04:20:00Z' })
   ].join('\n');
   const ctx = {
@@ -277,6 +293,8 @@ function selfTest() {
       if (url.includes('/pages/projects/pend/')) return { ok: true, status: 200, body: { result: [hostFor.pend] } };
       if (url.includes('/pages/projects/dep2/')) return { ok: true, status: 200, body: { result: [hostFor.dep2] } };
       if (url.includes('/pages/projects/dep3/')) return { ok: true, status: 200, body: { result: [hostFor.dep3] } };
+      if (url.includes('/pages/projects/stamp/')) return { ok: true, status: 200, body: { result: [hostFor.stamp] } };
+      if (url.includes('/pages/projects/stamp2/')) return { ok: true, status: 200, body: { result: [hostFor.stamp2] } };
       /* The deploy workflow that writes its own line, still running on the commit the host is serving. */
       if (url.includes('/actions/workflows/dw.yml/runs')) {
         const live = url.includes('head_sha=dd4455667788');
@@ -294,6 +312,8 @@ function selfTest() {
       if (url.includes('/actions/runs/111')) return { ok: true, status: 200, body: { conclusion: 'success', head_sha: 'c0ffee123456aaa', path: '.github/workflows/w.yml' } };
       /* The later run that recorded the same deployment after the first one failed at its commit step. */
       if (url.includes('/actions/runs/222')) return { ok: true, status: 200, body: { conclusion: 'success', head_sha: 'c0ffee123456aaa', path: '.github/workflows/w.yml' } };
+      if (url.includes('/actions/runs/333')) return { ok: true, status: 200, body: { conclusion: 'success', head_sha: 'f00df00df00d', path: '.github/workflows/w.yml' } };
+      if (url.includes('/actions/runs/334')) return { ok: true, status: 200, body: { conclusion: 'success', head_sha: 'f00df00df00d', path: '.github/workflows/w.yml' } };
       if (url.includes('/actions/runs/999')) return { ok: false, status: 404, body: 'Not Found' };
       return { ok: false, status: 404, body: 'unexpected ' + url };
     }
@@ -315,7 +335,11 @@ function selfTest() {
     's-deploying': 'could-not-run',
     /* A deployment whose first line names a failed run is accounted for once a later line names a successful one,
        and it is still red when no later line does (s-shipped-then-failed, above). */
-    's-recovered': 'pass'
+    's-recovered': 'pass',
+    /* The host serves the commit the run stamped, and the line says which commit that run ran on. */
+    's-stamped': 'pass',
+    /* The same claim, but the run it names ran on a different commit: the stamp is not this run's, so it is red. */
+    's-stamped-wrong': 'red'
   };
   return { cfg, ctx, expect };
 }
