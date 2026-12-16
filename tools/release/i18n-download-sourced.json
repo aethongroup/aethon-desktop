@@ -7,10 +7,20 @@
     "tool": "tools/release/i18n-backtranslate.mjs (the back-translation route the hand-edited strings already go through)",
     "route": "https://datum-tr.aethongroup.workers.dev/translate",
     "model": "@cf/meta/m2m100-1.2b",
-    "ran_at": "2026-12-15",
-    "result": "NOT RUN - the account's daily Workers AI allocation is spent",
-    "workers_own_words": "the account's daily Workers AI allocation is spent, so nothing can be translated until it resets; this is the account's quota, not a problem with the strings",
-    "therefore": "every locale below stays English in this build"
+    "ran_at": "2026-12-16",
+    "result": "COULD NOT MEASURE - the route answered, and what came back is not a translation of these words. One word per locale went out and came back as: ha \"Warming\", ig \"Toughened\", ps \"Reliance\", sd \"Fearless\", xh \"Toughened\", yo \"Tagged furniture\", zu \"Dracula\". Not one of them is \"download\", and none is a near miss. A model that answers \"Dracula\" for isiZulu cannot tell a right word from a wrong one, so this is the checker failing, not the terms failing, and the difference decides what happens next: the terms are not rejected, they are unmeasured.",
+    "workers_own_words": "the account allocation had reset and the route served requests; the block is the model, @cf/meta/m2m100-1.2b, on these seven languages",
+    "therefore": "every locale below stays English in this build - unchanged from before, and now for a stated reason rather than an unrun check",
+    "back_translations": {
+      "ha-NG": "Warming",
+      "ig-NG": "Toughened",
+      "ps-AF": "Reliance",
+      "sd-PK": "Fearless",
+      "xh-ZA": "Toughened",
+      "yo-NG": "Tagged furniture",
+      "zu-ZA": "Dracula"
+    },
+    "what_would_unblock_it": "a model that handles these seven, or one native reader per language reading the term beside the English word. Until then the honest state is English plus this record, not a guessed word."
   },
   "sources": {
     "microsoft": {
@@ -32,25 +42,169 @@
     }
   },
   "locales": [
-    {"locale": "ha-NG", "language": "Hausa", "term": "zazzagewa", "source": "microsoft", "source_file": "HAUSA (LATIN).tbx", "source_tag": "ha-Latn-NG", "route_supported": true, "state": "stays English - check not run (quota)"},
-    {"locale": "ig-NG", "language": "Igbo", "term": "budata", "source": "microsoft", "source_file": "IGBO.tbx", "source_tag": "ig-NG", "route_supported": true, "state": "stays English - check not run (quota)"},
-    {"locale": "ps-AF", "language": "Pashto", "term": "رالېښل", "source": "microsoft", "source_file": "PASHTO.tbx", "source_tag": "ps-AF", "route_supported": true, "state": "stays English - check not run (quota)"},
-    {"locale": "sd-PK", "language": "Sindhi", "term": "ڊائونلوڊ", "source": "microsoft", "source_file": "SINDHI.tbx", "source_tag": "sd", "route_supported": true, "state": "stays English - check not run (quota)"},
-    {"locale": "xh-ZA", "language": "Xhosa", "term": "khuphela", "source": "microsoft", "source_file": "ISIXHOSA.tbx", "source_tag": "xh-ZA", "route_supported": true, "state": "stays English - check not run (quota)", "note": "the same entry also lists isikhutshelwa; khuphela is the imperative form a button uses"},
-    {"locale": "yo-NG", "language": "Yoruba", "term": "gbígbà ẹ̀dà fáìlì", "source": "microsoft", "source_file": "YORUBA.tbx", "source_tag": "yo-NG", "route_supported": true, "state": "stays English - check not run (quota)", "note": "a noun phrase, \"the receiving of a file copy\"; it is not the word a button carries and the check will have to decide it"},
-    {"locale": "zu-ZA", "language": "isiZulu", "term": "dawunilona", "source": "microsoft", "source_file": "ISIZULU.tbx", "source_tag": "zu-ZA", "route_supported": true, "state": "stays English - check not run (quota)", "note": "the same entry also lists okwehliswayo; dawunilona is the borrowed form, okwehliswayo the descriptive one"},
-    {"locale": "rw-RW", "language": "Kinyarwanda", "term": "gukurura", "source": "microsoft", "source_file": "KINYARWANDA.tbx", "source_tag": "rw-RW", "route_supported": false, "state": "stays English - the route has no code for this language, so the check cannot read it back"},
-    {"locale": "tg-TJ", "language": "Tajik", "term": "боргирӣ", "source": "microsoft", "source_file": "TAJIK (CYRILLIC).tbx", "source_tag": "tg-Cyrl-TJ", "route_supported": false, "state": "stays English - the route has no code for this language, so the check cannot read it back"},
-    {"locale": "tk-TM", "language": "Turkmen", "term": "göçürip alnan", "source": "microsoft", "source_file": "TURKMEN.tbx", "source_tag": "tk-TM", "route_supported": false, "state": "stays English - the route has no code for this language, so the check cannot read it back"},
-    {"locale": "ug-CN", "language": "Uyghur", "term": "چۈشۈرۈش", "source": "microsoft", "source_file": "UYGHUR.tbx", "source_tag": "ug", "route_supported": false, "state": "stays English - the route has no code for this language, so the check cannot read it back"},
-    {"locale": "ht-HT", "language": "Haitian Creole", "term": null, "source": null, "state": "stays English - no term found in any of the three sources"},
-    {"locale": "jv-ID", "language": "Javanese", "term": null, "source": null, "state": "stays English - no term found in any of the three sources"},
-    {"locale": "ny-MW", "language": "Chichewa", "term": null, "source": null, "state": "stays English - no term found in any of the three sources"},
-    {"locale": "sm-WS", "language": "Samoan", "term": null, "source": null, "state": "stays English - no term found in any of the three sources"},
-    {"locale": "so-SO", "language": "Somali", "term": null, "source": null, "state": "stays English - no term found in any of the three sources"},
-    {"locale": "su-ID", "language": "Sundanese", "term": null, "source": null, "state": "stays English - no term found in any of the three sources"},
-    {"locale": "yi", "language": "Yiddish", "term": null, "source": null, "state": "stays English - no term found in any of the three sources"}
+    {
+      "locale": "ha-NG",
+      "language": "Hausa",
+      "term": "zazzagewa",
+      "source": "microsoft",
+      "source_file": "HAUSA (LATIN).tbx",
+      "source_tag": "ha-Latn-NG",
+      "route_supported": true,
+      "state": "stays English - the check ran and could not read the term back (the model answered nonsense: Warming)"
+    },
+    {
+      "locale": "ig-NG",
+      "language": "Igbo",
+      "term": "budata",
+      "source": "microsoft",
+      "source_file": "IGBO.tbx",
+      "source_tag": "ig-NG",
+      "route_supported": true,
+      "state": "stays English - the check ran and could not read the term back (the model answered nonsense: Toughened)"
+    },
+    {
+      "locale": "ps-AF",
+      "language": "Pashto",
+      "term": "رالېښل",
+      "source": "microsoft",
+      "source_file": "PASHTO.tbx",
+      "source_tag": "ps-AF",
+      "route_supported": true,
+      "state": "stays English - the check ran and could not read the term back (the model answered nonsense: Reliance)"
+    },
+    {
+      "locale": "sd-PK",
+      "language": "Sindhi",
+      "term": "ڊائونلوڊ",
+      "source": "microsoft",
+      "source_file": "SINDHI.tbx",
+      "source_tag": "sd",
+      "route_supported": true,
+      "state": "stays English - the check ran and could not read the term back (the model answered nonsense: Fearless)"
+    },
+    {
+      "locale": "xh-ZA",
+      "language": "Xhosa",
+      "term": "khuphela",
+      "source": "microsoft",
+      "source_file": "ISIXHOSA.tbx",
+      "source_tag": "xh-ZA",
+      "route_supported": true,
+      "state": "stays English - the check ran and could not read the term back (the model answered nonsense: Toughened)",
+      "note": "the same entry also lists isikhutshelwa; khuphela is the imperative form a button uses"
+    },
+    {
+      "locale": "yo-NG",
+      "language": "Yoruba",
+      "term": "gbígbà ẹ̀dà fáìlì",
+      "source": "microsoft",
+      "source_file": "YORUBA.tbx",
+      "source_tag": "yo-NG",
+      "route_supported": true,
+      "state": "stays English - the check ran and could not read the term back (the model answered nonsense: Tagged furniture)",
+      "note": "a noun phrase, \"the receiving of a file copy\"; it is not the word a button carries and the check will have to decide it"
+    },
+    {
+      "locale": "zu-ZA",
+      "language": "isiZulu",
+      "term": "dawunilona",
+      "source": "microsoft",
+      "source_file": "ISIZULU.tbx",
+      "source_tag": "zu-ZA",
+      "route_supported": true,
+      "state": "stays English - the check ran and could not read the term back (the model answered nonsense: Dracula)",
+      "note": "the same entry also lists okwehliswayo; dawunilona is the borrowed form, okwehliswayo the descriptive one"
+    },
+    {
+      "locale": "rw-RW",
+      "language": "Kinyarwanda",
+      "term": "gukurura",
+      "source": "microsoft",
+      "source_file": "KINYARWANDA.tbx",
+      "source_tag": "rw-RW",
+      "route_supported": false,
+      "state": "stays English - the route has no code for this language, so the check cannot read it back"
+    },
+    {
+      "locale": "tg-TJ",
+      "language": "Tajik",
+      "term": "боргирӣ",
+      "source": "microsoft",
+      "source_file": "TAJIK (CYRILLIC).tbx",
+      "source_tag": "tg-Cyrl-TJ",
+      "route_supported": false,
+      "state": "stays English - the route has no code for this language, so the check cannot read it back"
+    },
+    {
+      "locale": "tk-TM",
+      "language": "Turkmen",
+      "term": "göçürip alnan",
+      "source": "microsoft",
+      "source_file": "TURKMEN.tbx",
+      "source_tag": "tk-TM",
+      "route_supported": false,
+      "state": "stays English - the route has no code for this language, so the check cannot read it back"
+    },
+    {
+      "locale": "ug-CN",
+      "language": "Uyghur",
+      "term": "چۈشۈرۈش",
+      "source": "microsoft",
+      "source_file": "UYGHUR.tbx",
+      "source_tag": "ug",
+      "route_supported": false,
+      "state": "stays English - the route has no code for this language, so the check cannot read it back"
+    },
+    {
+      "locale": "ht-HT",
+      "language": "Haitian Creole",
+      "term": null,
+      "source": null,
+      "state": "stays English - no term found in any of the three sources"
+    },
+    {
+      "locale": "jv-ID",
+      "language": "Javanese",
+      "term": null,
+      "source": null,
+      "state": "stays English - no term found in any of the three sources"
+    },
+    {
+      "locale": "ny-MW",
+      "language": "Chichewa",
+      "term": null,
+      "source": null,
+      "state": "stays English - no term found in any of the three sources"
+    },
+    {
+      "locale": "sm-WS",
+      "language": "Samoan",
+      "term": null,
+      "source": null,
+      "state": "stays English - no term found in any of the three sources"
+    },
+    {
+      "locale": "so-SO",
+      "language": "Somali",
+      "term": null,
+      "source": null,
+      "state": "stays English - no term found in any of the three sources"
+    },
+    {
+      "locale": "su-ID",
+      "language": "Sundanese",
+      "term": null,
+      "source": null,
+      "state": "stays English - no term found in any of the three sources"
+    },
+    {
+      "locale": "yi",
+      "language": "Yiddish",
+      "term": null,
+      "source": null,
+      "state": "stays English - no term found in any of the three sources"
+    }
   ],
-  "next": "When the allocation resets, run each sourced term through the route back to English. A term that comes back as \"download\" may enter the pack; one that does not stays English and its back-translation is recorded beside it. The seven with no term need a source before a check can even be attempted.",
+  "next": "The route has been run and the checker is what is missing, not the source. A term enters a pack when a reader - a model that handles the language, or a person - reads it back as \"download\". Nothing ships on a guess.",
   "not_touched": "am-ET is kept exactly as it is, as instructed, and the seven locales that keep interface words in English by his decision (ku-TR, la, mg-MG, eo, ceb-PH, sn-ZW, haw-US) are not in this list at all."
 }
