@@ -28,6 +28,7 @@ on:
       - '**/i18n.js'
       - '**/lucid-union.js'
       - '**/*-packs.json'
+      - '**/locales/*.properties'
       - 'tools/release/i18n-key-parity.mjs'
       - 'tools/release/i18n-placeholders.mjs'
       - '.github/workflows/i18n-key-parity.yml'
@@ -61,6 +62,10 @@ jobs:
       # proved here: a green from a checker nobody has watched fail is not evidence that it can fail.
       # The parse rule, proved the same way as the others: plant the shape that broke ar-EG (a trailing comma,
       # valid JS and invalid JSON) in a throwaway copy of the tree and require this check to name the pack.
+      # STASH ships .properties packs, a third shape. Until this step existed no check read that tree, so STASH was the one
+      # product whose shortfall was unknown rather than zero.
+      - name: STASH's .properties packs carry every key
+        run: node tools/release/i18n-key-parity.mjs --web stash-android-src/app/assets --dir stash-android-src/app/assets/locales --debt tools/release/i18n-key-parity-stash.json
       - name: A pack that does not parse is refused, and named
         run: node tools/release/i18n-key-parity.mjs --parse-fault
       - name: The placeholder rule refuses what it exists for

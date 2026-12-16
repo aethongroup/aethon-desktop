@@ -36,10 +36,33 @@ const dir = opt('dir', path.join(WEB, 'i18n'));   // a tree that keeps its packs
    space; there are no positional slots there, so the two slot checks do not apply and the run says so
    instead of reporting an empty pass. The shape is detected from the tree and can be forced with
    --shape lucid|json, because a check that guesses wrong has to be easy to overrule. */
-const SHAPE = opt('shape', fs.existsSync(path.join(WEB, 'i18n', 'en.json')) && !fs.existsSync(path.join(WEB, 'i18n.js')) ? 'json' : 'lucid');
-const EXT = SHAPE === 'json' ? '.json' : '.js';
+const SHAPE = opt('shape', (() => {
+  const i18n = path.join(WEB, 'i18n');
+  if (fs.existsSync(path.join(i18n, 'en.json')) && !fs.existsSync(path.join(WEB, 'i18n.js'))) return 'json';
+  /* STASH's packs are .properties: one key=value per line, keyed by the key name rather than by an English
+     sentence, and with no positional slot list. Before this shape existed the instrument could not read that
+     tree at all, so STASH was the one product with no shortfall - not because it had none, but because nothing
+     could count it. A number nobody can take is not a number. */
+  if (fs.existsSync(path.join(dir, 'en.properties'))) return 'properties';
+  return 'lucid';
+})());
+const EXT = SHAPE === 'json' ? '.json' : SHAPE === 'properties' ? '.properties' : '.js';
 
+function loadProperties(p) {
+  const out = {};
+  for (const line of fs.readFileSync(p, 'utf8').split('\n')) {
+    const s = line.trimEnd();
+    if (!s.trim() || s.trimStart()[0] === '#' || s.trimStart()[0] === '!') continue;
+    const i = s.indexOf('=');
+    if (i < 0) continue;
+    out[s.slice(0, i).trim()] = s.slice(i + 1).trim();
+  }
+  return out;
+}
 function loadPack(code) {
+  if (SHAPE === 'properties') {
+    try { return loadProperties(path.join(dir, code + '.properties')); } catch (e) { return null; }
+  }
   if (SHAPE === 'json') {
     try { return JSON.parse(fs.readFileSync(path.join(dir, code + '.json'), 'utf8')); } catch (e) { return null; }
   }
@@ -52,7 +75,9 @@ function loadPack(code) {
   try { return JSON.parse(t.slice(i, j + 1)); } catch (e) { return null; }
 }
 let declared, SRC = [];
-if (SHAPE === 'json') {
+if (SHAPE === 'properties') {
+  declared = Object.keys(loadProperties(path.join(dir, 'en.properties')));
+} else if (SHAPE === 'json') {
   declared = Object.keys(JSON.parse(fs.readFileSync(path.join(dir, 'en.json'), 'utf8')));
 } else {
   declared = JSON.parse(fs.readFileSync(path.join(WEB, 'i18n-src.json'), 'utf8')).keys;
@@ -62,7 +87,7 @@ if (SHAPE === 'json') {
 }
 const filesFound = fs.readdirSync(dir).filter((f) => f.endsWith(EXT));
 const codes = filesFound.map((f) => f.slice(0, -EXT.length))
-  .filter((c) => c !== 'en' && (SHAPE === 'json' ? true : fs.readFileSync(path.join(dir, c + '.js'), 'utf8').includes('window.LUCIDTR['))).sort();
+  .filter((c) => c !== 'en' && (SHAPE !== 'lucid' ? true : fs.readFileSync(path.join(dir, c + '.js'), 'utf8').includes('window.LUCIDTR['))).sort();
 
 const fails = [];
 const declaredSet = new Set(declared), srcSet = new Set(SRC);
@@ -168,7 +193,7 @@ const driftCells = sumBy((k) => cls(k) === 'keyset_drift');
 /* A green has to name its coverage, or "0 problems" and "0 packs checked" read the same. */
 console.log('asked ' + declared.length + ' declared key(s) and ' + SRC.length + ' slot(s) of ' + checked + ' pack(s) in ' + dir
   + ' (' + SHAPE + ' shape, ' + checked + ' of ' + codes.length + ' pack file(s) read of ' + filesFound.length + ' found)'
-  + (SHAPE === 'json' ? ' - keyed packs, so the slot checks do not apply to this tree' : ''));
+  + (SHAPE === 'json' || SHAPE === 'properties' ? ' - keyed packs, so the slot checks do not apply to this tree' : ''));
 if (!checked) { console.log('FAIL: no pack was checked, so a green here would mean nothing'); process.exit(2); }
 console.log('known debt, counted: ' + decisionCells + ' cell(s) on ' + new Set(Object.keys(measured).filter((k) => cls(k) === 'decision')).size + ' untranslated string(s) that need a person, and ' + driftCells + ' cell(s) of keyset drift on ' + new Set(Object.keys(measured).filter((k) => cls(k) === 'keyset_drift')).size + ' string(s) that older packs never received (mechanical top-up)');
 if (shrunk.length) {
