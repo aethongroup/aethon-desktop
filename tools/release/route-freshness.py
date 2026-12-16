@@ -447,8 +447,16 @@ def source_stamp_guard(dupfeed):
     limit = RF_MAX_AGE_FULL_MIN if full_read else RF_MAX_AGE_MIN
     kind = "full read" if full_read else "windowed"
     if age > limit:
-        print(f"STALE SOURCE: {age:.0f} min old, past the {limit} min limit for a {kind} source - this run is not a green")
-        return 3
+        # A STALE SOURCE IS A RED, NOT A COULD-NOT-RUN. Measured 2026-12-15/16: the source was frozen at
+        # 2026-12-15T05:22:51.934Z because the deploy that publishes it had failed, this branch answered exit 3
+        # for hours, and a could-not-run is the one verdict nobody acts on - the lane went quiet instead of
+        # saying its input had died. The line names the file, the stamp it is frozen at and its age, so a reader
+        # knows which input to chase without reading this code.
+        print(f"FAIL: the duplicate report is stale - duplicate-names.json is frozen at generated {gen}, "
+              f"{age:.0f} min old, past the {limit} min limit for a {kind} source. The check is measuring nothing "
+              f"until that file is regenerated; the generator is tools/release/duplicate-names.mjs and it is "
+              f"published by the downloads-page deploy.")
+        return 1
     print(f"SOURCE AGE: within the {limit} min limit for a {kind} source")
     if last is not None and t < last:
         print(f"SOURCE WENT BACKWARDS: {state.get('last_generated')} -> {gen} - the deploy is older than "
