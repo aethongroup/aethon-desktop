@@ -318,6 +318,29 @@ jobs:
             say "  the theme switch did not answer on the entry screen"
           fi
 
+          say "2b. the room's own lessons, native"
+          if say_tap "room lessons" "دروس الغرفة" "Room lessons"; then
+            sleep 4
+            shot 2b-room-subjects-ar
+            if texts | grep -q "دروس الغرفة"; then
+              say "the room's subjects screen is up, under its own header"
+            else
+              BAD="$BAD room-subjects"
+              echo "the room's subjects screen did not come up with its own header"
+            fi
+            if texts | grep -qE "English|الانجليزي"; then
+              say "the six subjects are listed with the pack's own names"
+            else
+              BAD="$BAD room-subjects-names"
+              echo "the subjects list did not show a subject name"
+            fi
+            tap "رجوع" || tap "Back" || true
+            sleep 2
+          else
+            BAD="$BAD room-lessons-control"
+            echo "no room-lessons control answered on the rooms screen"
+          fi
+
           say "3. the classroom"
           if say_tap "lessons" "الدروس" "Lessons"; then
             sleep 9

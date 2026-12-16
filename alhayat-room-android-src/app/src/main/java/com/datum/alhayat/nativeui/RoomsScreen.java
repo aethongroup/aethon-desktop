@@ -101,8 +101,23 @@ final class RoomsScreen implements NativeRoot.Screen {
             @Override public void onClick(View v) { r.go(new RoomScreen(r)); }
         });
 
+        android.widget.Button roomLessons = new android.widget.Button(r.act);
+        roomLessons.setText(root.t("دروس الغرفة","Room lessons"));
+        roomLessons.setAllCaps(false);
+        roomLessons.setTextSize(16f);
+        roomLessons.setTextColor(r.p.accentInk);
+        roomLessons.setBackground(r.p.rounded(r.p.accent, 14, r.act));
+        roomLessons.setStateListAnimator(null);
+        LinearLayout.LayoutParams rllp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, Palette.dp(r.act, 52));
+        rllp.topMargin = Palette.dp(r.act, 10);
+        col.addView(roomLessons, rllp);
+        roomLessons.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { r.go(new SubjectsScreen(r)); }
+        });
+
         android.widget.Button lessons = new android.widget.Button(r.act);
-        lessons.setText(root.t("الدروس","Lessons"));
+        lessons.setText(root.t("الفصول","Classroom"));
         lessons.setAllCaps(false);
         lessons.setTextSize(16f);
         lessons.setTextColor(r.p.text);
