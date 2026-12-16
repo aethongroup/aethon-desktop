@@ -60,6 +60,22 @@ jobs:
         with:
           ref: ${{ github.sha }}
 
+      - name: The page this package carries, composed from the shell this tree builds
+        # The package used to carry whatever assets/app.html was committed, and that file was a snapshot of the
+        # shell stamped by hand: every package for three releases declared room shell 1.5.16 while the host served
+        # 1.5.21, and the app on his phone opened that room. The composition is a build step now, from the shell's
+        # own tree, at the version that tree names - so the page and the version stamped into it cannot disagree.
+        run: |
+          set -euo pipefail
+          SHELL_V=$(node -p "(require('./alhayat-room/app/version.json').webVersion) || (require('./alhayat-room/app/version.json').version)")
+          echo "the shell this tree builds: alhayat-room-web-$SHELL_V"
+          python3 alhayat-room-android-src/bundle-page.py \
+            --src alhayat-room/app \
+            --out alhayat-room-android-src/app/src/main/assets/app.html \
+            --room-base https://alhayat-room.aethongroup.workers.dev/room/hayat \
+            --version "$SHELL_V"
+          echo "packaged page: $(wc -c < alhayat-room-android-src/app/src/main/assets/app.html) bytes, sha256 $(sha256sum alhayat-room-android-src/app/src/main/assets/app.html | cut -d' ' -f1)"
+
       - name: The page inside the package is the version this run was asked for
         env:
           WANT_VN: ${{ inputs.version }}
@@ -152,6 +168,27 @@ jobs:
           ./build-apk.sh --stacktrace
           ls -l app/build/outputs/apk/release/
           test -f app/build/outputs/apk/release/app-release.apk || { echo "FAIL: the build finished and there is no app-release.apk"; exit 1; }
+
+      - name: The page inside the built APK, held to the guards
+        if: ${{ inputs.feed_only != true }}
+        # Measured on the artifact, not on the tree. A guard that reads app/src/main/assets/app.html proves the
+        # source; he installs the APK. So the page is taken back out of the APK this run built and every guard,
+        # the version and the shell stamp are read there - the bytes a phone will actually run.
+        run: |
+          set -euo pipefail
+          APK=alhayat-room-android-src/app/build/outputs/apk/release/app-release.apk
+          unzip -p "$APK" assets/app.html > /tmp/inapk.html || { echo "FAIL: the APK carries no assets/app.html"; exit 1; }
+          echo "page inside the APK: $(wc -c < /tmp/inapk.html) bytes, sha256 $(sha256sum /tmp/inapk.html | cut -d' ' -f1)"
+          SHELL_V=$(node -p "(require('./alhayat-room/app/version.json').webVersion) || (require('./alhayat-room/app/version.json').version)")
+          python3 alhayat-room-android-src/page-guards.py --page /tmp/inapk.html --shell-version "$SHELL_V"
+          OUT=$(python3 alhayat-room-android-src/page-guards.py --page /tmp/inapk.html --version-from-page)
+          WANT="${{ inputs.version }} ${{ inputs.version_code }}"
+          [ "$OUT" = "$WANT" ] || { echo "FAIL: the page inside the APK says '$OUT' and this run was asked for '$WANT'"; exit 1; }
+          grep -q "content=\"alhayat-room-web-$SHELL_V\"" /tmp/inapk.html \
+            || { echo "FAIL: the page inside the APK does not declare room shell alhayat-room-web-$SHELL_V, which is the shell this tree builds"; exit 1; }
+          unzip -p "$APK" assets/build-identity.json > /tmp/inapk-identity.json || { echo "FAIL: the APK carries no assets/build-identity.json"; exit 1; }
+          echo "build identity inside the APK:"; cat /tmp/inapk-identity.json
+          echo "PASS: the packaged page carries alhayat-room-web-$SHELL_V, $OUT, and the credit line"
 
       - name: The number this build carries is above the one already on a phone
         if: ${{ inputs.feed_only != true }}

@@ -104,6 +104,20 @@ proof() {
     *) fail "adb install did not report Success for $apk: $(echo "$out" | tail -1)" ;;
   esac
 
+  # What the device carries now, read from the device rather than assumed from the install: adb reporting
+  # Success is a claim about the transfer, not about which build the phone will start. Run 49902912215 read
+  # versionCode 20707 before and after, shot six screens, and its frames were evidence about the build that
+  # was already there - the same defect class as a gate whose default state is pass. Nothing below this line
+  # runs on a device that did not change, because everything below it is a measurement of the artifact.
+  local post_ver
+  post_ver=$($ADB shell dumpsys package "$pkg" 2>/dev/null | tr -d '\r' | awk -F= '/^[[:space:]]*versionCode=/{split($2,a," "); print a[1]; exit}')
+  echo "the device carries $pkg at versionCode ${post_ver:-none} after installing versionCode $vcode"
+  [ -n "$post_ver" ] || fail "the device reports no versionCode for $pkg after installing it, so whether the install replaced the app was not measured"
+  [ "$post_ver" = "$vcode" ] || fail "the device carries versionCode $post_ver after installing $vcode: the install did not replace the app, so every screen read from here would be the build that was already on the phone"
+  if [ -n "${pre_ver:-}" ] && [ "$pre_ver" = "$post_ver" ] && [ -z "${pre_path:-}" ]; then
+    fail "the device carried versionCode $pre_ver before the install and $post_ver after it, so nothing was upgraded and nothing here is evidence about $apk"
+  fi
+
   local act
   act=$($ADB shell cmd package resolve-activity --brief "$pkg" 2>/dev/null | tail -1 | tr -d '\r')
   [ -n "$act" ] || fail "$pkg installed but the device resolves no launchable activity for it"
