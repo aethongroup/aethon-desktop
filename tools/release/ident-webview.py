@@ -179,7 +179,13 @@ PRESS_JS = """
   const want = %s;
   const norm = s => (s || '').replace(/\s+/g, ' ').trim().toLowerCase();
   const vis = e => e.offsetParent !== null;
-  const els = [...document.querySelectorAll('button, a, [role="button"], [role="tab"], li, div, span, label')];
+  // The SAME set of elements, and the same label, that pressable_labels() reports. They used to differ - this
+  // list carried li/div/span/label and no input/select, that one carried input/select and no li/div/span - so a
+  // page could list a control as pressable and then refuse to press it. The 23:39 run did exactly that: the
+  // watch timeline listed Templates as pressable at +1.78s, readiness passed, and all four presses refused
+  // "no element whose own text, accessible name or short-tail text is Templates". One page, two answers.
+  const els = [...document.querySelectorAll('button, a, [role="button"], [role="tab"], input, select')];
+  const label = e => norm(e.textContent || e.value || e.getAttribute('aria-label') || e.title || '');
   const smaller = list => list.sort((a, b) => {
     const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
     return ra.width * ra.height - rb.width * rb.height;
@@ -190,17 +196,21 @@ PRESS_JS = """
   //   3. its own text STARTS with the label and carries only a short tail - a tab with a count, such as
   //      "Templates 12". Rule 1 missed every tab on the 20:14 run because of tails like that, and the
   //      accessible tree reported the same tabs with zero area, so bounds were not an alternative.
-  const exact = els.filter(e => vis(e) && norm(e.textContent) === want);
+  const exact = els.filter(e => vis(e) && label(e) === want);
   if (exact.length) { const e = smaller(exact); e.scrollIntoView({block:'center'}); e.click();
-    return {ok: true, rule: 'exact text', tag: e.tagName, text: norm(e.textContent)}; }
+    return {ok: true, rule: 'exact text', tag: e.tagName, text: label(e)}; }
   const aria = els.filter(e => vis(e) && (norm(e.getAttribute('aria-label')) === want || norm(e.title) === want));
   if (aria.length) { const e = smaller(aria); e.scrollIntoView({block:'center'}); e.click();
     return {ok: true, rule: 'accessible name', tag: e.tagName, text: norm(e.getAttribute('aria-label') || e.title)}; }
-  const lead = els.filter(e => { const t = norm(e.textContent);
+  const lead = els.filter(e => { const t = label(e);
     return vis(e) && t.startsWith(want) && (t.length - want.length) <= 6; });
   if (lead.length) { const e = smaller(lead); e.scrollIntoView({block:'center'}); e.click();
-    return {ok: true, rule: 'text with a short tail', tag: e.tagName, text: norm(e.textContent)}; }
-  return {ok: false, reason: 'no element whose own text, accessible name or short-tail text is ' + JSON.stringify(want)};
+    return {ok: true, rule: 'text with a short tail', tag: e.tagName, text: label(e)}; }
+  // A refusal says what the page did offer, read the same way that failed, so the next run is not another
+  // guess about which of the two readings is right.
+  const seen = [...new Set(els.filter(vis).map(label).filter(Boolean))].slice(0, 25);
+  return {ok: false, reason: 'no element whose own text, accessible name or short-tail text is '
+    + JSON.stringify(want) + '; the page offers: ' + (seen.join(' | ') || '<nothing pressable>')};
 })()
 """
 
