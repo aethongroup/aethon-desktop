@@ -44,7 +44,10 @@ on:
         type: string
 
 permissions:
-  contents: read
+  # contents: write, for the deployment record at the end of the promote job: one line appended to
+  # tools/ci/surface-deployments.jsonl and pushed, which is how the provenance check can trace
+  # prism-axd to the run that deployed it. The deploy itself writes nothing to this repository.
+  contents: write
   actions: write   # the script dispatches prism-web-release.yml and watches it
 
 concurrency:
@@ -302,3 +305,47 @@ jobs:
             exit 1
           }
           echo "the live page matches the expected $EXPECT"
+
+      # The line that makes this deployment traceable. Surface provenance found this project serving a
+      # deployment no workflow recorded - "FAIL: prism-axd: the host is serving deployment
+      # fa589b48-94f6-46cd-ba9c-f6f7630fb896 (c309c60b9f81, 2026-12-15T18:40:46.668915Z)" - because
+      # nothing in this chain wrote one. It is written after the promote and the read-backs above, so it
+      # cannot claim a deployment that did not land.
+      #
+      # --commit "$GITHUB_SHA" is right for THIS surface and was checked, not assumed: deploy-prism.sh
+      # runs `wrangler pages deploy` with no --commit, so the host records the commit from the CI
+      # environment, and the deployment provenance named (c309c60b) is a commit in this repository.
+      # alhayat's record takes the site tree's commit instead, because its host names bench-alhayat's.
+      - name: Record it, so provenance can trace this surface to this run
+        if: steps.preview.outputs.noop == ''
+        shell: bash
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 958e5017e0e74e6858938ea978382ae9
+        run: |
+          set -euo pipefail
+          rc=0
+          node tools/ci/record-deployment.mjs --surface prism-axd --project prism --from-host \
+            --commit "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" \
+            --workflow prism-web-deploy.yml > /tmp/record.txt 2>&1 || rc=$?
+          cat /tmp/record.txt
+          bash tools/release/gate-exit.sh "the deployment record for prism-axd" "$rc" /tmp/record.txt
+        id: rec
+
+      - name: Commit the line
+        if: steps.preview.outputs.noop == '' && steps.rec.outcome == 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'aethon-ci-agent'
+          git config user.email 'ci@aethon.group'
+          if [ -z "$(git status --porcelain -- tools/ci/surface-deployments.jsonl)" ]; then
+            echo 'nothing to commit: the line was already recorded'; exit 0
+          fi
+          git add tools/ci/surface-deployments.jsonl
+          git commit -m "surface record: prism-axd deployment from run $GITHUB_RUN_ID"
+          for i in 1 2 3; do
+            if git push origin HEAD:main; then echo pushed; exit 0; fi
+            git pull --rebase origin main
+          done
+          echo 'FAIL: could not push the record after three attempts'; exit 1
