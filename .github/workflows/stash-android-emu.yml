@@ -449,10 +449,18 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 33
-          target: google_apis
+          # aosp_atd, not google_apis: the Automated Test Device image strips Google services and the
+          # heavier parts of the launcher, and boots far faster. On 16 Dec the google_apis guest never came
+          # up inside the default timeout (run 49702328835, GitHub's annotation: "Timeout waiting for
+          # emulator to boot"), so this is the one thing worth changing before giving up on hosted runners.
+          target: aosp_atd
           arch: arm64-v8a
           profile: pixel_2
           disable-animations: true
+          # The job's own ceiling is 45 minutes, and the fetch and setup before the emulator take about
+          # three. Thirty minutes of boot budget fits inside that and is the longest a boot can be given
+          # without the job's own timeout cutting it off mid-boot with no annotation to read.
+          emulator-boot-timeout: 1800
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
           script: |
             set -uo pipefail
