@@ -3393,3 +3393,23 @@ The rule that follows: a grep answers the question it was asked, and the questio
 there" but "does the box move". The test for the mechanism is a simulated inset that moves the bar and the work
 area by exactly the inset with their gaps unchanged, and a bottom control that rises by exactly the gesture
 inset - the same measurement ORION was proved with. Anything less is a name, and a name is not a mechanism.
+
+## An asset's timestamp is the present, not the history (measured 2026-12-16)
+
+A release's assets carry `created_at`, and it is tempting to read it as the record of what the release held
+and when. It is not. A re-upload replaces the asset: new asset id, new `created_at`, same release. So the
+timestamp dates the copy that is there now, and it cannot be read backwards.
+
+What that cost: `assert-feed-newest` refused the site deploy at 07:33 over two rows, and the run's log named
+them `lucid/linux` and `lucid/linux-deb`. From outside the log I read the assets of lucid-desktop-v1.10.65,
+saw an exe, an AppImage, a deb and no dmg, and concluded the two rows were the mac ones - the release "has no
+mac build". The dmgs in that same listing carry `created_at` 07:49:31Z, which is seventeen minutes AFTER the
+generation that was being judged: they were uploaded later, to the release that already existed. My reading
+was a statement about 09:44Z dressed as a statement about 07:28Z, and a patch was built on it before the log
+corrected it.
+
+The rule: an asset timestamp answers "when did this copy arrive", never "what did this release carry then".
+To judge a past state, use a record taken at that moment - the generation, the run's own log, the feed as it
+was served then. Where no such record exists, the honest answer is that the history is not available from the
+API, not an inference from the newest timestamps. A release's asset history has no reader; do not build one
+out of `created_at`.
