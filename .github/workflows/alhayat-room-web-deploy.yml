@@ -94,11 +94,11 @@ jobs:
         run: bash alhayat-room/build.sh
 
       # The bytes guard, as a caller of the one script the other products use. It sits after the build
-      # because both documents it reads only exist once build.sh has run, and it compares the served
-      # document's version and commit with the ones this tree would ship: same version, different commit,
-      # refuse. INTERIM - see the products.json entry: the room's document names its build from the version
-      # rather than from the bytes, so the derived-id comparison the other four products use cannot work
-      # here yet. It replaces this the day build.sh writes a content id into the document.
+      # because both documents it reads only exist once build.sh has run: the built document it compares
+      # against, and the id build.sh derived from app/. The comparison is the one the other four products
+      # get - the tree's derived id against the build the site serves, held to the version label - so a
+      # rebuild with the same commit moves the id and a version that did not move is refused. The interim
+      # version-and-commit comparison is deleted, not kept beside it.
       - name: The bytes do not move under a version that did not
         run: bash tools/release/web-bytes-guard.sh alhayat-room
 
