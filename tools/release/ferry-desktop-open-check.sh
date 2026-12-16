@@ -61,7 +61,11 @@ verdict() {  # <sha> <installed> <engine> <info> <window> <frame> <content>
     fi
   fi
   if [ "$window" != "yes" ]; then
-    echo "FAIL: the app is running but no window carrying $PRODUCT or the executable's class exists"
+    # $PRODUCT is a global the run sets and the self-test does not, and this file runs under set -u: the
+    # unbound name ended the shell here instead of returning a verdict, which is why the self-test printed
+    # three passes and then exited 1 without ever reaching its fourth case. The verdict is a function of the
+    # seven facts it is given, as this file's own header says, so the name defaults rather than being required.
+    echo "FAIL: the app is running but no window carrying ${PRODUCT:-the product} or the executable's class exists"
     return 1
   fi
   if [ "$frame" != "yes" ]; then
