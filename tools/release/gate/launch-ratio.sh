@@ -276,13 +276,18 @@ else
   # The clock starts BEFORE the tap is sent. Taken after it, a frame drawn while adb was still
   # returning counted as before the clock started: run 48279415708 printed "first frame -814 ms after
   # the tap", which is not a measurement, and a negative number cannot trip a 3000 ms budget.
-  t0=$(date +%s%3N)
+  # Milliseconds from a monotonic clock. The comment above already records a run that printed "first
+  # frame -814 ms after the tap" and could not trip a budget; that was one shape of the same defect, and
+  # the other is a wall-clock step during the wait, which makes the loop exit at once or never. /proc/uptime
+  # cannot step, and a negative delta is treated as no measurement rather than as zero.
+  t0=$(cut -d' ' -f1 /proc/uptime)
+  elapsed_ms() { awk -v a="$t0" -v b="$(cut -d' ' -f1 /proc/uptime)" 'BEGIN{printf "%d", (b-a)*1000}'; }
   adb shell input tap 540 1200 >/dev/null 2>&1
   after=$before
-  while [ $(( $(date +%s%3N) - t0 )) -lt "$TAP_BUDGET_MS" ]; do
+  while [ "$(elapsed_ms)" -ge 0 ] && [ "$(elapsed_ms)" -lt "$TAP_BUDGET_MS" ]; do
     after=$(adb shell dumpsys gfxinfo "$PKG" 2>/dev/null | tr -d '\r' | sed -n 's/^Total frames rendered: //p' | head -1)
     if [ -n "$before" ] && [ -n "$after" ] && [ "$after" -gt "$before" ] 2>/dev/null; then
-      TAP_MS=$(( $(date +%s%3N) - t0 )); break
+      TAP_MS=$(elapsed_ms); break
     fi
     sleep 0.1
   done
