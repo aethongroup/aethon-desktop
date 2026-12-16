@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-15T15:22:19.041Z",
+  "generated": "2026-12-16T18:45:39.441Z",
   "families": {
     "forge": {
       "windows": [
@@ -269,6 +269,25 @@
       ],
       "web": null
     },
+    "hub": {
+      "windows": [
+        "hub-v"
+      ],
+      "linux": [
+        "hub-v"
+      ],
+      "linux-deb": [
+        "hub-v"
+      ],
+      "mac": [
+        "hub-v"
+      ],
+      "mac-intel": [
+        "hub-v"
+      ],
+      "android": null,
+      "web": null
+    },
     "alhayat-room": {
       "windows": [
         "alhayat-room-desktop-v"
@@ -522,6 +541,16 @@
       "android": [
         "alhayat-android-v"
       ],
+      "web": null
+    },
+    "hub": {
+      "desk": [
+        "hub-v"
+      ],
+      "mac": [
+        "hub-v"
+      ],
+      "android": null,
       "web": null
     },
     "alhayat-room": {
