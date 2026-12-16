@@ -433,7 +433,9 @@ async function main() {
   let list = declared.surfaces || [];
   if (ONLY) list = list.filter((s) => s.surface === ONLY || s.project === ONLY);
   if (!list.length) { console.log(`FAIL: --only ${ONLY} names no surface in ${SURFACES}`); process.exit(1); }
-  const ctx = { account: CF_ACCOUNT, cfToken: CF_TOKEN, ghToken: GH_TOKEN, recordDefault: declared.record_default, http };
+  /* writerRepo is the repository this check runs in: the one the clock writes the record in for surfaces it does
+     not own. Without it the fallback never fires and every cross-repository surface reads as "no record at all". */
+  const ctx = { account: CF_ACCOUNT, cfToken: CF_TOKEN, ghToken: GH_TOKEN, recordDefault: declared.record_default, writerRepo: WRITER_REPO, http };
 
   const missing = [];
   if (!CF_TOKEN) missing.push('CF_API_TOKEN (Cloudflare read)');
