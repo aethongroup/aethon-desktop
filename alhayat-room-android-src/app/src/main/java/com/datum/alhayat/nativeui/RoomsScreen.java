@@ -103,6 +103,10 @@ final class RoomsScreen implements NativeRoot.Screen {
 
         android.widget.Button roomLessons = new android.widget.Button(r.act);
         roomLessons.setText(root.t("دروس الغرفة","Room lessons"));
+        /* a handle that cannot be confused with the line of text above it: the walk taps by name, and
+           two nodes carrying the same words is how a walk presses the wrong one and reports a screen
+           that never opened */
+        roomLessons.setContentDescription("room-lessons");
         roomLessons.setAllCaps(false);
         roomLessons.setTextSize(16f);
         roomLessons.setTextColor(r.p.accentInk);

@@ -319,7 +319,7 @@ jobs:
           fi
 
           say "2b. the room's own lessons, native"
-          if say_tap "room lessons" "دروس الغرفة" "Room lessons"; then
+          if say_tap "room lessons" "room-lessons" "دروس الغرفة"; then
             sleep 4
             shot 2b-room-subjects-ar
             if texts | grep -q "دروس الغرفة"; then
