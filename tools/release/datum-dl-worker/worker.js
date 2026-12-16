@@ -93,21 +93,27 @@ function versionIsNewer(a, b, pre) {
    Two tags from different families cannot be compared with one prefix, so each is parsed with the
    prefix it actually carries. A tag that does not parse loses to one that does. */
 function newestTagFor(env, repo, prefixes, refresh) {
-  var chain = Promise.resolve(null);
-  prefixes.forEach(function (pre) {
-    chain = chain.then(function (best) {
-      return tagsFor(env, repo, pre, refresh).then(function (t) {
-        if (!t || !t.ok || !t.tags || !t.tags.length) return best;
-        var sorted = t.tags.slice().sort(function (a, b) { return cmpTagsDesc(a, b, pre); });
-        var candidate = sorted[0];
-        if (!candidate) return best;
-        if (!best) return candidate;
-        var bestPre = prefixes.filter(function (x) { return familyMatch(best, x); })[0] || pre;
-        return newerAcross(candidate, pre, best, bestPre) ? candidate : best;
-      }).catch(function () { return best; });
+  /* By PUBLICATION TIME, from the release list, which is already ordered by it.
+     This used to sort tag names with cmpTagsDesc, which parses a version out of the name. That is right
+     for a tag that carries one (eon-desktop-v1.2.3) and wrong for a tag that carries a commit-derived
+     build id: PRISM's web tags are prism-web-v1a50dd0 tonight and prism-web-v4961798 from 2026-12-10,
+     and the sort read "1a50dd0" as 1, so it named the ten-day-old release as the newest. Every /version
+     answer for PRISM web then said document_behind against a tag older than the one it was serving - a
+     flag that can never clear, about a release that is not newer at all.
+     A tag name is not an ordering. The release list is (CREATED_AT DESC, one cached read that the walk
+     already makes), so the newest tag is the first release on it whose tag belongs to the family.
+     A list that cannot be read returns null rather than a guess: the caller then answers from the
+     document, which is the row the feed serves, and does not claim anything is behind. */
+  return releases(env, repo, refresh, 1).then(function (list) {
+    var found = null;
+    (list || []).some(function (r) {
+      var tag = String((r && (r.tag_name || r.tagName)) || "");
+      if (!tag) return false;
+      if ((prefixes || []).some(function (pre) { return familyMatch(tag, pre); })) { found = tag; return true; }
+      return false;
     });
-  });
-  return chain;
+    return found;
+  }).catch(function () { return null; });
 }
 
 /* Is the row the document carries behind the newest tag this route has? Both tags are parsed with the
