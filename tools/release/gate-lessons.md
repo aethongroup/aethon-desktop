@@ -3458,3 +3458,18 @@ The rule: when a harness reads a generated artifact, the red says nothing until 
 the same pass. Run it there, or make the harness build what it reads. This is the single-sample lesson one step
 earlier: both are the instrument being wrong about a product that was fine, and both cost a false red that
 someone has to re-derive by hand.
+
+## --log-failed can return nothing on a run that is visibly red (measured 2026-12-16)
+
+`gh run view <id> --log-failed` printed nothing for run 49753863416 and for run 49753863457, both of which are
+red with a printed RESULT line. The working method, and it works on both: `gh run view <id> --log`, strip ANSI
+colour (`sed 's/\x1b\[[0-9;]*m//g'`), then grep the RESULT or FAIL line.
+
+Why it matters: an empty diagnostic is not evidence that the step printed nothing. The next reader concludes
+"the step failed before it printed anything" and goes looking for a crash that did not happen. If a diagnostic
+returns empty on something you can see is broken, say which method worked, and say explicitly whether the step
+printed nothing or the log was not retrievable - those are different facts and only one of them is about the job.
+
+A real instance of the other case: in the same run 49753863457, the `half-strings (cortex/desk-src/app/i18n)`
+job failed while every other matrix leg passed, and its log carries only the checkout lines - no RESULT, no
+FAIL. That one is "the step printed nothing", and it is still unexplained.
