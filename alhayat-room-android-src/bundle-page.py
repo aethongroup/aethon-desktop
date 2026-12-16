@@ -69,11 +69,18 @@ def main():
     for brand in sorted(set(re.findall(r'["\'](brand/[^"\']+\.png)["\']', html))):
         if os.path.exists(os.path.join(S, brand)):
             html = html.replace('"%s"' % brand, '"%s"' % datauri(brand, 'image/png'))
-    # the subject icons are built at runtime from a path, so the files themselves are inlined
-    for name in ('access', 'excel', 'outlook', 'powerpoint', 'word'):
-        p = 'icons/%s.svg' % name
-        if os.path.exists(os.path.join(S, p)):
-            html = html.replace('"%s"' % p, '"%s"' % datauri(p, 'image/svg+xml'))
+    # the subject icons are built at runtime from a path, so the files themselves are inlined. This walked a
+    # hand-written tuple of five names until 2026-12-17, and the day a sixth and seventh subject were added the
+    # page was refused for the two files the list did not name - which is the list doing its job loudly, and
+    # still the wrong shape: a list of names is a second source for what the page references. It reads the
+    # directory now, so an icon that exists is an icon that travels, and the refusal below stays as the backstop
+    # for anything else the page points at.
+    icon_dir = os.path.join(S, 'icons')
+    for fn in (sorted(os.listdir(icon_dir)) if os.path.isdir(icon_dir) else []):
+        if not fn.endswith('.svg'):
+            continue
+        p = 'icons/%s' % fn
+        html = html.replace('"%s"' % p, '"%s"' % datauri(p, 'image/svg+xml'))
 
     html = html.replace('<link rel="stylesheet" href="styles.css">',
                         '<style>\n%s\n%s\n</style>' % (fonts_css, css))

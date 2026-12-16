@@ -58,13 +58,17 @@ GUARDS = [
         'refuses': 'the credit line the centre asked for is missing from the page',
     },
     {
-        'id': 'names-datum',
-        'says': 'the page carries the name he asked to keep: Al-Hayat Room, and DATUM, in English',
-        'absent': [],
-        'present': ['Al-Hayat Room', 'DATUM', 'All rights reserved'],
-        'refuses': 'the page carries no English credit line: it must name Al-Hayat Room and DATUM with a '
-                   'rights line, because a page that names neither is a page nobody can trace to us',
+        'id': 'names-no-datum',
+        'says': 'the page carries the centre and the ministry line, and no DATUM mark',
+        'absent': ['DATUM'],
+        'present': ['مركز الحياة للتدريب المهني', 'مرخص من وزارة العمل'],
+        'refuses': 'Al-Hayat is the centre\'s app: it is published under their name, so the DATUM mark must not '
+                   'appear in it and the ministry line must. This guard used to require the DATUM credit line, '
+                   'because that was what he asked for on 2026-12-15; on 2026-12-17 he settled it the other way - '
+                   'the app goes to the centre as their gift, not as our product - so the check now enforces the '
+                   'opposite. The window-title rule that needs the DATUM mark still holds for every other product.',
     },
+
 ]
 
 

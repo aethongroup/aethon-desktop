@@ -35,8 +35,16 @@ const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
 };
+/* A NAMED SCREEN CAN BE OPENED DIRECTLY. The app restores the section you were last in, which is right for him
+   and wrong for anything that has to look at a named screen: driving it by clicks kept landing back inside the
+   lesson that was open. ?screen=subjects (or room, code, progress, settings, subject/<id>, lesson/<id>) sets the
+   route at boot, and it also suppresses the restore for that load so the named screen is the one that draws. */
+const QS = new URLSearchParams(location.search);
+const WANT_SCREEN = (QS.get("screen") || "").trim();
+const SCREEN_OK = /^(room|subjects|code|progress|settings|subject|lesson)(\/[A-Za-z0-9_-]+)?$/.test(WANT_SCREEN);
+
 const state = {
-  lang: LS.get("ah.lang", "ar"),
+  lang: (QS.get("lang") || "").startsWith("en") ? "en" : LS.get("ah.lang", "ar"),
   progress: LS.get("ah.progress", {}),          // {lessonId:{ex:{i:true},done:true}}
   recent: LS.get("ah.recent", []),              // [{id, at}] newest first, the lessons he actually opened
   room: { connected: false, people: [], messages: [], me: null, beat: null,
@@ -48,8 +56,8 @@ const state = {
   cam: null, camBusy: false, picMsg: "", avatars: false,
   code: { lang: LS.get("ah.code.lang", "javascript"), src: LS.get("ah.code.src", {}), out: null, err: null, frame: null, busy: false, ran: false, explain: null },
   colour: LS.get("ah.colour", { mode: "cycle", pos: 0, dir: 1, seg: 30000 }),
-  theme: LS.get("ah.theme", "system"),          // system | light | dark
-  route: "room",
+  theme: QS.get("theme") || LS.get("ah.theme", "dark"),   // system | light | dark
+  route: SCREEN_OK ? WANT_SCREEN : "room",
   banner: null,                                  // {version, notes}
   updateState: "idle"                            // idle | checking | ready | applying
 };
@@ -68,7 +76,7 @@ const PALETTE = [
   { id: "teal",   h: 190, s: 65, l: 70.0, ar: "تركواز", en: "Teal" },
   { id: "sky",    h: 214, s: 65, l: 76.5, ar: "سماوي",  en: "Sky" },
   { id: "steel",  h: 210, s: 9,  l: 74.0, ar: "رصاصي",  en: "Gunmetal" },
-  { id: "violet", h: 268, s: 65, l: 81.0, ar: "بنفسجي", en: "Violet" }
+  { id: "purple", h: 285, s: 58, l: 78.0, ar: "موف",   en: "Purple" }
 ];
 const easeInOut = (k) => (k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2);
 const shortDelta = (from, to) => ((to - from) % 360 + 540) % 360 - 180;
@@ -90,7 +98,7 @@ let last = performance.now();
 const root = document.documentElement;
 /* the ground stays in the design's own teal-to-violet band; the accent carries the rotation */
 const GROUND = 215, GROUND_PULL = 0.12;   // the ground barely follows the accent: no frame should look like another screen
-const PASS_MS = 150000;                   // one pass of the whole palette takes two and a half minutes
+const PASS_MS = 45000;                    // nine seconds a colour, so one pass of the six takes 45s
 const N_STEPS = PALETTE.length - 1;
 /* speed eases to a stop at each end and is fastest in the middle, so the turn is never a jerk */
 function speedFactor(pos) {
@@ -229,7 +237,9 @@ const PROGRAM = {
   excel:      { file: "icons/excel.svg" },
   powerpoint: { file: "icons/powerpoint.svg" },
   access:     { file: "icons/access.svg" },
-  outlook:    { file: "icons/outlook.svg" }
+  outlook:    { file: "icons/outlook.svg" },
+  notes:      { file: "icons/notes.svg" },
+  english:    { file: "icons/english.svg" }
 };
 function appIcon(id, size) {
   const s = size || 30;

@@ -738,3 +738,49 @@ html[data-theme="light"] .av .adot{border-color:#E9EDF5}
 .view{-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 152px),transparent calc(100% - 14px));
   mask-image:linear-gradient(to bottom,#000 calc(100% - 152px),transparent calc(100% - 14px))}
 .nav{z-index:2}
+
+/* ---------- direction 6: dark glass (2026-12-17) ----------
+   He chose dark glass on 2026-12-15 and named the six colours it cycles through. Every surface here is glass over a
+   deep ground: a translucent pane, a hairline edge, an inner highlight at the top and a real blur behind it. The
+   accent that moves is the cycle; the ground stays inside the dark teal-to-indigo band so no screen looks like a
+   different product. The exercise window keeps a WHITE sheet inside its dark chrome, because a learner reads code
+   and cells on paper-white, not on glass. */
+html[data-theme="dark"] body{
+  background:
+    radial-gradient(120% 90% at 100% -10%, hsl(var(--h) 62% 30% / .55) 0%, transparent 62%),
+    radial-gradient(110% 85% at -10% 105%, hsl(var(--h) 68% 22% / .5) 0%, transparent 58%),
+    linear-gradient(180deg,#070b12 0%,#0a1119 55%,#05080d 100%) !important;
+}
+html[data-theme="dark"] .app{background:transparent !important}
+html[data-theme="dark"] .app::before{opacity:.18 !important}
+html[data-theme="dark"] .card,
+html[data-theme="dark"] .sect,
+html[data-theme="dark"] .subcard,
+html[data-theme="dark"] .subj,
+html[data-theme="dark"] .les,
+html[data-theme="dark"] .exq,
+html[data-theme="dark"] .stat,
+html[data-theme="dark"] .sheet{
+  background:linear-gradient(180deg,rgba(255,255,255,.085),rgba(255,255,255,.042)) !important;
+  border:1px solid rgba(255,255,255,.14) !important;
+  box-shadow:0 18px 40px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.18) !important;
+  -webkit-backdrop-filter:blur(18px) saturate(140%); backdrop-filter:blur(18px) saturate(140%);
+  border-radius:22px !important;
+}
+html[data-theme="dark"] #nav{
+  background:rgba(9,14,22,.62) !important;
+  border-top:1px solid rgba(255,255,255,.1) !important;
+  -webkit-backdrop-filter:blur(20px) saturate(150%); backdrop-filter:blur(20px) saturate(150%);
+}
+html[data-theme="dark"] .sim{
+  background:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.032)) !important;
+  border:1px solid rgba(255,255,255,.16) !important; border-radius:20px !important;
+  box-shadow:0 16px 36px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.16) !important;
+}
+html[data-theme="dark"] .simcanvas{
+  background:#ffffff !important; color:#16202e !important; border-radius:14px !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.6), 0 6px 18px rgba(0,0,0,.25) !important;
+}
+html[data-theme="dark"] .simtools button{background:rgba(255,255,255,.09) !important;color:#eaf2ff !important;border-color:rgba(255,255,255,.16) !important}
+html[data-theme="dark"] .simtabs button{color:#b9c8dd !important}
+html[data-theme="dark"] .simtabs button.on{color:#fff !important;border-bottom-color:hsl(var(--h) 70% 62%) !important}
