@@ -53,7 +53,7 @@ alhayat-android		https://alhayat-789.pages.dev			AL-HAYAT	al-hayat lane
 # offline install read the older page. What he installs being the file the site offers is not the same question
 # as what he reads once it opens.
 alhayat-room-android		https://alhayat-room.aethongroup.workers.dev		AL-HAYAT ROOM	Al-Hayat lane
-datum-tv-android	https://datum-tv.pages.dev	DATUM TV	TV lane (agent-01MA021YM8CDPA86PCNXBMDDX9)	the site serves no build id yet - it answers every unknown path with the page itself, so this gate reads NOT MEASURED for it; the APK and the site do carry the same data/catalogue.json, and the TV lane is asked for a build id so this row can compare one
+datum-tv-android	https://datum-tv.pages.dev	DATUM TV	TV lane (agent-01MA021YM8CDPA86PCNXBMDDX9)	the site serves build.json since the 1.0.1 archive was re-cut from the stamped tree, but the 1.0.1 APK carries no build record of its own under assets/www/, so this row reads NOT MEASURED until a cut ships one
 ident-android		https://aethon-dl.aethongroup.workers.dev/version/ident/web			IDENT	IDENT lane
 redline-android	-	REDLINE	NO-LANE-NAMED	the feed publishes no web platform for REDLINE and this repository has no redline web tree, so there is no served build to compare its APK against
 stash-android	-	STASH	NO-LANE-NAMED	the feed publishes no web platform for STASH and this repository has no stash web tree, so there is no served build to compare its APK against

@@ -99,8 +99,12 @@ def read_packaged(apk):
     except Exception as e:
         return None, 'the artifact could not be opened (%s)' % e
     found = []
+    # The payload is read wherever the wrapper puts it: assets/ for the Gradle-built apps, and www/ or
+    # assets/public/ for a Capacitor shell. DATUM TV ships its web under www/, so a reader that only knew
+    # assets/ reported it as unreadable and the family stayed NOT MEASURED with a build record sitting in
+    # the APK. The pattern still decides which files are candidates.
     for name in zf.namelist():
-        if not name.startswith('assets/') or not PACKAGED_PATTERN.search(name):
+        if not name.startswith(('assets/', 'www/')) or not PACKAGED_PATTERN.search(name):
             continue
         try:
             doc = json.loads(zf.read(name).decode('utf-8', 'replace'))
@@ -110,7 +114,7 @@ def read_packaged(apk):
         if ids:
             found.append((name, ids))
     if not found:
-        return None, 'it carries no version.json, build-stamp.json or build-identity.json under assets/, so the build inside it cannot be read'
+        return None, 'it carries no version.json, build-stamp.json or build-identity.json under assets/ or www/, so the build inside it cannot be read'
     return found, None
 
 
