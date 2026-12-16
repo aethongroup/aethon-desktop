@@ -268,7 +268,11 @@ echo "== 3/8 deploy the static build with its Functions"
 # deployment's own address is printed in the lines the tail threw away, and it is the only place the
 # deployment can be asked what it carries before anything is trusted about it.
 DEPLOY_LOG=$(mktemp)
-trap 'rm -f "$DEPLOY_LOG"' EXIT
+# Kept, not deleted: the comment above says every line is kept, but the trap removed the only copy at exit,
+# so on 2026-12-16 a run could report "no Functions upload line" and could not show what wrangler did print.
+# The file is copied to a path the workflow uploads, and the temp file still goes at exit.
+KEEP_LOG="${CORTEX_DEPLOY_LOG:-/tmp/cortex-deploy-out.txt}"
+trap 'cp -f "$DEPLOY_LOG" "$KEEP_LOG" 2>/dev/null || true; rm -f "$DEPLOY_LOG"' EXIT
 if [ -n "$DEPLOY_CMD" ]; then
   DEPLOY_OUT=$( eval "$DEPLOY_CMD" 2>&1 ) || DEPLOY_RC=$?
   DEPLOY_RC=${DEPLOY_RC:-0}

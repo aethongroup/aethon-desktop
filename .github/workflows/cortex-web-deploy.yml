@@ -197,6 +197,15 @@ jobs:
           bash tools/release/gate-exit.sh "the CORTEX deploy and its read-back" "$RB" /tmp/cortex-deploy.txt
           if [ "$RB" = "3" ]; then echo "measured=false" >> "$GITHUB_OUTPUT"; else echo "measured=true" >> "$GITHUB_OUTPUT"; fi
 
+      - name: What wrangler printed, whether the deploy passed or not
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cortex-deploy-out
+          path: /tmp/cortex-deploy-out.txt
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: What the two graders below will not be able to see
         if: steps.deploy.outputs.measured == 'false'
         shell: bash
