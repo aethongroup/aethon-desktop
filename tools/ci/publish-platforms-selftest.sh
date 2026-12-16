@@ -37,12 +37,16 @@ STUB
 chmod +x "$st/bin/gh"
 export PATH="$st/bin:$PATH"
 
-mkrel() { # <file> <draft true|false> <comma assets> <body>
+mkrel() { # <file> <draft true|false> <comma assets> <body> [comma assets attached with 0 bytes]
+  # Every asset carries a size, because the gate now asks for bytes and not only for a name: a fixture that
+  # gave every asset no size would make all eight cases agree for the wrong reason.
   python3 - "$@" <<'PY'
 import json, sys
 f, draft, assets, body = sys.argv[1], sys.argv[2] == 'true', sys.argv[3], sys.argv[4]
+empty = set((sys.argv[5] if len(sys.argv) > 5 else '').split(','))
 json.dump({'id': 4242, 'draft': draft, 'tag_name': 'x',
-           'assets': [{'name': a} for a in assets.split(',') if a], 'body': body}, open(f, 'w'))
+           'assets': [{'name': a, 'size': 0 if a in empty else 4096} for a in assets.split(',') if a],
+           'body': body}, open(f, 'w'))
 PY
 }
 BLOCK_MAC_MISSING='<!-- platform-set:start -->
@@ -132,8 +136,19 @@ run already-public "$st/r-public.json" 0 "already public" ferry-v0.1.15
 [ -z "$(edits_of already-public)" ] && echo "PASS self-test: already-public was not edited again" \
   || { bad=$((bad+1)); echo "SELF-TEST FAIL already-public: it edited a release that was already public"; }
 
+# 9. a name with no bytes is not a platform. The mac dmgs are on the release and one of them is empty:
+#    the release stays a draft and the empty file is named, because a page that offers it cannot be completed.
+mkrel "$st/r-empty.json" true 'FERRY-x64.exe,FERRY-windows.sha256,latest.yml,FERRY-x86_64.AppImage,FERRY-amd64.deb,FERRY-linux.sha256,FERRY-x64.dmg,FERRY-arm64.dmg,FERRY-mac.sha256,FERRY.apk,FERRY.apk.sha256' '' 'FERRY-x64.dmg,FERRY-arm64.dmg'
+run ferry-empty-dmg "$st/r-empty.json" 3 "attached with 0 bytes: FERRY-x64.dmg" ferry-v0.1.15
+[ -z "$(edits_of ferry-empty-dmg)" ] && echo "PASS self-test: ferry-empty-dmg published nothing" \
+  || { bad=$((bad+1)); echo "SELF-TEST FAIL ferry-empty-dmg: it published a release carrying an empty asset"; }
+
+# 10. the same release with bytes in that file publishes, so the size test refuses the shape and not the case
+mkrel "$st/r-sized.json" true 'FERRY-x64.exe,FERRY-windows.sha256,latest.yml,FERRY-x86_64.AppImage,FERRY-amd64.deb,FERRY-linux.sha256,FERRY-x64.dmg,FERRY-arm64.dmg,FERRY-mac.sha256,FERRY.apk,FERRY.apk.sha256' '' ''
+run ferry-dmg-has-bytes "$st/r-sized.json" 0 "published ferry-v0.1.15" ferry-v0.1.15
+
 if [ "$bad" -eq 0 ]; then
-  echo "SELF-TEST PASS: $n cases - a release missing a platform its family builds for does not publish and names the platform; the same release publishes when its own block says so; a stale block is refused and prints what the page says beside what the assets say; a complete release publishes; an android-only family publishes on its apk; an undeclared family is refused rather than guessed; --verify-only writes nothing; an already-public release is left alone"
+  echo "SELF-TEST PASS: $n cases - a release missing a platform its family builds for does not publish and names the platform; the same release publishes when its own block says so; a stale block is refused and prints what the page says beside what the assets say; a complete release publishes; an android-only family publishes on its apk; an undeclared family is refused rather than guessed; --verify-only writes nothing; an already-public release is left alone; and an asset with the right name and no bytes keeps the release a draft, naming the file, while the same file with bytes publishes"
   exit 0
 fi
 echo "SELF-TEST FAILED: $bad of $n cases did not behave"
