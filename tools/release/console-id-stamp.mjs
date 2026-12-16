@@ -95,16 +95,50 @@ if (!builtPage.ok) {
   process.exit(3);
 }
 const want = builtPage.id;
-const pageSha = built.sha256;
+/* The page the tree will serve is the resolved page with THIS id in it, not the one it was built with: the id
+   is part of the bytes, so hashing the page as built names a page nobody will be served once the stamp lands.
+   The id itself is blanked before hashing, which is why it is a fixed point and this does not chase itself. */
+const finalPage = builtPage.page.replace(META, `<meta name="build" content="${want}">`);
+const pageSha = crypto.createHash('sha256').update(Buffer.from(finalPage, 'utf8')).digest('hex');
+const pageBytes = Buffer.byteLength(finalPage, 'utf8');
 
 if (CHECK) {
   if (carried !== want) {
     console.log(`FAIL: the page this tree builds carries ${carried}, but its own digest is ${want}.`);
-    console.log(`      The page is ${built.bytes} bytes, sha256 ${pageSha}.`);
+    console.log(`      The page is ${pageBytes} bytes, sha256 ${pageSha}.`);
     console.log(`      A page that changes without a restamp keeps its id, and the console's service worker names its cache after that id - so a returning browser keeps the shell it already had. Run: node tools/release/console-id-stamp.mjs`);
     process.exit(1);
   }
-  console.log(`id ok: ${carried} is the digest of the page this tree builds (${built.bytes} bytes, sha256 ${pageSha})`);
+  /* The id check above reads the page source. It cannot see the record, and on 16 December that mattered: a
+     commit carried a record naming 398,660 bytes / 4b2dad30 while the same tree built 399,633 / 92c48662, and
+     every check stayed green because none of them read the record. The deploy compares the record, so a stale
+     record was a failure waiting for the slowest possible place to surface.
+     What is compared here is the DECLARED page - what this tree builds, written by this tool - not the deployed
+     page, which is a different fact (the deploy writes it after it serves the bytes). Conflating the two would
+     fail every release whose record still names yesterday's deployment, which is the normal state at commit
+     time. The deployed number is printed beside it so a reader can see both. */
+  if (!fs.existsSync(RECORD)) {
+    console.log(`FAIL: ${RECORD} is missing, so the record this deploy compares was not read at all`);
+    process.exit(1);
+  }
+  const rec = JSON.parse(fs.readFileSync(RECORD, 'utf8'));
+  const page = rec.worker && rec.worker.page ? rec.worker.page : {};
+  const declaredBytes = page.declared_bytes;
+  const declaredSha = page.declared_sha256;
+  if (declaredBytes === undefined || declaredSha === undefined) {
+    console.log(`FAIL: ${RECORD} declares no page for this tree (page.declared_bytes / page.declared_sha256).`);
+    console.log(`      This tree builds ${pageBytes} bytes, sha256 ${pageSha}. Run this tool without --check to declare it.`);
+    process.exit(1);
+  }
+  if (declaredBytes !== pageBytes || declaredSha !== pageSha) {
+    console.log(`FAIL: the record declares a page this tree does not build.`);
+    console.log(`      record: ${declaredBytes} bytes, sha256 ${declaredSha}`);
+    console.log(`      tree:   ${pageBytes} bytes, sha256 ${pageSha}`);
+    console.log(`      Run this tool without --check on this tree, and commit the record with the page it names.`);
+    process.exit(1);
+  }
+  const deployed = page.sha256 ? ` (deployed: ${page.sha256})` : '';
+  console.log(`id ok: ${carried} is the digest of the page this tree builds (${pageBytes} bytes, sha256 ${pageSha}${deployed})`);
   process.exit(0);
 }
 
@@ -117,12 +151,19 @@ if (carried === want) {
 
 if (fs.existsSync(RECORD)) {
   const rec = JSON.parse(fs.readFileSync(RECORD, 'utf8'));
-  if (rec.worker && rec.worker.page && rec.worker.page.build !== undefined) {
-    if (rec.worker.page.build !== want) {
-      rec.worker.page.build = want;
+  if (rec.worker && rec.worker.page) {
+    let changed = false;
+    if (rec.worker.page.build !== want) { rec.worker.page.build = want; changed = true; }
+    /* The declared page is what this tree builds; the record's page.sha256 stays the deployed readback, which
+       the deploy writes after it serves the bytes. Two facts, two fields, so --check can compare one of them
+       without lying about the other. */
+    if (rec.worker.page.declared_bytes !== pageBytes || rec.worker.page.declared_sha256 !== pageSha) {
+      rec.worker.page.declared_bytes = pageBytes; rec.worker.page.declared_sha256 = pageSha; changed = true;
+    }
+    if (changed) {
       fs.writeFileSync(RECORD, JSON.stringify(rec, null, 1) + '\n');
-      console.log(`recorded: ${RECORD} worker.page.build is ${want}`);
+      console.log(`recorded: ${RECORD} worker.page.build is ${want}, declared page ${pageBytes} bytes / ${pageSha}`);
     }
   }
 }
-console.log(`page ${built.bytes} bytes, sha256 ${pageSha} (the number the record and the deploy compare)`);
+console.log(`page ${pageBytes} bytes, sha256 ${pageSha} (the number the record and the deploy compare)`);
