@@ -127,7 +127,7 @@ if (argv.includes('--parse-fault')) {
    figure" was written down as "none". Reading a shape and refusing a gap in it are two different rules,
    and the second needs its own case: this builds a two-key tree in a temp directory, plants a declared key
    that no pack carries with --fault, and requires the child run to name it as absent from the record. */
-if (argv.includes('--properties-fault')) {
+if (argv.includes('--properties-fault') || argv.includes('--self-test')) {
   const os = await import('node:os');
   const { execFileSync } = await import('node:child_process');
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'props-fault-'));
@@ -145,10 +145,14 @@ if (argv.includes('--properties-fault')) {
   } catch (e) { rc = e.status || 1; out = String(e.stdout || '') + String(e.stderr || ''); }
   const named = /absent from the debt record: "A key nothing carries/.test(out);
   const parsed = /properties shape/.test(out);
-  console.log(rc !== 0 && named && parsed
-    ? 'ok: a planted key on a .properties tree was refused by name, and the tree was read as the properties shape'
-    : 'FAIL: the .properties tree did not refuse a planted key by name (rc=' + rc + ')');
-  process.exit(rc !== 0 && named && parsed ? 0 : 1);
+  const st_ok = (m) => console.log('ok: ' + m);
+  const st_bad = (m) => console.log('SELF-TEST FAIL: ' + m);
+  if (rc !== 0 && named && parsed) {
+    st_ok('a planted key on a .properties tree was refused by name, and the tree was read as the properties shape');
+    process.exit(0);
+  }
+  st_bad('the .properties tree did not refuse a planted key by name (rc=' + rc + ')');
+  process.exit(1);
 }
 
 /* The shortfall is counted per key and compared with the declared debt, not with zero.
