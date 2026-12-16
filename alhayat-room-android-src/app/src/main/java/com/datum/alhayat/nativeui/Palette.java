@@ -39,6 +39,14 @@ final class Palette {
         return new Palette(mode == Configuration.UI_MODE_NIGHT_YES);
     }
 
+    /* The person's own choice wins over the phone's setting; "system" hands it back to the phone. */
+    static Palette of(Context c, boolean dark) { return new Palette(dark); }
+
+    static boolean systemDark(Context c) {
+        int mode = c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+        return mode == Configuration.UI_MODE_NIGHT_YES;
+    }
+
     static int dp(Context c, float v) {
         return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, c.getResources().getDisplayMetrics()));
     }

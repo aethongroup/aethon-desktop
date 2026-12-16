@@ -18,6 +18,9 @@ the same server called over HTTP. `MainActivity` keeps the WebView path behind `
   if it forgets.
 - `EntryScreen` - name and PIN, sign in or create. The words are the page's words.
 - `RoomsScreen` - who is in the room, from `/state`, and the way in.
+- Language and theme are the shell's, on the rooms screen: both languages at the call site
+  (`root.t("عربي","English")`), and light/dark/phone-setting in `Palette`. A change rebuilds the current
+  screen through `Screen.fresh()`, which is how a screen holding a live connection lets go of it first.
 - `RoomScreen` - the room: the server-sent stream the page listens to (`/events`), messages drawn as
   bubbles, `/send` for writing. Nothing is stored on the phone; the server replays the last messages on
   join, so the app and the browser show the same conversation.
@@ -40,9 +43,12 @@ the same server called over HTTP. `MainActivity` keeps the WebView path behind `
   the only mechanical check, which proves nothing about types.
 - It has never run. No emulator, no `/dev/kvm`.
 - No screenshot, so nothing is known about how it looks.
-- The strings are Arabic only. The requirement is Arabic and English on every screen; the page has a
-  language switch and this does not, yet.
-- Light and dark follow the system setting. The page also has an in-app toggle; this does not.
+- The native shell is bilingual and has its own light/dark switch, but the *classroom* content is the
+  bundled engine, so its language and theme are the engine's own, not the shell's. Making one switch
+  drive both is not done.
+- The classroom is not in the app yet. It needs the classroom page bundled beside the room page and a
+  screen that hosts it inside the app's chrome - that is the next slice, and it is the agreed shape:
+  own opening screen and navigation, bundled engine, nothing opened from the live page.
 - Sharing the screen and the classroom are not built. `RoomsScreen` shows presence, `RoomScreen` does
   text, and neither pretends to be more.
 

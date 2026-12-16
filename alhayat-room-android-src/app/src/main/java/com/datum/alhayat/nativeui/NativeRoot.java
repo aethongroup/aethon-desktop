@@ -24,7 +24,7 @@ public final class NativeRoot extends FrameLayout {
     public static final String ROOM_BASE = "https://alhayat-room.aethongroup.workers.dev/room/hayat";
 
     final Activity act;
-    final Palette p;
+    Palette p;
     final Api api;
     final SharedPreferences prefs;
     private final FrameLayout content;
@@ -35,17 +35,19 @@ public final class NativeRoot extends FrameLayout {
         /* true when the screen handled it; false lets the shell close the app */
         boolean back();
         String name();
+        /* a new instance of the same screen, for a language or theme change: a screen that holds a
+           live connection has to let go of it first, and only the screen knows how */
+        Screen fresh();
     }
 
     public NativeRoot(Activity a) {
         super(a);
         this.act = a;
-        this.p = Palette.of(a);
+        this.p = Palette.of(a, dark());
         this.api = new Api(ROOM_BASE);
         this.prefs = a.getSharedPreferences("ah", Activity.MODE_PRIVATE);
         setBackgroundColor(p.ground);
-        setLayoutDirection("ar".equals(java.util.Locale.getDefault().getLanguage())
-                ? LAYOUT_DIRECTION_RTL : LAYOUT_DIRECTION_LTR);
+        setLayoutDirection(rtl() ? LAYOUT_DIRECTION_RTL : LAYOUT_DIRECTION_LTR);
 
         content = new FrameLayout(a);
         content.setLayoutDirection(getLayoutDirection());
@@ -84,6 +86,45 @@ public final class NativeRoot extends FrameLayout {
         content.removeAllViews();
         content.addView(v, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    /* ---- language and theme, both the person's choice, kept on the phone ---- */
+
+    public String lang() {
+        String l = prefs.getString("ah.lang", null);
+        if (l != null) return l;
+        return "en".equals(java.util.Locale.getDefault().getLanguage()) ? "en" : "ar";
+    }
+
+    private boolean rtl() { return "ar".equals(lang()); }
+
+    /* Both languages at the call site, side by side, so a missing translation is visible in the code
+       rather than hiding behind a key nobody can check. */
+    public String t(String ar, String en) { return "en".equals(lang()) ? en : ar; }
+
+    public boolean dark() {
+        String th = prefs.getString("ah.theme", "system");
+        if ("dark".equals(th)) return true;
+        if ("light".equals(th)) return false;
+        return Palette.systemDark(act);
+    }
+
+    public void setLang(String l) {
+        prefs.edit().putString("ah.lang", l).apply();
+        applyPrefs();
+    }
+
+    public void setTheme(String th) {
+        prefs.edit().putString("ah.theme", th).apply();
+        applyPrefs();
+    }
+
+    private void applyPrefs() {
+        p = Palette.of(act, dark());
+        setBackgroundColor(p.ground);
+        setLayoutDirection(rtl() ? LAYOUT_DIRECTION_RTL : LAYOUT_DIRECTION_LTR);
+        content.setLayoutDirection(getLayoutDirection());
+        if (current != null) go(current.fresh());
     }
 
     public void onBack() {

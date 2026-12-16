@@ -1,6 +1,8 @@
 package com.datum.alhayat.nativeui;
 
+import android.view.Gravity;
 import android.view.View;
+import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -20,6 +22,7 @@ final class RoomsScreen implements NativeRoot.Screen {
     RoomsScreen(NativeRoot r) { this.root = r; }
 
     @Override public String name() { return "rooms"; }
+    @Override public NativeRoot.Screen fresh() { return new RoomsScreen(root); }
     @Override public boolean back() { return false; }
 
     @Override public View build(final NativeRoot r) {
@@ -29,9 +32,38 @@ final class RoomsScreen implements NativeRoot.Screen {
         col.setPadding(pad, pad, pad, pad);
         sc.addView(col);
 
-        r.title(col, "الحياة", 26f, true);
+        r.title(col, root.t("الحياة","Al-Hayat"), 26f, true);
         String nm = r.name();
-        r.body(col, nm == null ? "مرخص من وزارة العمل" : "أهلاً " + nm + " · مرخص من وزارة العمل");
+        r.body(col, nm == null ? root.t("مرخص من وزارة العمل","Licensed by the Ministry of Labour") : root.t("أهلاً ","Hello ") + nm + root.t(" · مرخص من وزارة العمل"," · Licensed by the Ministry of Labour"));
+
+        /* Language and theme: the person's own two switches, on the screen they land on. The page has
+           the same two; here they are the shell's, so they hold on every screen. */
+        LinearLayout tools = new LinearLayout(r.act);
+        tools.setOrientation(LinearLayout.HORIZONTAL);
+        tools.setGravity(Gravity.END);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        tlp.topMargin = Palette.dp(r.act, 8);
+        col.addView(tools, tlp);
+
+        Button langBtn = small(r, "ar".equals(r.lang()) ? "EN" : "ع");
+        langBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                r.setLang("ar".equals(r.lang()) ? "en" : "ar");
+            }
+        });
+        tools.addView(langBtn);
+
+        Button themeBtn = small(r, r.dark() ? "\u2600" : "\u263e");
+        LinearLayout.LayoutParams thlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        thlp.setMarginStart(Palette.dp(r.act, 8));
+        themeBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                r.setTheme(r.dark() ? "light" : "dark");
+            }
+        });
+        tools.addView(themeBtn, thlp);
 
         LinearLayout card = new LinearLayout(r.act);
         card.setOrientation(LinearLayout.VERTICAL);
@@ -46,7 +78,7 @@ final class RoomsScreen implements NativeRoot.Screen {
         status = new TextView(r.act);
         status.setTextSize(13f);
         status.setTextColor(r.p.textDim);
-        status.setText("بيسأل الغرفة…");
+        status.setText(root.t("بيسأل الغرفة…","Asking the room…"));
         card.addView(status);
 
         list = new LinearLayout(r.act);
@@ -54,7 +86,7 @@ final class RoomsScreen implements NativeRoot.Screen {
         card.addView(list);
 
         android.widget.Button open = new android.widget.Button(r.act);
-        open.setText("افتح الغرفة");
+        open.setText(root.t("افتح الغرفة","Open the room"));
         open.setAllCaps(false);
         open.setTextSize(16f);
         open.setTextColor(r.p.accentInk);
@@ -72,6 +104,22 @@ final class RoomsScreen implements NativeRoot.Screen {
         return sc;
     }
 
+    private Button small(NativeRoot r, String label) {
+        Button b = new Button(r.act);
+        b.setText(label);
+        b.setAllCaps(false);
+        b.setTextSize(13f);
+        b.setTextColor(r.p.text);
+        b.setBackground(r.p.rounded(r.p.card, 12, r.act));
+        b.setStateListAnimator(null);
+        int h = Palette.dp(r.act, 40);
+        b.setPadding(Palette.dp(r.act, 14), 0, Palette.dp(r.act, 14), 0);
+        b.setMinWidth(h);
+        b.setMinimumWidth(h);
+        b.setHeight(h);
+        return b;
+    }
+
     private void refresh(final NativeRoot r) {
         new Thread(new Runnable() {
             @Override public void run() {
@@ -80,7 +128,7 @@ final class RoomsScreen implements NativeRoot.Screen {
                 try {
                     d = r.api.get("/state");
                 } catch (Exception e) {
-                    msg = "مش قادر أوصل للغرفة دلوقتي. اتأكد من النت.";
+                    msg = root.t("مش قادر أوصل للغرفة دلوقتي. اتأكد من النت.","Cannot reach the room right now. Check the connection.");
                 }
                 final JSONObject st = d;
                 final String err = msg;
@@ -89,7 +137,7 @@ final class RoomsScreen implements NativeRoot.Screen {
                         list.removeAllViews();
                         if (err != null) { status.setText(err); return; }
                         int count = st.optInt("count", 0);
-                        status.setText(count == 0 ? "مفيش حد في الغرفة" : count + " في الغرفة");
+                        status.setText(count == 0 ? root.t("مفيش حد في الغرفة","Nobody in the room") : count + root.t(" في الغرفة"," in the room"));
                         JSONArray people = st.optJSONArray("people");
                         if (people == null) return;
                         for (int i = 0; i < people.length(); i++) {

@@ -44,6 +44,7 @@ final class RoomScreen implements NativeRoot.Screen {
     }
 
     @Override public String name() { return "room"; }
+    @Override public NativeRoot.Screen fresh() { stop(); return new RoomScreen(root); }
 
     @Override public boolean back() {
         stop();
@@ -60,7 +61,7 @@ final class RoomScreen implements NativeRoot.Screen {
         LinearLayout head = new LinearLayout(r.act);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        r.title(head, "الغرفة", 22f, true);
+        r.title(head, root.t("الغرفة","The room"), 22f, true);
         count = new TextView(r.act);
         count.setTextSize(12f);
         count.setTextColor(r.p.textDim);
@@ -69,7 +70,7 @@ final class RoomScreen implements NativeRoot.Screen {
         clp.setMarginStart(Palette.dp(r.act, 10));
         head.addView(count, clp);
         Button backBtn = new Button(r.act);
-        backBtn.setText("رجوع");
+        backBtn.setText(root.t("رجوع","Back"));
         backBtn.setAllCaps(false);
         backBtn.setTextSize(13f);
         backBtn.setTextColor(r.p.accentInk);
@@ -103,7 +104,7 @@ final class RoomScreen implements NativeRoot.Screen {
         outer.addView(row, rlp);
 
         input = new EditText(r.act);
-        input.setHint("اكتب رسالة");
+        input.setHint(root.t("اكتب رسالة","Write a message"));
         input.setTextSize(16f);
         input.setTextColor(r.p.text);
         input.setHintTextColor(r.p.textDim);
@@ -117,7 +118,7 @@ final class RoomScreen implements NativeRoot.Screen {
                 Palette.dp(r.act, 52), 1f));
 
         send = new Button(r.act);
-        send.setText("ابعت");
+        send.setText(root.t("ابعت","Send"));
         send.setAllCaps(false);
         send.setTextSize(15f);
         send.setTextColor(r.p.accentInk);
@@ -142,7 +143,7 @@ final class RoomScreen implements NativeRoot.Screen {
             @Override public void run() {
                 try {
                     String url = NativeRoot.ROOM_BASE + "/events?name="
-                            + URLEncoder.encode(root.name() == null ? "طالب" : root.name(), "UTF-8")
+                            + URLEncoder.encode(root.name() == null ? root.t("طالب","Student") : root.name(), "UTF-8")
                             + "&device=" + URLEncoder.encode(device, "UTF-8")
                             + "&token=" + URLEncoder.encode(root.token() == null ? "" : root.token(), "UTF-8");
                     conn = (HttpURLConnection) new URL(url).openConnection();
@@ -165,7 +166,7 @@ final class RoomScreen implements NativeRoot.Screen {
                         }
                     }
                 } catch (Exception e) {
-                    if (live) say("الاتصال بالغرفة اتقطع. ارجع وجرب تاني.");
+                    if (live) say(root.t("الاتصال بالغرفة اتقطع. ارجع وجرب تاني.","The room connection dropped. Go back and try again."));
                 }
             }
         }).start();
@@ -246,7 +247,7 @@ final class RoomScreen implements NativeRoot.Screen {
     }
 
     private void setCount(int n) {
-        count.setText(n == 0 ? "مفيش حد غيرك" : n + " في الغرفة");
+        count.setText(n == 0 ? root.t("مفيش حد غيرك","Nobody but you") : n + root.t(" في الغرفة"," in the room"));
     }
 
     private void toBottom() {
@@ -264,13 +265,13 @@ final class RoomScreen implements NativeRoot.Screen {
                 try {
                     JSONObject b = new JSONObject();
                     b.put("text", text);
-                    b.put("name", root.name() == null ? "طالب" : root.name());
+                    b.put("name", root.name() == null ? root.t("طالب","Student") : root.name());
                     b.put("token", root.token() == null ? "" : root.token());
                     b.put("device", device);
                     JSONObject d = root.api.post("/send", b);
-                    if (!d.optBoolean("ok")) say("الرسالة ماوصلتش. جرب تاني.");
+                    if (!d.optBoolean("ok")) say(root.t("الرسالة ماوصلتش. جرب تاني.","The message did not arrive. Try again."));
                 } catch (Exception e) {
-                    say("مفيش نت دلوقتي، فالرسالة ماوصلتش.");
+                    say(root.t("مفيش نت دلوقتي، فالرسالة ماوصلتش.","No connection, so the message did not arrive."));
                 }
             }
         }).start();

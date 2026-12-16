@@ -21,6 +21,7 @@ final class EntryScreen implements NativeRoot.Screen {
     EntryScreen(NativeRoot r) { this.root = r; }
 
     @Override public String name() { return "entry"; }
+    @Override public NativeRoot.Screen fresh() { return new EntryScreen(root); }
 
     @Override public boolean back() { return false; }
 
@@ -32,8 +33,8 @@ final class EntryScreen implements NativeRoot.Screen {
         col.setPadding(pad, pad, pad, pad);
         sc.addView(col);
 
-        r.title(col, "الحياة", 30f, true);
-        r.body(col, "مرخص من وزارة العمل");
+        r.title(col, root.t("الحياة","Al-Hayat"), 30f, true);
+        r.body(col, root.t("مرخص من وزارة العمل","Licensed by the Ministry of Labour"));
 
         LinearLayout card = new LinearLayout(r.act);
         card.setOrientation(LinearLayout.VERTICAL);
@@ -45,11 +46,11 @@ final class EntryScreen implements NativeRoot.Screen {
         clp.topMargin = Palette.dp(r.act, 18);
         col.addView(card, clp);
 
-        r.title(card, "اسمك إيه؟", 20f, true);
-        r.body(card, "الحساب بيتحفظ على السيرفر: نفس الاسم والـ PIN يفتحوا نفس الحساب ونفس تقدمك على الموبايل والكمبيوتر.");
+        r.title(card, root.t("اسمك إيه؟","What is your name?"), 20f, true);
+        r.body(card, root.t("الحساب بيتحفظ على السيرفر: نفس الاسم والـ PIN يفتحوا نفس الحساب ونفس تقدمك على الموبايل والكمبيوتر.","Your account lives on the server: the same name and PIN open the same account and the same progress on the phone and the computer."));
 
-        final EditText nameIn = field(r, "اكتب اسمك", false);
-        final EditText pinIn = field(r, "PIN من 4 لـ 8 أرقام", true);
+        final EditText nameIn = field(r, root.t("اكتب اسمك","Your name"), false);
+        final EditText pinIn = field(r, root.t("PIN من 4 لـ 8 أرقام","PIN, 4 to 8 digits"), true);
         card.addView(nameIn);
         card.addView(pinIn);
 
@@ -62,8 +63,8 @@ final class EntryScreen implements NativeRoot.Screen {
 
         LinearLayout modes = new LinearLayout(r.act);
         modes.setOrientation(LinearLayout.HORIZONTAL);
-        final Button signIn = pill(r, "دخول", true);
-        final Button newAcc = pill(r, "حساب جديد", false);
+        final Button signIn = pill(r, root.t("دخول","Sign in"), true);
+        final Button newAcc = pill(r, root.t("حساب جديد","New account"), false);
         LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         modes.addView(signIn, half);
         LinearLayout.LayoutParams half2 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
@@ -74,13 +75,13 @@ final class EntryScreen implements NativeRoot.Screen {
         mlp.topMargin = Palette.dp(r.act, 12);
         card.addView(modes, mlp);
 
-        final Button go = pill(r, "ادخل الغرفة", true);
+        final Button go = pill(r, root.t("ادخل الغرفة","Enter the room"), true);
         LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, Palette.dp(r.act, 52));
         glp.topMargin = Palette.dp(r.act, 14);
         card.addView(go, glp);
 
-        r.body(card, "أول دخول محتاج نت عشان الحساب بيتعمل على السيرفر. بعد كده الدروس والمحرر بيفتحوا من غير نت.");
+        r.body(card, root.t("أول دخول محتاج نت عشان الحساب بيتعمل على السيرفر. بعد كده الدروس والمحرر بيفتحوا من غير نت.","The first sign-in needs a connection, because the account is made on the server. After that the lessons and the editor open without one."));
 
         final Runnable paint = new Runnable() {
             @Override public void run() {
@@ -103,10 +104,10 @@ final class EntryScreen implements NativeRoot.Screen {
                 final String nm = nameIn.getText().toString().trim();
                 final String pin = pinIn.getText().toString().trim();
                 err.setVisibility(View.GONE);
-                if (nm.length() < 2) { show(err, "اكتب اسمك كامل (حرفين على الأقل)."); return; }
-                if (!pin.matches("^[0-9]{4,8}$")) { show(err, "الـ PIN لازم يكون من 4 لـ 8 أرقام."); return; }
+                if (nm.length() < 2) { show(err, root.t("اكتب اسمك كامل (حرفين على الأقل).","Write your full name (two letters at least).")); return; }
+                if (!pin.matches("^[0-9]{4,8}$")) { show(err, root.t("الـ PIN لازم يكون من 4 لـ 8 أرقام.","The PIN must be 4 to 8 digits.")); return; }
                 go.setEnabled(false);
-                go.setText("بيحفظ…");
+                go.setText(root.t("بيحفظ…","Saving…"));
                 new Thread(new Runnable() {
                     @Override public void run() {
                         String msg = null;
@@ -124,19 +125,19 @@ final class EntryScreen implements NativeRoot.Screen {
                                 return;
                             }
                             String e = d.optString("error", "");
-                            if ("bad_input".equals(e)) msg = "الاسم لازم يكون حرفين على الأقل، والـ PIN من 4 لـ 8 أرقام.";
-                            else if ("taken".equals(e)) msg = "الاسم ده مستخدم بالفعل. اختار اسم تاني أو ادخل بالـ PIN بتاعك.";
-                            else if ("wrong_pin".equals(e)) msg = "الـ PIN غلط. جرّب تاني.";
-                            else if ("no_account".equals(e)) msg = "مفيش حساب بالاسم ده. اعمل حساب جديد.";
-                            else msg = "مش قادر أعمل الحساب دلوقتي. جرّب تاني لما النت يرجع.";
+                            if ("bad_input".equals(e)) msg = root.t("الاسم لازم يكون حرفين على الأقل، والـ PIN من 4 لـ 8 أرقام.","The name must be two letters at least, and the PIN 4 to 8 digits.");
+                            else if ("taken".equals(e)) msg = root.t("الاسم ده مستخدم بالفعل. اختار اسم تاني أو ادخل بالـ PIN بتاعك.","That name is already taken. Choose another, or sign in with your PIN.");
+                            else if ("wrong_pin".equals(e)) msg = root.t("الـ PIN غلط. جرّب تاني.","Wrong PIN. Try again.");
+                            else if ("no_account".equals(e)) msg = root.t("مفيش حساب بالاسم ده. اعمل حساب جديد.","No account with that name. Make a new one.");
+                            else msg = root.t("مش قادر أعمل الحساب دلوقتي. جرّب تاني لما النت يرجع.","Cannot make the account right now. Try again when the connection is back.");
                         } catch (Exception ex) {
-                            msg = "مفيش نت دلوقتي، فمش قادر أعمل الحساب. جرّب تاني لما النت يرجع.";
+                            msg = root.t("مفيش نت دلوقتي، فمش قادر أعمل الحساب. جرّب تاني لما النت يرجع.","No connection, so the account cannot be made. Try again when it is back.");
                         }
                         final String m = msg;
                         r.act.runOnUiThread(new Runnable() {
                             @Override public void run() {
                                 go.setEnabled(true);
-                                go.setText("ادخل الغرفة");
+                                go.setText(root.t("ادخل الغرفة","Enter the room"));
                                 show(err, m);
                             }
                         });
