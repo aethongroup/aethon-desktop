@@ -1,0 +1,283 @@
+package com.datum.alhayat.nativeui;
+
+import android.graphics.Typeface;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.util.UUID;
+
+/* The room itself: the same server-sent events the page listens to, read here and drawn as views.
+   Nothing is stored locally - the server holds the last messages and replays them on join, exactly as
+   it does for a browser - so the app and the page show the same conversation. */
+final class RoomScreen implements NativeRoot.Screen {
+    private final NativeRoot root;
+    private final String device;
+    private LinearLayout msgs;
+    private TextView count;
+    private EditText input;
+    private Button send;
+    private ScrollView scroll;
+    private volatile boolean live = true;
+    private HttpURLConnection conn;
+
+    RoomScreen(NativeRoot r) {
+        this.root = r;
+        String d = r.prefs.getString("ah.device", null);
+        if (d == null) {
+            d = UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+            r.prefs.edit().putString("ah.device", d).apply();
+        }
+        this.device = d;
+    }
+
+    @Override public String name() { return "room"; }
+
+    @Override public boolean back() {
+        stop();
+        root.go(new RoomsScreen(root));
+        return true;
+    }
+
+    @Override public View build(final NativeRoot r) {
+        LinearLayout outer = new LinearLayout(r.act);
+        outer.setOrientation(LinearLayout.VERTICAL);
+        int pad = Palette.dp(r.act, 8);
+        outer.setPadding(pad, pad, pad, pad);
+
+        LinearLayout head = new LinearLayout(r.act);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        r.title(head, "الغرفة", 22f, true);
+        count = new TextView(r.act);
+        count.setTextSize(12f);
+        count.setTextColor(r.p.textDim);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        clp.setMarginStart(Palette.dp(r.act, 10));
+        head.addView(count, clp);
+        Button backBtn = new Button(r.act);
+        backBtn.setText("رجوع");
+        backBtn.setAllCaps(false);
+        backBtn.setTextSize(13f);
+        backBtn.setTextColor(r.p.accentInk);
+        backBtn.setBackground(r.p.rounded(r.p.accent, 12, r.act));
+        backBtn.setStateListAnimator(null);
+        backBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { back(); }
+        });
+        head.addView(backBtn);
+        outer.addView(head);
+
+        scroll = new ScrollView(r.act);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f);
+        slp.topMargin = Palette.dp(r.act, 10);
+        outer.addView(scroll, slp);
+
+        msgs = new LinearLayout(r.act);
+        msgs.setOrientation(LinearLayout.VERTICAL);
+        int mp = Palette.dp(r.act, 10);
+        msgs.setPadding(mp, mp, mp, mp);
+        msgs.setBackground(r.p.rounded(r.p.card, 16, r.act));
+        scroll.addView(msgs);
+
+        LinearLayout row = new LinearLayout(r.act);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        rlp.topMargin = Palette.dp(r.act, 10);
+        outer.addView(row, rlp);
+
+        input = new EditText(r.act);
+        input.setHint("اكتب رسالة");
+        input.setTextSize(16f);
+        input.setTextColor(r.p.text);
+        input.setHintTextColor(r.p.textDim);
+        input.setSingleLine(true);
+        android.graphics.drawable.GradientDrawable bg = r.p.rounded(r.p.ground, 14, r.act);
+        bg.setStroke(Palette.dp(r.act, 1), r.p.line);
+        input.setBackground(bg);
+        int ip = Palette.dp(r.act, 14);
+        input.setPadding(ip, ip, ip, ip);
+        row.addView(input, new LinearLayout.LayoutParams(0,
+                Palette.dp(r.act, 52), 1f));
+
+        send = new Button(r.act);
+        send.setText("ابعت");
+        send.setAllCaps(false);
+        send.setTextSize(15f);
+        send.setTextColor(r.p.accentInk);
+        send.setBackground(r.p.rounded(r.p.accent, 14, r.act));
+        send.setStateListAnimator(null);
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                Palette.dp(r.act, 84), Palette.dp(r.act, 52));
+        blp.setMarginStart(Palette.dp(r.act, 8));
+        row.addView(send, blp);
+        send.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { post(); }
+        });
+
+        connect();
+        return outer;
+    }
+
+    /* The stream. One thread reads lines; every frame is "event: x" then "data: {...}". A comment line
+       (": ping") keeps the connection warm and is ignored. */
+    private void connect() {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    String url = NativeRoot.ROOM_BASE + "/events?name="
+                            + URLEncoder.encode(root.name() == null ? "طالب" : root.name(), "UTF-8")
+                            + "&device=" + URLEncoder.encode(device, "UTF-8")
+                            + "&token=" + URLEncoder.encode(root.token() == null ? "" : root.token(), "UTF-8");
+                    conn = (HttpURLConnection) new URL(url).openConnection();
+                    conn.setConnectTimeout(12000);
+                    conn.setReadTimeout(0);
+                    conn.setRequestProperty("Accept", "text/event-stream");
+                    BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
+                    String event = null;
+                    StringBuilder data = new StringBuilder();
+                    String line;
+                    while (live && (line = br.readLine()) != null) {
+                        if (line.length() == 0) {
+                            if (event != null && data.length() > 0) onEvent(event, data.toString());
+                            event = null;
+                            data.setLength(0);
+                        } else if (line.startsWith("event:")) {
+                            event = line.substring(6).trim();
+                        } else if (line.startsWith("data:")) {
+                            data.append(line.substring(5).trim());
+                        }
+                    }
+                } catch (Exception e) {
+                    if (live) say("الاتصال بالغرفة اتقطع. ارجع وجرب تاني.");
+                }
+            }
+        }).start();
+    }
+
+    private void onEvent(String event, final String data) {
+        if ("hello".equals(event)) {
+            try {
+                JSONObject o = new JSONObject(data);
+                final JSONArray history = o.optJSONArray("history");
+                final JSONArray people = o.optJSONArray("people");
+                root.act.runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        msgs.removeAllViews();
+                        if (history != null) for (int i = 0; i < history.length(); i++) {
+                            JSONObject m = history.optJSONObject(i);
+                            if (m != null) bubble(m);
+                        }
+                        setCount(people == null ? 0 : people.length());
+                        toBottom();
+                    }
+                });
+            } catch (Exception ignored) { }
+        } else if ("message".equals(event)) {
+            try {
+                final JSONObject m = new JSONObject(data);
+                root.act.runOnUiThread(new Runnable() {
+                    @Override public void run() { bubble(m); toBottom(); }
+                });
+            } catch (Exception ignored) { }
+        } else if ("presence".equals(event)) {
+            try {
+                JSONObject o = new JSONObject(data);
+                final JSONArray people = o.optJSONArray("people");
+                root.act.runOnUiThread(new Runnable() {
+                    @Override public void run() { setCount(people == null ? 0 : people.length()); }
+                });
+            } catch (Exception ignored) { }
+        }
+    }
+
+    private void bubble(JSONObject m) {
+        String from = m.optString("from", "");
+        String text = m.optString("text", "");
+        boolean mine = from.equals(root.name());
+        LinearLayout wrap = new LinearLayout(root.act);
+        wrap.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        wlp.topMargin = Palette.dp(root.act, 8);
+        wlp.gravity = mine ? Gravity.END : Gravity.START;
+        wrap.setLayoutParams(wlp);
+        wrap.setBackground(root.p.rounded(mine ? root.p.accent : root.p.ground, 14, root.act));
+        int bp = Palette.dp(root.act, 10);
+        wrap.setPadding(bp, bp, bp, bp);
+
+        TextView who = new TextView(root.act);
+        who.setText(from);
+        who.setTextSize(11f);
+        who.setTextColor(mine ? root.p.accentInk : root.p.textDim);
+        who.setTypeface(who.getTypeface(), Typeface.BOLD);
+        wrap.addView(who);
+
+        TextView body = new TextView(root.act);
+        body.setText(text);
+        body.setTextSize(15f);
+        body.setTextColor(mine ? root.p.accentInk : root.p.text);
+        wrap.addView(body);
+
+        msgs.addView(wrap);
+    }
+
+    private void say(String t) {
+        final String s = t;
+        root.act.runOnUiThread(new Runnable() {
+            @Override public void run() { setCount(0); count.setText(s); }
+        });
+    }
+
+    private void setCount(int n) {
+        count.setText(n == 0 ? "مفيش حد غيرك" : n + " في الغرفة");
+    }
+
+    private void toBottom() {
+        scroll.post(new Runnable() {
+            @Override public void run() { scroll.fullScroll(View.FOCUS_DOWN); }
+        });
+    }
+
+    private void post() {
+        final String text = input.getText().toString().trim();
+        if (text.length() == 0) return;
+        input.setText("");
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    JSONObject b = new JSONObject();
+                    b.put("text", text);
+                    b.put("name", root.name() == null ? "طالب" : root.name());
+                    b.put("token", root.token() == null ? "" : root.token());
+                    b.put("device", device);
+                    JSONObject d = root.api.post("/send", b);
+                    if (!d.optBoolean("ok")) say("الرسالة ماوصلتش. جرب تاني.");
+                } catch (Exception e) {
+                    say("مفيش نت دلوقتي، فالرسالة ماوصلتش.");
+                }
+            }
+        }).start();
+    }
+
+    private void stop() {
+        live = false;
+        if (conn != null) try { conn.disconnect(); } catch (Exception ignored) { }
+    }
+}

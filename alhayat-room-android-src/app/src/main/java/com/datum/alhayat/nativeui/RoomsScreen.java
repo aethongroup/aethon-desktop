@@ -53,6 +53,21 @@ final class RoomsScreen implements NativeRoot.Screen {
         list.setOrientation(LinearLayout.VERTICAL);
         card.addView(list);
 
+        android.widget.Button open = new android.widget.Button(r.act);
+        open.setText("افتح الغرفة");
+        open.setAllCaps(false);
+        open.setTextSize(16f);
+        open.setTextColor(r.p.accentInk);
+        open.setBackground(r.p.rounded(r.p.accent, 14, r.act));
+        open.setStateListAnimator(null);
+        LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, Palette.dp(r.act, 52));
+        olp.topMargin = Palette.dp(r.act, 14);
+        col.addView(open, olp);
+        open.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { r.go(new RoomScreen(r)); }
+        });
+
         refresh(r);
         return sc;
     }
