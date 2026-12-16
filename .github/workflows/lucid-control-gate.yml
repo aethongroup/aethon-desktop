@@ -388,16 +388,12 @@ jobs:
             lucid-android-v*) export FEED_VERSION="${FEED_TAG#lucid-android-v}"; echo "asking the feed for $FEED_PRODUCT/$FEED_OS $FEED_VERSION (tag $FEED_TAG)" ;;
             *) echo "note: $FEED_TAG is not a lucid-android tag, so this asks the document about the tag and not a route about a version" ;;
           esac
-          # The script speaks the repo's exit-code contract, so its 3 - "the feed was readable and had
-          # not answered yet" - has to reach the runner as a warning rather than as a failed publish.
-          # gate-exit.sh is the one place that translation lives.
-          set +e
-          bash tools/release/ask-feed-rebuild.sh 2>&1 | tee /tmp/feed-ask.txt
-          rc=${PIPESTATUS[0]}
-          set -e
-          if [ "$rc" != 0 ]; then
-            bash tools/release/gate-exit.sh "whether the download feed carries ${{ inputs.tag }}" "$rc" /tmp/feed-ask.txt || exit $?
-          fi
+          # The ask returns four things, not two: 0 carries it, 1 is a feed answer this publish cannot
+          # explain, 3 is a feed that could not be read, and 4 is a pointer that is behind rather than
+          # wrong. feed-ask-step.sh is the one place that becomes a step conclusion - 4 green as
+          # "published, feed pending", 3 red. gate-exit.sh cannot do it: its 4 means "not applicable",
+          # which is a different fact from a pointer that has not caught up.
+          bash tools/release/feed-ask-step.sh "whether the download feed carries ${{ inputs.tag }}" -- 2>&1 | tee /tmp/feed-ask.txt
 
       - name: Keep the evidence, whatever happened
         if: always()

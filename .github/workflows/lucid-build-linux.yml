@@ -394,7 +394,10 @@ jobs:
           FEED_ROUTE_BASE: ${{ vars.DL_WORKER_HOST }}
         run: |
           : "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this step can ask the feed for a route}"
-          bash tools/release/ask-feed-rebuild.sh
+          # Through the wrapper, not the script: a pointer that has not caught up yet is 4, and 4 is a
+          # green "published, feed pending". Called directly under `set -e` it was a red step on a release
+          # that had published correctly - 1.10.65's Windows leg, 2026-12-16.
+          bash tools/release/feed-ask-step.sh "whether the download feed carries $FEED_TAG" --
           # The ask proves a request was made; this proves the feed agrees afterwards. A step that
           # dispatches and reports success while the document still names the previous version is the
           # failure this exists for, and it is the gap every "the update never works" report came from.
