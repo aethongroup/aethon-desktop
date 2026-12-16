@@ -1,0 +1,232 @@
+name: DATUM hub
+
+# The hub ships from this repo like the rest of the fleet, but it is the one program built from
+# source rather than wrapping a published page, so it carries its own release workflow instead of a
+# caller for desktop-release.yml.
+#
+# Cut a release by tagging hub-v<version> (for example hub-v1.0.0). Two build jobs run in parallel -
+# Linux (AppImage and deb, gzip rather than xz) and Windows (nsis installer) - and neither creates a
+# release. The release job waits for both, refuses to publish if any of the three files is missing,
+# and then creates the one release carrying all three. Nothing large is uploaded from a laptop.
+#
+# The Android leg needs HUB_KEYSTORE_B64, HUB_KEYSTORE_PASSWORD and HUB_KEY_ALIAS in the `signing`
+# environment. They must exist before the first hub tag: without them the job stops and the release
+# is not published, which is deliberate - a hub APK signed with another key could never be updated.
+#
+# No macOS leg on purpose: the macOS runner queue is account capacity this repo has already measured
+# as scarce, and a release should not wait on it.
+#
+# The hub reads the fleet from fleet.json at the root of this repo and from the releases API, so a
+# build that lands anywhere in this repo appears in the hub without the hub being released again.
+#
+# Unsigned, like the rest of the fleet's desktop builds: Windows shows a SmartScreen warning.
+on:
+  push:
+    tags:
+      - 'hub-v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to build and attach to an existing release (1.0.1)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: datum-hub-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      tag: ${{ steps.v.outputs.tag }}
+    steps:
+      - id: v
+        run: |
+          if [ -n "${{ github.event.inputs.version }}" ]; then
+            V="${{ github.event.inputs.version }}"
+          else
+            V="${GITHUB_REF_NAME#hub-v}"
+          fi
+          if ! printf '%s' "$V" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "The version has to look like 1.0.0, got '$V'." >&2
+            exit 1
+          fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "tag=hub-v$V" >> "$GITHUB_OUTPUT"
+
+  linux:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Build the Linux packages
+        working-directory: datum-hub
+        run: |
+          npm install --no-audit --no-fund
+          npm version --no-git-tag-version --allow-same-version "${{ needs.version.outputs.version }}"
+          npx electron-builder --linux AppImage deb --publish never
+          ls -la dist
+      - name: Check the Linux packages are there
+        working-directory: datum-hub
+        run: |
+          test -n "$(ls -1 dist/*.AppImage 2>/dev/null)" || { echo "No AppImage was built." >&2; exit 1; }
+          test -n "$(ls -1 dist/*.deb 2>/dev/null)" || { echo "No deb was built." >&2; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: |
+            datum-hub/dist/*.AppImage
+            datum-hub/dist/*.deb
+          if-no-files-found: error
+
+  windows:
+    needs: version
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Build the Windows installer
+        working-directory: datum-hub
+        shell: bash
+        run: |
+          npm install --no-audit --no-fund
+          npm version --no-git-tag-version --allow-same-version "${{ needs.version.outputs.version }}"
+          npx electron-builder --win nsis --publish never
+          ls -la dist
+      - name: Check the Windows installer is there
+        working-directory: datum-hub
+        shell: bash
+        run: |
+          test -n "$(ls -1 dist/*.exe 2>/dev/null)" || { echo "No Windows installer was built." >&2; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: datum-hub/dist/*.exe
+          if-no-files-found: error
+
+  android:
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    # The keystore is an environment secret, so the job has to declare the environment to read it.
+    environment: signing
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Build the phone package
+        working-directory: datum-hub
+        env:
+          KEYSTORE_B64: ${{ secrets.HUB_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.HUB_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.HUB_KEY_ALIAS }}
+        run: |
+          set -e
+          # A debug-signed APK would install once and then refuse every later build over it, so the
+          # hub is never shipped without its own key.
+          test -n "$KEYSTORE_B64" || { echo "FAIL: no HUB_KEYSTORE_B64 in the signing environment. The hub needs its own key (app id group.datum.hub); a build signed with anything else cannot be updated later. The release stays unpublished." >&2; exit 1; }
+          test -n "$KEY_ALIAS" || { echo "FAIL: no HUB_KEY_ALIAS in the signing environment." >&2; exit 1; }
+          npm install --no-audit --no-fund
+          npm version --no-git-tag-version --allow-same-version "${{ needs.version.outputs.version }}"
+          npx cap add android
+          node android-apply.mjs "${{ needs.version.outputs.version }}"
+          printf '%s' "$KEYSTORE_B64" | base64 -d > android/app/datum-hub.jks
+          npx cap sync android
+          cd android
+          ./gradlew --no-daemon :app:assembleRelease
+          APK=app/build/outputs/apk/release/app-release.apk
+          test -f "$APK" || { echo "FAIL: no release APK was produced." >&2; exit 1; }
+          cp "$APK" "../dist/DATUM-${{ needs.version.outputs.version }}.apk"
+          ls -la ../dist
+      - name: Read the package back, so the APK says what it is
+        working-directory: datum-hub
+        run: |
+          set -e
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          "$AAPT" dump badging "dist/DATUM-${{ needs.version.outputs.version }}.apk" > /tmp/badging.txt
+          grep -q "package: name='group.datum.hub'" /tmp/badging.txt || { echo "FAIL: wrong package id"; cat /tmp/badging.txt; exit 1; }
+          grep -q "versionName='${{ needs.version.outputs.version }}'" /tmp/badging.txt || { echo "FAIL: wrong versionName"; cat /tmp/badging.txt; exit 1; }
+          grep -E "package:|application-label" /tmp/badging.txt | head -3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: datum-hub/dist/*.apk
+          if-no-files-found: error
+
+  web:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      # The hub opens on a phone from a URL, with no install and no signup. It is the same ui tree
+      # the desktop and the APK carry, served as static files, and it reads the fleet the same way.
+      - name: Publish the web build
+        working-directory: datum-hub
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -e
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "FAIL: no Cloudflare API token in this repository's secrets; the web build cannot be published." >&2; exit 1; }
+          npx --yes wrangler@3 pages project create datum-hub --production-branch=main 2>/dev/null || true
+          OUT=$(npx --yes wrangler@3 pages deploy ui --project-name=datum-hub --branch=main --commit-dirty=true 2>&1 | tee /dev/stderr)
+          ALIAS=$(printf '%s\n' "$OUT" | sed -n 's/.*\(https:\/\/[A-Za-z0-9.-]*\.pages\.dev\)\/?.*/\1/p' | grep -v '://[0-9a-f]\{8\}\.' | tail -1)
+          [ -n "$ALIAS" ] || { echo "FAIL: wrangler returned no *.pages.dev URL, so where this deployed is not known"; exit 1; }
+          CODE=$(curl -sS -o /tmp/hub.html -w '%{http_code}' "$ALIAS/" || true)
+          echo "the hub answers $CODE at $ALIAS"
+          [ "$CODE" = "200" ] || { echo "FAIL: $ALIAS answered $CODE, so the hub is not published there"; exit 1; }
+          grep -qiE 'What are you on\?|choose' /tmp/hub.html || { echo "FAIL: $ALIAS answered 200 but not with the chooser"; exit 1; }
+          echo "the hub is live at $ALIAS - asked, not assumed"
+
+  release:
+    needs: [version, linux, windows, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Refuse to publish a release that is missing a platform
+        run: |
+          ls -la artifacts
+          test -n "$(ls -1 artifacts/*.AppImage 2>/dev/null)" || { echo "The release has no AppImage; not publishing." >&2; exit 1; }
+          test -n "$(ls -1 artifacts/*.deb 2>/dev/null)" || { echo "The release has no deb; not publishing." >&2; exit 1; }
+          test -n "$(ls -1 artifacts/*.exe 2>/dev/null)" || { echo "The release has no Windows installer; not publishing." >&2; exit 1; }
+          test -n "$(ls -1 artifacts/*.apk 2>/dev/null)" || { echo "The release has no phone package; not publishing." >&2; exit 1; }
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ needs.version.outputs.tag }}"
+          VERSION="${{ needs.version.outputs.version }}"
+          NOTES="datum-hub/RELEASE-NOTES.md"
+          # electron-builder already names them DATUM-<version>.AppImage, datum-hub_<version>_amd64.deb
+          # and DATUM-<version>-Setup.exe, so the files on the release say which program and which
+          # version they are.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" artifacts/* --clobber
+          else
+            gh release create "$TAG" artifacts/* \
+              --title "DATUM hub $VERSION" \
+              --notes-file "$NOTES"
+          fi
