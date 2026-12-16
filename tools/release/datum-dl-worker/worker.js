@@ -1231,6 +1231,24 @@ function textOut(body, status) {
   });
 }
 
+// The newest release under any of these prefixes that actually carries a file for this platform.
+// The list is date-ordered newest first, so the first release with a usable asset is the answer, and
+// the asset test is the same bestAsset() resolve() uses - one rule, two entry points, no second
+// opinion about which file a platform's build is.
+function newestWithAsset(list, prefixes, os) {
+  for (var i = 0; i < (list || []).length; i++) {
+    var rel = list[i];
+    var under = false;
+    for (var j = 0; j < prefixes.length; j++) {
+      if (familyMatch(rel.tag, prefixes[j])) { under = true; break; }
+    }
+    if (!under) continue;
+    var asset = bestAsset(rel.assets, os);
+    if (asset) return { rel: rel, prefix: prefixes[0], asset: asset, lookedBack: true };
+  }
+  return null;
+}
+
 // One line that is true for the exact file being downloaded, or a loud JSON 404.
 async function hashLine(env, product, os, refresh) {
   var key = canonical(product);
@@ -1258,6 +1276,18 @@ async function hashLine(env, product, os, refresh) {
     }, 503);
   }
   var r = resolve(c.list, prefixes, os);
+  // The newest release under the prefix is not always the newest release that carries this platform.
+  // Measured 2026-12-16: REDLINE v0.8.44 publishes windows, linux and mac and no APK, so this route
+  // answered 404 no_asset for redline/android - tag null, no statement about which release it had
+  // looked at - while /version/redline/android named v0.8.43 and datum-dl.pages.dev/sha256 served that
+  // release's digest. One product, two answers, and the hash is the one an updater trusts. /version
+  // already walks back to the newest release that carries the platform; this route now does the same,
+  // over the same list and with the same asset test, so the two cannot disagree about which release a
+  // platform's build comes from. A platform with no build in ANY release still answers no_asset.
+  if (!r.rel || !r.asset) {
+    var back = newestWithAsset(c.list, prefixes, os);
+    if (back) r = back;
+  }
   if (!r.rel || !r.asset) return jsonOut({ error: "no_asset", product: product, os: os, tag: r.rel ? r.rel.tag : null }, 404);
   var hs = hashSource(r.rel.assets, r.asset, os, r.rel.digests);
   if (!hs) {
