@@ -3,16 +3,16 @@
   "source": {
     "repo": "aethongroup/eon",
     "path": "web/public",
-    "commit": "aac655cd3240256ebe88b4894f635530dacc8ed0",
-    "subject": "eon 1.12.27: the Create an EON action takes the Lift treatment",
+    "commit": "5ad9602f35b3804b58dc0da502c1e0dd183af251",
+    "subject": "header: the language chip says it opens a dialog",
     "product": "eon",
     "version": "1.12.27",
-    "build": "0d347d9d"
+    "build": "ff415f86"
   },
   "generated_by": "tools/release/eon-web-mirror.py --source <clone> --commit <sha>",
   "note": "eon-web is a copy of aethongroup/eon web/public at this commit, not a source: edit aethongroup/eon and re-run the mirror. Nothing in this tree is written by hand, and no webfont ships - the served stylesheet references none, so eon-web/fonts was a local artifact and is not here.",
   "count": 129,
-  "bytes": 5432097,
+  "bytes": 5432561,
   "files": [
     {
       "path": "404.html",
@@ -76,8 +76,8 @@
     },
     {
       "path": "eon.js",
-      "bytes": 190038,
-      "sha256": "13c699d72e98e1c4ed4477d855041bd7a67651fa6f9a30a4ff8508e44c637804"
+      "bytes": 190061,
+      "sha256": "ece5b6183925c0231809c5519a1b3f787319253d0f69155311786bf2a1032a0b"
     },
     {
       "path": "favicon-16.png",
@@ -636,8 +636,8 @@
     },
     {
       "path": "index.html",
-      "bytes": 25492,
-      "sha256": "b666af89799acab7d82a48eb0a69bde65fae31bfff0cb5d9bc57942458ba8696"
+      "bytes": 25933,
+      "sha256": "2cdba4a83c8ceaff39157eb935bc4a0344908d884b71480a83ac328047359718"
     },
     {
       "path": "manifest.webmanifest",
@@ -647,7 +647,7 @@
     {
       "path": "sw.js",
       "bytes": 3019,
-      "sha256": "8ec01bb3033fd5b04b9b888d54418f5280fc7fe13cf956a65686d5e747ae03c9"
+      "sha256": "6ac0002f470ea39c3ef3441ec1ca6e6384be17169d98b5fb5f9b6e4e07df69a3"
     },
     {
       "path": "tracking-ar.js",
@@ -657,7 +657,7 @@
     {
       "path": "version.json",
       "bytes": 158,
-      "sha256": "0208fd704b5af4e53f4d00edd5ad4fab20ac30bdb3524d1b74821a9898acb1b4"
+      "sha256": "6b5fc2acdbac402ee6fd86afcbc32cb7bd473edacbbea4bc847a639faa240135"
     }
   ],
   "unserved": [
