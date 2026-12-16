@@ -416,6 +416,17 @@ jobs:
         # A push run reads only what it changed; the hourly full run carries this one.
         if: github.event_name != 'push'
         run: python3 tools/ci/lint-tree-guard-annotation.py --self-test
+      - name: The self-tests nothing else runs are run here
+        # A push run reads only what it changed; the hourly full run carries this one.
+        if: github.event_name != 'push'
+        # tools/ci/selftest-suites.py counts the scripts that expose --self-test and that no workflow calls:
+        # 111 on 2026-12-16. A count is not work. This runs every one of them from the list that file records,
+        # so the number falls because a test ran. A real failure fails the step; a script that could not run
+        # says COULD-NOT-RUN with its own output, because a test that did not run has measured nothing. The
+        # scripts that need a device, an emulator, the network, a credential or an input only a dispatch can
+        # give are named in unread_skip with that reason, and the runner prints each one it skips.
+        run: bash tools/ci/run-unread-selftests.sh
+
       - name: A guard's failure message is an annotation, so the runner's echo of the script cannot read as the finding
         # A push run reads only what it changed; the hourly full run carries this one.
         # Whole-tree, and carried by the full run rather than by a push. On 2026-12-16 four gates were read as
