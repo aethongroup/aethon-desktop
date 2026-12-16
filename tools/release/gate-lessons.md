@@ -549,6 +549,39 @@ reported as a refusal in its own words.
 The general form: after reading a value you intend to judge, assert it is there before judging with it.
 An empty read is a COULD-NOT-MEASURE, never a zero and never a pass.
 
+### jq -e says yes to nothing
+
+The empty read has a mechanical form that hid in plain sight for months. `jq -e` exits 0 when it is given no
+input at all: it produced no output, so nothing failed. So every check that pipes a fetched body, a command
+substitution or a file into `jq -e` and reads the exit status as a verdict PASSES when the fetch returned
+nothing, when the variable was empty and when the file was never written. Measured on 2026-12-16 against a
+host that does not resolve:
+
+    printf '' | jq -e '[.. | strings] | index("lucid-desktop-v9.9.9") != null'   # exit 0
+
+which made `ask-feed-rebuild.sh` print "the feed carries lucid-desktop-v9.9.9 after 0s" for a feed it had
+never read, and made its own COULD-NOT-RUN branch unreachable. A missing file is safe (jq exits 2); an
+EMPTY one is not. The guard lives once, in `tools/release/jqbody.sh`, rather than as a `[ -n ... ]` at each
+call site: the next person copies the pipe, not the guard.
+
+### A count of unmeasured things has to name them
+
+`check-download-links.py` printed "76 of 78 door(s) answered; 2 could not be measured" and stopped. That is
+a progress bar pretending to be a finding: it took a reader noticing the number, and then a second pass, to
+learn that the log could not say which two doors they were. Any check that reports a count of things it
+could not measure must print each one with the identifier a person can act on and the reason it gave -
+`UNMEASURED lucid/linux -- timed out after 8s` - because the count is the shape of the gap and the names
+are the lead. The same rule applies to a count of things that DID fail: the first ten named, never only the
+total.
+
+### "Did not answer" and "never answered" are different failures with different owners
+
+The door check keeps two buckets, and collapsing them into one "2 failures" is how the wrong person gets
+sent. A door that answers an error is a dead link on our own page: our artifact, our fix, and it fails the
+run. A door the network never answered is a measurement that did not happen: nobody knows whether that link
+works, the fix is another run, and it exits 3. The numbers are the same; the owners are not. Keep the
+buckets, and say in the red which one it is.
+
 ## Older releases cannot be proven this way
 
 `lucid-android-v1.9.97`'s APK carries no `assets/build-identity.json`. The identity that would prove
