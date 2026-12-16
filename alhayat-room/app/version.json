@@ -1,9 +1,9 @@
 {
-  "version": "1.5.16",
-  "date": "2026-12-15",
+  "version": "1.5.17",
+  "date": "2026-12-16",
   "notes": {
-    "ar": "وضع نهاري كامل: أسطح فاتحة، كروت مرتفعة، ونصوص وأزرار بتفضل مقروءة في الوضعين. لسه متجربش على تليفون حقيقي.",
-    "en": "A full day mode: light surfaces, raised cards, and text and buttons that stay readable in both modes. Not yet tried on a real phone."
+    "ar": "إصلاحات الدخول من غير نت، وزر الوضع، وموضع شريط التحديث.",
+    "en": "The offline entry, the theme buttons and the update banner's position are fixed."
   },
   "versionCode": 10516,
   "versionName": "1.5.16",
