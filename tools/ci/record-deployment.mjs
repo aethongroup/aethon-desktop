@@ -123,8 +123,29 @@ if (FROM_HOST) {
     process.exit(3);
   }
   const url = `https://api.cloudflare.com/client/v4/accounts/${account}/pages/projects/${project}/deployments?env=production&per_page=1`;
-  const r = await fetch(url, { headers: { Authorization: `Bearer ${cfToken}` } }).then(async (x) => ({ ok: x.ok, status: x.status, body: await x.json().catch(() => null) })).catch((e) => ({ ok: false, status: 0, body: String(e) }));
-  const d = r.ok && r.body && r.body.result && r.body.result[0];
+  const readNewest = async () => {
+    const res = await fetch(url, { headers: { Authorization: `Bearer ${cfToken}` } }).then(async (x) => ({ ok: x.ok, status: x.status, body: await x.json().catch(() => null) })).catch((e) => ({ ok: false, status: 0, body: String(e) }));
+    return { r: res, d: res.ok && res.body && res.body.result && res.body.result[0] };
+  };
+  let { r, d } = await readNewest();
+  /* The host lists a deployment a moment after the upload returns, so the first read can answer with the
+     previous one - and the message that follows would then say "another run deployed on top of this one"
+     about a deployment this run had not yet been given. Measured 2026-12-16: prism-web-v626647d was
+     published at 22:12:48 and the servable gate asked at 22:13:07 and found no assets, the same shape one
+     layer over. A bounded wait for the deployment this run is for, then the existing messages, which are
+     about a real difference rather than about a read that arrived early. Only when this is a run claiming a
+     deployment: a host watch records whatever the host says and must not wait for anything. */
+  if (!HOST_WATCH && commit) {
+    for (let i = 0; i < 12; i++) {
+      const meta = (d && d.deployment_trigger && d.deployment_trigger.metadata) || {};
+      const hc = meta.commit_hash || '';
+      const n = Math.min(hc.length, String(commit).length);
+      if (hc && n > 0 && hc.slice(0, n) === String(commit).slice(0, n)) break;
+      await new Promise((res) => setTimeout(res, 5000));
+      const again = await readNewest();
+      if (again.d) { r = again.r; d = again.d; }
+    }
+  }
   if (!d) {
     console.log(`COULD-NOT-RUN: the host did not name a newest production deployment for ${project} (${r.status}), so nothing was recorded`);
     process.exit(3);
