@@ -22,6 +22,11 @@ on:
         required: false
         default: 'false'
         type: string
+      replace:
+        description: 'true lets this run replace a host that already declares a DIFFERENT build id (a rollback, or a newer tree); anything else refuses'
+        required: false
+        default: 'false'
+        type: string
       note:
         description: 'what this deploy is for, recorded in the run log'
         required: false
@@ -141,6 +146,26 @@ jobs:
           }, open('/tmp/dist/build.json', 'w'), indent=2, sort_keys=True)
           print(open('/tmp/dist/build.json').read())
           PY
+
+      - name: What does the host declare right now, and is this tree allowed to replace it
+        if: inputs.publish == 'true'
+        shell: bash
+        # Measured 2026-12-16: aethonforge.pages.dev serves <meta name="build" content="forge-v13bb264"> and a
+        # 596KB page, while forge-desk-src/app in this repository derives ${{ steps.id.outputs.id }} and is 374KB.
+        # The tree here is BEHIND what is live. Publishing it would be a rollback dressed as a deploy, so this
+        # step makes that a decision instead of a surprise: it refuses unless replace=true was dispatched.
+        run: |
+          set -e
+          PAGE=$(curl -fsS -H 'cache-control: no-cache' https://aethonforge.pages.dev/ || true)
+          LIVE=$(printf '%s' "$PAGE" | grep -o '<meta name="build" content="[^"]*"' | sed 's/.*content="//;s/"//' | head -1)
+          echo "host declares: ${LIVE:-<nothing>}"
+          echo "this tree derives: ${{ steps.id.outputs.id }} ($(du -sh /tmp/dist | cut -f1))"
+          if [ -n "$LIVE" ] && [ "$LIVE" != "${{ steps.id.outputs.id }}" ] && [ "${{ inputs.replace }}" != 'true' ]; then
+            echo "REFUSING: the host declares $LIVE and this tree is ${{ steps.id.outputs.id }}."
+            echo "A publish would replace live bytes with different ones. Dispatch with replace=true if that is what you mean."
+            exit 3
+          fi
+          echo "ok to publish"
 
       - name: Publish
         if: inputs.publish == 'true'
