@@ -208,6 +208,19 @@ jobs:
             *) echo "FAIL: the bindings could not be set: HTTP $ST, $(body_head)"; exit 1 ;;
           esac
 
+      - name: The control route, from this repository rather than from a settings page
+        # The vendored tree's own copy of assert-pages-api.sh predates the day the control route moved into
+        # tools/ci/surfaces.json, so it still refuses with "ASSERT_PAGES_API_CONTROL is not set" - measured on
+        # run 49869978833, which stopped there and could not seed the store. The route is declared once, in
+        # tools/ci/surfaces.json; this step hands that same value to the vendored copy through the variable it
+        # already reads, so there is one source of truth and no second literal to go stale.
+        run: |
+          set -euo pipefail
+          ROUTE=$(python3 -c "import json;print((json.load(open('tools/ci/surfaces.json')).get('control') or {}).get('route') or '')")
+          [ -n "$ROUTE" ] || { echo "FAIL: tools/ci/surfaces.json carries no control.route, so the store's own gate has no independent route to compare against"; exit 1; }
+          echo "control route for the vendored gate: $ROUTE"
+          echo "ASSERT_PAGES_API_CONTROL=$ROUTE" >> "$GITHUB_ENV"
+
       - name: Deploy the product to the gate project
         # Run from the product's own directory, as its script expects: deploy.sh invokes gate/ and
         # buildstamp.py by relative path, so a caller standing anywhere else gets "MODULE_NOT_FOUND"
