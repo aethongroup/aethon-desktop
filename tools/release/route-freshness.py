@@ -167,12 +167,33 @@ def releases():
     return out
 
 
-def platform(name):
+INTEL_MARK = ("intel", "x64", "x86_64", "amd64")
+
+
+def platform(name, siblings=()):
+    """The platform a published file belongs to, or None when its name cannot say.
+
+    A mac release carries two dmgs and only one of them usually says which it is. Until 2026-12-16 this
+    read "arm"/"aarch" and called every other dmg mac-intel, so AL-HAYAT ROOM's pair -
+    AlHayatRoom-1.5.23.dmg beside AlHayatRoom-1.5.23-intel.dmg - became two mac-intel entries. The mac
+    row then had no newest release to compare against, so a feed with no mac row produced no finding at
+    all: the absent row left nothing behind for a rows-only check to read. Measured on that product's
+    1.5.23 pair. Two dmgs in one release are one pair: the one that says intel is intel, and a bare one
+    beside it is the other build. Two bare dmgs name nothing, and None is the honest answer - the caller
+    reports it instead of guessing a platform nobody typed.
+    """
     n = name.lower()
     if n.endswith(".apk"):
         return "android"
     if n.endswith(".dmg"):
-        return "mac" if ("arm" in n or "aarch" in n) else "mac-intel"
+        if "arm" in n or "aarch" in n:
+            return "mac"
+        if any(m in n for m in INTEL_MARK):
+            return "mac-intel"
+        others = [str(x) for x in siblings if str(x).lower().endswith(".dmg") and x != name]
+        if others and all(any(m in o.lower() for m in INTEL_MARK) for o in others):
+            return "mac"
+        return None if others else "mac-intel"
     if n.endswith(".exe"):
         return "windows"
     if n.endswith(".deb"):
@@ -846,10 +867,11 @@ def compute_newest(products, rels):
             continue
         if not any(is_route_asset(a.get("name", "")) for a in r.get("assets", [])):
             continue
+        names = [a.get("name", "") for a in r.get("assets", [])]
         for a in r.get("assets", []):
             if not is_route_asset(a.get("name", "")):
                 continue
-            pl = platform(a["name"])
+            pl = platform(a["name"], names)
             fam = family(products, r["tag_name"], a["name"])
             if not pl or not fam:
                 continue
@@ -928,15 +950,50 @@ def self_test_coverage():
     return 2 if bad else 0
 
 
+def self_test_absent_row():
+    """A row that does not exist must still be a finding, and the release that proves it must be seen.
+
+    The fixture is AL-HAYAT ROOM 1.5.23, the case this was written for: one release carrying
+    AlHayatRoom-1.5.23.dmg and AlHayatRoom-1.5.23-intel.dmg, against a feed whose product map has no mac
+    row at all. Both dmgs used to classify as mac-intel, so the newest map held one key, the feed's
+    missing mac row had nothing to be compared with, and the run was green over a platform that had a
+    published build and no row to serve it. A check that only reads the rows that exist cannot see a row
+    that is absent - the gap leaves no trace in what it reads.
+    """
+    pair = ["AlHayatRoom-1.5.23.dmg", "AlHayatRoom-1.5.23-intel.dmg"]
+    cases = [
+        ("the pair names both mac builds", [platform(n, pair) for n in pair], ["mac", "mac-intel"]),
+        ("two bare dmgs name nothing rather than guess", [platform(n, ["a.dmg", "b.dmg"]) for n in ["a.dmg", "b.dmg"]], [None, None]),
+        ("an arm-named dmg is mac", [platform("x-arm64.dmg", ["x-arm64.dmg", "x-intel.dmg"])], ["mac"]),
+    ]
+    bad = 0
+    for label, got, want in cases:
+        ok = got == want
+        bad += 0 if ok else 1
+        print("SELF-TEST absent row: %-46s -> %s (want %s) %s" % (label, got, want, "PASS" if ok else "FAIL"))
+    rels = [{"tag_name": "alhayat-room-desktop-v1.5.23", "draft": False, "prerelease": False,
+             "published_at": "2026-12-16T08:26:49Z", "assets": [{"name": n} for n in pair]}]
+    feed = {"products": {"alhayat-room": {"platforms": {"windows": {"published": "2026-12-15T20:00:00Z",
+                                                                   "tag": "w", "file": "a.exe"}}}}}
+    newest = compute_newest(list(feed["products"]), rels)
+    have = {(p, pl) for p, pd in feed["products"].items() for pl in pd["platforms"]}
+    missing = sorted(k for k in newest if k not in have)
+    ok = missing == [("alhayat-room", "mac"), ("alhayat-room", "mac-intel")]
+    bad += 0 if ok else 1
+    print("SELF-TEST absent row: %-46s -> %s %s" % ("a published mac pair with no mac row is named", missing, "PASS" if ok else "FAIL"))
+    return 2 if bad else 0
+
+
 def main():
     if SELF_TEST:
         a = self_test()
         b = self_test_exclusion()
         c = self_test_identity()
         d = self_test_coverage()
+        e = self_test_absent_row()
         if c:
             return c
-        return 0 if (a == 0 and b == 0 and d == 0) else 2
+        return 0 if (a == 0 and b == 0 and d == 0 and e == 0) else 2
     try:
         # A fixed URL is served from the edge cache for a while, and a cached feed reads as a route behind
         # a release that is already live: on 2026-12-10 the plain URL still answered the 07:45:30 object
@@ -1005,13 +1062,16 @@ def main():
     # eight such rows (forge x4, lucid, nur, redline, ferry) while its own release list still carried
     # them, so this compares the two files the generator ships: one is derived from releases, the other
     # is the map the page is built from.
+    # This used to run only when duplicate-names.json carried a newest list, so a run that read the
+    # release lists itself (RF_LIST_READ=1, or the file missing) reported no missing row however many
+    # there were. The newest map is built either way, so the comparison is made either way: a check that
+    # only inspects the rows that exist cannot see a row that does not.
     missing_rows = []
-    if dupfeed is not None and isinstance(dupfeed.get("newest"), list):
-        have = {(p, pl) for p, pd in (feed.get("products") or {}).items()
-                for pl in ((pd or {}).get("platforms") or {})}
-        for (prod, pl), b in sorted(newest.items()):
-            if (prod, pl) not in have:
-                missing_rows.append((prod, pl, b[1] if len(b) > 1 else "", b[0] if b else ""))
+    have = {(p, pl) for p, pd in (feed.get("products") or {}).items()
+            for pl in ((pd or {}).get("platforms") or {})}
+    for (prod, pl), b in sorted(newest.items()):
+        if (prod, pl) not in have:
+            missing_rows.append((prod, pl, b[1] if len(b) > 1 else "", b[0] if b else ""))
     if missing_rows:
         print(f"MISSING ROW: {len(missing_rows)} published release(s) have no row in the feed's product map"
               f" (feed generated {feed.get('generated')}, {age_of(feed.get('generated') or '')} old)")
