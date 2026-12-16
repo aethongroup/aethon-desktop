@@ -273,8 +273,23 @@ jobs:
             LIVEV=$(jq -r '.version // ""' /tmp/version.json 2>/dev/null || true)
             test -n "$LIVEV" || { echo "FAIL: the site's version.json names no version, so a payload packed from this run could not record which version it is"; exit 1; }
             PAYLOAD=""
-            for t in $(gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName,createdAt \
-                --jq '[.[] | select(.tagName|test("^luci(de)?-payload-v[0-9]+$"))] | sort_by(.createdAt) | reverse | .[0:6] | .[].tagName'); do
+            # READ THE NAME THE PAYLOAD CARRIES, NOT THE NAME THIS JOB EXPECTS. The search below used to
+            # match only counter tags, luci(de)?-payload-v<digits>, and on 2026-12-16 that made it blind to
+            # the payload for the live build: lucide-payload-vc3144b7 is named after the build, so the scan
+            # found nothing, the job packed a second payload, and the pack correctly refused with "the
+            # release lucide-payload-vc3144b7 already exists" - a run reporting failure for work already
+            # done. Two changes: ask for the derived name first, which is the payload that must carry this
+            # build if any does, and widen the scan so a build-named payload is in it at all.
+            DERIVED="lucide-payload-$LIVE"
+            if gh release view "$DERIVED" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              rm -f /tmp/pm.json
+              gh release download "$DERIVED" --repo "$GITHUB_REPOSITORY" --pattern 'lucid-payload-manifest.json' -O /tmp/pm.json 2>/dev/null || true
+              W=$(jq -r '.web_build // ""' /tmp/pm.json 2>/dev/null || true)
+              echo "  payload $DERIVED (named for the live build) carries web build ${W:-<none>}"
+              [ "$W" = "$LIVE" ] && PAYLOAD="$DERIVED"
+            fi
+            [ -n "$PAYLOAD" ] || for t in $(gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName,createdAt \
+                --jq '[.[] | select(.tagName|test("^luci(de)?-payload-v[0-9a-z]+$"))] | sort_by(.createdAt) | reverse | .[0:6] | .[].tagName'); do
               rm -f /tmp/pm.json
               gh release download "$t" --repo "$GITHUB_REPOSITORY" --pattern 'lucid-payload-manifest.json' -O /tmp/pm.json 2>/dev/null || continue
               W=$(jq -r '.web_build // ""' /tmp/pm.json 2>/dev/null || true)
