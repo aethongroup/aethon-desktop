@@ -1,16 +1,17 @@
 {
-  "payload": 73,
-  "other": 96,
-  "total": 169,
-  "accepted_at": "2026-12-15T05:31:32Z",
+  "payload": 74,
+  "other": 102,
+  "total": 176,
+  "accepted_at": "2026-12-16T04:47:41Z",
   "accepted_by": "agent-01M98C133VY9781Y6785DG3MC1",
-  "reason": "Payload 71 -> 73 (+2): forge-payload-manifest.json.sha256 and prism-payload-manifest.json.sha256. Both are .sha256 sidecars of payload-manifest.json files inside payload releases, the same class as the payload.json, payload.stamp.txt and lucid-payload-manifest.json sidecars accepted on 2026-12-14T00:21Z. No route can serve them: the feed lists 15 products and none is a payload product, /version/forge-payload-manifest/android answers 404, and the Worker answers 404 for /dl/forge-payload-manifest while the control /dl/lucid/android answers 302. This records the names; it does not clear the payload releases writing a sidecar per manifest, which is why the class keeps growing. The installer/other class also grew by 2 in the same generation and this reason names them too, because a reason that names one class and not the other is a rubber stamp on half the increase: build-identity-linux.json and build-identity-win.json, the per-build provenance files the desktop builds write. They are not route names - the feed lists 15 products and none is a build-identity product, and the Worker answers os_required for /dl/build-identity-linux while the control /dl/lucid/android answers 302 - so no /dl, /latest, /version or /sha256 route can serve them.",
+  "reason": "Payload 73 -> 74 (+1): cortex-payload-manifest.json.sha256, carried by cortex-payload-v391d1df and cortex-payload-va1e15fe with different digests (b967921ad1f8..., 51371229e047...). It is payload metadata: /dl/cortex-payload-manifest.json.sha256 and /version/cortex-payload-manifest.json.sha256/android both answer 404 bad_path while the control /dl/lucid/android answers 302, and no feed product is a payload product. Installer/other 96 -> 102 (+6), named: build-identity-mac.json (lucid-desktop-v1.10.38, -51, -54 and -56, four digests - the mac half of the provenance pair whose linux and win halves were accepted on 2026-12-15T05:31Z); stash-arm.apk and stash-arm.apk.sha256 (eight stash-android tags, v1.0.16 through v1.1.5); stash-x86_64.apk and stash-x86_64.apk.sha256 (seven of those tags - v1.1.0 has no x86_64 copy); stash.apk.sha256 (the sidecar of the stash.apk already inside the reviewed set). STASH now publishes per-ABI APKs beside a fat APK, so three fixed names repeat across its releases. Not a route ambiguity: /version/stash/android names stash-android-v1.1.5 / stash.apk and /sha256/stash/android answers 0fd656af6d06f75bab2f7efd7f43f191df1f2191bd54d5bc87586c9ce130e50b, the newest release's own copy, measured 2026-12-16T06:47Z. Identity at the same moment: 0 payload-class name failures, no BEHIND row, 70 of 78 feed rows prove identity by name and the other 8 by tag identity. Measured from duplicate-names.json generated 2026-12-16T04:16:23.572Z, a full read of 1,271 releases over both repos. This records the names; it does not clear the payload releases writing a sidecar per manifest, which is why that class keeps growing.",
   "basis": "duplicate-names.json payload/installer",
-  "measured_from_feed": "2026-12-15T05:22:51.934Z",
-  "source": "duplicate-names.json (generated 2026-12-15T05:22:51.934Z)",
+  "measured_from_feed": "2026-12-16T04:16:23.572Z",
+  "source": "duplicate-names.json (generated 2026-12-16T04:16:23.572Z)",
   "payload_names": [
     "SHA256SUMS",
     "cortex-payload-manifest.json",
+    "cortex-payload-manifest.json.sha256",
     "forge-payload-manifest.json",
     "forge-payload-manifest.json.sha256",
     "lucid-android-v73f.tar.gz",
@@ -171,6 +172,7 @@
     "Sentrix-macOS-x64.zip",
     "audio-manifest-64k.tsv",
     "build-identity-linux.json",
+    "build-identity-mac.json",
     "build-identity-win.json",
     "deb.sha256",
     "latest.yml",
@@ -179,7 +181,12 @@
     "packs.tar.gz",
     "packs.tar.gz.sha256",
     "sha256.txt",
-    "stash.apk"
+    "stash-arm.apk",
+    "stash-arm.apk.sha256",
+    "stash-x86_64.apk",
+    "stash-x86_64.apk.sha256",
+    "stash.apk",
+    "stash.apk.sha256"
   ],
   "history": [
     {
@@ -261,6 +268,15 @@
       "accepted_at": "2026-12-14T13:05:04Z",
       "accepted_by": "agent-01M98C133VY9781Y6785DG3MC1",
       "reason": "Payload 70 -> 71 (+1): lucid-vf27fe9f-web.zip, the same basename carried by three LUCID web release tags (lucid-web-vf27fe9f-sec15c3f, -s004b29a, -s3492edf). No route row names it: /version/lucid/web serves lucid-web-v7152610-sec15c3f / lucid-v7152610-web.zip at version 1.10.38 with sha256 87d002d2732abaabc9ecd7b6cd516b4c024ab8554d65bc8bf7445e6e614ae661, measured cache-busted at 13:03Z today, and /sha256/lucid/web returns that same digest, so the colliding name cannot point a route at the wrong file. Same shape as lucid-v7ba5ddb-web.zip, accepted earlier for route selection only. This records the name; it does not clear LUCID web's reused-basename naming scheme, which is why the collision keeps recurring.",
+      "basis": "duplicate-names.json payload/installer"
+    },
+    {
+      "payload": 73,
+      "other": 96,
+      "total": 169,
+      "accepted_at": "2026-12-15T05:31:32Z",
+      "accepted_by": "agent-01M98C133VY9781Y6785DG3MC1",
+      "reason": "Payload 71 -> 73 (+2): forge-payload-manifest.json.sha256 and prism-payload-manifest.json.sha256. Both are .sha256 sidecars of payload-manifest.json files inside payload releases, the same class as the payload.json, payload.stamp.txt and lucid-payload-manifest.json sidecars accepted on 2026-12-14T00:21Z. No route can serve them: the feed lists 15 products and none is a payload product, /version/forge-payload-manifest/android answers 404, and the Worker answers 404 for /dl/forge-payload-manifest while the control /dl/lucid/android answers 302. This records the names; it does not clear the payload releases writing a sidecar per manifest, which is why the class keeps growing. The installer/other class also grew by 2 in the same generation and this reason names them too, because a reason that names one class and not the other is a rubber stamp on half the increase: build-identity-linux.json and build-identity-win.json, the per-build provenance files the desktop builds write. They are not route names - the feed lists 15 products and none is a build-identity product, and the Worker answers os_required for /dl/build-identity-linux while the control /dl/lucid/android answers 302 - so no /dl, /latest, /version or /sha256 route can serve them.",
       "basis": "duplicate-names.json payload/installer"
     }
   ]
