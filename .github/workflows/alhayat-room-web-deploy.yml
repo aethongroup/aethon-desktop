@@ -93,6 +93,15 @@ jobs:
       - name: Build (a page and a worker that disagree stop here)
         run: bash alhayat-room/build.sh
 
+      # The bytes guard, as a caller of the one script the other products use. It sits after the build
+      # because both documents it reads only exist once build.sh has run, and it compares the served
+      # document's version and commit with the ones this tree would ship: same version, different commit,
+      # refuse. INTERIM - see the products.json entry: the room's document names its build from the version
+      # rather than from the bytes, so the derived-id comparison the other four products use cannot work
+      # here yet. It replaces this the day build.sh writes a content id into the document.
+      - name: The bytes do not move under a version that did not
+        run: bash tools/release/web-bytes-guard.sh alhayat-room
+
       - name: Deploy the Worker
         # CF_API_TOKEN is the account's Worker deploy token, the one dl-worker-deploy.yml deploys aethon-dl
         # with. The repository's CLOUDFLARE_API_TOKEN is scoped to other services and answers "No access to
