@@ -213,6 +213,7 @@ class Proof:
     # --- the report -------------------------------------------------------------------------------------
     def write_report(self, boot):
         path = os.path.join(self.out, "executor.md")
+        notes = getattr(self, "notes", [])
         with open(path, "w") as f:
             f.write("# IDENT offline executor proof\n\n")
             f.write("Device: %s\n\n" % boot)
@@ -226,6 +227,12 @@ class Proof:
                 for label, rule in (used or []):
                     if rule == "text with a short tail":
                         near.append("%s pressed %r by a near-match (%s)" % (name, label, rule))
+            if notes:
+                # WHEN the page offered what. The 23:49 run passed readiness on the tab row and then refused
+                # every press because the page, a second later, offered only its header and language list.
+                # Without timestamps that reads as a contradiction; with them it reads as a shell that was
+                # replaced, which is a different defect and a different fix.
+                f.write("\n**Shell trace:** " + "; ".join(notes) + ".\n")
             if near:
                 f.write("\n**Near-matches:** " + "; ".join(near) + ". A press that answered on a short-tail "
                         "match can land on a different screen than the label names, so a verdict in that row "
@@ -407,6 +414,8 @@ def _main():
     wv = load_webview()
     sock, page_url = wv.attach(pkg)
     p.wv, p.sock = wv, sock
+    t_attach = time.time()
+    p.notes = []
     print("attached to the page: %s" % page_url)
     # READY IS A PRESSABLE CONTROL, NOT A WORD IN THE TEXT. innerText is what a person reads; the DOM is what
     # they can press, and on this build the two disagree: the tab row carries its labels in aria-label, which
@@ -441,6 +450,7 @@ def _main():
         frames.fail("the console never offered a pressable Workflows or Templates tab in 60s with the radio "
                     "off. Pressable controls seen: %s. The page reads: %s"
                     % (" | ".join(labels[:20]) or "<none>", " | ".join(lines[:30]) or "<empty>"), outdir)
+    p.notes.append("ready at +%.1fs with %d pressable controls" % (time.time() - t_attach, len(labels)))
     print("  page is ready; %d pressable controls: %s" % (len(labels), " | ".join(labels[:12])))
     print("  page reads: %s" % " | ".join([l.strip() for l in txt.splitlines() if 0 < len(l.strip()) <= 40][:12]))
     p.f.capture(p.out, "0-console-offline")
@@ -475,9 +485,16 @@ def _main():
                 seen = " | ".join(short[:30])
             except Exception as e:
                 seen = "the page could not be read back: %r" % e
-            frames.fail("the page has no control whose own text is %r (%s), so this step was never asked. "
-                        "The page reads: %s"
-                        % (label, (r or {}).get("reason", "no reason given"), seen or "<empty>"), outdir)
+            try:
+                now_labels = wv.pressable_labels(sock) or []
+            except Exception:
+                now_labels = []
+            p.notes.append("%r refused at +%.1fs with %d pressable controls"
+                           % (label, time.time() - t_attach, len(now_labels)))
+            frames.fail("at +%.1fs after attach the page has no control whose own text is %r (%s), so this "
+                        "step was never asked. The page reads: %s"
+                        % (time.time() - t_attach, label, (r or {}).get("reason", "no reason given"),
+                           seen or "<empty>"), outdir)
         time.sleep(settle)
         return r
 
