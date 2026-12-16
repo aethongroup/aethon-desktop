@@ -59,8 +59,20 @@ try {
   // A version.json that is not JSON is the same kind of fact, not a crash.
   const e = pkg('broken', 'not json at all');
   const cardE = aboutText({ product: 'NUR', appVersion: '1.0.13', dir: e });
-  ok(cardE.includes('not JSON'), 'an unreadable version.json is named as such and the card still opens');
+  ok(/not recorded|no readable/.test(cardE), 'an unreadable version.json is named as such and the card still opens');
   ok(readPageStamp(e).stamp === '', 'and no stamp is invented from it');
+
+  // The shape a real assembled package has, measured on 2026-12-16: renderer/index.html carries the page's
+  // own <meta name="build">, and renderer/version.json carries the APP version and no page stamp at all. The
+  // card must read the page, or it prints "not recorded" over a package that wraps the page perfectly well -
+  // which is exactly what it did before this case existed.
+  const real = join(root, 'real-shape');
+  mkdirSync(join(real, 'renderer'), { recursive: true });
+  writeFileSync(join(real, 'renderer', 'index.html'), '<html><head><meta name="build" content="alhayat-room-web-1.5.18"></head></html>');
+  writeFileSync(join(real, 'renderer', 'version.json'), JSON.stringify({ product: 'Al-Hayat Room', version: '1.5.25', site: 'https://alhayat-room.aethongroup.workers.dev' }));
+  const cardReal = aboutText({ product: 'Al-Hayat Room', appVersion: '1.5.25', dir: real, platform: 'linux' });
+  ok(cardReal.includes('Page: alhayat-room-web-1.5.18'), 'a package whose page carries the marker prints the page, not the app version');
+  ok(!/Page: 1\.5\.25/.test(cardReal), 'and never passes the app version off as the page');
 } finally {
   rmSync(root, { recursive: true, force: true });
 }

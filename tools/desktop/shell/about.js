@@ -17,28 +17,41 @@ const fs = require('fs');
 const path = require('path');
 
 /* The stamp the wrapped page carries, read from the package.
- * Returns {stamp, site, where} - stamp is '' when the package records none, and `where` always says which
- * file was read or why none was, so the card can be honest instead of blank. */
+ *
+ * The page itself is the authority, not a file beside it: renderer/index.html carries the page's own
+ * <meta name="build"> marker, and that is what the served page and the packaged page both say. Measured on a
+ * real assembled package on 2026-12-16: its renderer/version.json carries the APP's version (1.5.25) and no
+ * page stamp at all, so a card reading only that file printed "not recorded" over a package that wraps
+ * alhayat-room-web-1.5.18 perfectly well. The file is the fallback, the page is the answer.
+ *
+ * Returns {stamp, site, where} - stamp is '' when the package records none, and `where` always says what was
+ * read or why none was, so the card can be honest instead of blank. */
 function readPageStamp(dir) {
+  const index = path.join(dir, 'renderer', 'index.html');
+  let html = '';
+  try {
+    html = fs.readFileSync(index, 'utf8');
+  } catch (e) {
+    html = '';
+  }
+  const meta = html.match(/<meta[^>]+name=["']build["'][^>]*content=["']([^"']+)["']/i)
+    || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]*name=["']build["']/i);
   const file = path.join(dir, 'renderer', 'version.json');
-  let raw;
+  let doc = {};
+  let why = '';
   try {
-    raw = fs.readFileSync(file, 'utf8');
+    doc = JSON.parse(fs.readFileSync(file, 'utf8'));
   } catch (e) {
-    return { stamp: '', site: '', where: `no ${path.join('renderer', 'version.json')} in this package (${(e && e.code) || 'unreadable'})` };
+    why = `no readable ${path.join('renderer', 'version.json')} (${(e && e.code) || 'unreadable'})`;
   }
-  let doc;
-  try {
-    doc = JSON.parse(raw);
-  } catch (e) {
-    return { stamp: '', site: '', where: 'renderer/version.json is not JSON, so the page it wraps cannot be named' };
-  }
-  /* The stamp is whatever the page calls itself: `build` is the meta build marker, `stamp` and `id` are the
-   * two other names the products' version.json files use. First one present wins; a package that carries
-   * none says so rather than showing the app version twice. */
-  const stamp = String(doc.build || doc.stamp || doc.id || '').trim();
   const site = String(doc.site || doc.url || '').trim();
-  return { stamp, site, where: 'renderer/version.json' };
+  if (meta && meta[1].trim()) {
+    return { stamp: meta[1].trim(), site, where: 'renderer/index.html' };
+  }
+  /* The stamp under another name, for a package whose page marker is absent: the products do not all use
+   * `build`. A package that carries none says so rather than showing the app version twice. */
+  const stamp = String(doc.build || doc.stamp || doc.id || '').trim();
+  return { stamp, site, where: stamp ? 'renderer/version.json' : (why || 'renderer/index.html carries no build marker and version.json names no page') };
 }
 
 /* The card, as lines. product and appVersion come from the shell; the page line from the package. */
