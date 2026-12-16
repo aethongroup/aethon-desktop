@@ -25,6 +25,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -138,6 +139,32 @@ def load_feed(out):
         if u:
             urls[shape(u)] = ('part', path)
     return rows, urls, d, parts
+
+
+def ask_door(door, tries=2, timeout=20):
+    """Ask one door whether it hands out the file. Returns (code, final_url, None) when the door
+    answered - a refusal is an answer - and (None, door, reason) when the network never let the
+    question be asked.
+
+    One ask is not enough to tell a stalled request from a dead door. On 2026-12-16 run 49808480412
+    failed the page job with "COULD-NOT-MEASURE: 1 door(s) could not be asked" for orion/windows;
+    the door answered 200 when it was asked again minutes later, but by then the run had skipped
+    deploy, edge, site and alias, so a good generation was never published. A single stalled HEAD is
+    the network's mood; two asks a couple of seconds apart still name a door that is really down.
+    """
+    last = None
+    for attempt in range(tries):
+        try:
+            req = urllib.request.Request(door, method='HEAD', headers={'user-agent': 'datum-link-check'})
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return r.status, r.geturl(), None
+        except urllib.error.HTTPError as e:  # an HTTP answer, even a refusal, is the door answering
+            return e.code, door, None
+        except Exception as e:  # noqa: BLE001 - a network that cannot answer is not a dead link
+            last = e
+            if attempt + 1 < tries:
+                time.sleep(2)
+    return None, door, str(last)[:80]
 
 
 def main(out=None):
@@ -330,14 +357,9 @@ def main(out=None):
         # reaches the network is a self-test that fails in a sandbox for a reason it is not testing.
         if not re.match(r'^https://(datum-dl\.pages\.dev|aethon-dl\.aethongroup\.workers\.dev)/gh/', door):
             continue
-        try:
-            req = urllib.request.Request(door, method='HEAD', headers={'user-agent': 'datum-link-check'})
-            with urllib.request.urlopen(req, timeout=20) as r:
-                code, final = r.status, r.geturl()
-        except urllib.error.HTTPError as e:
-            code, final = e.code, door
-        except Exception as e:  # noqa: BLE001 - a network that cannot answer is not a dead link
-            door_unmeasured.append((product, os_name, str(e)[:80]))
+        code, final, why = ask_door(door)
+        if why is not None:
+            door_unmeasured.append((product, os_name, why))
             continue
         if code in (200, 206):
             door_ok += 1

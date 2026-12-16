@@ -1647,7 +1647,24 @@ jobs:
           # /versions/ is a 302 onto versions.json since 2026-12-13 - a rule that answers a document is a
           # redirect rather than a rewrite - so the hop is followed and what is judged is the document at
           # the end of it. Requiring a 200 here read a correct redirect as a missing rule.
-          fn=$(curl -sS -o /tmp/fn-versions.out -L --max-redirs 5 -w '%{http_code}' --max-time 25 "$SITE/versions/" || true)
+          # The same rule the readback step follows, applied here in the same pass: a remote answer that
+          # never arrives is not a verdict about the deployment. Measured 2026-12-16 - the door check gave up
+          # after one ask and a correct link read as dead. Each read below is asked twice, two seconds apart,
+          # and one that still cannot answer ends this step as a could-not-run with the address named.
+          ask() { # ask <url> [curl args...]
+            local url=$1; shift
+            local i rc=0 out=""
+            set +e
+            for i in 1 2; do
+              out=$(command curl -sS "$@" --max-time 25 "$url" 2>/dev/null); rc=$?
+              [ "$rc" = "0" ] && { printf '%s' "$out"; set -e; return 0; }
+              echo "  $url did not answer (curl exit $rc), attempt $i of 2"; sleep 2
+            done
+            set -e
+            echo "COULD-NOT-RUN: $url did not answer after two attempts (curl exit $rc), so whether this deployment's rules are live was not measured"
+            exit 0
+          }
+          fn=$(ask "$SITE/versions/" -o /tmp/fn-versions.out -L --max-redirs 5 -w '%{http_code}')
           test "$fn" = 200 || {
             echo "FAIL: $SITE/versions/ answered ${fn:-nothing} after following its redirect. It is a rule onto versions.json, so this deployment's _redirects is not live and no route on the site can be trusted."
             exit 1; }
@@ -1656,13 +1673,13 @@ jobs:
           # live without depending on the Worker: since 2026-12-13 only those six are static and every other
           # /dl path falls through to the Worker, which throttles a probing client with a 429 and would make
           # this gate blame the deployment for the throttle.
-          dl=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 25 "$SITE/dl/orion/android" || true)
+          dl=$(ask "$SITE/dl/orion/android" -o /dev/null -w '%{http_code} %{redirect_url}')
           case "$dl" in
             30*) ;;
             *) echo "FAIL: $SITE/dl/orion/android answered ${dl:-nothing}. With no Function here, that path is a rule in the table onto a release asset, and a download link that does not redirect is a dead link."
                exit 1 ;;
           esac
-          gh=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 25 "$SITE/gh/aethongroup/aethon-desktop/v1.0.126/PRISM-Android-1.0.126-release.apk" || true)
+          gh=$(ask "$SITE/gh/aethongroup/aethon-desktop/v1.0.126/PRISM-Android-1.0.126-release.apk" -o /dev/null -w '%{http_code} %{redirect_url}')
           case "$gh" in
             30*) ;;
             *) echo "FAIL: $SITE/gh/... answered ${gh:-nothing}. Every download link already published points at /gh on this host, and it has to redirect to the Worker host that answers it."
