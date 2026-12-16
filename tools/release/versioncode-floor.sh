@@ -102,6 +102,9 @@ APK=$(ls "$T"/*.apk 2>/dev/null | head -1 || true)
 if [ -z "$AAPT" ]; then
   AAPT=$(ls "${ANDROID_HOME:-/nonexistent}"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1)
 fi
+# A step that runs before the toolchain is set up still needs this number, and a runner can carry aapt2 on
+# PATH without ANDROID_HOME pointing at build-tools. Ask PATH second rather than reporting "no aapt2".
+if [ -z "$AAPT" ]; then AAPT=$(command -v aapt2 2>/dev/null || true); fi
 [ -n "$AAPT" ] || gate_could_not_run "there is no aapt2 here to read $TAG's versionCode, so the floor is unknown and nothing was measured"
 [ -x "$AAPT" ] || gate_could_not_run "the aapt2 at $AAPT is not executable, so $TAG's versionCode could not be read and nothing was measured"
 FLOOR=$("$AAPT" dump badging "$APK" 2>"$T/aapt.err" | head -1 | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")

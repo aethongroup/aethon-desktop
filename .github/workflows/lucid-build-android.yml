@@ -131,10 +131,8 @@ jobs:
         # as given, and the check below still refuses one that is not above the published code.
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION_IN: ${{ inputs.version }}
           CODE_IN: ${{ inputs.version_code }}
-          PUBLISH_IN: ${{ inputs.publish }}
         run: |
           set -e
           # With neither input given, the version comes from the web tree later in this run, after the
@@ -154,34 +152,6 @@ jobs:
           esac
           CODE=$((20000 + PATCH))
           echo "versionCode $CODE derived from $VERSION_IN (20000 + patch)"
-          # A DRAFT THAT CANNOT INSTALL OVER THE PHONE'S APP IS NOT A TEST. The desktop cut builds an APK for a
-          # version whose APK is already published (lucid-desktop.yml passes publish: 'false'), so the derived
-          # code equals the published one and the APK installs over nothing. Run 49789946258 showed the rest:
-          # raising the code after the build identity was written (assets/build-identity.json) left the APK
-          # claiming 20067 while it carried 20068, and the identity gate refused it - rightly. So the floor is
-          # read HERE, where the code is decided, and everything downstream sees one number. A run that
-          # publishes is untouched: the gate below still refuses a code that does not clear the floor, because
-          # a published tag's bytes may not move.
-          if [ "${PUBLISH_IN:-false}" != "true" ]; then
-            set +e
-            FLOOR=$(bash tools/release/versioncode-floor.sh --print-floor --prefix lucid-android-v 2>/dev/null)
-            rc=$?
-            set -e
-            case "$rc" in
-              0)
-                case "$FLOOR" in
-                  ''|*[!0-9]*) echo "::warning::the floor came back as '$FLOOR', which is not a number, so the code stays $CODE and the gate below judges it" ;;
-                  *) if [ "$CODE" -le "$FLOOR" ]; then
-                       echo "the published floor is $FLOOR and this draft derived $CODE: raising it to $((FLOOR + 1)) so the APK installs over the app on the phone. Nothing is published from this run, so no tag's bytes move."
-                       CODE=$((FLOOR + 1))
-                     else
-                       echo "the published floor is $FLOOR and this draft derived $CODE, which is already above it"
-                     fi ;;
-                esac ;;
-              3) echo "::warning::the published floor could not be read here (exit 3), so this draft keeps $CODE; the gate below reads it again with the toolchain in place and will refuse it if it does not clear" ;;
-              *) echo "FAIL: versioncode-floor.sh --print-floor exited $rc, which is not one of the endings this step knows"; exit 1 ;;
-            esac
-          fi
           echo "VCODE=$CODE" >> "$GITHUB_ENV"
 
       - name: The tree is the commit this run was created for
@@ -422,6 +392,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          PUBLISH_IN: ${{ inputs.publish }}
         run: |
           set -e
           VJ=/tmp/wp/version.json
@@ -490,6 +461,34 @@ jobs:
           if [ -n "$CODE_IN" ] && [ "$CODE_IN" != "$DERIVED" ]; then
             echo "FAIL: this dispatch names versionCode $CODE_IN and $V derives $DERIVED (20000 + patch). One product, one number"
             exit 1
+          fi
+          # A DRAFT THAT CANNOT INSTALL OVER THE PHONE'S APP IS NOT A TEST. The desktop cut builds an APK for a
+          # version whose APK is already published (lucid-desktop.yml passes publish: 'false'), so the derived
+          # code equals the published one and the APK would install over nothing. This is where VCODE is
+          # finally decided - the derivation step earlier is overwritten here, which is exactly how the first
+          # attempt at this fix died: it raised the code upstream and this step put it back. The identity file
+          # below carries whatever leaves this step, so the APK and its own record cannot disagree.
+          # A run that publishes is untouched: the gate later still refuses a code that does not clear the
+          # floor, because a published tag's bytes may not move.
+          if [ "${PUBLISH_IN:-false}" != "true" ]; then
+            set +e
+            FLOOR=$(bash tools/release/versioncode-floor.sh --print-floor --prefix lucid-android-v 2>/dev/null)
+            rc=$?
+            set -e
+            case "$rc" in
+              0)
+                case "$FLOOR" in
+                  ''|*[!0-9]*) echo "::warning::the floor came back as '$FLOOR', which is not a number, so this draft keeps $DERIVED and the gate later judges it" ;;
+                  *) if [ "$DERIVED" -le "$FLOOR" ]; then
+                       echo "the published floor is $FLOOR and this draft derived $DERIVED: raising it to $((FLOOR + 1)) so the APK installs over the app on the phone. Nothing is published from this run, so no tag's bytes move."
+                       DERIVED=$((FLOOR + 1))
+                     else
+                       echo "the published floor is $FLOOR and this draft derived $DERIVED, which is already above it"
+                     fi ;;
+                esac ;;
+              3) echo "::warning::the published floor could not be read here (exit 3), so this draft keeps $DERIVED; the gate later reads it again and will refuse it if it does not clear" ;;
+              *) echo "FAIL: versioncode-floor.sh --print-floor exited $rc, which is not one of the endings this step knows"; exit 1 ;;
+            esac
           fi
           echo "APK_VERSION=$V" >> "$GITHUB_ENV"
           echo "VCODE=$DERIVED" >> "$GITHUB_ENV"
