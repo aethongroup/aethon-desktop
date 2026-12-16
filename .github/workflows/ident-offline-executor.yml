@@ -1,0 +1,126 @@
+name: IDENT runs a workflow with no network (four steps, each read off the device)
+# The question this answers, and the only question left open on the IDENT offline todo: with the radio off,
+# does a manual trigger fire, does a set step write, does a text step run, and does an approval complete -
+# on the shipped APK, installed the way a phone installs it.
+#
+# It is not the open-proof. ident-offline-open.yml photographs the first frame offline and the same app with
+# the radio back on, which answers whether the console it carries renders. This drives four steps and reports
+# each one separately, because a single verdict cannot tell "the in-page engine executed it" from "the UI
+# waited on /api/runs and gave up", and that separation is the finding.
+#
+# Per step the run keeps: the device's own connectivity reading before and after, the logcat slice from just
+# before the tap to just after the assertion, a frame before and after, and the uiautomator dump the tap was
+# computed from. tools/release/ident-offline-executor.py decides each verdict, and its three rules are tested
+# by --self-test before any device is touched.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release tag holding the APK. Required - there is no default, because a default is a build from some other day measured as today's.
+        required: true
+        type: string
+      asset:
+        description: Asset name on that release. Required.
+        required: true
+        type: string
+      want_sha256:
+        description: sha256 the APK must have (a prefix is enough). Empty measures whatever the release serves, and says so.
+        required: false
+        default: ''
+        type: string
+      pkg:
+        description: Application id
+        required: true
+        default: app.sentrix
+        type: string
+      activity:
+        description: Launcher component
+        required: true
+        default: app.sentrix/.MainActivity
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.tag }}-${{ inputs.asset }}
+  cancel-in-progress: true
+
+jobs:
+  executor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The tag and the asset were named, and the defaults did not answer for them
+        # A default of ident-android-v2.2.25 sat in the open-proof's inputs while the repository shipped
+        # 2.2.59: a dispatch that left the defaults measured a build from eight versions ago and reported it
+        # as today's. This refuses an empty tag or asset instead of substituting anything.
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${{ inputs.tag }}"
+          ASSET="${{ inputs.asset }}"
+          [ -n "$TAG" ] || { echo "FAIL: no tag was given, so there is no build to measure. Pass the current published tag (the download feed's platforms.android.tag)."; exit 1; }
+          [ -n "$ASSET" ] || { echo "FAIL: no asset was given, so there is no file to download. Pass the current published asset name (the feed's platforms.android.file)."; exit 1; }
+          echo "measuring $ASSET from $TAG"
+
+      - name: Download the APK from its release, the way a phone would
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL="https://github.com/${{ github.repository }}/releases/download/${{ inputs.tag }}/${{ inputs.asset }}"
+          CODE=$(curl -sSL -o "${{ inputs.asset }}" -w '%{http_code}' "$URL" || true)
+          echo "download: HTTP $CODE from $URL"
+          [ "$CODE" = "200" ] || { echo "FAIL: the release URL answered $CODE, so there is nothing to install"; exit 1; }
+          GOT=$(sha256sum "${{ inputs.asset }}" | cut -d' ' -f1)
+          echo "apk: $(stat -c%s "${{ inputs.asset }}") bytes sha256 $GOT"
+          WANT="${{ inputs.want_sha256 }}"
+          if [ -n "$WANT" ]; then
+            case "$GOT" in
+              "$WANT"*) echo "PASS: the APK is the build asked for ($WANT)" ;;
+              *) echo "FAIL: the APK is $GOT, not $WANT"; exit 1 ;;
+            esac
+          else
+            echo "NOT MEASURED: no expected sha256 was given, so the download was not held to one"
+          fi
+
+      - name: The verdict rules answer before a device is asked
+        # The classifier is the only part of this that can be tested without an emulator, so it is tested
+        # here on every run: four planted slices, one for each verdict including the case where a step
+        # completed while the network was being asked for.
+        run: python3 tools/release/ident-offline-executor.py --self-test
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Fire the trigger, write a set, run a text and decide an approval, with the radio off
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          PKG: ${{ inputs.pkg }}
+          ACT: ${{ inputs.activity }}
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 3072M
+          disable-animations: false
+          script: bash .github/ident-offline/executor.sh
+
+      - name: Keep every frame, dump, log slice and connectivity reading
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ident-offline-executor
+          path: ev/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: The per-step verdict, in the run's own summary
+        if: always()
+        run: |
+          if [ -f ev/executor.md ]; then cat ev/executor.md >> "$GITHUB_STEP_SUMMARY"; else echo "NOT MEASURED: the run produced no ev/executor.md, so no step has a verdict" >> "$GITHUB_STEP_SUMMARY"; fi

@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Drives the four offline steps on a booted emulator, with the radio off from before the install.
+# The driving itself is tools/release/ident-offline-executor.py, which reuses the screen harness in
+# ident-screen-frames.py; this file only boots, keys the device and hands over. Keeping the boot here means
+# the same waits the open-proof already learned (boot_completed, keyguard, one input event) are not re-invented.
+set -uo pipefail
+OUT=ev; mkdir -p "$OUT"
+APK=$(ls -1 ./*.apk 2>/dev/null | head -1)
+[ -n "$APK" ] || { echo "FAIL: no APK in the workspace, so nothing was installed and no step was driven"; exit 1; }
+say(){ echo "[$(date -u +%H:%M:%S)] $*"; }
+
+adb wait-for-device
+for i in $(seq 1 90); do
+  [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
+  sleep 2
+done
+sleep 5
+adb shell input keyevent 82 >/dev/null 2>&1 || true
+adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+sleep 3
+say "booted: android $(adb shell getprop ro.build.version.release | tr -d '\r') api $(adb shell getprop ro.build.version.sdk | tr -d '\r')"
+
+# The radio goes off here, before anything is installed: a first launch with a connection fills a cache and
+# every step afterwards stops being an offline step. The python driver re-asserts it, because a boot that
+# re-enables wifi between this line and the launch would otherwise go unnoticed.
+adb shell svc wifi disable >/dev/null 2>&1 || true
+adb shell svc data disable >/dev/null 2>&1 || true
+adb shell settings put global airplane_mode_on 1 >/dev/null 2>&1 || true
+adb shell am broadcast -a android.intent.action.AIRPLANE_MODE --ez state true >/dev/null 2>&1 || true
+sleep 8
+
+say "driving the four steps with the radio off"
+python3 tools/release/ident-offline-executor.py "$APK" "$OUT"
+RC=$?
+say "executor exit $RC (0 = four steps driven and each has a verdict, 1 = could not drive the app, 3 = a step was not measured)"
+# The report is printed by the driver and written to ev/executor.md; a non-zero exit must not hide it.
+[ -f "$OUT/executor.md" ] && cat "$OUT/executor.md"
+exit "$RC"

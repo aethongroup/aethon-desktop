@@ -9,20 +9,21 @@ name: IDENT opens with no network (the offline frame, then the online frame)
 on:
   workflow_dispatch:
     inputs:
+      # No defaults, deliberately. These carried ident-android-v2.2.25 and its sha while the repository shipped
+      # 2.2.59, so a dispatch that left the inputs alone measured a build from eight versions ago and reported
+      # it as today's. A default is a build from some other day; the dispatcher names the tag and the asset.
       tag:
-        description: Published release tag holding the APK
+        description: Published release tag holding the APK (the download feed's platforms.android.tag). Required, no default.
         required: true
-        default: ident-android-v2.2.25
         type: string
       asset:
-        description: Asset name on that release
+        description: Asset name on that release (the download feed's platforms.android.file). Required, no default.
         required: true
-        default: IDENT-Android-2.2.25.apk
         type: string
       want_sha256:
-        description: sha256 the APK must have (a prefix is enough). Empty measures whatever the release serves.
+        description: sha256 the APK must have (a prefix is enough). Empty measures whatever the release serves, and says so.
         required: false
-        default: ef71a1562654ed61cce4b3fa81e7bd806286391e8c7719e122f3451ad22b841f
+        default: ''
         type: string
       pkg:
         description: Application id

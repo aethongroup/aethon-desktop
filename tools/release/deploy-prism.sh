@@ -554,13 +554,26 @@ if [ "${PRISM_PREVIEW:-0}" = "1" ]; then
   echo "== 3/6 deploy, to a preview branch"
   PREVIEW_BRANCH="preview-${B}"
   WRANGLER_CMD=${WRANGLER_CMD:-npx --yes wrangler@3 pages deploy "$OUT" --project-name "$PROJECT" --branch "$PREVIEW_BRANCH" --commit-dirty=true}
-  if ! DEPLOY_OUT=$( $WRANGLER_CMD 2>&1 ); then
-    printf '%s\n' "$DEPLOY_OUT" | tail -20
-    echo "FAIL: wrangler exited non-zero, so nothing is known about what this preview published, and production is untouched"
+  # Bounded, and its output is printed as it arrives. Measured 2026-12-16: every run that actually deployed a
+  # preview spent its job ceiling inside this one call - 30.0, 34.4, 39.9, 40.1 and 34.4 minutes across five
+  # runs, all cancelled, none completed - and because the whole output went into a variable, nothing was
+  # printed while it hung. The step log stayed empty, so the cause could not be read and the queue behind it
+  # looked like churn. Ten minutes, live, and a stall now fails with its last lines printed.
+  PREVIEW_TIMEOUT=${PREVIEW_TIMEOUT:-600}
+  DEPLOY_LOG=$(mktemp)
+  set +e
+  timeout "$PREVIEW_TIMEOUT" $WRANGLER_CMD 2>&1 | sed 's/^/   /' | tee "$DEPLOY_LOG"
+  _deploy_rc=${PIPESTATUS[0]}
+  set -e
+  if [ "$_deploy_rc" = "124" ]; then
+    echo "FAIL: the preview deploy had not returned after ${PREVIEW_TIMEOUT}s, so it was stopped. The last lines above are everything wrangler said; nothing is promoted and production is untouched."
     exit 1
   fi
-  printf '%s\n' "$DEPLOY_OUT" | tail -3
-  PREVIEW_URL=$(printf '%s\n' "$DEPLOY_OUT" | grep -oE "https://[a-z0-9]+\.${SUBDOMAIN//./\\.}" | head -1 || true)
+  if [ "$_deploy_rc" != "0" ]; then
+    echo "FAIL: wrangler exited non-zero ($_deploy_rc), so nothing is known about what this preview published, and production is untouched"
+    exit 1
+  fi
+  PREVIEW_URL=$(grep -oE "https://[a-z0-9]+\.${SUBDOMAIN//./\\.}" "$DEPLOY_LOG" | head -1 || true)
   if [ -z "$PREVIEW_URL" ]; then
     echo "FAIL: wrangler printed no deployment address for the preview, so the preview cannot be read, nothing is promoted and production is untouched"
     exit 1
