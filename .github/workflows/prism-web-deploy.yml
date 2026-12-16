@@ -70,7 +70,7 @@ concurrency:
   # the newest pending run follows it, so this always converges on the newest commit. If the queue becomes
   # the real problem, the fix is fewer triggers and batched arrivals - never re-arming this cancel.
   group: prism-site-deploy
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
