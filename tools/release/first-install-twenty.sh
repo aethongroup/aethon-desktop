@@ -218,7 +218,10 @@ slot=0
 # the job's 45-minute ceiling, and that run would have ended `cancelled`. So the step stops itself, names
 # every slot it did not reach, and exits 3 under the same rule as a second timeout - no unmeasured slot
 # publishes unless it is a named death of a process outside the app.
-LOOP_START=$(date +%s)
+# The budget is measured on a monotonic clock. A wall-clock step backwards would move the budget away
+# from this loop, which is the one thing it must not do: the step exists to stop itself before the job's
+# ceiling does, and a clock that steps turns "stops itself" into "killed by the runner".
+LOOP_START=$(cut -d' ' -f1 /proc/uptime 2>/dev/null || echo "")
 # 2400s, not 1200: the run that first used the retry took 33 minutes for its forty slots (8 hangs, each
 # 180s plus a retry that passed), so a 20-minute budget would have refused a run that measured everything
 # and passed. The budget exists to end the step before the job's own ceiling does, not to guess how long a
@@ -235,7 +238,9 @@ for apk in "$APK_STORE" "$APK_FULL"; do
     slot=$((slot + 1))
     # A slot the budget did not reach is named as such, one line per slot, so the artifact carries the
     # partial story even when the budget runs out: a summary that never arrives says nothing at all.
-    if [ $(( $(date +%s) - LOOP_START )) -ge "$BUDGET" ]; then
+    ELAPSED=$(awk -v a="${LOOP_START:-0}" -v b="$(cut -d' ' -f1 /proc/uptime 2>/dev/null || echo 0)" 'BEGIN{printf "%d", b-a}')
+    if [ "${ELAPSED:--1}" -lt 0 ]; then echo "COULD-NOT-RUN: the budget clock went backwards, so how long this has run is not known"; exit 3; fi
+    if [ "$ELAPSED" -ge "$BUDGET" ]; then
       echo "  slot $slot/$TOTAL: NOT REACHED - the step's ${BUDGET}s budget was spent before this slot, so it was not measured"
       unreached=$((unreached + 1))
       continue

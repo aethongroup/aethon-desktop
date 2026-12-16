@@ -77,22 +77,24 @@ ACT=$($ADB shell cmd package resolve-activity --brief "$PKG" 2>/dev/null | tail 
 [ -n "$ACT" ] || { echo "CANNOT MEASURE: no launchable activity for $PKG"; exit 3; }
 $ADB logcat -c >/dev/null 2>&1 || true
 
-start=$(date +%s%N)
+# Monotonic, not the wall clock: this number is the whole output of the script, and a clock step between
+# the two readings turns a launch time into a negative or a wildly wrong one.
+start=$(cut -d' ' -f1 /proc/uptime 2>/dev/null || echo "")
 $ADB shell am start -W -n "$ACT" >/tmp/start.log 2>&1
 waited=0
 while [ "$waited" -lt $((LIMIT * 4)) ]; do
   focus=$($ADB shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | head -1 | tr -d '\r')
   if printf '%s' "$focus" | grep -q "$PKG"; then
-    end=$(date +%s%N)
-    printf 'TIME-TO-FOCUS: %.2fs (%s)\n' "$(awk -v a="$start" -v b="$end" 'BEGIN{printf "%.2f", (b-a)/1000000000}')" "$focus"
+    end=$(cut -d' ' -f1 /proc/uptime 2>/dev/null || echo "")
+    printf 'TIME-TO-FOCUS: %.2fs (%s)\n' "$(awk -v a="$start" -v b="$end" 'BEGIN{printf "%.2f", (b-a)}')" "$focus"
     $ADB shell am force-stop "$PKG" >/dev/null 2>&1 || true
     exit 0
   fi
   sleep 0.25
   waited=$((waited + 1))
 done
-end=$(date +%s%N)
-printf 'NEVER FOCUSED within %ss (%.2fs elapsed); last focus: %s\n' "$LIMIT" "$(awk -v a="$start" -v b="$end" 'BEGIN{printf "%.2f", (b-a)/1000000000}')" "${focus:-<none>}"
+end=$(cut -d' ' -f1 /proc/uptime 2>/dev/null || echo "")
+printf 'NEVER FOCUSED within %ss (%.2fs elapsed); last focus: %s\n' "$LIMIT" "$(awk -v a="$start" -v b="$end" 'BEGIN{printf "%.2f", (b-a)}')" "${focus:-<none>}"
 echo "--- am start said:"; sed -n '1,12p' /tmp/start.log
 echo "--- the app's own lines since the start:"
 $ADB logcat -d -v brief 2>/dev/null | grep -E "$PKG|SENTRIX|chromium|ANR|FATAL|Choreographer" | tail -40
