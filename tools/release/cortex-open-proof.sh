@@ -508,7 +508,9 @@ grep -E "pagepaint|page signalled|page shown|loaded=" ev/launch.logcat.txt | sed
 # What the row judges now is the last moment the glass was seen flat, measured from the paint signal, and it
 # prints that beside the number of flat samples it was judged on: one flat sample and twenty do not read alike.
 first_frame() { # the glass, sampled from the page's paint signal until it has content in it
-  BLANK_FRAMES=0; GOT=no; LASTFLAT_MS=0; SEEN_MS=0; T0=$(date +%s%N)
+  # Monotonic: these three numbers are the row's evidence, and a wall-clock step between samples makes
+  # them negative or absurd. /proc/uptime cannot step.
+  BLANK_FRAMES=0; GOT=no; LASTFLAT_MS=0; SEEN_MS=0; T0=$(cut -d' ' -f1 /proc/uptime 2>/dev/null || echo "")
   for i in $(seq 1 15); do
     f="ev/cortex-first-$i.png"
     if ! focused_app; then
@@ -520,13 +522,13 @@ first_frame() { # the glass, sampled from the page's paint signal until it has c
     frame_has_content "$f"; local rc=$?
     if [ "$rc" -eq 0 ]; then
       GOT=yes
-      SEEN_MS=$(( ($(date +%s%N) - T0) / 1000000 ))
+      SEEN_MS=$(awk -v a="${T0:-0}" -v b="$(cut -d' ' -f1 /proc/uptime)" 'BEGIN{printf "%d", (b-a)*1000}')
       echo "PASS: the glass shows content by sample $i, ${SEEN_MS} ms after the page's paint signal; the last flat sample was seen at ${LASTFLAT_MS} ms, on ${BLANK_FRAMES} flat sample(s)"
       echo "    $f ($(stat -c%s "$f") bytes)"
       break
     elif [ "$rc" -eq 1 ]; then
       BLANK_FRAMES=$((BLANK_FRAMES+1))
-      LASTFLAT_MS=$(( ($(date +%s%N) - T0) / 1000000 ))
+      LASTFLAT_MS=$(awk -v a="${T0:-0}" -v b="$(cut -d' ' -f1 /proc/uptime)" 'BEGIN{printf "%d", (b-a)*1000}')
     else
       fail "first: sample $i could not be measured, so whether the glass has content in it is unknown"
       break

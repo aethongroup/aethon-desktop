@@ -64,7 +64,9 @@ settle_shot() { # $1 name, $2 timeout seconds -> writes elapsed ms since the cal
   base=$(sha256sum /tmp/splash-frame.png 2>/dev/null | cut -d' ' -f1)
   base_sz=$(stat -c%s /tmp/splash-frame.png 2>/dev/null || echo 0)
   note "frame at the commit: ${base_sz} bytes, sha256 ${base:0:12}; a frame counts as the app only when it is stable and at least $(( base_sz * 4 )) bytes"
-  t0=$(date +%s%3N)
+  # The duration this row prints comes from a monotonic clock; the loop is bounded by its own counter, so
+  # a clock step cannot extend it, only corrupt the number it reports.
+  t0=$(cut -d' ' -f1 /proc/uptime 2>/dev/null || echo "")
   while [ "$waited" -lt $(( limit * 1000 )) ]; do
     sleep 0.5; waited=$((waited+500))
     adb exec-out screencap -p > /tmp/frame.png 2>/dev/null || true
@@ -73,11 +75,13 @@ settle_shot() { # $1 name, $2 timeout seconds -> writes elapsed ms since the cal
     if [ -n "$prev" ] && [ "$cur" = "$prev" ] && [ "$cur_sz" -ge $(( base_sz * 4 )) ]; then stable=1; break; fi
     prev="$cur"
   done
-  t1=$(date +%s%3N)
+  t1=$(cut -d' ' -f1 /proc/uptime 2>/dev/null || echo "")
+  local dur_ms
+  dur_ms=$(awk -v a="${t0:-0}" -v b="${t1:-0}" 'BEGIN{printf "%d", (b-a)*1000}')
   if [ "$stable" -eq 1 ]; then
     cp /tmp/frame.png "ev/$name.png" 2>/dev/null || true
-    echo $(( t1 - t0 )) > "/tmp/$name.ms"
-    note "PASS: the home screen is on the glass $(( t1 - t0 ))ms after the commit (${cur_sz} bytes against the splash's ${base_sz}, sha256 ${cur:0:12})"
+    echo "$dur_ms" > "/tmp/$name.ms"
+    note "PASS: the home screen is on the glass ${dur_ms}ms after the commit (${cur_sz} bytes against the splash's ${base_sz}, sha256 ${cur:0:12})"
   else
     cp /tmp/frame.png "ev/$name.png" 2>/dev/null || true
     echo "none" > "/tmp/$name.ms"
@@ -118,7 +122,7 @@ case "$OUT" in
   *) fail "the APK did not install: $(printf '%s' "$OUT" | tr '\n' ' ')" ;;
 esac
 adb logcat -c >/dev/null 2>&1 || true
-TAP=$(date +%s%3N)
+TAP=$(cut -d' ' -f1 /proc/uptime 2>/dev/null || echo "")
 adb shell am start -n "$ACT" --ez aethon_console_probe true --ez nur_audio_probe true >/dev/null 2>&1 || true
 # The frame at the commit is already the page: the cover is removed inside onPageCommitVisible, in
 # the same callback that logs the line. So the native launch surface has to be photographed before
@@ -148,7 +152,7 @@ for i in $(seq 1 80); do
   if grep -q 'page shown' "$LOG"; then SHOWN=1; break; fi
   sleep 0.5
 done
-COMMIT=$(date +%s%3N)
+COMMIT=$(cut -d' ' -f1 /proc/uptime 2>/dev/null || echo "")
 grep -E 'loaded=|page shown|pagepaint' "$LOG" | tail -3 | sed 's/^/  /' || true
 if [ -n "$SHOWN" ]; then
   note "PASS: the app opened and its page reported itself shown"
@@ -231,9 +235,9 @@ else
 fi
 PAINT=$(grep -oE 'pagepaint ms=[0-9]+' "$LOG" | tail -1 | sed 's/.*ms=//')
 if [ -n "$SETTLE" ] && [ "$SETTLE" != "none" ]; then
-  note "PASS: tap to the page's first frame $(( COMMIT - TAP ))ms (the app's own count from activity create: ${PAINT:-unread}ms), that frame is the page's splash, then $(( SETTLE ))ms more to the home screen, so the tap to a usable home screen was $(( COMMIT - TAP + SETTLE ))ms"
+  note "PASS: tap to the page's first frame $(awk -v a="${TAP:-0}" -v b="${COMMIT:-0}" 'BEGIN{printf "%d", (b-a)*1000}')ms (the app's own count from activity create: ${PAINT:-unread}ms), that frame is the page's splash, then $(( SETTLE ))ms more to the home screen, so the tap to a usable home screen was $(awk -v a="${TAP:-0}" -v b="${COMMIT:-0}" -v c="${SETTLE:-0}" 'BEGIN{printf "%d", (b-a)*1000 + c}')ms"
 else
-  note "tap to the page's first frame $(( COMMIT - TAP ))ms (the app's own count: ${PAINT:-unread}ms); the home screen time is the failure above"
+  note "tap to the page's first frame $(awk -v a="${TAP:-0}" -v b="${COMMIT:-0}" 'BEGIN{printf "%d", (b-a)*1000}')ms (the app's own count: ${PAINT:-unread}ms); the home screen time is the failure above"
 fi
 
 # ---- 1a. what the device says the theme is, before anything is blamed on a surface ----------
@@ -483,7 +487,7 @@ else
       note "PASS: the task is gone from recents, so what follows is a reopen and not a focus change"
     fi
     adb logcat -c >/dev/null 2>&1 || true
-    TAP4=$(date +%s%3N)
+    TAP4=$(cut -d' ' -f1 /proc/uptime 2>/dev/null || echo "")
     # The launcher's own intent, the way a tap on the icon arrives, rather than am start -n.
     adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
     SHOWN4=''
@@ -492,7 +496,7 @@ else
       if grep -q 'page shown' /tmp/nur-reopen.log; then SHOWN4=1; break; fi
       sleep 0.5
     done
-    COMMIT4=$(date +%s%3N)
+    COMMIT4=$(cut -d' ' -f1 /proc/uptime 2>/dev/null || echo "")
     grep -E 'loaded=|page shown|pagepaint|build stamp' /tmp/nur-reopen.log | tail -4 | sed 's/^/  /' || true
     if [ -n "$SHOWN4" ]; then
       note "PASS: after being closed from recents, the app opened again and its page reported itself shown"
@@ -515,9 +519,9 @@ else
     settle_shot 05b-reopened 60
     SETTLE4=$(cat /tmp/05b-reopened.ms 2>/dev/null || echo none)
     if [ -n "$SETTLE4" ] && [ "$SETTLE4" != "none" ]; then
-      note "PASS: reopen tap to the page's first frame $(( COMMIT4 - TAP4 ))ms, then $(( SETTLE4 ))ms more to the home screen, so the tap to a usable home screen was $(( COMMIT4 - TAP4 + SETTLE4 ))ms"
+      note "PASS: reopen tap to the page's first frame $(awk -v a="${TAP4:-0}" -v b="${COMMIT4:-0}" 'BEGIN{printf "%d", (b-a)*1000}')ms, then $(( SETTLE4 ))ms more to the home screen, so the tap to a usable home screen was $(awk -v a="${TAP4:-0}" -v b="${COMMIT4:-0}" -v c="${SETTLE4:-0}" 'BEGIN{printf "%d", (b-a)*1000 + c}')ms"
     else
-      note "reopen tap to the page's first frame $(( COMMIT4 - TAP4 ))ms; the home screen time is the failure above"
+      note "reopen tap to the page's first frame $(awk -v a="${TAP4:-0}" -v b="${COMMIT4:-0}" 'BEGIN{printf "%d", (b-a)*1000}')ms; the home screen time is the failure above"
     fi
   fi
 fi

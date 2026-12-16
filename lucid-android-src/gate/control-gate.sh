@@ -808,12 +808,13 @@ shot off-412
 # bind callback (the system finishing a bind it had already started when the switch was tapped) from a
 # real rebind. The same APK bytes (sha 3c367403...) passed this check in run 48418125164 and failed it
 # in run 48421556810, so the line, not the verdict, is what has to be read.
-OFF_AT_MS=$(date +%s%3N)
+# Monotonic: the gap printed below is evidence, and the wall clock on these runners steps.
+OFF_AT_MS=$(cut -d' ' -f1 /proc/uptime 2>/dev/null || echo "")
 adb_t logcat -c >/dev/null 2>&1
 adb_t shell am start -a android.settings.SETTINGS >/dev/null 2>&1
 sleep 5
 CONNECT_HITS=$(adb_t logcat -d 2>/dev/null | grep "service connected" | head -5)
-WATCHED_MS=$(( $(date +%s%3N) - OFF_AT_MS ))
+WATCHED_MS=$(awk -v a="${OFF_AT_MS:-0}" -v b="$(cut -d' ' -f1 /proc/uptime)" 'BEGIN{printf "%d", (b-a)*1000}')
 if [ -n "$CONNECT_HITS" ]; then
   note "lines matching 'service connected' inside the ${WATCHED_MS}ms after the off tap (at most 5):"
   printf '%s\n' "$CONNECT_HITS" | while IFS= read -r l; do note "  $l"; done
