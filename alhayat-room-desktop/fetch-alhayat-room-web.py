@@ -54,18 +54,21 @@ def _fetch_rules():
 
 excluded, report_exclusions = _fetch_rules()
 
-# alhayat-room-web-1.5.16, and what stands behind these three numbers:
-#   Measured at 21:01 on 2026-12-15, after the day-mode deploy:
-#   https://alhayat-room.aethongroup.workers.dev/ answered 200, 2,101 bytes,
-#   sha256 6c210a96956449d2fe981243932b098566924cd0f31c597c69a6800929b4e1b1, and the page's own
-#   <meta name="build"> reads alhayat-room-web-1.5.16. All three values, all three of them.
+# alhayat-room-web-1.5.17, and what stands behind these three numbers:
+#   Measured at 10:11 on 2026-12-16, after the entry/theme/banner fixes shipped as 1.5.17:
+#   https://alhayat-room.aethongroup.workers.dev/ answered 200, 2,129 bytes,
+#   sha256 65f415552608852b18f8d5ebda135c2f8f9d7a3972c3ad70a7d9875dea23f1e0, and the page's own
+#   <meta name="build"> reads alhayat-room-web-1.5.17. All three values, all three of them.
+#   These were 1.5.16's (6c210a96..., 2,101 bytes) until 1.5.17 shipped the every-tap re-render fix, the
+#   update banner's position and the offline entry wording: the desktop runs this page, so a pin that
+#   stayed behind would hand out a computer build carrying a bug the site had already fixed.
 #   These were 1.5.15's (d492ccfe..., 2,101 bytes) until the day mode shipped: the desktop wraps the live
 #   page, so a pin that stayed behind would hand out a computer build older than the phone.
 #   Before the stamp existed this file pinned nothing and refused every page: a sha256 taken from a page that
 #   could be replaced tomorrow is a wrapper that lies about what it carries.
-PINNED_SHA256 = '6c210a96956449d2fe981243932b098566924cd0f31c597c69a6800929b4e1b1'
-PINNED_BYTES = 2101
-PINNED_STAMP = 'alhayat-room-web-1.5.16'
+PINNED_SHA256 = '65f415552608852b18f8d5ebda135c2f8f9d7a3972c3ad70a7d9875dea23f1e0'
+PINNED_BYTES = 2129
+PINNED_STAMP = 'alhayat-room-web-1.5.17'
 PRODUCT = 'Al-Hayat Room'
 UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 alhayat-build')
