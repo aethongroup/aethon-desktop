@@ -607,7 +607,7 @@ jobs:
           # || true so a runner with no build-tools fails on the check below with a reason,
           # not on the assignment with none.
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1 || true)
-          test -n "$APKSIGNER" || { echo "FAIL: no apksigner under $ANDROID_HOME/build-tools"; ls "$ANDROID_HOME"/build-tools 2>/dev/null | head; exit 1; }
+          test -n "$APKSIGNER" || { echo "COULD-NOT-RUN: no apksigner under $ANDROID_HOME/build-tools, so the APK's signature could not be read and nothing about the signing was measured here. That is a fact about this runner's SDK, not the build."; ls "$ANDROID_HOME"/build-tools 2>/dev/null | head; exit 3; }
           # Endings proved on 10 Dec by running this step against stub tools: healthy tool and good
           # signature 0; a signature that does not verify 1 with apksigner's own words; aapt2 unable to read
           # the package 3, "nothing on this row is a verdict about the APK".
