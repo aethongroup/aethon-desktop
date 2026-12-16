@@ -45,6 +45,11 @@ import java.net.Socket;
    person is sharing their screen and which stops when they stop. A socket frozen in a pocket
    drops; the page reconnects when it comes back. */
 public class MainActivity extends Activity {
+    /* The app's own screens, built in nativeui/, instead of the page inside a WebView. true is the
+       native product; false is the shell that shipped as 1.5.17, kept in the tree so the switch can
+       go back if the native screens are not ready. */
+    static final boolean NATIVE_UI = true;
+    private com.datum.alhayat.nativeui.NativeRoot nativeRoot;
     private WebView web;
     private ServerSocket server;
     private int port;
@@ -68,6 +73,15 @@ public class MainActivity extends Activity {
         if (it != null && it.getStringExtra("room") != null) {
             room = it.getStringExtra("room");
             if (room.length() >= 4) path = "/r/" + room;
+        }
+        if (NATIVE_UI) {
+            /* The bars stay hidden and the screens pad themselves by the real inset numbers, the
+               same rule the page follows: nothing is drawn under the status or the nav bar. */
+            edgeToEdge();
+            nativeRoot = new com.datum.alhayat.nativeui.NativeRoot(this);
+            setContentView(nativeRoot);
+            nativeRoot.start();
+            return;
         }
         /* no permission is asked here on purpose: each one is asked at the moment it is used, with
            the app's own reason first. Nothing asks for the notification permission at launch,
@@ -659,6 +673,7 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (nativeRoot != null) { nativeRoot.back(); return; }
         if (web != null && web.canGoBack()) web.goBack();
         else super.onBackPressed();
     }

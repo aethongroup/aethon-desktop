@@ -1,0 +1,124 @@
+package com.datum.alhayat.nativeui;
+
+import android.app.Activity;
+import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.os.Build;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+
+/* The app's own screens, with no page inside them.
+
+   What it owns: the surface (ground colour, insets, direction), the account the phone is signed in as,
+   and one place to swap screens. What it does not own: the API (Api), the colours (Palette) or any
+   screen's content.
+
+   Insets are applied once, here, as padding on the content container, so no screen can draw under the
+   status or the navigation bar even if it forgets - the constraint was "nothing drawn under the status
+   or nav bar", and a rule that every screen has to remember is a rule one screen will miss. */
+public final class NativeRoot extends FrameLayout {
+    public static final String ROOM_BASE = "https://alhayat-room.aethongroup.workers.dev/room/hayat";
+
+    final Activity act;
+    final Palette p;
+    final Api api;
+    final SharedPreferences prefs;
+    private final FrameLayout content;
+    private Screen current;
+
+    public interface Screen {
+        View build(NativeRoot root);
+        /* true when the screen handled it; false lets the shell close the app */
+        boolean back();
+        String name();
+    }
+
+    public NativeRoot(Activity a) {
+        super(a);
+        this.act = a;
+        this.p = Palette.of(a);
+        this.api = new Api(ROOM_BASE);
+        this.prefs = a.getSharedPreferences("ah", Activity.MODE_PRIVATE);
+        setBackgroundColor(p.ground);
+        setLayoutDirection("ar".equals(java.util.Locale.getDefault().getLanguage())
+                ? LAYOUT_DIRECTION_RTL : LAYOUT_DIRECTION_LTR);
+
+        content = new FrameLayout(a);
+        content.setLayoutDirection(getLayoutDirection());
+        addView(content, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        content.setOnApplyWindowInsetsListener(new OnApplyWindowInsetsListener() {
+            @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                int t = 0, b = 0, l = 0, r = 0;
+                if (Build.VERSION.SDK_INT >= 30) {
+                    android.graphics.Insets i = insets.getInsets(
+                            WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                    t = i.top; b = i.bottom; l = i.left; r = i.right;
+                } else {
+                    t = insets.getSystemWindowInsetTop();
+                    b = insets.getSystemWindowInsetBottom();
+                    l = insets.getSystemWindowInsetLeft();
+                    r = insets.getSystemWindowInsetRight();
+                }
+                int pad = Palette.dp(act, 16);
+                v.setPadding(l + pad, t + pad, r + pad, b + pad);
+                return insets;
+            }
+        });
+    }
+
+    /* What the app opens on: the entry screen until the phone has an account, then the rooms. */
+    public void start() {
+        go(signedIn() ? new RoomsScreen(this) : new EntryScreen(this));
+    }
+
+    /* The hardware back button, routed from the activity. */
+    public void back() { onBack(); }
+
+    public void go(Screen s) {
+        current = s;
+        View v = s.build(this);
+        content.removeAllViews();
+        content.addView(v, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    public void onBack() {
+        if (current == null || !current.back()) act.finish();
+    }
+
+    public boolean signedIn() { return token() != null; }
+    public String token() { return prefs.getString("ah.token", null); }
+    public String name() { return prefs.getString("ah.name", null); }
+    public void signIn(String token, String name) {
+        prefs.edit().putString("ah.token", token).putString("ah.name", name).apply();
+    }
+
+    LinearLayout column() {
+        LinearLayout c = new LinearLayout(act);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setGravity(Gravity.TOP);
+        return c;
+    }
+
+    void title(LinearLayout parent, String text, float sp, boolean strong) {
+        android.widget.TextView t = new android.widget.TextView(act);
+        t.setText(text);
+        t.setTextSize(sp);
+        t.setTextColor(p.text);
+        if (strong) t.setTypeface(t.getTypeface(), android.graphics.Typeface.BOLD);
+        parent.addView(t);
+    }
+
+    void body(LinearLayout parent, String text) {
+        android.widget.TextView t = new android.widget.TextView(act);
+        t.setText(text);
+        t.setTextSize(13f);
+        t.setTextColor(p.textDim);
+        t.setPadding(0, Palette.dp(act, 6), 0, Palette.dp(act, 6));
+        parent.addView(t);
+    }
+}
