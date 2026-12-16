@@ -70,7 +70,15 @@ jobs:
         run: |
           set -euo pipefail
           printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
-          ./gradlew --no-daemon assembleDebug
+          # The version comes from the page in this tree, derived by the same script the publish uses,
+          # because app/build.gradle refuses to build without it: ahVersionCode and ahVersionName have no
+          # default on purpose, and a frames lane that fell back to one would photograph a build whose
+          # version nobody can name. Run 49924737206 is what that refusal looks like from here - the
+          # frames lane had been calling gradle directly since before the guard existed.
+          set -- $(../tools/apk-version.sh app/src/main/assets/app.html)
+          test -n "${2:-}" || { echo "FAIL: the page in this tree carries no version the build can derive"; exit 1; }
+          echo "frames: building $2 / $1 from the page in this tree"
+          ./gradlew --no-daemon assembleDebug -PahVersionCode="$1" -PahVersionName="$2"
           cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/room-debug.apk"
           ls -l "$GITHUB_WORKSPACE/room-debug.apk"
 
