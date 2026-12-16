@@ -185,6 +185,29 @@ jobs:
       # a client's yard app, so a device screenshot is a picture of somebody else's inventory, prices and names, and
       # an artifact in a public repository is downloadable by anyone with read access - which is everyone. The gate's
       # own assertions decide pass or fail and print the frame names; the frames stay on the runner.
+      # The frames are evidence of what an unreleased build does, so they are not published into a public
+      # repository as they are - an artifact there is downloadable by anyone with read access. They are also not
+      # thrown away: a run that measures something and destroys the measurement has to be done again, and the
+      # measurement is the only record of what the shipped app did on a device. So the bundle is encrypted to a
+      # key whose public half is in this repository and whose private half is held outside it, and the encrypted
+      # blob is uploaded. Anyone can download a file they cannot open; the lane can decrypt it and look.
+      - name: Encrypt what was captured and upload it
+        if: always()
+        shell: bash
+        run: |
+          set -e
+          if [ ! -d ev ]; then echo "NOT MEASURED: no ev directory, so there is nothing to encrypt"; exit 0; fi
+          tar -C ev -czf /tmp/device-evidence.tar.gz .
+          openssl cms -encrypt -binary -aes-256-cbc -in /tmp/device-evidence.tar.gz \
+            -out /tmp/device-evidence.tar.gz.cms -outform DER \
+            -recip .github/device-evidence-public.pem
+          echo "encrypted $(stat -c %s /tmp/device-evidence.tar.gz) bytes of evidence to $(stat -c %s /tmp/device-evidence.tar.gz.cms) bytes"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: device-evidence-encrypted
+          path: /tmp/device-evidence.tar.gz.cms
+          if-no-files-found: warn
       - name: Say what was captured
         if: always()
         shell: bash
