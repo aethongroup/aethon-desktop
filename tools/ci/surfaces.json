@@ -45,10 +45,9 @@
     {
       "surface": "aethonforge",
       "project": "aethonforge",
-      "repo": "aethongroup/forge",
-      "workflow": "",
-      "not_on_this_account": true,
-      "note": "not one of the ten projects on the account CF_API_TOKEN reads (measured 2026-12-15); it lives on another Cloudflare account, so this check cannot see it until that account has a token here"
+      "repo": "aethongroup/aethon-desktop",
+      "workflow": "forge-site-deploy.yml",
+      "note": "published from forge-desk-src/app in this repository; measured 2026-12-16 that the project IS on this account (the earlier not_on_this_account note was a token that could not see it)"
     },
     {
       "surface": "aethon-eon",
