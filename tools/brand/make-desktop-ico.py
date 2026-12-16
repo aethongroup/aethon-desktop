@@ -17,13 +17,24 @@ usage:
       --out orion-mark/orion-mark.ico
   python3 tools/brand/make-desktop-ico.py --self-test
 
-Exit: 0 the .ico was written and every entry is accounted for; 1 a source is missing or unreadable.
+Exit: 0 the .ico was written and every entry is accounted for; 1 a source is missing or unreadable;
+      3 Pillow is not installed, so nothing was measured.
 """
 import argparse
 import struct
 import sys
 
-from PIL import Image, ImageDraw
+# Pillow is the one thing this needs that a runner does not ship. It passed on a box with Pillow 12.3.0 and
+# tracebacked on one without it - an ImportError is not a verdict about the artwork, and this tree's rule is
+# that a missing tool is a declared could-not-run with a sentence. The import is caught here so the ending is
+# the same everywhere: exit 3 and a line that says what to install.
+try:
+    from PIL import Image, ImageDraw
+except ImportError as _pil_error:  # noqa: N816
+    print("COULD-NOT-RUN: Pillow is not installed (%s), so no .ico can be generated and nothing about the "
+          "artwork was measured. Install it with `python3 -m pip install pillow`; this script needs nothing "
+          "else." % _pil_error)
+    raise SystemExit(3)
 
 # Sizes in the container, and where each one comes from. The two smallest are drawn; the rest are the
 # full artwork resized, because above 48 the artwork itself reads.
