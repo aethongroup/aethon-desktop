@@ -1,0 +1,1 @@
+{"day":"2026-12-16","totalNeurons":15118.4,"calls":2995,"models":[{"model":"@cf/meta/llama-3.3-70b-instruct-fp8-fast","calls":1548,"neurons":13811.57},{"model":"@cf/meta/m2m100-1.2b","calls":1447,"neurons":1306.83}],"account":"958e5017e0e74e6858938ea978382ae9","at":"2026-12-16T08:20:11.460Z"}
