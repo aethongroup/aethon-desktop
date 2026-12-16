@@ -10,10 +10,13 @@
  * advertises with a build row. One page, one feed, one request per product.
  *
  * Usage: node tools/release/check-version-docs.mjs [--base URL] [--worker URL]
+ *        node tools/release/check-version-docs.mjs --doc URL     (one document, on its own)
+ *        node tools/release/check-version-docs.mjs --self-test    (the two rules, both ways, no network)
  * Exit 0 all clear, 1 a product is missing or its version document is not a clean 200, 3 the source
  * could not be read (a broken run is never a green).
  */
 import process from 'node:process';
+import { createHash } from 'node:crypto';
 
 const arg = (name, fallback) => {
   const i = process.argv.indexOf('--' + name);
@@ -42,9 +45,115 @@ async function getJson(url, timeoutMs = 25000) {
   }
 }
 
+/* A version document has to agree with itself.
+ *
+ * Measured live on 2026-12-16: https://alhayat-room.aethongroup.workers.dev/version.json advertised
+ * version 1.5.19 / versionCode 10519 while its apk field still pointed at
+ * alhayat-room-android-v1.5.18/AlHayat-Room-1.5.18.apk. Every installed phone was offered an update that
+ * downloaded, passed the sha256 the document carried, and was then refused by Android with "App not
+ * installed" - because the file was the previous release and the phone had already installed it.
+ *
+ * Two rules, and they are different faults: the file the document names must be the version it advertises,
+ * and the size and sha256 it carries must be the bytes at that URL. A document can pass the first and fail
+ * the second (a re-cut asset under the same tag), and the live defect passed the second and failed the
+ * first, which is why both are here rather than one. */
+function versionInName(version, name) {
+  const v = String(version || '').trim();
+  if (!v) return false;
+  const esc = v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // A whole token: v1.5.18, -1.5.18., /1.5.18/. Not 1.5.1 inside 1.5.18, and not 5.18 inside 1.5.18.
+  return new RegExp(`(^|[^0-9.])${esc}([^0-9.]|$)`).test(String(name || ''));
+}
+
+function documentProblems(doc, got) {
+  const problems = [];
+  const url = (doc && (doc.apk || doc.url)) || '';
+  if (!url) return problems; // a document that names no file has nothing to agree with
+  const advertised = String((doc && (doc.versionName || doc.version)) || '');
+  if (!versionInName(advertised, url)) {
+    problems.push(`it advertises ${advertised || '<no version>'} and the file it names is ${url.split('/').slice(-2).join('/')} - an installed phone would be offered that file as an update and refuse it as already installed`);
+  }
+  if (got && got.error) {
+    problems.push(`the file it names could not be read (${got.error}), so whether it is the bytes this document describes is unknown`);
+  } else if (got) {
+    if (doc.size != null && Number(doc.size) !== got.bytes) problems.push(`it says ${doc.size} bytes and the file is ${got.bytes}`);
+    if (doc.sha256 && String(doc.sha256).toLowerCase() !== got.sha256) problems.push(`it says sha256 ${doc.sha256} and the file hashes ${got.sha256}`);
+  }
+  return problems;
+}
+
+async function readAsset(url) {
+  // The size first, because it is one request and it settles most disagreements; the hash only when the
+  // size agrees, so a 5 MB download happens once rather than on every run that could already tell.
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 60000);
+  try {
+    const head = await fetch(url, { method: 'HEAD', redirect: 'follow', signal: ctl.signal, headers: { 'user-agent': 'check-version-docs' } });
+    if (!head.ok) return { error: `HEAD answered ${head.status}` };
+    const len = Number(head.headers.get('content-length'));
+    const res = await fetch(url, { redirect: 'follow', signal: ctl.signal, headers: { 'user-agent': 'check-version-docs' } });
+    if (!res.ok) return { error: `GET answered ${res.status}` };
+    const buf = Buffer.from(await res.arrayBuffer());
+    return { bytes: buf.length, sha256: createHash('sha256').update(buf).digest('hex'), declaredLength: Number.isFinite(len) ? len : null };
+  } catch (e) {
+    return { error: e.message };
+  } finally {
+    clearTimeout(t);
+  }
+}
+
 const cb = Date.now();
 const fails = [];
 const couldNotRun = [];
+
+/* --self-test: the two rules, both ways, against the document that was actually served on 2026-12-16 and
+   the same document with its URL corrected. No network: the rules are pure and the asset answer is passed in. */
+if (process.argv.includes('--self-test')) {
+  let n = 0, bad = 0;
+  const ok = (cond, name, detail) => { n += 1; if (cond) { console.log('ok   ' + name); } else { bad += 1; console.log('FAIL ' + name + (detail ? ' :: ' + detail : '')); } };
+  const served = {
+    version: '1.5.19', versionName: '1.5.19', versionCode: 10519,
+    apk: 'https://github.com/aethongroup/aethon-desktop/releases/download/alhayat-room-android-v1.5.18/AlHayat-Room-1.5.18.apk',
+    size: 5140456, sha256: '5a784ce85d8811d11b427d4e9467be4abbaf1c362a4c40f23b2b8ba28410aafa',
+  };
+  const fixed = { ...served, apk: 'https://github.com/aethongroup/aethon-desktop/releases/download/alhayat-room-android-v1.5.19/AlHayat-Room-1.5.19.apk' };
+  const bytes = { bytes: 5140456, sha256: '5a784ce85d8811d11b427d4e9467be4abbaf1c362a4c40f23b2b8ba28410aafa' };
+
+  const p1 = documentProblems(served, bytes);
+  ok(p1.length === 1 && /advertises 1\.5\.19/.test(p1[0]) && /1\.5\.18\.apk/.test(p1[0]),
+    'the document served on 2026-12-16 fails: it advertises 1.5.19 and names the 1.5.18 file', JSON.stringify(p1));
+  ok(documentProblems(fixed, bytes).length === 0,
+    'the same document with the URL corrected to 1.5.19 passes', JSON.stringify(documentProblems(fixed, bytes)));
+  ok(documentProblems({ ...fixed, size: 1 }, bytes).some((x) => /1 bytes and the file is 5140456/.test(x)),
+    'a size that is not the file\'s is refused, naming both numbers');
+  ok(documentProblems({ ...fixed, sha256: 'f'.repeat(64) }, bytes).some((x) => /sha256/.test(x) && /hashes/.test(x)),
+    'a sha256 that is not the file\'s is refused, naming both digests');
+  ok(documentProblems(fixed, { error: 'HEAD answered 404' }).some((x) => /could not be read/.test(x)),
+    'an asset that cannot be read is a refusal, never a pass');
+  ok(versionInName('1.5.1', served.apk) === false, 'a prefix is not the version: 1.5.1 does not match 1.5.18');
+  ok(versionInName('1.5.18', served.apk) === true, 'the version the file really is does match it');
+  ok(documentProblems({ version: '1.0.0' }, bytes).length === 0, 'a document that names no file has nothing to agree with');
+
+  if (bad) { console.log(`self-test FAILED: ${bad} of ${n}`); process.exit(1); }
+  console.log(`self-test: ${n} checks passed`);
+  process.exit(0);
+}
+
+/* --doc <url>: one document, on its own, with the same two rules. The fleet check below only sees documents
+   the Worker answers; a product that hosts its own pointer (ALHAYAT's room serves /version.json next to the
+   APK) is not in that list, and this is how its lane asserts it. */
+if (process.argv.includes('--doc')) {
+  const url = arg('doc', '');
+  if (!url) { console.log('COULD-NOT-RUN: --doc needs a URL'); process.exit(3); }
+  const r = await getJson(url);
+  if (r.status !== 200 || !r.body) { console.log(`COULD-NOT-RUN: ${url} answered ${r.status}, so there is no document to check`); process.exit(3); }
+  const assetUrl = r.body.apk || r.body.url;
+  const got = assetUrl ? await readAsset(assetUrl) : null;
+  const problems = documentProblems(r.body, got);
+  if (problems.length) { for (const x of problems) console.log(`FAIL ${url}: ${x}`); process.exit(1); }
+  console.log(`OK ${url}: advertises ${r.body.versionName || r.body.version}${got ? ` and the file it names is that version, ${got.bytes} bytes hashing ${got.sha256.slice(0, 12)}...` : ''}`);
+  process.exit(0);
+}
 
 let html = '';
 try {
@@ -115,6 +224,18 @@ for (const label of EXPECTED) {
     const stated = String(row.version || row.tag || '');
     if (served && stated && served !== stated) {
       fails.push(`FAIL version ${label}/${plat}: the updater is told ${served} while the feed carries ${stated}`);
+    }
+    // The document has to agree with itself as well as with the feed: the file it names is the version it
+    // advertises, and the size and sha256 it carries are the bytes at that URL.
+    if (doc.apk || doc.url) {
+      const assetUrl = doc.apk || doc.url;
+      const got = await readAsset(assetUrl);
+      for (const problem of documentProblems(doc, got)) {
+        fails.push(`FAIL document ${label}/${plat}: ${problem}`);
+      }
+      if (!fails.some((f) => f.includes(`document ${label}/${plat}`))) {
+        console.log(`document ${label}/${plat}: names ${served} and the file it names is that version, ${got.bytes} bytes hashing ${got.sha256.slice(0, 12)}...`);
+      }
     }
   }
 }
