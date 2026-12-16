@@ -1387,9 +1387,48 @@ jobs:
               echo "regenerating through the same generator, so the tree that deploys carries its receipt"
               node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --allow-dropped-fields --no-check-links | tail -5
               echo "regenerated; generated is now $(jq -r '.generated' downloads/versions.json)"
+              # The generator writes no /latest rule at all - every one of them is the mirror's splat onto /dl
+              # (derive-downloads.mjs says so where it decides not to write them). So a regeneration here
+              # replaces the table the page job built and mirrored with a fresh one that answers no /latest
+              # path, and the deploy would publish it. This step had that hole from the day it was written:
+              # it is the one path that produces a table without running the step that owns the rule.
+              # It did not fire on the 2026-12-16 outage - that run printed "no regeneration needed" - but a
+              # release landing after a generation is ordinary, and it is the next way to lose every install
+              # button while /dl keeps working. The mirror is idempotent: on a tree it already mirrored it
+              # rewrites the same bytes.
+              node tools/release/mirror-version-redirects.mjs --dir downloads
               ;;
             *) echo "no regeneration needed" ;;
           esac
+
+      - name: The table this deploy would publish carries a /latest family
+        # Whatever produced the tree in hand - the page job's artifact, a regeneration above, a restore -
+        # this is the one question that decides whether the install page's buttons and every installed app's
+        # update check work at all. /latest and /dl are not the same family: on 2026-12-16 three deployments
+        # answered /dl with 302 to the release asset while every /latest path answered 404, and the run that
+        # published them went red on a version-document check instead, so the step that would have asked this
+        # question never ran. The question is asked here, before the upload, by the job that uploads.
+        run: |
+          set -euo pipefail
+          test -f downloads/_redirects || { echo "FAIL: downloads/_redirects does not exist, so this deploy would publish a tree whose routes were never built."; exit 1; }
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            const rules = readFileSync("downloads/_redirects", "utf8").split("\n").filter((l) => l.trim() && !l.startsWith("#"));
+            const latest = rules.filter((l) => /^\/latest\//.test(l));
+            if (!latest.length) {
+              console.log("FAIL: the table this deploy would publish carries no /latest rule. The install page builds every button as /latest/<product>/<platform> and every installed app checks for an update there, so this table would answer 404 to all of them while /dl kept working. The mirror owns that rule; a table without it was produced by a path that did not run the mirror.");
+              process.exit(1);
+            }
+            const first = rules.findIndex((l) => /^\/latest\//.test(l)) + 1;
+            console.log("table: " + rules.length + " rule(s); /latest family: " + latest.length + " rule(s), first at entry " + first + " of " + rules.length);
+          '
+          # The position is reported, not enforced here: the mirror's own readback refuses a table whose
+          # /latest rule is not the first rule after the mark, and this step's job is to make sure the family
+          # exists at all in whatever tree arrived. Measured on the scratch project datum-rules-probe2 with
+          # the artifact bytes of run 49885756355: the /latest rule answers when it is first after the mark
+          # and does not answer when it is last; a trailing comment line did not change that. The mechanism
+          # behind the position rule is not known - a synthetic 130-rule table applied its last rule - so it
+          # is stated as a measurement and nothing more.
 
       - name: Deploy to the datum-dl Pages project
         env:
