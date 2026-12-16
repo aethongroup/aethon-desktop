@@ -427,6 +427,14 @@ jobs:
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
+      - name: The four verdicts this check can reach, before it reaches any of them
+        # A generated document that is not tracked is a fact about this checkout, not about the build - the
+        # room's served directory is built, not committed, and on 2026-12-16 a nightly run called that BROKEN
+        # for a host serving the right build. The exception is proved against the cases it must not swallow:
+        # a tracked document that is missing is broken, one that will not parse is broken, and real drift is
+        # still RED. Without that last case this step would be indistinguishable from teaching the job to
+        # stop failing.
+        run: node tools/release/tree-drift.mjs --self-test
       - name: Live against the committed tree, for every product that has a web tree
         id: tree
         run: |
