@@ -3551,3 +3551,15 @@ The second rule is the one that saved the day's work: when a parent message's pr
 artifact, measure the artifact and correct the premise instead of building to it. The four runs' own job and
 step data did not support the todo, and the honest answer was to say so before writing a fix for a failure that
 had not happened.
+## The deploy guard has a fourth exit, and one caller still reads every non-zero as a refusal
+
+`tools/release/refuse-backwards-deploy.mjs` exits 4 (ALREADY COVERED) when the live build is newer AND carries
+the same commit: a sibling run of this commit published after this run generated its tree, so the live site
+already has the change and this run has nothing to publish. `downloads-page.yml` turns that into a green step
+with a notice and `ALREADY_COVERED=1`, and the six steps after it that read a deployment this run did not make
+skip on the flag.
+
+`tools/release/deploy-cortex.sh` calls the same guard with `|| fail`, so exit 4 there still reads as a refusal.
+That is today's behaviour for any non-zero exit, so nothing regresses and nothing is wrong with the guard: it is
+one caller that has not learned the fourth meaning yet. When anyone is next in that file, adopt it the same way
+downloads-page.yml does. Recorded here so it is found in a note rather than in a red.
