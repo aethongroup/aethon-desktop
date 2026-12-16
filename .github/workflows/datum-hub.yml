@@ -161,6 +161,10 @@ jobs:
           ./gradlew --no-daemon :app:assembleRelease
           APK=app/build/outputs/apk/release/app-release.apk
           test -f "$APK" || { echo "FAIL: no release APK was produced." >&2; exit 1; }
+          # electron-builder makes dist/ in the Linux and Windows legs; this leg never runs it, so the
+          # copy failed with "cannot create regular file '../dist/...': No such file or directory"
+          # after a successful build and signing (2026-12-16).
+          mkdir -p ../dist
           cp "$APK" "../dist/DATUM-${{ needs.version.outputs.version }}.apk"
           ls -la ../dist
       - name: Read the package back, so the APK says what it is
