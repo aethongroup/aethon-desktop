@@ -1363,15 +1363,21 @@ async function hashHex(env, product, os, refresh) {
   return m ? m[1].toLowerCase() : null;
 }
 
-function jsonOut(obj, status) {
+function jsonOut(obj, status, cacheControl) {
   return new Response(JSON.stringify(obj, null, 2), {
     status: status || 200,
     headers: {
       "content-type": "application/json; charset=utf-8",
-      // Every answer this builds is build metadata: which version a product offers, which assets a
-      // release carries. Five minutes of edge cache is what made the router lag a published build, so
-      // the version answer now ages out in one minute. An updater that asks after a publish sees it.
-      "cache-control": "public, max-age=60",
+      /* Build metadata: which version a product offers, which assets a release carries. Five minutes of
+         edge cache is what made the router lag a published build, so it ages out in a minute.
+         s-maxage is the part that makes the EDGE cache it rather than every caller coming through: a
+         plain max-age is a directive to the client, and the free plan's daily request budget is spent on
+         the floor of apps asking the same question. Measured 2026-12-16: aethon-dl took 28,599 of the
+         account's 33,220 Worker requests, at a flat ~1,400 an hour right through the night, which is
+         steady polling and not our CI. A hundred apps asking one question in a minute should cost one
+         request, not a hundred. A caller that must see its own write passes ?refresh=1 and gets no-store,
+         which is stated at each of those call sites rather than guessed here. */
+      "cache-control": cacheControl || "public, max-age=30, s-maxage=60",
       "access-control-allow-origin": "*"
     }
   });
@@ -1582,7 +1588,7 @@ function describe(product, os, env, origin, refresh, memo, light) {
        when they are not - so that answer comes from the walk, which reads the tags themselves. */
     return newestTagFor(env, repo, prefixes, refresh).then(function (newest) {
       var behind = !!(newest && newest !== row.tag && documentIsBehind(newest, row.tag, prefixes));
-      if (!behind) return jsonOut(row, 200);
+      if (!behind) return jsonOut(row, 200, refresh ? "no-store" : null);
       /* The document is behind the release list. This route answers the document anyway, and names the
          newer tag as OBSERVED rather than serving it.
 
@@ -1605,7 +1611,7 @@ function describe(product, os, env, origin, refresh, memo, light) {
         observed_version: versionOf({ tag: newest }, observedPrefix) || null,
         observed_note: "the release list carries " + newest + ", which this feed does not serve yet. An updater is only told about builds it can download, so this answer is the row the feed serves; the newer tag is named as observed, not served."
       });
-      return jsonOut(out, 200);
+      return jsonOut(out, 200, refresh ? "no-store" : null);
     });
   });
 }
