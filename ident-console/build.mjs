@@ -62,8 +62,37 @@ if (process.argv.includes('--expect') && sha !== want) {
 if (!process.argv.includes('--expect') && prov.worker && prov.worker.sha256 === sha) {
   console.log('note: this join equals the recorded sha, which is the bundle only when no bundler changed it');
 }
+/* The payload the SENTRIX APK packages, read from the app's own assets so this host offers the same bytes
+ * the phone carries. The fleet gate asks whether the download and the site are the same thing; before this
+ * the site offered the console, which is a different surface, so the question had no answer it could get
+ * right. Read at build time from ../android/sentrix/assets - never typed, never a second copy kept here.
+ * The i18n packs (2.5 MB) and the images stay out: the page boots without them and the gate hashes the page. */
+const payDir = new URL('../android/sentrix/assets/', import.meta.url);
+const paySkipDirs = new Set(['i18n']);
+const paySkipExt = new Set(['.png', '.ico', '.jpg', '.jpeg', '.webp', '.zip', '.apk']);
+const payload = {};
+const walk = (dir, prefix) => {
+  for (const e of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+    if (e.isDirectory()) {
+      if (!paySkipDirs.has(e.name)) walk(new URL(e.name + '/', dir), prefix + e.name + '/');
+      continue;
+    }
+    if (e.name === 'build-identity.json') continue;
+    if (paySkipExt.has(e.name.slice(e.name.lastIndexOf('.')))) continue;
+    payload[prefix + e.name] = readFileSync(new URL(e.name, dir), 'utf8');
+  }
+};
+walk(payDir, '');
+if (!payload['index.html']) {
+  console.error('FAIL: the payload has no index.html, so there is nothing to serve or describe');
+  process.exit(1);
+}
+const fullBody = body + '\nvar PAYLOAD_FILES = ' + JSON.stringify(payload) + ';\n';
+console.log('payload embedded: %d files, index.html %d bytes; the bundle actually written is %d bytes, sha256 %s',
+  Object.keys(payload).length, Buffer.byteLength(payload['index.html'], 'utf8'),
+  Buffer.byteLength(fullBody, 'utf8'), createHash('sha256').update(fullBody, 'utf8').digest('hex'));
 mkdirSync(new URL('./dist/', import.meta.url), { recursive: true });
-writeFileSync(new URL('./dist/worker.mjs', import.meta.url), body);
+writeFileSync(new URL('./dist/worker.mjs', import.meta.url), fullBody);
 console.log('src/ joined to dist/worker.mjs: %d bytes, sha256 %s - this is the input to the bundler, not the served script', bytes, sha);
 
 /* The page is a template literal, so every escape in it is resolved twice: by the Worker's JavaScript when it

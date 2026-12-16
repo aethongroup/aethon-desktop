@@ -38,6 +38,7 @@ import datetime, hashlib, json, subprocess, sys
 version, code = sys.argv[1], int(sys.argv[2])
 page = open("assets/index.html", "rb").read()
 sha = hashlib.sha256(page).hexdigest()
+md5 = hashlib.md5(page).hexdigest()
 commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip() or "unknown"
 print(json.dumps({
     "product": "sentrix",
@@ -47,7 +48,8 @@ print(json.dumps({
     "site": "https://sentrix.aethongroup.workers.dev",
     "pageId": "sentrix/" + sha[:12],
     "pageStamp": "own-page/" + sha[:7],
-    "pageMd5": sha,
+    "pageMd5": md5,
+    "pageSha256": sha,
     "built": datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
 }, indent=2, sort_keys=True))
 IDEOF

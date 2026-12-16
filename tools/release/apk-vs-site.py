@@ -37,6 +37,9 @@ import argparse, hashlib, json, os, re, shutil, subprocess, sys, tempfile, zipfi
 # identity document the package carries and uses the one the site can answer.
 PACKAGED_PATTERN = re.compile(r'(^|/)(version|build-stamp|build-identity)\.json$')
 SITE_DOCS = ['version.json', 'build.json']
+# The document a site serves to describe the payload itself, when it offers one at a path. Checked before
+# SITE_DOCS, because an app compared against a site's console is compared against the wrong surface.
+PAYLOAD_DOCS = ['payload/version.json', 'payload/build.json']
 # A page digest is the strongest pair this reader has: it says the APK packages the very bytes the site
 # serves, not a build id that both sides agree to spell the same way. ALMAHDY is why it exists (14 Dec):
 # its identity document carries pageStamp and pageMd5 beside the app's own commit, and the site's build.json
@@ -196,6 +199,24 @@ def read_site(site, want_page=False):
             if not ids and page is None:
                 return None, 'the document %s names no build id' % site, None
             return ids, site, page
+        # A site that offers the payload itself answers this first, and then it answers alone. The console
+        # on sentrix.aethongroup.workers.dev is a different surface from the page the APK packages; pairing
+        # the app against the console compares unlike things in one direction only, and the console's own
+        # version id would ride along and make the row read behind for no reason. When the payload document
+        # answers, the row names it as the thing it paired against.
+        for doc in PAYLOAD_DOCS:
+            url = site.rstrip('/') + '/' + doc
+            raw = fetch(url)
+            if not raw:
+                continue
+            try:
+                parsed = json.loads(raw.decode('utf-8', 'replace'))
+            except Exception:
+                continue
+            page = page_md5_of_doc(parsed)
+            if page is None:
+                continue
+            return ids_from(parsed), '%s [%s: the payload the site offers]' % (site.rstrip('/'), doc), page
         merged, docs = {}, []
         page = None
         for doc in SITE_DOCS:

@@ -68,3 +68,58 @@ async function buildDocument(page) {
     note: "derived at request time from the bytes this host serves at /; versionCode and commit are the packaged app's and are not properties of a web page"
   }, null, 2);
 }
+
+/* The payload this host offers, at /payload/. The APK packages the same page, so the gate can compare like
+ * with like: md5 and sha256 are taken over the bytes served at that path, in the same call that serves them. */
+const PAYLOAD_TYPES = {
+  html: "text/html; charset=utf-8",
+  js: "text/javascript; charset=utf-8",
+  css: "text/css; charset=utf-8",
+  json: "application/json; charset=utf-8",
+  webmanifest: "application/manifest+json; charset=utf-8",
+  svg: "image/svg+xml",
+  txt: "text/plain; charset=utf-8"
+};
+
+async function payloadDocument() {
+  const page = PAYLOAD_FILES["index.html"];
+  const bytes = new TextEncoder().encode(page);
+  const sha = await sha256hex(bytes);
+  const md5 = md5hex(bytes);
+  return JSON.stringify({
+    product: "sentrix",
+    surface: "payload",
+    path: "/payload/",
+    page: "index.html",
+    version: null,
+    versionCode: null,
+    commit: null,
+    pageId: "sentrix-payload/" + sha.slice(0, 12),
+    pageStamp: "sentrix-payload/" + sha.slice(0, 7),
+    pageMd5: md5,
+    pageSha256: sha,
+    bytes: bytes.length,
+    files: Object.keys(PAYLOAD_FILES).length,
+    note: "the page this host serves at /payload/, hashed from those bytes on the way out. version, versionCode and commit are the APK build's inputs (VC/VN to build.sh) and are not properties of a web page, so they stay null rather than guessed."
+  }, null, 2);
+}
+
+async function payloadResponse(name, method) {
+  if (name === "version.json" || name === "build.json") {
+    const doc = await payloadDocument();
+    return new Response(method === "HEAD" ? null : doc, {
+      status: 200,
+      headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer", "access-control-allow-origin": "*" }
+    });
+  }
+  const key = !name || name === "/" ? "index.html" : name;
+  const body = Object.prototype.hasOwnProperty.call(PAYLOAD_FILES, key) ? PAYLOAD_FILES[key] : undefined;
+  if (body === undefined) {
+    return new Response("not found\n", { status: 404, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
+  }
+  const ext = key.slice(key.lastIndexOf(".") + 1).toLowerCase();
+  return new Response(method === "HEAD" ? null : body, {
+    status: 200,
+    headers: { "content-type": PAYLOAD_TYPES[ext] || "application/octet-stream", "cache-control": "no-store", "referrer-policy": "no-referrer", "access-control-allow-origin": "*" }
+  });
+}

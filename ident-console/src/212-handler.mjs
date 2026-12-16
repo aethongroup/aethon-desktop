@@ -4,6 +4,12 @@ var handler = {
     const path = url.pathname.replace(/\/+$/, "") || "/";
     const method = request.method.toUpperCase();
     try {
+      /* The payload the SENTRIX APK packages, served here so the gate compares the phone against the thing
+       * the site actually offers. /payload/version.json and /payload/build.json describe this page, not the
+       * console: two documents, two surfaces, and the path says which is which. */
+      if ((method === "GET" || method === "HEAD") && (path === "/payload" || path.startsWith("/payload/"))) {
+        return await payloadResponse(path.replace(/^\/payload\/?/, ""), method);
+      }
       /* The payload document, on the same host as the page it describes. The fleet gate pairs a download
        * against the site's own account of itself; a 404 here is why the pairing had nothing to read. */
       if ((method === "GET" || method === "HEAD") && (path === "/version.json" || path === "/build.json")) {
