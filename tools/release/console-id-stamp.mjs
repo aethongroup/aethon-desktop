@@ -171,6 +171,18 @@ if (fs.existsSync(RECORD)) {
     /* The declared page is what this tree builds; the record's page.sha256 stays the deployed readback, which
        the deploy writes after it serves the bytes. Two facts, two fields, so --check can compare one of them
        without lying about the other. */
+    /* A deployed readback belongs in .page, which the deploy writes after the host answers. This tool used to
+       leave an older one behind at worker.page.sha256/bytes/fetched_at - on 16 Dec a 9 Dec anonymous fetch
+       (270826 / 829a1317) sat beside the deploy's own 401955 / 20a8aca7 and the two disagreed, so --check
+       refused and no reader could tell which number described what. This tool cannot take a readback from the
+       live page, so it must not keep one: anything it did not fetch itself is dropped here, by name. */
+    for (const stale of ['sha256', 'bytes', 'fetched_at']) {
+      if (stale in rec.worker.page) {
+        delete rec.worker.page[stale];
+        changed = true;
+        console.log(`dropped worker.page.${stale}: this tool cannot read the live page, and the deployed readback lives in .page`);
+      }
+    }
     if (rec.worker.page.declared_bytes !== pageBytes || rec.worker.page.declared_sha256 !== pageSha) {
       rec.worker.page.declared_bytes = pageBytes; rec.worker.page.declared_sha256 = pageSha; changed = true;
     }
