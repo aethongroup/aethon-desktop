@@ -116,6 +116,12 @@ jobs:
         run: node tests/build-id-published-pointer.mjs
       - name: LUCID's id is a function of its content
         run: node tests/build-id-invariant.mjs --dir lucid-web
+      - name: The room's web id follows its page label, not the number the app carries
+        # On 2026-12-16 the 1.5.20 APK publish wrote the Android pointer into alhayat-room/app/version.json and
+        # that alone moved the room's web id from vaa9248f to v9e0a206 under an unchanged 1.5.20 label. The web
+        # deploy refused the collision and the feed sat on main while no phone was offered the release. This
+        # holds the two halves apart: the pointer moves, the id does not; the page label moves, the id does.
+        run: node tests/build-id-pointer-label.mjs
       - name: Every product that claims a content id has one
         # --tree because a product whose tree is in another repository is only measurable when that
         # repository is here. Without it the check now exits 3 naming the product instead of printing a

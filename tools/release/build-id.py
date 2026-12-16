@@ -212,10 +212,19 @@ def tree_id(webdir, definition=None, product=None):
         ver = ""
         for cand in _version_sources(webdir, product):
             try:
-                if cand.endswith("package.json"):
-                    ver = str((json.load(open(cand, encoding="utf-8")) or {}).get("version") or "").strip()
-                else:
-                    ver = str((json.load(open(cand, encoding="utf-8")) or {}).get("version") or "").strip()
+                doc = json.load(open(cand, encoding="utf-8")) or {}
+                # A version document can carry two numbers. "version" is the app's - for the room it is the
+                # APK's versionName, moved by the Android publish - and "webVersion" is the label the page
+                # itself carries. The id names the PAGE, so the label mixed in here is webVersion whenever the
+                # document has one; a document with only "version" is read as before, which is every other
+                # product today.
+                #
+                # Measured 2026-12-16: the 1.5.20 APK publish wrote the pointer into alhayat-room/app/version.json
+                # and moved its "version" from 1.5.18 to 1.5.20, and that alone took the room's web tree from
+                # vaa9248f to v9e0a206 while the site served vaa9248f under the same 1.5.20 label. The deploy
+                # refused on the collision and the feed sat on main while no phone was offered the release. The
+                # pointer is data the site serves; the page's bytes had not moved, so its id must not move either.
+                ver = str(doc.get("webVersion") or doc.get("version") or "").strip()
             except Exception:
                 ver = ""
             if ver:
