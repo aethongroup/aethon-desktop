@@ -68,11 +68,11 @@ body{
 /* Computer: landscape. The catalogue takes the whole width and the whole height it is given. */
 body[data-side="computer"] .grid{
   grid-template-columns:repeat(auto-fill,minmax(258px,1fr));gap:12px;align-content:start;
-  /* Each card takes the height its own text and buttons need, and the row grows to hold it: without
-     max-content rows a wrapped actions row overflowed into the card below, and without start the
-     card stretched to the row and pushed its button past its own border. */
+  /* Rows grow to the tallest card in them and every card fills its row, so the action rows of a row
+     of cards share one baseline. Without max-content rows a wrapped actions row overflowed into the
+     card below; with the actions row pushed to the bottom, the space collects above the buttons. */
   grid-auto-rows:max-content;
-  align-items:start;
+  align-items:stretch;
 }
 body[data-side="computer"] .card{min-height:138px;padding:15px 16px 12px}
 /* The card's own sentence gets its line, so the buttons below it sit in the same place on every card
