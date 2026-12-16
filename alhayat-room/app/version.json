@@ -1,13 +1,13 @@
 {
-  "version": "1.5.23",
+  "version": "1.5.24",
   "date": "2026-12-17",
   "notes": {
-    "ar": "النسخة التي فيها سبع مواد ودروس وتمارين، بالشكل الداكن الزجاجي اللي اخترته.",
-    "en": "Seven subjects with lessons and exercises, in the dark glass look he chose."
+    "ar": "النسخة اللي بتسأل عن التحديث عند الفتح وبعد كذا ساعة، مش كل ٢٠ ثانية - نفس السبعة مواد والدروس.",
+    "en": "The build that checks for updates on launch and then every few hours, not every 20 seconds - same seven subjects and lessons."
   },
   "versionCode": 10522,
   "versionName": "1.5.22",
-  "webVersion": "1.5.23",
+  "webVersion": "1.5.24",
   "size": 3915035,
   "sha256": "47780e04a06dce28afb2755a92c36402bfdab0af82b5b45f7c7da3b30a4a09e8",
   "apk": "https://github.com/aethongroup/aethon-desktop/releases/download/alhayat-room-android-v1.5.22/AlHayat-Room-1.5.22.apk"

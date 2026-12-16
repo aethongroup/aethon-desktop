@@ -1515,7 +1515,34 @@ function boot() {
   }
   resolveIdentity().then(() => { if (LS.get("ah.token", null)) connect(); });
   setTimeout(() => checkForUpdate(false), 1200);
-  setInterval(() => checkForUpdate(false), 20000);
+  /* Launch is one check. After that every few hours, never while the app is in the background, and a
+     failed check waits longer instead of coming back on the same beat. 20 s was 180 requests an hour
+     for every instance left open, and that single timer was the floor of the Workers quota the fleet
+     hit - an app that updates itself does not need to ask three times a minute. */
+  const UPDATE_EVERY_MS = 3 * 60 * 60 * 1000;
+  let updateTimer = null, updateFails = 0, lastUpdateCheck = Date.now();
+  function scheduleUpdateCheck(ms) {
+    clearTimeout(updateTimer);
+    updateTimer = setTimeout(runUpdateCheck, Math.round(ms * (1 + Math.random() * 0.2)));   // jitter, so a fleet does not ask in one voice
+  }
+  async function runUpdateCheck() {
+    updateTimer = null;
+    if (document.visibilityState === "hidden") { scheduleUpdateCheck(UPDATE_EVERY_MS); return; }   // never while it is in the background
+    lastUpdateCheck = Date.now();
+    try {
+      await checkForUpdate(false);
+      updateFails = 0;
+      scheduleUpdateCheck(UPDATE_EVERY_MS);
+    } catch {
+      updateFails = Math.min(updateFails + 1, 4);
+      scheduleUpdateCheck(UPDATE_EVERY_MS * Math.pow(2, updateFails));   // 6 h, 12 h, 24 h, 48 h
+    }
+  }
+  scheduleUpdateCheck(UPDATE_EVERY_MS);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible" || updateTimer) return;
+    if (Date.now() - lastUpdateCheck >= UPDATE_EVERY_MS) runUpdateCheck();   // it came back after a long time away
+  });
 }
 window.addEventListener("beforeunload", () => {
   saveView(sectionOf(state.route));

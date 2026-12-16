@@ -392,7 +392,11 @@ jobs:
           pushed=0
           for attempt in 1 2 3; do
             git fetch -q origin main
-            if git rebase -q origin/main && git push -q origin HEAD:main; then pushed=1; break; fi
+            # --autostash: the build steps leave the composed page and the apk-version stamp modified in
+            # the tree, and a rebase refuses to start over unstaged changes. That is what failed 1.5.23 on
+            # 2026-12-17 - "cannot rebase: You have unstaged changes" three times, so the feed was written
+            # and never deployed. The stash is the tree's, not the feed's; the commit still carries the feed.
+            if git -c rebase.autoStash=true rebase -q origin/main && git push -q origin HEAD:main; then pushed=1; break; fi
             echo "feed: push rejected on attempt $attempt, retrying"
             sleep 5
           done
