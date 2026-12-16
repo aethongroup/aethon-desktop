@@ -3211,9 +3211,128 @@ function renderFrame(ctx,t,W,H){
     }
   }
 }
+/* ---------- QA-21/QA-22: preview scheduling and the composed-frame cache ----------
+   Ported from the QA line, where the preview already had it. What it does here:
+   - one pass over the clips visible at the playhead produces a fingerprint of everything renderFrame reads
+     that changes pixels, so an unchanged request costs the scan and nothing else;
+   - a composed frame is kept and reused, keyed by that fingerprint, with an entry ceiling, a byte ceiling and
+     a pool, so a scrub that comes back to a frame it has just drawn does not compose it again;
+   - the visible clips are serialised whole rather than field by field: a field added to a clip later cannot
+     silently fall out of the key and serve a stale frame. A clip that cannot be serialised disables the cache
+     for that draw instead of breaking the preview.
+   The cache is off during playback (every frame would be evicted before it was read) and is dropped when the
+   tab is hidden. */
+const PREVIEW_CACHE_FRAMES=6,PREVIEW_CACHE_MAX_BYTES=48*1024*1024,PREVIEW_SPARES_MAX=2;
+const previewCache=new Map(),previewPool=new Map(),previewCachedCanvases=new WeakSet();
+let previewCacheBytes=0,previewBase=null,previewBaseKey=null,previewFrameKey=null;
+const previewMemory={cacheBytes:0,peakCacheBytes:0,evictions:0,releases:0,spares:0,spareDrops:0};
+const previewStats={frames:0,skips:0,baseHits:0,cacheHits:0,renders:0};
+function previewFrameBytes(w,h){return Math.max(0,(w|0)*(h|0)*4);}
+function previewReleaseCanvas(cv){if(!cv)return;try{cv.width=0;cv.height=0;}catch(e){}}
+function previewPoolKey(w,h){return (w|0)+"x"+(h|0);}
+function previewTakeCanvas(w,h){
+  const key=previewPoolKey(w,h),spare=previewPool.get(key);
+  if(spare&&spare.length){previewMemory.spares--;return spare.pop();}
+  const cv=document.createElement("canvas");cv.width=w;cv.height=h;return cv;
+}
+function previewReturnCanvas(cv,w,h){
+  if(previewMemory.spares>=PREVIEW_SPARES_MAX){previewReleaseCanvas(cv);previewMemory.spareDrops++;return;}
+  const key=previewPoolKey(w,h),spare=previewPool.get(key)||[];
+  spare.push(cv);previewPool.set(key,spare);previewMemory.spares++;
+}
+function previewCacheLookup(key){
+  const hit=previewCache.get(key);
+  if(!hit)return null;
+  previewCache.delete(key);previewCache.set(key,hit);
+  return hit;
+}
+function previewCacheStore(key,canvas,w,h){
+  const bytes=previewFrameBytes(w,h);
+  if(!key||bytes<=0||bytes>PREVIEW_CACHE_MAX_BYTES/2)return false;
+  if(previewCache.has(key))return false;
+  while(previewCache.size>=PREVIEW_CACHE_FRAMES||previewCacheBytes+bytes>PREVIEW_CACHE_MAX_BYTES){
+    const oldest=previewCache.keys().next().value;
+    if(oldest===undefined)break;
+    const dead=previewCache.get(oldest);
+    previewCache.delete(oldest);previewCachedCanvases.delete(dead.canvas);
+    previewCacheBytes-=dead.bytes;previewReturnCanvas(dead.canvas,dead.w,dead.h);
+    previewMemory.evictions++;
+  }
+  previewCache.set(key,{canvas:canvas,w:w,h:h,bytes:bytes});
+  previewCachedCanvases.add(canvas);
+  previewCacheBytes+=bytes;previewMemory.cacheBytes=previewCacheBytes;
+  if(previewCacheBytes>previewMemory.peakCacheBytes)previewMemory.peakCacheBytes=previewCacheBytes;
+  return true;
+}
+function previewCacheClear(reason){
+  for(const entry of previewCache.values())previewReturnCanvas(entry.canvas,entry.w,entry.h);
+  previewCache.clear();previewCacheBytes=0;previewMemory.cacheBytes=0;
+  if(reason&&reason!=="evict")previewMemory.releases++;
+}
+function previewMemoryReport(){
+  const w=S.W||0,h=S.H||0,frame=previewFrameBytes(w,h);
+  return {frameBytes:frame,cacheBytes:previewCacheBytes,peakCacheBytes:previewMemory.peakCacheBytes,
+    entries:previewCache.size,evictions:previewMemory.evictions,releases:previewMemory.releases,
+    spares:previewMemory.spares,spareDrops:previewMemory.spareDrops,sparesMax:PREVIEW_SPARES_MAX,
+    cacheable:frame>0&&frame<=PREVIEW_CACHE_MAX_BYTES/2,
+    ceilingBytes:PREVIEW_CACHE_MAX_BYTES,maxFrames:PREVIEW_CACHE_FRAMES};
+}
+function previewInvalidate(){
+  previewBaseKey=null;previewFrameKey=null;previewCacheClear("invalidate");
+}
+function previewSceneKey(t,W,H){
+  try{
+    const parts=[W,H,t,S.bg||"",S.grid?1:0];
+    const tracks=S.tracks||[];
+    for(let ti=0;ti<tracks.length;ti++){
+      const tr=tracks[ti];
+      if(!tr||tr.hidden)continue;
+      const clips=tr.clips||[];
+      for(let ci=0;ci<clips.length;ci++){
+        const c=clips[ci];
+        if(!(t>=c.start&&t<c.start+c.dur+0.0001))continue;
+        if(c.kind==="audio")continue;
+        const m=S.media&&S.media[c.mediaId];
+        parts.push(ti+"|"+ci+"|"+(m?((m.w||0)+"x"+(m.h||0)+"@"+((m.el&&m.el.readyState)||0)):"-")+"|"+JSON.stringify(c));
+      }
+    }
+    return parts.join("~");
+  }catch(e){return null;}
+}
 function drawPreview(){
-  if(pv.width!==S.W||pv.height!==S.H){pv.width=S.W;pv.height=S.H;}
-  renderFrame(pctx,S.t,S.W,S.H);
+  const W=S.W||0,H=S.H||0;
+  if(!(W>0&&H>0))return;
+  if(pv.width!==W||pv.height!==H){pv.width=W;pv.height=H;}
+  const sceneKey=previewSceneKey(S.t,W,H);
+  if(sceneKey!==null&&sceneKey===previewFrameKey){previewStats.skips++;return;}
+  const frameBytes=previewFrameBytes(W,H);
+  const cacheable=sceneKey!==null&&frameBytes>0&&frameBytes<=PREVIEW_CACHE_MAX_BYTES/2;
+  if(!cacheable){previewCacheClear("oversize");previewBaseKey=null;}
+  let composed=null;
+  if(cacheable&&previewBase&&previewBaseKey===sceneKey){
+    composed=previewBase;previewStats.baseHits++;
+  }else if(cacheable){
+    const hit=previewCacheLookup(sceneKey);
+    if(hit){composed=hit.canvas;previewBase=hit.canvas;previewBaseKey=sceneKey;previewStats.cacheHits++;}
+  }
+  if(!composed){
+    const target=cacheable?previewTakeCanvas(W,H):pv;
+    const targetCtx=cacheable?target.getContext("2d"):pctx;
+    targetCtx.setTransform(1,0,0,1,0,0);targetCtx.globalAlpha=1;targetCtx.globalCompositeOperation="source-over";
+    renderFrame(targetCtx,S.t,W,H);
+    previewStats.renders++;
+    if(cacheable){
+      const previous=previewBase;
+      previewBase=target;previewBaseKey=sceneKey;
+      if(!S.playing)previewCacheStore(sceneKey,target,W,H);
+      if(previous&&previous!==target&&!previewCachedCanvases.has(previous))previewReturnCanvas(previous,W,H);
+      composed=target;
+    }
+  }
+  if(composed&&composed!==pv){
+    pctx.setTransform(1,0,0,1,0,0);pctx.globalAlpha=1;pctx.globalCompositeOperation="source-over";
+    pctx.drawImage(composed,0,0);
+  }
   if(S.grid){
     pctx.save();pctx.strokeStyle="rgba(255,255,255,.22)";pctx.lineWidth=1;
     for(let i=1;i<3;i++){
@@ -3228,6 +3347,7 @@ function drawPreview(){
   drawSelectionBox();
   $("timeLabel").textContent=fmtT(S.t)+" / "+fmtT(projectEnd());
   positionPlayhead();
+  previewFrameKey=sceneKey;previewStats.frames++;
 }
 function drawSelectionBox(){
   const sc=selClip();if(!sc)return;const{tr,c}=sc;
@@ -5303,6 +5423,7 @@ async function openProject(pid,skipSave){
   pause();if(!skipSave)saveProjectNow();
   S.pid=pid;try{localStorage.setItem("prism-cur",pid);}catch(e){}
   S.sel=null;S.t=0;
+  previewInvalidate();   // a new project's frames are not this project's frames
   await loadState();
   Hist.stack=[];Hist.i=-1;histPush(snapshot());
   renderTimeline();buildTabs();drawPreview();
@@ -5421,7 +5542,7 @@ window.addEventListener("load",async()=>{
   await setLang(LANG,URL_LANG?false:!!localStorage.getItem("prism-lang"));
   if(window.__pendingRestore){window.__pendingRestore=false;try{toast(T("t_restore"));}catch(e){}}
   Hist.stack=[];Hist.i=-1;histPush(snapshot());
-  document.addEventListener("visibilitychange",()=>{if(document.hidden)pause();});
+  document.addEventListener("visibilitychange",()=>{if(document.hidden){pause();previewCacheClear("hidden");}});
   if("serviceWorker" in navigator){const hadSW=!!navigator.serviceWorker.controller;navigator.serviceWorker.register("sw.js").catch(()=>{});navigator.serviceWorker.addEventListener("controllerchange",()=>{if(hadSW){try{toast(T("t_updated"));}catch(e){}}});}
 });
 
