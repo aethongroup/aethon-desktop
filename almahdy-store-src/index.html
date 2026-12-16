@@ -1,13 +1,13 @@
 <!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#7a4a1c"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48"><link rel="icon" type="image/png" href="/favicon-32.png?v=DEV" sizes="32x32"><link rel="icon" type="image/png" href="/favicon-16.png?v=DEV" sizes="16x16"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=DEV"><link rel="stylesheet" href="/fonts/fonts.css"><title>المهدي</title><meta name="application-name" content="المهدي"><meta name="apple-mobile-web-app-title" content="المهدي"><meta property="og:title" content="المهدي"><meta property="og:site_name" content="المهدي"><meta property="og:description" content="حسابات تشوينة المهدي"><meta name="description" content="حسابات تشوينة المهدي">
 <style>
-:root{--h:#7a4a1c;--hf:#fff;--bg:#f4efe8;--c:#fff;--t:#2b2118;--m:#85745f;--bd:#e5d9c8;--ac:#7a4a1c;--s:#f0e3cf;--g:#1f7a30;--r:#b33a2e;--r2:12px}
+:root{--sa-t:env(safe-area-inset-top,0px);--sa-r:env(safe-area-inset-right,0px);--sa-b:env(safe-area-inset-bottom,0px);--sa-l:env(safe-area-inset-left,0px);--h:#7a4a1c;--hf:#fff;--bg:#f4efe8;--c:#fff;--t:#2b2118;--m:#85745f;--bd:#e5d9c8;--ac:#7a4a1c;--s:#f0e3cf;--g:#1f7a30;--r:#b33a2e;--r2:12px}
 body.t3{--h:#2e6b3f;--bg:#eef3ea;--ac:#2e6b3f;--s:#dce9d6;--bd:#cfdfc8;--m:#6a7f63;--t:#1c2b1d}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;background:var(--bg);color:var(--t);padding-bottom:80px;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
-header{background:var(--h);color:var(--hf);padding:calc(12px + env(safe-area-inset-top,0px)) 16px 12px;font-size:20px;font-weight:700;position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:center}header small{font-size:12px;font-weight:400;opacity:.8;display:block}
+header{background:var(--h);color:var(--hf);padding:12px 16px;margin-top:var(--sa-t);font-size:20px;font-weight:700;position:sticky;top:var(--sa-t);z-index:5;display:flex;justify-content:space-between;align-items:center}header small{font-size:12px;font-weight:400;opacity:.8;display:block}
 /* على الموبايل لما التطبيق بيفتح لوحده، شريط الحالة بياكل من فوق والعنوان بيتقص.
    بنضمن مساحة فوق على الأقل قد شريط الحالة حتى لو المتصفح قال إن مفيش inset. */
-body header{padding-top:calc(26px + env(safe-area-inset-top,0px))!important}
+body header{padding-top:26px!important}
 #qb{display:none;position:sticky;top:var(--hh,56px);z-index:4;background:#ffb300;color:#1a1200;padding:10px 14px 16px;height:auto;overflow:visible;font-size:14px;font-weight:800;line-height:1.6;border-bottom:3px solid #b26a00;text-align:right}#invq,.qn{background:#ffb300;color:#1a1200;border-radius:10px;padding:8px 10px;font-size:13px;font-weight:800;margin-top:6px}#qb small{display:block;font-weight:600;font-size:12.5px}#st{font-size:11px;font-weight:400;opacity:.85}
 nav:empty{display:none}.cbk.hide{display:none!important}nav{position:fixed;bottom:0;left:0;right:0;background:var(--c);border-top:1px solid var(--bd);display:flex;z-index:5;padding-bottom:env(safe-area-inset-bottom)}nav button{flex:1;border:0;background:none;padding:8px 0;font-size:11px;color:var(--m);font-family:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}nav button b{display:block;font-size:19px}nav button.on{color:var(--ac);font-weight:700;background:var(--s)}
 main{padding:12px;max-width:700px;margin:0 auto}.card{background:var(--c);border-radius:var(--r2);padding:12px;margin-bottom:10px;box-shadow:0 1px 3px #0002}
@@ -23,10 +23,10 @@ h3{margin:0 0 8px;font-size:16px}input,select{width:100%;min-width:0;max-width:1
 .shlb span{display:block;height:11px;border-radius:7px;background:var(--s);margin:9px 0;opacity:.75}
 .item{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--bd);gap:8px}.item:last-child{border:0}.item>div{min-width:0;overflow-wrap:anywhere}
 .pos{color:var(--g);font-weight:700}.neg{color:var(--r);font-weight:700}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.stat{background:var(--c);border-radius:var(--r2);padding:12px;box-shadow:0 1px 3px #0002}
-#tst{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(14px);background:var(--pd2);color:#fff;padding:10px 16px;border-radius:14px;font-size:13px;line-height:1.5;z-index:60;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:86vw;text-align:center;box-shadow:0 10px 24px #0006}
+#tst{position:fixed;left:50%;bottom:calc(92px + var(--sa-b));transform:translateX(-50%) translateY(14px);background:var(--pd2);color:#fff;padding:10px 16px;border-radius:14px;font-size:13px;line-height:1.5;z-index:60;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:86vw;text-align:center;box-shadow:0 10px 24px #0006}
 #tst.on{opacity:1;transform:translateX(-50%) translateY(0)}
 #md:not(:empty)~#tst{bottom:calc(92px + 96px)}
-.modal{position:fixed;top:0;left:0;right:0;bottom:auto;height:100vh;height:100dvh;height:var(--vh,100dvh);background:#0008;z-index:9;display:flex;align-items:flex-end}.modal>div{background:var(--c);width:100%;max-height:calc(100dvh - 10px);overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scroll-padding-bottom:24px;border-radius:18px 18px 0 0;padding:14px 14px calc(96px + env(safe-area-inset-bottom,0px));max-width:700px;margin:0 auto}
+.modal{position:fixed;top:0;left:0;right:0;bottom:auto;height:100vh;height:100dvh;height:var(--vh,100dvh);background:#0008;z-index:9;display:flex;align-items:flex-end}.modal>div{background:var(--c);width:100%;max-height:calc(100dvh - 10px);overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scroll-padding-bottom:24px;border-radius:18px 18px 0 0;padding:14px 14px calc(96px + var(--sa-b));max-width:700px;margin:0 auto}
 .tag{background:var(--s);border-radius:6px;padding:2px 8px;font-size:12px}.chip{display:block;width:100%;padding:14px;margin-bottom:8px;border:1px solid var(--bd);border-radius:12px;background:var(--c);color:var(--t);font-size:17px;font-family:inherit;text-align:right}
 .low{color:var(--r)}.sw{display:flex;gap:8px;flex-wrap:wrap}.sw button{width:46px;height:46px;border-radius:50%;border:3px solid transparent;font-size:15px;color:#fff;font-weight:700}.sw button.on{border-color:var(--t)}
 .bar{height:8px;border-radius:4px;background:var(--s);overflow:hidden;margin-top:4px}.bar i{display:block;height:100%;background:var(--g)}
@@ -117,7 +117,7 @@ body.t3{background:#e9f1e3;padding-bottom:100px}
 body.t3 header{background:linear-gradient(135deg,#2e6b3f,#4c9a5e);border-radius:0 0 28px 28px;padding:18px 18px 22px;margin-bottom:6px}
 body.t3 .card,body.t3 .stat{border-radius:22px;box-shadow:0 6px 18px #2e6b3f22;border:0}
 body.t3 .btn{border-radius:30px}body.t3 input,body.t3 select{border-radius:16px}
-body.t3 nav{left:14px;right:14px;bottom:calc(12px + env(safe-area-inset-bottom,0px));border-radius:30px;border:0;box-shadow:0 8px 24px #0003;overflow:hidden}body.t3 nav button{border-radius:30px;margin:4px}
+body.t3 nav{left:14px;right:14px;bottom:calc(12px + var(--sa-b));border-radius:30px;border:0;box-shadow:0 8px 24px #0003;overflow:hidden}body.t3 nav button{border-radius:30px;margin:4px}
 body.t3.cl{background:var(--bg);color:var(--t)}body.t3.cl header{background:linear-gradient(135deg,var(--p0),var(--p1))}body.t3.cl .card,body.t3.cl .stat{background:var(--c);border:1px solid var(--bd);box-shadow:0 6px 18px var(--shd)}body.t3.cl nav{background:var(--navbg)}body.t3.cl input,body.t3.cl select{background:var(--inp);color:var(--t)}
 /* 4 dark, top segmented tabs */
 /* 5 royal black gold, centered */
@@ -130,7 +130,7 @@ body.t7 header{background:linear-gradient(160deg,var(--pd),var(--p0) 70%,var(--p
 body.t7 main{margin-top:-14px}body.t7 .card,body.t7 .stat{background:linear-gradient(160deg,var(--c1),var(--c2));border:1px solid var(--bd);border-top:3px solid var(--ac);border-radius:20px;box-shadow:0 10px 30px #0006}
 body.t7 .btn{border-radius:16px;background:linear-gradient(135deg,var(--p0),var(--p1));color:#fff}body.t7 .btn.o{background:var(--s);color:var(--t);border:1px solid var(--bt)}body.t7 .btn.g{background:var(--g);color:#06210f}body.t7 .btn.r{background:var(--r);color:#2a0905}
 body.t7 input,body.t7 select{border-radius:14px;background:var(--inp)}
-body.t7 nav{right:auto;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom,0px));width:92%;max-width:520px;border-radius:26px;border:1px solid var(--bt);background:#16202bf2;backdrop-filter:blur(10px);box-shadow:0 10px 30px #000a;padding:4px}body.t7 nav button{border-radius:22px;min-width:0}body.t7 nav button.on{background:linear-gradient(135deg,var(--p0),var(--p1));color:#fff}
+body.t7 nav{right:auto;left:50%;transform:translateX(-50%);bottom:calc(12px + var(--sa-b));width:92%;max-width:520px;border-radius:26px;border:1px solid var(--bt);background:#16202bf2;backdrop-filter:blur(10px);box-shadow:0 10px 30px #000a;padding:4px}body.t7 nav button{border-radius:22px;min-width:0}body.t7 nav button.on{background:linear-gradient(135deg,var(--p0),var(--p1));color:#fff}
 body.t7.lt{--h:#fff;--bg:#f4efe8;--c:#fff;--t:#2b2118;--m:#85745f;--bd:#e5d9c8;--ac:#7a4a1c;--s:#f0e3cf;--g:#1f7a30;--r:#b33a2e;--p0:#7a4a1c;--p1:#a9772f;--pd:#5d350f;--pd2:#46270a;--c1:#fff;--c2:#fff;--bt:#fff;--sh1:#dccbb4;--sh2:#c9b69c;--inp:#fbf7f1;--shd:#7a4a1c40;--navbg:#fffffff2}
 body.t7.lt header{box-shadow:0 10px 30px var(--shd)}body.t7.lt .card,body.t7.lt .stat{background:#fff;border:1px solid var(--bd);border-top:3px solid var(--p1);box-shadow:0 8px 24px var(--shd)}
 body.t7.lt .btn.o{background:var(--s);color:var(--t);border:0}body.t7.lt .btn.g{color:#fff}body.t7.lt .btn.r{color:#fff}body.t7.lt input,body.t7.lt select{background:var(--inp)}
@@ -205,7 +205,7 @@ body.t9 header{background:linear-gradient(135deg,var(--p0,#7a4a1c),var(--p1,#a97
 body.t9 main{margin-top:6px;padding-bottom:120px}
 body.t9 .card,body.t9 .stat{border-radius:26px}
 body.t9 .btn{border-radius:30px}body.t9 .btn.s{border-radius:20px}body.t9 input,body.t9 select,body.t9 textarea{border-radius:16px}
-body.t9 nav{left:14px;right:14px;width:auto;max-width:none;transform:none;bottom:calc(12px + env(safe-area-inset-bottom,0px));border-radius:32px;padding:6px 8px;gap:6px}
+body.t9 nav{left:14px;right:14px;width:auto;max-width:none;transform:none;bottom:calc(12px + var(--sa-b));border-radius:32px;padding:6px 8px;gap:6px}
 body.t9 nav button{border-radius:26px;margin:0}
 body.t9 nav button.on{transform:none;background:linear-gradient(180deg,#2a6fd6,#164a9e);color:#fff;box-shadow:inset 0 2px 0 #ffffff50,0 3px 0 #0a2a60,0 7px 10px #000a}
 body.t9:not(.lt){--bg:#06080c;--c:#0e151f;--s:#141d2a;--bd:#1b2a3d;--m:#8fa3b8}
@@ -243,7 +243,7 @@ body[class] main input,body[class] main select,body[class] main textarea{padding
 body[class] main .chip{padding:18px;margin-bottom:12px}
 body[class] .sw{gap:14px}
 body[class] nav button{padding:7px 0;line-height:1.1}body[class] nav button b{line-height:1;margin:0}body[class] nav button b svg{margin:0 auto 1px}body.t9 nav,body.tx nav{padding:4px 6px;gap:6px}body[class] main{padding-bottom:120px}
-body[class] .modal>div{padding:22px 20px calc(96px + env(safe-area-inset-bottom,0px))}
+body[class] .modal>div{padding:22px 20px calc(96px + var(--sa-b))}
 body[class] main>.btn{margin-bottom:26px!important}
 body[class] main .tag{padding:4px 10px}
 body[class].t4 main{padding:84px 18px 40px}
