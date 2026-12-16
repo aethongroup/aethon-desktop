@@ -23,6 +23,12 @@
 # that are missing. A page that says what it carries is honest; a page that says nothing while a platform
 # is absent is the state that cost a night.
 #
+# A FILE IS ONLY THERE IF IT HAS BYTES. The asset list answers with a name and a size, and for a while this
+# script asked only the name: an upload that attached a zero-byte FERRY-x64.dmg satisfied "mac is present",
+# the release went public, and the page offered a download nobody could complete. A name is a claim and the
+# size is the evidence, so a platform is present only when the file its suffix names carries more than zero
+# bytes; an asset that is there and empty is reported by name and size, not counted as present.
+#
 # Usage: publish-platforms.sh <tag> [--repo owner/repo] [--verify-only]
 set -euo pipefail
 
@@ -92,13 +98,19 @@ if not expected:
     sys.exit(0)
 patterns = {k: v for k, v in data['platform_assets'].items() if not k.startswith('_')}
 patterns.update(own)
-names = [a.get('name', '') for a in rel.get('assets', [])]
+# A name is a claim; the size is the evidence. An asset with the right name and no bytes is the shape that
+# publishes a page nobody can download, so it counts as absent and is named with its size.
+sized = [(a.get('name', ''), int(a.get('size') or 0)) for a in rel.get('assets', [])]
 present, missing, why = [], [], {}
 for p in expected:
-    absent = [s for s in patterns.get(p, []) if not any(n.endswith(s) for n in names)]
+    absent = [s for s in patterns.get(p, []) if not any(n.endswith(s) and sz > 0 for n, sz in sized)]
     if absent:
         missing.append(p)
-        why[p] = ', '.join(s.lstrip('.') for s in absent)
+        said = []
+        for s in absent:
+            hit = [n for n, sz in sized if n.endswith(s)]
+            said.append('%s (attached with 0 bytes: %s)' % (s.lstrip('.'), ', '.join(hit)) if hit else s.lstrip('.'))
+        why[p] = ', '.join(said)
     else:
         present.append(p)
 print('EXPECTED ' + ' '.join(expected))
