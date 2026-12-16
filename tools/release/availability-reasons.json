@@ -293,22 +293,6 @@
     },
     "alhayat-room": {
       "unavailable": {
-        "mac": {
-          "status": "not_published",
-          "code": "not_built",
-          "kind": "missing_build",
-          "reason": "The newest desktop release, alhayat-room-desktop-v1.5.22, carries no macOS build: its assets are the Windows installer and the Linux AppImage. This is a fact about that release, checked on 2026-12-15 at 22:28Z, not a decision about the product - a macOS build that ships fills this row.",
-          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/alhayat-room/mac",
-          "route_error": "no_asset"
-        },
-        "mac-intel": {
-          "status": "not_published",
-          "code": "not_built",
-          "kind": "missing_build",
-          "reason": "The newest desktop release, alhayat-room-desktop-v1.5.22, carries no macOS build, so there is no Intel one either: its assets are the Windows installer and the Linux AppImage. This is a fact about that release, checked on 2026-12-15 at 22:28Z, not a decision about the product.",
-          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/alhayat-room/mac-intel",
-          "route_error": "no_asset"
-        },
         "web": {
           "status": "not_available",
           "code": "served_at_its_own_site",
@@ -349,6 +333,7 @@
         "stash"
       ],
       "result": "alhayat-room: seven declarations removed (four answered builds); the three cells that are still not downloads now carry their own answers - mac and mac-intel say the 1.5.22 desktop release carries no macOS build (route no_asset), and web says the room runs at its own site. stash: six kept (five answered no_release, web answered not_available)."
-    }
+    },
+    "alhayat-room_mac_2026-12-16": "mac and mac-intel declarations removed: run 49758325567 resolved alhayat-room 1.5.23 for mac and mac-intel and withheld both because these declarations still described 1.5.22. A record outliving the fact it recorded withholds something current, which is the inverse of publishing something stale and the same defect. The web product decision is untouched."
   }
 }
