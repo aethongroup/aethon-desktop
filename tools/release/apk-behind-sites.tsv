@@ -30,6 +30,19 @@ almahdy-android		https://almahdy-store.pages.dev			ALMAHDY	Al-Mahdy yard app lan
 # the served page byte for byte as BEHIND. apk-vs-site.py now decides on the page digest when both sides have
 # one, and prints the digest it compared, so the next reader sees which question was answered.
 alhayat-android		https://alhayat-789.pages.dev			AL-HAYAT	al-hayat lane
+# AL-HAYAT ROOM is a second family from the same lane, and it is not shaped like the row above: the room APK
+# is a ~1 MB WebView shell. Measured 2026-12-16 on the newest published build, AlHayat-Room-1.5.12.apk
+# (alhayat-room-android-v1.5.12, published 2026-12-15T17:40Z): 1,042,760 bytes, 58 zip entries, no assets/
+# directory at all, and the only URL its dex carries is https://alhayat-room.aethongroup.workers.dev/ - so it
+# loads the live room at runtime rather than packaging a page inside itself. The site answers /version.json
+# with version 1.5.16 and 404s both /build.json and /content.json. With no identity document in the package
+# the reader cannot say which web the APK holds, so this row's verdict is NOT MEASURED in the reader's own
+# words - "it carries no version.json, build-stamp.json or build-identity.json under assets/" - and no hold
+# is written here, because a hold cannot cover an artifact nobody can read. The tree is already heading the
+# other way: alhayat-room-android-src reads assets/content.json and alhayat-room-android-frames.yml generates
+# it, so the fix is in that build stating its own identity, not in this file. The row exists so the family is
+# watched instead of missing, which is what the coverage gate found on 2026-12-16.
+alhayat-room-android		https://alhayat-room.aethongroup.workers.dev		AL-HAYAT ROOM	al-hayat lane
 ident-android		https://aethon-dl.aethongroup.workers.dev/version/ident/web			IDENT	IDENT lane
 redline-android	-	REDLINE	NO-LANE-NAMED	the feed publishes no web platform for REDLINE and this repository has no redline web tree, so there is no served build to compare its APK against
 stash-android	-	STASH	NO-LANE-NAMED	the feed publishes no web platform for STASH and this repository has no stash web tree, so there is no served build to compare its APK against
