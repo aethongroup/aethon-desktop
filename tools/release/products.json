@@ -6,6 +6,12 @@
    "version_doc": "version/web.json",
    "tree_version_doc": "alhayat-room/deploy/public/version/web.json",
    "derive_from": "alhayat-room/app",
+   "reid": {
+    "from": "vaa9248f",
+    "to": "v9e0a206",
+    "recorded": "2026-12-16",
+    "why": "The id derivation read the Android pointer's own version out of alhayat-room/app/version.json, so the 1.5.20 APK publish moved the web id from vaa9248f to v9e0a206 with the page's bytes untouched. build-id.py now reads webVersion (9a45d8853), and no tree can reproduce vaa9248f because the served id is a child of the old rule. This declares the single deploy that re-establishes the id, exactly this pair at exactly this label. It is spent once the site serves v9e0a206 and must be deleted then."
+   },
    "build": {
     "file": "version/web.json",
     "regex": "\"build\"\\s*:\\s*\"(v[0-9a-f]+)\"",

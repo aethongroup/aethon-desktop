@@ -46,18 +46,29 @@ while [ $# -gt 0 ]; do
 done
 
 # The verdict as a function, so --self-test drives the code the real path runs rather than a copy of it.
-decide() { # <served_version> <served_build> <tree_version> <tree_build>
-  local sv="$1" sb="$2" tv="$3" tb="$4"
+decide() { # <served_version> <served_build> <tree_version> <tree_build> [<reid_from> <reid_to>]
+  local sv="$1" sb="$2" tv="$3" tb="$4" rf="${5:-}" rt="${6:-}"
   if [ -z "$sv" ] || [ -z "$sb" ] || [ -z "$tv" ] || [ -z "$tb" ]; then printf 'couldnotrun\n'; return; fi
   if [ "$tb" = "$sb" ]; then printf 'same\n'; return; fi
   if [ "$tv" != "$sv" ]; then printf 'moved\n'; return; fi
+  # A DECLARED ONE-TIME RE-ID. When the derivation itself was wrong, the id the site serves was derived by the
+  # old rule and no tree can reproduce it: on 2026-12-16 the room's id was mixed from the Android pointer's
+  # version, so the 1.5.20 publish moved the web id from vaa9248f to v9e0a206 with the page untouched. The
+  # correction is in build-id.py; this is the single deploy that re-establishes the id under it.
+  #
+  # All three conditions are exact string comparisons and all three must hold: the served build is exactly the
+  # declared "from", the tree derives exactly the declared "to", and the labels agree (reaching here means they
+  # do, because a moved label returned above). Any other pair at this label is the collision it always was.
+  # The entry is single-use by construction: once the site serves "to", "from" no longer matches and this
+  # cannot fire again - and the real path prints a line telling the next lane to delete it.
+  if [ -n "$rf" ] && [ -n "$rt" ] && [ "$sb" = "$rf" ] && [ "$tb" = "$rt" ]; then printf 'reid\n'; return; fi
   printf 'collision\n'
 }
 
 if [ "$SELFTEST" = "1" ]; then
   F=0
-  want() { # <wanted> <sv> <sb> <tv> <tb>
-    got=$(decide "$2" "$3" "$4" "$5")
+  want() { # <wanted> <sv> <sb> <tv> <tb> [<reid_from> <reid_to>]
+    got=$(decide "$2" "$3" "$4" "$5" "${6:-}" "${7:-}")
     if [ "$got" = "$1" ]; then echo "PASS self-test: served $2/$3 vs tree $4/$5 -> $got"
     else echo "SELF-TEST FAIL: served $2/$3 vs tree $4/$5 wanted $1, got $got"; F=$((F+1)); fi
   }
@@ -67,7 +78,13 @@ if [ "$SELFTEST" = "1" ]; then
   want couldnotrun ''      ''       1.10.66 va20d303   # the host said nothing
   want couldnotrun 1.10.65 vc3144b7 ''      ''         # the tree could not be derived
   want couldnotrun 1.10.65 ''       1.10.65 vc3144b7   # a build id nobody could read
-  [ "$F" = 0 ] && { echo "self-test: 6 of 6 outcomes correct, and a collision is one of them"; exit 0; }
+  # The declared one-time re-id, and the three ways it must NOT fire. These are the cases that keep the
+  # exception single-use: it is one named pair, at one label, and nothing else gets through.
+  want reid       1.5.20 vaa9248f 1.5.20 v9e0a206 vaa9248f v9e0a206   # the declared pair, exactly
+  want collision  1.5.20 vaa9248f 1.5.20 vdeadbee vaa9248f v9e0a206   # same label, a build the entry does not name
+  want collision  1.5.20 vOTHER01 1.5.20 v9e0a206 vaa9248f v9e0a206   # the entry's "from" is spent: the site moved
+  want collision  1.5.20 vaa9248f 1.5.20 v9e0a206                    # no entry declared at all
+  [ "$F" = 0 ] && { echo "self-test: 10 of 10 outcomes correct, a collision is one of them, and the one declared re-id fires for exactly one pair"; exit 0; }
   echo "self-test: $F outcome(s) wrong"; exit 1
 fi
 
@@ -89,6 +106,10 @@ print((s.get('desktop') or {}).get('dir') or '')
 print(web.get('version_doc') or 'version.json')
 print(web.get('tree_version_doc') or '')
 print(web.get('derive_from') or '')
+_re = web.get('reid') or {}
+print(_re.get('from') or '')
+print(_re.get('to') or '')
+print(' '.join(str(_re.get('why') or '').split()))
 PY
 )
 TREE_FROM_SPEC=$(printf '%s' "$spec" | sed -n 1p)
@@ -97,6 +118,9 @@ DESK_FROM_SPEC=$(printf '%s' "$spec" | sed -n 3p)
 VERSION_DOC_FROM_SPEC=$(printf '%s' "$spec" | sed -n 4p)
 TREE_VERSION_DOC_FROM_SPEC=$(printf '%s' "$spec" | sed -n 5p)
 DERIVE_FROM_FROM_SPEC=$(printf '%s' "$spec" | sed -n 6p)
+REID_FROM=$(printf '%s' "$spec" | sed -n 7p)
+REID_TO=$(printf '%s' "$spec" | sed -n 8p)
+REID_WHY=$(printf '%s' "$spec" | sed -n 9p)
 [ -n "$VERSION_DOC_FROM_SPEC" ] || VERSION_DOC_FROM_SPEC=version.json
 [ -n "$VERSION_DOC" ] || VERSION_DOC="$VERSION_DOC_FROM_SPEC"
 [ -n "$TREE_VERSION_DOC" ] || TREE_VERSION_DOC="$TREE_VERSION_DOC_FROM_SPEC"
@@ -187,12 +211,27 @@ PY
 DERIVE_ROOT="${DERIVE_FROM:-$TREE}"
 TREE_BUILD=$(python3 tools/release/build-id.py "$PRODUCT" --from-tree "$DERIVE_ROOT" 2>/dev/null | tail -1)
 
-case "$(decide "$SERVED_VERSION" "$SERVED_BUILD" "$TREE_VERSION" "$TREE_BUILD")" in
+# A declared re-id that can no longer fire is a dead exception nobody remembers writing. Say so, once, and
+# keep going: the entry is spent the moment the site serves its "to".
+if [ -n "$REID_FROM" ] && [ -n "$SERVED_BUILD" ] && [ "$SERVED_BUILD" != "$REID_FROM" ]; then
+  echo "NOTE: $PRODUCT declares a one-time re-id from $REID_FROM to $REID_TO, and the site serves $SERVED_BUILD, so that entry is spent."
+  echo "      Delete web.reid for $PRODUCT in tools/release/products.json. Nothing here depends on it any more."
+fi
+
+case "$(decide "$SERVED_VERSION" "$SERVED_BUILD" "$TREE_VERSION" "$TREE_BUILD" "$REID_FROM" "$REID_TO")" in
   same)
     echo "$PRODUCT: this tree is the bytes the site already serves ($TREE_BUILD, $TREE_VERSION); nothing moves"
     exit 0 ;;
   moved)
     echo "$PRODUCT: the bytes move and the version moves with them: $SERVED_BUILD/$SERVED_VERSION -> $TREE_BUILD/$TREE_VERSION"
+    exit 0 ;;
+  reid)
+    echo "$PRODUCT: THE ID DERIVATION CHANGED, and this is the one deploy that re-establishes the id."
+    echo "  The site serves $SERVED_BUILD, this tree derives $TREE_BUILD, both labelled $TREE_VERSION - which is the"
+    echo "  collision below, allowed once because the product declares it in tools/release/products.json:"
+    echo "    ${REID_WHY:-<no reason recorded>}"
+    echo "  The deploy proceeds, and the site serves $TREE_BUILD from here on. This entry is now spent: delete"
+    echo "  web.reid for $PRODUCT in the same change, or the next lane inherits an exception that cannot fire."
     exit 0 ;;
   collision)
     echo "FAIL: $PRODUCT's web tree derives $TREE_BUILD and $SITE already serves $SERVED_BUILD, and both are labelled $TREE_VERSION."
