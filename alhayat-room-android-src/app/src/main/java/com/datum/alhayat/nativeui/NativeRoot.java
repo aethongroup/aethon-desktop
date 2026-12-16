@@ -28,6 +28,7 @@ public final class NativeRoot extends FrameLayout {
     final Api api;
     final SharedPreferences prefs;
     private final FrameLayout content;
+    private int localPort = 8731;
     private Screen current;
 
     public interface Screen {
@@ -87,6 +88,13 @@ public final class NativeRoot extends FrameLayout {
         content.addView(v, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
+
+    /* The phone's own little server, which is how a bundled page is opened on an origin instead of as
+       file:// - the same reason the shell has always had one. The port is fixed so the pages keep their
+       storage across launches. */
+    public void setLocalPort(int p) { this.localPort = p > 0 ? p : 8731; }
+
+    public String localUrl(String file) { return "http://127.0.0.1:" + localPort + file; }
 
     /* ---- language and theme, both the person's choice, kept on the phone ---- */
 

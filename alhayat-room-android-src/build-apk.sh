@@ -17,6 +17,24 @@ ASSETS="$HERE/app/src/main/assets"
 PAGE="$ASSETS/app.html"
 [ -f "$PAGE" ] || { echo "FAIL: no page at $ASSETS/app.html - the publish run fetches it before this script runs"; exit 1; }
 
+# The classroom page, fetched at build time and never copied from the tree: the tree copy is stamped
+# 2.7.5 while the live page is 2.7.7, so a build from the tree would ship a stale classroom inside a
+# current app. The stamp is read back out of the bytes and the build stops if it is not a classroom.
+CLASSROOM="$ASSETS/classroom.html"
+CLASSROOM_URL="${AH_CLASSROOM_URL:-https://alhayat-789.pages.dev/}"
+if [ "${AH_SKIP_CLASSROOM_FETCH:-0}" != "1" ]; then
+  curl -fsSL --max-time 120 "$CLASSROOM_URL" -o "$CLASSROOM" \
+    || { echo "FAIL: could not fetch the classroom page from $CLASSROOM_URL"; exit 1; }
+fi
+[ -f "$CLASSROOM" ] || { echo "FAIL: no classroom page at $CLASSROOM"; exit 1; }
+STAMP="$(grep -o 'alhayat-web-[0-9][0-9.]*' "$CLASSROOM" | sort -u | tail -1)"
+case "$STAMP" in
+  alhayat-web-2.*) ;;
+  *) echo "FAIL: $CLASSROOM does not carry a classroom stamp (found: ${STAMP:-none})"; exit 1 ;;
+esac
+echo "classroom page: $STAMP, $(wc -c < "$CLASSROOM") bytes, sha256 $(sha256sum "$CLASSROOM" | cut -d' ' -f1)"
+
+
 # The build's own identity, inside the APK. A tag is a claim about provenance that nobody checked
 # until tools/release/verify-release-exact.sh read it back; this file is the artifact saying what
 # it was built from, and the release step reads it out of the bytes it is about to publish.

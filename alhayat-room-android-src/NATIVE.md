@@ -21,6 +21,9 @@ the same server called over HTTP. `MainActivity` keeps the WebView path behind `
 - Language and theme are the shell's, on the rooms screen: both languages at the call site
   (`root.t("عربي","English")`), and light/dark/phone-setting in `Palette`. A change rebuilds the current
   screen through `Screen.fresh()`, which is how a screen holding a live connection lets go of it first.
+- `ClassroomScreen` - the bundled classroom engine in the app's chrome: its own header and back button,
+  a WebView on `http://127.0.0.1:<port>/classroom.html` served from the APK, never the live page. The
+  shell's language and theme are written into the engine's storage before it loads.
 - `RoomScreen` - the room: the server-sent stream the page listens to (`/events`), messages drawn as
   bubbles, `/send` for writing. Nothing is stored on the phone; the server replays the last messages on
   join, so the app and the browser show the same conversation.
@@ -46,13 +49,21 @@ the same server called over HTTP. `MainActivity` keeps the WebView path behind `
 - The native shell is bilingual and has its own light/dark switch, but the *classroom* content is the
   bundled engine, so its language and theme are the engine's own, not the shell's. Making one switch
   drive both is not done.
-- The classroom is not in the app yet. It needs the classroom page bundled beside the room page and a
-  screen that hosts it inside the app's chrome - that is the next slice, and it is the agreed shape:
-  own opening screen and navigation, bundled engine, nothing opened from the live page.
+- The classroom engine is bundled, but its own language and theme are still its own: the shell writes
+  `ah.lang`, `ah.theme` and `ah.dir` into the engine's storage before it loads, and the engine may not
+  read those keys. The classroom page as it stands has no language key of its own - `lang` in it means
+  programming language - so the handshake is a guess at its storage until someone opens it and looks.
+  One switch driving both is therefore not proved.
 - Sharing the screen and the classroom are not built. `RoomsScreen` shows presence, `RoomScreen` does
   text, and neither pretends to be more.
 
+## The classroom page
+
+`build-apk.sh` fetches it at build time into `assets/classroom.html` and stops if the bytes do not carry
+a classroom stamp. It is never copied from the tree: the tree copy is stamped 2.7.5 and the live page is
+2.7.7, so a tree copy would ship a stale classroom inside a current app.
+
 ## Next
 
-Screen share, the classroom, the language switch, the theme switch, then a CI build that produces an
-APK anyone can look at.
+Screen share; then proving the classroom handshake against the engine rather than assuming it; then a
+CI build that produces an APK anyone can look at.

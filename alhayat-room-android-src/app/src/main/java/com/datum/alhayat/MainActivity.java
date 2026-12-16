@@ -78,7 +78,15 @@ public class MainActivity extends Activity {
             /* The bars stay hidden and the screens pad themselves by the real inset numbers, the
                same rule the page follows: nothing is drawn under the status or the nav bar. */
             edgeToEdge();
+            /* the bundled pages are opened on http://127.0.0.1:<port> and not as file://, so the
+               server runs on this path too */
+            try {
+                startServer();
+            } catch (IOException e) {
+                /* the screens that need no page still work; the classroom says it cannot open */
+            }
             nativeRoot = new com.datum.alhayat.nativeui.NativeRoot(this);
+            nativeRoot.setLocalPort(port);
             setContentView(nativeRoot);
             nativeRoot.start();
             return;
