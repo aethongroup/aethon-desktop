@@ -434,8 +434,8 @@
     }
   ],
   "page": {
-    "bytes": 398660,
-    "sha256": "4b2dad30003e578bafc8a3ec74a9a2ddc8a6f7bb685719399d706a58538605b5",
+    "bytes": 401756,
+    "sha256": "29292ddd2a11208a4c87deea6e5a5e9a3b373831157aae3e6ff7612be09e05c1",
     "fetched_at": "2026-12-16T08:48:53Z",
     "fetched_by": "read from the deployed host by ident-console-deploy.yml after the page check passed",
     "verified": true,
