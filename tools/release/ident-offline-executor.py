@@ -27,7 +27,9 @@ Usage (on an emulator runner, with adb on PATH and the APK in the workspace):
 Exit: 0 the four steps were driven and each has a verdict (findings included, which is the point of the run),
       1 the harness could not drive the app at all, 3 a step could not be measured.
 """
+import contextlib
 import importlib.util
+import io
 import os
 import re
 import sys
@@ -165,11 +167,19 @@ class Proof:
         print("  before: %s" % before)
         self.f.capture(self.out, "%s-1-before" % name)
         self.log_clear()
+        # The driver's fail() writes its reason to stderr and exits with a code, so catching the exit alone
+        # reports "refused: 1" - which is what the 13:47 run did on all four steps, and it cost the answer
+        # that run existed to produce. The reason is captured here and carried into the table.
+        captured = io.StringIO()
         try:
-            act()
-        except SystemExit as e:            # the driver's fail() - a step it could not drive at all
-            print("  COULD-NOT-RUN: the driver refused: %s" % e)
-            self.rows.append((name, "COULD-NOT-RUN", "the driver refused: %s" % e, before, ""))
+            with contextlib.redirect_stderr(captured):
+                act()
+        except SystemExit as e:
+            why = " ".join(captured.getvalue().split()).strip()
+            why = why.replace("FAIL: ", "", 1) if why.startswith("FAIL:") else why
+            why = why or "the driver exited %s without saying why" % e
+            print("  COULD-NOT-RUN: %s" % why)
+            self.rows.append((name, "COULD-NOT-RUN", why[:300], before, ""))
             return False
         time.sleep(2.0)
         xml = self.f.dump()
