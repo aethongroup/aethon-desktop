@@ -256,6 +256,16 @@ def watch(apk, outdir, seconds=90.0, interval=0.2):
     wv = load_webview()
     os.makedirs(outdir, exist_ok=True)
     path = os.path.join(outdir, "shell-timeline.txt")
+    # Install and launch here, the way the four-step path does. The 21:11 watch run attached to an app it had
+    # never installed - "app.sentrix is not running, so it has no WebView to ask" - because the install lives in
+    # the other entry point and --watch went straight to the page.
+    frames.sh("adb uninstall %s" % frames.PKG, check=False)
+    frames.sh("adb install -r %s" % apk)
+    frames.sh("adb shell pm clear %s" % frames.PKG)
+    frames.sh("adb shell am force-stop %s" % frames.PKG)
+    frames.sh("adb logcat -c", check=False)
+    frames.sh("adb shell am start -W -n %s/.MainActivity" % frames.PKG)
+    time.sleep(2.0)
     t0 = time.time()
     sock, page_url = wv.attach(frames.PKG)
     with open(path, "w") as f:
