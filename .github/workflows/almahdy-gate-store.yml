@@ -248,7 +248,21 @@ jobs:
           code=$(curl -sS -o /tmp/f.json -w '%{http_code}' -X POST "https://$PROJECT.pages.dev/api/fresh" -H 'Content-Type: application/json' -d "$body")
           case "$code" in
             200) echo "the gate store now has its owner '$NAME'; the PIN was not printed and is not in this log" ;;
-            409) echo "COULD-NOT-RUN: the gate store is not wiped, so /api/fresh refused - it already has data. Nothing was changed."; exit 3 ;;
+            409)
+              # The store has been seeded before: a redeploy of the same project lands here every time.
+              # Refusing outright made the second deploy of a working store look broken, so the question
+              # is not "is it wiped" but "can the account the gate signs in as sign in". One attempt, and
+              # it is the same call the mode proof makes.
+              login=$(python3 -c 'import json,os; print(json.dumps({"name":os.environ["NAME"],"pin":os.environ["PIN"]}))')
+              lcode=$(curl -sS -o /tmp/l.json -w '%{http_code}' -X POST "https://$PROJECT.pages.dev/api/login" \
+                -H 'Content-Type: application/json' -d "$login")
+              tok=$(python3 -c 'import json;print(json.load(open("/tmp/l.json")).get("token",""))' 2>/dev/null || true)
+              if [ "$lcode" = "200" ] && [ -n "$tok" ]; then
+                echo "the gate store already has its owner and that account signs in (HTTP 200 with a token); nothing was seeded because nothing needed to be"
+              else
+                echo "COULD-NOT-RUN: the gate store is not wiped, so /api/fresh refused, and the fixture cannot sign in either (HTTP $lcode) - this store has data but not the owner the gate signs in as"
+                exit 3
+              fi ;;
             *)   echo "FAIL: /api/fresh answered HTTP $code:"; head -c 300 /tmp/f.json; exit 1 ;;
           esac
 
