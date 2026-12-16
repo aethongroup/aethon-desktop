@@ -80,10 +80,19 @@ async function readRecord(ctx, repo, recordPath) {
   const r = await ctx.http(url, { Authorization: `Bearer ${ctx.ghToken}`, Accept: 'application/vnd.github.raw' });
   if (r.status === 404) return { missing: `no ${recordPath} in ${repo}` };
   if (!r.ok) return { unreadable: `the repository answered ${r.status || 'nothing'}: ${short(r.body)}` };
-  const text = typeof r.body === 'string' ? r.body : '';
-  const lines = text.split('\n').map((s) => s.trim()).filter(Boolean);
+  /* http() JSON-parses whatever comes back, and a record with exactly ONE line is valid JSON: the body arrives
+     as an object, the old reader looked only for a string, and a one-line record read as no entries at all.
+     Measured 2026-12-16 on aethongroup/orion-web, whose record held the right line and was reported as
+     "holds no entry for orion-2t5 at all". The file is JSONL, so the parsed shapes are one row or an array of
+     them; anything else is left to the per-line parse below to name as bad. */
+  const lines = Array.isArray(r.body)
+    ? r.body.map((x) => JSON.stringify(x))
+    : (r.body && typeof r.body === 'object')
+      ? [JSON.stringify(r.body)]
+      : String(r.body || '').split('\n');
+  const trimmed = lines.map((s) => s.trim()).filter(Boolean);
   const rows = [];
-  for (const [i, line] of lines.entries()) {
+  for (const [i, line] of trimmed.entries()) {
     try { rows.push(JSON.parse(line)); } catch { rows.push({ __bad: i + 1, __raw: line.slice(0, 120) }); }
   }
   return { rows };
@@ -258,7 +267,10 @@ function selfTest() {
     /* The stamp case: the host serves the commit the run stamped, not the run's own head. Both directions,
        because a line that merely says "stamped" would otherwise excuse any commit at all. */
     { surface: 's-stamped', project: 'stamp', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
-    { surface: 's-stamped-wrong', project: 'stamp2', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' }
+    { surface: 's-stamped-wrong', project: 'stamp2', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
+    /* A record that holds exactly one line. http() JSON-parses it into an object, and a reader that only
+       accepts a string sees an empty record. */
+    { surface: 's-oneline', project: 'p', repo: 'o/r', record: 'one.jsonl', workflow: 'w.yml' }
   ]};
   const hostFor = {
     p: { id: 'dep-1', created_on: '2026-12-15T10:24:21Z', deployment_trigger: { metadata: { commit_hash: 'c0ffee123456aaa', branch: 'main' } } },
@@ -309,6 +321,8 @@ function selfTest() {
       if (url.includes('/pages/projects/')) return { ok: true, status: 200, body: { result: [hostFor.p] } };
       if (url.includes('/contents/rec.jsonl')) return { ok: true, status: 200, body: record };
       if (url.includes('/contents/missing.jsonl')) return { ok: false, status: 404, body: 'Not Found' };
+      /* One line, already parsed by http(): the shape a one-line record actually arrives in. */
+      if (url.includes('/contents/one.jsonl')) return { ok: true, status: 200, body: JSON.parse(JSON.stringify({ surface: 's-oneline', deployment_id: 'dep-1', commit: 'c0ffee123456', run_id: 111, workflow: 'w.yml', at: '2026-12-15T10:24:25Z' })) };
       if (url.includes('/actions/runs/111')) return { ok: true, status: 200, body: { conclusion: 'success', head_sha: 'c0ffee123456aaa', path: '.github/workflows/w.yml' } };
       /* The later run that recorded the same deployment after the first one failed at its commit step. */
       if (url.includes('/actions/runs/222')) return { ok: true, status: 200, body: { conclusion: 'success', head_sha: 'c0ffee123456aaa', path: '.github/workflows/w.yml' } };
@@ -339,7 +353,9 @@ function selfTest() {
     /* The host serves the commit the run stamped, and the line says which commit that run ran on. */
     's-stamped': 'pass',
     /* The same claim, but the run it names ran on a different commit: the stamp is not this run's, so it is red. */
-    's-stamped-wrong': 'red'
+    's-stamped-wrong': 'red',
+    /* A record with one line is a record, not an empty one. */
+    's-oneline': 'pass'
   };
   return { cfg, ctx, expect };
 }
