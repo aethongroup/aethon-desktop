@@ -1479,6 +1479,21 @@ jobs:
           # gate-exit.sh so this and the three other deploy paths cannot each invent their own.
           bash tools/release/gate-exit.sh "the deployment's /versions/ read-back" "$RB" /tmp/readback-versions.txt
 
+      - name: Every version document the feed describes agrees with itself
+        # A check nobody runs is how today's pointer shipped. On 2026-12-16 /version.json advertised
+        # versionCode 10519 while its apk field still named the 1.5.18 file, so every installed phone was
+        # offered an update that downloaded the old bytes and was refused by Android. This runs in the run
+        # that produces the feed, against the deployed surfaces, so a document that names a file which is
+        # not the version it advertises fails here instead of on somebody's phone.
+        if: env.ALREADY_COVERED != '1'
+        shell: bash
+        run: |
+          set -uo pipefail
+          RC=0
+          node tools/release/check-version-docs.mjs > /tmp/version-docs.txt 2>&1 || RC=$?
+          tail -40 /tmp/version-docs.txt
+          bash tools/release/gate-exit.sh "every version document the feed describes" "$RC" /tmp/version-docs.txt
+
       - name: The last rules in the table are live, not only the first hundred
         if: env.ALREADY_COVERED != '1'
         # A deployment applied 130 of 461 rules for hours while every earlier assertion passed, because
