@@ -337,7 +337,11 @@ var PRODUCTS = {
   // row as unrouted so /dl and /latest could not serve a package that was really published.
   // Whether the hub appears on the site is the user's decision and is not made by adding it here:
   // derive-downloads carries it as unlisted until he says otherwise.
-  hub: { desk: ["hub-v"], mac: ["hub-v"], android: null, web: null },
+  // The Android package rides the same tag: hub-v1.1.0 publishes DATUM-1.1.0.apk beside the desktop
+  // assets, and hub-v1.0.0 does the same with DATUM-1.0.0.apk (read from the release list 2026-12-17).
+  // A family that carries an .apk and is not named here answers "no build published" for android while
+  // the file sits on the release, so the desktop family answers the android route too.
+  hub: { desk: ["hub-v"], mac: ["hub-v"], android: ["hub-v"], web: null },
   // DATUM TV publishes one Android package per cut on its own tag family; it has no desktop or web payload
   // yet, so those stay null rather than naming a prefix that would match nothing.
   "datum-tv": { desk: null, mac: null, android: ["datum-tv-android-v"], web: null },
