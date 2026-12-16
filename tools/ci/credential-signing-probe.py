@@ -35,7 +35,7 @@ CONFIG = {
     'SENTRIX': [('SENTRIX_KEYSTORE_BASE64', 'SENTRIX_KEYSTORE_PASSWORD', None, None)],
     'ORION': [('ORION_KEYSTORE_BASE64', 'ORION_KEYSTORE_PASSWORD', 'ORION_KEY_ALIAS', 'ORION_KEY_PASSWORD')],
     'STASH': [('STASH_KEYSTORE_BASE64', 'STASH_KEYSTORE_PASSWORD', '=stash', None)],
-    'FERRY': [('FERRY_KEYSTORE_B64', 'FERRY_KS_PASS', 'FERRY_KEY_ALIAS', None)],
+    'FERRY': [('FERRY_KEYSTORE_B64', 'FERRY_KS_PASS', None, None)],
 }
 ROOT = Path(__file__).resolve().parents[2]
 REFS = ROOT / 'tools/android/published-signers.txt'
@@ -64,6 +64,8 @@ def comparison(digests, reference):
 def read_refs(path):
     refs = {}
     for line in path.read_text().splitlines():
+        if line.lstrip().startswith('#'):
+            continue
         parts = line.split()
         if len(parts) >= 3 and re.fullmatch(r'[a-f0-9]{64}', parts[1]):
             if parts[0] in refs:
@@ -91,6 +93,8 @@ def sign_fixture(product, env, tmp, unsigned, signer, reference):
     row = {'credential': f'keystore:{product}', 'probe': 'manifest-only APK, apksigner sign and verify',
            'secret_family': ks_name, 'fixture': True, 'proven': False,
            'can_sign': 'not-measured', 'published_identity': {'status': 'not-measured'}}
+    if ks_name in {'FORGE_KEYSTORE_B64', 'FORGE_KEYSTORE_BASE64'}:
+        row['shared_identity_group'] = 'FORGE / PRISM / EON / CORTEX'
     required = [ks_name, store_name] + ([alias_name] if alias_name and not alias_name.startswith('=') else []) + ([key_name] if key_name else [])
     missing = [name for name in required if not env.get(name)]
     if missing:
@@ -127,6 +131,7 @@ def self_test():
     assert choice('ALHAYAT', {})[0].startswith('AH_')
     assert choice('PRISM', {'PRISM_KEYSTORE_BASE64': 'p', 'FORGE_KEYSTORE_B64': 'f'})[0] == 'FORGE_KEYSTORE_B64'
     assert choice('PRISM', {'PRISM_KEYSTORE_BASE64': 'p'})[0] == 'PRISM_KEYSTORE_BASE64'
+    assert choice('FERRY', {})[2] is None  # FERRY's actual build lets apksigner select the alias.
     ref = ('a' * 64, 'published-reference')
     assert comparison({'a' * 64}, ref)['status'] == 'matches'
     assert comparison({'a' * 64, 'b' * 64}, ref)['status'] == 'mismatch'
