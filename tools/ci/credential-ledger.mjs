@@ -33,7 +33,16 @@ export function judge(defs, rows, nowIso) {
     const newest = mine.sort((a, b) => String(b.at).localeCompare(String(a.at)))[0];
     const unproven = rows.filter((r) => r && r.credential === c.name && r.proven !== true).length;
     if (!newest) {
-      out.push({ credential: c.name, verdict: 'unproven', line: `${c.name}: no probe has ever proven it${unproven ? ` (${unproven} probe line(s) could not prove it)` : ''} - the probe it needs is ${c.probe}` });
+      /* Unproven is not stale and must not wear the same colour: a product that has not shipped in the
+         interval is not a key in trouble. It is printed, and it does not red - only a credential that HAS
+         been proven and has since gone past its interval is a failure. */
+      /* Only a line that records an actual signed build can date "no signed build since": a placeholder line
+         written today is not a build, and using its timestamp would say the product shipped today. */
+      const lastBuild = rows.filter((r) => r && r.credential === c.name && r.build === true && r.at).sort((a, b) => String(b.at).localeCompare(String(a.at)))[0];
+      const since = c.kind === 'build'
+        ? (lastBuild ? `no signed build since ${lastBuild.at}` : 'no signed build on record at all')
+        : `no probe has ever proven it${unproven ? ` (${unproven} probe line(s) could not prove it)` : ''}`;
+      out.push({ credential: c.name, verdict: 'unproven', line: `${c.name}: unproven - ${since}; the probe it needs is ${c.probe}` });
       continue;
     }
     const days = (now - Date.parse(newest.at)) / 86400000;
@@ -53,7 +62,9 @@ function selfTest() {
     { name: 'never', probe: 'p:never', interval_days: 1, why: 'cheap' },
     { name: 'unproven-only', probe: 'p:u', interval_days: 1, why: 'cheap' },
     { name: 'gone', probe: 'none', interval_days: 0, why: 'retired on purpose' },
-    { name: 'key', probe: 'p:key', interval_days: 21, why: 'costs a build' }
+    { name: 'key', probe: 'p:key', interval_days: 21, why: 'costs a build' },
+    { name: 'key-unshipped', kind: 'build', probe: 'p:ku', interval_days: 21, why: 'costs a build' },
+    { name: 'key-stale', kind: 'build', probe: 'p:ks', interval_days: 21, why: 'costs a build' }
   ] };
   const now = '2026-12-16T09:00:00Z';
   const rows = [
@@ -62,10 +73,14 @@ function selfTest() {
     /* A newer line that could not prove anything must not rescue an old proven one. */
     { credential: 'old', probe: 'p:old', proven: false, at: '2026-12-16T08:00:00Z' },
     { credential: 'unproven-only', probe: 'p:u', proven: false, at: '2026-12-16T08:00:00Z' },
-    { credential: 'key', probe: 'p:key', proven: true, at: '2026-12-01T07:00:00Z' }
+    { credential: 'key', probe: 'p:key', proven: true, at: '2026-12-01T07:00:00Z' },
+    /* A product that has not shipped inside the interval: unproven, and not a red. */
+    { credential: 'key-unshipped', probe: 'p:ku', proven: false, build: true, at: '2026-11-25T07:00:00Z' },
+    /* A product that shipped and then went past its interval: stale, and a red. */
+    { credential: 'key-stale', probe: 'p:ks', proven: true, at: '2026-11-10T07:00:00Z' }
   ];
   const got = judge(defs, rows, now);
-  const want = { fresh: 'proven', old: 'stale', never: 'unproven', 'unproven-only': 'unproven', gone: 'retired', key: 'proven' };
+  const want = { fresh: 'proven', old: 'stale', never: 'unproven', 'unproven-only': 'unproven', gone: 'retired', key: 'proven', 'key-unshipped': 'unproven', 'key-stale': 'stale' };
   const failures = [];
   for (const g of got) {
     if (want[g.credential] !== g.verdict) failures.push(`${g.credential}: got ${g.verdict}, wanted ${want[g.credential]} - ${g.line}`);
@@ -74,8 +89,13 @@ function selfTest() {
      not what. */
   const stale = got.find((g) => g.credential === 'old');
   if (!stale.line.includes('p:old')) failures.push('the stale line does not name the probe that last proved it');
+  /* The wording has to separate a product that has not shipped from one whose key went stale, or the ledger
+     teaches people that an unshipped product is an emergency. */
+  const unshipped = got.find((g) => g.credential === 'key-unshipped');
+  if (!unshipped.line.includes('no signed build since 2026-11-25')) failures.push('an unshipped product does not say "no signed build since <date>": ' + unshipped.line);
+  if (got.filter((g) => g.verdict === 'stale').length !== 2) failures.push('stale is not the only red: ' + got.map((g) => g.credential + '=' + g.verdict).join(' '));
   if (failures.length) { for (const f of failures) console.error('self-test FAIL: ' + f); process.exit(1); }
-  console.log('self-test PASS: 6 credentials judged - fresh, stale, never proven, unproven-only, retired, and a 21-day key inside its window');
+  console.log('self-test PASS: 8 credentials judged - fresh, stale, never proven, unproven-only, retired, a 21-day key inside its window, a product that has not shipped (unproven, not red) and one whose key went stale (red)');
 }
 
 function main() {
@@ -89,7 +109,9 @@ function main() {
   }
   const nowIso = opt('now', new Date().toISOString());
   const verdicts = judge(defs, rows, nowIso);
-  const bad = verdicts.filter((v) => v.verdict === 'stale' || v.verdict === 'unproven');
+  /* Only stale is a red. Unproven is worth seeing and is not the same state - a product that has not shipped
+     in three weeks has not put its key in question. */
+  const bad = verdicts.filter((v) => v.verdict === 'stale');
   for (const v of verdicts) console.log(`${v.verdict.toUpperCase()}: ${v.line}`);
   if (bad.length) { console.error(`\nFAIL: ${bad.length} credential(s) are not proven inside their interval`); return 1; }
   console.log('\nPASS: every credential with an interval is proven inside it');
