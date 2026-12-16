@@ -135,4 +135,14 @@ jobs:
       - name: The per-step verdict, in the run's own summary
         if: always()
         run: |
-          if [ -f ev/executor.md ]; then cat ev/executor.md >> "$GITHUB_STEP_SUMMARY"; else echo "NOT MEASURED: the run produced no ev/executor.md, so no step has a verdict" >> "$GITHUB_STEP_SUMMARY"; fi
+          echo "mode: ${{ inputs.mode }}" >> "$GITHUB_STEP_SUMMARY"
+          if [ -f ev/executor.md ]; then
+            cat ev/executor.md >> "$GITHUB_STEP_SUMMARY"
+          elif [ -f ev/shell-timeline.txt ]; then
+            # A watch run has no per-step verdict to give. Printing "NOT MEASURED" over a run that measured
+            # exactly what it was asked to measure is how a green-with-no-report gets filed as a defect: the
+            # 21:15 run did this, and its report was a 540-byte timeline nobody could see from the summary.
+            echo "watch run: the shell timeline printed by the executor step is this run's report. No per-step verdict was asked for in this mode." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "NOT MEASURED: the run produced neither ev/executor.md nor ev/shell-timeline.txt, so it measured nothing" >> "$GITHUB_STEP_SUMMARY"
+          fi
