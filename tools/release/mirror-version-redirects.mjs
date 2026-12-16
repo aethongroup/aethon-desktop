@@ -116,7 +116,13 @@ export function applyRedirects(current) {
   const PER_PRODUCT_LATEST = /^\/latest\/(?!\*)\S+\s/;
   const kept = lines.filter((l) => l.trim() !== '' && !COVERED.test(l) && !DROPPED.test(l) && !PER_PRODUCT_LATEST.test(l) && l !== MARK);
   const stale = lines.filter((l) => COVERED.test(l) || DROPPED.test(l) || PER_PRODUCT_LATEST.test(l));
-  const body = [MARK, ...kept, ...rules()].join('\n');
+  /* The /latest splat goes FIRST, not last. The host applies this table up to about the hundredth entry and
+     drops the rest in silence - measured three times on 2026-12-13 and again on 2026-12-16, when the table
+     reached 107 entries with datum-tv and the splat, as the last line, was dropped: every /latest/<product>/<os>
+     answered 404 on datum-dl.pages.dev for all 84 rows while /dl on the same host answered 302, because /dl is
+     written earlier in the table. A rule that must always answer cannot sit where a growing table pushes it past
+     the cut, and nothing per-product is left to beat it: the per-product /latest lines are dropped below. */
+  const body = [MARK, ...rules(), ...kept].join('\n');
   return { body: body.endsWith('\n') ? body : body + '\n', stale };
 }
 
@@ -140,9 +146,10 @@ function selfTest() {
   const out = body.split('\n');
   ok(out[0] === MARK, 'the mark is the first line');
   const lastIdx = out.findIndex((l) => l.startsWith('/latest/* '));
+  ok(lastIdx === 1, 'the /latest rule is the first rule after the mark, so no table growth can push it past the host cut');
   const perProduct = out.map((l, i) => [l, i]).filter(([l]) => /^\/latest\/[a-z]/.test(l));
   ok(perProduct.length === 0, 'no per-product /latest line survives: one splat answers them all, and a per-product line would beat it');
-  ok(lastIdx > 0 && out[lastIdx] === '/latest/* /dl/:splat 302', 'the one /latest rule is a splat onto /dl on our own host, so no download click reaches the Worker');
+  ok(out[lastIdx] === '/latest/* /dl/:splat 302', 'the one /latest rule is a splat onto /dl on our own host, so no download click reaches the Worker');
   ok(out.filter((l) => l.startsWith('/latest/')).length === 1, 'the /latest family is a single entry, which is what keeps the table inside the host\'s hundred');
   ok(out.some((l) => l.startsWith('/dl/lucid/windows https://github.com/')), 'the /dl rules the /latest lines point at name the release asset itself, so the second hop is a static rule and not the Worker');
   ok(out.some((l) => l.startsWith('/version/lucid/windows /version/lucid/windows.json 200')), 'the generated /version rule survives: the feed knows the answer, so no Function is in an update check');
@@ -214,11 +221,19 @@ writeFileSync(file, body);
    exists to prevent, so the check is on the bytes on disk, not on the array we just built. */
 const written = readFileSync(file, 'utf8').split('\n').filter((l) => l.trim() !== '');
 const splat = rules()[0];
-const lastRule = written[written.length - 1];
+const firstRule = written[1];
 const missing = rules().filter((r) => !written.includes(r));
-if (written[0] !== MARK || missing.length || lastRule !== splat) {
-  console.error('FAIL: the mirror rules did not land as written in ' + file + (missing.length ? ': missing ' + missing.join(', ') : '') + (lastRule !== splat ? ': the fallback splat is not the last rule, so a per-product line after it could never fire' : ''));
+if (written[0] !== MARK || missing.length || firstRule !== splat) {
+  console.error('FAIL: the mirror rules did not land as written in ' + file + (missing.length ? ': missing ' + missing.join(', ') : '') + (firstRule !== splat ? ': the /latest rule is not the first rule, so a table that grows past the host cut would drop it and every /latest path would answer 404' : ''));
   process.exit(1);
+}
+/* The tail is the part at risk: the host applies about the first hundred entries and drops the rest without
+   saying so. That is not fatal now that the shapes that matter are in front, but it must not be silent - the
+   entry that falls off is a link somebody was given. */
+const entryCount = written.filter((l) => !l.startsWith('#')).length;
+if (entryCount > MAX_RULES) {
+  const atRisk = written.filter((l) => !l.startsWith('#')).slice(MAX_RULES);
+  console.log(`note: this table carries ${entryCount} entries and the host applies about ${MAX_RULES}, so ${atRisk.length} at the end may be dropped in silence. The /latest rule is first and cannot be among them. At risk, last entry first: ${atRisk.slice(-4).reverse().join(' | ')}`);
 }
 
 console.log(`mirror rules written to ${file}:`);

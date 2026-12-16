@@ -2262,6 +2262,31 @@ jobs:
           node-version: '22'
       - name: The comparison itself, before it is used on a real row
         run: node tools/release/latest-rules-agree.mjs --self-test
+      - name: Every alias shape answers on the site host too, for every row the feed resolves
+        # The check below reads the ROUTER. On 2026-12-16 every /latest/<product>/<os> on datum-dl.pages.dev
+        # answered 404 for all 84 rows while /dl on the same host answered 302 and the router check passed -
+        # the site's rule table carries 107 entries, the host applies about the first hundred and drops the
+        # rest in silence, and the /latest rule was the last entry. One shape was asserted; the other four
+        # were assumed. This asserts every shape the router family answers, on both hosts, for every row the
+        # feed resolves, and names each shape that does not answer.
+        run: |
+          set -uo pipefail
+          node tools/release/assert-router-shapes.mjs --self-test
+          rc=0
+          for host in "$SITE" "$WORKER"; do
+            # A route this generation has just published is not at the edge yet, so the first read is a
+            # readiness question: three reads, twenty seconds apart, and only what it says at the end counts.
+            attempt=0
+            for pause in 0 20 40; do
+              attempt=$(( attempt + 1 ))
+              if [ "$pause" -gt 0 ]; then sleep "$pause"; fi
+              if node tools/release/assert-router-shapes.mjs --base "$host"; then rc=0; break; fi
+              rc=1
+              echo "  attempt $attempt against $host did not pass"
+            done
+          done
+          exit "$rc"
+
       - name: The edge answers the /latest rules the feed states
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
