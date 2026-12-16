@@ -14,6 +14,11 @@ const SRC = process.argv.includes('--worker') ? process.argv[process.argv.indexO
 
 const rel = (tag, assets, at) => ({ tag_name: tag, html_url: 'https://example.invalid/' + tag, draft: false, prerelease: false, published_at: at, assets: assets.map((name) => ({ name, size: 1 })) });
 
+/* The two rows the key-parity case compares against, declared once so the stub document and the case
+   cannot drift apart. */
+const LUCID_WEB_ROW = { state: 'build', version: '1.9.78', tag: 'lucid-web-vf1764be-s72227a6', file: 'lucid-vf1764be-web.zip', size: 1, build: 'vf1764be' };
+const IDENT_ANDROID_ROW = { state: 'build', version: '2.2.23', tag: 'ident-android-v2.2.23', file: 'IDENT-Android-2.2.23.apk', size: 1 };
+
 const RELEASES = [
   // IDENT and sentrix are one family: the tags still say sentrix, the assets already say IDENT, and
   // the post-rename family ident-v* has to resolve as soon as a tag is cut in it.
@@ -65,7 +70,7 @@ globalThis.fetch = async (input, init) => {
       products: {
         orion: { platforms: { windows: row('0.5.2', 'orion-desktop-v0.5.2', 'ORION-Setup-0.5.2.exe') } },
         ident: { platforms: { windows: row('2.2.14', 'ident-v2.2.14', 'IDENT-Setup-2.2.14.exe'),
-                              android: row('2.2.23', 'ident-android-v2.2.23', 'IDENT-Android-2.2.23.apk') } },
+                              android: IDENT_ANDROID_ROW } },
         /* The cases below ask about routes the document has to carry, because /version answers from the
            document first and only walks the release list when the document has no row. A stub document
            with three products measured the stub's gaps rather than the resolver, which is how five cases
@@ -73,7 +78,7 @@ globalThis.fetch = async (input, init) => {
         cortex: { platforms: { mac: row('5.85.0', 'cortex-desktop-v5.85.0', 'CORTEX-5.85.0-arm64.dmg') } },
         forge: { platforms: { windows: row('1.0.17', 'forge-desktop-v1.0.17', 'FORGE-Setup.exe') } },
         alhayat: { platforms: { android: row('2.5.0', 'alhayat-android-v2.5.0', 'AlHayat-Android-2.5.0-release.apk') } },
-        lucid: { platforms: { web: { ...row('1.9.78', 'lucid-web-vf1764be-s72227a6', 'lucid-vf1764be-web.zip'), build: 'vf1764be' },
+        lucid: { platforms: { web: LUCID_WEB_ROW,
                               android: row('1.9.78', 'lucid-android-v1.9.78', 'LUCID-1.9.78-release.apk') } },
         stash: { platforms: {}, unavailable: { android: withheld('STASH is built for the device gate: its only release so far (stash-android-v9.9.9) is a prerelease, and prereleases are not offered as downloads', 'prerelease_only') } },
         'orion-sim': { platforms: {}, unavailable: { windows: withheld('ORION Simulator is built for the device gate: its only release so far (orion-sim-v0.3.4) is a prerelease, and prereleases are not offered as downloads', 'prerelease_only') } },
@@ -255,6 +260,25 @@ ok(/lucid-vf1764be-web\.zip$/.test((lucidWeb.json && lucidWeb.json.file) || ''),
 ok(lucidWeb.json && lucidWeb.json.version === '1.9.78', '/version/lucid/web states the version the app reports', (lucidWeb.json && lucidWeb.json.version) || '');
 ok(lucidWeb.json && lucidWeb.json.build === 'vf1764be', '/version/lucid/web states the build id as its own field', (lucidWeb.json && lucidWeb.json.build) || '');
 ok(lucidWeb.json && String(lucidWeb.json.tag).includes(lucidWeb.json.build || '\u0000') && String(lucidWeb.json.file).includes(lucidWeb.json.build || '\u0000'), 'and that build id is the one the tag and the file name carry', (lucidWeb.json && (lucidWeb.json.tag + ' ' + lucidWeb.json.file)) || '');
+/* THE CLASS, not the field. rowFromDocument rebuilds the answer from the document field by field, and a
+   projection written that way drops the next field somebody adds - silently, with the document and the
+   answer both looking right. That is how .build existed on disk for weeks and not in the answer the ship
+   read. So every key the document carries has to reach the answer, or be named here with the reason it
+   does not. A new field then either travels or has to be deliberately excluded, and the exclusion is a
+   sentence somebody wrote rather than an omission nobody noticed.
+   Checked on one row of each kind: a web row, whose numbers are the two kinds, and a native row. */
+const DROPPED_BY_DESIGN = {
+  state: 'a served answer is always state build, and a refusal is a 404 - the word would be a second way to say the same thing',
+};
+function answerCarriesEveryDocumentKey(label, docRow, answer) {
+  const missing = Object.keys(docRow || {}).filter((k) => !(k in (answer || {})) && !(k in DROPPED_BY_DESIGN));
+  ok(missing.length === 0,
+    `${label}: the answer carries every key the document carries (excluded by design: ${Object.keys(DROPPED_BY_DESIGN).join(', ')})`,
+    'missing from the answer: ' + (missing.join(', ') || 'none') + ' | document keys: ' + Object.keys(docRow || {}).join(', '));
+}
+answerCarriesEveryDocumentKey('web row', LUCID_WEB_ROW, lucidWeb.json);
+const identAndroidForParity = await ask('/version/ident/android');
+answerCarriesEveryDocumentKey('native row', IDENT_ANDROID_ROW, identAndroidForParity.json);
 const lucidWebLatest = await ask('/latest/lucid/web');
 ok(lucidWebLatest.status === 302 && /lucid-web-vf1764be-s72227a6/.test(lucidWebLatest.location), '/latest/lucid/web redirects into the suffixed tag', lucidWebLatest.status + ' ' + lucidWebLatest.location);
 
