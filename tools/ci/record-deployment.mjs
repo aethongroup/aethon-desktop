@@ -136,7 +136,14 @@ if (FROM_HOST) {
     const created = d.created_on || '';
     const inWindow = RUN_STARTED && RUN_FINISHED && created && created >= RUN_STARTED && created <= RUN_FINISHED;
     if (!inWindow) {
-      console.log(`COULD-NOT-RUN: the newest deployment on ${project} is ${d.id} on commit ${hostCommit.slice(0, 12)}, and this run is for ${commit.slice(0, 12)} - nothing was recorded, because recording it would claim a deployment this run did not make (created ${created || 'at an unknown time'}, run window ${RUN_STARTED || '?'}..${RUN_FINISHED || '?'})`);
+      /* Say what the difference means, not only what the two commits are. On 2026-12-16 orion-web's deploy
+         (run 49847670175) and a sibling run on the same commit started in the same second; the sibling deployed
+         and this one found a newer deployment on top. The old line named the id, the commit, the created time and
+         the run window, and still left the reader to work out whether the project had moved under it or its own
+         deploy had failed - which are opposite verdicts. A deployment created after this run started is another
+         run's, and the line now says so and says what to do about it. */
+      const landedUnder = created && RUN_STARTED && created >= RUN_STARTED;
+      console.log(`COULD-NOT-RUN: the newest deployment on ${project} is ${d.id} on commit ${hostCommit.slice(0, 12)}, and this run is for ${commit.slice(0, 12)} - nothing was recorded, because recording it would claim a deployment this run did not make (created ${created || 'at an unknown time'}, run window ${RUN_STARTED || '?'}..${RUN_FINISHED || '?'}). ${landedUnder ? `That deployment was created after this run started, so another run deployed this project on top of this one: nothing here says this run's deploy failed. Re-run it, or read the run that made ${d.id}.` : 'It was created before this run started, so the project had already moved before this run deployed anything.'}`);
       process.exit(3);
     }
     console.log(`note: the host names ${hostCommit.slice(0, 12)}, not this run's ${commit.slice(0, 12)}, and the deployment was created inside this run's window - recording it as this run's stamp commit`);
