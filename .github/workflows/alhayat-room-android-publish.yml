@@ -281,11 +281,41 @@ jobs:
           git add "$FEED"
           git diff --cached --quiet && { echo "FAIL: the feed already said this build, so this run wrote nothing - check whether the version was spent"; exit 1; }
           git commit -q -m "feed: alhayat-room names $VERSION / $VC, the bytes this run published"
+          pushed=0
           for attempt in 1 2 3; do
             git fetch -q origin main
-            if git rebase -q origin/main && git push -q origin HEAD:main; then echo "feed pushed"; exit 0; fi
+            if git rebase -q origin/main && git push -q origin HEAD:main; then pushed=1; break; fi
             echo "feed: push rejected on attempt $attempt, retrying"
             sleep 5
           done
-          echo "FAIL: the feed was written but could not be pushed, so the host still serves the previous one"
+          if [ "$pushed" != 1 ]; then
+            echo "::error::the feed was written and NOT deployed: the push failed, so the host still serves the previous feed"
+            exit 1
+          fi
+          echo "feed pushed"
+          # The feed reaches the host only when the room site deploys, and a feed nobody can read is an app
+          # that can never update itself. Leaving that to a lane picking up a commit is how the page ended up
+          # saying 1.5.11 under a feed saying 1.5.16. So this run dispatches the room deploy and waits for its
+          # verdict, and there are exactly two things it can report: written and deployed, or written and NOT
+          # deployed. The second reds.
+          SINCE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/alhayat-room-web-deploy.yml/dispatches" \
+            -f ref=main -f "inputs[reason]=feed: alhayat-room names $VERSION / $VC" >/dev/null \
+            || { echo "::error::the feed was written and NOT deployed: the room deploy could not be dispatched, so the host still serves the previous feed"; exit 1; }
+          echo "dispatched the room deploy; waiting for its verdict"
+          for _ in $(seq 1 24); do
+            sleep 15
+            RID=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow alhayat-room-web-deploy.yml --limit 10 \
+                    --json databaseId,createdAt --jq "[.[]|select(.createdAt >= \"$SINCE\")][0].databaseId // empty" || true)
+            [ -n "${RID:-}" ] || continue
+            S=$(gh run view "$RID" --repo "$GITHUB_REPOSITORY" --json status,conclusion --jq '[.status,(.conclusion//"-")]|@tsv')
+            case "$S" in
+              completed*)
+                case "$S" in
+                  *success*) echo "feed written and deployed (room deploy run $RID)"; exit 0 ;;
+                  *) echo "::error::the feed was written and NOT deployed: the room deploy (run $RID) ended $S, so the host still serves the previous feed"; exit 1 ;;
+                esac ;;
+            esac
+          done
+          echo "::error::the feed was written and NOT deployed: the room deploy did not finish within six minutes, so whether the host serves it is unknown - treat it as not deployed"
           exit 1
