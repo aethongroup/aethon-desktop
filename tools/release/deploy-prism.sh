@@ -47,7 +47,24 @@ deploy_step() {
   # complete!") are identical whether the bundle went up or not - a green run and a red one on that day
   # printed exactly the same three. The deployment's own address is printed in the lines the tail threw
   # away, and it is the only place the deployment can be asked before the alias is read.
-  if ! DEPLOY_OUT=$( $WRANGLER_CMD 2>&1 ); then
+  # Bounded, and the bound kills the whole call. This line used to be `DEPLOY_OUT=$( $WRANGLER_CMD 2>&1 )`:
+  # no bound at all, and every line swallowed into a variable, so a stalled upload printed nothing and held
+  # the job until GitHub's ceiling ended it. That is the production upload, which is the one call in this file
+  # that must never be unbounded - the ship's record line is written immediately after it returns, so a hang
+  # here is a live deployment with no line and a red that cannot say why. The output is kept in a file so the
+  # address extraction below still reads it.
+  DEPLOY_STEP_LOG=$(mktemp)
+  set +e
+  bash "$(dirname "$0")/bounded-call.sh" --timeout "${DEPLOY_TIMEOUT:-900}" --log "$DEPLOY_STEP_LOG" -- $WRANGLER_CMD
+  _deploy_step_rc=$?
+  set -e
+  DEPLOY_OUT=$(cat "$DEPLOY_STEP_LOG")
+  if [ "$_deploy_step_rc" = "124" ]; then
+    printf '%s\n' "$DEPLOY_OUT" | tail -20
+    echo "FAIL: the upload had not returned after ${DEPLOY_TIMEOUT:-900}s, so the whole call was killed, children included; nothing is known about what it published"
+    return 1
+  fi
+  if [ "$_deploy_step_rc" != "0" ]; then
     printf '%s\n' "$DEPLOY_OUT" | tail -20
     echo "FAIL: wrangler exited non-zero, so nothing is known about what this deploy published"
     return 1
@@ -248,6 +265,14 @@ if [ "${1:-}" = "--self-test" ]; then
   # that supplies the environment cannot prove the flow that must supply it. So this case runs the script
   # itself as a child with nothing set and npx stubbed, and requires that it reaches the deploy step and is
   # refused there by the stub - which is as far as it can go without uploading anything.
+  # THE BOUND ITSELF, proved locally: a command that never returns, and a command whose work is in a child
+  # that holds the pipe. The second is the case plain `timeout` misses, and the one that cost five runs.
+  if bash "$(dirname "$0")/bounded-call.sh" --selftest > /tmp/st-bounded.txt 2>&1; then
+    st_case "a bounded call stops at its bound, including a child that holds the pipe"
+  else
+    st_bad "the bounded call did not stop at its bound: $(tail -3 /tmp/st-bounded.txt | tr '\n' ' ')"
+  fi
+  rm -f /tmp/st-bounded.txt
   FT=$(mktemp -d)
   rc=0; PRISM_STOP_AT_DEPLOY=1 bash "$0" > "$FT/flow.txt" 2>&1 || rc=$?
   GOT=$(grep -m1 'flow test: reached the deploy step' "$FT/flow.txt" || true)
@@ -405,7 +430,10 @@ LIVE_BASE="https://${PROJECT}-axd.pages.dev"
 # carries it, and GitHub answers whether this tree's commit is ahead of the published one. Same bytes is a
 # no-op that says so; older or unrelated bytes stops here and names both builds; a rollback has to be said
 # out loud with PRISM_ALLOW_OLDER=rollback, which is the only way past this.
-_livevj="$(curl -fsS "$LIVE_BASE/version.json" || true)"
+# Bounded like every other read of the live host below. An unbounded curl here is a publish step that can
+# wait for ever on a socket, which is the same defect class as an unbounded upload: measured 2026-12-16, a run
+# stopped at its twenty-minute outer bound with less in its log than a full pass through these gates.
+_livevj="$(curl -fsS -m 20 --connect-timeout 10 "$LIVE_BASE/version.json" || true)"
 _liveb="$(printf '%s' "$_livevj" | jq -r '.build // empty' 2>/dev/null || true)"
 # The field was renamed from commit to source_commit, and a build published before the rename carries
 # the old name. Reading only one of them makes the guard refuse every deploy after the rename with
@@ -510,8 +538,8 @@ esac
 # read hashes to the same value every time, so a comparison taken straight off a failed fetch can be
 # decided by nothing: two empty reads agree, and the exception below would then be granted on evidence
 # that was never fetched. An empty read here falls through to the full check, which fails the deploy.
-_got_live_index="$(curl -fsS "$LIVE_BASE/" || true)"
-_got_live_sw="$(curl -fsS "$LIVE_BASE/sw.js" || true)"
+_got_live_index="$(curl -fsS -m 20 --connect-timeout 10 "$LIVE_BASE/" || true)"
+_got_live_sw="$(curl -fsS -m 20 --connect-timeout 10 "$LIVE_BASE/sw.js" || true)"
 _live_ok=0
 if [ -n "$_got_live_index" ] && [ -n "$_got_live_sw" ]; then
   _live_index_hash="$(printf '%s' "$_got_live_index" | sha256sum | cut -d' ' -f1)"
@@ -590,11 +618,18 @@ if [ "${PRISM_PREVIEW:-0}" = "1" ]; then
   PREVIEW_TIMEOUT=${PREVIEW_TIMEOUT:-600}
   DEPLOY_LOG=$(mktemp)
   set +e
-  timeout "$PREVIEW_TIMEOUT" $WRANGLER_CMD 2>&1 | sed 's/^/   /' | tee "$DEPLOY_LOG"
-  _deploy_rc=${PIPESTATUS[0]}
+  # The bound goes through bounded-call.sh, and the reason is measured rather than theoretical: `timeout N
+  # cmd | sed | tee` signals the first process only, and npx runs wrangler as a child, so a killed npx left a
+  # live child holding the pipe and the step outlived its own bound. That is how five runs spent 30-40
+  # minutes in a call this file believed was bounded at ten. bounded-call.sh puts the call in its own process
+  # group, kills the group, and prints a heartbeat every fifteen seconds with the bytes of output so far, so
+  # a stall is visible while it is happening instead of inferred afterwards.
+  bash "$(dirname "$0")/bounded-call.sh" --timeout "$PREVIEW_TIMEOUT" --log "$DEPLOY_LOG" -- $WRANGLER_CMD
+  _deploy_rc=$?
   set -e
   if [ "$_deploy_rc" = "124" ]; then
-    echo "FAIL: the preview deploy had not returned after ${PREVIEW_TIMEOUT}s, so it was stopped. The last lines above are everything wrangler said; nothing is promoted and production is untouched."
+    echo "FAIL: the preview deploy had not returned after ${PREVIEW_TIMEOUT}s, so the whole call was killed, children included. The last lines it printed are above and in this tail; nothing is promoted and production is untouched."
+    tail -n 20 "$DEPLOY_LOG" 2>/dev/null | sed 's/^/   /' || true
     exit 1
   fi
   if [ "$_deploy_rc" != "0" ]; then
@@ -621,7 +656,7 @@ fi
 echo "== 4/6 wait for the alias to serve these bytes"
 WANT=$(sha256sum "$OUT/index.html" | cut -d' ' -f1)
 for i in $(seq 1 12); do
-  GOT=$(curl -fsS "https://${PROJECT}-axd.pages.dev/" | sha256sum | cut -d' ' -f1)
+  GOT=$(curl -fsS -m 20 --connect-timeout 10 "https://${PROJECT}-axd.pages.dev/" | sha256sum | cut -d' ' -f1)
   if [ "$GOT" = "$WANT" ]; then echo "   alias serves $GOT"; break; fi
   echo "   alias still on $GOT, waiting (attempt $i of 12)"; sleep 5
   [ "$i" = 12 ] && { echo "FAIL: the alias never served $WANT"; exit 1; }
@@ -673,7 +708,7 @@ bash "$(dirname "$0")/assert-live-version.sh" "https://${PROJECT}-axd.pages.dev"
 # The stamp is read by tools/release/stamp-id.mjs, the one reader for the id's shape. A digits-only pattern
 # here turned a v92be51a page into "v92" and then reported the page as disagreeing with /version.json about a
 # build that was in fact correct.
-curl -fsS "$LIVE_BASE/" -o /tmp/live-page.html
+curl -fsS -m 20 --connect-timeout 10 "$LIVE_BASE/" -o /tmp/live-page.html
 PAGEB=$(node tools/release/stamp-id.mjs --page /tmp/live-page.html) \
   || { echo "FAIL: the live page carries no build id, so there is nothing to compare with /version.json"; exit 1; }
 [ -n "$PAGEB" ] || { echo "FAIL: the live page carries no build id, so there is nothing to compare with /version.json"; exit 1; }
@@ -752,7 +787,7 @@ echo "   run $ID concluded success"
 
 echo "== 6/6 route"
 NUM=${B#v}
-GOTV=$(curl -s "https://aethon-dl.aethongroup.workers.dev/version/prism/web?refresh=1" | tee /tmp/webroute.json | jq -r '.version // empty')
+GOTV=$(curl -s -m 20 --connect-timeout 10 "https://aethon-dl.aethongroup.workers.dev/version/prism/web?refresh=1" | tee /tmp/webroute.json | jq -r '.version // empty')
 test "$GOTV" = "$NUM" || { echo "FAIL: prism/web answers version '$GOTV', not $NUM"; head -c 300 /tmp/webroute.json; echo; exit 1; }
 echo "PASS: $B deployed and prism/web answers version $GOTV (run $ID)"
 ) || REL=FAIL

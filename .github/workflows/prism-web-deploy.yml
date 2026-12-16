@@ -171,11 +171,18 @@ jobs:
           # lines printed instead of eating the job ceiling.
           LOG=/tmp/prism-deploy-out.txt
           set +e
-          PRISM_PREVIEW=1 timeout 1200 bash tools/release/deploy-prism.sh "$BUILD" 2>&1 | tee "$LOG"
+          # -k 30 makes the outer bound a bound and not a request: a process that ignores TERM is killed.
+          # stdbuf -oL on tee is the evidence fix. Run 49853924142 stopped at this bound with 1319 bytes in
+          # its artifact, less than a full pass through the gates, because a block-buffered writer loses
+          # whatever was still in its buffer when the step was killed - so the log could not say which call
+          # had eaten the twenty minutes. Line-buffered, the artifact is the run's own account of where it
+          # was, and the script's own bounds (bounded-call.sh) name the call when one of them fires.
+          PRISM_PREVIEW=1 timeout -k 30 1200 bash tools/release/deploy-prism.sh "$BUILD" 2>&1 | stdbuf -oL tee "$LOG"
           rc=${PIPESTATUS[0]}
           set -e
           if [ "$rc" = "124" ]; then
-            echo "FAIL: the preview deploy had not returned after 20 minutes and was stopped; the last lines above are everything it said, nothing is promoted and production is untouched."
+            echo "FAIL: the preview deploy had not returned after 20 minutes and was stopped; nothing is promoted and production is untouched. The last lines it printed:"
+            tail -n 40 "$LOG" 2>/dev/null | sed 's/^/   /' || true
             exit 1
           fi
           if [ "$rc" != "0" ]; then
