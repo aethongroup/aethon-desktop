@@ -77,6 +77,10 @@ export const PRODUCTS = {
   // v3.1.1 on 30 November) was invisible: it read as a lag that never heals.
   cortex: { desk: ['cortex-desktop-v', 'omniverse-v', 'omniverse-desktop-v'], mac: ['cortex-desktop-v', 'omniverse-v', 'omniverse-desktop-v'], android: ['cortex-android-v'], web: null },
   almahdy: { android: ['almahdy-android-v'] },
+  // The hub, claimed in the router on 2026-12-16 so its Linux and Windows packages could be served. It is here
+  // for the same reason every other product is: a product nobody enumerates cannot be reported behind, and the
+  // parity self-test compares this table to the router's families on every run.
+  hub: { desk: ['hub-v'], mac: ['hub-v'] },
   // Four products had releases and no row here, so they were absent from parity rather than lagging in
   // it - the quieter fault, because a product nobody enumerates cannot be reported behind. Each family
   // below is taken from the workflow that creates the tag (nur-desktop.yml, alhayat-desktop.yml, and the

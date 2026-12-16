@@ -1413,7 +1413,13 @@ const DESCRIPTION_DEBT = {
    one number when it was two. A product here is unlisted on the site by decision, so a public sentence
    would be describing something nobody is meant to find. */
 const DESCRIPTION_UNLISTED = {
-  'cortex-full': 'unlisted on the site by decision - a second CORTEX package that reads your notifications, listed nowhere, so a public sentence would describe something nobody is meant to find'
+  'cortex-full': 'unlisted on the site by decision - a second CORTEX package that reads your notifications, listed nowhere, so a public sentence would describe something nobody is meant to find',
+  // Routable and not listed, and those are two separate decisions. The hub's packages are real and served -
+  // datum-hub_1.0.0_amd64.deb, DATUM-1.0.0-Setup.exe and DATUM-1.0.0.AppImage - so its family is claimed in
+  // the router and /dl and /latest answer for it. Whether DATUM appears on the company site is the user's
+  // call, the same way Forge, CORTEX and REDLINE were asked about rather than added, and he has not made it;
+  // until he does, the page keeps its deliberate order and gains no hub row.
+  hub: 'routable and deliberately unlisted: the hub is real and its packages are served by the router, but putting a product on the company site is the user\'s decision and he has not made it yet'
 };
 // A product that is reachable but not advertised says why in one sentence, on the page,
 // next to its link. A second CORTEX download sitting beside the first with no explanation
@@ -1428,7 +1434,7 @@ const DESCRIPTION_UNLISTED = {
 // when someone remembers. A second package that lags the first is worse than one package - a person
 // who installs full is on an older build with no way to know. So a yes to listing it comes with a
 // condition: full gets its own release cadence, or it is not offered at all.
-const UNLISTED = new Set(['cortex-full']);
+const UNLISTED = new Set(['cortex-full', 'hub']);
 const HIDDEN_NOTE = {
   'cortex-full': 'Reads your notifications, which is why some countries block installing it from a browser. The plain CORTEX installs everywhere.'
 };

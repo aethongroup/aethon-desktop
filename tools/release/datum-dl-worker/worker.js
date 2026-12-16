@@ -290,6 +290,14 @@ var PRODUCTS = {
   // answers the desk and the mac route; its Android build publishes separately because the APK is
   // built by its own gradle project rather than by the desktop workflow.
   alhayat: { desk: ["alhayat-desktop-v"], mac: ["alhayat-desktop-v"], android: ["alhayat-android-v"], web: null },
+  // The hub publishes Linux, Windows and macOS packages on one tag from the shared desktop workflow, so one
+  // prefix answers the desk and the mac route. It is claimed here because a release that exists and cannot be
+  // routed is the worse problem: on 2026-12-16 hub-v1.0.0 carried datum-hub_1.0.0_amd64.deb,
+  // DATUM-1.0.0-Setup.exe and DATUM-1.0.0.AppImage, no family claimed the tag, and the feed quarantined the
+  // row as unrouted so /dl and /latest could not serve a package that was really published.
+  // Whether the hub appears on the site is the user's decision and is not made by adding it here:
+  // derive-downloads carries it as unlisted until he says otherwise.
+  hub: { desk: ["hub-v"], mac: ["hub-v"], android: null, web: null },
   // Al-Hayat Room is the live room at alhayat-room.aethongroup.workers.dev, a different app from alhayat above:
   // that one is the classroom page at alhayat-789.pages.dev and keeps its own routes, so an install from
   // before today is never orphaned. The desktop package publishes Linux, Windows and macOS on one tag from the
