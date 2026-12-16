@@ -629,40 +629,28 @@ echo "== 4a/6 what the host actually serves is what was built"
 node tools/release/check-cache-version.mjs --post "$OUT" "https://${PROJECT}-axd.pages.dev" \
   || { echo "FAIL: the host does not serve the bytes this deploy built; the site is live and the download behind it is not published"; exit 4; }
 
-echo "== 4b/6 /version.json answers JSON, and the page agrees with it"
-# A drift check reads /version.json and expects JSON. Without the file the site's fallback serves the
-# page: a 200 with 640 KB of HTML, which looks like a hit and parses as nothing. So this reads the live
-# URL, requires it to parse, and requires the file and the page stamp to be the same number.
-VJ=""; VJB=""
-# The alias can start serving the new index a second or two before /version.json, and one read of the
-# other file failed a deploy whose bytes were already correct. Read until the two agree, and fail only
-# when the retries run out.
-for i in $(seq 1 6); do
-  VJ=$(curl -fsS "https://${PROJECT}-axd.pages.dev/version.json" || true)
-  printf '%s' "$VJ" | bash "$(dirname "$0")/jqbody.sh" . >/dev/null 2>&1 \
-    || { echo "FAIL: /version.json did not answer JSON: $(printf '%s' "$VJ" | head -c 160)"; exit 1; }
-  VJB=$(printf '%s' "$VJ" | jq -r '.build // empty')
-  [ "$VJB" = "$B" ] && break
-  echo "   /version.json still answers '$VJB', waiting (attempt $i of 6)"
-  sleep 3
-done
-[ "$VJB" = "$B" ] || { echo "FAIL: /version.json answers build '$VJB', not $B"; exit 1; }
-# The stamp is read by tools/release/stamp-id.mjs, the one reader for the id's shape. A digits-only
-# pattern here turned a v92be51a page into "v92" and then reported the page as disagreeing with
-# /version.json about a build that was in fact correct.
+echo "== 4b/6 /version.json names this deploy, and the page agrees with it"
+# A drift check reads /version.json and expects JSON. Without the file the site's fallback serves the page: a
+# 200 with 640 KB of HTML, which looks like a hit and parses as nothing.
+#
+# The loop that used to live here - six reads three seconds apart, comparing the build - is
+# tools/release/assert-live-version.sh's now. It polls six reads ten seconds apart, it compares the version as
+# well as the build, and both of its refusals name both values and the wait, so this deploy no longer carries
+# its own version of a rule four products were each writing for themselves.
+VRC=0
+bash "$(dirname "$0")/assert-live-version.sh" "https://${PROJECT}-axd.pages.dev" "$PV" "$B" || VRC=$?
+[ "$VRC" = "0" ] || { echo "FAIL: /version.json does not name this deploy (exit $VRC: 0 verified, 1 disagrees, 3 could not measure); the shared reader's own sentence is above"; exit 1; }
+# What stays PRISM's own: the page stamp. The alias can serve the right document while the page still carries
+# another id, and no version document can answer for the page.
+# The stamp is read by tools/release/stamp-id.mjs, the one reader for the id's shape. A digits-only pattern
+# here turned a v92be51a page into "v92" and then reported the page as disagreeing with /version.json about a
+# build that was in fact correct.
 curl -fsS "$LIVE_BASE/" -o /tmp/live-page.html
 PAGEB=$(node tools/release/stamp-id.mjs --page /tmp/live-page.html) \
   || { echo "FAIL: the live page carries no build id, so there is nothing to compare with /version.json"; exit 1; }
 [ -n "$PAGEB" ] || { echo "FAIL: the live page carries no build id, so there is nothing to compare with /version.json"; exit 1; }
-[ "$VJB" = "$B" ] || { echo "FAIL: /version.json answers build '$VJB', not $B"; exit 1; }
-[ "$PAGEB" = "$VJB" ] || { echo "FAIL: the page carries '$PAGEB' while /version.json says '$VJB'"; exit 1; }
-echo "   /version.json answers JSON build=$VJB, the page carries $PAGEB"
-# And the same question in the one implementation every product can answer to: 0 verified, 1 disagrees naming
-# both values, 3 could not measure. The loop above is PRISM's own, bounded to eighteen seconds; this one is
-# bounded to fifty and speaks the shared verdict, so a reader comparing two products is comparing one rule.
-VRC=0
-bash "$(dirname "$0")/assert-live-version.sh" "https://${PROJECT}-axd.pages.dev" "$PV" "$B" || VRC=$?
-[ "$VRC" = "0" ] || { echo "FAIL: the shared version read-back did not verify /version.json (exit $VRC: 0 verified, 1 disagrees, 3 could not measure); its own sentence is above"; exit 1; }
+[ "$PAGEB" = "$B" ] || { echo "FAIL: the page carries '$PAGEB' while this deploy is $B"; exit 1; }
+echo "   /version.json names version $PV build $B, the page carries $PAGEB"
 
 echo "== 5/6 publish prism-web-${B} and prove the route (CI, not memory)"
 # A deploy and the release behind it are two outcomes, not one. This script used to end with a single

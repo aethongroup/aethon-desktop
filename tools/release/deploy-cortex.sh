@@ -308,7 +308,11 @@ RB=0
 # host: probing there asked a path that can only answer 404, and on 2026-12-15 that read a deploy that had
 # landed correctly as a could-not-measure (run 49586787015). --expect-build is what keeps the alias from
 # being a weaker question than the deployment: production must be serving this run's id, not just answering.
-bash "$(dirname "$0")/deploy-readback.sh" --address "$DEPLOYED_AT" --alias "$BASE" --expect-build "$V" --output "$DEPLOY_LOG" --probe /api/health --stamp-file "$OUT/build.json" || RB=$?
+# The version the read-back holds the alias to is the one this run's own document carries, read from the
+# tree it built rather than typed here: a version passed in from outside is a second fact that can disagree
+# with the file that was uploaded.
+EXPECT_VER=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("version",""))' "$OUT/version.json" 2>/dev/null || true)
+bash "$(dirname "$0")/deploy-readback.sh" --address "$DEPLOYED_AT" --alias "$BASE" --expect-version "$EXPECT_VER" --expect-build "$V" --output "$DEPLOY_LOG" --probe /api/health --stamp-file "$OUT/build.json" || RB=$?
 # Each exit is its own sentence. The first version folded every non-zero into the "did not ship" one, and
 # a harness that could not find the read-back at all (127) was reported as a bundle that provably did not
 # ship - a missing instrument borrowing a verdict's words, which is the defect this whole step exists to
