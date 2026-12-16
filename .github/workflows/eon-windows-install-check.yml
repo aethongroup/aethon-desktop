@@ -94,6 +94,9 @@ jobs:
           EXPECT_VERSION: ${{ inputs.expect_version }}
           INSTALLS: ${{ inputs.installs }}
         run: |
+          # PowerShell reads "$i:" as a drive-qualified variable and refuses to parse the whole script, so
+          # every draw line interpolates ${i} instead. The first run of this loop died on exactly that
+          # (run 49843375010: a parse error at the first "draw $i:" line, before a single install happened).
           $ErrorActionPreference = 'Stop'
           $facts = "$env:RUNNER_TEMP\facts.txt"
           $exe = Get-ChildItem "$env:RUNNER_TEMP\dl\*.exe" | Select-Object -First 1
@@ -142,27 +145,27 @@ jobs:
             if ($i -gt 1) {
               $left = Remove-Install
               if ($left) {
-                "draw $i: FAIL - the previous installation could not be removed ($($left.FullName)), so this draw would not be a first install" | Tee-Object -FilePath $facts -Append
+                "draw ${i}: FAIL - the previous installation could not be removed ($($left.FullName)), so this draw would not be a first install" | Tee-Object -FilePath $facts -Append
                 $failures++
                 continue
               }
-              "draw $i: the machine has no EON on it, so this is a first install" | Tee-Object -FilePath $facts -Append
+              "draw ${i}: the machine has no EON on it, so this is a first install" | Tee-Object -FilePath $facts -Append
             }
             $p = Start-Process -FilePath $exe.FullName -ArgumentList '/S' -PassThru -Wait
-            "draw $i: install_exit=$($p.ExitCode) switch=/S" | Tee-Object -FilePath $facts -Append
+            "draw ${i}: install_exit=$($p.ExitCode) switch=/S" | Tee-Object -FilePath $facts -Append
             if ($p.ExitCode -ne 0) {
-              "draw $i: FAIL - the silent install exited $($p.ExitCode)" | Write-Host
+              "draw ${i}: FAIL - the silent install exited $($p.ExitCode)" | Write-Host
               $failures++
               continue
             }
             Start-Sleep -Seconds 3
             $app = Find-App
             if (-not $app) {
-              "draw $i: FAIL - no EON.exe after the install, so the install went somewhere this check does not know" | Tee-Object -FilePath $facts -Append
+              "draw ${i}: FAIL - no EON.exe after the install, so the install went somewhere this check does not know" | Tee-Object -FilePath $facts -Append
               $failures++
               continue
             }
-            "draw $i: installed_path=$($app.FullName)" | Tee-Object -FilePath $facts -Append
+            "draw ${i}: installed_path=$($app.FullName)" | Tee-Object -FilePath $facts -Append
             $proc = Start-Process -FilePath $app.FullName -PassThru
             $deadline = (Get-Date).AddSeconds(90); $win = $null
             while ((Get-Date) -lt $deadline) {
@@ -172,16 +175,16 @@ jobs:
             }
             if (-not $win) {
               $state = if ($proc.HasExited) { "exited with $($proc.ExitCode)" } else { 'still running with no window' }
-              "draw $i: FAIL - the installed app never opened a window ($state)" | Tee-Object -FilePath $facts -Append
+              "draw ${i}: FAIL - the installed app never opened a window ($state)" | Tee-Object -FilePath $facts -Append
               $failures++
               if (-not $proc.HasExited) { $proc.Kill() }
               continue
             }
             $running = Get-Process -Id $win.Id
             $fv = (Get-Item $running.Path).VersionInfo.FileVersion
-            "draw $i: window_title=$($running.MainWindowTitle)" | Tee-Object -FilePath $facts -Append
-            "draw $i: running_from=$($running.Path)" | Tee-Object -FilePath $facts -Append
-            "draw $i: file_version=$fv" | Tee-Object -FilePath $facts -Append
+            "draw ${i}: window_title=$($running.MainWindowTitle)" | Tee-Object -FilePath $facts -Append
+            "draw ${i}: running_from=$($running.Path)" | Tee-Object -FilePath $facts -Append
+            "draw ${i}: file_version=$fv" | Tee-Object -FilePath $facts -Append
             Add-Type -AssemblyName System.Drawing, System.Windows.Forms
             $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
             $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
@@ -191,10 +194,10 @@ jobs:
             $bmp.Save($shot, [System.Drawing.Imaging.ImageFormat]::Png)
             $g.Dispose(); $bmp.Dispose()
             if ($fv -notlike "$($env:EXPECT_VERSION)*") {
-              "draw $i: FAIL - the running app reports $fv, the published version is $($env:EXPECT_VERSION)" | Tee-Object -FilePath $facts -Append
+              "draw ${i}: FAIL - the running app reports $fv, the published version is $($env:EXPECT_VERSION)" | Tee-Object -FilePath $facts -Append
               $failures++
             } else {
-              "draw $i: PASS - installed, opened a window from $($running.Path) and reports $fv" | Tee-Object -FilePath $facts -Append
+              "draw ${i}: PASS - installed, opened a window from $($running.Path) and reports $fv" | Tee-Object -FilePath $facts -Append
             }
             if (-not $running.HasExited) { $running.Kill() }
             Start-Sleep -Seconds 2
