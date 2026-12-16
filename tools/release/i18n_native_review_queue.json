@@ -3378,7 +3378,8 @@
    "reads_as": "Focus is on - the same words as f_on (\"Focus is on\"), so the off state reads as on",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "ORION",
@@ -3438,7 +3439,8 @@
    "reads_as": "on - the pack carries the same word for ON and for OFF, so the off state reads as on (Frisian \"ut\" is the off word)",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "LUCID",
@@ -3448,7 +3450,8 @@
    "reads_as": "and - the pack carries the same word for Light and for Dark, and און is the Yiddish conjunction, so neither state reads as a state",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "LUCID",
@@ -3458,7 +3461,8 @@
    "reads_as": "the same string as OFF (\"OFF\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (on/off)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "LUCID",
@@ -3468,7 +3472,8 @@
    "reads_as": "the same string as Sign out (\"Sign out\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (sign in/sign out)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "LUCID",
@@ -3478,7 +3483,8 @@
    "reads_as": "the same string as Export JSON (\"Export JSON\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (import/export)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "LUCID",
@@ -3488,7 +3494,8 @@
    "reads_as": "the same string as Dark (\"Dark\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (light/dark)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "LUCID",
@@ -3498,7 +3505,8 @@
    "reads_as": "the same string as Sign out (\"Sign out\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (sign in/sign out)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "ORION",
@@ -3508,7 +3516,8 @@
    "reads_as": "the same string as f_off (\"Focus is off\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (on/off)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "ORION",
@@ -3518,7 +3527,8 @@
    "reads_as": "the same string as n_net_off (\"You are offline\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (online/offline)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "ORION",
@@ -3528,7 +3538,8 @@
    "reads_as": "the same string as s3_signout (\"Sign out\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (sign in/sign out)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "ORION",
@@ -3538,7 +3549,8 @@
    "reads_as": "the same string as n_unmute (\"Unmute this app\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (mute/unmute)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "CORTEX site",
@@ -3548,7 +3560,8 @@
    "reads_as": "the same string as OFFLINE (\"OFFLINE\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (online/offline)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "CORTEX site",
@@ -3558,7 +3571,8 @@
    "reads_as": "the same string as Disconnected (\"Disconnected\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (connected/disconnected)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "CORTEX site",
@@ -3568,7 +3582,8 @@
    "reads_as": "the same string as OFF (\"OFF\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (on/off)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "CORTEX site",
@@ -3578,7 +3593,8 @@
    "reads_as": "the same string as OFFLINE (\"OFFLINE\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (online/offline)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "CORTEX site",
@@ -3588,7 +3604,8 @@
    "reads_as": "the same string as Signed out (\"Signed out\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (in/out)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "CORTEX site",
@@ -3598,7 +3615,8 @@
    "reads_as": "the same string as Signed out (\"Signed out\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (in/out)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "CORTEX site",
@@ -3608,7 +3626,8 @@
    "reads_as": "the same string as Sign out (\"Sign out\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (sign in/sign out)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "CORTEX site",
@@ -3618,7 +3637,8 @@
    "reads_as": "the same string as Offline (\"Offline\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (online/offline)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "CORTEX site",
@@ -3628,7 +3648,8 @@
    "reads_as": "the same string as Signed out (\"Signed out\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (in/out)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "CORTEX site",
@@ -3638,7 +3659,8 @@
    "reads_as": "the same string as Disconnected (\"Disconnected\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (connected/disconnected)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "CORTEX desk",
@@ -3648,7 +3670,8 @@
    "reads_as": "the same string as OFFLINE (\"OFFLINE\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (online/offline)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "CORTEX desk",
@@ -3658,7 +3681,8 @@
    "reads_as": "the same string as Disconnected (\"Disconnected\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (connected/disconnected)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "CORTEX desk",
@@ -3668,7 +3692,8 @@
    "reads_as": "the same string as OFF (\"OFF\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (on/off)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "CORTEX desk",
@@ -3678,7 +3703,8 @@
    "reads_as": "the same string as OFFLINE (\"OFFLINE\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (online/offline)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "CORTEX desk",
@@ -3688,7 +3714,8 @@
    "reads_as": "the same string as Signed out (\"Signed out\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (in/out)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "CORTEX desk",
@@ -3698,7 +3725,8 @@
    "reads_as": "the same string as Signed out (\"Signed out\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (in/out)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "CORTEX desk",
@@ -3708,7 +3736,8 @@
    "reads_as": "the same string as Sign out (\"Sign out\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (sign in/sign out)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "CORTEX desk",
@@ -3718,7 +3747,8 @@
    "reads_as": "the same string as Offline (\"Offline\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (online/offline)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "CORTEX desk",
@@ -3728,7 +3758,8 @@
    "reads_as": "the same string as Signed out (\"Signed out\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (in/out)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "CORTEX desk",
@@ -3738,7 +3769,8 @@
    "reads_as": "the same string as Disconnected (\"Disconnected\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (connected/disconnected)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "PRISM",
@@ -3748,7 +3780,8 @@
    "reads_as": "the same string as Zoom out (\"Zoom out\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (in/out)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "PRISM",
@@ -3758,7 +3791,8 @@
    "reads_as": "the same string as Ease out (\"Ease out\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (in/out)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "PRISM",
@@ -3768,7 +3802,8 @@
    "reads_as": "the same string as Ease out (\"Ease out\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (in/out)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "PRISM",
@@ -3778,7 +3813,8 @@
    "reads_as": "the same string as Ease out (\"Ease out\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (in/out)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "PRISM",
@@ -3788,7 +3824,8 @@
    "reads_as": "the same string as Pan down (\"Pan down\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (up/down)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "PRISM",
@@ -3798,7 +3835,8 @@
    "reads_as": "the same string as Zoom out (\"Zoom out\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (in/out)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "PRISM",
@@ -3808,7 +3846,8 @@
    "reads_as": "the same string as Ease out (\"Ease out\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (in/out)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "PRISM",
@@ -3818,7 +3857,8 @@
    "reads_as": "the same string as Ease out (\"Ease out\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (in/out)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "PRISM",
@@ -3828,7 +3868,8 @@
    "reads_as": "the same string as Zoom out (\"Zoom out\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (in/out)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "PRISM",
@@ -3838,7 +3879,8 @@
    "reads_as": "the same string as Pan down (\"Pan down\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (up/down)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "PRISM",
@@ -3848,7 +3890,8 @@
    "reads_as": "the same string as Zoom out (\"Zoom out\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (in/out)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "PRISM",
@@ -3858,7 +3901,8 @@
    "reads_as": "the same string as Ease out (\"Ease out\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (in/out)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "PRISM",
@@ -3868,7 +3912,8 @@
    "reads_as": "the same string as Zoom out (\"Zoom out\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (in/out)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "PRISM",
@@ -3878,7 +3923,8 @@
    "reads_as": "the same string as Ease out (\"Ease out\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (in/out)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "PRISM",
@@ -3888,7 +3934,8 @@
    "reads_as": "the same string as Ease out (\"Ease out\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (in/out)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "PRISM",
@@ -3898,7 +3945,8 @@
    "reads_as": "the same string as Transition out (\"Transition out\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (in/out)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "PRISM",
@@ -3908,7 +3956,8 @@
    "reads_as": "the same string as Ease out (\"Ease out\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (in/out)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "PRISM",
@@ -3918,7 +3967,8 @@
    "reads_as": "the same string as Zoom out (\"Zoom out\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (in/out)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "PRISM",
@@ -3928,7 +3978,8 @@
    "reads_as": "the same string as Ease out (\"Ease out\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (in/out)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "PRISM",
@@ -3938,7 +3989,8 @@
    "reads_as": "the same string as Sign out (\"Sign out\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (sign in/sign out)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "PRISM",
@@ -3948,7 +4000,8 @@
    "reads_as": "the same string as Zoom out (\"Zoom out\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (in/out)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "PRISM",
@@ -3958,7 +4011,8 @@
    "reads_as": "the same string as Zoom out (\"Zoom out\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (in/out)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "PRISM",
@@ -3968,7 +4022,8 @@
    "reads_as": "the same string as Zoom out (\"Zoom out\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (in/out)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "PRISM",
@@ -3978,7 +4033,8 @@
    "reads_as": "the same string as Ease out (\"Ease out\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (in/out)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "PRISM",
@@ -3988,7 +4044,8 @@
    "reads_as": "the same string as Zoom out (\"Zoom out\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (in/out)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "PRISM",
@@ -3998,7 +4055,8 @@
    "reads_as": "the same string as Zoom out (\"Zoom out\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (in/out)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "PRISM",
@@ -4008,7 +4066,8 @@
    "reads_as": "the same string as Ease out (\"Ease out\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (in/out)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "PRISM",
@@ -4018,7 +4077,8 @@
    "reads_as": "the same string as Zoom out (\"Zoom out\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (in/out)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "PRISM",
@@ -4028,7 +4088,8 @@
    "reads_as": "the same string as Fade out (\"Fade out\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (in/out)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "PRISM",
@@ -4038,7 +4099,8 @@
    "reads_as": "the same string as Transition out (\"Transition out\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (in/out)",
-   "status": "awaiting-native-check"
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
   },
   {
    "product": "PRISM",
@@ -4048,19 +4110,55 @@
    "reads_as": "the same string as Transition out (\"Transition out\"), so the two opposite states read the same",
    "observed": "2026-12-16",
    "source_shape": "polarity pair collapsed to one value (in/out)",
+   "status": "awaiting-native-check",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known"
+  },
+  {
+   "product": "DATUMHQ",
+   "locale": "ps",
+   "key": "Sign in",
+   "carries": "ننوتل",
+   "reads_as": "the same string as Sign out (\"Sign out\"), so the two opposite states read the same",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (sign in/sign out)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "FORGE",
+   "locale": "yo",
+   "key": "Import project file",
+   "carries": "Ṣe àgbéwọlé fáìlì iṣẹ́",
+   "reads_as": "the same string as Export project file (\"Export project file\"), so the two opposite states read the same",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (import/export)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "IDENT",
+   "locale": "ps",
+   "key": "Log in",
+   "carries": "ننوتل",
+   "reads_as": "the same string as Log out (\"Log out\"), so the two opposite states read the same",
+   "decide": "which of the two cells is wrong, and what it should say - the collapse is unambiguous, the correct wording is not known",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (log in/log out)",
    "status": "awaiting-native-check"
   }
  ],
- "count": 402,
+ "count": 405,
  "oldest_undecided": "2026-12-11",
  "by_product": {
   "LUCID": 39,
-  "FORGE": 17,
+  "FORGE": 18,
   "CORTEX": 12,
   "CORTEX site": 57,
   "CORTEX desk": 57,
   "ORION": 189,
-  "PRISM": 31
+  "PRISM": 31,
+  "DATUMHQ": 1,
+  "IDENT": 1
  },
  "status": "unread by any tool; counted in tools/release/i18n-key-parity-debt.json under native_review"
 }

@@ -17,7 +17,13 @@
  *   node tools/release/i18n-polarity-scan.mjs --dir stash-android-src/app/assets/locales --lang en --shape properties
  *   node tools/release/i18n-polarity-scan.mjs --dir lang --lang en --shape json --out /tmp/orion-polarity.json
  *
- * Exit 0 when it ran, 3 when it read nothing - a scan that found no packs must not read as a clean product.
+ * Exit codes, written down because a caller in a shell loop reads a zero as a clean product:
+ *   0  ran, and what it found is on stdout - a zero here means it read the packs and found no collapse
+ *   1  it started and then failed (an unreadable pack file, a bug in the scan itself); the message is on stderr
+ *   2  it was called wrongly: no --dir, a --dir that is not a directory, an unknown --shape
+ *   3  it started, and read nothing to judge: no pack in the directory, or the English reference does not parse
+ * Anything that is not 0 must never be quoted as a result. On 2026-12-16 this script exited 0 when it could not
+ * start, and a loop over the products read that as a clean product.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -29,7 +35,10 @@ const LANG = opt('lang', 'en');
 const SHAPE = opt('shape', 'json');
 const OUT = opt('out', '');
 const PRODUCT = opt('product', path.basename(path.dirname(DIR || '.')));
-if (!DIR) { console.error('FAIL: --dir is required'); process.exit(2); }
+const fail = (code, msg) => { process.stderr.write('FAIL: ' + msg + '\n'); process.exit(code); };
+if (!DIR) fail(2, '--dir is required');
+if (!fs.existsSync(DIR) || !fs.statSync(DIR).isDirectory()) fail(2, '--dir is not a directory: ' + DIR);
+if (!['json', 'properties', 'lucid', 'eon'].includes(SHAPE)) fail(2, 'unknown --shape ' + SHAPE);
 
 const PAIRS = [
   ['on', 'off'], ['enable', 'disable'], ['enabled', 'disabled'], ['show', 'hide'], ['shown', 'hidden'],
@@ -65,10 +74,13 @@ function loadLucid(p) {
   try { return JSON.parse(t.slice(i, j + 1)); } catch (e) { return null; }
 }
 function loadEon(p) {
+  /* Each locale file is one assignment into the shared object: window.EONTR["de"]={...} */
   const t = fs.readFileSync(p, 'utf8');
-  const m = t.match(/window\.EONTR\s*=\s*(\{[\s\S]*\});?\s*$/);
-  if (!m) return null;
-  try { return JSON.parse(m[1]); } catch (e) { return null; }
+  const i = t.indexOf('={');
+  if (i < 0) return null;
+  let d = 0, j = i + 1;
+  while (j < t.length) { if (t[j] === '{') d++; else if (t[j] === '}') { d--; if (!d) break; } j++; }
+  try { return JSON.parse(t.slice(i + 1, j + 1)); } catch (e) { return null; }
 }
 function loadPack(file) {
   try {
@@ -81,7 +93,7 @@ function loadPack(file) {
 
 const ext = SHAPE === 'properties' ? '.properties' : SHAPE === 'lucid' ? '.js' : SHAPE === 'eon' ? '.js' : '.json';
 const files = fs.readdirSync(DIR).filter((f) => f.endsWith(ext) && !f.startsWith(LANG + '.') && !/^index\./.test(f));
-if (!files.length) { console.log('FAIL: no pack read in ' + DIR + ' (shape ' + SHAPE + ')'); process.exit(3); }
+if (!files.length) fail(3, 'no pack read in ' + DIR + ' (shape ' + SHAPE + ')');
 /* LUCID's packs are positional objects keyed by the English string, and the English list lives beside them in
    i18n-src.json rather than in a pack of its own - reading en.js there found nothing and reported a clean product,
    which is the failure mode this whole lane exists to avoid. */
@@ -93,7 +105,18 @@ if (SHAPE === 'lucid') {
     if (Array.isArray(ks) && ks.length) en = Object.fromEntries(ks.map((k) => [k, k]));
   } catch (e) {}
 }
-if (!en || !Object.keys(en).length) { console.log('FAIL: the ' + LANG + ' reference does not parse in ' + DIR + ' (' + (en ? 'empty' : 'missing') + ')'); process.exit(3); }
+/* Some trees have no English pack because English is the source the page is written in and the packs are keyed by
+   it (EON, IDENT). There the reference is the key set itself - but that is an assumption about the tree, so it is
+   printed rather than assumed silently, and --ref-from-keys is the only way to get it. */
+let refFrom = 'pack';
+if ((!en || !Object.keys(en).length) && argv.includes('--ref-from-keys')) {
+  const ks = new Set();
+  for (const f of files) { const p = loadPack(path.join(DIR, f)); if (p) for (const k of Object.keys(p)) ks.add(k); }
+  en = Object.fromEntries([...ks].map((k) => [k, k]));
+  refFrom = 'keys';
+  console.log('note: no ' + LANG + ' pack in ' + DIR + ', so the ' + ks.size + ' distinct keys of the packs are read as the English reference (--ref-from-keys)');
+}
+if (!en || !Object.keys(en).length) fail(3, 'the ' + LANG + ' reference does not parse in ' + DIR + ' (' + (en ? 'empty' : 'missing') + ') and --ref-from-keys was not given');
 
 const norm = (s) => String(s).toLowerCase().replace(/[.!:;,…]+$/g, '').replace(/\s+/g, ' ').trim();
 const words = (s) => norm(s).split(' ').filter(Boolean);
@@ -165,6 +188,7 @@ console.log('read ' + packsRead + ' pack(s) of ' + files.length + ' found in ' +
 console.log('collapsed polarity pairs: ' + collapses.length + ' in ' + Object.keys(byLocale).length + ' locale(s) ' + JSON.stringify(Object.entries(byLocale).sort((a, b) => b[1] - a[1]).slice(0, 8)));
 console.log('copied values (same value, different English, not a synonym): ' + copied.length + ' in ' + Object.keys(copiedByLocale).length + ' locale(s) ' + JSON.stringify(Object.entries(copiedByLocale).sort((a, b) => b[1] - a[1]).slice(0, 8)));
 console.log('LIMIT: this finds a reversal only when the two states collapse to the same string. A reversal spelled differently is invisible to it, and a copied value is a suspicion until a reader of that language says which of the two keys it belongs to.');
+console.log('DO NOT ADD THE TWO LINES: every collapsed pair is also a copied value, so the collapsed count is a subset of the copied count, not a second kind of defect.');
 if (OUT) {
   fs.writeFileSync(OUT, JSON.stringify({ product: PRODUCT, dir: DIR, shape: SHAPE, packs_read: packsRead, packs_found: files.length, cells: cellsSeen, pairs: pairs.length, collapses, copied }, null, 1) + '\n');
   console.log('written to ' + OUT);
