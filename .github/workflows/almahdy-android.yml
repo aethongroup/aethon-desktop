@@ -1315,6 +1315,30 @@ jobs:
           # dispatches and reports success while the document still names the previous version is the
           # failure this exists for, and it is the gap every "the update never works" report came from.
           bash tools/release/feed-readback-step.sh "whether the download feed names the version this run published" -- --product almahdy --os android --version "$VERSION" --wait 300
+      - name: Ask the store to deploy the version this run published
+        # The yard app had no automatic deploy at all: almahdy-site-deploy.yml was dispatch-only, so a new
+        # version went live only if somebody remembered to dispatch it. This is the call at the end of the
+        # publish, with the run's own token - actions: write is already granted above for the feed rebuild.
+        # The deploy is a separate run with its own verdict: if its credentials are missing it refuses there,
+        # by name, instead of this step pretending the site moved.
+        if: ${{ inputs.publish == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}   # release-guard-ok: dispatches the site deploy, writes no release
+        run: |
+          set -uo pipefail
+          VERSION='${{ inputs.version }}'
+          gh workflow run almahdy-site-deploy.yml --ref main -f note="almahdy $VERSION published by run $GITHUB_RUN_ID" \
+            || { echo "FAIL: the site deploy could not be dispatched, so nothing asked the store to move"; exit 1; }
+          # Read the run back: a dispatch that created nothing would otherwise read as success.
+          for i in $(seq 1 20); do
+            RID=$(gh run list --workflow almahdy-site-deploy.yml --limit 1 --json databaseId,createdAt,headBranch \
+                   --jq '.[0] | select(.headBranch == "main") | .databaseId' 2>/dev/null || true)
+            [ -n "${RID:-}" ] && break
+            sleep 3
+          done
+          [ -n "${RID:-}" ] || { echo "FAIL: the deploy was dispatched but no run appeared for it"; exit 1; }
+          echo "the store deploy is run $RID: https://github.com/$GITHUB_REPOSITORY/actions/runs/$RID"
+
       - name: Verify the published bytes
         shell: bash
         env:
