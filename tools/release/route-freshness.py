@@ -554,6 +554,45 @@ def dupfeed_entries(doc):
     return [], []
 
 
+def fold_sidecars(entries, label):
+    """A manifest and its .sha256 sidecar are one thing with two names.
+
+    Every payload release writes payload.json, payload.stamp.txt and <product>-payload-manifest.json,
+    each with a .sha256 beside it, and each release's copy differs - so the duplicate question was being
+    asked twice per pair and the payload class grew by a name every time a payload published. That is a
+    check nobody reads in a week. Folding the sidecar onto the name it belongs to asks the question once.
+
+    The sidecar is not dropped, which is what keeps this from being a loosening: the entry keeps the
+    sidecar's name and releases with it, so the pair has to arrive as a pair. A .sha256 whose base is not
+    in the same class stays its own entry and is named as an orphan, because a checksum with nothing to
+    describe is a fact about the publisher and not a file to fold away.
+
+    What this still does NOT measure: whether the sidecar's contents state the base's digest. That needs
+    a read of each sidecar from GitHub, and this check makes no GitHub reads. Named here so the gap is a
+    known one rather than an assumption.
+    """
+    names = {n for n, _ in entries if n}
+    sidecar_of = {}
+    orphans = []
+    for name, digests in entries:
+        if name and name.endswith(".sha256"):
+            base = name[:-7]
+            if base in names:
+                sidecar_of[base] = (name, digests)
+            else:
+                orphans.append(name)
+    folded = []
+    for name, digests in entries:
+        if name and name.endswith(".sha256") and name[:-7] in names:
+            continue
+        folded.append((name, digests, sidecar_of.get(name)))
+    pairs = len(sidecar_of)
+    if pairs or orphans:
+        print(f"SIDECAR PAIRS {label}: {pairs} pair(s) folded onto their manifest"
+              + (f" | {len(orphans)} .sha256 with no base in this class: " + ", ".join(sorted(orphans)) if orphans else ""))
+    return [(n, d) for n, d, _s in folded]
+
+
 def classify_name(name, tags):
     """payload / checksum / installer, the same rule the feed writes.
 
@@ -837,8 +876,14 @@ def main():
         payload_names = [(n, g) for n, g in dupes if classify_name(n, [x.get("tag") for x in g]) == "payload"]
         other_names = [(n, g) for n, g in dupes if classify_name(n, [x.get("tag") for x in g]) != "payload"]
         source = "release lists"
-    basis_label = ("duplicate-names.json payload/installer" if file_only
-                   else "release lists classify_name")
+    # Sidecars folded before the count, so a manifest and its .sha256 are one entry. The basis label says
+    # so, because a count taken on a different basis is not comparable with one taken before the fold -
+    # reviewed_baseline() refuses a baseline whose basis moved, which is what makes this a re-baseline
+    # rather than a quiet drop of twenty names.
+    payload_names = fold_sidecars(payload_names, "payload")
+    other_names = fold_sidecars(other_names, "installer/other")
+    basis_label = (("duplicate-names.json payload/installer, sidecars folded" if file_only
+                    else "release lists classify_name, sidecars folded"))
     rev = reviewed_baseline(REVIEWED_BASELINE, basis_label)
     classes = {"basis": basis_label, "payload": len(payload_names), "other": len(other_names),
                "payload_names": sorted(n for n, _ in payload_names),
