@@ -1405,6 +1405,16 @@ sleep 8
 adb shell wm size >> "$EV/his-size.txt" 2>&1 || true
 adb shell wm density >> "$EV/his-size.txt" 2>&1 || true
 cat "$EV/his-size.txt"
+# The app restarts in the mode it was left in, and the folder probe left it in the files mode. The
+# frame below is the screen a person lands on, so the app is put back on it before the first one is
+# taken - otherwise the "home" frame is a mode the gate walked into, which is what it was last run.
+if rows_now; then
+  if jq -e '.rects.folder' "$EV/rows.json" >/dev/null 2>&1 || ! jq -e '.rects["mode-send"]' "$EV/rows.json" >/dev/null 2>&1; then
+    tap_named mode-send || true
+    sleep 4
+    rows_now || true
+  fi
+fi
 shot his-size-home
 # Back to the send mode before the shape checks: the folder press above leaves the files mode in
 # front, and both checks below are about the screen a person lands on, not about the mode the gate
