@@ -200,6 +200,20 @@ jobs:
           SITE: https://datum-dl.pages.dev
         run: |
           set -euo pipefail
+          # What the edge says it is serving, said before anything about it is judged. Two failures on
+          # 2026-12-15/16 were argued about for an hour because this job said "an older file" and never
+          # said which generation the edge was on; build.json is max-age=0, must-revalidate, so this is
+          # the origin's answer and not a copy. A commit alone would not do: several generations share
+          # one commit, so the stamp is printed beside it.
+          edge_json=$(curl -sS --max-time 20 "$SITE/build.json" 2>/dev/null || true)
+          EDGE_COMMIT=$(printf '%s' "$edge_json" | python3 -c "import json,sys;print(json.load(sys.stdin).get('commit',''))" 2>/dev/null || true)
+          EDGE_GENERATED=$(printf '%s' "$edge_json" | python3 -c "import json,sys;print(json.load(sys.stdin).get('generated',''))" 2>/dev/null || true)
+          echo "the edge serves generation ${EDGE_GENERATED:-unreadable} (commit ${EDGE_COMMIT:-unreadable})"
+          {
+            echo "### The edge, before this run judges it"
+            echo ""
+            echo "datum-dl.pages.dev answers build.json with commit \`${EDGE_COMMIT:-unreadable}\`, generated \`${EDGE_GENERATED:-unreadable}\`."
+          } >> "$GITHUB_STEP_SUMMARY"
           # A release younger than this may legitimately still be in the publisher's queue: the measured
           # publish-to-pointer latency is about ten minutes, and a run waits behind other lanes' jobs.
           # Past it, the edge naming the older file is not a slow deploy, it is a pipeline that stopped.
@@ -276,6 +290,8 @@ jobs:
             echo "      while the feed names ${row_tag} (${file}). Every app that reads this route is offered the older build."
             echo "      This is not a slow deploy. Read the publisher's runs: a green one that yielded did not deploy,"
             echo "      and the read-back only runs when a deploy does. The edge is the fact; the run list is the claim."
+            echo "      The edge is on generation ${EDGE_GENERATED:-unreadable} (commit ${EDGE_COMMIT:-unreadable});"
+            echo "      a generation whose rules name the older build is what a deploy that did not promote leaves behind."
             exit 1
           fi
           # No tag in the path: a shape this does not know (an R2 signed address, say). Then the file name is
@@ -287,7 +303,7 @@ jobs:
               # A row with no tag is compared by file name, so the message says there was no tag rather
               # than substituting a placeholder for it: a placeholder is a value, and this is an absence.
               if [ -n "$row_tag" ]; then tag_phrase="the tag $row_tag"; else tag_phrase="no tag (the feed names none for this row)"; fi
-              echo "FAIL: the chain from /latest/${p}/${os} ends at ${url:-<no url>}, which carries neither ${tag_phrase} nor the file ${file}"; exit 1 ;;
+              echo "FAIL: the chain from /latest/${p}/${os} ends at ${url:-<no url>}, which carries neither ${tag_phrase} nor the file ${file}; the edge is on generation ${EDGE_GENERATED:-unreadable} (commit ${EDGE_COMMIT:-unreadable})"; exit 1 ;;
           esac
 
       - name: Restore the last route walk
