@@ -44,6 +44,11 @@ concurrency:
 
 jobs:
   pointer:
+    # Named for what it does, because it now holds contents: write (for the deployment record) and the
+    # job-permissions lint says so plainly: "alhayat-pointer-site.yml:pointer holds contents: write and
+    # its name does not say it writes". The id stays `pointer`: it is what the caller and the run history
+    # refer to. This job deploys the site and writes the pointer, so "deploy" is the honest word.
+    name: deploy the pointer, then record it
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
