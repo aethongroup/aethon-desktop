@@ -23,10 +23,6 @@
       "owner": "this lane, to diagnose before it is routed anywhere",
       "reason": "The gate claims 196 findings across 28 files introduced since base 777c15ef8, and the only commit between that base and the head touched two workflow files. A claim that large from a diff that small is the instrument, not the tree: this is the base comparison, and it is read before anything is routed on it."
     },
-    "Every APK publish installs what it publishes, or says plainly that it did not": {
-      "owner": "ferry, Nour and Redline lanes",
-      "reason": "Three publishers silent today and not in the baseline: ferry-android-release.yml:release, nur-publish-from-build.yml:publish, redline-android-release.yml:release. Each needs an install measurement or a plain statement that it was not measured."
-    },
     "A release guard can tell absent from unreadable": {
       "owner": "every lane that creates a release, and this lane for the self-test",
       "reason": "About a hundred create sites still write a release with a token that cannot tell absent from unreadable, and redline-android-release.yml:245 is the one that started it. The gate's own self-test also reported a non-hermetic case tonight - two legs each said they created the release - which is this lane's to fix first, because a suite that fails when two runs share a repo cannot be trusted to judge anyone else."

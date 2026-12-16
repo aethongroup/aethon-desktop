@@ -181,6 +181,38 @@ jobs:
           python3 tools/check-versioncode.py --apk "$APK" || true
           python3 tools/release/apk-signing-audit.py --require-installable "$APK"
 
+      # A publish carries the measurement or says it did not measure. This lane published 1.5.12 with
+      # nothing behind it: the workflow checked the number and the signer and then put the APK on a tag, so
+      # "a phone installs this" was never measured and the release note implied otherwise. The hygiene gate
+      # found it the same night (alhayat-room-android-publish.yml:publish, the only new publisher of 50), and
+      # the note on 1.5.12 now says plainly that the install was not measured.
+      #
+      # From here the APK is installed, started and seen in front on an emulator before the publish step
+      # runs, by the same tools/release/apk-install-proof.sh IDENT uses: uninstall, install, resolve the
+      # launcher activity, start it, and read the window in front.
+      - name: A device takes the APK this run would publish
+        uses: ./.github/actions/android-emu
+        with:
+          app-id: com.alhayat.room
+          script: |
+            set -uo pipefail
+            APK="$GITHUB_WORKSPACE/alhayat-room-android-src/app/build/outputs/apk/release/app-release.apk"
+            # Three different failures, named as three, because they have three owners. The emulator not
+            # starting is the runner's; the APK missing is this workflow's build step; the APK not
+            # installing or not coming to the front is the app's. A single "the step failed" would let a
+            # broken runner read as a broken app, which is the shape this repository has spent the night
+            # removing.
+            if [ ! -f "$APK" ]; then
+              echo "COULD-NOT-RUN: the APK this run built is not at $APK, so no device was asked to install anything - that is the build step, not the app"
+              exit 3
+            fi
+            if ! adb get-state 2>/dev/null | grep -qx device; then
+              echo "COULD-NOT-RUN: the emulator is not answering adb, so the APK was never handed to a device - that is the runner, not the app"
+              exit 3
+            fi
+            echo "the device answers adb; handing it $APK"
+            bash tools/release/apk-install-proof.sh --apk "$APK"
+
       - name: Publish the APK on its own tag
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
