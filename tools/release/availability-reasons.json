@@ -1,428 +1,428 @@
 {
- "_comment": [
-  "Why a supported product has no build for a platform. versions.json carries this as",
-  "products[product].unavailable[platform], a field of its own, never mixed into platforms: a reason is",
-  "not a download and no client may render a button for one.",
-  "Every supported product and platform carries exactly one of an asset row or a reason, and",
-  "derive-downloads.mjs refuses to write a feed where a cell has neither, has both, or carries an empty",
-  "reason. The 2026-12-11 measurement found 25 cells absent with no reason recorded anywhere: a feed that",
-  "omits a platform silently is how the hub renders nothing with no sentence to explain it.",
-  "status: not_published means no build exists yet (a gap); not_available means the platform is not part",
-  "of this product by decision or by release policy. code and kind carry the finer classification, and",
-  "release_defect marks a published release that should have carried an asset and did not."
- ],
- "measured": "2026-12-15",
- "source": "platform-availability-decisions. This table holds 31 cells, and its provenance is not one date: alhayat-room's seven and STASH's six were re-measured on 2026-12-15 at 22:28Z against the live router (/version/<product>/<os> on aethon-dl.aethongroup.workers.dev), which is why the room's seven were removed and STASH's six were kept; every other cell still carries the 2026-12-11 measurement against the feed snapshot of 2026-12-11T01:34:40.799Z and has not been checked since. The per-product note says which is which: a product listed in _remeasured was checked tonight, and anything absent from it is 2026-12-11 evidence.",
- "products": {
-  "ident": {
-   "unavailable": {}
-  },
-  "cortex": {
-   "unavailable": {
-    "web": {
-     "status": "not_available",
-     "code": "served_at_its_own_site",
-     "kind": "product_decision",
-     "reason": "CORTEX runs on its own site. There is no separate web package.",
-     "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/cortex/web",
-     "route_error": "not_available"
-    }
-   }
-  },
-  "redline": {
-   "unavailable": {
-    "web": {
-     "status": "not_available",
-     "code": "desktop_only",
-     "kind": "product_decision",
-     "reason": "REDLINE is a PC overlay. There is no browser build.",
-     "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/redline/web",
-     "route_error": "not_available"
-    }
-   }
-  },
-  "almahdy": {
-   "unavailable": {
-    "web": {
-     "status": "not_available",
-     "code": "android_only",
-     "kind": "product_decision",
-     "reason": "The yard app is available only for Android.",
-     "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/almahdy/web",
-     "route_error": "not_available"
-    },
-    "windows": {
-     "status": "not_available",
-     "code": "android_only",
-     "kind": "product_decision",
-     "reason": "The yard app is available only for Android.",
-     "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/almahdy/windows",
-     "route_error": "not_available"
-    },
-    "linux": {
-     "status": "not_available",
-     "code": "android_only",
-     "kind": "product_decision",
-     "reason": "The yard app is available only for Android.",
-     "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/almahdy/linux",
-     "route_error": "not_available"
-    },
-    "linux-deb": {
-     "status": "not_available",
-     "code": "android_only",
-     "kind": "product_decision",
-     "reason": "The yard app is available only for Android.",
-     "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/almahdy/linux-deb",
-     "route_error": "not_available"
-    },
-    "mac": {
-     "status": "not_available",
-     "code": "android_only",
-     "kind": "product_decision",
-     "reason": "The yard app is available only for Android.",
-     "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/almahdy/mac",
-     "route_error": "no_release"
-    },
-    "mac-intel": {
-     "status": "not_available",
-     "code": "android_only",
-     "kind": "product_decision",
-     "reason": "The yard app is available only for Android.",
-     "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/almahdy/mac-intel",
-     "route_error": "no_release"
-    }
-   }
-  },
-  "stash": {
-   "unavailable": {
-    "web": {
-     "status": "not_published",
-     "code": "not_published",
-     "kind": "missing_build",
-     "reason": "No build is published for this platform.",
-     "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/stash/web",
-     "route_error": "not_available"
-    },
-    "windows": {
-     "status": "not_published",
-     "code": "not_published",
-     "kind": "missing_build",
-     "reason": "No build is published for this platform.",
-     "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/stash/windows",
-     "route_error": "not_available"
-    },
-    "linux": {
-     "status": "not_published",
-     "code": "not_published",
-     "kind": "missing_build",
-     "reason": "No build is published for this platform.",
-     "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/stash/linux",
-     "route_error": "not_available"
-    },
-    "linux-deb": {
-     "status": "not_published",
-     "code": "not_published",
-     "kind": "missing_build",
-     "reason": "No build is published for this platform.",
-     "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/stash/linux-deb",
-     "route_error": "not_available"
-    },
-    "mac": {
-     "status": "not_published",
-     "code": "not_published",
-     "kind": "missing_build",
-     "reason": "No build is published for this platform.",
-     "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/stash/mac",
-     "route_error": "no_release"
-    },
-    "mac-intel": {
-     "status": "not_published",
-     "code": "not_published",
-     "kind": "missing_build",
-     "reason": "No build is published for this platform.",
-     "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/stash/mac-intel",
-     "route_error": "no_release"
-    }
-   }
-  },
-  "nur": {
-   "unavailable": {
-    "web": {
-     "status": "not_available",
-     "code": "served_at_its_own_site",
-     "kind": "product_decision",
-     "reason": "Nur runs on its own site. There is no separate web package.",
-     "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/nur/web",
-     "route_error": "not_available"
-    }
-   }
-  },
-  "alhayat": {
-   "unavailable": {
-    "web": {
-     "status": "not_available",
-     "code": "served_at_its_own_site",
-     "kind": "product_decision",
-     "reason": "The Al-Hayat course runs on its own site. There is no separate web package.",
-     "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/alhayat/web",
-     "route_error": "not_available"
-    }
-   }
-  },
-  "orion": {
-   "unavailable": {
-    "web": {
-     "status": "not_available",
-     "code": "simulator_only",
-     "kind": "product_decision",
-     "reason": "ORION is an operating system. Its browser surface is a simulator preview, not a downloadable web build.",
-     "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/orion/web",
-     "route_error": "not_available"
-    }
-   }
-  },
-  "cortex-full": {
-   "unavailable": {
-    "web": {
-     "status": "not_published",
-     "code": "not_built",
-     "kind": "missing_build",
-     "reason": "No CORTEX Full build has been published for this platform. The desktop legs have not been cut yet, so this is a missing build rather than a product decision.",
-     "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/cortex-full/web",
-     "route_error": "not_available"
-    },
-    "windows": {
-     "status": "not_published",
-     "code": "not_built",
-     "kind": "missing_build",
-     "reason": "No CORTEX Full build has been published for this platform. The desktop legs have not been cut yet, so this is a missing build rather than a product decision.",
-     "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/cortex-full/windows",
-     "route_error": "not_available"
-    },
-    "linux": {
-     "status": "not_published",
-     "code": "not_built",
-     "kind": "missing_build",
-     "reason": "No CORTEX Full build has been published for this platform. The desktop legs have not been cut yet, so this is a missing build rather than a product decision.",
-     "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/cortex-full/linux",
-     "route_error": "not_available"
-    },
-    "linux-deb": {
-     "status": "not_published",
-     "code": "not_built",
-     "kind": "missing_build",
-     "reason": "No CORTEX Full build has been published for this platform. The desktop legs have not been cut yet, so this is a missing build rather than a product decision.",
-     "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/cortex-full/linux-deb",
-     "route_error": "not_available"
-    },
-    "mac": {
-     "status": "not_published",
-     "code": "not_built",
-     "kind": "missing_build",
-     "reason": "No CORTEX Full build has been published for this platform. The desktop legs have not been cut yet, so this is a missing build rather than a product decision.",
-     "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/cortex-full/mac",
-     "route_error": "no_release"
-    },
-    "mac-intel": {
-     "status": "not_published",
-     "code": "not_built",
-     "kind": "missing_build",
-     "reason": "No CORTEX Full build has been published for this platform. The desktop legs have not been cut yet, so this is a missing build rather than a product decision.",
-     "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/cortex-full/mac-intel",
-     "route_error": "no_release"
-    }
-   }
-  },
-  "orion-sim": {
-   "unavailable": {
-    "web": {
-     "status": "not_available",
-     "code": "prerelease_only",
-     "kind": "release_policy",
-     "reason": "ORION Simulator is built for the device gate: its only release so far (orion-sim-v0.3.4) is a prerelease, and prereleases are not offered as downloads"
-    },
-    "windows": {
-     "status": "not_available",
-     "code": "prerelease_only",
-     "kind": "release_policy",
-     "reason": "ORION Simulator is built for the device gate: its only release so far (orion-sim-v0.3.4) is a prerelease, and prereleases are not offered as downloads"
-    },
-    "linux": {
-     "status": "not_available",
-     "code": "prerelease_only",
-     "kind": "release_policy",
-     "reason": "ORION Simulator is built for the device gate: its only release so far (orion-sim-v0.3.4) is a prerelease, and prereleases are not offered as downloads"
-    },
-    "linux-deb": {
-     "status": "not_available",
-     "code": "prerelease_only",
-     "kind": "release_policy",
-     "reason": "ORION Simulator is built for the device gate: its only release so far (orion-sim-v0.3.4) is a prerelease, and prereleases are not offered as downloads"
-    },
-    "mac": {
-     "status": "not_available",
-     "code": "prerelease_only",
-     "kind": "release_policy",
-     "reason": "ORION Simulator is built for the device gate: its only release so far (orion-sim-v0.3.4) is a prerelease, and prereleases are not offered as downloads"
-    },
-    "mac-intel": {
-     "status": "not_available",
-     "code": "prerelease_only",
-     "kind": "release_policy",
-     "reason": "ORION Simulator is built for the device gate: its only release so far (orion-sim-v0.3.4) is a prerelease, and prereleases are not offered as downloads"
-    },
-    "android": {
-     "status": "not_available",
-     "code": "prerelease_only",
-     "kind": "release_policy",
-     "reason": "ORION Simulator is built for the device gate: its only release so far (orion-sim-v0.3.4) is a prerelease, and prereleases are not offered as downloads"
-    }
-   }
-  },
-  "ferry": {
-   "unavailable": {
-    "web": {
-     "status": "not_available",
-     "code": "not_available",
-     "kind": "product_decision",
-     "reason": "FERRY has no web build: the page it serves runs on the phone itself.",
-     "reason_source": "https://github.com/aethongroup/aethon-desktop/releases/tag/ferry-v3ef9d64",
-     "route_error": "not_available"
-    }
-   }
-  },
-  "alhayat-room": {
-   "unavailable": {
-    "web": {
-     "status": "not_available",
-     "code": "served_at_its_own_site",
-     "kind": "product_decision",
-     "reason": "The room runs at https://alhayat-room.aethongroup.workers.dev and installs from there: the APK is a Trusted Web Activity that opens that page, so the browser install is the live app and there is no separate web package to download.",
-     "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/alhayat-room/web",
-     "route_error": "not_available"
-    }
-   }
-  },
-  "hub": {
-   "unavailable": {
-    "mac": {
-     "status": "not_published",
-     "code": "no_mac_package",
-     "kind": "gap",
-     "reason": "The hub publishes Linux and Windows packages. No macOS image has been built for it yet.",
-     "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/hub/mac",
-     "route_error": "no_build_published"
-    },
-    "mac-intel": {
-     "status": "not_published",
-     "code": "no_mac_package",
-     "kind": "gap",
-     "reason": "The hub publishes Linux and Windows packages. No Intel macOS image has been built for it yet.",
-     "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/hub/mac-intel",
-     "route_error": "no_build_published"
-    },
-    "android": {
-     "status": "not_published",
-     "code": "no_apk_yet",
-     "kind": "gap",
-     "reason": "The hub's Android build is in progress. No APK has been published yet.",
-     "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/hub/android",
-     "route_error": "no_build_published"
-    },
-    "web": {
-     "status": "not_available",
-     "code": "desktop_only",
-     "kind": "product_decision",
-     "reason": "The hub is a desktop program. There is no separate web package.",
-     "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/hub/web",
-     "route_error": "not_available"
-    }
-   }
-  },
-  "datum-tv": {
-   "_note": "Measured 2026-12-16, when the download router claimed the family (3b4732d: desk null, mac null, android datum-tv-android-v, web null). The Android leg has a published APK (release datum-tv-android-v1.0.0, DATUM-TV-1.0.0.apk), so its cell is an asset row and not here. The web build is live at https://datum-tv.pages.dev and is served from its own project, not from the router. No desktop package exists.",
-   "unavailable": {
-    "windows": {
-     "status": "not_published",
-     "code": "no_windows_package",
-     "kind": "gap",
-     "reason": "DATUM TV ships as a web app and an Android build. No Windows package has been published for it.",
-     "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/datum-tv/windows",
-     "route_error": "no_build_published"
-    },
-    "linux": {
-     "status": "not_published",
-     "code": "no_linux_package",
-     "kind": "gap",
-     "reason": "DATUM TV ships as a web app and an Android build. No Linux package has been published for it.",
-     "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/datum-tv/linux",
-     "route_error": "no_build_published"
-    },
-    "linux-deb": {
-     "status": "not_published",
-     "code": "no_deb_package",
-     "kind": "gap",
-     "reason": "DATUM TV ships as a web app and an Android build. No .deb package has been published for it.",
-     "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/datum-tv/linux-deb",
-     "route_error": "no_build_published"
-    },
-    "mac": {
-     "status": "not_published",
-     "code": "no_mac_package",
-     "kind": "gap",
-     "reason": "No macOS image has been built for DATUM TV yet.",
-     "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/datum-tv/mac",
-     "route_error": "no_build_published"
-    },
-    "mac-intel": {
-     "status": "not_published",
-     "code": "no_mac_package",
-     "kind": "gap",
-     "reason": "No Intel macOS image has been built for DATUM TV yet.",
-     "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/datum-tv/mac-intel",
-     "route_error": "no_build_published"
-    },
-    "web": {
-     "status": "not_available",
-     "code": "served_at_its_own_site",
-     "kind": "product_decision",
-     "reason": "DATUM TV's web build is the app itself and it is served at https://datum-tv.pages.dev, which is where the browser opens it. The download router carries no separate web package for it.",
-     "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/datum-tv/web",
-     "route_error": "not_available"
-    }
-   }
-  }
- },
- "_note_ident_web": "IDENT web said not_published until 2026-12-14, measured 2026-12-11 against that day's feed snapshot - and it was true then: ident-web-v* had never been published and GET /version/ident/web answered no_release. The tree was built (ident-web/, generated from the console the Worker serves) and published as ident-web-v0275d27-s756d5a4, so the reason stopped being true and the declaration is removed rather than left to win over a build that exists. A declaration still wins when it is present; that is what makes it a declaration.",
- "_withdrawn": {
   "_comment": [
-   "A record, not a declaration. Nothing here withholds anything: the generator reads products[product].unavailable[os]",
-   "and ignores this key. A build listed here must never be re-published, and the sentence says why, so nobody has to",
-   "reconstruct it from a deleted release. To withdraw a live row again, copy its entry into products.<product>.unavailable.<os>",
-   "with the same reason, which is what withheld cortex/android from 03:50 to 04:01 on 2026-12-12 until 5.16.24 existed."
+    "Why a supported product has no build for a platform. versions.json carries this as",
+    "products[product].unavailable[platform], a field of its own, never mixed into platforms: a reason is",
+    "not a download and no client may render a button for one.",
+    "Every supported product and platform carries exactly one of an asset row or a reason, and",
+    "derive-downloads.mjs refuses to write a feed where a cell has neither, has both, or carries an empty",
+    "reason. The 2026-12-11 measurement found 25 cells absent with no reason recorded anywhere: a feed that",
+    "omits a platform silently is how the hub renders nothing with no sentence to explain it.",
+    "status: not_published means no build exists yet (a gap); not_available means the platform is not part",
+    "of this product by decision or by release policy. code and kind carry the finer classification, and",
+    "release_defect marks a published release that should have carried an asset and did not."
   ],
-  "cortex": {
-   "android": {
-    "tags": [
-     "cortex-android-v5.16.21",
-     "cortex-android-v5.16.22"
-    ],
-    "withdrawn_at": "2026-12-12",
-    "reason": "The Android builds 5.16.21 and 5.16.22 were taken down because their splash sat flat for eight seconds after the page said it had painted. Their releases were deleted and their git tags left behind, so every row naming them answered 404 through the router.",
-    "replaced_by": "cortex-android-v5.16.24, published 2026-12-12T03:57:38Z, asset 5612060 bytes and answering 200 end to end"
-   }
-  }
- },
- "_note_alhayat_room": "alhayat-room's seven declarations said 'No build of Al-Hayat Room has been published yet.' Measured 2026-12-15 22:28Z: the router answers 1.5.22 for windows, linux and linux-deb, 1.5.12 for android, no_asset for mac and mac-intel (the desktop release carries no macOS asset), and not_available for web. So the sentence was false for four cells and the wrong sentence for three, and the declarations are removed rather than left to win over builds that exist - the same repair IDENT web got on 2026-12-14.",
- "_remeasured": {
-  "2026-12-15T22:28Z": {
-   "against": "the live router, /version/<product>/<os> for each of the thirteen cells",
-   "products": [
-    "alhayat-room",
-    "stash"
-   ],
-   "result": "alhayat-room: seven declarations removed (four answered builds); the three cells that are still not downloads now carry their own answers - mac and mac-intel say the 1.5.22 desktop release carries no macOS build (route no_asset), and web says the room runs at its own site. stash: six kept (five answered no_release, web answered not_available)."
+  "measured": "2026-12-15",
+  "source": "platform-availability-decisions. This table holds 31 cells, and its provenance is not one date: alhayat-room's seven and STASH's six were re-measured on 2026-12-15 at 22:28Z against the live router (/version/<product>/<os> on aethon-dl.aethongroup.workers.dev), which is why the room's seven were removed and STASH's six were kept; every other cell still carries the 2026-12-11 measurement against the feed snapshot of 2026-12-11T01:34:40.799Z and has not been checked since. The per-product note says which is which: a product listed in _remeasured was checked tonight, and anything absent from it is 2026-12-11 evidence.",
+  "products": {
+    "ident": {
+      "unavailable": {}
+    },
+    "cortex": {
+      "unavailable": {
+        "web": {
+          "status": "not_available",
+          "code": "served_at_its_own_site",
+          "kind": "product_decision",
+          "reason": "CORTEX runs on its own site. There is no separate web package.",
+          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/cortex/web",
+          "route_error": "not_available"
+        }
+      }
+    },
+    "redline": {
+      "unavailable": {
+        "web": {
+          "status": "not_available",
+          "code": "desktop_only",
+          "kind": "product_decision",
+          "reason": "REDLINE is a PC overlay. There is no browser build.",
+          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/redline/web",
+          "route_error": "not_available"
+        }
+      }
+    },
+    "almahdy": {
+      "unavailable": {
+        "web": {
+          "status": "not_available",
+          "code": "android_only",
+          "kind": "product_decision",
+          "reason": "The yard app is available only for Android.",
+          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/almahdy/web",
+          "route_error": "not_available"
+        },
+        "windows": {
+          "status": "not_available",
+          "code": "android_only",
+          "kind": "product_decision",
+          "reason": "The yard app is available only for Android.",
+          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/almahdy/windows",
+          "route_error": "not_available"
+        },
+        "linux": {
+          "status": "not_available",
+          "code": "android_only",
+          "kind": "product_decision",
+          "reason": "The yard app is available only for Android.",
+          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/almahdy/linux",
+          "route_error": "not_available"
+        },
+        "linux-deb": {
+          "status": "not_available",
+          "code": "android_only",
+          "kind": "product_decision",
+          "reason": "The yard app is available only for Android.",
+          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/almahdy/linux-deb",
+          "route_error": "not_available"
+        },
+        "mac": {
+          "status": "not_available",
+          "code": "android_only",
+          "kind": "product_decision",
+          "reason": "The yard app is available only for Android.",
+          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/almahdy/mac",
+          "route_error": "no_release"
+        },
+        "mac-intel": {
+          "status": "not_available",
+          "code": "android_only",
+          "kind": "product_decision",
+          "reason": "The yard app is available only for Android.",
+          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/almahdy/mac-intel",
+          "route_error": "no_release"
+        }
+      }
+    },
+    "stash": {
+      "unavailable": {
+        "web": {
+          "status": "not_published",
+          "code": "not_published",
+          "kind": "missing_build",
+          "reason": "No build is published for this platform.",
+          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/stash/web",
+          "route_error": "not_available"
+        },
+        "windows": {
+          "status": "not_published",
+          "code": "not_published",
+          "kind": "missing_build",
+          "reason": "No build is published for this platform.",
+          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/stash/windows",
+          "route_error": "not_available"
+        },
+        "linux": {
+          "status": "not_published",
+          "code": "not_published",
+          "kind": "missing_build",
+          "reason": "No build is published for this platform.",
+          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/stash/linux",
+          "route_error": "not_available"
+        },
+        "linux-deb": {
+          "status": "not_published",
+          "code": "not_published",
+          "kind": "missing_build",
+          "reason": "No build is published for this platform.",
+          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/stash/linux-deb",
+          "route_error": "not_available"
+        },
+        "mac": {
+          "status": "not_published",
+          "code": "not_published",
+          "kind": "missing_build",
+          "reason": "No build is published for this platform.",
+          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/stash/mac",
+          "route_error": "no_release"
+        },
+        "mac-intel": {
+          "status": "not_published",
+          "code": "not_published",
+          "kind": "missing_build",
+          "reason": "No build is published for this platform.",
+          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/stash/mac-intel",
+          "route_error": "no_release"
+        }
+      }
+    },
+    "nur": {
+      "unavailable": {
+        "web": {
+          "status": "not_available",
+          "code": "served_at_its_own_site",
+          "kind": "product_decision",
+          "reason": "Nur runs on its own site. There is no separate web package.",
+          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/nur/web",
+          "route_error": "not_available"
+        }
+      }
+    },
+    "alhayat": {
+      "unavailable": {
+        "web": {
+          "status": "not_available",
+          "code": "served_at_its_own_site",
+          "kind": "product_decision",
+          "reason": "The Al-Hayat course runs on its own site. There is no separate web package.",
+          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/alhayat/web",
+          "route_error": "not_available"
+        }
+      }
+    },
+    "orion": {
+      "unavailable": {
+        "web": {
+          "status": "not_available",
+          "code": "simulator_only",
+          "kind": "product_decision",
+          "reason": "ORION is an operating system. Its browser surface is a simulator preview, not a downloadable web build.",
+          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/orion/web",
+          "route_error": "not_available"
+        }
+      }
+    },
+    "cortex-full": {
+      "unavailable": {
+        "web": {
+          "status": "not_published",
+          "code": "not_built",
+          "kind": "missing_build",
+          "reason": "No CORTEX Full build has been published for this platform. The desktop legs have not been cut yet, so this is a missing build rather than a product decision.",
+          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/cortex-full/web",
+          "route_error": "not_available"
+        },
+        "windows": {
+          "status": "not_published",
+          "code": "not_built",
+          "kind": "missing_build",
+          "reason": "No CORTEX Full build has been published for this platform. The desktop legs have not been cut yet, so this is a missing build rather than a product decision.",
+          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/cortex-full/windows",
+          "route_error": "not_available"
+        },
+        "linux": {
+          "status": "not_published",
+          "code": "not_built",
+          "kind": "missing_build",
+          "reason": "No CORTEX Full build has been published for this platform. The desktop legs have not been cut yet, so this is a missing build rather than a product decision.",
+          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/cortex-full/linux",
+          "route_error": "not_available"
+        },
+        "linux-deb": {
+          "status": "not_published",
+          "code": "not_built",
+          "kind": "missing_build",
+          "reason": "No CORTEX Full build has been published for this platform. The desktop legs have not been cut yet, so this is a missing build rather than a product decision.",
+          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/cortex-full/linux-deb",
+          "route_error": "not_available"
+        },
+        "mac": {
+          "status": "not_published",
+          "code": "not_built",
+          "kind": "missing_build",
+          "reason": "No CORTEX Full build has been published for this platform. The desktop legs have not been cut yet, so this is a missing build rather than a product decision.",
+          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/cortex-full/mac",
+          "route_error": "no_release"
+        },
+        "mac-intel": {
+          "status": "not_published",
+          "code": "not_built",
+          "kind": "missing_build",
+          "reason": "No CORTEX Full build has been published for this platform. The desktop legs have not been cut yet, so this is a missing build rather than a product decision.",
+          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/cortex-full/mac-intel",
+          "route_error": "no_release"
+        }
+      }
+    },
+    "orion-sim": {
+      "unavailable": {
+        "web": {
+          "status": "not_available",
+          "code": "prerelease_only",
+          "kind": "release_policy",
+          "reason": "ORION Simulator is built for the device gate: its only release so far (orion-sim-v0.3.4) is a prerelease, and prereleases are not offered as downloads"
+        },
+        "windows": {
+          "status": "not_available",
+          "code": "prerelease_only",
+          "kind": "release_policy",
+          "reason": "ORION Simulator is built for the device gate: its only release so far (orion-sim-v0.3.4) is a prerelease, and prereleases are not offered as downloads"
+        },
+        "linux": {
+          "status": "not_available",
+          "code": "prerelease_only",
+          "kind": "release_policy",
+          "reason": "ORION Simulator is built for the device gate: its only release so far (orion-sim-v0.3.4) is a prerelease, and prereleases are not offered as downloads"
+        },
+        "linux-deb": {
+          "status": "not_available",
+          "code": "prerelease_only",
+          "kind": "release_policy",
+          "reason": "ORION Simulator is built for the device gate: its only release so far (orion-sim-v0.3.4) is a prerelease, and prereleases are not offered as downloads"
+        },
+        "mac": {
+          "status": "not_available",
+          "code": "prerelease_only",
+          "kind": "release_policy",
+          "reason": "ORION Simulator is built for the device gate: its only release so far (orion-sim-v0.3.4) is a prerelease, and prereleases are not offered as downloads"
+        },
+        "mac-intel": {
+          "status": "not_available",
+          "code": "prerelease_only",
+          "kind": "release_policy",
+          "reason": "ORION Simulator is built for the device gate: its only release so far (orion-sim-v0.3.4) is a prerelease, and prereleases are not offered as downloads"
+        },
+        "android": {
+          "status": "not_available",
+          "code": "prerelease_only",
+          "kind": "release_policy",
+          "reason": "ORION Simulator is built for the device gate: its only release so far (orion-sim-v0.3.4) is a prerelease, and prereleases are not offered as downloads"
+        }
+      }
+    },
+    "ferry": {
+      "unavailable": {
+        "web": {
+          "status": "not_available",
+          "code": "not_available",
+          "kind": "product_decision",
+          "reason": "FERRY has no web build: the page it serves runs on the phone itself.",
+          "reason_source": "https://github.com/aethongroup/aethon-desktop/releases/tag/ferry-v3ef9d64",
+          "route_error": "not_available"
+        }
+      }
+    },
+    "alhayat-room": {
+      "unavailable": {
+        "web": {
+          "status": "not_available",
+          "code": "served_at_its_own_site",
+          "kind": "product_decision",
+          "reason": "The room runs at https://alhayat-room.aethongroup.workers.dev and installs from there: the APK is a Trusted Web Activity that opens that page, so the browser install is the live app and there is no separate web package to download.",
+          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/alhayat-room/web",
+          "route_error": "not_available"
+        }
+      }
+    },
+    "hub": {
+      "unavailable": {
+        "mac": {
+          "status": "not_published",
+          "code": "no_mac_package",
+          "kind": "gap",
+          "reason": "The hub publishes Linux and Windows packages. No macOS image has been built for it yet.",
+          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/hub/mac",
+          "route_error": "no_build_published"
+        },
+        "mac-intel": {
+          "status": "not_published",
+          "code": "no_mac_package",
+          "kind": "gap",
+          "reason": "The hub publishes Linux and Windows packages. No Intel macOS image has been built for it yet.",
+          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/hub/mac-intel",
+          "route_error": "no_build_published"
+        },
+        "android": {
+          "status": "not_published",
+          "code": "no_apk_yet",
+          "kind": "gap",
+          "reason": "The hub's Android build is in progress. No APK has been published yet.",
+          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/hub/android",
+          "route_error": "no_build_published"
+        },
+        "web": {
+          "status": "not_available",
+          "code": "desktop_only",
+          "kind": "product_decision",
+          "reason": "The hub is a desktop program. There is no separate web package.",
+          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/hub/web",
+          "route_error": "not_available"
+        }
+      }
+    },
+    "datum-tv": {
+      "_note": "Measured 2026-12-16, when the download router claimed the family (3b4732d: desk null, mac null, android datum-tv-android-v, web null). The Android leg has a published APK (release datum-tv-android-v1.0.0, DATUM-TV-1.0.0.apk), so its cell is an asset row and not here. The web build is live at https://datum-tv.pages.dev and is served from its own project, not from the router. No desktop package exists.",
+      "unavailable": {
+        "windows": {
+          "status": "not_published",
+          "code": "no_windows_package",
+          "kind": "gap",
+          "reason": "DATUM TV ships as a web app and an Android build. No Windows package has been published for it.",
+          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/datum-tv/windows",
+          "route_error": "no_build_published"
+        },
+        "linux": {
+          "status": "not_published",
+          "code": "no_linux_package",
+          "kind": "gap",
+          "reason": "DATUM TV ships as a web app and an Android build. No Linux package has been published for it.",
+          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/datum-tv/linux",
+          "route_error": "no_build_published"
+        },
+        "linux-deb": {
+          "status": "not_published",
+          "code": "no_deb_package",
+          "kind": "gap",
+          "reason": "DATUM TV ships as a web app and an Android build. No .deb package has been published for it.",
+          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/datum-tv/linux-deb",
+          "route_error": "no_build_published"
+        },
+        "mac": {
+          "status": "not_published",
+          "code": "no_mac_package",
+          "kind": "gap",
+          "reason": "No macOS image has been built for DATUM TV yet.",
+          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/datum-tv/mac",
+          "route_error": "no_build_published"
+        },
+        "mac-intel": {
+          "status": "not_published",
+          "code": "no_mac_package",
+          "kind": "gap",
+          "reason": "No Intel macOS image has been built for DATUM TV yet.",
+          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/datum-tv/mac-intel",
+          "route_error": "no_build_published"
+        },
+        "web": {
+          "status": "not_available",
+          "code": "served_at_its_own_site",
+          "kind": "product_decision",
+          "reason": "DATUM TV's web build is the app itself and it is served at https://datum-tv.pages.dev, which is where the browser opens it. The download router carries no separate web package for it.",
+          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/datum-tv/web",
+          "route_error": "not_available"
+        }
+      }
+    }
   },
-  "alhayat-room_mac_2026-12-16": "mac and mac-intel declarations removed: run 49758325567 resolved alhayat-room 1.5.23 for mac and mac-intel and withheld both because these declarations still described 1.5.22. A record outliving the fact it recorded withholds something current, which is the inverse of publishing something stale and the same defect. The web product decision is untouched."
- }
+  "_note_ident_web": "IDENT web said not_published until 2026-12-14, measured 2026-12-11 against that day's feed snapshot - and it was true then: ident-web-v* had never been published and GET /version/ident/web answered no_release. The tree was built (ident-web/, generated from the console the Worker serves) and published as ident-web-v0275d27-s756d5a4, so the reason stopped being true and the declaration is removed rather than left to win over a build that exists. A declaration still wins when it is present; that is what makes it a declaration.",
+  "_withdrawn": {
+    "_comment": [
+      "A record, not a declaration. Nothing here withholds anything: the generator reads products[product].unavailable[os]",
+      "and ignores this key. A build listed here must never be re-published, and the sentence says why, so nobody has to",
+      "reconstruct it from a deleted release. To withdraw a live row again, copy its entry into products.<product>.unavailable.<os>",
+      "with the same reason, which is what withheld cortex/android from 03:50 to 04:01 on 2026-12-12 until 5.16.24 existed."
+    ],
+    "cortex": {
+      "android": {
+        "tags": [
+          "cortex-android-v5.16.21",
+          "cortex-android-v5.16.22"
+        ],
+        "withdrawn_at": "2026-12-12",
+        "reason": "The Android builds 5.16.21 and 5.16.22 were taken down because their splash sat flat for eight seconds after the page said it had painted. Their releases were deleted and their git tags left behind, so every row naming them answered 404 through the router.",
+        "replaced_by": "cortex-android-v5.16.24, published 2026-12-12T03:57:38Z, asset 5612060 bytes and answering 200 end to end"
+      }
+    }
+  },
+  "_note_alhayat_room": "alhayat-room's seven declarations said 'No build of Al-Hayat Room has been published yet.' Measured 2026-12-15 22:28Z: the router answers 1.5.22 for windows, linux and linux-deb, 1.5.12 for android, no_asset for mac and mac-intel (the desktop release carries no macOS asset), and not_available for web. So the sentence was false for four cells and the wrong sentence for three, and the declarations are removed rather than left to win over builds that exist - the same repair IDENT web got on 2026-12-14.",
+  "_remeasured": {
+    "2026-12-15T22:28Z": {
+      "against": "the live router, /version/<product>/<os> for each of the thirteen cells",
+      "products": [
+        "alhayat-room",
+        "stash"
+      ],
+      "result": "alhayat-room: seven declarations removed (four answered builds); the three cells that are still not downloads now carry their own answers - mac and mac-intel say the 1.5.22 desktop release carries no macOS build (route no_asset), and web says the room runs at its own site. stash: six kept (five answered no_release, web answered not_available)."
+    },
+    "alhayat-room_mac_2026-12-16": "mac and mac-intel declarations removed: run 49758325567 resolved alhayat-room 1.5.23 for mac and mac-intel and withheld both because these declarations still described 1.5.22. A record outliving the fact it recorded withholds something current, which is the inverse of publishing something stale and the same defect. The web product decision is untouched."
+  }
 }
