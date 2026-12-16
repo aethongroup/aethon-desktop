@@ -185,6 +185,9 @@ jobs:
       # a client's yard app, so a device screenshot is a picture of somebody else's inventory, prices and names, and
       # an artifact in a public repository is downloadable by anyone with read access - which is everyone. The gate's
       # own assertions decide pass or fail and print the frame names; the frames stay on the runner.
+      # openssl cms -recip takes a certificate, not a bare public key: the first attempt passed a PEM public key and
+      # the step failed before anything was encrypted. .github/device-evidence-public.pem is a self-signed certificate
+      # for this purpose; the private key is held outside the repository and is what decrypts.
       # The frames are evidence of what an unreleased build does, so they are not published into a public
       # repository as they are - an artifact there is downloadable by anyone with read access. They are also not
       # thrown away: a run that measures something and destroys the measurement has to be done again, and the
