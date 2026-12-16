@@ -17,7 +17,9 @@
       "surface": "datumhq",
       "project": "datumhq",
       "repo": "aethongroup/site-datum",
-      "workflow": ""
+      "workflow": "",
+      "records_itself": true,
+      "records_itself_why": "From 2026-12-16 site-datum writes this surface's line itself: tools/deploy.sh records the deployment immediately after its upload returns and commit-record.sh pushes the line, so the owner's record is the writer. The clock below skips it because a fallback that can also write is how two records start disagreeing about one deployment - it stays here as the surface's declaration, and provenance-check still reads it (the owner's record first, the writer's only if the owner's has no line)."
     },
     {
       "surface": "lucid-aethon",

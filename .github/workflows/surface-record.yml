@@ -199,11 +199,22 @@ jobs:
           # Only surfaces this repository cannot hear: its own are recorded by the listener above, and the ones
           # flagged not_on_this_account have no project on the account this token reads, so the host read would
           # refuse every half hour and say nothing new.
+          # records_itself is a surface whose own repository writes the line, so this clock does not: one fact,
+          # one writer, and the writer is the repository that owns the surface. Measured 2026-12-16: datumhq began
+          # writing its own line from tools/deploy.sh, and a clock that kept writing one beside it would be the
+          # second writer for the same deployment - the state where two records disagree six weeks later.
           mapfile -t SURFACES < <(jq -r '.surfaces[]
             | select(.repo != "aethongroup/aethon-desktop")
             | select(.not_on_this_account != true)
+            | select(.records_itself != true)
             | .surface' tools/ci/surfaces.json)
-          test "${#SURFACES[@]}" -gt 0 || { echo 'FAIL: tools/ci/surfaces.json names no surface outside this repository, so this job has nothing it was written for'; exit 1; }
+          mapfile -t SELF < <(jq -r '.surfaces[]
+            | select(.records_itself == true)
+            | .surface' tools/ci/surfaces.json)
+          if [ "${#SELF[@]}" -gt 0 ]; then
+            echo "not watched here, because their own repositories record them: ${SELF[*]}"
+          fi
+          test "${#SURFACES[@]}" -gt 0 || { echo 'FAIL: tools/ci/surfaces.json names no surface outside this repository that this clock should watch, so this job has nothing it was written for'; exit 1; }
           echo "watching ${#SURFACES[@]} surface(s): ${SURFACES[*]}"
           bad=0
           for s in "${SURFACES[@]}"; do
