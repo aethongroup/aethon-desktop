@@ -191,6 +191,29 @@ jobs:
             esac
           fi
 
+      - name: The device this gate got can install the APK it was given
+        # STASH ships arm64-v8a and armeabi-v7a, and this gate runs on an x86_64 emulator, so a shipping APK
+        # cannot be installed here at all: run 49835777431 died with INSTALL_FAILED_NO_MATCHING_ABIS and the
+        # sentence it printed read like the app's fault. The ABIs are in the APK itself, so they are read out
+        # of it and compared with the device before anything is installed, and a mismatch is COULD-NOT-RUN
+        # naming both - the instrument's own limit, never a verdict about the app.
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK_ABIS=$(unzip -l stash.apk | grep -oE 'lib/[^/]+/' | sed 's|lib/||;s|/||' | sort -u | tr '\n' ' ')
+          DEV_ABI=$(adb shell getprop ro.product.cpu.abi 2>/dev/null | tr -d '\r' | tail -1)
+          echo "the APK carries: ${APK_ABIS:-<none>}"
+          echo "the device is:   ${DEV_ABI:-<unreadable>}"
+          if [ -z "${DEV_ABI:-}" ]; then
+            echo "COULD-NOT-RUN: the device did not report its ABI, so whether this APK can install on it was not measured. Nothing here is a verdict about the app."
+            exit 3
+          fi
+          case " $APK_ABIS " in
+            *" $DEV_ABI "*) echo "PASS: the device's $DEV_ABI is one of the APK's ABIs" ;;
+            *) echo "COULD-NOT-RUN: the APK carries $APK_ABIS and this emulator is $DEV_ABI, so the install cannot succeed on this device. That is this gate's device class, not the app: build the gate APK with the device's ABI in ABIS (stash-build.yml takes a space-separated abis input) or give the gate a device the app ships for."
+               exit 3 ;;
+          esac
+
       - name: Fetch the published app, so the update path can be asked about
         shell: bash
         env:
