@@ -1353,3 +1353,43 @@ The shape that works: 063 carries the page without its final newline, the chunks
 are deleted rather than emptied, and 110 keeps the closing backtick. Then the resolved bytes are identical,
 which is what the page-digest guard proves - and it proves it in one line, so the next person does not have
 to count newlines to find out whether a port is right.
+
+## A scheduled run can conclude success with its deploy job skipped (measured 2026-12-16)
+
+`dl-worker-deploy.yml` ran on its 03:41 schedule as run 49712092884 and GitHub reports it `success`. Its
+`deploy` job is `skipped`, so the step that puts a GitHub token on the Worker and reads a route back to prove
+it took never ran. The Worker was answering `matching-refs eon-desktop-v answered 401` for every digest and
+HTTP 503 for every `/version` route it resolves upstream at the time, and it still was after that green run.
+A green schedule that refreshed nothing is worse than a red one: it looks like the lane is watched.
+
+The conclusion of a run speaks only for the jobs that ran. Anywhere a job carries an `if:` that can skip it,
+the run's colour says nothing about that job, and a scheduled deploy in that shape needs to say so in words
+("the deploy job was skipped, so nothing was refreshed") rather than inherit the run's green. The same class
+as a dispatch step that exits zero: the outcome that matters is the one the job prints, not the one the run
+reports.
+
+Still unknown: whether the 401 is the revoked classic PAT in the Worker secret, the way it was in
+`secrets.RELEASE_TOKEN` on runs 49702554379 and 49706170749. That is the router lane's to settle; the
+download lane's part is only that the schedule that should have re-put the token did not run its deploy.
+
+## A self-test that exits the process it was imported into is not a check (measured 2026-12-16)
+
+`derive-downloads.mjs --self-test` has been run by `downloads-page.yml` and `workflow-hygiene.yml` and has
+printed six release-window cases and exited, without executing a single case of its own. The cause is one
+line: `release-window.mjs` ran its self-test at import time and called `process.exit`, and
+`derive-downloads.mjs` imports `stopBefore` from it, so the importer's own block below never ran. Every rule
+planted in `derive-downloads.mjs` - the EON regression replay, the changed-asset case, the edge rules, the
+router parity table - was unexercised while both workflows stayed green.
+
+The fix is the shape to keep: the window cases return their failures, the importer owns the exit, the module
+still runs standalone from its own entry point, and the run's first line names which file is running so the
+next break shows in the log. A case added after this was checked by putting the defect back: with the reader
+restored to its old two-answer form the run exits 1 and names the case, which is the only proof a fixture is
+worth anything.
+
+The defect that made the missing case matter: the link check read a body inside a try and then decided
+`verdict` from the status, which was already 200 before the body was read. A read that threw at 11,861,593 of
+103,615,031 bytes left the digest empty and the count partial and the row still went `ok`; the empty digest
+skipped the digest check, and the partial count was compared against the row's size, which quarantined a
+correct row on run 49707645941. Three answers, never two: ended with a digest, failed mid-read, or ended
+short of its own `content-length`. The last two are transient and then could-not-measure.
