@@ -77,12 +77,36 @@ selftest() {
   git -C "$T" init -q
   git -C "$T" -c user.name=selftest -c user.email=selftest@example.invalid add -A >/dev/null 2>&1
   git -C "$T" -c user.name=selftest -c user.email=selftest@example.invalid commit -qm "selftest tree" >/dev/null 2>&1
+  # version.json is a build output and has not been committed since 2026-12-15, so a throwaway tree has none -
+  # and the re-stamp step, which is the step this harness exists to exercise, could never run: it read a file
+  # the tree does not carry and died on FileNotFoundError. The harness now writes the document the build
+  # writes, carrying the id build-id.py derives for this tree, so the stamp guard and the re-stamp agree about
+  # what the tree is before any case moves it.
+  ST_ID=$( cd "$T/cortex/site-src" && python3 ../../tools/release/build-id.py cortex --from-tree public ) \
+    || { echo "SELF-TEST FAIL: build-id.py could not derive an id for the throwaway tree, so no case below could re-stamp it"; return 1; }
+  # The document carries the version as well as the id: the stamp guard reads both, and a version.json without
+  # one stops the run at "carries no x.y.z version" before any case reaches its own refusal.
+  ST_VER=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["version"])' "$T/cortex/site-src/package.json") \
+    || { echo "SELF-TEST FAIL: the throwaway tree's package.json carries no version, so the stamp guard could not be satisfied"; return 1; }
+  # id_def travels with it: the script refuses a version.json without one as "a legacy-shape tree, not a cortex
+  # site build", which is the same refusal the 2026-12-14 publish from the standalone repo earned. The number is
+  # read from the same products.json the gates read, never typed here.
+  ST_IDDEF=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["cortex"]["web"]["build"]["id_def"])' \
+    "$T/tools/release/products.json") \
+    || { echo "SELF-TEST FAIL: products.json names no id_def for cortex, so the tree shape could not be written"; return 1; }
+  printf '{"product": "cortex", "build": "%s", "version": "%s", "id_def": %s, "commit": "selftest", "generated": "2026-01-01T00:00:00.000Z"}\n' \
+    "$ST_ID" "$ST_VER" "$ST_IDDEF" > "$T/cortex/site-src/public/version.json"
   cp -a "$T/cortex/site-src/public" "$T/public.orig"
   cp -a "$T/cortex/site-src/functions" "$T/functions.orig"
   # A host that serves one thing: an old build.json, so the backwards-deploy guard can be satisfied without
   # the account. Every case that reaches step 3 needs it.
-  mkdir -p "$T/host"
+  mkdir -p "$T/host/api"
   printf '%s\n' '{"product":"cortex","commit":"0000000000000000000000000000000000000000","generated":"2020-01-01T00:00:00.000Z"}' > "$T/host/build.json"
+  # The stub host also answers /version.json and /api/health, which the read-back asks for before it can say
+  # anything about a deploy. Without them every case that got as far as the read-back stopped at CANNOT MEASURE
+  # and never reached its own refusal - which is how "no bundle line" reported exit 3 where it wanted 1.
+  printf '%s\n' '{"product":"cortex","build":"__BUILD__","version":"0.0.0"}' > "$T/host/version.json"
+  printf '%s\n' '{"ok":true}' > "$T/host/api/health"
   local PORT; PORT=$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')
   python3 -m http.server "$PORT" --bind 127.0.0.1 --directory "$T/host" >/dev/null 2>&1 &
   echo $! > "$T/host.pid"
