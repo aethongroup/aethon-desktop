@@ -110,6 +110,34 @@ if [ -z "$SERVED_BUILD" ]; then
   SERVED_BUILD=$(python3 tools/release/build-id.py "$PRODUCT" "$SITE/sw.js" 2>/dev/null | tail -1)
 fi
 
+# The served side has to agree with itself before it can be held against the tree.
+#
+# Measured live on 2026-12-16: aethonforge.pages.dev served a page stamped vc331498 while its version.json
+# and /api/health both said forge-v13bb264. One host, two ids, and the version document was the stale one -
+# so a guard that treats version.json as the truth about what is served would refuse a CORRECT deploy, and
+# would do it for a reason that has nothing to do with the tree. That is not a deploy to refuse: the site is
+# already lying about itself, and the only useful thing to do is name both ids and stop.
+SERVED_BUILD_JSON=""
+served_build_json=$(curl -sS --max-time 20 "$SITE/build.json" 2>/dev/null || true)
+if [ -n "$served_build_json" ]; then
+  SERVED_BUILD_JSON=$(printf '%s' "$served_build_json" | python3 -c "import json,sys
+try: print(json.load(sys.stdin).get('build') or '')
+except Exception: print('')" 2>/dev/null)
+fi
+if [ -z "$SERVED_BUILD_JSON" ]; then
+  SERVED_BUILD_JSON=$(curl -sS --max-time 20 "$SITE/api/health" 2>/dev/null \
+    | python3 -c "import json,sys
+try: print(json.load(sys.stdin).get('build') or '')
+except Exception: print('')" 2>/dev/null)
+fi
+if [ -n "$SERVED_BUILD" ] && [ -n "$SERVED_BUILD_JSON" ] && [ "$SERVED_BUILD" != "$SERVED_BUILD_JSON" ]; then
+  echo "SITE DISAGREES WITH ITSELF: $SITE/version.json says build $SERVED_BUILD and the build document it serves says $SERVED_BUILD_JSON."
+  echo "  This is not this tree's fault and nothing here was compared: the host is serving two answers about which"
+  echo "  build it is, so any verdict about a new tree would be a verdict about the wrong one. Redeploy the site,"
+  echo "  or fix whichever of the two documents is stale, then run this again."
+  exit 3
+fi
+
 # The label a payload would carry: the tree's own version.json when it names one, otherwise the package the
 # family is held to. PRISM's tree says "unstamped" and its number lives in the desk package.
 TREE_VERSION=$(python3 - "$TREE" "${DESK_FROM_SPEC:-}" <<'PY' 2>/dev/null
