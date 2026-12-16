@@ -2515,6 +2515,15 @@ jobs:
         working-directory: site-datum
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          # record-deployment.mjs reads CF_API_TOKEN and CLOUDFLARE_ACCOUNT_ID by those exact names, and this
+          # step exported only CLOUDFLARE_API_TOKEN, which wrangler reads. So the recorder saw neither and
+          # refused every datumhq deployment this job made: measured 2026-12-17 on 8dd9d6b2 (whose reason was
+          # lost in a captured variable, fixed in site-datum 4d09807) and on f0788410 (which printed it:
+          # "COULD-NOT-RUN: the host cannot be asked without CF_API_TOKEN ... and this run holds neither").
+          # Both are named in tools/ci/surfaces.json under unrecorded_deployments. Same secret as the token
+          # above, under the name the recorder asks for; the account id is the workflow's own ACCOUNT.
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
           # The release token, not GITHUB_TOKEN: check-built-not-served and assert-feed-newest read
           # releases across aethongroup repositories, and a repository-scoped token cannot see them.
           GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
