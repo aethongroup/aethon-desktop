@@ -755,7 +755,7 @@ jobs:
           # with: a version number and the page that version opens are then tied
           # together in one report. If the site moved during the run, this says so
           # instead of the build looking green over a page nobody checked.
-          curl -fsS -o /tmp/page-end.html "$SITE/" || { echo "FAIL: the store could not be read at the end of this run"; exit 1; }
+          curl -fsS -o /tmp/page-end.html "$SITE/" || { echo "COULD-NOT-RUN: the store could not be read at the end of this run, so whether it still serves the page this build was ordered with was not measured. That is a fact about this runner's network or the host's availability, not a finding about the app."; exit 3; }
           END=$(md5sum /tmp/page-end.html | cut -d' ' -f1)
           echo "page at the end of this run: $(stat -c%s /tmp/page-end.html) bytes md5 $END"
           echo "page this build was ordered with: $PAGE_MD5"
