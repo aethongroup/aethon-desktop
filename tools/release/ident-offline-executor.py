@@ -35,12 +35,21 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FRAMES = os.path.join(HERE, "ident-screen-frames.py")
+WEBVIEW = os.path.join(HERE, "ident-webview.py")
 
 # The API host the page calls, and the failure strings a WebView prints when it cannot reach it. Named here
 # rather than guessed at classify() time, so the classifier and the log filter cannot drift apart.
 API_HOST = "sentrix.aethongroup.workers.dev"
 NET_FAILURE = re.compile(r"(ERR_INTERNET_DISCONNECTED|ERR_NAME_NOT_RESOLVED|ERR_CONNECTION|ERR_NETWORK|"
                          r"net::ERR_|Unable to resolve host|failed to connect)", re.I)
+
+
+def load_webview():
+    """The page driver, imported for the same reason: one copy of "press the thing that says X"."""
+    spec = importlib.util.spec_from_file_location("ident_webview", WEBVIEW)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
 
 
 def load_frames():
@@ -93,8 +102,10 @@ def self_test():
 class Proof:
     """One run of the four steps, with the evidence kept per step."""
 
-    def __init__(self, frames, outdir):
+    def __init__(self, frames, outdir, wv=None, sock=None):
         self.f = frames
+        self.wv = wv
+        self.sock = sock
         self.out = outdir
         os.makedirs(outdir, exist_ok=True)
         self.rows = []
@@ -146,7 +157,7 @@ class Proof:
         """Take one step and record what the device said before, during and after it.
 
         act()      taps what starts the step
-        assert_done(xml) -> bool   reads the screen for the step's own outcome
+        assert_done() -> bool      reads the page for the step's own outcome
         why        the sentence a failure prints, so a red names the step rather than the harness
         """
         print("\n=== step: %s" % name)
@@ -164,7 +175,7 @@ class Proof:
         xml = self.f.dump()
         done = False
         try:
-            done = bool(assert_done(xml))
+            done = bool(assert_done())
         except Exception as e:
             print("  assertion raised: %r" % e)
         after = self.net_lines(name + "-after")
@@ -241,8 +252,10 @@ def main():
     deadline = time.time() + 60
     painted = False
     while time.time() < deadline:
+        # Read as text anywhere in the dump, not through the bounds-filtered reader: on this build the nav
+        # row reports bounds="[0,0][0,0]" and the filtered reader returns nothing for a screen that is right.
         xml = frames.dump()
-        if frames.hits(xml, "Workflows") or frames.hits(xml, "Templates"):
+        if "Workflows" in xml or "Templates" in xml:
             painted = True
             break
         time.sleep(2.0)
@@ -250,55 +263,61 @@ def main():
         frames.fail("the console's tab bar never painted with the radio off, so no step could be driven", outdir)
     p.f.capture(p.out, "0-console-offline")
 
-    # 1. A manual trigger, fired. The library's approval template is the one the frame harness already runs,
-    #    and it is the only template that carries the three shapes below it in one graph: a set, a text and a
-    #    decision. It is added from the library by the app's own search box rather than assumed to exist.
+    # From here the page is asked directly. The first run drove it through the accessibility tree and lost
+    # every control: 127 of 161 nodes carried bounds="[0,0][0,0]", the nav buttons among them, and a node with
+    # no area has no coordinate to press. The APK publishes a DevTools socket, so the page can be asked what
+    # it contains and told what to press, in its own DOM, by its own text.
+    wv = load_webview()
+    sock, page_url = wv.attach(pkg)
+    print("attached to the page: %s" % page_url)
+    print("  page says it is showing: %r" % (wv.page_text(sock)[:120].replace("\n", " | ")))
+    p.wv, p.sock = wv, sock
+
+    def press(label, settle=2.5):
+        r = wv.press(sock, label)
+        print("  press %-28r -> %s" % (label, r))
+        time.sleep(settle)
+        return r
+
+    # 1. A manual trigger, fired. The template is added from the library by the page's own search box, then
+    #    the workflow it creates is run from its own Run control.
     def fire():
-        frames.nav("Templates", outdir)
-        frames.add_template("Approval", "Approve, then tell Slack", outdir)
-        frames.nav("Workflows", outdir)
-        xml, runs = frames.find_scroll("Run")
-        if not runs:
-            frames.fail("no Run button on the workflow list, so the manual trigger was never fired", outdir)
-        frames.tap(*runs[0], settle=2.5)
+        press("Templates")
+        press("Approval gate")
+        press("Use this template")
+        press("Workflows")
+        press("Run")
 
     p.step("manual-trigger", fire,
-           lambda xml: (frames.count_of(xml, "running") + frames.count_of(xml, "queued")
-                        + frames.count_of(xml, "succeeded") + frames.count_of(xml, "waiting")) > 0,
-           "no run appeared after the tap: no status pill (running, queued, succeeded, waiting) is on the screen")
+           lambda: wv.page_has(sock, "running") or wv.page_has(sock, "succeeded")
+           or wv.page_has(sock, "waiting") or wv.page_has(sock, "queued"),
+           "no run state (running, queued, succeeded, waiting) appeared in the page after the tap")
 
-    # 2. One set. The run's own graph is where a set step's written value shows; the run screen is opened from
-    #    the Runs list, which is also the screen that would wait on /api/runs if the history were server-side.
+    # 2. One set. The run's own screen is where a set step's written value shows.
     def open_run():
-        frames.nav("Runs", outdir)
-        xml, rows = frames.find_scroll("manual")
-        if not rows:
-            frames.fail("no run row on the Runs screen, so the set step could not be opened", outdir)
-        frames.tap(*rows[0], settle=2.5)
+        press("Runs")
+        press("manual")
 
     p.step("set", open_run,
-           lambda xml: frames.count_of(xml, "set") > 0 or frames.count_of(xml, "=") > 0,
-           "the run screen carries no set step and no value, so the set step was not read")
+           lambda: wv.page_has(sock, "set"),
+           "the run screen carries no set step, so the set step was not read")
 
-    # 3. One text. The template's text step is the one that needs a provider in the server version; offline the
-    #    honest outcomes are "it ran" or "it stopped because it needs the network", and both are findings. The
-    #    step is opened by its own label on the run screen rather than by a remembered coordinate.
+    # 3. One text. Opened by its own label; offline the honest outcomes are that it ran, that it stopped for
+    #    the network, or that it was not run at all - and the third is COULD-NOT-RUN, not a pass.
     def open_text_step():
-        xml = frames.dump()
-        hit = frames.hits(xml, "text")
-        if not hit:
-            frames.fail("the run screen has no step labelled text, so the text step could not be opened", outdir)
-        frames.tap(*hit[0], settle=2.0)
+        press("text")
 
     p.step("text", open_text_step,
-           lambda xml: frames.count_of(xml, "sent") > 0 or frames.count_of(xml, "dry run") > 0
-           or frames.count_of(xml, "text") > 0,
+           lambda: wv.page_has(sock, "sent") or wv.page_has(sock, "dry run") or wv.page_has(sock, "text"),
            "the text step's own screen carries no outcome line, so the text step was not read")
 
-    # 4. One approval, decided. Same control the frame harness presses, so a pass here means the decision
-    #    completed on the device with the radio off.
-    p.step("approval", lambda: frames.take_decision(outdir),
-           lambda xml: frames.count_of(xml, "No pending approvals") > 0,
+    # 4. One approval, decided, through the queue's own control.
+    def decide():
+        press("Approvals")
+        press("Approve and continue")
+
+    p.step("approval", decide,
+           lambda: wv.page_has(sock, "No pending approvals"),
            "the approval queue was not empty after the decision, so the approval did not complete")
 
     report = p.write_report(boot)

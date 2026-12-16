@@ -88,7 +88,13 @@ jobs:
         # The classifier is the only part of this that can be tested without an emulator, so it is tested
         # here on every run: four planted slices, one for each verdict including the case where a step
         # completed while the network was being asked for.
-        run: python3 tools/release/ident-offline-executor.py --self-test
+        run: |
+          set -e
+          python3 tools/release/ident-offline-executor.py --self-test
+          # The websocket that carries the CDP call is proved against a stub socket on this runner before a
+          # device is asked for one: framing that is wrong would read as "the page said nothing".
+          python3 tools/release/ident-webview.py --self-test
+          python3 tools/release/ident-webview.py --selftest-server
 
       - name: Enable KVM
         run: |

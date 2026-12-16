@@ -21,6 +21,18 @@ about: a change that adds a refusal without adding a case.
     python3 tools/ci/lint-fixture-coverage.py --write    # record today's numbers (a debt, not an amnesty)
     python3 tools/ci/lint-fixture-coverage.py --report    # print the worst files and say what the count means
     python3 tools/ci/lint-fixture-coverage.py --self-test
+
+Converting a file to the declared-refusals contract, in this order, because the other order costs an hour:
+
+  1. convert the file (declare_refusal / declare at each refusal site, fired_refusal / fired in each case,
+     and a --refusals mode that runs the self-test and then dumps the two lists)
+  2. set "contract": "declared" on that file's entry in the record - by hand, one entry, nothing else
+  3. python3 tools/ci/lint-fixture-coverage.py --write-changed --only <path>
+
+Step 2 is the one that is easy to miss, and it does not fail loudly: --write-changed reads the record to
+decide HOW to measure a file, so a file whose entry is not yet flagged is measured by the old spelling
+count and the write records those numbers - 27 refusals and 11 cases for a file that declares 26 ids and
+fires 26, which then looks like a regression the conversion did not cause. Flag first, write second.
 """
 import datetime
 import glob
