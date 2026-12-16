@@ -5,7 +5,7 @@
 // shell in tools/desktop/shell carries the window, the window bar and the navigation rules,
 // and this writes the few facts that differ - product name, app id, version, icon, site -
 // into the assembled app. Nothing here knows what ORION or EON is.
-import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync, mkdtempSync, rmSync, chmodSync } from 'fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, copyFileSync, mkdtempSync, rmSync, chmodSync } from 'fs';
 import { join, extname } from 'path';
 import { tmpdir } from 'os';
 import { spawnSync } from 'child_process';
@@ -14,7 +14,7 @@ import { spawnSync } from 'child_process';
 // drifted the moment a file was added: updatelog.cjs went into the copy list and not into the fixture, so all
 // five assemble-smoke cases died with ENOENT before asserting anything and the red read as "the assembly is
 // broken" when the assembly was fine. A fixture that keeps a second copy of a list will always drift.
-const SHELL_FILES = ['main.js', 'preload.js', 'splash.html', 'updatelog.cjs', 'deb-after-install.sh'];
+const SHELL_FILES = ['main.js', 'about.js', 'preload.js', 'splash.html', 'updatelog.cjs', 'deb-after-install.sh'];
 import { declare, fired, dump } from '../ci/refusals.mjs';
 const ENGINE_DIR = arg('engine', false) || '';
 const ENGINE_ENTRY = arg('engine-entry', false) || '';
@@ -29,6 +29,7 @@ declare('win-icon-not-ico', 'FAIL: --win-icon is not an .ico, so it would be an 
 declare('engine-data-env-not-var-subdir', 'FAIL: --engine-data-env is not VAR=subdir');
 declare('required-flag-missing', 'FAIL: a required flag was not given, and the flag is named in the message');
 declare('version-not-semver', 'FAIL: --version is not x.y.z');
+declare('shell-requires-an-unshipped-module', 'FAIL: the shell requires a module the package does not carry, named');
 declare('shell-without-index-html', 'FAIL: the fetched shell has no index.html');
 declare('icon-missing', 'FAIL: no icon at the path given');
 declare('win-icon-missing', 'FAIL: no Windows icon at the path given');
@@ -96,6 +97,24 @@ if (process.argv.includes('--self-test') || WANT_REFUSALS) {
     const r = run(d, ['--win-icon', join(d, 'no-such.ico')]);
     fired('win-icon-missing');
     expectFail('a --win-icon path that does not exist is refused by name', r, 'no Windows icon at');
+  }
+  // 0a-requires. The case that would have caught about.js on 2026-12-16: main.js requires a module the
+  //     package does not carry, so the app dies before it paints - on a person's machine, not a runner.
+  {
+    const d = tree('requires-unshipped');
+    writeFileSync(join(d, 'template', 'main.js'), "const x = require('./ghost.js');\n");
+    const r = run(d);
+    fired('shell-requires-an-unshipped-module');
+    expectFail('a shell that requires a module the package does not carry is refused by name', r, "requires './ghost.js'");
+  }
+  // 0a-requires-ok. And the same tree with the module shipped assembles: the check refuses a missing file,
+  //     not a require.
+  {
+    const d = tree('requires-shipped');
+    writeFileSync(join(d, 'template', 'main.js'), "const x = require('./updatelog.cjs');\n");
+    const r = run(d);
+    if (r.code !== 0) bad('a shell whose every require is shipped assembles', r.out.trim().split('\n')[0]);
+    else pass('a shell whose every require is shipped assembles');
   }
   // 0a-engine. The three engine refusals, each fired rather than counted. They were added to the file without
   //     cases, which the coverage gate reported as 11 refusals against 14 - a rule nobody had watched fail.
@@ -366,6 +385,29 @@ chmodSync(join(out, 'build', 'after-install.sh'), 0o755);
 // the template it is copied, and if it is copied it is named in the allowlist.
 for (const f of SHELL_FILES) {
   copyFileSync(join(template, f), join(out, f));
+}
+
+/* The list above is a list of files beside a program that requires them, and a list beside a program falls
+ * behind - updatelog.cjs fell behind once (FERRY 0.1.5 died on "Cannot find module './updatelog.cjs'"), and
+ * about.js fell behind again on 2026-12-16: main.js required it, the package did not carry it, and every
+ * desktop package assembled after 14:43 died before it painted. Both were found by somebody running the
+ * app, which is the most expensive place to find it.
+ *
+ * So the requires are read out of the shell and every relative one must be in the package. A require that
+ * is neither shipped nor a node builtin is refused here, by name, before anything is assembled. */
+const shellText = readFileSync(join(out, 'main.js'), 'utf8');
+const BUILTINS = new Set(['electron', 'fs', 'path', 'https', 'http', 'crypto', 'child_process', 'url', 'os', 'util', 'events', 'stream', 'net', 'zlib', 'assert', 'querystring', 'buffer', 'worker_threads', 'module']);
+const required = new Set();
+for (const m of shellText.matchAll(/require\(\s*['"]([^'"]+)['"]\s*\)/g)) {
+  const id = m[1];
+  if (id.startsWith('.')) required.add(id.replace(/^\.\//, ''));
+  else if (!BUILTINS.has(id)) required.add(id);   // a bare package: electron-builder vendors it, so it is not ours to copy
+}
+const shipped = new Set(readdirSync(out));
+const missing = [...required].filter((f) => !shipped.has(f) && !f.includes('/'));
+if (missing.length) {
+  console.log(`FAIL: the shell requires ${missing.map((f) => `'./${f}'`).join(', ')} and the package does not carry ${missing.length === 1 ? 'it' : 'them'}. A required module is not optional: add it to SHELL_FILES so it is copied, or the app dies before it paints - "Cannot find module './${missing[0]}'" on a person's machine, not on a runner.`);
+  process.exit(1);
 }
 // Every value is set on the parsed object, never spliced into the template's text. The template is JSON
 // whose placeholders are string values, so it parses as it stands; filling the strings afterwards and letting
