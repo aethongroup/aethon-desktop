@@ -250,23 +250,21 @@ jobs:
         shell: bash
         run: |
           set -e
-          # A runner whose apt index is mid-sync answers "Unable to locate package imagemagick" and
-          # that killed a proving run 24 s in, before anything about the app was read (run 48468945467,
-          # apt exit 100). The Nur device gate installs nothing - it requires magick and says so - so
-          # there is no recipe to copy from it; what this step can do is retry, and say plainly when
-          # the package index is the reason rather than leaving a bare exit code behind.
-          if ! command -v magick >/dev/null && ! command -v convert >/dev/null; then
-            for attempt in 1 2 3; do
-              sudo apt-get update -qq || echo "apt-get update failed on attempt $attempt"
-              if sudo apt-get install -y -qq imagemagick; then break; fi
-              echo "imagemagick install failed on attempt $attempt - this is the runner's package index, not the app"
-              sleep 15
-            done
+          # A runner whose apt index is mid-sync answers "Unable to locate package imagemagick" and that
+          # killed a proving run 24 s in, before anything about the app was read (run 48468945467, apt exit
+          # 100). The retries below stay, because a mid-sync index really does settle; what changes is who
+          # does them and what a failure is called. tools/ci/require-binaries.sh tries the image's own
+          # lists first, sets aside any source that answers 403, and retries - and a package it still
+          # cannot provide is COULD-NOT-RUN, exit 3, not FAIL. Nothing about the app was measured when a
+          # runner has no imagemagick, so a red here would blame the product for the machine.
+          if ! { command -v magick >/dev/null || command -v convert >/dev/null; }; then
+            bash tools/ci/require-binaries.sh imagemagick || {
+              rc=$?
+              echo "COULD-NOT-RUN: imagemagick could not be provided on this runner (require-binaries exited $rc), so nothing about the app was measured here. That is the runner's package index, not a build fault."
+              exit 3
+            }
           fi
-          if ! (command -v magick || command -v convert) >/dev/null; then
-            echo "FAIL: imagemagick is not on this runner after three attempts. Nothing about the app was measured; re-dispatch rather than reading this as a build fault"
-            exit 1
-          fi
+          command -v magick || command -v convert
 
       - name: Take the store's mark and the page the app opens
         shell: bash
