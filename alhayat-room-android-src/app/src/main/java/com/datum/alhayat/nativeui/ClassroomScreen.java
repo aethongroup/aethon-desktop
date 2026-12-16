@@ -13,9 +13,10 @@ import android.widget.TextView;
    inside the app's own chrome. Nothing is opened from the live page - the bytes are in the APK - and
    the header, the back button and the frame are the shell's, not the page's.
 
-   The shell's language and theme are handed to the engine through the storage keys it reads, so one
-   switch drives both. The engine is reloaded after the handshake because it reads those keys once, at
-   start. */
+   The lessons are Arabic, and that is not a defect to be patched over: the header says so in whichever
+   language the shell is in, so a shell in English with Arabic lessons reads as deliberate. No key is
+   written into the engine's storage, because the engine reads none - checked against the live page,
+   which has no ah.lang and no language switch at all. */
 final class ClassroomScreen implements NativeRoot.Screen {
     private final NativeRoot root;
     private WebView web;
@@ -58,6 +59,10 @@ final class ClassroomScreen implements NativeRoot.Screen {
         head.addView(backBtn);
         col.addView(head);
 
+        /* The shell is bilingual; the lessons are Arabic, because that is what they are and what the
+           students read. Saying so in the header is the difference between deliberate and broken. */
+        r.body(col, root.t("المحتوى بالعربي","The lessons are in Arabic"));
+
         web = new WebView(r.act);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -72,25 +77,7 @@ final class ClassroomScreen implements NativeRoot.Screen {
         wlp.topMargin = Palette.dp(r.act, 8);
         col.addView(web, wlp);
 
-        handshake();
         web.loadUrl(r.localUrl("/classroom.html"));
         return col;
     }
-
-    /* The shell's two choices, written where the engine looks for them. The keys are the ones the
-       pages already use, and they are JSON: a plain string is ignored by the reader. */
-    private void handshake() {
-        final String js =
-                "try{"
-                + "localStorage.setItem('ah.lang', JSON.stringify(" + q(root.lang()) + "));"
-                + "localStorage.setItem('ah.theme', JSON.stringify(" + q(root.dark() ? "dark" : "light") + "));"
-                + "localStorage.setItem('ah.dir', JSON.stringify(" + q("ar".equals(root.lang()) ? "rtl" : "ltr") + "));"
-                + "window.__ahShell={lang:" + q(root.lang()) + ",theme:" + q(root.dark() ? "dark" : "light") + "};"
-                + "}catch(e){}";
-        web.post(new Runnable() {
-            @Override public void run() { web.evaluateJavascript(js, null); }
-        });
-    }
-
-    private static String q(String s) { return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\""; }
 }
