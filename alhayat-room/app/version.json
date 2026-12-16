@@ -1,13 +1,13 @@
 {
-  "version": "1.5.22",
-  "date": "2026-12-16",
+  "version": "1.5.23",
+  "date": "2026-12-17",
   "notes": {
-    "ar": "النسخة التي تحمل سطر الحقوق، وتفتح غرفة الخادم الحالي.",
-    "en": "The build that carries the credit line, and opens the room the host serves now."
+    "ar": "النسخة التي فيها سبع مواد ودروس وتمارين، بالشكل الداكن الزجاجي اللي اخترته.",
+    "en": "Seven subjects with lessons and exercises, in the dark glass look he chose."
   },
   "versionCode": 10522,
   "versionName": "1.5.22",
-  "webVersion": "1.5.22",
+  "webVersion": "1.5.23",
   "size": 3915035,
   "sha256": "47780e04a06dce28afb2755a92c36402bfdab0af82b5b45f7c7da3b30a4a09e8",
   "apk": "https://github.com/aethongroup/aethon-desktop/releases/download/alhayat-room-android-v1.5.22/AlHayat-Room-1.5.22.apk"

@@ -49,7 +49,11 @@ public class MainActivity extends Activity {
     /* The app's own screens, built in nativeui/, instead of the page inside a WebView. true is the
        native product; false is the shell that shipped as 1.5.17, kept in the tree so the switch can
        go back if the native screens are not ready. */
-    static final boolean NATIVE_UI = true;
+    /* 2026-12-17: false. The native screens are a shell - they list subjects and open nothing, because the lesson
+       body, the exercise runner and the program window are still the next slice. The page has all of it in the look
+       he chose, so the app opens the page it already carries as a bundled asset, offline, against the same server.
+       The native track continues with no deadline, and flips back when it can open a lesson. */
+    static final boolean NATIVE_UI = false;
     /* the feed the page used to hand to the bridge. On the native path there is no page, so the app
        asks for itself: same feed, same Updater, so it still comes back after updating itself. */
     private static final String FEED_URL = "https://alhayat-room.aethongroup.workers.dev/version.json";
