@@ -663,8 +663,19 @@ jobs:
           # 46-frame 1080x2220 file, 7.05 s long, and the gate reported "0 frames read out of 598026
           # bytes" - a zero nobody measured. The reader is installed by name here, and the gate now
           # refuses to call a zero a measurement when the reader is absent.
+          # The runner's own apt sources can carry a third-party repository that no longer signs or
+          # answers. Measured 2026-12-16 on run 49782206599: packages.microsoft.com/ubuntu/26.04/prod
+          # answered 403 Forbidden and apt called the repository "no longer signed", so the update exited
+          # non-zero, set -e ended the step at 127 before ffmpeg was installed, and the gate never ran at
+          # all - the run reported no verdict because there was no gate, not because a row failed. The
+          # foreign source is dropped first (this job needs no .NET), the update and install are allowed to
+          # report a source they cannot use, and the assertion that follows is the one that decides:
+          # ffprobe cannot answer unless ffmpeg is really there.
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/azure-cli.list 2>/dev/null || true
           command -v ffprobe >/dev/null && command -v ffmpeg >/dev/null || {
-            sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; }
+            sudo apt-get update -qq || true
+            sudo apt-get install -y -qq ffmpeg || true; }
+          command -v ffprobe >/dev/null || { echo "COULD-NOT-RUN: ffmpeg could not be installed on this runner, so the recording could not be read and the gate did not run"; exit 3; }
           ffprobe -version | head -1
 
       - name: Install, open and check it lands on the store on an emulator
