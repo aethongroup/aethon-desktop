@@ -3,7 +3,11 @@
 #
 # Usage:
 #   require-gate-store-run.sh --repo <owner/repo> --run <run-id> --version <v> --version-code <n> \
-#                             --store <gate host> --commit <sha>
+#                             --store <gate host> --commit <sha> [--source <path>]
+#
+# --source is the app's own source tree (almahdy-android-src). It is required only when the gate-store run
+# and this publish are on different commits, and then the difference is read: an empty diff means the
+# measurement is about this app, a diff means it is not.
 #
 # Exit 0: that run measured this exact cut on the gate store, and its verdict is PASS. The rows it judged
 #         are the rows this publish stands on, and it prints them.
@@ -26,7 +30,7 @@
 # settle those rows and did not.
 set -u
 
-REPO=""; RUN=""; VERSION=""; CODE=""; STORE=""; COMMIT=""
+REPO=""; RUN=""; VERSION=""; CODE=""; STORE=""; COMMIT=""; SOURCE=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --repo) REPO=${2:-}; shift 2 ;;
@@ -35,6 +39,7 @@ while [ $# -gt 0 ]; do
     --version-code) CODE=${2:-}; shift 2 ;;
     --store) STORE=${2:-}; shift 2 ;;
     --commit) COMMIT=${2:-}; shift 2 ;;
+    --source) SOURCE=${2:-}; shift 2 ;;
     *) echo "COULD-NOT-RUN: $1 is not an argument this reads"; exit 3 ;;
   esac
 done
@@ -82,8 +87,32 @@ if [ "$CONCLUSION" != "success" ]; then
   exit 1
 fi
 if [ "$HEAD" != "$COMMIT" ]; then
-  echo "FAIL: run $RUN measured commit ${HEAD:-unread} and this publish is shipping $COMMIT. Two different trees are not the same cut, whatever the version says."
-  exit 1
+  # The two dispatches do not have to be the same commit: main moves under a publish lane all day, and a
+  # surface record or a tool edit between the two runs says nothing about the app. What has to be the same
+  # is the app's own source and the gate that measured it. So the difference is read rather than assumed:
+  # fetch the measured commit and diff the source tree. An empty diff means the measurement transfers; a
+  # diff means this publish is shipping something the gate-store run never saw, and that is a refusal.
+  if [ -z "$SOURCE" ]; then
+    echo "FAIL: run $RUN measured commit ${HEAD:-unread} and this publish is shipping $COMMIT, and no --source was named to show the app is unchanged between them. Two commits are not the same cut unless something reads the difference."
+    exit 1
+  fi
+  GIT=${GIT:-git}
+  if ! "$GIT" fetch -q --depth 1 origin "$HEAD" >/dev/null 2>&1 && ! "$GIT" fetch -q origin "$HEAD" >/dev/null 2>&1; then
+    echo "COULD-NOT-RUN: commit $HEAD could not be fetched, so whether $SOURCE is the same in the measured commit and this one is unknown"
+    exit 3
+  fi
+  if ! "$GIT" diff --quiet "$HEAD" "$COMMIT" -- "$SOURCE" >/dev/null 2>&1; then
+    CHANGED=$("$GIT" diff --name-only "$HEAD" "$COMMIT" -- "$SOURCE" 2>/dev/null | head -8)
+    if [ -n "$CHANGED" ]; then
+      echo "FAIL: run $RUN measured commit $HEAD and this publish ships $COMMIT, and $SOURCE is not the same in the two:"
+      printf '%s\n' "$CHANGED" | sed 's/^/    /'
+      echo "  A gate-store verdict is a verdict about the app it built, so it cannot stand for an app that changed under it."
+      exit 1
+    fi
+    echo "COULD-NOT-RUN: the difference between $HEAD and $COMMIT could not be read, so whether the app changed is unknown"
+    exit 3
+  fi
+  echo "commits differ ($HEAD measured, $COMMIT shipping) and $SOURCE is byte-identical between them, so the measurement is about this app"
 fi
 
 D=$(mktemp -d) || { echo "COULD-NOT-RUN: no temp dir, so the verdict could not be fetched"; exit 3; }

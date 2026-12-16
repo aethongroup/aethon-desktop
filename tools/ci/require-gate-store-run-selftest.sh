@@ -87,5 +87,33 @@ GH_ART=1
 green_meta; good_verdict
 run "a publish that names no gate-store run is could-not-run" 3 --repo aethongroup/aethon-desktop --version 1.0.26 --version-code 10026 --store almahdy-store-gate.pages.dev --commit $GOOD_SHA
 
-[ "$fails" = "0" ] && echo "SELF-TEST PASS: a green gate-store run for this cut permits the publish; a verdict that is not PASS, a red row, a failed run, a different commit, a different version code, the wrong store, an unnamed commit, a missing artifact and a missing run all refuse or say they could not read"
+# The two dispatches do not have to be the same commit, so the difference is read rather than assumed.
+# A stub git answers the fetch and the diff, and each case below is one way the reading can go.
+OTHER_SHA=bbbb1111cccc2222dddd3333eeee4444ffff5555
+cat > "$T/bin/git" <<'GITSTUB'
+#!/usr/bin/env bash
+set -u
+case "$1" in
+  fetch) [ "${GH_FETCH:-1}" = "1" ] || exit 1 ;;
+  diff)
+    case "$*" in
+      *--quiet*) [ "${GH_DIFF:-clean}" = "clean" ] && exit 0 || exit 1 ;;
+      *--name-only*) [ "${GH_DIFF:-clean}" = "clean" ] || printf 'almahdy-android-src/gate/run.sh\n' ;;
+    esac ;;
+  *) exit 0 ;;
+esac
+GITSTUB
+chmod +x "$T/bin/git"
+
+green_meta; good_verdict
+meta completed success $OTHER_SHA "Almahdy Android build, gate and publish"
+run "commits that differ with an unchanged app source still permit the publish" 0 "${args[@]}" --source almahdy-android-src
+
+GH_DIFF=dirty run "an app source that changed between the two commits refuses the publish" 1 "${args[@]}" --source almahdy-android-src
+GH_DIFF=clean
+run "commits that differ and no source named to show the app is unchanged refuses" 1 "${args[@]}"
+GH_FETCH=0 run "a measured commit that cannot be fetched is could-not-run" 3 "${args[@]}" --source almahdy-android-src
+GH_FETCH=1
+
+[ "$fails" = "0" ] && echo "SELF-TEST PASS: a green gate-store run for this cut permits the publish; a verdict that is not PASS, a red row, a failed run, a different commit, a different version code, the wrong store, an unnamed commit, a missing artifact, a missing run, a changed app source and an unreadable measured commit all refuse or say they could not read"
 exit "$([ "$fails" = 0 ] && echo 0 || echo 1)"
