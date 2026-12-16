@@ -67,10 +67,31 @@ const nameMatches = (pattern, name) => toRegex(pattern, false).test(name);
 
 /* One family, one verdict. */
 async function judge(ctx, fam) {
-  const url = `https://api.github.com/repos/${fam.repo}/releases?per_page=100`;
-  const r = await ctx.http(url, { Authorization: `Bearer ${ctx.token}`, Accept: 'application/vnd.github+json' });
-  if (!r.ok) return { product: fam.product, verdict: 'could-not-run', line: `${fam.product}: could not read ${fam.repo} (${r.status || 'no answer'}) - this family is unmeasured, not complete` };
-  const releases = Array.isArray(r.body) ? r.body : [];
+  /* Paged, because one page is not the repository. Measured 2026-12-16: this fleet published more than a hundred
+     releases in the day since CORTEX's newest published tag, so the single page held no cortex release at all and
+     the check answered "no release matches any declared tag pattern - the declaration and the repository
+     disagree" about a repository that held cortex-desktop-v5.87.4 and v5.87.4-r51, both published. A read that
+     cannot see a product must not report the product as absent from the repository. The walk stops as soon as it
+     has a match plus one more page (sibling tags of one version sit next to each other), and five pages is the
+     bound so a product with nothing published cannot turn this into a crawl. */
+  const releases = [];
+  let matched = false;
+  let readAny = false;
+  for (let page = 1; page <= 5; page += 1) {
+    const url = `https://api.github.com/repos/${fam.repo}/releases?per_page=100&page=${page}`;
+    const r = await ctx.http(url, { Authorization: `Bearer ${ctx.token}`, Accept: 'application/vnd.github+json' });
+    if (!r.ok) {
+      if (!readAny) return { product: fam.product, verdict: 'could-not-run', line: `${fam.product}: could not read ${fam.repo} (${r.status || 'no answer'}) - this family is unmeasured, not complete` };
+      break;
+    }
+    readAny = true;
+    const batch = Array.isArray(r.body) ? r.body : [];
+    releases.push(...batch);
+    const foundHere = batch.some((rel) => versionOf(rel.tag_name || '', fam.tags));
+    if (foundHere && matched) break;
+    if (foundHere) matched = true;
+    if (batch.length < 100) break;
+  }
   const versions = [];
   for (const rel of releases) {
     const v = versionOf(rel.tag_name || '', fam.tags);
@@ -102,12 +123,21 @@ function selfTest() {
     { product: 'COMPLETE', repo: 'o/r', tags: ['p-v{v}'], assets: { linux: ['p-{v}.AppImage'] } },
     { product: 'SPLIT', repo: 'o/r', tags: ['p-v{v}', 'p-mac-v{v}'], assets: { linux: ['p-{v}.AppImage'], mac: ['p-{v}.dmg'] } },
     { product: 'SHORT', repo: 'o/r', tags: ['f-v{v}'], assets: { apk: ['*.apk'], mac: ['*.dmg'] } },
-    { product: 'UNREADABLE', repo: 'gone/r', tags: ['x-v{v}'], assets: { apk: ['*.apk'] } }
+    { product: 'UNREADABLE', repo: 'gone/r', tags: ['x-v{v}'], assets: { apk: ['*.apk'] } },
+    /* The family sits on page 2, behind a full page of another product's releases. */
+    { product: 'PAGED', repo: 'paged/r', tags: ['pg-v{v}'], assets: { linux: ['pg-{v}.AppImage'] } }
   ];
   const ctx = {
     token: 't',
     http: async (url) => {
       if (url.includes('gone/r')) return { ok: false, status: 404, body: null };
+      /* A repository whose newest hundred releases are other products': the family this check is asked about is
+         on page 2. One page cannot see it, and a check that reads one page calls it absent. */
+      if (url.includes('paged/r')) {
+        const page = Number((url.match(/[?&]page=(\d+)/) || [])[1] || 1);
+        if (page === 1) return { ok: true, status: 200, body: Array.from({ length: 100 }, (_, i) => ({ tag_name: 'other-v9.9.' + i, assets: [] })) };
+        return { ok: true, status: 200, body: [{ tag_name: 'pg-v2.0.0', assets: [{ name: 'pg-2.0.0.AppImage' }] }] };
+      }
       const all = [
         { tag_name: 'p-v1.0.0', assets: [{ name: 'p-1.0.0.AppImage' }] },
         { tag_name: 'p-v1.1.0', assets: [{ name: 'p-1.1.0.AppImage' }] },
@@ -117,7 +147,7 @@ function selfTest() {
       return { ok: true, status: 200, body: all };
     }
   };
-  const want = { COMPLETE: 'pass', SPLIT: 'pass', SHORT: 'red', UNREADABLE: 'could-not-run' };
+  const want = { COMPLETE: 'pass', SPLIT: 'pass', SHORT: 'red', UNREADABLE: 'could-not-run', PAGED: 'pass' };
   return { fams, ctx, want };
 }
 
