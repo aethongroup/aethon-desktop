@@ -1172,7 +1172,7 @@ jobs:
               # Where the rows the publishing store cannot answer were judged, said here so nobody reads a
               # red leg on this run as a failed release: the release decision is this verdict plus that run.
               echo ""
-              echo "Measured in two places, on purpose. The store this build points at carries no test account, so the rows that need a signed-in page - the back button, the nav button, the control tap, the camera and his own mode - were judged on the gate store in run ${{ inputs.gate_store_run }}, and this publish refused unless that run verdict was a pass for this same version, version code, gate store and app source. If the gate own leg on this publishing run shows red, that is the rows this store cannot answer, not a failed release."
+              echo "Measured in two places, on purpose. The store this build points at carries no test account, so the rows that need a signed-in page - the back button, the nav button, the control tap, the camera and his own mode - were judged on the gate store in run ${{ inputs.gate_store_run }}, and this publish refused unless that run's verdict was a pass for this same version, version code, gate store and app source. If the gate's own leg on this publishing run shows red, that is the rows this store cannot answer, not a failed release."
               echo ""
               echo "What the gate measured on this build:"
               sed -n 's/^passed=/  rows passed: /p;s/^failed=/  rows failed: /p;s/^not_applicable=/  rows not applicable to this device: /p' verdict/verdict.txt
