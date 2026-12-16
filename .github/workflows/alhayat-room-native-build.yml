@@ -211,6 +211,19 @@ jobs:
           cat > "$GITHUB_WORKSPACE/smoke.sh" <<'SMOKE'
           set -uo pipefail
           PKG=com.alhayat.room
+          # A feed the app will really read, on this host, with a build above the one in the APK. The apk it
+          # names is a dead address on the guest on purpose: the offer, the press and the refusal are what
+          # this proves, and nothing here installs anything.
+          FEED_DIR=$(mktemp -d)
+          cat > "$FEED_DIR/version.json" <<FEED
+          {"version":"9.9.9","versionName":"9.9.9-smoke","versionCode":99999,"size":12345,
+           "sha256":"0000000000000000000000000000000000000000000000000000000000000000",
+           "apk":"http://127.0.0.1:9/none.apk",
+           "notes":{"ar":"نسخة تجريبية للاختبار","en":"A smoke build, for the walk"}}
+          FEED
+          (cd "$FEED_DIR" && python3 -m http.server 8099 >/dev/null 2>&1 &) || true
+          FEED_URL="http://10.0.2.2:8099/version.json"
+          echo "the feed this walk serves: $FEED_URL" 
           # Two addresses for one server, and they are not interchangeable: the app on the guest reaches its
           # host at 10.0.2.2, and this walk runs on the host itself, where that address is nothing. The chat
           # step used $BASE and could not post, so on run 49796386225 the app was never asked anything.
@@ -283,7 +296,7 @@ jobs:
           # Launched in Arabic, because that is what a student's phone is and what he asked to see: the
           # guest's own locale is English, and the app follows it, so without this every picture would be
           # the English app. A debug build takes the language from the launch; a release build ignores it.
-          adb shell am start -W -n "$LAUNCHER" --es base "$BASE" --es lang ar 2>&1 | sed 's/^/  /'
+          adb shell am start -W -n "$LAUNCHER" --es base "$BASE" --es lang ar --es feed "$FEED_URL" 2>&1 | sed 's/^/  /'
           # The opening, photographed before it clears. -W returns when the launch is complete and the
           # opening holds for 1.25s after that, so this lands inside it - the one picture that shows the
           # app has an opening rather than starting on the entry screen. If the machine is slow enough to
@@ -292,6 +305,10 @@ jobs:
           sleep 8
           shot 1-entry-ar
           GOT="entry"
+
+          # The installer's own switch. A person turns this on in Settings; here it is turned on for the
+          # guest, so the walk tests the app's update path rather than Android's permission dialog.
+          adb shell appops set "$PKG" REQUEST_INSTALL_PACKAGES allow >/dev/null 2>&1 || true
 
           say "2. an account on the harness's own server, then the rooms screen"
           # The guest renders the app in English unless its locale says otherwise, so a walk that knows only
@@ -319,6 +336,76 @@ jobs:
           else
             BAD="$BAD rooms"
             fail "FAIL: the rooms screen never appeared after the account was made - the entry screen is still what is on the guest, and the line above says what it is showing"
+          fi
+
+          say "2a. the update line, and nothing moves until it is pressed"
+          OFFER=$(adb logcat -d 2>/dev/null | grep -m1 "AlHayatUpdate.*update offered" || true)
+          echo "  the app's own check said: ${OFFER:-<nothing>}"
+          if [ -z "$OFFER" ]; then
+            BAD="$BAD update-offer"
+            fail "FAIL: the app never offered the build the feed names, so the update check did not reach a prompt on the native path"
+          else
+            GOT="$GOT update-offer"
+            say "the update check offered $OFFER"
+          fi
+          if texts | grep -q "9.9.9-smoke"; then
+            shot 2a-update-line-ar
+            say "the rooms screen carries a line naming the build the feed offers"
+          else
+            BAD="$BAD update-line"
+            fail "FAIL: the check offered a build but no line on the rooms screen names it; the guest is showing: $(texts)"
+          fi
+          if tap "update-row"; then
+            sleep 2
+            shot 2a-update-confirm-ar
+            if texts | grep -q "9.9.9-smoke"; then
+              say "the confirmation names the build before anything is downloaded"
+            else
+              BAD="$BAD update-confirm"
+              fail "FAIL: pressing the update line opened nothing that names the build; the guest is showing: $(texts)"
+            fi
+            if adb logcat -d 2>/dev/null | grep -q "update download started"; then
+              BAD="$BAD update-downloads-early"
+              fail "FAIL: a download started while the confirmation was open, before anyone answered it"
+            else
+              say "nothing downloaded while the confirmation was open"
+            fi
+            say_tap "later" "لاحقاً" "Later" || true
+            sleep 1
+            if adb logcat -d 2>/dev/null | grep -q "update download started"; then
+              BAD="$BAD update-later"
+              fail "FAIL: Later started a download"
+            else
+              say "Later downloaded nothing"
+            fi
+            tap "update-row" || true
+            sleep 2
+            say_tap "update" "تحديث" "Update" || true
+            sleep 10
+            if adb logcat -d 2>/dev/null | grep -q "update download started: 9.9.9-smoke"; then
+              GOT="$GOT update-start"
+              say "the press started the download of the build it named"
+            else
+              BAD="$BAD update-start"
+              fail "FAIL: pressing Update did not start the download - the log has no 'update download started' for 9.9.9-smoke"
+            fi
+            if adb logcat -d 2>/dev/null | grep -q "update failed: failed download"; then
+              say "the download failed and the updater reported which step failed"
+            else
+              BAD="$BAD update-failure"
+              fail "FAIL: the dead address was never reported back to the shell as a download failure"
+            fi
+            if texts | grep -qE "النزيل وقف|The download stopped"; then
+              shot 2a-update-failed-ar
+              GOT="$GOT update-words"
+              say "the line says why in words a person can act on"
+            else
+              BAD="$BAD update-words"
+              fail "FAIL: the failure never became a sentence on the screen; the guest is showing: $(texts)"
+            fi
+          else
+            BAD="$BAD update-row-control"
+            fail "FAIL: no update-row control answered on the rooms screen, so the offer was never pressed"
           fi
 
           # Both palettes, on the rooms screen, where the two switches live, with the language the launch asked for. The theme

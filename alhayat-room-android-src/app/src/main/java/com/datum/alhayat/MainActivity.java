@@ -99,9 +99,16 @@ public class MainActivity extends Activity {
             if (BuildConfig.DEBUG && it != null && it.getStringExtra("lang") != null) {
                 nativeRoot.setLang(it.getStringExtra("lang"));
             }
+            /* and a debug build may be pointed at another update feed, so the walk can prove the offer
+               without a fixture on production. A release build ignores it, like base and lang. */
+            if (BuildConfig.DEBUG && it != null && it.getStringExtra("feed") != null) {
+                nativeRoot.setFeed(it.getStringExtra("feed"));
+            }
             setContentView(nativeRoot);
             nativeRoot.start();
-            Updater.check(this, FEED_URL);
+            /* the same feed the screen's own line reads, so a harness pointed at its own feed never touches
+               production, and a release build reads the one document it always read */
+            Updater.check(this, nativeRoot.feedUrl());
             return;
         }
         /* no permission is asked here on purpose: each one is asked at the moment it is used, with

@@ -21,12 +21,15 @@ public class InstallReceiver extends BroadcastReceiver {
                 try { c.startActivity(confirm); } catch (Throwable e) {}
             }
             MainActivity.js("window.__upd&&window.__upd('confirm','')");
+            Updater.note("confirm", "", "");
             return;
         }
         if (status == PackageInstaller.STATUS_SUCCESS) {
             MainActivity.js("window.__upd&&window.__upd('installed','')");
+            Updater.note("installed", "", "");
         } else {
             MainActivity.js("window.__upd&&window.__upd('failed','install','" + codeFor(status, msg) + "')");
+            Updater.note("failed", "install", codeFor(status, msg));
         }
     }
 

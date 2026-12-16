@@ -28,7 +28,7 @@ import org.json.JSONObject;
    person their data. And nothing installs silently: Android shows its own screen and the person
    taps install. An app that replaces itself without that screen would be a worse thing to ship
    than an app that never updates. */
-final class Updater {
+public final class Updater {
     /* THE ADDRESS IS NOT THE THING TO CHECK.
      *
      * This used to be a list of host shapes, and every move of a file made it wrong: aethon-dl's
@@ -96,6 +96,7 @@ final class Updater {
                 act.startActivityForResult(new Intent(Settings.ACTION_SECURITY_SETTINGS), REQ_UNKNOWN);
             } catch (Throwable e2) {
                 MainActivity.js("window.__upd&&window.__upd('noperm','')");
+                note("noperm", "", "");
             }
         }
     }
@@ -117,6 +118,7 @@ final class Updater {
                     int code = c.getResponseCode();
                     if (code < 200 || code >= 300) {
                         MainActivity.js("window.__upd&&window.__upd('nofeed','HTTP " + code + "')");
+                        note("nofeed", "", "");
                         return;
                     }
                     InputStream in = c.getInputStream();
@@ -135,12 +137,15 @@ final class Updater {
                        banner. */
                     if (!publishedAsset(act, body)) {
                         MainActivity.js("window.__upd&&window.__upd('nofeed','pointer names no published build')");
+                        note("nofeed", "", "");
                         return;
                     }
                     MainActivity.js("window.__upd&&window.__upd('feed'," + JSONObject.quote(body) + ")");
+                    note("feed", body, "");
                 } catch (Throwable e) {
                     String m = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
                     MainActivity.js("window.__upd&&window.__upd('nofeed','" + esc(m) + "')");
+                    note("nofeed", "", "");
                 } finally {
                     if (c != null) { try { c.disconnect(); } catch (Throwable e) {} }
                 }
@@ -148,14 +153,28 @@ final class Updater {
         }).start();
     }
 
-    static void request(Activity act, String url, String sha, long size, String name) {
-        if (running) { MainActivity.js("window.__upd&&window.__upd('busy','')"); return; }
+    /* The native shell has no page to report to: MainActivity.js writes into a WebView that the native
+       path never creates, so every one of these messages was being dropped. The same words now also go
+       to a listener a screen can set, and that is the only way a screen learns what the updater did -
+       no second copy of the updater, and no screen deciding for itself whether an install worked. */
+    public interface Listener { void onUpdate(String kind, String a, String b); }
+    public static volatile Listener listener;
+
+    public static void note(String kind, String a, String b) {
+        Listener l = listener;
+        if (l == null) return;
+        try { l.onUpdate(kind, a == null ? "" : a, b == null ? "" : b); } catch (Throwable ignored) { }
+    }
+
+    public static void request(Activity act, String url, String sha, long size, String name) {
+        if (running) { MainActivity.js("window.__upd&&window.__upd('busy','')"); note("busy", "", ""); return; }
         pendingUrl = url;
         pendingSha = sha == null ? "" : sha.trim().toLowerCase(Locale.US);
         pendingSize = size;
         pendingName = name == null ? "" : name;
         if (needsUnknownSources(act)) {
             MainActivity.js("window.__upd&&window.__upd('needsource','')");
+            note("needsource", "", "");
             openUnknownSources(act);
             return;
         }
@@ -168,6 +187,7 @@ final class Updater {
         if (pendingUrl == null || running) return;
         if (needsUnknownSources(act)) {
             MainActivity.js("window.__upd&&window.__upd('noperm','')");
+            note("noperm", "", "");
             return;
         }
         start(act);
@@ -179,6 +199,7 @@ final class Updater {
         pendingUrl = null;
         running = true;
         MainActivity.js("window.__upd&&window.__upd('started','')");
+        note("started", "", "");
         new Thread(new Runnable() {
             @Override public void run() {
                 File tmp = new File(act.getCacheDir(), "update.apk");
@@ -189,13 +210,16 @@ final class Updater {
                     if (!sha.isEmpty() && !sha.equals(got)) {
                         tmp.delete();
                         MainActivity.js("window.__upd&&window.__upd('badhash','" + got + "')");
+                        note("badhash", got, "");
                         running = false;
                         return;
                     }
                     MainActivity.js("window.__upd&&window.__upd('verifying','')");
+                    note("verifying", "", "");
                     if (signedByAnotherKey(act, tmp)) {
                         tmp.delete();
                         MainActivity.js("window.__upd&&window.__upd('keychange','')");
+                        note("keychange", "", "");
                         running = false;
                         return;
                     }
@@ -206,6 +230,7 @@ final class Updater {
                         String m = e.getMessage() == null ? "" : e.getMessage();
                         String code = (m.contains("ENOSPC") || m.contains("space")) ? "storage" : "session";
                         MainActivity.js("window.__upd&&window.__upd('failed','install','" + code + "')");
+                        note("failed", "install", code);
                         running = false;
                     }
                 } catch (Throwable e) {
@@ -263,10 +288,12 @@ final class Updater {
             else if (m.contains("ENOSPC") || m.contains("space")) code = "disk";
         }
         MainActivity.js("window.__upd&&window.__upd('failed','download','" + code + "')");
+        note("failed", "download", code);
     }
 
     private static void progress(int pct, long got, long total) {
         MainActivity.js("window.__upd&&window.__upd('progress','" + pct + "','" + got + "','" + total + "')");
+        note("progress", String.valueOf(pct), "");
     }
 
     /* The installer, not our own file handling, decides where the package lives, so the app never
@@ -297,6 +324,7 @@ final class Updater {
             if (Build.VERSION.SDK_INT >= 31) flags |= PendingIntent.FLAG_MUTABLE;
             PendingIntent cb = PendingIntent.getBroadcast(act, id, done, flags);
             MainActivity.js("window.__upd&&window.__upd('installing','')");
+            note("installing", "", "");
             s.commit(cb.getIntentSender());
         } catch (Throwable e) {
             try { s.abandon(); } catch (Throwable e2) {}

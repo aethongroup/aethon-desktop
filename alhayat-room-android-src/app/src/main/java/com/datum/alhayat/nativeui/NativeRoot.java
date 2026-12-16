@@ -34,6 +34,10 @@ public final class NativeRoot extends FrameLayout {
     final SharedPreferences prefs;
     private final FrameLayout content;
     private int localPort = 8731;
+    /* where the update check reads its feed. Only a debug build can point it elsewhere, the same rule as
+       base and lang: a harness has to be able to prove the offer without touching production, and a
+       shipped app must not take its update feed from whoever started it. */
+    private String feedOverride;
     private Screen current;
 
     public interface Screen {
@@ -108,6 +112,13 @@ public final class NativeRoot extends FrameLayout {
 
     /* A debug build may be pointed at another room server by the launch. A release build refuses it: a
        shipped app must not take its server from whoever started it. */
+    public void setFeed(String f) {
+        if (!BuildConfig.DEBUG || f == null) return;
+        String t = f.trim();
+        if (t.isEmpty()) return;
+        feedOverride = t;
+    }
+
     public void setBase(String b) {
         if (!BuildConfig.DEBUG || b == null) return;
         String t = b.trim();
@@ -117,6 +128,18 @@ public final class NativeRoot extends FrameLayout {
     }
 
     public String localUrl(String file) { return "http://127.0.0.1:" + localPort + file; }
+
+    /* The update feed: the same document this app has always read, one level above the room base, so a
+       debug build pointed at another room server checks that server's feed and a release build checks
+       production. Nothing else in the app builds this URL. */
+    public String feedUrl() {
+        if (feedOverride != null) return feedOverride;
+        String b = base;
+        int i = b.indexOf("/room/");
+        String host = i > 0 ? b.substring(0, i) : b;
+        if (host.endsWith("/")) host = host.substring(0, host.length() - 1);
+        return host + "/version.json";
+    }
 
     /* ---- language and theme, both the person's choice, kept on the phone ---- */
 

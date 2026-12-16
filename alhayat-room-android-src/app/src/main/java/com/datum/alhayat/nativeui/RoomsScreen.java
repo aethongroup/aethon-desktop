@@ -18,6 +18,7 @@ final class RoomsScreen implements NativeRoot.Screen {
     private final NativeRoot root;
     private LinearLayout list;
     private TextView status;
+    private UpdateRow upd;
 
     RoomsScreen(NativeRoot r) { this.root = r; }
 
@@ -65,6 +66,18 @@ final class RoomsScreen implements NativeRoot.Screen {
             }
         });
         tools.addView(themeBtn, thlp);
+
+        /* The update line, when there is one: drawn here, on the screen the app opens on, and hidden
+           when there is nothing to offer or the feed could not be read. */
+        upd = new UpdateRow(r);
+        LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        ulp.topMargin = Palette.dp(r.act, 12);
+        col.addView(upd.view(), ulp);
+        upd.view().setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { upd.ask(); }
+        });
+        upd.check();
 
         LinearLayout card = new LinearLayout(r.act);
         card.setOrientation(LinearLayout.VERTICAL);
