@@ -298,6 +298,9 @@ var PRODUCTS = {
   // Whether the hub appears on the site is the user's decision and is not made by adding it here:
   // derive-downloads carries it as unlisted until he says otherwise.
   hub: { desk: ["hub-v"], mac: ["hub-v"], android: null, web: null },
+  // DATUM TV publishes one Android package per cut on its own tag family; it has no desktop or web payload
+  // yet, so those stay null rather than naming a prefix that would match nothing.
+  "datum-tv": { desk: null, mac: null, android: ["datum-tv-android-v"], web: null },
   // Al-Hayat Room is the live room at alhayat-room.aethongroup.workers.dev, a different app from alhayat above:
   // that one is the classroom page at alhayat-789.pages.dev and keeps its own routes, so an install from
   // before today is never orphaned. The desktop package publishes Linux, Windows and macOS on one tag from the
