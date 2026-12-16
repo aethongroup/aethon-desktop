@@ -946,8 +946,21 @@ jobs:
       - name: Install ImageMagick and the recording's reader
         if: steps.apk.outputs.found == 'true'
         run: |
-          command -v magick >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick; }
-          command -v magick
+          # One reader for the install, the same one the recording legs use. The chained form here -
+          # `apt-get update -qq && apt-get install` - is the 127 shape measured on 2026-12-16 in the other
+          # leg: when the refresh fails on a third-party source that answers 403 (packages.microsoft.com
+          # for ubuntu 26.04), the install never runs and the bare `command -v magick` below is the only
+          # thing left to report it. require-binaries.sh installs from the lists already on the image
+          # first, sets aside the sources that do not answer, and exits 3 when it still cannot provide the
+          # package - so a 403 here cannot leave magick missing and a red cannot read like an app defect.
+          if ! { command -v magick >/dev/null || command -v convert >/dev/null; }; then
+            bash tools/ci/require-binaries.sh imagemagick || {
+              rc=$?
+              echo "COULD-NOT-RUN: imagemagick could not be provided on this runner (require-binaries exited $rc), so the frames cannot be cut out of the recording and the opening is not measured. That is the runner's fault and not the recorder's."
+              exit 3
+            }
+          fi
+          command -v magick || command -v convert
           # opening.sh cuts its frames out of the device's recording, and this runner did not have
           # ffmpeg: run 48451083426 kept a healthy 46-frame mp4 and reported "0 frames" because the
           # reader was missing and `|| true` swallowed "command not found".
