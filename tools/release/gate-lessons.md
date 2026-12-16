@@ -3315,3 +3315,35 @@ Both were paid for once. Neither is a gate defect; both are the shape of the bui
 is the site lane's document and not something another lane regenerates: an id this lane cannot derive is an id
 it must not write. The manifest it produced was vf70cfba, the same id the stamper had written into version.json
 from the committed bytes, which is the cross-check that the two documents describe one tree.
+
+## A check that cannot be answered on a platform is not the same as a broken instrument (measured 2026-12-16)
+
+ALMAHDY's API 33 leg spent a morning red on twelve could-not-measure rows, and they were two different things
+wearing one word. The distinction is the only thing that decides what to do next, so it is written here:
+
+- **Declared, with the platform's own figure.** The answer exists somewhere; it does not exist here, and the
+  reason is a property of the platform. That emulator rasterizes every frame on the CPU and sampled at 1286 ms
+  per frame against an 800 ms bound, so no launch timing taken on it means anything - the box is 1.6x outside the
+  bound before the app does anything. Such a row is DECLARED with the figure it measured and does not decide the
+  job. The same bound stays a real check on a real device, which is where the answer lives.
+- **Broken instrument, stays red.** The answer exists and the tool that should produce it cannot: a strip whose
+  own reading never settles, a log whose count comes back unreadable, a probe whose clock goes backwards. These
+  stay red until the instrument is fixed. Nothing about the app is known from them, and moving them off the
+  verdict would be the same defect as a gate whose default is pass.
+
+The test is one question: does the answer exist anywhere? If yes and not here, declare it with its figure and
+move it to where it can be answered. If no, fix the instrument.
+
+### The calibration that follows from it
+
+A measurement can also be off because the *path* is off, and that is neither of the above: the answer exists,
+the tool works, and it is comparing against the wrong number. On 2026-12-16 ALMAHDY's recording row reported "no
+launch surface in 27 frames" while the frames were 15,000-colour pages dominated by (3, 4, 7) - and the app's own
+ground is #12161b, which is (18, 22, 27). The screencap path shifted every channel by about 15, and the row's
+tolerance is 12, so the app's own ground failed by three levels.
+
+The repair is a calibration, not a wider tolerance: capture a known colour through the same path in the same run,
+print the measured delta per channel in the row, and compare against the shifted value. A recalibrated constant
+in a script is the same trap as a regex - it describes the world at the moment somebody measured it, and quietly
+absorbs the next error. The delta has to be measured and printed every run, so that when the path changes under
+it the row says so instead of hiding it.
