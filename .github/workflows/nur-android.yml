@@ -1394,6 +1394,11 @@ jobs:
           # The Worker host is one fact in one place - the repository variable - and an unset one must
           # stop the step rather than fall back to a literal that stays correct until somebody changes
           # the variable and this line does not.
+          # The guard below tests $DL_WORKER_HOST, and this step only ever set FEED_ROUTE_BASE from the
+          # same variable, so DL_WORKER_HOST was unset and the guard fired on a run whose release had
+          # already published: 49832085908 published nur-android-v1.0.13 and then failed here, leaving the
+          # feed naming 1.0.12. Both names now come from the one repository variable.
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
           FEED_ROUTE_BASE: ${{ vars.DL_WORKER_HOST }}
           FEED_PRODUCT: nur
           FEED_OS: android
