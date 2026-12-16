@@ -1232,9 +1232,14 @@ jobs:
       - name: Publish the APK to its release
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
+          # The release write needs RELEASE_TOKEN, not the workflow token: run 49826137424 built a green gate
+          # and then failed here with "HTTP 403: Resource not accessible by integration" when it tried to
+          # create nur-android-v1.0.13, because this repository's workflow token cannot write releases.
+          # The desktop lanes already write with RELEASE_TOKEN for the same reason.
+          [ -n "${GH_TOKEN:-}" ] || { echo "::error title=REFUSING TO PUBLISH::secrets.RELEASE_TOKEN is empty, so the release cannot be created with the workflow token (it answers 403) and nothing is uploaded."; exit 1; }
           TAG="nur-android-v$VERSION"
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1 || true)
           test -n "$APKSIGNER" || { echo "FAIL: no apksigner under $ANDROID_HOME/build-tools"; exit 1; }
