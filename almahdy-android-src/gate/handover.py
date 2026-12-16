@@ -27,8 +27,32 @@ import re
 import subprocess
 import sys
 
-LIGHT = tuple(int(os.environ.get('HANDOVER_LIGHT', 'f4efe8')[i:i + 2], 16) for i in (0, 2, 4))
 FILL_TOL = int(os.environ.get('HANDOVER_FILL_TOL', '12'))
+APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def opening_fills():
+    """The fills the app can draw its opening in, read from the app's own resources.
+
+    This used to be a single light colour (#f4efe8) with a tolerance. ALMAHDY's ground became #12161b,
+    so on a dark build the reader could never find a launch surface - and a second constant would have
+    described the colours someone remembered on the day they looked. The app already says which fills it
+    can draw: values/colors.xml is the day ground and values-night/colors.xml the night one, both named
+    splash_bg, which is what the window background uses. Changing the ground in the product changes what
+    this looks for, with nothing here to edit.
+    """
+    fills = []
+    for rel in ('app/src/main/res/values/colors.xml', 'app/src/main/res/values-night/colors.xml'):
+        path = os.path.join(APP, rel)
+        if not os.path.exists(path):
+            continue
+        m = re.search(r'<color name="splash_bg">#([0-9a-fA-F]{6})</color>', open(path, encoding='utf-8').read())
+        if m:
+            fills.append((tuple(int(m.group(1)[i:i + 2], 16) for i in (0, 2, 4)), rel))
+    return fills
+
+
+FILLS = opening_fills()
 CONTENT_MIN = int(os.environ.get('HANDOVER_CONTENT_MIN', '6000'))
 
 
@@ -53,8 +77,11 @@ def histogram(path):
     return distinct, best
 
 
-def is_light(c):
-    return c is not None and all(abs(a - b) <= FILL_TOL for a, b in zip(c, LIGHT))
+def is_fill(c):
+    """True when c is one of the app's own opening fills, within FILL_TOL per channel."""
+    if c is None:
+        return False
+    return any(all(abs(a - b) <= FILL_TOL for a, b in zip(c, f)) for f, _ in FILLS)
 
 
 frames = sorted(glob.glob(os.path.join(sys.argv[1], 'f*.png')))
@@ -85,12 +112,14 @@ for i, f in enumerate(frames):
     c, d = histogram(f)
     rows.append((i, os.path.basename(f), c, d))
 
-splash = [i for (i, n, c, d) in rows if is_light(d) and c < CONTENT_MIN]
+splash = [i for (i, n, c, d) in rows if is_fill(d) and c < CONTENT_MIN]
 if not splash:
     first = ', '.join('%s=%d colours dom=%s' % (n, c, d) for (i, n, c, d) in rows[:6])
-    print('RESULT no launch surface in %d frame(s): no frame was dominated by the opening\'s light '
-          'fill #%02x%02x%02x within %d per channel (the first frames are %s), so the hand-over was '
-          'not read' % (len(rows), LIGHT[0], LIGHT[1], LIGHT[2], FILL_TOL, first))
+    named = ', '.join('#%02x%02x%02x from %s' % (f[0], f[1], f[2], where) for f, where in FILLS) or \
+        'none - the app declares no splash_bg in values/ or values-night/colors.xml'
+    print('RESULT no launch surface in %d frame(s): no frame was dominated by any fill the app can draw '
+          'its opening in (%s) within %d per channel (the first frames are %s), so the hand-over was '
+          'not read' % (len(rows), named, FILL_TOL, first))
     sys.exit(3)
 
 last_surface = splash[-1]
