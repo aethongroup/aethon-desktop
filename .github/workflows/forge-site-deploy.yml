@@ -243,10 +243,15 @@ jobs:
         if: inputs.publish == 'true' && inputs.branch == 'main'
         id: rec
         env:
+          CF_API_TOKEN_FILE: ${{ env.TOK }}
           CLOUDFLARE_ACCOUNT_ID: 958e5017e0e74e6858938ea978382ae9
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
+          # record-deployment --from-host reads the account API, and it wants CF_API_TOKEN by that name.
+          # Measured on run 49749718855: the deploy, the served-id read-back and /api/health were all green and
+          # this step still reported COULD-NOT-RUN and failed the job - the record could not read the host.
+          export CF_API_TOKEN="$(cat "$CF_API_TOKEN_FILE")"
           rc=0
           node tools/ci/record-deployment.mjs --surface aethonforge --project aethonforge --from-host \
             --commit "${{ steps.forge.outputs.sha }}" --run-id "$GITHUB_RUN_ID" --workflow forge-site-deploy.yml || rc=$?
