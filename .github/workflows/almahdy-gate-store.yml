@@ -110,11 +110,26 @@ jobs:
             esac
           fi
 
+          # What the project is already bound to is read before anything is created, because a binding is
+          # the stronger fact: a database that is bound is in use whether or not it carries the project's
+          # own name, and the account has a hard cap of ten D1 databases. On 2026-12-16 that cap was
+          # reached and the create below came back "System limit reached: databases per account (10)" -
+          # a provisioning step that only ever asks for a new database can never get past that, and the
+          # gate would have stayed unbuilt for a reason that had nothing to do with the app.
+          ST=$(call GET "/accounts/$CF_ACCOUNT/pages/projects/$PROJECT")
+          BOUND_D1=$(python3 -c 'import json;d=json.load(open("/tmp/body"));dc=((d.get("result") or {}).get("deployment_configs") or {}).get("production") or {};print((((dc.get("d1_databases") or {}).get("LEDGER")) or {}).get("id",""))' 2>/dev/null || true)
+          BOUND_KV=$(python3 -c 'import json;d=json.load(open("/tmp/body"));dc=((d.get("result") or {}).get("deployment_configs") or {}).get("production") or {};print((((dc.get("kv_namespaces") or {}).get("DB")) or {}).get("namespace_id",""))' 2>/dev/null || true)
+          [ -n "$BOUND_D1" ] && echo "  bound LEDGER: $BOUND_D1"
+          [ -n "$BOUND_KV" ] && echo "  bound DB: $BOUND_KV"
+
           echo "database:"
           ST=$(call GET "/accounts/$CF_ACCOUNT/d1/database?name=$PROJECT")
           DBID=$(python3 -c 'import json;d=json.load(open("/tmp/body"));r=d.get("result") or [];print(r[0]["uuid"] if r else "")' 2>/dev/null || true)
           if [ -n "$DBID" ]; then
             echo "  exists $DBID"
+          elif [ -n "$BOUND_D1" ]; then
+            DBID=$BOUND_D1
+            echo "  reusing the database the project is already bound to: $DBID (nothing new was created)"
           else
             ST=$(call POST "/accounts/$CF_ACCOUNT/d1/database" "{\"name\":\"$PROJECT\"}")
             DBID=$(python3 -c 'import json;d=json.load(open("/tmp/body"));print((d.get("result") or {}).get("uuid",""))' 2>/dev/null || true)
@@ -127,6 +142,10 @@ jobs:
           fi
 
           echo "namespace:"
+          if [ -n "$BOUND_KV" ]; then
+            KV=$BOUND_KV
+            echo "  reusing the namespace the project is already bound to: $KV (nothing new was created)"
+          else
           ST=$(call GET "/accounts/$CF_ACCOUNT/storage/kv/namespaces?per_page=100")
           KV=$(python3 -c 'import json;d=json.load(open("/tmp/body"));print(next((n["id"] for n in (d.get("result") or []) if n["title"]=="'"$PROJECT"'"), ""))' 2>/dev/null || true)
           if [ -n "$KV" ]; then
@@ -141,8 +160,16 @@ jobs:
             fi
             echo "  created $KV"
           fi
+          fi
 
           echo "bindings:"
+          # A binding that already says what this step would say needs no write, and skipping it keeps the
+          # step working with a token that can read the project but not edit it - which is what the shared
+          # token turned out to be able to do.
+          if [ "$BOUND_D1" = "$DBID" ] && [ "$BOUND_KV" = "$KV" ]; then
+            echo "  already bound: LEDGER -> $DBID, DB -> $KV (no write was needed)"
+            exit 0
+          fi
           ST=$(call PATCH "/accounts/$CF_ACCOUNT/pages/projects/$PROJECT" "{\"deployment_configs\":{\"production\":{\"d1_databases\":{\"LEDGER\":{\"id\":\"$DBID\"}},\"kv_namespaces\":{\"DB\":{\"namespace_id\":\"$KV\"}}}}}")
           case "$ST" in
             200|201) echo "  LEDGER -> $DBID, DB -> $KV" ;;
