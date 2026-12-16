@@ -52,17 +52,34 @@ const MB = PREFIX / 1024 / 1024;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/* A fetch that times out is a reading this run could not take, and the check already has a verdict for
+   that: COULD-NOT-RUN, which neither agrees nor disagrees. Until 2026-12-16 these two threw instead -
+   run 49816529532's cortex/windows window agreed at 0s and then died on an undici TimeoutError from
+   latestRedirect, so a transport failure was reported as a red against cortex, which had answered
+   correctly a second earlier. Each one now returns the unreadable shape verdictOf already understands,
+   with the error kept so the row says why rather than looking like a route that answered nothing. */
+async function readRoute(url, init) {
+  try {
+    return { r: await fetch(url, init), error: '' };
+  } catch (e) {
+    const msg = String((e && (e.cause && e.cause.code ? e.cause.code + ': ' : '') + (e.message || e)) || e);
+    return { r: null, error: msg };
+  }
+}
+
 async function versionRow() {
-  const r = await fetch(`${W}/version/${product}/${os}`, { headers: { 'cache-control': 'no-cache' }, signal: AbortSignal.timeout(15000) });
-  if (!r.ok) return { tag: '', url: null, door: 'other', status: r.status };
-  const j = await r.json();
-  return { tag: tagFromUrl(j.url), url: j.url, door: doorOf(j.url), status: r.status };
+  const { r, error } = await readRoute(`${W}/version/${product}/${os}`, { headers: { 'cache-control': 'no-cache' }, signal: AbortSignal.timeout(15000) });
+  if (!r) return { tag: '', url: null, door: 'unread', status: 0, error };
+  if (!r.ok) return { tag: '', url: null, door: 'other', status: r.status, error: `HTTP ${r.status}` };
+  const j = await r.json().catch(() => ({}));
+  return { tag: tagFromUrl(j.url), url: j.url, door: doorOf(j.url), status: r.status, error: '' };
 }
 
 async function latestRedirect() {
-  const r = await fetch(`${W}/latest/${product}/${os}`, { redirect: 'manual', headers: { 'cache-control': 'no-cache' }, signal: AbortSignal.timeout(15000) });
+  const { r, error } = await readRoute(`${W}/latest/${product}/${os}`, { redirect: 'manual', headers: { 'cache-control': 'no-cache' }, signal: AbortSignal.timeout(15000) });
+  if (!r) return { tag: '', url: null, door: 'unread', status: 0, cache: '', error };
   const loc = r.headers.get('location');
-  return { tag: tagFromUrl(loc), url: loc, door: doorOf(loc), status: r.status, cache: r.headers.get('cache-control') || '' };
+  return { tag: tagFromUrl(loc), url: loc, door: doorOf(loc), status: r.status, cache: r.headers.get('cache-control') || '', error: '' };
 }
 
 /* Where the bytes come from: follow the redirect and read the address the asset host serves from. A
@@ -169,7 +186,8 @@ for (const at of steps) {
   };
   const { verdict, why } = verdictOf(r);
   rows.push({ ...r, verdict, why });
-  console.log(`${String(at).padStart(4)}s  version=${v.tag || '-'} via ${v.door} (sha ${hv.sha || '-'} of ${hv.bytes}B)  latest=${l.tag || '-'} via ${l.door} (sha ${hl.sha || '-'} of ${hl.bytes}B)  bytes-from=${served.tag || '-'}  ${verdict}  [latest cache: ${l.cache || 'none'}]`);
+  const errs = [v.error && `/version: ${v.error}`, l.error && `/latest: ${l.error}`].filter(Boolean).join('; ');
+  console.log(`${String(at).padStart(4)}s  version=${v.tag || '-'} via ${v.door} (sha ${hv.sha || '-'} of ${hv.bytes}B)  latest=${l.tag || '-'} via ${l.door} (sha ${hl.sha || '-'} of ${hl.bytes}B)  bytes-from=${served.tag || '-'}  ${verdict}  [latest cache: ${l.cache || 'none'}]${errs ? `  [${errs}]` : ''}`);
 }
 
 
