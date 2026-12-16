@@ -96,6 +96,10 @@
     "reason": "whole-tree push gate, conversion queued 2026-12-15"
   },
   {
+    "file": "ident-web-deploy.yml",
+    "reason": "whole-tree push gate, conversion queued 2026-12-16 (added after the list was written)"
+  },
+  {
     "file": "kit-check.yml",
     "reason": "whole-tree push gate, conversion queued 2026-12-15"
   },
