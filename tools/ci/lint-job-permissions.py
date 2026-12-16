@@ -72,6 +72,16 @@ WRITERS_BASELINE = ROOT / "tools" / "ci" / "job-writers-baseline.txt"
 
 def is_check(job_id, job):
     text = (str(job_id) + " " + str(job.get("name") or "")).lower()
+    # A JOB THAT SAYS IT WRITES IS NOT A JOB THAT ONLY LOOKS. Measured 2026-12-16: almahdy-site-deploy.yml's job
+    # is called "The gated Al-Mahdy publish, with a run behind it", and "gated" contains "gate", so the job was
+    # classified as a check and then refused the contents: write it needs to commit its deployment record - a
+    # false red on a job whose own name says publish. The inverse rule already carries the vocabulary for this
+    # (WRITE_WORDS, added 2026-12-12 for a job that commits), so the two rules now read the same words instead of
+    # one of them guessing. Nothing is loosened: a job named only for checking, with no write word anywhere in
+    # its id or name, still may not hold a write, and the second pass still refuses a write under a name that
+    # does not say it writes.
+    if any(w in text for w in WRITE_WORDS):
+        return False
     return any(w in text for w in CHECK_WORDS)
 
 
@@ -162,6 +172,12 @@ def self_test():
         ("a neutral name that only reads", {"permissions": {"contents": "read"}, "jobs": {"door": {}}}, 0),
         ("a neutral name with its own write", {"jobs": {"linux": {"permissions": {"contents": "write"}}}}, 1),
         ("a writer named for what it does", {"jobs": {"publish-desk": {"permissions": {"contents": "write"}}}}, 0),
+        # The false red this rule made: "gated" is not "gate", and the job says publish anyway.
+        ("a publishing job whose name also carries a check word",
+         {"permissions": {"contents": "write"}, "jobs": {"deploy": {"name": "The gated publish, with a run behind it"}}}, 0),
+        # The rule it must not lose: a job that only checks, however its name is spelled, may not write.
+        ("a check named in its name field with a write",
+         {"jobs": {"step-1": {"name": "Verify the door", "permissions": {"contents": "write"}}}}, 1),
     ]
     bad = 0
     for name, doc, want in cases:
