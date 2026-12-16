@@ -45,7 +45,8 @@ APK_MANIFEST = '''<manifest xmlns:android="http://schemas.android.com/apk/res/an
     <application android:hasCode="false" />
 </manifest>
 '''
-RE_DIGEST = re.compile(r'^Signer #\d+ certificate SHA-256 digest: ([0-9a-fA-F]{64})\s*$', re.M)
+# 35.x uses Signer #1; 37.x uses the signature scheme, for example V3.0 Signer:.
+RE_DIGEST = re.compile(r'^(?:Signer #\d+:?|V\d+(?:\.\d+)? Signer(?: #\d+)?:) certificate SHA-256 digest: ([0-9a-fA-F]{64})[ \t]*$', re.M)
 
 
 def choice(product, env):
@@ -130,6 +131,9 @@ def self_test():
     assert comparison({'a' * 64}, ref)['status'] == 'matches'
     assert comparison({'a' * 64, 'b' * 64}, ref)['status'] == 'mismatch'
     assert comparison({'a' * 64}, None)['status'] == 'not-measured'
+    for label in ['Signer #1', 'V3.0 Signer:', 'V2 Signer:']:
+        assert RE_DIGEST.findall(f'{label} certificate SHA-256 digest: ' + 'a' * 64 + '\n') == ['a' * 64]
+    assert not RE_DIGEST.findall('unrecognized certificate SHA-256 digest: ' + 'a' * 64)
     with tempfile.TemporaryDirectory() as directory:
         tmp = Path(directory)
         row = sign_fixture('LUCID', {}, tmp, tmp / 'unsigned.apk', 'unused', ref)
@@ -153,7 +157,7 @@ def apk_control(tmp, unsigned, signer):
                        'LUCID_KEYSTORE_PASSWORD': password, 'LUCID_KEY_PASSWORD': password,
                        'LUCID_KEY_ALIAS': 'fixture'}, tmp, unsigned, signer, ('0' * 64, 'wrong synthetic reference'))
     if row['can_sign'] != 'yes' or row['published_identity']['status'] != 'mismatch':
-        raise SystemExit('COULD-NOT-RUN: the throwaway APK did not sign, verify and reject a planted wrong identity')
+        raise SystemExit(f"COULD-NOT-RUN: throwaway fixture result: {row['result']}; certificate comparison: {row['published_identity']['status']}")
     key.unlink()
     print('PASS: manifest-only APK signed and verified with throwaway key; planted wrong identity refused')
 
