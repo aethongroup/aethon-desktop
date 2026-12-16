@@ -189,13 +189,20 @@ jobs:
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "FAIL: no Cloudflare API token in this repository's secrets; the web build cannot be published." >&2; exit 1; }
           npx --yes wrangler@3 pages project create datum-hub --production-branch=main 2>/dev/null || true
           OUT=$(npx --yes wrangler@3 pages deploy ui --project-name=datum-hub --branch=main --commit-dirty=true 2>&1 | tee /dev/stderr)
-          ALIAS=$(printf '%s\n' "$OUT" | sed -n 's/.*\(https:\/\/[A-Za-z0-9.-]*\.pages\.dev\)\/?.*/\1/p' | grep -v '://[0-9a-f]\{8\}\.' | tail -1)
-          [ -n "$ALIAS" ] || { echo "FAIL: wrangler returned no *.pages.dev URL, so where this deployed is not known"; exit 1; }
+          # wrangler prints only the per-deployment URL, <hash>.<project>.pages.dev. The project's own address is that
+          # URL with the hash label removed, and the project name is whatever the output says it is - datum-hub-4o8 -
+          # not what this file used to assert (datum-hub.pages.dev answers 403; it belongs to somebody else).
+          DEPLOY_URL=$(printf '%s\n' "$OUT" | grep -o 'https://[A-Za-z0-9.-]*\.pages\.dev' | tail -1)
+          [ -n "$DEPLOY_URL" ] || { echo "FAIL: wrangler returned no *.pages.dev URL, so where this deployed is not known"; exit 1; }
+          HOST=${DEPLOY_URL#https://}
+          ALIAS="https://$(printf '%s' "$HOST" | sed 's/^[0-9a-f]\{8\}\.//')"
+          echo "the deploy printed $DEPLOY_URL, so the project answers at $ALIAS"
           CODE=$(curl -sS -o /tmp/hub.html -w '%{http_code}' "$ALIAS/" || true)
           echo "the hub answers $CODE at $ALIAS"
           [ "$CODE" = "200" ] || { echo "FAIL: $ALIAS answered $CODE, so the hub is not published there"; exit 1; }
-          grep -qiE 'What are you on\?|choose' /tmp/hub.html || { echo "FAIL: $ALIAS answered 200 but not with the chooser"; exit 1; }
+          grep -qiE 'What are you on\?|choose' /tmp/hub.html || { echo "FAIL: $ALIAS answered 200 but not with the chooser, so that address serves something else"; exit 1; }
           echo "the hub is live at $ALIAS - asked, not assumed"
+          echo "HUB_URL=$ALIAS" >> "$GITHUB_ENV"
 
   release:
     needs: [version, linux, windows, android]
