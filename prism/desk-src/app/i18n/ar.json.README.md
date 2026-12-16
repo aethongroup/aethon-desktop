@@ -38,3 +38,12 @@ out what it was.
 Eight Latin-script languages in this fleet - Kurdish, Latin, Malagasy, Esperanto, Cebuano, Shona, Hawaiian and Maori - have no curated interface vocabulary in either free source this lane could reach: the Wikipedia interlanguage links give them concrete nouns but not interface words, and Microsoft's terminology archive ships no file for them. Two machine passes disagreed with each other in those languages more than anywhere else (lb 63%, ku 58%, la 53% of sampled cells).
 
 So the interface words stay English in those languages, and that is a decision rather than an unfinished pack. The evidence and the list live in `tools/release/i18n-glossary/README.md` and `tools/release/i18n-glossary/curated-nouns.json`.
+
+## Counted by the rename sweep, never served
+
+Added 2026-12-16. The AETHON to DATUM rename sweep reports "411 packs"; this file is one of them, and it is
+not one of the packs a person can read. That matters when the sweep's finding is read as a defect count: a
+value in a pack the web app never loads cannot reach a screen, so "411 packs" is not "411 served packs", and
+a wrong value here is a record to keep straight rather than a user-visible fault to fix. Measured on the same
+day: this pack already carries "DATUM TECHNOLOGY GROUP" at line 26, and prism-axd.pages.dev serves that name
+six times with no bare "DATUM TECHNOLOGY" anywhere in the document.
