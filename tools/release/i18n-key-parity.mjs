@@ -122,6 +122,35 @@ if (argv.includes('--parse-fault')) {
   process.exit(rc !== 0 && named ? 0 : 1);
 }
 
+/* --properties-fault: prove the .properties shape goes red on a key nothing carries.
+   STASH's packs are .properties and before 2026-12-16 this instrument could not read them at all, so "no
+   figure" was written down as "none". Reading a shape and refusing a gap in it are two different rules,
+   and the second needs its own case: this builds a two-key tree in a temp directory, plants a declared key
+   that no pack carries with --fault, and requires the child run to name it as absent from the record. */
+if (argv.includes('--properties-fault')) {
+  const os = await import('node:os');
+  const { execFileSync } = await import('node:child_process');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'props-fault-'));
+  const web = path.join(tmp, 'web');
+  const packDir = path.join(web, 'lang');
+  fs.mkdirSync(packDir, { recursive: true });
+  fs.writeFileSync(path.join(packDir, 'en.properties'), 'greet=Hello\nbye=Bye\n');
+  fs.writeFileSync(path.join(packDir, 'ar.properties'), 'greet=مرحبا\n');
+  const debtPath = path.join(tmp, 'debt.json');
+  fs.writeFileSync(debtPath, JSON.stringify({ why: 'fixture', measured: 'fixture', owner: 'fixture', entries: { bye: { packs: 1, class: 'keyset_drift' } } }));
+  let out = '';
+  let rc = 0;
+  try {
+    out = execFileSync(process.execPath, [process.argv[1], '--web', web, '--dir', packDir, '--debt', debtPath, '--fault'], { encoding: 'utf8' });
+  } catch (e) { rc = e.status || 1; out = String(e.stdout || '') + String(e.stderr || ''); }
+  const named = /absent from the debt record: "A key nothing carries/.test(out);
+  const parsed = /properties shape/.test(out);
+  console.log(rc !== 0 && named && parsed
+    ? 'ok: a planted key on a .properties tree was refused by name, and the tree was read as the properties shape'
+    : 'FAIL: the .properties tree did not refuse a planted key by name (rc=' + rc + ')');
+  process.exit(rc !== 0 && named && parsed ? 0 : 1);
+}
+
 /* The shortfall is counted per key and compared with the declared debt, not with zero.
    Zero was the wrong target: it made the gate red for a gap the whole fleet already knows about,
    and a gate that stays red for a known reason stops being read - so it cannot report the accidental
