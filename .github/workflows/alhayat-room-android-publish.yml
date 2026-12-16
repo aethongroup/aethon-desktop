@@ -240,3 +240,52 @@ jobs:
             --repo "$GITHUB_REPOSITORY"
           echo "published $TAG"
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName,assets --jq '{tagName, assets: [.assets[] | {name, size, digest}]}'
+
+      # The feed is the half that decides whether an installed app can ever update itself. The app asks the
+      # room host for version.json and installs what it names; a feed with a missing key does not error on
+      # the phone, it just never offers an update, which looks exactly like being up to date. So the values
+      # are read from the APK this run built and from the release it just published - never typed - and
+      # tools/release/app-feed.mjs refuses the file unless every key is present, well formed, and the apk
+      # answers HEAD with a Content-Length equal to the size the feed claims.
+      - name: The update feed names this build
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          APK=alhayat-room-android-src/app/build/outputs/apk/release/app-release.apk
+          G=alhayat-room-android-src/app/build.gradle
+          VC=$(sed -n 's/^[[:space:]]*versionCode \([0-9]*\).*/\1/p' "$G" | head -1)
+          SHA=$(sha256sum "$APK" | cut -d' ' -f1)
+          SIZE=$(stat -c%s "$APK")
+          URL="https://github.com/$GITHUB_REPOSITORY/releases/download/alhayat-room-android-v$VERSION/AlHayat-Room-$VERSION.apk"
+          FEED=alhayat-room/app/version.json
+          test -f "$FEED" || { echo "FAIL: $FEED is not in the tree, so there is no feed to write"; exit 1; }
+          node -e '
+            const fs = require("fs");
+            const [file, vc, vn, size, sha, url] = process.argv.slice(1);
+            const j = JSON.parse(fs.readFileSync(file, "utf8"));
+            j.versionCode = Number(vc);
+            j.versionName = vn;
+            j.size = Number(size);
+            j.sha256 = sha;
+            j.apk = url;
+            fs.writeFileSync(file, JSON.stringify(j, null, 2) + "\n");
+            console.log("feed: " + vn + " / " + vc + ", " + size + " bytes, " + sha.slice(0, 12));
+          ' "$FEED" "$VC" "$VERSION" "$SIZE" "$SHA" "$URL"
+          # The apk is on the release and the feed says so; the HEAD proves the phone can fetch it.
+          node tools/release/app-feed.mjs --file "$FEED" --check-url \
+            --expect-versioncode "$VC" --expect-size "$SIZE" --expect-sha256 "$SHA"
+          git config user.name "ORION"
+          git config user.email "dev@aethongroup.example"
+          git add "$FEED"
+          git diff --cached --quiet && { echo "FAIL: the feed already said this build, so this run wrote nothing - check whether the version was spent"; exit 1; }
+          git commit -q -m "feed: alhayat-room names $VERSION / $VC, the bytes this run published"
+          for attempt in 1 2 3; do
+            git fetch -q origin main
+            if git rebase -q origin/main && git push -q origin HEAD:main; then echo "feed pushed"; exit 0; fi
+            echo "feed: push rejected on attempt $attempt, retrying"
+            sleep 5
+          done
+          echo "FAIL: the feed was written but could not be pushed, so the host still serves the previous one"
+          exit 1
