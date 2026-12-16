@@ -1002,7 +1002,7 @@
  "The full build adds the notification centre.": "পূর্ণ বিল্ড নোটিফিকেশন সেন্টার যোগ করে।",
  "The look of the panel that appears when you change the volume. It follows the home screen style.": "আপনি যখন ভলিউম পরিবর্তন করেন তখন প্যানেলের চেহারাটি দেখা যায়। এটি হোম স্ক্রিন শৈলী অনুসরণ করে।",
  "The plain build installs from your browser like any other app.": "সাধারণ বিল্ড অন্য যেকোনো অ্যাপের মতো আপনার ব্রাউজার থেকে ইনস্টল হয়।",
- "The same CORTEX on your phone as an installed app. Signed release build, checked on an emulator; it installs over older CORTEX Android builds because the package id and signing key stay the same.": "আপনার ফোনে ইনস্টল করা অ্যাপের মতো একই CORTEX। স্বাক্ষরিত রিলিজ বিল্ড, একটি এমুলেটরে চেক করা হয়েছে; এটি পুরানো কর্টেক্স অ্যান্ড্রয়েড বিল্ডের উপর ইনস্টল করে কারণ প্যাকেজ আইডি এবং সাইনিং কী একই থাকে।",
+ "The same CORTEX on your phone as an installed app. Signed release build, checked on an emulator; it installs over older CORTEX Android builds because the package id and signing key stay the same.": "আপনার ফোনে ইনস্টল করা অ্যাপের মতো একই CORTEX। স্বাক্ষরিত রিলিজ বিল্ড, একটি এমুলেটরে চেক করা হয়েছে; এটি পুরানো CORTEX অ্যান্ড্রয়েড বিল্ডের উপর ইনস্টল করে কারণ প্যাকেজ আইডি এবং সাইনিং কী একই থাকে।",
  "The start page of the cortex:// network.": "সূচনা cortex:// নেটওয়ার্ক।",
  "The update could not be installed.": "আপডেটটি ইনস্টল করা যায়নি।",
  "Theme default": "থিম ডিফল্ট",
