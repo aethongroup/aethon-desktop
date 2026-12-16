@@ -1,31 +1,33 @@
 name: FORGE site deploy
 
-# FORGE's site, published from the tree this repository owns.
+# FORGE's site, built from the tree aethongroup/forge actually edits.
 #
 # Why it lives here: aethongroup/forge's own Actions cannot deploy - its token is dead, which is why the FORGE
-# lane ships bundles and lands them here. forge-desk-src/app is the site's source and it is in this repository,
-# so the same shape that unblocked almahdy applies: this workflow builds nothing but the tree, names the bytes
-# before it uploads them, and refuses to publish when the name and the bytes disagree.
+# lane ships bundles. This workflow checks that repository out at its main, stages its public/ and functions/
+# verbatim, and publishes them. It does NOT build from forge-desk-src/app: that is a different, much smaller
+# app (374,063 bytes against forge's 604,970) that happens to share the name, and publishing it would replace
+# the live site with something else.
 #
-# What it needs: a Cloudflare Pages token that can publish the aethonforge project, as FORGE_CF_API_TOKEN or,
-# failing that, the account token a dozen workflows here already share. Measured 2026-12-16: aethonforge IS one
-# of the ten projects on account 958e5017e0e74e6858938ea978382ae9, so the shared token reaches it.
+# What it needs: a token that can read aethongroup/forge (RELEASE_TOKEN, measured 2026-12-16 to read it) and a
+# Cloudflare Pages token that can publish the aethonforge project (FORGE_CF_API_TOKEN, else the shared
+# CLOUDFLARE_API_TOKEN; aethonforge IS one of the ten projects on this account).
 #
-# What it does NOT do: it does not publish unless publish=true is dispatched. A dispatch with the default runs
-# every gate and uploads nothing, so "deployable" is provable without being a decision to deploy.
+# What it does NOT do: it does not publish to production unless branch=main is dispatched. The default branch is
+# 'gate', which publishes a preview deployment - the whole path proved end to end, including Pages Functions,
+# without touching what people use.
 
 on:
   workflow_dispatch:
     inputs:
       publish:
-        description: 'true publishes to aethonforge.pages.dev; anything else runs the gates and uploads nothing'
+        description: 'true publishes; anything else runs the gates and uploads nothing'
         required: false
         default: 'false'
         type: string
-      replace:
-        description: 'true lets this run replace a host that already declares a DIFFERENT build id (a rollback, or a newer tree); anything else refuses'
+      branch:
+        description: 'Pages branch to publish to. gate = a preview URL; main = production'
         required: false
-        default: 'false'
+        default: 'gate'
         type: string
       note:
         description: 'what this deploy is for, recorded in the run log'
@@ -43,94 +45,94 @@ concurrency:
 
 jobs:
   deploy:
-    name: Name the bytes, then publish them
+    name: Build forge's own tree, name the bytes, then publish them
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - name: The credentials this needs are present
         id: creds
         env:
           CF: ${{ secrets.FORGE_CF_API_TOKEN }}
           SHARED: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          REPO: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
           umask 077
-          if [ -n "$CF" ]; then
-            echo "using FORGE_CF_API_TOKEN"
-            printf '%s' "$CF" > "$RUNNER_TEMP/cf-token"
-          elif [ -n "$SHARED" ]; then
-            echo "using CLOUDFLARE_API_TOKEN (no forge-specific token is set; aethonforge is on this account)"
-            printf '%s' "$SHARED" > "$RUNNER_TEMP/cf-token"
-          else
-            echo "COULD-NOT-RUN: neither FORGE_CF_API_TOKEN nor CLOUDFLARE_API_TOKEN is set, so nothing can be published"
+          if [ -n "$CF" ]; then echo "using FORGE_CF_API_TOKEN"; printf '%s' "$CF" > "$RUNNER_TEMP/cf-token"
+          elif [ -n "$SHARED" ]; then echo "using CLOUDFLARE_API_TOKEN"; printf '%s' "$SHARED" > "$RUNNER_TEMP/cf-token"
+          else echo "COULD-NOT-RUN: neither FORGE_CF_API_TOKEN nor CLOUDFLARE_API_TOKEN is set"; exit 3; fi
+          echo "TOK=$RUNNER_TEMP/cf-token" >> "$GITHUB_ENV"
+          if [ -z "$REPO" ]; then
+            echo "COULD-NOT-RUN: RELEASE_TOKEN is not set, and without it aethongroup/forge cannot be read"
             exit 3
           fi
-          echo "TOK=$RUNNER_TEMP/cf-token" >> "$GITHUB_ENV"
+          printf '%s' "$REPO" > "$RUNNER_TEMP/repo-token"
+          echo "REPO_TOK=$RUNNER_TEMP/repo-token" >> "$GITHUB_ENV"
 
       - uses: actions/checkout@v4
         with:
           ref: main
           fetch-depth: 0
 
-      - name: The tree is clean, and it is the tree that gets named
+      - name: Check out aethongroup/forge at its main
+        shell: bash
+        # The tree that gets published is the lane's own main, not a copy. A copy nobody compares is worse than
+        # no copy: forge-desk-src sat here looking like a tree while the live site was built from elsewhere.
+        run: |
+          set -e
+          TOKEN=$(cat "$REPO_TOK")
+          git clone --depth 1 "https://x-access-token:$TOKEN@github.com/aethongroup/forge.git" /tmp/forge-src
+          cd /tmp/forge-src
+          echo "forge main: $(git log --oneline -1)"
+          git log --format=%H -1 > /tmp/forge-src-sha
+          echo "sha=$(cat /tmp/forge-src-sha)" >> "$GITHUB_OUTPUT"
+          test -f public/index.html || { echo "REFUSING: forge's main has no public/index.html"; exit 1; }
+        id: forge
+
+      - name: Name the bytes before anything is copied
         shell: bash
         run: |
           set -e
-          # The id below is derived from files on disk. If the checkout is dirty the id describes something
-          # nobody can check out again, so that is a refusal, not a warning.
-          if [ -n "$(git status --porcelain)" ]; then
-            echo "REFUSING: the tree is dirty before the build started"
-            git status --porcelain
-            exit 1
-          fi
-          ID=$(python3 tools/release/build-id.py forge --from-tree forge-desk-src/app)
+          ID=$(python3 tools/release/build-id.py forge --from-tree /tmp/forge-src/public)
           echo "id=$ID" >> "$GITHUB_OUTPUT"
-          echo "tree id: $ID"
+          echo "forge's public/ derives: $ID"
+          grep -o '<meta name="build" content="[^"]*"' /tmp/forge-src/public/index.html || echo "(the page declares no build id of its own)"
         id: id
 
-      - name: Stage the site outside the tree, and prove the copy is the tree
+      - name: Stage the tree verbatim, with its functions
         shell: bash
-        # build-id.py refuses a directory that is not a git work tree, on purpose: an id hashed from a disk walk
-        # would give the same commit two ids. So the copy is proved by comparing it to the tree byte for byte,
-        # which is the stronger statement anyway - the id stays a fact about the committed bytes, and the copy is
-        # shown to be exactly those bytes before anything is named or uploaded.
+        # Pages Functions live at the repository root, not inside public/. Both are staged side by side and
+        # wrangler runs from the staging root, so /api/* is published with the page - a static-only deploy would
+        # take the site's API away while the page still loaded.
         run: |
           set -e
-          rm -rf /tmp/dist && mkdir -p /tmp/dist
-          cp -a forge-desk-src/app/. /tmp/dist/
-          if ! diff -r forge-desk-src/app /tmp/dist; then
-            echo "REFUSING: the staged copy differs from forge-desk-src/app"
-            exit 1
-          fi
-          echo "the staged copy is byte-identical to forge-desk-src/app"
+          rm -rf /tmp/stage && mkdir -p /tmp/stage
+          cp -a /tmp/forge-src/public /tmp/stage/public
+          if [ -d /tmp/forge-src/functions ]; then cp -a /tmp/forge-src/functions /tmp/stage/functions; fi
+          diff -r /tmp/forge-src/public /tmp/stage/public
+          echo "staged public/ is byte-identical to forge's"
+          if [ -d /tmp/stage/functions ]; then echo "functions staged: $(find /tmp/stage/functions -name '*.js' | wc -l) files"; fi
+          du -sh /tmp/stage/public
 
       - name: Every asset the page asks for is in the staged copy
         shell: bash
-        # A half-copied tree is the failure this catches: the page is there, the icon it points at is not, and
-        # the host answers 200 for the page while the browser shows a broken image.
         run: |
           python3 - <<'PY'
           import os, re, sys
-          root = '/tmp/dist'
+          root = '/tmp/stage/public'
           html = open(os.path.join(root, 'index.html'), encoding='utf-8', errors='replace').read()
           refs = set(re.findall(r'(?:src|href)="([^"#?]+)', html))
-          missing = []
-          for r in sorted(refs):
-              if r.startswith(('http://', 'https://', '//', 'mailto:', 'data:', 'tel:')):
-                  continue
-              p = os.path.join(root, r.lstrip('/'))
-              if not os.path.exists(p):
-                  missing.append(r)
-          print('page asks for %d local assets' % len([r for r in refs if not r.startswith(('http', '//', 'mailto:', 'data:', 'tel:'))]))
+          local = [r for r in sorted(refs) if not r.startswith(('http://', 'https://', '//', 'mailto:', 'data:', 'tel:'))]
+          missing = [r for r in local if not os.path.exists(os.path.join(root, r.lstrip('/')))]
+          print('page asks for %d local assets' % len(local))
           if missing:
               print('MISSING from the staged copy:')
-              for m in missing:
-                  print('  ' + m)
+              for m in missing: print('  ' + m)
               sys.exit(1)
           print('all present')
           PY
 
-      - name: Name the bytes
+      - name: Name the deployment
         shell: bash
         run: |
           set -e
@@ -140,32 +142,25 @@ jobs:
               "product": "forge",
               "site": "aethonforge.pages.dev",
               "id": "${{ steps.id.outputs.id }}",
-              "commit": "$GITHUB_SHA",
+              "source": "aethongroup/forge",
+              "source_commit": "${{ steps.forge.outputs.sha }}",
+              "version": open('/tmp/forge-src/VERSION').read().strip(),
               "run_id": "$GITHUB_RUN_ID",
               "workflow": "forge-site-deploy.yml",
-          }, open('/tmp/dist/build.json', 'w'), indent=2, sort_keys=True)
-          print(open('/tmp/dist/build.json').read())
+          }, open('/tmp/stage/public/build.json', 'w'), indent=2, sort_keys=True)
+          print(open('/tmp/stage/public/build.json').read())
           PY
 
-      - name: What does the host declare right now, and is this tree allowed to replace it
-        if: inputs.publish == 'true'
+      - name: What the host serves now, and what this tree is
         shell: bash
-        # Measured 2026-12-16: aethonforge.pages.dev serves <meta name="build" content="forge-v13bb264"> and a
-        # 596KB page, while forge-desk-src/app in this repository derives ${{ steps.id.outputs.id }} and is 374KB.
-        # The tree here is BEHIND what is live. Publishing it would be a rollback dressed as a deploy, so this
-        # step makes that a decision instead of a surprise: it refuses unless replace=true was dispatched.
         run: |
           set -e
-          PAGE=$(curl -fsS -H 'cache-control: no-cache' https://aethonforge.pages.dev/ || true)
-          LIVE=$(printf '%s' "$PAGE" | grep -o '<meta name="build" content="[^"]*"' | sed 's/.*content="//;s/"//' | head -1)
-          echo "host declares: ${LIVE:-<nothing>}"
-          echo "this tree derives: ${{ steps.id.outputs.id }} ($(du -sh /tmp/dist | cut -f1))"
-          if [ -n "$LIVE" ] && [ "$LIVE" != "${{ steps.id.outputs.id }}" ] && [ "${{ inputs.replace }}" != 'true' ]; then
-            echo "REFUSING: the host declares $LIVE and this tree is ${{ steps.id.outputs.id }}."
-            echo "A publish would replace live bytes with different ones. Dispatch with replace=true if that is what you mean."
-            exit 3
-          fi
-          echo "ok to publish"
+          LIVE=$(curl -fsS -H 'cache-control: no-cache' https://aethonforge.pages.dev/ || true)
+          LIVEID=$(printf '%s' "$LIVE" | grep -o '<meta name="build" content="[^"]*"' | sed 's/.*content="//;s/"//' | head -1)
+          echo "host declares:      ${LIVEID:-<nothing>} ($(printf '%s' "$LIVE" | wc -c) bytes)"
+          echo "forge main declares: $(grep -o '<meta name="build" content="[^"]*"' /tmp/forge-src/public/index.html | sed 's/.*content="//;s/"//' | head -1) ($(wc -c < /tmp/forge-src/public/index.html) bytes)"
+          echo "this run derives:   ${{ steps.id.outputs.id }}"
+          echo "publishing to branch: ${{ inputs.branch }}"
 
       - name: Publish
         if: inputs.publish == 'true'
@@ -175,34 +170,36 @@ jobs:
         run: |
           set -e
           export CLOUDFLARE_API_TOKEN="$(cat "$CLOUDFLARE_API_TOKEN_FILE")"
-          npx --yes wrangler@3 pages deploy /tmp/dist --project-name aethonforge --branch main
+          cd /tmp/stage
+          npx --yes wrangler@3 pages deploy public --project-name aethonforge --branch "${{ inputs.branch }}"
 
-      - name: The host serves the bytes that were named
+      - name: The deployment serves the bytes that were named, and its API answers
         if: inputs.publish == 'true'
         shell: bash
-        # Declared = served, or this job is red. A deploy that published something other than the tree it named
-        # is worse than a failed deploy, because the record would be about bytes nobody built.
+        # Declared = served, or this job is red. The /api/health line is there because a static-only upload
+        # would publish the page and drop Pages Functions, and a site whose page loads while its API 404s is
+        # the kind of green that costs a day.
         run: |
           set -e
-          for i in $(seq 1 20); do
-            S=$(curl -fsS -H 'cache-control: no-cache' https://aethonforge.pages.dev/build.json || true)
-            if [ -n "$S" ]; then break; fi
+          if [ "${{ inputs.branch }}" = 'main' ]; then BASE=https://aethonforge.pages.dev; else BASE="https://${{ inputs.branch }}.aethonforge.pages.dev"; fi
+          echo "checking $BASE"
+          S=''
+          for i in $(seq 1 25); do
+            S=$(curl -fsS -H 'cache-control: no-cache' "$BASE/build.json" || true)
+            [ -n "$S" ] && break
             sleep 6
           done
-          if [ -z "$S" ]; then
-            echo "COULD-NOT-MEASURE: https://aethonforge.pages.dev/build.json did not answer"
-            exit 3
-          fi
+          if [ -z "$S" ]; then echo "COULD-NOT-MEASURE: $BASE/build.json did not answer"; exit 3; fi
           echo "$S"
           SERVED=$(printf '%s' "$S" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("id",""))')
-          if [ "$SERVED" != "${{ steps.id.outputs.id }}" ]; then
-            echo "RED: the host serves id $SERVED but this run built and named ${{ steps.id.outputs.id }}"
-            exit 1
-          fi
-          echo "the host serves the id this run named: $SERVED"
+          [ "$SERVED" = "${{ steps.id.outputs.id }}" ] || { echo "RED: served id $SERVED, this run named ${{ steps.id.outputs.id }}"; exit 1; }
+          echo "served id matches: $SERVED"
+          H=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/health")
+          echo "/api/health -> $H"
+          [ "$H" = '200' ] || { echo "RED: the deployment does not answer /api/health (HTTP $H), so Pages Functions did not publish"; exit 1; }
 
       - name: Record it, so provenance can trace this surface to this run
-        if: inputs.publish == 'true'
+        if: inputs.publish == 'true' && inputs.branch == 'main'
         id: rec
         env:
           CLOUDFLARE_ACCOUNT_ID: 958e5017e0e74e6858938ea978382ae9
@@ -211,10 +208,10 @@ jobs:
           set -e
           rc=0
           node tools/ci/record-deployment.mjs --surface aethonforge --project aethonforge --from-host \
-            --commit "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" --workflow forge-site-deploy.yml || rc=$?
+            --commit "${{ steps.forge.outputs.sha }}" --run-id "$GITHUB_RUN_ID" --workflow forge-site-deploy.yml || rc=$?
           echo "rc=$rc" >> "$GITHUB_OUTPUT"
           exit "$rc"
 
       - name: Commit the line
-        if: inputs.publish == 'true' && steps.rec.outputs.rc == '0'
+        if: inputs.publish == 'true' && inputs.branch == 'main' && steps.rec.outputs.rc == '0'
         run: bash tools/ci/commit-record.sh aethonforge
