@@ -49,6 +49,16 @@ on:
         required: false
         default: ''
         type: string
+      prove_record_lands:
+        # A proof hook, and nothing else: when it is 'yes' the run fails on purpose immediately after the
+        # deployment record is committed, so the line can be shown to land even when a later step fails. That is
+        # the property the record's position exists for - measured 2026-12-16, the record used to sit last, so a
+        # failure anywhere between the upload and it left a live deployment with no line. A proof that depends on
+        # the thing it proves is not a proof, and this is the only way to make the failure happen on purpose.
+        description: "the word yes, and nothing else, to fail this run on purpose right after the record lands"
+        required: false
+        default: ''
+        type: string
 
 permissions:
   # contents: write, for the deployment record at the end of the promote job: one line appended to
@@ -256,6 +266,46 @@ jobs:
           fi
           bash tools/release/deploy-prism.sh "$BUILD"
 
+      # THE RECORD COMES HERE, IMMEDIATELY AFTER THE UPLOAD, AND NOT AT THE END OF THE JOB.
+      # Measured 2026-12-16: this workflow recorded last, so every step between the upload and the record was a
+      # way to end with a live deployment and no line - the "shipped then failed" shape that made run 49617547760
+      # leave prism-axd serving a build nothing accounted for. The deployment happened whether or not the proof
+      # that follows it does, so the line is written first and the proof is what the red is for.
+      - name: Record it, so provenance can trace this surface to this run
+        if: steps.preview.outputs.noop == ''
+        shell: bash
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 958e5017e0e74e6858938ea978382ae9
+        run: |
+          set -euo pipefail
+          rc=0
+          node tools/ci/record-deployment.mjs --surface prism-axd --project prism --from-host \
+            --commit "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" \
+            --workflow prism-web-deploy.yml > /tmp/record.txt 2>&1 || rc=$?
+          cat /tmp/record.txt
+          bash tools/release/gate-exit.sh "the deployment record for prism-axd" "$rc" /tmp/record.txt
+        id: rec
+
+      - name: Commit the line
+        if: steps.preview.outputs.noop == '' && steps.rec.outcome == 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The retry, the dirty worktree and "my line is already on the remote" live in one script, because
+          # run 49686326175 proved the inline loop could fail AFTER its line had landed: the push was rejected,
+          # the rebase refused on the deploy's own unstaged changes, and the step went red while the record was
+          # correct. A red that outlives the record teaches people to ignore the record.
+          bash tools/ci/commit-record.sh prism-axd
+
+      - name: Fail on purpose, to prove the record landed before the proof did
+        if: inputs.prove_record_lands == 'yes'
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "::error title=deliberate failure::prove_record_lands=yes, so this run fails here on purpose. The deployment is live and its record line was committed in the step above; everything after this point - the health gate, the site gate, the i18n reach, the page hash - did not run, and that is the state the record must survive."
+          exit 1
+
       - name: /api/health answers as data, not as the shell page
         if: steps.preview.outputs.noop == ''
         shell: bash
@@ -350,29 +400,3 @@ jobs:
       # runs `wrangler pages deploy` with no --commit, so the host records the commit from the CI
       # environment, and the deployment provenance named (c309c60b) is a commit in this repository.
       # alhayat's record takes the site tree's commit instead, because its host names bench-alhayat's.
-      - name: Record it, so provenance can trace this surface to this run
-        if: steps.preview.outputs.noop == ''
-        shell: bash
-        env:
-          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: 958e5017e0e74e6858938ea978382ae9
-        run: |
-          set -euo pipefail
-          rc=0
-          node tools/ci/record-deployment.mjs --surface prism-axd --project prism --from-host \
-            --commit "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" \
-            --workflow prism-web-deploy.yml > /tmp/record.txt 2>&1 || rc=$?
-          cat /tmp/record.txt
-          bash tools/release/gate-exit.sh "the deployment record for prism-axd" "$rc" /tmp/record.txt
-        id: rec
-
-      - name: Commit the line
-        if: steps.preview.outputs.noop == '' && steps.rec.outcome == 'success'
-        shell: bash
-        run: |
-          set -euo pipefail
-          # The retry, the dirty worktree and "my line is already on the remote" live in one script, because
-          # run 49686326175 proved the inline loop could fail AFTER its line had landed: the push was rejected,
-          # the rebase refused on the deploy's own unstaged changes, and the step went red while the record was
-          # correct. A red that outlives the record teaches people to ignore the record.
-          bash tools/ci/commit-record.sh prism-axd
