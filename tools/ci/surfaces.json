@@ -98,6 +98,15 @@
       "project": "datum-legal",
       "repo": "aethongroup/site-datum",
       "workflow": ""
+    },
+    {
+      "surface": "alhayat-room",
+      "project": "",
+      "kind": "worker",
+      "repo": "aethongroup/aethon-desktop",
+      "workflow": "alhayat-room-web-deploy.yml",
+      "doc": "https://alhayat-room.aethongroup.workers.dev/version/web.json",
+      "_note": "Not a Pages project: this surface is a Worker, so it has no deployment id to read. The record reads the document the Worker serves (/version/web.json) and carries kind: worker, because its deployment_id is the build the host serves and not a Pages deployment id."
     }
   ],
   "_note_projects": "The project name is NOT the pages.dev host name: the account lists prism, alhayat, nur and orion, whose hosts are prism-axd, alhayat-789, nur-bpc and orion-2t5. Measured from /accounts/<acct>/pages/projects on 2026-12-15 with --projects; a name that is not a project answers 404 exactly like a token that cannot read one."

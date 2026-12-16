@@ -117,6 +117,31 @@ jobs:
           set -euo pipefail
           npx --yes wrangler@4 deploy 2>&1 | tee /tmp/wrangler.log
 
+      - name: Record this deployment, from the document the Worker serves
+        # This surface is a Worker, so there is no Pages deployment id to read: the evidence is the document
+        # the host serves at /version/web.json, which build.sh writes from the committed tree with the id it
+        # derived and the commit it was built from. A green line has to mean the host answered, so a document
+        # that names no commit, a host that does not answer, or a commit that is not this run's are all
+        # could-not-run with nothing written. Without this line the record could not see the one surface this
+        # fleet serves from a Worker at all.
+        if: ${{ always() }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          rc=0
+          node tools/ci/record-deployment.mjs --surface alhayat-room \
+            --from-worker-doc https://alhayat-room.aethongroup.workers.dev/version/web.json \
+            --commit "$GITHUB_SHA" \
+            --run-id "$GITHUB_RUN_ID" \
+            --workflow alhayat-room-web-deploy.yml || rc=$?
+          echo "record rc=$rc"
+          # The record is the point, so a refusal is reported and does not fail a deploy that already landed:
+          # the deployment is real whether or not the line could be written, and the next run's provenance
+          # check is what turns a missing line into a red that names it.
+          exit 0
+
       - name: Read the live origin back
         run: |
           set -euo pipefail
