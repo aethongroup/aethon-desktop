@@ -4,9 +4,16 @@
   "web": {
    "dir": "alhayat-room/deploy/public",
    "version_doc": "version/web.json",
-   "tree_version_doc": "alhayat-room/app/version.json",
-   "build_kind": "commit",
-   "_interim": "build_kind commit: the served document names its build from the version (alhayat-room-web-1.5.19), not from the bytes, so the guard compares version-against-version and commit-against-commit instead of derived ids. Two commits under one version is the collision this catches. It goes back to derived the day build.sh writes a content id into the document."
+   "tree_version_doc": "alhayat-room/deploy/public/version/web.json",
+   "derive_from": "alhayat-room/app",
+   "build": {
+    "file": "version/web.json",
+    "regex": "\"build\"\\s*:\\s*\"(v[0-9a-f]+)\"",
+    "content_addressed": true,
+    "served": ["alhayat-room/app"],
+    "meta": "build",
+    "id_def": 4
+   }
   }
  },
   "_note_assets": "Every asset a payload release carries is named after the payload's own tag ({tag}-web.zip, {tag}-desktop.tar.gz, {tag}-android.tar.gz), not after the build. Two payloads can pack the same build, and the web deploy publishes -v -web.zip for the route, so a build-named payload file is a second different file under one asset name: that made 'which file is the build' unanswerable from the release page, and the duplicate-name watch climbed by one every payload. A payload's files are read from its manifest, which names them, so the shape is never guessed.",
