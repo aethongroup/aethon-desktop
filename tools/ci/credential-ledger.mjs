@@ -8,7 +8,7 @@
  * `proven` is the whole point: a probe that could not run, or a workflow that has never succeeded, writes a
  * line with proven:false, and a false line never makes a credential look alive. A credential whose newest
  * proven line is older than its interval is stale; one with no proven line at all is unproven, which is a
- * different red and says so.
+ * different state and says so. Corrections may invalidate a particular claimed proof without deleting it.
  *
  *   node tools/ci/credential-ledger.mjs --check [--now 2026-12-16T09:00:00Z]
  *   node tools/ci/credential-ledger.mjs --self-test
@@ -29,7 +29,10 @@ export function judge(defs, rows, nowIso) {
       out.push({ credential: c.name, verdict: 'retired', line: `${c.name}: no interval - ${c.why}` });
       continue;
     }
-    const mine = rows.filter((r) => r && r.credential === c.name && r.proven === true && r.at);
+    const revoked = new Set(rows.filter((r) => r?.credential === c.name && r.invalidates)
+      .map((r) => JSON.stringify([r.invalidates.at, r.invalidates.probe])));
+    const mine = rows.filter((r) => r && r.credential === c.name && r.proven === true
+      && Number.isFinite(Date.parse(r.at)) && !revoked.has(JSON.stringify([r.at, r.probe])));
     const newest = mine.sort((a, b) => String(b.at).localeCompare(String(a.at)))[0];
     const unproven = rows.filter((r) => r && r.credential === c.name && r.proven !== true).length;
     if (!newest) {
@@ -60,6 +63,7 @@ function selfTest() {
   const defs = { credentials: [
     { name: 'fresh', probe: 'p:fresh', interval_days: 1, why: 'cheap' },
     { name: 'old', probe: 'p:old', interval_days: 1, why: 'cheap' },
+    { name: 'fallback-not-proof', probe: 'p:direct', interval_days: 1, why: 'test the named credential' },
     { name: 'never', probe: 'p:never', interval_days: 1, why: 'cheap' },
     { name: 'unproven-only', probe: 'p:u', interval_days: 1, why: 'cheap' },
     { name: 'gone', probe: 'none', interval_days: 0, why: 'retired on purpose' },
@@ -73,6 +77,8 @@ function selfTest() {
     { credential: 'old', probe: 'p:old', proven: true, at: '2026-12-13T07:00:00Z' },
     /* A newer line that could not prove anything must not rescue an old proven one. */
     { credential: 'old', probe: 'p:old', proven: false, at: '2026-12-16T08:00:00Z' },
+    { credential: 'fallback-not-proof', probe: 'p:fallback', proven: true, at: '2026-12-13T07:00:00Z' },
+    { credential: 'fallback-not-proof', probe: 'p:correction', proven: false, at: now, invalidates: { at: '2026-12-13T07:00:00Z', probe: 'p:fallback' } },
     { credential: 'unproven-only', probe: 'p:u', proven: false, at: '2026-12-16T08:00:00Z' },
     { credential: 'key', probe: 'p:key', proven: true, at: '2026-12-01T07:00:00Z' },
     /* A product that has not shipped inside the interval: unproven, and not a red. */
@@ -81,7 +87,7 @@ function selfTest() {
     { credential: 'key-stale', probe: 'p:ks', proven: true, at: '2026-11-10T07:00:00Z' }
   ];
   const got = judge(defs, rows, now);
-  const want = { fresh: 'proven', old: 'stale', never: 'unproven', 'unproven-only': 'unproven', gone: 'retired', key: 'proven', 'key-unshipped': 'unproven', 'key-stale': 'stale' };
+  const want = { 'fallback-not-proof': 'unproven', fresh: 'proven', old: 'stale', never: 'unproven', 'unproven-only': 'unproven', gone: 'retired', key: 'proven', 'key-unshipped': 'unproven', 'key-stale': 'stale' };
   const failures = [];
   for (const g of got) {
     if (want[g.credential] !== g.verdict) failures.push(`${g.credential}: got ${g.verdict}, wanted ${want[g.credential]} - ${g.line}`);
@@ -96,7 +102,7 @@ function selfTest() {
   if (!unshipped.line.includes('no signed build since 2026-11-25')) failures.push('an unshipped product does not say "no signed build since <date>": ' + unshipped.line);
   if (got.filter((g) => g.verdict === 'stale').length !== 2) failures.push('stale is not the only red: ' + got.map((g) => g.credential + '=' + g.verdict).join(' '));
   if (failures.length) { for (const f of failures) console.error('self-test FAIL: ' + f); process.exit(1); }
-  console.log('self-test PASS: 8 credentials judged - fresh, stale, never proven, unproven-only, retired, a 21-day key inside its window, a product that has not shipped (unproven, not red) and one whose key went stale (red)');
+  console.log('self-test PASS: 9 credentials judged, including a misattributed fallback proof - fresh, stale, never proven, unproven-only, retired, a 21-day key inside its window, a product that has not shipped (unproven, not red) and one whose key went stale (red)');
 }
 
 function main() {
@@ -115,7 +121,8 @@ function main() {
   const bad = verdicts.filter((v) => v.verdict === 'stale');
   for (const v of verdicts) console.log(`${v.verdict.toUpperCase()}: ${v.line}`);
   if (bad.length) { console.error(`\nFAIL: ${bad.length} credential(s) are not proven inside their interval`); return 1; }
-  console.log('\nPASS: every credential with an interval is proven inside it');
+  const unproven = verdicts.filter((v) => v.verdict === 'unproven');
+  console.log(unproven.length ? `\nNo stale proofs. ${unproven.length} credential(s) remain unproven, see above.` : '\nPASS: every credential with an interval is proven inside it');
   return 0;
 }
 
