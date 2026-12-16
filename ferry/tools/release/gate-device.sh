@@ -1415,46 +1415,69 @@ if ! jq -e '.rects["mode-send"]' "$EV/rows.json" >/dev/null 2>&1 || jq -e '.rect
   sleep 4
   rows_now || true
 fi
-# The ring has to exist as a shape on the screen, not just in the markup: it is reported only when it
-# has a width and a height, so its absence here is the difference between a dial and a gap.
+# The shape on the top of the send screen is not a choice, it follows from the state the run forced.
+# Three states, one expected shape each, and the other two are a FAIL rather than a pass:
+#   something moving            -> the ring, and it has to be the radar's own box
+#   an address, nothing moving  -> the code card, and no ring
+#   no address                  -> the hotspot card, and NO code card: a code for an address nothing
+#                                  can dial is the lie this screen was fixed to stop telling
 if rows_now; then
-  if jq -e 'has("ring")' "$EV/rows.json" >/dev/null 2>&1; then
-    echo "the search ring is on screen at $(jq -c '.ring' "$EV/rows.json")"
-    # And it is the shape it claims: the ring is one box pinned to the inside of the radar box, so the
-    # two must be the same size. On 2026-12-14 the device engine ignored `inset: 0`, the ring measured
-    # 2x2 inside a 281x281 radar, and nothing in the gate looked - a circle that is not a circle is
-    # invisible to a check that only asks whether the element is there. Reported since then, never
-    # asserted; this is the assertion.
-    ring_w=$(jq -r '.ringrect[0] // 0' "$EV/rows.json" 2>/dev/null)
-    ring_h=$(jq -r '.ringrect[1] // 0' "$EV/rows.json" 2>/dev/null)
-    radar_w=$(jq -r '.radarrect[0] // 0' "$EV/rows.json" 2>/dev/null)
-    radar_h=$(jq -r '.radarrect[1] // 0' "$EV/rows.json" 2>/dev/null)
-    if [ "${ring_w:-0}" -gt 0 ] 2>/dev/null && [ "${radar_w:-0}" -gt 0 ] 2>/dev/null; then
-      dw=$(( ring_w - radar_w )); dh=$(( ring_h - radar_h ))
-      [ "$dw" -lt 0 ] && dw=$(( -dw )); [ "$dh" -lt 0 ] && dh=$(( -dh ))
-      if [ "$dw" -le 1 ] && [ "$dh" -le 1 ]; then
-        echo "the ring is the radar's own box: ${ring_w}x${ring_h} inside ${radar_w}x${radar_h}"
+  st=$(jq -r '.addrstate // ""' "$EV/rows.json")
+  mv=$(jq -r '.moving // 0' "$EV/rows.json")
+  has_ring=$(jq -r 'has("ring")' "$EV/rows.json" 2>/dev/null)
+  ring_w=$(jq -r '.ringrect[0] // 0' "$EV/rows.json" 2>/dev/null)
+  ring_h=$(jq -r '.ringrect[1] // 0' "$EV/rows.json" 2>/dev/null)
+  radar_w=$(jq -r '.radarrect[0] // 0' "$EV/rows.json" 2>/dev/null)
+  radar_h=$(jq -r '.radarrect[1] // 0' "$EV/rows.json" 2>/dev/null)
+  qr_w=$(jq -r '.qrrect[0] // 0' "$EV/rows.json" 2>/dev/null)
+  qr_h=$(jq -r '.qrrect[1] // 0' "$EV/rows.json" 2>/dev/null)
+  na_w=$(jq -r '.noaddrrect[0] // 0' "$EV/rows.json" 2>/dev/null)
+  na_h=$(jq -r '.noaddrrect[1] // 0' "$EV/rows.json" 2>/dev/null)
+  qr_present=$(jq -r 'if (.qrrect|type)=="array" then "yes" else "no" end' "$EV/rows.json" 2>/dev/null)
+  na_present=$(jq -r 'if (.noaddrrect|type)=="array" then "yes" else "no" end' "$EV/rows.json" 2>/dev/null)
+  echo "the screen reports address state '$st' and moving=$mv"
+  if [ "$mv" = "1" ]; then
+    if [ "$has_ring" = "true" ]; then
+      echo "something is moving, so the ring is on screen at $(jq -c '.ring' "$EV/rows.json")"
+      if [ "${ring_w:-0}" -gt 0 ] 2>/dev/null && [ "${radar_w:-0}" -gt 0 ] 2>/dev/null; then
+        dw=$(( ring_w - radar_w )); dh=$(( ring_h - radar_h ))
+        [ "$dw" -lt 0 ] && dw=$(( -dw )); [ "$dh" -lt 0 ] && dh=$(( -dh ))
+        if [ "$dw" -le 1 ] && [ "$dh" -le 1 ]; then
+          echo "the ring is the radar's own box: ${ring_w}x${ring_h} inside ${radar_w}x${radar_h}"
+        else
+          bad "the ring is ${ring_w}x${ring_h} inside a ${radar_w}x${radar_h} radar, so the circle does not fill the dial"
+        fi
       else
-        bad "the ring is ${ring_w}x${ring_h} inside a ${radar_w}x${radar_h} radar, so the circle does not fill the dial: a size that is not the container's is a shape that is not the shape"
+        echo "the page reported no radar box, so the ring's size was not measured"
       fi
     else
-      echo "the page reported no ring or radar box, so the ring's size was not measured"
+      bad "something is moving and the page reports no ring (ringrect $(jq -c '.ringrect // "absent"' "$EV/rows.json")), so the transfer has no shape on screen"
     fi
   else
-    # Nothing is moving, so the picked screen has no ring to draw: what fills the top of it is the
-    # card carrying the code. The assertion is the same one - the top of the screen is a real shape
-    # with a real size, not a gap - pointed at whichever state is actually in front.
-    qr_w=$(jq -r '.qrrect[0] // 0' "$EV/rows.json" 2>/dev/null)
-    qr_h=$(jq -r '.qrrect[1] // 0' "$EV/rows.json" 2>/dev/null)
-    na_w=$(jq -r '.noaddrrect[0] // 0' "$EV/rows.json" 2>/dev/null)
-    na_h=$(jq -r '.noaddrrect[1] // 0' "$EV/rows.json" 2>/dev/null)
-    if [ "${qr_w:-0}" -gt 40 ] 2>/dev/null && [ "${qr_h:-0}" -gt 40 ] 2>/dev/null; then
-      echo "nothing is moving, so the screen carries the code card instead of a ring: ${qr_w}x${qr_h}"
-    elif [ "${na_w:-0}" -gt 40 ] 2>/dev/null && [ "${na_h:-0}" -gt 40 ] 2>/dev/null; then
-      echo "nothing is moving and there is no address to carry, so the screen carries the hotspot card: ${na_w}x${na_h}"
-    else
-      bad "the page reports no ring, no code card and no hotspot card (ringrect $(jq -c '.ringrect // "absent"' "$EV/rows.json"), qrrect $(jq -c '.qrrect // "absent"' "$EV/rows.json"), noaddrrect $(jq -c '.noaddrrect // "absent"' "$EV/rows.json")), so the top of the screen is a gap"
+    if [ "$has_ring" = "true" ]; then
+      bad "nothing is moving and a ring is on screen, so the screen shows a transfer that is not happening"
     fi
+    case "$st" in
+      ok)
+        if [ "${qr_w:-0}" -gt 40 ] 2>/dev/null && [ "${qr_h:-0}" -gt 40 ] 2>/dev/null; then
+          echo "an address and nothing moving, so the code card is on screen: ${qr_w}x${qr_h}"
+        else
+          bad "an address is reachable and the code card is not on screen (qrrect $(jq -c '.qrrect // "absent"' "$EV/rows.json")), so the way in is missing"
+        fi
+        [ "$na_present" = "yes" ] && bad "an address is reachable and the hotspot card is on screen too, so the screen says there is no hotspot while there is one"
+        ;;
+      none)
+        if [ "${na_w:-0}" -gt 40 ] 2>/dev/null && [ "${na_h:-0}" -gt 40 ] 2>/dev/null; then
+          echo "no address, so the hotspot card is on screen: ${na_w}x${na_h}"
+        else
+          bad "there is no address and the hotspot card is not on screen (noaddrrect $(jq -c '.noaddrrect // "absent"' "$EV/rows.json")), so the screen says nothing about why"
+        fi
+        [ "$qr_present" = "yes" ] && bad "there is no reachable address and a code card is on screen, so the screen offers a code nothing can dial"
+        ;;
+      *)
+        bad "the screen reports address state '$st', which is neither an address nor no address, so the shape it owes cannot be asserted"
+        ;;
+    esac
   fi
 fi
 # The theme row cycles system -> dark -> light, and the window strip outside the page has to follow

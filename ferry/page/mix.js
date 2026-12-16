@@ -81,6 +81,9 @@
   function sayAddressState() {
     var st = A().state;
     if (!st) return;
+    // the state the gate has to assert against: which address it forced, and whether anything is
+    // moving. Three states, three shapes - and the gate must not accept a different one.
+    st.moving = live() ? 1 : 0;
     if (addr()) { st.addrState = 'ok'; st.addrWords = ''; return; }
     st.addrState = 'none';
     st.addrWords = T('needHotspot') + ' ' + T('openHotspot') + ' ' + T('devicesEmptyNoAddr');

@@ -890,6 +890,7 @@
       // something rendered. A gate that can only see that a screen drew cannot tell whether the
       // screen is telling the truth.
       out.addrstate = String(state.addrState || '');
+      out.moving = state.moving ? 1 : 0;
       out.addrwords = String(state.addrWords || '');
       // which candidate look is on the page, if any - empty when the address asked for none, which
       // is the state a person's own build is always in
