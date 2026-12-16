@@ -1104,6 +1104,28 @@ jobs:
           [ "$GOT" = "$SHA" ] || { echo "FAIL: $ASSET on $TAG hashes to $GOT but its .sha256 records $SHA - handing the gate both would let it test bytes that are not the release's"; exit 1; }
           CSHA=$(gh release download "$CONTROL_TAG" --repo ${{ github.repository }} --pattern "$CONTROL_ASSET.sha256" -O - 2>/dev/null | awk '{print $1}' | head -1)
           [ "$CSHA" = "$CONTROL_SHA" ] || { echo "FAIL: the control $CONTROL_ASSET on $CONTROL_TAG records sha256 '${CSHA:-unreadable}' but this workflow pins $CONTROL_SHA; the control is what tells a red apart from a blind image, so a control nobody checked is worse than no run"; exit 1; }
+          # ASK BEFORE DISPATCHING: is there a green sign-in gate for these exact bytes? The control gate
+          # refuses to publish without one, so a cut that dispatches it blind buys a twenty-minute emulator
+          # run to reach a refusal it could have made in ten seconds. On 2026-12-16 the 1.10.65 cut did
+          # exactly that: the gate measured both builds, passed every row, then refused at the publish step
+          # because no sign-in evidence existed for the tag. A cut that depends on a second gate it does not
+          # run is a trap for whoever cuts next, so it now names the two runs instead of taking the trip.
+          ART="/repos/${{ github.repository }}/actions/artifacts?name=$TAG-signin-evidence&per_page=100"
+          SIGNIN_RUNS=$(gh api "$ART" --jq '.artifacts[].workflow_run.id' 2>/dev/null | sort -u || true)
+          SIGNIN_GREEN=no
+          for r in ${SIGNIN_RUNS:-}; do
+            c=$(gh api "/repos/${{ github.repository }}/actions/runs/$r" --jq '.conclusion' 2>/dev/null || echo unknown)
+            echo "sign-in gate run $r for $TAG: conclusion ${c:-unknown}"
+            [ "$c" = "success" ] && SIGNIN_GREEN=yes
+          done
+          if [ "$SIGNIN_GREEN" != "yes" ]; then
+            echo "NOT DISPATCHED: no green sign-in gate exists for $TAG, so the control gate would run and then refuse to publish. Nothing is wrong with the APK - it is built and attached to the draft, which stays a draft."
+            echo "  Run these two, in this order, and the release publishes on the second:"
+            echo "    1. lucid-signin-gate.yml  -f tag=$TAG -f asset=$ASSET -f sha256=$SHA"
+            echo "    2. lucid-control-gate.yml -f tag=$TAG -f asset=$ASSET -f sha256=$SHA -f control_tag=$CONTROL_TAG -f control_asset=$CONTROL_ASSET -f control_sha256=$CONTROL_SHA -f publish=true"
+            echo "::warning title=control gate not dispatched::$TAG has no green sign-in gate, so the control gate was not dispatched. Run lucid-signin-gate.yml for these bytes first, then lucid-control-gate.yml with publish=true. The APK is built and attached; the release stays a draft."
+            exit 0
+          fi
           echo "handing $TAG / $ASSET ($SHA) to the control gate, control $CONTROL_TAG / $CONTROL_ASSET ($CSHA)"
           gh workflow run lucid-control-gate.yml --repo ${{ github.repository }} --ref main \
             -f tag="$TAG" \
