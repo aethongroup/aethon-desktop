@@ -430,17 +430,19 @@ set +e
 # as the fetch and the upload. Measured 2026-12-16 from the artifact's own tail.
 VHR_LOG=$(mktemp)
 _vhr_group_rc=0
-# Its output goes to the log and is printed once below, the way it always was: bounded-call also streams, and
-# doing both printed every line twice, which is how a reader loses the first line of a refusal.
+# Streamed, not captured. The first version of this captured the lookup's output and printed it after the call
+# returned, which meant that when the call was killed at its bound the artifact carried the FAIL line and
+# nothing the lookup had said - the evidence needed to diagnose it was in a temp file nobody uploads. Live
+# output and no second print of it: the duplication that made me capture was my own doing, not a reason to
+# silence the call.
 bash "$(dirname "$0")/bounded-call.sh" --timeout "${VHR_TIMEOUT:-180}" --log "$VHR_LOG" -- \
-  bash tools/release/version-has-release.sh --version "$PV" --product prism --repo "${GITHUB_REPOSITORY:-aethongroup/aethon-desktop}" >/dev/null 2>&1 || _vhr_group_rc=$?
-VHR_OUT=$(cat "$VHR_LOG"); VHR_RC=$_vhr_group_rc
+  bash tools/release/version-has-release.sh --version "$PV" --product prism --repo "${GITHUB_REPOSITORY:-aethongroup/aethon-desktop}" || _vhr_group_rc=$?
+VHR_RC=$_vhr_group_rc
 if [ "$_vhr_group_rc" = "124" ]; then
   echo "FAIL: the published-release check had not returned after ${VHR_TIMEOUT:-180}s, so the whole call was killed, children included; whether PRISM $PV has anything installable behind it was not measured and nothing was uploaded" >&2
   exit 1
 fi
 set -e
-printf '%s\n' "$VHR_OUT"
 case "$VHR_RC" in
   0) ;;
   3) echo "FAIL: whether PRISM $PV has anything installable behind it could not be read, so this deploy was not judged and nothing was uploaded." >&2; exit 1 ;;

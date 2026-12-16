@@ -23,6 +23,12 @@
 # person can download them, and the site is advertising a download. The payload's presence is still read,
 # still printed on every run, and now it is the thing a refusal names rather than the thing that saves it.
 set -u
+# One line per step, with the time since the script started. Written for 2026-12-16: the PRISM deploy sat inside
+# this script for the full 180s of its caller's bound and the artifact showed nothing from it, so nobody could
+# say which line the time went into. A step that takes no time prints a line that takes no time; a step that
+# never finishes is the last line printed.
+_STEP_T0=$SECONDS
+step() { printf '   [%ss] %s\n' "$((SECONDS-_STEP_T0))" "$1"; }
 
 VERSION=""; PRODUCT="lucid"; REPO="${GITHUB_REPOSITORY:-}"
 while [ $# -gt 0 ]; do
@@ -34,12 +40,14 @@ while [ $# -gt 0 ]; do
     *) echo "unknown argument: $1" >&2; exit 3;;
   esac
 done
+step "start: version=$VERSION product=$PRODUCT repo=${REPO:-unset}"
 
 # Assert the tools this script cannot work without, before it reads anything out of them. Without this, a
 # runner that has no gh gets an empty asset list back from a call whose failure 2>/dev/null swallows, and
 # an empty list reads as "no published build at this version" - a verdict about a release produced by a
 # tool that was never there. A missing tool is not a fact about the release.
 command -v gh >/dev/null 2>&1 || { echo "version-has-release: gh is not on PATH, so nothing about the release was measured"; exit 3; }
+step "gh is on PATH ($(command -v gh))"
 command -v jq >/dev/null 2>&1 || { echo "version-has-release: jq is not on PATH, so nothing about the release was measured"; exit 3; }
 
 TAG="${PRODUCT}-android-v${VERSION}"
@@ -160,7 +168,9 @@ judge() { # version tag repo product
   # before the caller's group bound at 180 fires. Both exist because a bound that signals one process is not a
   # bound when that process has children holding the pipe: measured 2026-12-16, the caller sat here for the
   # step's full twenty minutes with its artifact ending on the heading above.
+  step "asking for the release list (paginated, 90s bound)"
   list=$(timeout -k 10 90 gh api --paginate "repos/$repo/releases?per_page=100" 2>&1) || _vhr_rc=$?
+  step "release list answered (rc=$_vhr_rc, ${#list} bytes)"
   if [ "$_vhr_rc" = "124" ]; then
     echo "COULD NOT LOOK: the release list did not come back within 90s (the paginated read was still running), so whether $tag is published was not measured"
     return 3
@@ -182,6 +192,7 @@ judge() { # version tag repo product
     echo "COULD NOT LOOK: the release list did not come back as JSON (${_http:-no HTTP status reported}: $(printf '%s' "$list" | head -1 | cut -c1-120)), so whether $tag is published was not measured"
     return 3
   fi
+  step "list is JSON; reading the tag, the newest published build and the payloads"
   local published draft latest
   published=$(printf '%s' "$list" | jq -r --arg t "$tag" '[.[]|select(.tag_name==$t)|select(.draft==false)|select([.assets[].name]|map(select(endswith(".apk")))|length>0)]|length')
   draft=$(printf '%s' "$list" | jq -r --arg t "$tag" '[.[]|select(.tag_name==$t)]|length')
