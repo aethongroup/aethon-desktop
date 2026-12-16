@@ -110,11 +110,16 @@ export function judge(row) {
    answered with, and the Location that named the tag. Both the fleet comparison and the publisher's --expect
    read go through this, so a shape the comparator cannot follow can never be judged in one place and read in
    another. */
-async function doorRoute(product, os) {
-  const d = await read(`${DOOR}/latest/${product}/${os}`, false);
-  let tag = tagIn(d.loc), loc = d.loc;
-  if (!tag && d.status === 302) {
-    const hopUrl = resolveHop(d.loc, DOOR);
+/* One route on either host, with a one-hop relative redirect followed. Both sides need this, and only the
+   door had it: the router now answers /latest/<product>/<os> with its own relative hop onto /dl on the same
+   host, which then redirects to the asset. tagIn reads an asset URL, so on the router side that first hop
+   was "a redirect this file cannot parse" and three sentrix routes printed DRIFT on 2026-12-16 while the
+   door was handing out exactly the tag the router named. The instrument was at fault, not either host. */
+async function routeAnswer(url, base) {
+  const r = await read(url, false);
+  let tag = tagIn(r.loc), loc = r.loc;
+  if (!tag && r.status === 302) {
+    const hopUrl = resolveHop(r.loc, base || url);
     if (hopUrl) {
       const hop = await read(hopUrl, false);
       if (hop.status === 302 && tagIn(hop.loc)) { tag = tagIn(hop.loc); loc = hop.loc; }
@@ -125,16 +130,20 @@ async function doorRoute(product, os) {
       }
     }
   }
-  return { status: d.status, loc, tag };
+  return { status: r.status, loc, tag };
+}
+
+async function doorRoute(product, os) {
+  return routeAnswer(`${DOOR}/latest/${product}/${os}`, DOOR);
 }
 
 export async function compare(routes) {
   const out = [];
   for (const { product, os } of routes) {
-    const t = await read(`${TRUTH}/latest/${product}/${os}`, false);
+    const t = await routeAnswer(`${TRUTH}/latest/${product}/${os}`, TRUTH);
     if (t.status === 404) continue; // the router has no build for this pair either
     const dr = await doorRoute(product, os);
-    const row = { product, os, truth: tagIn(t.loc), truthStatus: t.status, truthLoc: t.loc, door: dr.tag, doorStatus: dr.status, doorLoc: dr.loc, doorCarries: true };
+    const row = { product, os, truth: t.tag, truthStatus: t.status, truthLoc: t.loc, door: dr.tag, doorStatus: dr.status, doorLoc: dr.loc, doorCarries: true };
     if (dr.status === 404) {
       // A hidden product is reachable on the router and deliberately absent from the page. Telling
       // those two apart is what stops this gate from being permanently red on a route that is meant
