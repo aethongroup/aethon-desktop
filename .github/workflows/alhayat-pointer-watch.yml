@@ -52,8 +52,17 @@ jobs:
       # The site's own tree, so the pointer the host serves can be compared with the pointer a commit
       # carries. Without it the watch can only compare production with production, which stayed green
       # while the host served a 2.7.6 pointer that no commit in that repository carries.
+      # On 2026-12-16 this step failed at the checkout and took the job with it, before the pointer was
+      # compared at all: the fleet saw "Al-Hayat update pointer failed" and could only read that as the
+      # pointer being stale. It was not - the credential could not read the private tree. So the
+      # checkout no longer decides whether the pointer gets measured: it records its outcome, the
+      # comparison below still runs (without the tree limb, which the script prints as SKIPPED), and
+      # the last step fails the job naming the credential when the tree could not be read. The red
+      # stays; what it says becomes true.
       - name: The site's own tree, read-only
+        id: site
         uses: actions/checkout@v4
+        continue-on-error: true
         with:
           repository: aethongroup/bench-alhayat
           ref: main
@@ -64,13 +73,15 @@ jobs:
             site
 
       - name: The token read the tree, and the tree is the site
+        id: tree
         shell: bash
         run: |
-          test -s site-tree/site/version.json || {
-            echo "FAIL: the site checkout carries no site/version.json, so SITE_READ_TOKEN could not read"
-            echo "      the private repository and there is nothing to compare the served pointer with."
-            exit 1
-          }
+          if [ -s site-tree/site/version.json ]; then
+            echo "readable=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "readable=false" >> "$GITHUB_OUTPUT"
+          echo "::error::SITE_READ_TOKEN could not read aethongroup/bench-alhayat (checkout said '${{ steps.site.outcome }}'), so the pointer the host serves could not be compared with a commit. This is the credential, not the pointer: the pointer is compared below and its result is printed."
 
       - name: The pointer an installed build reads, against the build the lane published
         id: check
@@ -84,7 +95,10 @@ jobs:
           # alhayat-android-publish.yml and the release lane already read, so a dispatch without inputs
           # measures the pointer instead of exiting 3 on its own configuration.
           POINTER_URL: https://alhayat-789.pages.dev/version.json
-          SITE_TREE: ${{ github.workspace }}/site-tree
+          # only when the tree was actually read; the script prints SKIPPED for that limb instead of
+          # NOT MEASURED for the whole comparison, which is the difference between "one limb missing"
+          # and "nothing was compared". POINTER_URL above is main's and stays as main has it.
+          SITE_TREE: ${{ steps.tree.outputs.readable == 'true' && format('{0}/site-tree', github.workspace) || '' }}
         run: |
           set +e
           bash tools/android/check-update-pointer.sh > /tmp/pointer.txt 2>&1
@@ -101,3 +115,16 @@ jobs:
           # nothing was compared - on 2026-12-13 the release lane answered 429 and this run went red on it.
           bash tools/release/gate-exit.sh "the update pointer against the lane's build" "$rc" /tmp/pointer.txt || exit $?
           exit 0
+
+      # The job stays red when the tree could not be read, because a watch that cannot see is not a
+      # watch that says the site is fine. What changes is that the red now names the credential and
+      # arrives after the pointer has been measured and printed above, so the next sweep reads it as
+      # "rotate SITE_READ_TOKEN" instead of "the pointer is stale".
+      - name: The credential that reads the site tree
+        if: steps.tree.outputs.readable != 'true'
+        shell: bash
+        run: |
+          echo "FAIL: SITE_READ_TOKEN could not read aethongroup/bench-alhayat, so served-against-committed"
+          echo "      was not measured. The pointer itself was compared against the lane above; read that"
+          echo "      result, not this red, for whether an installed build is offered the update."
+          exit 1
