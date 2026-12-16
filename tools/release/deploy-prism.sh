@@ -153,11 +153,19 @@ if [ "${1:-}" = "--self-test" ]; then
   [ "$rc" = "1" ] && st_case "a wrangler that exits non-zero refuses (exit 1)" || st_bad "non-zero wrangler wanted exit 1, got $rc"
   rc=0; ( OUT=/tmp PROJECT=prism SUBDOMAIN=prism-axd.pages.dev WRANGLER_CMD='cat /tmp/st-noaddr.txt' deploy_step ) >/dev/null 2>&1 || rc=$?
   [ "$rc" = "1" ] && st_case "an output with no deployment address refuses (exit 1)" || st_bad "no-address wanted exit 1, got $rc"
-  # abc12345.prism-axd.pages.dev is not a deployment, so the probe gets no answer: a bundle that shipped into an
-  # endpoint that cannot be reached is NOT VERIFIED, exit 0. If this ever exits 1, an outage would red a
-  # good deploy, which is the defect this split exists to prevent.
-  rc=0; ( OUT=/tmp PROJECT=prism SUBDOMAIN=prism-axd.pages.dev WRANGLER_CMD='cat /tmp/st-ok.txt' deploy_step ) >/dev/null 2>&1 || rc=$?
-  [ "$rc" = "0" ] && st_case "a bundle that shipped into an endpoint that does not answer is NOT VERIFIED (exit 0)" || st_bad "not-verified wanted exit 0, got $rc"
+  # abc12345.prism-axd.pages.dev is not a deployment, so the probe gets no answer. This case expected exit 0 -
+  # NOT VERIFIED, "not a red" - and that expectation was overtaken on 2026-12-13 by the ruling recorded in
+  # tools/release/deploy-readback.sh:94: a deploy that cannot be asked whether it answers is exit 3,
+  # could-not-measure, because the alternative (0) is a pass for something nothing measured. The case was not
+  # wrong about the risk - an outage must not red a good deploy - and 3 is not a red: it is the ending that
+  # says so. What was wrong was the code, which now exists.
+  # The pre-flight that landed after this case also needs a token and an API answer, or deploy_step stops at
+  # CANNOT MEASURE before it deploys at all; the token is a fixture and the answer is the same ok fixture the
+  # pre-flight cases below use.
+  rc=0; ( OUT=/tmp PROJECT=prism SUBDOMAIN=prism-axd.pages.dev CLOUDFLARE_API_TOKEN=fixture-token \
+           PAGES_API_CMD='printf %s {"success":true,"result":{"name":"prism","subdomain":"prism-axd.pages.dev"}}' \
+           WRANGLER_CMD='cat /tmp/st-ok.txt' deploy_step ) >/dev/null 2>&1 || rc=$?
+  [ "$rc" = "3" ] && st_case "a bundle that shipped into an endpoint that does not answer is CANNOT MEASURE (exit 3), the ending deploy-readback.sh records" || st_bad "unreachable-endpoint wanted exit 3, got $rc"
   rm -f /tmp/st-noaddr.txt /tmp/st-ok.txt /tmp/prism-deploy.txt
   # ---- the address pre-flight: six endings, each watched -----------------------------------------------
   # Every one of these refuses BEFORE an upload, which is the point of the pre-flight, so each case is a red
