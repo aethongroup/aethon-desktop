@@ -471,6 +471,13 @@ def main():
     print(f"INFO digests proven={sum(PROVEN.values())} ({by}) unread={len(UNPROVEN)}")
     for line in UNPROVEN[:5]:
         print(f"INFO unread {line}")
+    if UNPROVEN:
+        # Named as the gap it is. A row whose release publishes no sidecar naming its own file cannot be
+        # proven by any reader: the fix is on the release side, and saying so stops the count being read as
+        # a weakness in the comparison.
+        print("INFO the unread rows are a release-shape gap, not a missing comparison: each names a release that "
+              "publishes no sidecar naming the file its feed row points at, so those lanes must publish one "
+              "that names their files before those rows can be proven at all")
     if UNPROVEN and not PROVEN:
         could_not_run.append("COULD-NOT-MEASURE: not one row's digest could be compared this pass (%d unread), "
                              "so the link digest assertion proved nothing" % len(UNPROVEN))
