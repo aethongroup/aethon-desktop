@@ -17,6 +17,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf('--' + k); return i >= 0 ? argv[i + 1] : d; };
@@ -63,6 +64,12 @@ const FROM_HOST = has('from-host');
    it was built from, and the host serves it. Reading that is reading the host, not inferring from a run that
    finished - which is the difference a green line has to mean. */
 const FROM_WORKER_DOC = opt('from-worker-doc', '');
+/* Verify-only: ask whether a line for the host's newest deployment exists, and write nothing. The ship writes
+   the line immediately after its upload returns, so the workflow's own step must not write a second one - two
+   writers for one deployment is how a record gets two lines for one deploy, and a line written at the end of a
+   job only exists when everything before it succeeded, which is backwards. Measured 2026-12-16: run 49617547760
+   promoted prism-axd, failed in the proof chain, and left a live deployment with no line at all. */
+const VERIFY_ONLY = has('verify-only');
 /* The Pages project name lives in tools/ci/surfaces.json and nowhere else. It is not the surface: prism-axd is
    served by project `prism`, alhayat-789 by `alhayat`, orion-2t5 by `orion`, nur-bpc by `nur`. A caller that
    passes the surface name asks the API for a project that does not exist and the answer is "Project not found",
@@ -124,6 +131,27 @@ if (FROM_HOST) {
   }
   const meta = (d.deployment_trigger && d.deployment_trigger.metadata) || {};
   const hostCommit = meta.commit_hash || '';
+  if (VERIFY_ONLY) {
+    /* Read the record and the remote, and answer one question: does a line for this deployment exist? Nothing
+       is written, so this cannot become the second writer. */
+    const want = String(d.id);
+    const lineFor = (text) => String(text || '').split('\n').some((l) => {
+      try { const j = JSON.parse(l); return j.surface === surface && String(j.deployment_id) === want; } catch { return false; }
+    });
+    const local = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+    let remote = '';
+    try {
+      remote = execFileSync('git', ['show', `origin/main:${file}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    } catch { remote = ''; }
+    const inLocal = lineFor(local);
+    const inRemote = lineFor(remote);
+    if (inLocal || inRemote) {
+      console.log(`verified: ${surface} deployment ${want} is in the record (${inLocal ? 'this tree' : 'origin/main only'}) - written by the ship, not by this step`);
+      process.exit(0);
+    }
+    console.log(`FAIL: ${surface} is serving deployment ${want} on commit ${hostCommit.slice(0, 12)} and no line for it exists in ${file} or on origin/main. The ship is supposed to write the line immediately after its upload returns, so this deployment shipped without one.`);
+    process.exit(1);
+  }
   if (!hostCommit) {
     console.log(`COULD-NOT-RUN: the host records no commit for deployment ${d.id} on ${project}, so nothing here proves it is this run's - pass --deployment-id with the id wrangler printed`);
     process.exit(3);

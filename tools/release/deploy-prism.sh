@@ -62,6 +62,34 @@ deploy_step() {
   # every time and no run reported it. The pattern is built from the subdomain the pre-flight resolved
   # and proved, so it cannot drift from the project it is reading.
   DEPLOYED_AT=$(printf '%s\n' "$DEPLOY_OUT" | grep -oE "https://[a-z0-9]+\.${SUBDOMAIN//./\\.}" | head -1 || true)
+  # THE RECORD IS WRITTEN HERE, BY THIS FILE, IMMEDIATELY AFTER THE UPLOAD RETURNED.
+  #
+  # Measured 2026-12-16: the record used to be written by the workflow after the whole proof chain, so a failure
+  # anywhere in the proof left a live deployment with no line - run 49617547760 promoted prism-axd, failed at the
+  # promote step's own gate, and the site was live while nothing successful accounted for it. The deployment
+  # exists the moment wrangler returns; the proof that follows is what the red is for. One writer, one line per
+  # deployment: the workflow's own record step now only asks whether this line exists.
+  #
+  # --from-host reads the newest production deployment, which is this one because the upload has just returned.
+  # --run-started lets the recorder accept a deployment whose commit is the stamp this run pushed rather than
+  # the commit it checked out, which is the honest shape for a deploying workflow that stamps.
+  if [ "${PRISM_RECORD:-1}" = 1 ]; then
+    echo "== 3a/6 the deployment record, written now rather than at the end of the job"
+    REC_RC=0
+    node tools/ci/record-deployment.mjs --surface prism-axd --project "$PROJECT" --from-host \
+      --commit "${GITHUB_SHA:-}" --run-id "${GITHUB_RUN_ID:-}" \
+      --workflow "${GITHUB_WORKFLOW_FILE:-prism-web-deploy.yml}" \
+      ${RUN_STARTED:+--run-started "$RUN_STARTED"} \
+      > /tmp/prism-record.txt 2>&1 || REC_RC=$?
+    cat /tmp/prism-record.txt
+    if [ "$REC_RC" = 0 ]; then
+      bash tools/ci/commit-record.sh prism-axd || REC_RC=$?
+    fi
+    if [ "$REC_RC" != 0 ]; then
+      echo "FAIL: the deployment is live and its record line could not be written (record exit $REC_RC). That is the state this step exists to prevent: a site nobody can trace to a run."
+      return 1
+    fi
+  fi
   echo "== 3b/6 what the deployment answers at /api/health"
   # The verdict, and the reason a bundle that shipped into a broken account is not a red, lives in
   # deploy-readback.sh so the four deploy paths cannot drift apart. It refuses an empty address itself.

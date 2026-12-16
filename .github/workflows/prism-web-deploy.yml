@@ -94,6 +94,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      - name: The window this run occupies, for the deployment record
+        # The recorder refuses a host commit that is not this run's head_sha, and accepts one created between
+        # the run's start and its end - which is how a deploy that stamps a commit is recorded honestly. That
+        # needs the window, and GitHub exposes no environment variable for a run's start, so it is taken here,
+        # before any work, and read by the ship.
+        shell: bash
+        run: echo "RUN_STARTED=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -254,6 +262,10 @@ jobs:
           # release, so it is not one today. The variable stays the source: this passes it, it does not
           # replace it.
           ASSERT_PAGES_API_CONTROL: ${{ vars.ASSERT_PAGES_API_CONTROL }}
+          # The record is written by the ship, immediately after the upload returns, so it needs this run's
+          # window to tell a stamped commit from a stranger's.
+          RUN_STARTED: ${{ env.RUN_STARTED }}
+          GITHUB_WORKFLOW_FILE: prism-web-deploy.yml
         run: |
           set -euo pipefail
           # Say which control this run is using, in the log, before anything else happens. The variable has
@@ -271,7 +283,7 @@ jobs:
       # way to end with a live deployment and no line - the "shipped then failed" shape that made run 49617547760
       # leave prism-axd serving a build nothing accounted for. The deployment happened whether or not the proof
       # that follows it does, so the line is written first and the proof is what the red is for.
-      - name: Record it, so provenance can trace this surface to this run
+      - name: The ship's record line exists, and this step does not write one
         if: steps.preview.outputs.noop == ''
         shell: bash
         env:
@@ -279,24 +291,17 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: 958e5017e0e74e6858938ea978382ae9
         run: |
           set -euo pipefail
+          # VERIFY ONLY. The line is written by tools/release/deploy-prism.sh immediately after its upload
+          # returns, because a line written at the end of a job only exists when every proof before it succeeded
+          # - and the deployment happened whether or not the proof did. This step asks the one question left:
+          # is there a line for the deployment the host is serving? Two writers for one deployment is how a
+          # record gets two lines for one deploy, so this one writes nothing.
           rc=0
-          node tools/ci/record-deployment.mjs --surface prism-axd --project prism --from-host \
+          node tools/ci/record-deployment.mjs --surface prism-axd --project prism --from-host --verify-only \
             --commit "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" \
             --workflow prism-web-deploy.yml > /tmp/record.txt 2>&1 || rc=$?
           cat /tmp/record.txt
           bash tools/release/gate-exit.sh "the deployment record for prism-axd" "$rc" /tmp/record.txt
-        id: rec
-
-      - name: Commit the line
-        if: steps.preview.outputs.noop == '' && steps.rec.outcome == 'success'
-        shell: bash
-        run: |
-          set -euo pipefail
-          # The retry, the dirty worktree and "my line is already on the remote" live in one script, because
-          # run 49686326175 proved the inline loop could fail AFTER its line had landed: the push was rejected,
-          # the rebase refused on the deploy's own unstaged changes, and the step went red while the record was
-          # correct. A red that outlives the record teaches people to ignore the record.
-          bash tools/ci/commit-record.sh prism-axd
 
       - name: Fail on purpose, to prove the record landed before the proof did
         if: inputs.prove_record_lands == 'yes'
