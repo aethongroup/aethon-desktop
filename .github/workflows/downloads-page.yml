@@ -1397,13 +1397,40 @@ jobs:
           # build.json reading commit "unknown" - because a deploy published the repository's committed
           # downloads/ snapshot instead of a fresh generation. A warning would not have stopped it, so
           # this exits non-zero and the step is the same one that deploys.
+          # The guard's refusal is the other way this step can end in a red that names nothing. Run
+          # 49816527947 (2026-12-16) failed here in under a second - 14:38:47 to 14:38:47, so it never
+          # reached wrangler - and the annotation read "Process completed with exit code 1" while the
+          # guard's own lines (both stamps, and which build was older) sat in the log unread. A refusal
+          # is the most useful sentence this step can print, and it was the one it threw away.
+          GUARD_RC=0
+          set +e
           if [ -n "${RESTORE_FROM:-}" ]; then
             echo "RESTORE: not refusing a backwards deploy. This run was asked to publish the tree from run $RESTORE_FROM, because the live deployment has no Functions bundle and every download link on the site is dead. The guard exists to stop an older generation overwriting a newer one; this is the case it was not written for, and it is named here so nobody reads this as a normal deploy."
           else
-            node tools/release/refuse-backwards-deploy.mjs downloads
+            node tools/release/refuse-backwards-deploy.mjs downloads 2>&1 | tee /tmp/guard.txt
+            GUARD_RC=${PIPESTATUS[0]}
           fi
+          set -e
+          if [ "$GUARD_RC" -ne 0 ]; then
+            echo "::error title=Deploy guard refused::the backwards-deploy guard exited $GUARD_RC, so nothing was published; its last 10 lines follow."
+            tail -10 /tmp/guard.txt 2>/dev/null || true
+            exit 1
+          fi
+          # wrangler's own exit is kept, not lost in the pipe. Run 49816527947 (2026-12-16) failed this
+          # step with "Process completed with exit code 1" and nothing else: set -euo pipefail ended the
+          # step at the pipeline, so the reason wrangler printed sat in /tmp/deploy.txt and never reached
+          # the annotation. A red that names nothing sends someone to the log to guess, and the two runs
+          # of that commit disagreed - the sibling deployed the same tree - so the difference mattered.
+          set +e
           npx --yes wrangler@4 pages deploy downloads --project-name "$PROJECT" --branch main --commit-dirty=true 2>&1 | tee /tmp/deploy.txt
-          grep -qE 'Deployment complete|Uploaded|Success' /tmp/deploy.txt || { echo "FAIL: the deploy did not report success"; exit 1; }
+          WRANGLER_RC=${PIPESTATUS[0]}
+          set -e
+          if [ "$WRANGLER_RC" -ne 0 ]; then
+            echo "::error title=Pages deploy failed::wrangler exited $WRANGLER_RC for project $PROJECT; the last 15 lines it printed follow."
+            tail -15 /tmp/deploy.txt || true
+            exit 1
+          fi
+          grep -qE 'Deployment complete|Uploaded|Success' /tmp/deploy.txt || { echo "::error title=Pages deploy printed no success::wrangler exited 0 but never said Deployment complete, Uploaded or Success; the last 15 lines it printed follow."; tail -15 /tmp/deploy.txt || true; exit 1; }
           # The deployment's own address, asked before anything else is believed about it.
           #
           # This step already kept wrangler's whole output in /tmp/deploy.txt, and the one line that
