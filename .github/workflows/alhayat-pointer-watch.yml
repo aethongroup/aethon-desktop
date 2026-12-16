@@ -67,7 +67,14 @@ jobs:
           repository: aethongroup/bench-alhayat
           ref: main
           path: site-tree
-          token: ${{ secrets.SITE_READ_TOKEN }}
+          # secrets.RELEASE_TOKEN, not secrets.SITE_READ_TOKEN. SITE_READ_TOKEN was alive at 01:24:52Z on
+          # 2026-12-16 (run 49692476088 read this tree and compared it) and rejected at 07:08:29Z (run
+          # 49740976718: "could not read Username for https://github.com"), reproduced by dispatch at
+          # 07:27Z (49743874986), while the repository itself is unchanged and still private under the same
+          # name. RELEASE_TOKEN already reads this repository: alhayat-pointer-site.yml checks the same
+          # tree out with it and run 49592598647 did so at 16:41:54Z. So the red this step produces from now
+          # on means the tree could not be read by a token that has read it before.
+          token: ${{ secrets.RELEASE_TOKEN }}
           persist-credentials: false
           sparse-checkout: |
             site
@@ -81,7 +88,7 @@ jobs:
             exit 0
           fi
           echo "readable=false" >> "$GITHUB_OUTPUT"
-          echo "::error::SITE_READ_TOKEN could not read aethongroup/bench-alhayat (checkout said '${{ steps.site.outcome }}'), so the pointer the host serves could not be compared with a commit. This is the credential, not the pointer: the pointer is compared below and its result is printed."
+          echo "::error::secrets.RELEASE_TOKEN could not read aethongroup/bench-alhayat (checkout said '${{ steps.site.outcome }}'), so the pointer the host serves could not be compared with a commit. This is the credential, not the pointer: the pointer is compared below and its result is printed."
 
       - name: The pointer an installed build reads, against the build the lane published
         id: check
@@ -119,12 +126,12 @@ jobs:
       # The job stays red when the tree could not be read, because a watch that cannot see is not a
       # watch that says the site is fine. What changes is that the red now names the credential and
       # arrives after the pointer has been measured and printed above, so the next sweep reads it as
-      # "rotate SITE_READ_TOKEN" instead of "the pointer is stale".
+      # "rotate the site token" instead of "the pointer is stale".
       - name: The credential that reads the site tree
         if: steps.tree.outputs.readable != 'true'
         shell: bash
         run: |
-          echo "FAIL: SITE_READ_TOKEN could not read aethongroup/bench-alhayat, so served-against-committed"
+          echo "FAIL: secrets.RELEASE_TOKEN could not read aethongroup/bench-alhayat, so served-against-committed"
           echo "      was not measured. The pointer itself was compared against the lane above; read that"
           echo "      result, not this red, for whether an installed build is offered the update."
           exit 1

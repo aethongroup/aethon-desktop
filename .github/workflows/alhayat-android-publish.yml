@@ -464,11 +464,14 @@ jobs:
         id: site_token
         shell: bash
         env:
-          SITE_READ_TOKEN: ${{ secrets.SITE_READ_TOKEN }}
+          # secrets.RELEASE_TOKEN, the token alhayat-pointer-site.yml uses for the same repository.
+          # secrets.SITE_READ_TOKEN died on 2026-12-16 between 01:24 and 07:08 (see alhayat-pointer-watch.yml);
+          # this step reads the site's source, so it needs a token that can read that private tree.
+          SITE_READ_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           if [ -z "$SITE_READ_TOKEN" ]; then
             echo "verdict=refused" >> "$GITHUB_OUTPUT"
-            echo "FAIL: SITE_READ_TOKEN is not set, so this run cannot read the site's source and cannot"
+            echo "FAIL: the site token (secrets.RELEASE_TOKEN) is not set, so this run cannot read the source and cannot"
             echo "      deploy the pointer. The release stays a draft: publishing it now would offer a"
             echo "      build that every installed app is told it is already current with - the"
             echo "      2.7.4/2.7.5 silence, for the third time."
@@ -709,7 +712,7 @@ jobs:
         shell: bash
         run: |
           echo "site/version.json in aethongroup/bench-alhayat is written and deployed by the step above,"
-          echo "with SITE_READ_TOKEN, in the same motion as this release - so there is no window in which"
+          echo "with the site token, in the same motion as this release - so there is no window in which"
           echo "the release is public and the pointer still names the build before it."
           echo
           echo "A release published before that step existed can be pointed at by dispatching"
