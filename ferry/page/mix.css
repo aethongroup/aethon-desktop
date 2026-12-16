@@ -18,6 +18,7 @@
  */
 
 .mx {
+  flex: 1 1 auto;
   /* the one spacing scale: 4 8 12 16 24 32 */
   --s1: 4px;
   --s2: 8px;
@@ -59,6 +60,17 @@ html.theme-light .mx-glass {
  * are glass with a dim shape in them, so the row reads as "one chosen, two available" instead of
  * the three equally-loud circles the first frame had.
  */
+
+/* the body takes the height the mode row leaves and centres its cards in it: an empty state is
+ * allowed to be quiet, but it sits where the eye lands instead of leaving a dead third below */
+.mx-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--s4);
+  min-height: 0;
+}
 
 .mx-modes {
   display: grid;

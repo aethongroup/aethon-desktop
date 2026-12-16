@@ -384,10 +384,11 @@
     }
     frag.appendChild(addr() ? wayIn() : noAddress());
     var devs = devices();
-    var dcard = el('div', 'mx-glass mx-rows');
-    if (!devs.length) dcard.appendChild(el('div', 'mx-empty', T(addr() ? 'notPaired' : 'devicesEmptyNoAddr')));
-    for (var j = 0; j < devs.length; j++) dcard.appendChild(deviceRow(devs[j]));
-    frag.appendChild(dcard);
+    if (devs.length) {
+      var dcard = el('div', 'mx-glass mx-rows');
+      for (var j = 0; j < devs.length; j++) dcard.appendChild(deviceRow(devs[j]));
+      frag.appendChild(dcard);
+    }
     var stagedRows = staged();
     var moved = transfers().slice(-3).reverse();
     if (stagedRows.length || moved.length) {
@@ -457,7 +458,9 @@
   function render() {
     var wrap = el('div', 'mx mx-' + current);
     wrap.appendChild(modeRow());
-    wrap.appendChild((BODY[current] || bodySend)());
+    var body = el('div', 'mx-body');
+    body.appendChild((BODY[current] || bodySend)());
+    wrap.appendChild(body);
     return wrap;
   }
 
