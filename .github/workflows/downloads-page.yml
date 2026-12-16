@@ -1428,12 +1428,37 @@ jobs:
           TAIL=$(grep -vE '^#|^$' downloads/_redirects | awk 'NF>=3 && $1 !~ /\*/ && $1 !~ /:/ {print $1}' | tail -10)
           TOTAL=$(grep -vcE '^#|^$' downloads/_redirects)
           echo "the tree carries $TOTAL rule(s); asking the first 20 and the last 10 plain ones"
-          HEADMISS=0; HEADASKED=0
+          HEADMISS=0; HEADASKED=0; HEADDEAD=""
+          # A head rule that misses on the first read is re-read before it is called dead. This check runs
+          # seconds after the deploy, and the alias can still answer the previous deployment for a path
+          # this generation changed. On 2026-12-16 run 49681111227 failed here with "1 of the 20 rules at
+          # the head of the table do not answer", and every rule in that family answered 302 on every
+          # read afterwards - a red that named no path and could not be acted on. The re-read is bounded
+          # and it forgives nothing: whatever still misses when the deadline passes fails below, and the
+          # FAIL line now carries the path and both codes, so a run names its finding and not its count.
+          HEAD_REREAD_SECONDS="${HEAD_REREAD_SECONDS:-120}"
           for src in $HEAD; do
             HEADASKED=$((HEADASKED + 1))
             CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$SITE$src" || echo 000)
-            case "$CODE" in 200|301|302|303|307|308) ;; *) HEADMISS=$((HEADMISS + 1)); echo "   MISS(head) $src -> $CODE" ;; esac
+            case "$CODE" in 200|301|302|303|307|308) ;; *) HEADMISS=$((HEADMISS + 1)); HEADDEAD="$HEADDEAD $src:$CODE"; echo "   MISS(head) $src -> $CODE" ;; esac
           done
+          if [ "$HEADMISS" -gt 0 ]; then
+            echo "re-reading $HEADMISS missing head rule(s) for up to ${HEAD_REREAD_SECONDS}s before calling them dead"
+            DEADLINE=$(( $(date +%s) + HEAD_REREAD_SECONDS ))
+            while [ "$HEADMISS" -gt 0 ] && [ "$(date +%s)" -lt "$DEADLINE" ]; do
+              sleep 15
+              STILL=""; STILLN=0
+              for pair in $HEADDEAD; do
+                src=${pair%:*}; was=${pair##*:}
+                CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$SITE$src" || echo 000)
+                case "$CODE" in
+                  200|301|302|303|307|308) echo "   ANSWERED on re-read: $src -> $CODE (first read $was)" ;;
+                  *) STILL="$STILL $src:$CODE"; STILLN=$((STILLN + 1)) ;;
+                esac
+              done
+              HEADDEAD="$STILL"; HEADMISS="$STILLN"
+            done
+          fi
           TAILMISS=0; TAILASKED=0
           for src in $TAIL; do
             TAILASKED=$((TAILASKED + 1))
@@ -1442,7 +1467,7 @@ jobs:
           done
           echo "head: $HEADASKED asked, $HEADMISS did not answer | tail: $TAILASKED asked, $TAILMISS did not answer"
           test "$HEADASKED" -ge 10 || { echo "FAIL: only $HEADASKED head rule(s) were asked, so this proves nothing"; exit 1; }
-          test "$HEADMISS" -eq 0 || { echo "FAIL: $HEADMISS of the $HEADASKED rules at the head of the table do not answer on the live site - the paths every client uses are dead, and that is not the ceiling"; exit 1; }
+          test "$HEADMISS" -eq 0 || { echo "FAIL: $HEADMISS of the $HEADASKED rules at the head of the table do not answer on the live site - the paths every client uses are dead, and that is not the ceiling"; echo "   the rule(s):$HEADDEAD"; exit 1; }
           if [ "$TAILMISS" -gt 0 ]; then
             echo "COULD-NOT-SERVE: $TAILMISS of the last $TAILASKED rule(s) do not answer. The tree carries $TOTAL and this project applies about a hundred, so the table is being cut: the rule count is the defect, not these rules."
           fi
