@@ -3529,3 +3529,25 @@ The same morning's second case, same shape at the record: worker.page held a 9 D
 which number was right was really an argument over which file each described. One record, one served pair;
 console-id-stamp --check now refuses a record that holds two that disagree, proved by restoring the stale pair
 and watching it go red.
+## A failure line in a log is not evidence the step failed: the runner echoes the script before running it (measured 2026-12-16)
+
+Four gates were read as failing on "the tree on disk is <sha> and this run was created for <other sha>" at 21:24
+on 78bfae698, and a todo was opened to stop the checkout moving under them. None of the four failed on that
+assertion. i18n source failed on a missing pack key, i18n half-strings on the CORTEX leg, Hygiene on the new
+push-gate lint and the build-id debt rule, and surface provenance on its own read - and the guard step's
+conclusion was success in every one of those jobs. The sentence was in the logs because the runner prints the
+whole body of a `run: |` step before executing it, and the `echo` that prints the message is part of that body.
+Two agents read that echo as the finding in one night, and it is convincing: it looks exactly like a failure line
+in a log that is otherwise a list of steps.
+
+The rule: a verdict comes from the step's own conclusion and its exit code, never from a sentence in the log. To
+make the distinction mechanical, a gate's failure message now starts with `::error::` (254 messages in 187
+workflows, tools/ci/lint-tree-guard-annotation.py enforces it). An `::error::` line becomes an annotation, which
+the echoed body cannot produce, so the marker is present exactly when the branch fired. The lint's own fixture
+prints the script and then runs it, and asserts the echo carries no annotation line while the executed guard
+carries one - the claim is measured, not described.
+
+The second rule is the one that saved the day's work: when a parent message's premise does not match the
+artifact, measure the artifact and correct the premise instead of building to it. The four runs' own job and
+step data did not support the todo, and the honest answer was to say so before writing a fix for a failure that
+had not happened.
