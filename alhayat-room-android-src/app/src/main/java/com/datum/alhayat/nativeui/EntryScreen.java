@@ -51,6 +51,10 @@ final class EntryScreen implements NativeRoot.Screen {
 
         final EditText nameIn = field(r, root.t("اكتب اسمك","Your name"), false);
         final EditText pinIn = field(r, root.t("PIN من 4 لـ 8 أرقام","PIN, 4 to 8 digits"), true);
+        /* Named the way the old native slice named them, so a harness taps the field by what a screen
+           reader would say instead of by a coordinate that moves when a font does. */
+        nameIn.setContentDescription("field:name");
+        pinIn.setContentDescription("field:pin");
         card.addView(nameIn);
         card.addView(pinIn);
 

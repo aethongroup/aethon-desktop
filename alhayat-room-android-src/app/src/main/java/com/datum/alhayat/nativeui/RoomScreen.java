@@ -142,7 +142,7 @@ final class RoomScreen implements NativeRoot.Screen {
         new Thread(new Runnable() {
             @Override public void run() {
                 try {
-                    String url = NativeRoot.ROOM_BASE + "/events?name="
+                    String url = root.base + "/events?name="
                             + URLEncoder.encode(root.name() == null ? root.t("طالب","Student") : root.name(), "UTF-8")
                             + "&device=" + URLEncoder.encode(device, "UTF-8")
                             + "&token=" + URLEncoder.encode(root.token() == null ? "" : root.token(), "UTF-8");

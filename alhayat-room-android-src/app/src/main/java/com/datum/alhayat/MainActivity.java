@@ -90,6 +90,9 @@ public class MainActivity extends Activity {
             }
             nativeRoot = new com.datum.alhayat.nativeui.NativeRoot(this);
             nativeRoot.setLocalPort(port);
+            /* The launch may point a debug build at another room server. A release build ignores it, so a
+               shipped APK cannot be sent to a server by whoever starts it. */
+            if (BuildConfig.DEBUG && it != null) nativeRoot.setBase(it.getStringExtra("base"));
             setContentView(nativeRoot);
             nativeRoot.start();
             Updater.check(this, FEED_URL);

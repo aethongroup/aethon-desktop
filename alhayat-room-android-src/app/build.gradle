@@ -15,6 +15,11 @@ android {
         applicationId 'com.alhayat.room'
         minSdk 21
         targetSdk 33
+        // The room's server, in one place. Production is the default, so an ordinary build behaves
+        // exactly as it does today; a debug build may have it set by whoever launched it, which is how
+        // the smoke run drives the real app against the room server it starts on the runner. A release
+        // APK never reads it from the launch - see NativeRoot.setBase.
+        buildConfigField "String", "ROOM_BASE", '"https://alhayat-room.aethongroup.workers.dev/room/hayat"'
         // Stamped by build-apk.sh from the page's own build stamp, passed in as -P properties.
         // There is no default on purpose: a gradle project that quietly falls back to a version is
         // how a 2.5 row outlived a 2.6.14 installer. A build that cannot say which version it is
@@ -40,6 +45,12 @@ android {
             keyAlias (System.getenv('AH_KEY_ALIAS') ?: 'alhayat')
             keyPassword (System.getenv('AH_KEY_PASSWORD') ?: System.getenv('AH_KEYSTORE_PASSWORD') ?: '')
         }
+    }
+
+    /* BuildConfig.ROOM_BASE is read by the native path, and AGP 8 does not generate BuildConfig unless
+       something asks for it. */
+    buildFeatures {
+        buildConfig true
     }
 
     buildTypes {

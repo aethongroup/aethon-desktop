@@ -1,5 +1,7 @@
 package com.datum.alhayat.nativeui;
 
+import com.datum.alhayat.BuildConfig;
+
 import android.app.Activity;
 import android.content.SharedPreferences;
 import android.graphics.Color;
@@ -21,11 +23,14 @@ import android.widget.LinearLayout;
    status or the navigation bar even if it forgets - the constraint was "nothing drawn under the status
    or nav bar", and a rule that every screen has to remember is a rule one screen will miss. */
 public final class NativeRoot extends FrameLayout {
-    public static final String ROOM_BASE = "https://alhayat-room.aethongroup.workers.dev/room/hayat";
+    /* The room's server. Production unless a debug build was pointed elsewhere by the launch, which is
+       how a harness drives the real app against the room server it started. The default comes from the
+       build, so one place says where production is. */
+    public String base = BuildConfig.ROOM_BASE;
 
     final Activity act;
     Palette p;
-    final Api api;
+    Api api;
     final SharedPreferences prefs;
     private final FrameLayout content;
     private int localPort = 8731;
@@ -48,7 +53,7 @@ public final class NativeRoot extends FrameLayout {
            is a null on the very first frame - the launch crash an emulator would find */
         this.prefs = a.getSharedPreferences("ah", Activity.MODE_PRIVATE);
         this.p = Palette.of(a, dark());
-        this.api = new Api(ROOM_BASE);
+        this.api = new Api(base);
         setBackgroundColor(p.ground);
         setLayoutDirection(rtl() ? LAYOUT_DIRECTION_RTL : LAYOUT_DIRECTION_LTR);
 
@@ -95,6 +100,16 @@ public final class NativeRoot extends FrameLayout {
        file:// - the same reason the shell has always had one. The port is fixed so the pages keep their
        storage across launches. */
     public void setLocalPort(int p) { this.localPort = p > 0 ? p : 8731; }
+
+    /* A debug build may be pointed at another room server by the launch. A release build refuses it: a
+       shipped app must not take its server from whoever started it. */
+    public void setBase(String b) {
+        if (!BuildConfig.DEBUG || b == null) return;
+        String t = b.trim();
+        if (t.isEmpty()) return;
+        base = t;
+        api = new Api(base);
+    }
 
     public String localUrl(String file) { return "http://127.0.0.1:" + localPort + file; }
 
