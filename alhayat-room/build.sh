@@ -10,7 +10,11 @@ cp -r app deploy/public
 # desktop release refuses to package a page it cannot identify.
 node -e '
 const fs = require("fs");
-const v = JSON.parse(fs.readFileSync("app/version.json", "utf8")).version;
+const doc = JSON.parse(fs.readFileSync("app/version.json", "utf8"));
+// `version` is what an APK can prove: it names the file the pointer serves, so it only moves when that
+// file does. `webVersion` is the page stamp and moves with the web payload. They were one field until
+// 2026-12-16, and one field cannot be both - the pointer was left advertising a version no asset carried.
+const v = doc.webVersion || doc.version;
 const p = "deploy/public/index.html";
 let s = fs.readFileSync(p, "utf8");
 if (s.indexOf("name=\"build\"") !== -1) throw new Error("build stamp found in app/index.html - it must come from version.json only");
@@ -24,7 +28,11 @@ console.log("build stamp: alhayat-room-web-" + v);
 # reason to install it, and the cache-first handler kept serving the old shell.
 node -e '
 const fs = require("fs");
-const v = JSON.parse(fs.readFileSync("app/version.json", "utf8")).version;
+const doc = JSON.parse(fs.readFileSync("app/version.json", "utf8"));
+// `version` is what an APK can prove: it names the file the pointer serves, so it only moves when that
+// file does. `webVersion` is the page stamp and moves with the web payload. They were one field until
+// 2026-12-16, and one field cannot be both - the pointer was left advertising a version no asset carried.
+const v = doc.webVersion || doc.version;
 const src = fs.readFileSync("app/sw.js", "utf8");
 const m = src.match(/const VERSION = "([^"]*)";/);
 if (!m) throw new Error("app/sw.js carries no VERSION line for the build to fill");
@@ -43,7 +51,11 @@ console.log("service worker cache: alhayat-" + v);
 # showed a banner nobody could clear.
 node -e '
 const fs = require("fs");
-const v = JSON.parse(fs.readFileSync("app/version.json", "utf8")).version;
+const doc = JSON.parse(fs.readFileSync("app/version.json", "utf8"));
+// `version` is what an APK can prove: it names the file the pointer serves, so it only moves when that
+// file does. `webVersion` is the page stamp and moves with the web payload. They were one field until
+// 2026-12-16, and one field cannot be both - the pointer was left advertising a version no asset carried.
+const v = doc.webVersion || doc.version;
 if (!/^\d+\.\d+\.\d+$/.test(v)) throw new Error("version.json names " + JSON.stringify(v) + ", which is not a x.y.z version");
 const src = fs.readFileSync("app/app.js", "utf8");
 const lit = src.match(/const APP_VERSION = "[^"]*";/);
@@ -67,7 +79,11 @@ console.log("page version marker: alhayat-web-" + v);
 # reading one document.
 node -e '
 const fs = require("fs");
-const v = JSON.parse(fs.readFileSync("app/version.json", "utf8")).version;
+const doc = JSON.parse(fs.readFileSync("app/version.json", "utf8"));
+// `version` is what an APK can prove: it names the file the pointer serves, so it only moves when that
+// file does. `webVersion` is the page stamp and moves with the web payload. They were one field until
+// 2026-12-16, and one field cannot be both - the pointer was left advertising a version no asset carried.
+const v = doc.webVersion || doc.version;
 if (!/^\d+\.\d+\.\d+$/.test(v)) throw new Error("version.json names " + JSON.stringify(v) + ", which is not a x.y.z version");
 const sha = (process.env.GITHUB_SHA || "").trim();
 let commit = sha.slice(0, 40);
