@@ -423,10 +423,8 @@
  ],
  "page": {
   "bytes": 396535,
-  "sha256": "a3c250b90305e3b332b81bceada3e12d992c5d3d4fddb5575c1d97ffe2722b92",
-  "verified": false,
-  "declared_sha256": "a3c250b90305e3b332b81bceada3e12d992c5d3d4fddb5575c1d97ffe2722b92",
-  "served_sha256": "b525996cf29eb2ba0adb6111602b3022e72b51af2ff22da592e297a58772315d",
-  "note": "Pending declaration: IDENT is a named product slot, not mutable text. The previous served digest stays recorded until deploy read-back."
+  "sha256": "25332a0d73e8bd19b44d50229ac88527fd069c410584904a4596d12297ef39e8",
+  "fetched_at": "2026-12-16T08:23:04Z",
+  "fetched_by": "read from the deployed host by ident-console-deploy.yml after the page check passed"
  }
 }
