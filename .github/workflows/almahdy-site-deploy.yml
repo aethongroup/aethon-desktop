@@ -111,6 +111,11 @@ jobs:
         working-directory: almahdy-store-src
         env:
           TOK: ${{ env.TOK }}
+          # deploy.sh asks the served question too, and its assert needs an independent route on the same
+          # account to tell an account-wide outage from a missing Functions bundle. The repository variable
+          # carries that route; without this line the assert reports COULD-NOT-RUN and the deploy exits 3
+          # after it has already published.
+          ASSERT_PAGES_API_CONTROL: ${{ vars.ASSERT_PAGES_API_CONTROL }}
         run: |
           set -e
           # --publish is the script's own switch: without it every gate runs and nothing is uploaded.
