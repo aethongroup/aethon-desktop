@@ -10,13 +10,20 @@ name: Surface record
 # credential. A workflow_run listener needs no edit to any deploy workflow at all - it wakes when one of them
 # finishes, reads the host, and records the line only if the host's newest deployment carries that run's commit.
 #
-# What it refuses, all as exit 3 with the reason (and nothing written):
-#   - the run did not conclude successfully, so nothing was deployed by it;
-#   - the host's newest deployment is on a different commit, which means either this run shipped nothing or
-#     something else deployed afterwards - recording either would be a claim about a deployment this run did
-#     not make;
-#   - the host records no commit for that deployment;
-#   - the credential or the account id is missing.
+# What it writes, and what it refuses. A refusal is exit 3 with the reason, and nothing is written.
+#   - a run that concluded successfully, whose commit is the host's newest deployment: recorded.
+#   - a run that shipped and then failed: recorded too, carrying the conclusion and the step it failed at,
+#     because silence about a live deployment is what makes that deployment unattributable. surface-provenance
+#     reports such a line as red, naming the run and the step, and the red clears by itself once a newer
+#     deployment from a green run is live. Measured 2026-12-16: prism-axd run 49617547760 promoted the site,
+#     then failed at "Promote: deploy, publish and prove the route" because the API control never reached the
+#     gate. This paragraph used to say the opposite - that a run which did not conclude successfully writes
+#     nothing - which the code below has not done since the shipped-then-failed line was added.
+#   - refused: the host's newest deployment is on a different commit, which means either this run shipped
+#     nothing or something else deployed afterwards - recording either would be a claim about a deployment
+#     this run did not make;
+#   - refused: the host records no commit for that deployment;
+#   - refused: the credential or the account id is missing.
 
 on:
   workflow_run:
