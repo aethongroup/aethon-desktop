@@ -89,3 +89,4 @@
 {"surface":"cortex-datum","deployment_id":"a8e2f98f-c47a-4ea2-b1d3-5f14cc904784","commit":"9b11777a9a1f55fc3dfdbfdac9216d9c6d1429db","run_id":49798722280,"workflow":"cortex-web-deploy.yml","at":"2026-12-16T12:41:31.352Z"}
 {"surface":"aethongroup","deployment_id":"8663c204-674e-48b9-a27d-5e64c5294c3f","commit":"872da4940fc583afca3ff687b347c3946b9a64ab","by":"host-watch","deployed_from":"aethongroup/site-datum","workflow":"heads","at":"2026-12-16T12:42:07.835Z"}
 {"surface":"datum-dl","deployment_id":"d93619a9-cb69-417f-94a2-cea302389963","commit":"3569e1ec4ea66d54a4fe5a95b96d835fca875a9c","run_id":49803640888,"workflow":"downloads-page.yml","at":"2026-12-16T13:24:34.690Z"}
+{"surface":"datumhq","deployment_id":"f3b312b3-6a62-4330-8d78-625e538482c5","commit":"7a22f8dd5ea77056be15ef9c1084933b3b99e041","by":"host-watch","deployed_from":"aethongroup/site-datum","workflow":"heads","at":"2026-12-16T13:27:21.538Z"}
