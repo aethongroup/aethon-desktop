@@ -46,6 +46,7 @@ const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
+const { aboutText } = require('./about.js');
 
 const CONFIG = JSON.parse(fs.readFileSync(path.join(__dirname, 'app-config.json'), 'utf8'));
 const PRODUCT = CONFIG.product || 'DATUM';
@@ -364,6 +365,18 @@ function create() {
 function menu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: PRODUCT, submenu: [
+      /* The product's own About, first, so it reads as the product's card rather than a menu of actions.
+         It prints the app's version AND the page stamp the package carries, read at run time by about.js -
+         the pair that would have shown a 1.5.17 wrapper wrapping a 1.5.18 page without anyone opening two
+         files. Products that draw their own About inside their page (cortex, prism, lucid) keep theirs; the
+         shell cannot see inside them, so they are left alone and this item is the shell-built products'. */
+      { label: `About ${PRODUCT}`, click: () => dialog.showMessageBox(win, {
+        type: 'info',
+        title: `About ${PRODUCT}`,
+        message: PRODUCT,
+        detail: aboutText({ product: PRODUCT, appVersion: app.getVersion(), dir: __dirname, platform: process.platform })
+      }) },
+      { type: 'separator' },
       { label: 'Check for updates…', click: () => checkForUpdate({ quiet: false }) },
       { type: 'separator' },
       { role: 'quit' }

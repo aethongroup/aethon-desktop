@@ -56,6 +56,17 @@ jobs:
           node tools/release/check-update-card.mjs > /tmp/card.txt 2>&1 || rc=$?
           cat /tmp/card.txt
           bash tools/release/gate-exit.sh "the CORTEX update card" "$rc" /tmp/card.txt || exit $?
+      - name: The About card prints the page stamp the package carries
+        # Not "the card opens" - the card prints the package's own stamp, proved with two packages whose
+        # renderer/version.json disagree while the shell version is the same. A card that printed a constant
+        # would pass any weaker test, and the whole point of the line is to show a 1.5.17 wrapper wrapping a
+        # 1.5.18 page without anyone opening two files.
+        run: |
+          rc=0
+          node tools/desktop/shell/check-about-stamp.mjs > /tmp/about-stamp.txt 2>&1 || rc=$?
+          cat /tmp/about-stamp.txt
+          bash tools/release/gate-exit.sh "the About card's page stamp" "$rc" /tmp/about-stamp.txt || exit $?
+
       - name: Every module a shell requires at startup loads without a global
         # The class, not the one module: a require inside whenReady with no try/catch takes the rest of the
         # callback with it, and the app still opens because the window is created first. Proved red by stashing
