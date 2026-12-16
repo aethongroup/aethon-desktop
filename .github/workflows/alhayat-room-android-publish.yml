@@ -55,19 +55,25 @@ jobs:
         with:
           ref: ${{ github.sha }}
 
-      - name: The tree says the version this run was asked for
+      - name: The page inside the package is the version this run was asked for
         env:
           WANT_VN: ${{ inputs.version }}
           WANT_VC: ${{ inputs.version_code }}
         run: |
           set -euo pipefail
-          G=alhayat-room-android-src/app/build.gradle
-          test -f "$G" || { echo "FAIL: $G is not in the tree, so there is nothing to build"; exit 1; }
-          VN=$(sed -n "s/^[[:space:]]*versionName '\([^']*\)'.*/\1/p" "$G" | head -1)
-          VC=$(sed -n 's/^[[:space:]]*versionCode \([0-9]*\).*/\1/p' "$G" | head -1)
-          echo "the tree says $VN / $VC; this run was asked for $WANT_VN / $WANT_VC"
-          [ "$VN" = "$WANT_VN" ] || { echo "FAIL: the tree packages versionName $VN and this run was asked for $WANT_VN"; exit 1; }
-          [ "$VC" = "$WANT_VC" ] || { echo "FAIL: the tree packages versionCode $VC and this run was asked for $WANT_VC"; exit 1; }
+          PAGE=alhayat-room-android-src/app/src/main/assets/app.html
+          test -f "$PAGE" || { echo "FAIL: $PAGE is not in the tree, so there is no page to package"; exit 1; }
+          # The version is derived by the same script the build uses, from the page's own stamp. It is
+          # not parsed out of build.gradle: that file no longer carries a literal, it takes ahName and
+          # ahCode from this derivation. A page with no stamp is the loud case - tools/apk-version.sh
+          # refuses it by name rather than defaulting - and this step stops with that message instead of
+          # comparing two empty strings, which would blame the tree for the step looking in the old place.
+          OUT=$(tools/apk-version.sh "$PAGE") || { echo "FAIL: the page carries no version the build can derive (see the line above), so this run has nothing to package"; exit 1; }
+          VC=$(printf '%s' "$OUT" | cut -d' ' -f1)
+          VN=$(printf '%s' "$OUT" | cut -d' ' -f2)
+          echo "the page says $VN / $VC; this run was asked for $WANT_VN / $WANT_VC"
+          [ "$VN" = "$WANT_VN" ] || { echo "FAIL: the page inside the package says versionName $VN and this run was asked for $WANT_VN"; exit 1; }
+          [ "$VC" = "$WANT_VC" ] || { echo "FAIL: the page inside the package derives versionCode $VC and this run was asked for $WANT_VC"; exit 1; }
 
       - uses: actions/setup-java@v4
         with:
@@ -120,12 +126,18 @@ jobs:
 
       - name: Build the release APK
         working-directory: alhayat-room-android-src
+        env:
+          GRADLE: ./gradlew
         run: |
           set -euo pipefail
           printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
-          ./gradlew --no-daemon --stacktrace assembleRelease
+          # build-apk.sh, not assembleRelease. It is the thing that reads the page's stamp, writes the
+          # build identity into the assets and refuses a page with no stamp, no room server, or the room
+          # model come back. Calling gradle directly would skip all of that and build a page nobody
+          # measured - which is the shape of every wrong artifact this repository has shipped.
+          ./build-apk.sh --stacktrace
           ls -l app/build/outputs/apk/release/
-          test -f app/build/outputs/apk/release/app-release.apk || { echo "FAIL: gradle finished and there is no app-release.apk"; exit 1; }
+          test -f app/build/outputs/apk/release/app-release.apk || { echo "FAIL: the build finished and there is no app-release.apk"; exit 1; }
 
       - name: The number this build carries is above the one already on a phone
         # The fleet rule from tonight's STASH downgrade: read the highest published versionCode for this
