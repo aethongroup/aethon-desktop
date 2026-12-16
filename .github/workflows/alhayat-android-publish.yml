@@ -664,6 +664,33 @@ jobs:
           case "$N" in *"$ASSET"*) ;; *) echo "FAIL: the published release does not carry $ASSET"; exit 1 ;; esac
           case "$N" in *"$ASSET.sha256"*) ;; *) echo "FAIL: the published release carries no digest beside the APK"; exit 1 ;; esac
 
+      # The feed does not see a release until something asks it to regenerate. It rebuilds on `release:
+      # published`, and GitHub raises no run for an event a workflow raised with its own token, so every
+      # desktop lane and every other android lane asks explicitly (tools/release/ask-feed-rebuild.sh). This
+      # lane had no ask at all, and on 2026-12-16 that cost a red deploy and an hour on the wrong version:
+      # the v1.5.18 APK attached at 14:12:07Z, the feed had been generated at 13:52:20Z, the site job then
+      # asserted that feed and correctly found the row due a regeneration (run 49812343109), and
+      # /version/alhayat-room/android kept handing out 1.5.17 until some later generation landed.
+      # feed-ask-step.sh is the one place that turns the ask's answer into a step conclusion: 0 pass, 1 red,
+      # 3 red (a blind instrument has not answered), 4 green as "published, feed pending" - the feed being
+      # late is not a wrong publish, and a red nobody can act on is how a real one gets ignored.
+      - name: Ask the download feed to rebuild, now that the release is public
+        if: inputs.publish == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
+        run: |
+          set -uo pipefail
+          # Named here rather than defaulted inside the script: the document host serves a snapshot frozen at
+          # the last regeneration and the route host resolves live against the releases, so a check that
+          # guesses which one it is measuring is measuring production by accident.
+          export FEED_BASE=https://datum-dl.pages.dev
+          export FEED_TAG="$TAG" FEED_PRODUCT=alhayat-room FEED_OS=android FEED_VERSION="$VERSION"
+          export FEED_ROUTE_BASE="$DL_WORKER_HOST"
+          bash tools/release/ask-feed-rebuild.sh --self-test
+          bash tools/release/feed-ask-step.sh "whether the download feed carries $FEED_TAG" --
+
       # The door, now that there is something for it to serve. This is the check the pre-publish step
       # used to attempt while its own asset was still a draft. Three outcomes, kept apart
       # (tools/release/door-read.sh): these bytes, other bytes, or could-not-be-asked.
