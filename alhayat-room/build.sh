@@ -36,6 +36,25 @@ if (s.indexOf(line) === -1) throw new Error("the copied sw.js lost its placehold
 fs.writeFileSync(out, s.replace(line, "const VERSION = \"" + v + "\";"));
 console.log("service worker cache: alhayat-" + v);
 '
+# The page names its own version, from the same file. Until 2026-12-16 APP_VERSION was typed by hand and
+# the live page shipped "1.5.11" while version.json said 1.5.16, so the site showed a permanent "update
+# ready" banner and Settings showed a version that was not the one it was. The source carries a
+# placeholder; a literal there is a version typed twice, which is how the two drifted apart.
+node -e '
+const fs = require("fs");
+const v = JSON.parse(fs.readFileSync("app/version.json", "utf8")).version;
+const src = fs.readFileSync("app/app.js", "utf8");
+const m = src.match(/const APP_VERSION = "([^"]*)";/);
+if (!m) throw new Error("app/app.js carries no APP_VERSION line for the build to fill");
+if (m[1] !== "__BUILD__") throw new Error("app/app.js names APP_VERSION=" + m[1] + " by hand while the page is " + v + ": it must come from app/version.json, or the page and the feed disagree again");
+const out = "deploy/public/app.js";
+const s = fs.readFileSync(out, "utf8");
+const line = "const APP_VERSION = \"__BUILD__\";";
+if (s.indexOf(line) === -1) throw new Error("the copied app.js lost its APP_VERSION placeholder before the build could fill it");
+fs.writeFileSync(out, s.replace(line, "const APP_VERSION = \"" + v + "\";"));
+if (fs.readFileSync(out, "utf8").indexOf("__BUILD__") !== -1) throw new Error("the built app.js still carries a placeholder");
+console.log("page version: " + v);
+'
 node check/build-stamp.mjs deploy/public
 cp server/room-server.js deploy/room-server.js
 cp SHELLS.md deploy/SHELLS.md
