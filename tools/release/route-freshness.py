@@ -39,7 +39,7 @@ after its web release and would otherwise read as staleness every time.
 Duplicate names are compared on the digest GitHub reports for each asset, and on
 size when an asset reports no digest; the report says which basis a row used.
 """
-import hashlib, json, os, re, sys, tempfile, time, urllib.request, collections
+import hashlib, json, os, re, sys, tempfile, time, urllib.request, urllib.parse, urllib.error, collections
 from datetime import datetime, timezone
 
 FEED = "https://datum-dl.pages.dev/versions.json"
@@ -590,7 +590,8 @@ def fold_sidecars(entries, label):
     if pairs or orphans:
         print(f"SIDECAR PAIRS {label}: {pairs} pair(s) folded onto their manifest"
               + (f" | {len(orphans)} .sha256 with no base in this class: " + ", ".join(sorted(orphans)) if orphans else ""))
-    return [(n, d) for n, d, _s in folded]
+    pairs_out = [(n, sidecar_of[n][0]) for n, _d, sc in folded if sc]
+    return [(n, d) for n, d, _s in folded], pairs_out
 
 
 # A content-addressed web build: <product>-v<id>-web.zip and its .tar.gz sibling. The id is a hash of the
@@ -630,6 +631,48 @@ def fold_web_families(entries, releases_of, label):
         print(f"WEB FAMILIES {label}: {len(families)} family entr(ies) folded from {sum(len(f['names']) for f in families.values())} "
               f"content-addressed name(s): " + ", ".join(f"{k}({len(f['ids'])} id)" for k, f in sorted(families.items())))
     return folded, reds
+
+
+def sidecar_verdict(base_name, base_digest, sidecar_name, text):
+    """What a .sha256 file says, against the digest recorded for the file it describes.
+
+    Returns (state, stated), state being "ok", "disagree" or "unreadable". This is the assertion the fold
+    could not make on its own: a pair that is present and disagrees is worse than a missing pair, because
+    the missing one is obvious and the disagreeing one is a silent lie about a digest.
+    """
+    if text is None:
+        return "unreadable", None
+    m = re.search(r"\b([0-9a-fA-F]{64})\b", text or "")
+    if not m:
+        return "unreadable", None
+    stated = m.group(1).lower()
+    want = (str(base_digest or "").split("sha256:")[-1] or "").lower()
+    if not want:
+        return "unreadable", stated
+    return ("ok" if stated == want else "disagree"), stated
+
+
+def read_sidecar(sidecar_name, tag):
+    """The sidecar's own bytes, through the Worker's /gh door, which costs no GitHub quota.
+
+    duplicate-names.json does not say which repository a tag lives in, so the two the feed reads are
+    tried in turn and a 404 from the first is the answer "not in this repo", not a failure. None means it
+    could not be read at all, and the caller reports that as could-not-measure rather than as a pass.
+    """
+    for repo in ("aethongroup/aethon-desktop", "aethongroup/redline-downloads"):
+        url = ("https://aethon-dl.aethongroup.workers.dev/gh/%s/%s/%s"
+               % (repo, urllib.parse.quote(tag), urllib.parse.quote(sidecar_name)))
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "route-freshness"}),
+                                        timeout=25) as r:
+                return r.read().decode("utf-8", "replace")
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                continue
+            return None
+        except Exception:
+            return None
+    return None
 
 
 def classify_name(name, tags):
@@ -919,12 +962,14 @@ def main():
     # so, because a count taken on a different basis is not comparable with one taken before the fold -
     # reviewed_baseline() refuses a baseline whose basis moved, which is what makes this a re-baseline
     # rather than a quiet drop of twenty names.
-    payload_names = fold_sidecars(payload_names, "payload")
-    other_names = fold_sidecars(other_names, "installer/other")
+    payload_names, payload_pairs = fold_sidecars(payload_names, "payload")
+    other_names, other_pairs = fold_sidecars(other_names, "installer/other")
     # Which releases carry each name, for the family check below: from the file's own entries when the
     # file is the source, from the release list when the lists are.
     if dupfeed is not None:
         _rels = {str(e.get("name") or ""): [str(r) for r in (e.get("releases") or [])]
+                 for e in (fpay + foth) if isinstance(e, dict) and e.get("name")}
+        _digs = {str(e.get("name") or ""): [str(d) for d in (e.get("digests") or [])]
                  for e in (fpay + foth) if isinstance(e, dict) and e.get("name")}
         releases_of = lambda n: _rels.get(n, [])
     else:
@@ -933,6 +978,56 @@ def main():
     payload_names, web_reds_p = fold_web_families(payload_names, releases_of, "payload")
     other_names, web_reds_o = fold_web_families(other_names, releases_of, "installer/other")
     web_reds = web_reds_p + web_reds_o
+
+    # --- what the sidecars say, in the run that can afford the reads -------------------------------
+    # The fold proves the pair is there; this proves the sidecar tells the truth about its manifest. It
+    # costs one read per pair through the Worker's /gh door, so it rides the daily run rather than the
+    # hourly one: RF_LIST_READ=1 (the daily cross-check) or RF_SIDECAR_READS=1 turns it on.
+    sidecar_unreadable = 0
+    if os.environ.get("RF_LIST_READ") or os.environ.get("RF_SIDECAR_READS"):
+        pairs = payload_pairs + other_pairs
+        disagree, unreadable_names = [], []
+        for base, side in pairs:
+            rels_b = _rels.get(base) or []
+            digs_b = _digs.get(base) or []
+            if not rels_b:
+                sidecar_unreadable += 1
+                unreadable_names.append(base + " (no release recorded)")
+                continue
+            # The sidecar is looked for in each release the name is recorded in, newest first, and the
+            # digest it is held against is that release's own. A name can be duplicated across releases
+            # where only some of them carry the sidecar - measured 2026-12-16: FORGE's and PRISM's three
+            # desktop sidecars 404 in forge-desktop-v1.0.42 and prism-desktop-v1.0.103 while the same
+            # names are served by later releases - so reading only the newest would call a pair
+            # unreadable when the pair is fine one release over.
+            state, stated, tag, want = "unreadable", None, (rels_b[0] if rels_b else "?"), ""
+            for i, t in enumerate(rels_b[:3]):
+                w = digs_b[i] if i < len(digs_b) else ""
+                text = read_sidecar(side, t)
+                st, sd = sidecar_verdict(base, w, side, text)
+                if st != "unreadable":
+                    state, stated, tag, want = st, sd, t, w
+                    break
+                state, stated, tag, want = st, sd, t, w
+            if state == "disagree":
+                disagree.append((side, tag, stated, want))
+            elif state == "unreadable":
+                sidecar_unreadable += 1
+                unreadable_names.append("%s in %s" % (side, tag))
+        print("SIDECAR CONTENTS: %d pair(s) read | %d disagree | %d unreadable"
+              % (len(pairs) - sidecar_unreadable, len(disagree), sidecar_unreadable))
+        if unreadable_names:
+            print("  not read: " + ", ".join(sorted(unreadable_names)))
+        for side, tag, stated, want in disagree:
+            print("RED: %s in %s states %s, but %s is recorded as %s - a pair that is present and disagrees "
+                  "is a silent lie about a digest, which is worse than a missing pair"
+                  % (side, tag, stated, side[:-7], want))
+        if disagree:
+            return 1
+        if pairs and sidecar_unreadable == len(pairs):
+            print("COULD-NOT-RUN: no sidecar could be read, so whether any of them states its manifest's "
+                  "digest was not measured")
+            return 3
     basis_label = (("duplicate-names.json payload/installer, sidecars and web families folded" if file_only
                     else "release lists classify_name, sidecars and web families folded"))
     rev = reviewed_baseline(REVIEWED_BASELINE, basis_label)
