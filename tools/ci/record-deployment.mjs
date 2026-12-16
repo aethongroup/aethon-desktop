@@ -31,7 +31,14 @@ const file = opt('file', path.join('tools', 'ci', 'surface-deployments.jsonl'));
 /* A local deploy is recorded as what it is. It carries no run id, because there is no run, and the check
    reports it as could-not-run with the operator's name rather than passing it - the honest middle between
    refusing a product its only deploy path and letting a hand deploy look like a workflow's. */
+/* A deploy that happens in ANOTHER repository cannot be heard by this repository's workflow_run listener: a
+   listener only ever sees its own repository's workflows. Measured 2026-12-16: datumhq, aethongroup and
+   datum-legal are deployed from aethongroup/site-datum and nur-bpc from aethongroup/nur-web, so none of them
+   could ever be recorded and the provenance check reported four surfaces nobody could trace. This mode records
+   one from the host alone, on a clock, with no run id - the deployment is real and the run that made it lives
+   somewhere this record cannot read, which the line says rather than hides. */
 const BY = opt('by', '');
+const HOST_WATCH = BY === 'host-watch';
 /* A deploy that shipped and then failed leaves a live deployment and no successful run. Staying silent about it
    is what makes the deployment unattributable, so the line is written and carries what went wrong: the run's
    conclusion and the step it failed at. The check reports that line as red, which is the actionable state. */
@@ -74,8 +81,9 @@ const missing = [];
 if (BY === 'local' && !OPERATOR) missing.push('--operator (a local deploy must name who made it)');
 if (!surface) missing.push('--surface');
 if (!deployment && !FROM_HOST) missing.push('--deployment-id');
-if (!commit) missing.push('--commit (or GITHUB_SHA)');
-if (!runId && BY !== 'local') missing.push('--run-id (or GITHUB_RUN_ID)');
+if (!commit && !HOST_WATCH) missing.push('--commit (or GITHUB_SHA)');
+if (!runId && BY !== 'local' && !HOST_WATCH) missing.push('--run-id (or GITHUB_RUN_ID)');
+if (HOST_WATCH && !FROM_HOST) missing.push('--from-host (a host watch records what the host says, and nothing else)');
 if (missing.length) {
   console.log(`COULD-NOT-RUN: nothing was written, because the line would not be verifiable without ${missing.join(', ')}`);
   process.exit(3);
@@ -102,8 +110,11 @@ if (FROM_HOST) {
     console.log(`COULD-NOT-RUN: the host records no commit for deployment ${d.id} on ${project}, so nothing here proves it is this run's - pass --deployment-id with the id wrangler printed`);
     process.exit(3);
   }
-  const n = Math.min(hostCommit.length, commit.length);
-  if (hostCommit.slice(0, n) !== commit.slice(0, n)) {
+  /* A host watch has no run to compare against: the host's newest production deployment IS the fact it is
+     recording, and the dedupe below keeps it to one line per deployment. Every other caller is a run claiming
+     this deployment, and that claim is what the comparison tests. */
+  const n = HOST_WATCH ? 0 : Math.min(hostCommit.length, commit.length);
+  if (!HOST_WATCH && hostCommit.slice(0, n) !== commit.slice(0, n)) {
     const created = d.created_on || '';
     const inWindow = RUN_STARTED && RUN_FINISHED && created && created >= RUN_STARTED && created <= RUN_FINISHED;
     if (!inWindow) {
@@ -121,7 +132,11 @@ const line = JSON.stringify({
   surface,
   deployment_id: deploymentId,
   commit: deploymentCommit,
-  ...(BY === 'local' ? { by: 'local', operator: OPERATOR } : { run_id: Number(runId) }),
+  ...(BY === 'local'
+    ? { by: 'local', operator: OPERATOR }
+    : HOST_WATCH
+      ? { by: 'host-watch', ...(ROW.repo ? { deployed_from: ROW.repo } : {}) }
+      : { run_id: Number(runId) }),
   ...(STAMPED ? { run_commit: commit, stamped_commit: true } : {}),
   ...(RUN_CONCLUSION && RUN_CONCLUSION !== 'success' ? { run_conclusion: RUN_CONCLUSION, ...(FAILED_STEP ? { failed_step: FAILED_STEP } : {}) } : {}),
   workflow,
@@ -138,5 +153,5 @@ if (fs.existsSync(file)) {
   if (already) { console.log(`already recorded: ${surface} deployment ${deploymentId} is in ${file}, so nothing was added`); process.exit(0); }
 }
 fs.appendFileSync(file, line + '\n');
-console.log(`recorded ${surface} deployment ${deploymentId} on ${deploymentCommit.slice(0, 12)} (${BY === 'local' ? `local deploy by ${OPERATOR}` : `run ${runId}`}) in ${file}`);
+console.log(`recorded ${surface} deployment ${deploymentId} on ${deploymentCommit.slice(0, 12)} (${BY === 'local' ? `local deploy by ${OPERATOR}` : HOST_WATCH ? `read from the host; its deploy run lives in ${ROW.repo || 'another repository'}` : `run ${runId}`}) in ${file}`);
 console.log('commit this file with the deploy, so the record and the tree that was deployed travel together');

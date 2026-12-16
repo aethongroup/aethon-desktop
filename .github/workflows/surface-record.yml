@@ -36,6 +36,14 @@ on:
       - Download page and update feeds
       - Al-Hayat pointer and site deploy
     types: [completed]
+  # A clock, for the surfaces this repository's listener can never hear: a workflow_run listener only sees its
+  # own repository's workflows, and datumhq, aethongroup and datum-legal are deployed from aethongroup/site-datum
+  # while nur-bpc is deployed from aethongroup/nur-web. Measured 2026-12-16: those four had no record line at all
+  # and the provenance check reported them as surfaces nobody could trace. The clock reads each host's newest
+  # production deployment and records it with no run id, which is the honest shape: the deployment is real, and
+  # the run that made it lives where this record cannot look.
+  schedule:
+    - cron: '*/30 * * * *'
   workflow_dispatch:
     inputs:
       run_id:
@@ -60,6 +68,8 @@ permissions:
 jobs:
   record:
     name: Record the deployment this run made, if the host agrees it did
+    # The clock path has no run to record; it has its own job below, which reads the host instead of a run.
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -153,3 +163,61 @@ jobs:
             3) echo "::warning::nothing recorded for ${{ steps.what.outputs.surface }}: the reason is in the step above" ;;
             *) echo "::warning::the recorder did not finish (rc=$rc), so nothing was recorded" ;;
           esac
+
+  # The clock's job. It records a surface only from what the host says, refuses rather than appends when the host
+  # cannot be read (a missing deployment is not a new deployment), and never writes a line for a surface whose
+  # project this token cannot see - those are named and left alone.
+  watch:
+    name: Record each surface whose deploy this repository cannot hear
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Read each such surface from the host and record what it says
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -uo pipefail
+          # Only surfaces this repository cannot hear: its own are recorded by the listener above, and the ones
+          # flagged not_on_this_account have no project on the account this token reads, so the host read would
+          # refuse every half hour and say nothing new.
+          mapfile -t SURFACES < <(jq -r '.surfaces[]
+            | select(.repo != "aethongroup/aethon-desktop")
+            | select(.not_on_this_account != true)
+            | .surface' tools/ci/surfaces.json)
+          test "${#SURFACES[@]}" -gt 0 || { echo 'FAIL: tools/ci/surfaces.json names no surface outside this repository, so this job has nothing it was written for'; exit 1; }
+          echo "watching ${#SURFACES[@]} surface(s): ${SURFACES[*]}"
+          bad=0
+          for s in "${SURFACES[@]}"; do
+            echo "== $s"
+            rc=0
+            node tools/ci/record-deployment.mjs --surface "$s" --from-host --by host-watch || rc=$?
+            case "$rc" in
+              0)
+                # The recorder owns the "unchanged" answer too: commit-record.sh exits 0 when origin/main already
+                # carries the line, which is the normal result of a clock that finds nothing new.
+                bash tools/ci/commit-record.sh "$s" || bad=1
+                ;;
+              3)
+                echo "::warning::$s: nothing was recorded - the reason is in the step above, and a missing deployment is not a new deployment"
+                ;;
+              *)
+                echo "::warning::$s: the recorder did not finish (rc=$rc), so nothing was recorded"
+                bad=1
+                ;;
+            esac
+          done
+          exit "$bad"
+
+      - name: Say which surfaces the clock could not read
+        if: always()
+        run: |
+          echo "The lines this job writes carry no run_id on purpose: the deploy run lives in the repository that"
+          echo "owns the surface, and provenance-check names that as could-not-run with the repository named,"
+          echo "never as a pass."

@@ -108,6 +108,12 @@ async function verifyRun(ctx, repo, row) {
     if (row.by === 'local') {
       return { unreadable: `recorded as a local deploy by ${row.operator || 'an unnamed operator'} at ${row.at || 'an unrecorded time'}, so it is not proved to be a workflow's - that is a surface deployed by hand, and it is named rather than passed` };
     }
+    /* The surface watch records a deployment it can see on the host but whose deploy run lives in another
+       repository. It is not a pass - no run here proves it - and it is not the red the rule above was written
+       for, which is a line that claims a workflow and names none. Named, with where the run actually is. */
+    if (row.by === 'host-watch') {
+      return { unreadable: `recorded from the host by the surface watch at ${row.at || 'an unrecorded time'}, and its deploy run lives in ${row.deployed_from || 'another repository'}, which this repository's listener cannot see - the deployment is real and no run here proves it` };
+    }
     return `the record line for ${row.deployment_id} names no run_id, so nothing proves a workflow made it`;
   }
   const url = `https://api.github.com/repos/${repo}/actions/runs/${row.run_id}`;
@@ -254,6 +260,7 @@ function selfTest() {
     { surface: 's-nohost', project: 'down', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
     { surface: 's-wrongsha', project: 'p', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
     { surface: 's-local', project: 'p', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
+    { surface: 's-hostwatch', project: 'p', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
     { surface: 's-predates', project: 'old', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
     { surface: 's-recorded-old', project: 'old', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
     { surface: 's-pending', project: 'pend', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
@@ -289,6 +296,9 @@ function selfTest() {
     JSON.stringify({ surface: 's-wrongsha', deployment_id: 'dep-1', commit: 'beef00000000', run_id: 111, workflow: 'w.yml', at: '2026-12-15T10:24:25Z' }),
     JSON.stringify({ surface: 's-absent', deployment_id: 'dep-old', commit: '0ld000000000', run_id: 111, workflow: 'w.yml', at: '2026-12-14T00:00:00Z' }),
     JSON.stringify({ surface: 's-local', deployment_id: 'dep-1', commit: 'c0ffee123456', by: 'local', operator: 'a person', at: '2026-12-15T10:24:25Z' }),
+    /* A surface deployed from another repository: the watch recorded the host's answer, and no run here can
+       prove it. Named as could-not-run, never as the red for a line that names no run at all. */
+    JSON.stringify({ surface: 's-hostwatch', deployment_id: 'dep-1', commit: 'c0ffee123456', by: 'host-watch', deployed_from: 'o/other', at: '2026-12-15T10:24:25Z' }),
     JSON.stringify({ surface: 's-shipped-then-failed', deployment_id: 'dep-1', commit: 'c0ffee123456', run_id: 111, workflow: 'w.yml', run_conclusion: 'failure', failed_step: 'the API answers as data', at: '2026-12-15T10:24:25Z' }),
     JSON.stringify({ surface: 's-recorded-old', deployment_id: 'dep-ancient', commit: 'c0ffee123456', run_id: 111, workflow: 'w.yml', at: '2026-12-14T00:00:00Z' }),
     /* First line: the run that shipped and then failed at the step that wrote it. Second line: the same
@@ -337,6 +347,8 @@ function selfTest() {
     's-norecord': 'could-not-run', 's-nohost': 'could-not-run', 's-wrongsha': 'red',
     /* A local deploy is named, not passed: it is a deployment no run proves, and saying so is the point. */
     's-local': 'could-not-run',
+    /* A deployment read from the host by the watch is named the same way: real, and unproved by any run here. */
+    's-hostwatch': 'could-not-run',
     /* A deployment older than the record is named with the boundary, not called a bypass. */
     's-predates': 'could-not-run',
     /* Recorded, and older than every other line: the boundary must not exclude something the record holds. */
