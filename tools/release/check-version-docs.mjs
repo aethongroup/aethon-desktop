@@ -289,7 +289,7 @@ if (fails.length) {
      had. Two people spent that evening hunting a shared helper across a hundred documents. A gate that
      cannot say how bad it is sends its reader to run it by hand. */
   const asked = Object.values(feedRows).reduce((a, r) => a + r.count, 0) + EXPECTED.length;
-  const named = fails.map((l) => (l.match(/^(?:FAIL page: no row for|FAIL document) ([^:\s]+)/) || [, '?'])[1]);
+  const named = fails.map((l) => ((l.match(/^(?:FAIL page: no row for|FAIL document) ([^:]+?)(?:,|:|$)/) || [, '?'])[1] || '?').trim());
   console.log(`FAIL: ${fails.length} of ${asked} check(s) disagree with the feed - ${named.join(', ')}. Each line above names the version it advertises and the file it names.`);
   process.exit(1);
 }
