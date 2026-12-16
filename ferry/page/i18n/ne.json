@@ -168,5 +168,10 @@
   "net_carrier": "मोबाइल डाटा",
   "needHotspot": "अहिलेसम्म कुनै हटस्पट छैन । हटस्पट अन गर्नुहोस् र अर्को फोनले यो ठेगाना खोल्न सक्ने छ ।",
   "openHotspot": "हटस्पट सेटिङहरू खोल्नुहोस्",
-  "otherAddresses": "अन्य ठेगाना ({n})"
+  "otherAddresses": "अन्य ठेगाना ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

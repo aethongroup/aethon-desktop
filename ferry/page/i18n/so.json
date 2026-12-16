@@ -167,5 +167,10 @@
   "net_wifi": "Wi-Fi isku mid ah",
   "net_carrier": "Xogta moobilka",
   "needHotspot": "Weli ma jiro hotspot. Daari hotspot-ka oo taleefanka kale ayaa furi kara cinwaankan.",
-  "openHotspot": "Fur dejimaha hotspot-ka"
+  "openHotspot": "Fur dejimaha hotspot-ka",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

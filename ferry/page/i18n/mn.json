@@ -168,5 +168,10 @@
   "net_carrier": "Мобайл дата",
   "needHotspot": "Одоогоор халуун цэг байхгүй байна. Халуун цэгийг асаахад нөгөө утас энэ хаягийг нээх боломжтой.",
   "openHotspot": "Хотспотын тохиргоог нээх",
-  "otherAddresses": "Бусад хаягууд ({n})"
+  "otherAddresses": "Бусад хаягууд ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

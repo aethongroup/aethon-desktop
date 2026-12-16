@@ -173,5 +173,10 @@
   "mixFiles": "الملفات",
   "mixReceive": "استقبال",
   "mixSend": "إرسال",
-  "screen_mix": "الشكل المختار"
+  "screen_mix": "الشكل المختار",
+  "mixBack": "رجوع",
+  "mixSearching": "أبحث عن جهاز قريب",
+  "mixNearby": "أجهزة قريبة",
+  "mixNoneNearby": "لا يوجد جهاز بعد. افتح العنوان على الجهاز الآخر، أو دعه يمسح الرمز.",
+  "mixConnected": "متصل"
 }

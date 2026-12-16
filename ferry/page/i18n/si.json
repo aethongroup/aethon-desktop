@@ -168,5 +168,10 @@
   "net_carrier": "ජංගම දත්ත",
   "needHotspot": "තවම හොට්ස්පොට් එකක් නැත. හොට්ස්පොට් එක ක්‍රියාත්මක කරන්න, එවිට අනෙක් දුරකථනයට මෙම ලිපිනය විවෘත කළ හැක.",
   "openHotspot": "හොට්ස්පොට් සැකසුම් විවෘත කරන්න",
-  "otherAddresses": "වෙනත් ලිපින ({n})"
+  "otherAddresses": "වෙනත් ලිපින ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

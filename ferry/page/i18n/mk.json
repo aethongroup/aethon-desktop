@@ -168,5 +168,10 @@
   "net_carrier": "Мобилни податоци",
   "needHotspot": "Сѐ уште нема пристапна точка. Вклучете ја пристапната точка и другиот телефон ќе може да ја отвори оваа адреса.",
   "openHotspot": "Отвори ги подесувањата за пристапна точка",
-  "otherAddresses": "Други адреси ({n})"
+  "otherAddresses": "Други адреси ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

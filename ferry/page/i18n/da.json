@@ -169,5 +169,10 @@
   "net_carrier": "Mobildata",
   "needHotspot": "Der er endnu ingen hotspot. Slå hotspot til, så den anden telefon kan åbne denne adresse.",
   "openHotspot": "Åbn hotspot-indstillinger",
-  "otherAddresses": "Andre adresser ({n})"
+  "otherAddresses": "Andre adresser ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

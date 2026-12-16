@@ -168,5 +168,10 @@
   "net_wifi": "Samma wifi",
   "net_carrier": "Mobil data",
   "needHotspot": "Ingen hotspot ännu. Slå på hotspoten så kan den andra telefonen öppna den här adressen.",
-  "openHotspot": "Öppna inställningar för hotspot"
+  "openHotspot": "Öppna inställningar för hotspot",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

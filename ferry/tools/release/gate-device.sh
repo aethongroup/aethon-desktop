@@ -64,6 +64,20 @@ mark_count() { grep -c 'MARK {' "$EV/logcat-rows.txt" 2>/dev/null || echo 0; }
 # after it, never by the last one in the buffer: on 2026-12-14 the folder step read a start line from
 # the file step four minutes earlier, called it the folder press's own, and reported the product wrong.
 start_count() { adb logcat -d 2>/dev/null | grep -ac "START u0" || echo 0; }
+# The flow he corrected, as navigation: the app opens on the choice, and the send step is reached
+# by choosing it. There is no mode strip to tap any more, so a step is entered the way a person
+# enters it - or, for a step that needs a second device, by asking the page for it.
+to_send_step() {
+  if rows_now; then
+    if jq -e '.rects.back' "$EV/rows.json" >/dev/null 2>&1; then
+      tap_named back || true
+      sleep 3
+    fi
+  fi
+  tap_named choose-send || true
+  sleep 4
+}
+
 rows_now() {
   adb logcat -d -s FERRY:I > "$EV/logcat-rows.txt" 2>/dev/null || true
   # The closing brace is deliberately not required: a line cut by logcat has no closing brace, and a
@@ -773,9 +787,15 @@ grep -q "app.ferry" "$EV/folder-focus.txt" || bad "FERRY is not in front, so the
 # step proves is unchanged: the folder control opens the folder picker, not the file picker.
 if rows_now; then
   if ! jq -e '.rects.folder' "$EV/rows.json" >/dev/null 2>&1; then
-    echo "the screen in front carries no folder control; opening the files mode to reach it"
-    tap_named mode-files || true
-    sleep 4
+    # The files step is not a mode on a strip any more: it comes after the two devices are
+    # connected, so a lone emulator has no way to walk there. The gate asks the page for the step
+    # directly with the same params hook the frames use, and still asserts the step's own shape.
+    echo "the screen in front carries no folder control; asking the page for the files step"
+    adb shell am force-stop app.ferry >/dev/null 2>&1 || true
+    sleep 2
+    adb shell am start -W -n app.ferry/.MainActivity --es params 'mode=files' > "$EV/files-step.txt" 2>&1 || true
+    wait_page || true
+    sleep 6
     rows_now || true
   fi
 fi
@@ -1409,22 +1429,51 @@ cat "$EV/his-size.txt"
 # frame below is the screen a person lands on, so the app is put back on it before the first one is
 # taken - otherwise the "home" frame is a mode the gate walked into, which is what it was last run.
 if rows_now; then
-  if jq -e '.rects.folder' "$EV/rows.json" >/dev/null 2>&1 || ! jq -e '.rects["mode-send"]' "$EV/rows.json" >/dev/null 2>&1; then
-    tap_named mode-send || true
-    sleep 4
+  if jq -e '.rects.folder' "$EV/rows.json" >/dev/null 2>&1 || ! jq -e '.rects.qr' "$EV/rows.json" >/dev/null 2>&1; then
+    to_send_step
     rows_now || true
   fi
 fi
 shot his-size-home
+
+# His flow, asserted and not assumed. On 16 December he corrected the order: the choice first, then
+# the scan or the code, and files only after the two devices are connected. The app opens on the
+# choice, so this is the first thing the run can check: two controls, and neither a code nor a file.
+say "the flow he corrected: the choice first, and nothing else on that screen"
+if rows_now; then
+  h_send=$(jq -r 'if .rects["choose-send"] then 1 else 0 end' "$EV/rows.json" 2>/dev/null)
+  h_recv=$(jq -r 'if .rects["choose-receive"] then 1 else 0 end' "$EV/rows.json" 2>/dev/null)
+  h_files=$(jq -r 'if .rects.files then 1 else 0 end' "$EV/rows.json" 2>/dev/null)
+  h_qr=$(jq -r 'if .rects.qr then 1 else 0 end' "$EV/rows.json" 2>/dev/null)
+  if [ "$h_send" = 1 ] && [ "$h_recv" = 1 ] && [ "$h_files" = 0 ] && [ "$h_qr" = 0 ]; then
+    echo "the first screen is the choice: send and receive, no code and no file control"
+  else
+    bad "the first screen is not the choice he asked for (send=$h_send receive=$h_recv files=$h_files qr=$h_qr) - he asked for the choice and nothing else"
+  fi
+fi
 # Back to the send mode before the shape checks: the folder press above leaves the files mode in
 # front, and both checks below are about the screen a person lands on, not about the mode the gate
 # happened to walk into while proving the picker.
 say "back to the send mode, where the code and the ring live"
-if ! jq -e '.rects["mode-send"]' "$EV/rows.json" >/dev/null 2>&1 || jq -e '.rects.folder' "$EV/rows.json" >/dev/null 2>&1; then
-  tap_named mode-send || true
-  sleep 4
+if ! jq -e '.rects.qr' "$EV/rows.json" >/dev/null 2>&1 || jq -e '.rects.folder' "$EV/rows.json" >/dev/null 2>&1; then
+  to_send_step
   rows_now || true
 fi
+# The send step carries the code and, with no second device on this emulator, no file control:
+# "اختر الملفات" does not exist at the scan step. A run with a peer present would legitimately show
+# one, which is why the line says which it saw rather than only failing.
+if rows_now; then
+  s_files=$(jq -r 'if .rects.files then 1 else 0 end' "$EV/rows.json" 2>/dev/null)
+  s_qr=$(jq -r 'if .rects.qr then 1 else 0 end' "$EV/rows.json" 2>/dev/null)
+  if [ "$s_qr" = 1 ] && [ "$s_files" = 0 ]; then
+    echo "the send step carries the code and no file control, which is the order he gave"
+  elif [ "$s_files" = 1 ]; then
+    bad "the send step carries a file control with no device connected (qr=$s_qr files=$s_files); files are chosen after the two devices are connected, not at the scan step"
+  else
+    bad "the send step carries no code (qr=$s_qr), so the step a person chose has no way in on it"
+  fi
+fi
+
 # The shape on the top of the send screen is not a choice, it follows from the state the run forced.
 # Three states, one expected shape each, and the other two are a FAIL rather than a pass:
 #   something moving            -> the ring, and it has to be the radar's own box
@@ -1502,8 +1551,7 @@ done
 # with it, and nothing after this needs the app alive.
 # the code card lives on the send screen, so the press happens there
 if ! jq -e '.rects.qr' "$EV/rows.json" >/dev/null 2>&1; then
-  tap_named mode-send || true
-  sleep 3
+  to_send_step
   rows_now || true
 fi
 if tap_named qr; then

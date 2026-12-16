@@ -167,5 +167,10 @@
   "net_wifi": "I njëjti Wi-Fi",
   "net_carrier": "Të dhënat celulare",
   "needHotspot": "Ende nuk ka pikë aksesi. Aktivizo pikën e aksesit dhe telefoni tjetër mund ta hapë këtë adresë.",
-  "openHotspot": "Hap cilësimet e pikës së qasjes"
+  "openHotspot": "Hap cilësimet e pikës së qasjes",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

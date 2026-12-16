@@ -168,5 +168,10 @@
   "net_carrier": "Мобильді деректер",
   "needHotspot": "Әзірге хот-спот жоқ. Хот-спотты қосыңыз, сонда басқа телефон осы мекенжайды аша алады.",
   "openHotspot": "Хоспойнт параметрлерін ашу",
-  "otherAddresses": "Басқа адрестері ({n})"
+  "otherAddresses": "Басқа адрестері ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

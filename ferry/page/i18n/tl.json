@@ -169,5 +169,10 @@
   "needHotspot": "Wala pang hotspot. Buksan ang hotspot para mabuksan ng kabilang device ang address na ito.",
   "openHotspot": "Buksan ang mga setting ng hotspot",
   "otherAddresses": "Iba pang address ({n})",
-  "devicesEmptyNoAddr": "Buksan muna ang hotspot. Hanggang doon wala pang address na mabubuksan ng kabilang device."
+  "devicesEmptyNoAddr": "Buksan muna ang hotspot. Hanggang doon wala pang address na mabubuksan ng kabilang device.",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

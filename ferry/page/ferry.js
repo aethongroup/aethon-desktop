@@ -56,6 +56,11 @@
     filesWord: 'files',
     nothingYet: 'Nothing has moved yet.',
     stopServing: 'Stop',
+    mixBack: 'Back',
+    mixSearching: 'Looking for a nearby device',
+    mixNearby: 'Nearby devices',
+    mixNoneNearby: 'No device yet. Open the address on the other device, or let it scan the code.',
+    mixConnected: 'Connected',
     scanCode: 'Scan this code',
     chooseFilesTitle: 'Choose files',
     offeredTitle: 'Offered by this device',
@@ -189,6 +194,7 @@
   };
 
   var state = {
+    present: [],
     info: null,
     lang: 'en',
     S: EN,
@@ -268,9 +274,37 @@
     document.documentElement.classList.remove('toast-up');
   }
 
+  /* This page's own name for itself. The engine never names a device by its address, so each page
+   * says who it is on every ask: an id it keeps, and a name read off the device it is running on.
+   * That is what makes "nearby devices" a fact the engine can report instead of a guess. */
+  var CID = (function () {
+    try {
+      var k = localStorage.getItem('ferry.cid');
+      if (!k) { k = 'c' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); localStorage.setItem('ferry.cid', k); }
+      return k;
+    } catch (e) { return 'c' + Math.random().toString(36).slice(2, 12); }
+  })();
+
+  function selfName() {
+    var ua = navigator.userAgent || '';
+    var os = /Android/i.test(ua) ? 'Android' : /iPhone|iPad|iPod/i.test(ua) ? 'iPhone'
+      : /Windows/i.test(ua) ? 'Windows' : /Mac OS X/i.test(ua) ? 'Mac'
+      : /Linux/i.test(ua) ? 'Linux' : '';
+    var br = /Edg\//i.test(ua) ? 'Edge' : /OPR\//i.test(ua) ? 'Opera' : /Firefox\//i.test(ua) ? 'Firefox'
+      : /Chrome\//i.test(ua) ? 'Chrome' : /Safari\//i.test(ua) ? 'Safari' : '';
+    if (os && br) return os + ' · ' + br;
+    return os || br || 'FERRY';
+  }
+
+  function withPresence(url) {
+    if (!url || url.indexOf('/api/') !== 0) return url;
+    var sep = url.indexOf('?') >= 0 ? '&' : '?';
+    return url + sep + 'cid=' + encodeURIComponent(CID) + '&cname=' + encodeURIComponent(selfName());
+  }
+
   function ajax(method, url, body, cb) {
     var xhr = new XMLHttpRequest();
-    xhr.open(method, url, true);
+    xhr.open(method, withPresence(url), true);
     xhr.onload = function () {
       var data = null;
       try { data = JSON.parse(xhr.responseText || '{}'); } catch (e) { data = null; }
@@ -1294,6 +1328,17 @@
     });
   }
 
+  /* Who else is on this hotspot, asked of the engine directly. This is the only source of the
+   * "nearby" list: a device that has the page open is in it, a device that was here yesterday is
+   * not, and nothing in it is a history of past transfers. */
+  function loadPresent(cb) {
+    getJSON('/api/present', function (err, data) {
+      state.present = (!err && data && data.present) ? data.present : [];
+      try { if (window.FerryMix) window.FerryMix.paint(); } catch (e) {}
+      if (cb) cb();
+    });
+  }
+
   /* ------------------------------------------------------------------ queue */
 
   function addFiles(files) {
@@ -1861,6 +1906,8 @@
           // the log is the only thing that can make a device or a finished transfer appear, so it is
           // re-read on a slow tick rather than only when this page happens to finish a transfer
           setInterval(function () { if (!document.hidden) loadTransfers(); }, 5000);
+          loadPresent();
+          setInterval(function () { if (!document.hidden) loadPresent(); }, 4000);
           state.ready = true;
           ready();
           // the gate presses the header before it opens anything, so the page says where its

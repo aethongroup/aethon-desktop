@@ -170,5 +170,10 @@
   "needHotspot": "ఇంకా హాట్‌స్పాట్ లేదు. మరో పరికరం ఈ చిరునామాను తెరవడానికి హాట్‌స్పాట్‌ను ఆన్ చేయండి.",
   "openHotspot": "హాట్‌స్పాట్ సెట్టింగ్‌లు తెరవండి",
   "otherAddresses": "ఇతర చిరునామాలు ({n})",
-  "devicesEmptyNoAddr": "మొదట హాట్‌స్పాట్ ఆన్ చేయండి. అంతవరకు మరో పరికరం తెరవడానికి చిరునామా లేదు."
+  "devicesEmptyNoAddr": "మొదట హాట్‌స్పాట్ ఆన్ చేయండి. అంతవరకు మరో పరికరం తెరవడానికి చిరునామా లేదు.",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

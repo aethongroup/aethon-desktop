@@ -169,5 +169,10 @@
   "net_carrier": "Mobiladat-forgalom",
   "needHotspot": "Még nincs hotspot. Kapcsolja be a hotspotot, és a másik telefon meg tudja nyitni ezt a címet.",
   "openHotspot": "Hotspot-beállítások megnyitása",
-  "otherAddresses": "Egyéb címek ({n})"
+  "otherAddresses": "Egyéb címek ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

@@ -168,5 +168,10 @@
   "net_carrier": "អ៊ីធឺណិតប្រើស៊ីម",
   "needHotspot": "មិនទាន់មានហត់ស្ពត់នៅឡើយទេ។ បើកហត់ស្ពត់ ហើយទូរសព្ទផ្សេងទៀតអាចបើកអាសយដ្ឋាននេះបាន។",
   "openHotspot": "បើកការកំណត់ហត់ស្ពត់",
-  "otherAddresses": "អាសយដ្ឋាន​ផ្សេង​ទៀត ({n})"
+  "otherAddresses": "អាសយដ្ឋាន​ផ្សេង​ទៀត ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

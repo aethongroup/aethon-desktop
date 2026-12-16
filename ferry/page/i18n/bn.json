@@ -169,5 +169,10 @@
   "net_carrier": "মোবাইল ডেটা",
   "needHotspot": "এখনও কোনও হটস্পট নেই। হটস্পট চালু করুন এবং অন্য ফোনটি এই ঠিকানাটি খুলতে পারবে।",
   "openHotspot": "হটস্পট সেটিংস খুলুন",
-  "otherAddresses": "অন্যান্য ঠিকানা যোগ করুন ({n})"
+  "otherAddresses": "অন্যান্য ঠিকানা যোগ করুন ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

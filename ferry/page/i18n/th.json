@@ -169,5 +169,10 @@
   "needHotspot": "ยังไม่มีฮอตสปอต เปิดฮอตสปอตเพื่อให้อุปกรณ์อื่นเปิดที่อยู่นี้ได้",
   "openHotspot": "เปิดการตั้งค่าฮอตสปอต",
   "otherAddresses": "ที่อยู่อื่น ({n})",
-  "devicesEmptyNoAddr": "เปิดฮอตสปอตก่อน จนถึงตอนนั้นยังไม่มีที่อยู่ให้อุปกรณ์อื่นเปิด"
+  "devicesEmptyNoAddr": "เปิดฮอตสปอตก่อน จนถึงตอนนั้นยังไม่มีที่อยู่ให้อุปกรณ์อื่นเปิด",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

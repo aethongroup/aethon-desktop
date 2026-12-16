@@ -170,5 +170,10 @@
   "needHotspot": "Точки доступу ще немає. Увімкніть точку доступу, щоб інший пристрій міг відкрити цю адресу.",
   "openHotspot": "Відкрити налаштування точки доступу",
   "otherAddresses": "Інші адреси ({n})",
-  "devicesEmptyNoAddr": "Спершу ввімкніть точку доступу. Доти іншому пристрою нема чого відкривати."
+  "devicesEmptyNoAddr": "Спершу ввімкніть точку доступу. Доти іншому пристрою нема чого відкривати.",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

@@ -168,5 +168,10 @@
   "net_carrier": "Farsímagögn",
   "needHotspot": "Enginn netkerfisgangur enn sem komið er. Kveiktu á netkerfisgangi og hinn síminn getur opnað þetta veffang.",
   "openHotspot": "Opna stillingar fyrir netdeilingu",
-  "otherAddresses": "Önnur vistföng ({n})"
+  "otherAddresses": "Önnur vistföng ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

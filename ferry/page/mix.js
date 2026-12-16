@@ -1,23 +1,23 @@
-/* FERRY by DATUM - the screen he picked, in the app.
+/* FERRY by DATUM - the screen he picked, in the app, in his order.
  *
- * One look, three modes, two states.
+ * THE FLOW, which he corrected on 16 December:
  *
- *   modes    الملفات  استقبال  إرسال - the mode row is the navigation, and exactly one of the
- *            three is current. There is no second control for a job a mode already does: the
- *            files mode is where files are chosen, so the send screen carries no "choose files".
- *   states   nothing moving -> the mode's own step; something moving -> one circle, the
- *            percentage inside it, the file under it, one stop control.
+ *   "المفروض المسح يكون بعد اختيار الارسال والاستلام والمفروض ميكونش موجود اختر الملفات"
  *
- * What the modes hold, in his order - the mode first, then the step that mode needs:
+ *   choose   the first thing on the screen is the choice and nothing else: إرسال or استلام.
+ *   send     after the choice: the app looks for the other device and the radar is what that
+ *            looks like. The code and the QR are the way in when the radar finds nothing.
+ *   receive  after the choice: the camera, because the other device's code is what connects here.
+ *   files    only once the two devices are connected: the pickers, the queue, the transfer.
  *
- *   إرسال     the way in (the code the other device reads, and the QR that carries it), then the
- *             devices this phone has actually moved something with, then the queue.
- *   استقبال   what has arrived on this phone, with the size of each file.
- *   الملفات   the two pickers and the files staged for the next transfer.
+ * There is no file picker at the scan step and no file row on the same screen as the choice. A
+ * file can only be chosen after the two devices are connected, which is the whole point of a
+ * transfer: you pick who, then you pick what.
  *
- * Nothing here is invented. Devices come from the transfer log, the numbers from the page's own
- * queue, the files from /api/inbox and the queue. A row that has nothing to show says so in one
- * line rather than drawing a device or a transfer that did not happen.
+ * Nothing here is invented. Nearby devices are the pages the engine can see on this hotspot right
+ * now (/api/present), the numbers come from the page's own queue, the files from /api/inbox and
+ * the queue. A list that has nothing in it says so in one line rather than drawing a device that
+ * is not there.
  *
  * No network address is printed anywhere on this screen: the address is used for two things only,
  * the QR that carries it and the code derived from it.
@@ -25,8 +25,9 @@
 (function (root) {
   'use strict';
 
-  var MODES = ['send', 'receive', 'files'];
-  var current = 'send';
+  var MODES = ['choose', 'send', 'receive', 'files'];
+  var current = 'choose';
+  var connected = false;
   var active = false, mounted = false, lastSig = '';
   var refs = {};
 
@@ -175,25 +176,69 @@
 
   /* ---------------------------------------------------------------- the mode row */
 
-  function modeRow() {
-    var wrap = el('div', 'mx-modes');
+  /* One step back, and the name of the step you are on. Not a navigation strip: the choice is
+   * made once, at the start, and after that the screen has a way back rather than three tabs
+   * competing with the job. */
+  function backRow() {
+    var wrap = el('div', 'mx-back');
+    var b = el('button', 'mx-backbtn');
+    b.type = 'button';
+    b.setAttribute('data-row', 'back');
+    b.setAttribute('aria-label', T('mixBack'));
+    var sh = el('span', 'mx-backshape');
+    sh.innerHTML = SHAPE.open;
+    b.appendChild(sh);
+    b.appendChild(el('span', null, T('mixBack')));
+    b.addEventListener('click', function () { go('choose'); });
+    wrap.appendChild(b);
     var names = { send: T('mixSend'), receive: T('mixReceive'), files: T('mixFiles') };
-    for (var i = 0; i < MODES.length; i++) {
-      var m = MODES[i];
-      var b = el('button', 'mx-mode' + (m === current ? ' is-on' : ''));
-      b.type = 'button';
-      b.setAttribute('data-row', 'mode-' + m);
-      b.setAttribute('aria-selected', m === current ? 'true' : 'false');
-      b.setAttribute('aria-label', names[m]);
-      var disc = el('span', 'mx-disc');
-      disc.innerHTML = SHAPE[m];
-      b.appendChild(disc);
-      b.appendChild(el('span', 'mx-label', names[m]));
-      (function (mode) {
-        b.addEventListener('click', function () { setMode(mode); });
-      })(m);
-      wrap.appendChild(b);
+    wrap.appendChild(el('span', 'mx-steptitle', names[current] || ''));
+    return wrap;
+  }
+
+  /* ---------------------------------------------------------------- who is here now */
+
+  /* The devices on this hotspot with the page open. This is not the transfer log: a phone that
+   * has never moved a file with this one appears here the moment it opens the address, which is
+   * what "nearby" has to mean for the choice to be a choice. */
+  function present() {
+    var rows = (A().state && A().state.present) || [];
+    var out = [];
+    for (var i = 0; i < rows.length; i++) if (rows[i] && rows[i].id) out.push(rows[i]);
+    return out;
+  }
+  function presentRows(rows) {
+    var card = el('div', 'mx-glass mx-rows');
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      var row = el('button', 'mx-row is-device');
+      row.type = 'button';
+      row.setAttribute('data-row', 'peer-' + String(r.id).replace(/[^A-Za-z0-9_-]/g, ''));
+      var chip = el('span', 'mx-dev-chip');
+      chip.innerHTML = SHAPE.screen;
+      row.appendChild(chip);
+      row.appendChild(el('span', 'mx-name', r.name || T('mixNearby')));
+      row.appendChild(el('span', 'mx-sub', T('mixConnected')));
+      var chev = el('span', 'mx-open');
+      chev.innerHTML = SHAPE.open;
+      row.appendChild(chev);
+      (function () { row.addEventListener('click', function () { go('files'); }); })();
+      card.appendChild(row);
     }
+    return card;
+  }
+
+  /* The searching state: a ring with a sweep and the devices that have answered. It is the send
+   * step's own state, not a screen beside the app. */
+  function radarStrip() {
+    var wrap = el('div', 'mx-glass mx-radar');
+    var ring = el('div', 'mx-radar-ring');
+    var sweep = el('div', 'mx-radar-sweep');
+    ring.appendChild(sweep);
+    var dot = el('div', 'mx-radar-dot');
+    ring.appendChild(dot);
+    wrap.appendChild(ring);
+    wrap.appendChild(el('div', 'mx-radar-text', T('mixSearching')));
     return wrap;
   }
 
@@ -370,6 +415,31 @@
 
   /* ---------------------------------------------------------------- the three bodies */
 
+  /* The first screen. Two choices, their shapes, and nothing else: no mode strip, no code, no
+   * device, no file. */
+  function bodyChoose() {
+    var frag = document.createDocumentFragment();
+    var grid = el('div', 'mx-choices');
+    var picks = [
+      { m: 'send', label: T('mixSend'), shape: SHAPE.send },
+      { m: 'receive', label: T('mixReceive'), shape: SHAPE.receive }
+    ];
+    for (var i = 0; i < picks.length; i++) {
+      var p = picks[i];
+      var b = el('button', 'mx-choice');
+      b.type = 'button';
+      b.setAttribute('data-row', 'choose-' + p.m);
+      var disc = el('span', 'mx-disc mx-choice-disc');
+      disc.innerHTML = p.shape;
+      b.appendChild(disc);
+      b.appendChild(el('span', 'mx-choice-label', p.label));
+      (function (step) { b.addEventListener('click', function () { go(step); }); })(p.m);
+      grid.appendChild(b);
+    }
+    frag.appendChild(grid);
+    return frag;
+  }
+
   function bodySend() {
     var it = live();
     var frag = document.createDocumentFragment();
@@ -379,44 +449,59 @@
       if (rest.length) {
         var card = el('div', 'mx-glass mx-rows');
         for (var i = 0; i < rest.length; i++) {
-          var r = rest[i];
-          card.appendChild(fileRow(r.name, r.size, T('waiting'), null, null));
+          card.appendChild(fileRow(rest[i].name, rest[i].size, T('waiting'), null, null));
         }
         frag.appendChild(card);
       }
       return frag;
     }
+    var here = present();
+    connected = here.length > 0;
+    frag.appendChild(radarStrip());
+    if (here.length) {
+      frag.appendChild(head(T('mixNearby'), String(here.length)));
+      frag.appendChild(presentRows(here));
+      var pick = el('button', 'mx-act mx-act-wide');
+      pick.type = 'button';
+      pick.setAttribute('data-row', 'files');
+      var sh = el('span', 'mx-shape'); sh.innerHTML = SHAPE.files;
+      pick.appendChild(sh);
+      pick.appendChild(el('span', null, T('chooseFiles')));
+      pick.addEventListener('click', function () { go('files'); });
+      frag.appendChild(pick);
+    } else {
+      frag.appendChild(el('div', 'mx-empty mx-hint', T('mixNoneNearby')));
+    }
+    /* the way in, for when the radar has nothing: the code the other device reads */
     frag.appendChild(addr() ? wayIn() : noAddress());
-    var devs = devices();
-    if (devs.length) {
-      var dcard = el('div', 'mx-glass mx-rows');
-      for (var j = 0; j < devs.length; j++) dcard.appendChild(deviceRow(devs[j]));
-      frag.appendChild(dcard);
-    }
-    var stagedRows = staged();
-    var moved = transfers().slice(-3).reverse();
-    if (stagedRows.length || moved.length) {
-      var qcard = el('div', 'mx-glass mx-rows');
-      for (var k = 0; k < stagedRows.length; k++) {
-        qcard.appendChild(fileRow(stagedRows[k].name, stagedRows[k].size, T('waiting'), null, null));
-      }
-      for (var m = 0; m < moved.length; m++) {
-        qcard.appendChild(fileRow(moved[m].name || '—', moved[m].size || 0, T('doneWord'), 'is-accent', null));
-      }
-      frag.appendChild(qcard);
-    }
     return frag;
   }
 
   function bodyReceive() {
     var frag = document.createDocumentFragment();
+    var here = present();
+    connected = here.length > 0;
     var files = (A().state && A().state.inbox) || [];
+    if (!here.length) {
+      /* nothing connected yet: the camera is the step, and there is no file control on it */
+      var scan = el('button', 'mx-glass mx-scan');
+      scan.type = 'button';
+      scan.setAttribute('data-row', 'scan');
+      var mark = el('div', 'mx-scan-mark');
+      mark.innerHTML = SHAPE.screen;
+      scan.appendChild(mark);
+      scan.appendChild(el('div', 'mx-scan-text', T('scanTitle')));
+      scan.appendChild(el('div', 'mx-scan-hint', T('scanHint')));
+      scan.addEventListener('click', function () { press('btnScan'); });
+      frag.appendChild(scan);
+      return frag;
+    }
+    frag.appendChild(head(T('receivedTitle'), files.length ? String(files.length) : ''));
     var card = el('div', 'mx-glass mx-rows');
     if (!files.length) card.appendChild(el('div', 'mx-empty', T('inboxEmpty')));
     for (var i = 0; i < files.length; i++) {
       card.appendChild(fileRow(files[i].name, files[i].size, '', null, null));
     }
-    frag.appendChild(head(T('receivedTitle'), files.length ? String(files.length) : ''));
     frag.appendChild(card);
     return frag;
   }
@@ -457,11 +542,11 @@
     return frag;
   }
 
-  var BODY = { send: bodySend, receive: bodyReceive, files: bodyFiles };
+  var BODY = { choose: bodyChoose, send: bodySend, receive: bodyReceive, files: bodyFiles };
 
   function render() {
     var wrap = el('div', 'mx mx-' + current);
-    wrap.appendChild(modeRow());
+    if (current !== 'choose') wrap.appendChild(backRow());
     var body = el('div', 'mx-body');
     body.appendChild((BODY[current] || bodySend)());
     wrap.appendChild(body);
@@ -473,7 +558,7 @@
   function signature() {
     var it = live();
     var st = A().state || {};
-    return [current, it ? 'live' : 'idle', queue().length, transfers().length,
+    return [current, it ? 'live' : 'idle', present().length, queue().length, transfers().length,
       (st.inbox || []).length, addr(), st.lang || '', document.documentElement.getAttribute('dir') || ''].join('|');
   }
 
@@ -501,12 +586,12 @@
     drawRing(refs.ringHolder, pct);
   }
 
-  function setMode(name) {
-    if (MODES.indexOf(name) < 0) name = 'send';
+  function go(name) {
+    if (MODES.indexOf(name) < 0) name = 'choose';
     if (name === current) return;
     current = name;
     try { localStorage.setItem('ferry.mixmode', name); } catch (e) {}
-    if (name === 'receive') { try { var A_ = A(); if (A_.loadInbox) A_.loadInbox(); } catch (e) {} }
+    if (name === 'receive' || name === 'files') { try { var A_ = A(); if (A_.loadInbox) A_.loadInbox(); } catch (e) {} }
     lastSig = '';
     paint();
   }
@@ -514,11 +599,13 @@
   function mount() {
     var asked = '';
     try {
-      var m = /[?&]mode=(send|receive|files)/.exec(location.search || '');
+      /* The app opens on the choice, always: the step is not remembered between launches, because
+       * a person who opens FERRY has not decided yet what this transfer is. A query parameter can
+       * still name a step, which is how the gate reaches one it has no second device for. */
+      var m = /[?&]mode=(choose|send|receive|files)/.exec(location.search || '');
       if (m) asked = m[1];
-      if (!asked) asked = localStorage.getItem('ferry.mixmode') || '';
     } catch (e) {}
-    current = MODES.indexOf(asked) >= 0 ? asked : 'send';
+    current = MODES.indexOf(asked) >= 0 ? asked : 'choose';
     if (mounted) { lastSig = ''; paint(); return; }
     mounted = true;
     paint();
@@ -531,7 +618,7 @@
   }
 
   root.FerryMix = {
-    mount: mount, paint: paint, setActive: setActive, set: setMode,
+    mount: mount, paint: paint, setActive: setActive, set: go,
     get: function () { return current; }, modes: MODES, codeOf: codeOf
   };
 })(window);

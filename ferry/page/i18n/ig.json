@@ -168,5 +168,10 @@
   "net_carrier": "Data ekwentị",
   "needHotspot": "Enwebeghị ebe ntanetị. Gbanye ebe ntanetị ahụ ka ekwentị nke ọzọ wee nwee ike imeghe adreesị a.",
   "openHotspot": "Mepee ntọala hotspot",
-  "otherAddresses": "Adreesị ndị ọzọ ({n})"
+  "otherAddresses": "Adreesị ndị ọzọ ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

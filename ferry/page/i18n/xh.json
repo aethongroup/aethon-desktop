@@ -169,5 +169,10 @@
   "needHotspot": "Akukho hotspot okwangoku. Vula i-hotspot ukuze esinye isixhobo sikwazi ukuvula le dilesi.",
   "openHotspot": "Vula izicwangciso ze-hotspot",
   "otherAddresses": "Ezinye iidilesi ({n})",
-  "devicesEmptyNoAddr": "Qala ngokuvula i-hotspot. Kude kube ngoko akukho dilesi esinokuyivula esinye isixhobo."
+  "devicesEmptyNoAddr": "Qala ngokuvula i-hotspot. Kude kube ngoko akukho dilesi esinokuyivula esinye isixhobo.",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

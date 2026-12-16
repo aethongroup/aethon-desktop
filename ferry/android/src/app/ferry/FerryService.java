@@ -256,8 +256,12 @@ public class FerryService extends Service {
         }
     }
 
+    /* His rule: no background notification. The arrival notice is off unless a person turns it on
+     * themselves - the default is the answer he gave, and the preference is the way back if he ever
+     * wants it. The foreground-service notification is not this switch: Android stops the engine
+     * without one, so it stays, at the lowest importance the system allows. */
     static boolean arrivalsWanted(Context c) {
-        return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(PREF_ARRIVALS, true);
+        return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(PREF_ARRIVALS, false);
     }
 
     static void setArrivalsWanted(Context c, boolean on) {

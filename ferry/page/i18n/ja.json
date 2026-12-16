@@ -168,5 +168,10 @@
   "net_carrier": "モバイルデータ",
   "needHotspot": "まだホットスポットがありません。ホットスポットをオンにすると、他のスマートフォンでこのアドレスを開くことができます。",
   "openHotspot": "ホットスポット設定を開く",
-  "otherAddresses": "その他のアドレス ({n})"
+  "otherAddresses": "その他のアドレス ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

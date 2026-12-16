@@ -168,5 +168,10 @@
   "net_carrier": "Done mobil",
   "needHotspot": "Pa gen okenn pwen aksè pou kounye a. Limen pwen aksè a epi lòt telefòn nan ka ouvri adrès sa a.",
   "openHotspot": "Ouvri paramèt pwen aksè a",
-  "otherAddresses": "Lòt adrès ({n})"
+  "otherAddresses": "Lòt adrès ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

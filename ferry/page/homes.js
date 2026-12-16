@@ -115,12 +115,12 @@
 
     var dev = card('Devices this phone has seen');
     var devices = devicesOf(st);
-    if (!devices.length) dev.appendChild(emptyRow('None yet. Open ' + (addr || 'the address') + ' on the other device.'));
+    if (!devices.length) dev.appendChild(emptyRow('None yet. Open the address on the other device.'));
     devices.slice(0, 4).forEach(function (d) {
       var row = el('div', 'hm-row');
       row.appendChild(el('span', 'hm-dot'));
       var box = el('div', 'hm-grow');
-      box.appendChild(el('div', 'hm-name', d.address));
+      box.appendChild(el('div', 'hm-name', d.name || 'Device'));
       box.appendChild(el('div', 'hm-meta', d.in + ' in \u00b7 ' + d.out + ' out \u00b7 ' + ago(d.last) + ' ago'));
       row.appendChild(box);
       dev.appendChild(row);
@@ -132,12 +132,9 @@
     if (t) last.appendChild(transferRow(t)); else last.appendChild(emptyRow('Nothing has moved yet.'));
     wrap.appendChild(last);
 
-    var pair = el('div', 'hm-foot');
-    pair.appendChild(el('span', 'hm-mono', addr || 'no address'));
-    var cp = el('button', 'hm-btn ghost', 'Copy address');
-    cp.addEventListener('click', function () { copyAddress(addr); });
-    pair.appendChild(cp);
-    wrap.appendChild(pair);
+    /* No address, and no copy-address control: his rule is that the address is not printed
+     * anywhere, and a button whose only job is to put it on the clipboard is the most explicit
+     * version of printing it. The QR and the code are how a device joins. */
     host.appendChild(wrap);
   }
 

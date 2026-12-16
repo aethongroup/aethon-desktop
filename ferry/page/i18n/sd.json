@@ -168,5 +168,10 @@
   "net_carrier": "موبائل ڊيٽا",
   "needHotspot": "اڃا تائين ڪو به هاٽ اسپاٽ ناهي. هاٽ اسپاٽ کي آن ڪريو ۽ ٻيو فون هن ايڊريس کي کولائي سگهندو.",
   "openHotspot": "هاٽ اسپاٽ سيٽنگون کوليو",
-  "otherAddresses": "ٻيا پتا ({n})"
+  "otherAddresses": "ٻيا پتا ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

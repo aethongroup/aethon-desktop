@@ -169,5 +169,10 @@
   "needHotspot": "還沒有熱點。開啟熱點後，另一台裝置才能開啟這個位址。",
   "openHotspot": "開啟熱點設定",
   "otherAddresses": "其他位址（{n}）",
-  "devicesEmptyNoAddr": "請先開啟熱點。在那之前沒有另一台裝置可以開啟的位址。"
+  "devicesEmptyNoAddr": "請先開啟熱點。在那之前沒有另一台裝置可以開啟的位址。",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

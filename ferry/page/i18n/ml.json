@@ -169,5 +169,10 @@
   "net_carrier": "മൊബൈൽ ഡാറ്റ",
   "needHotspot": "ഇതുവരെ ഹോട്ട്‌സ്‌പോട്ട് ഇല്ല. ഹോട്ട്‌സ്‌പോട്ട് ഓണാക്കുക, മറ്റേ ഫോണിന് ഈ വിലാസം തുറക്കാൻ കഴിയും.",
   "openHotspot": "ഹോട്ട്‌സ്‌പോട്ട് ക്രമീകരണങ്ങൾ തുറക്കുക",
-  "otherAddresses": "മറ്റ് വിലാസങ്ങൾ ({n})"
+  "otherAddresses": "മറ്റ് വിലാസങ്ങൾ ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

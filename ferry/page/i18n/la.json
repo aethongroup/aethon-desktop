@@ -168,5 +168,10 @@
   "net_carrier": "Data mobilia",
   "needHotspot": "Nondum est punctum accessus. Punctum accessus coniunge, et alterum telephonicum hunc locum aperire poterit.",
   "openHotspot": "Aperire occasus puncti accessus",
-  "otherAddresses": "Aliae orationes ({n})"
+  "otherAddresses": "Aliae orationes ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

@@ -169,5 +169,10 @@
   "net_carrier": "à¤&#174;à¥‹à¤¬à¤¾à¤‡à¤² à¤¡à¥‡à¤Ÿà¤¾",
   "needHotspot": "अभी तक कोई हॉटस्पॉट नहीं है। हॉटस्पॉट चालू करें और दूसरा फ़ोन इस पते को खोल सकेगा।",
   "openHotspot": "हॉटस्पॉट सेटिंग खोलें",
-  "otherAddresses": "अन्य पता ({n})"
+  "otherAddresses": "अन्य पता ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

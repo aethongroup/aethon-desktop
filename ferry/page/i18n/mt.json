@@ -168,5 +168,10 @@
   "net_carrier": "Dejta tal-mowbajl",
   "needHotspot": "Għad m'hemm l-ebda hotspot. Ixgħel il-hotspot u l-mowbajl l-ieħor jista' jiftaħ dan l-indirizz.",
   "openHotspot": "Iftaħ is-settings tal-hotspot",
-  "otherAddresses": "Indirizzi oħra ({n})"
+  "otherAddresses": "Indirizzi oħra ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

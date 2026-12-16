@@ -168,5 +168,10 @@
   "net_carrier": "Data symudol",
   "needHotspot": "Dim man poeth eto. Trowch y man poeth ymlaen a gall y ffôn arall agor y cyfeiriad hwn.",
   "openHotspot": "Agor gosodiadau'r man mynediad",
-  "otherAddresses": "Cyfeiriadau eraill ({n})"
+  "otherAddresses": "Cyfeiriadau eraill ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

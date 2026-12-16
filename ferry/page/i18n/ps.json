@@ -169,5 +169,10 @@
   "net_carrier": "موبائل ډیټا",
   "needHotspot": "تر اوسه هیڅ هاټ سپاټ نشته. هاټ سپاټ فعال کړئ او بل تلیفون کولی شي دا ادرس خلاص کړي.",
   "openHotspot": "د هاټ سپاټ تنظیمات خلاص کړئ",
-  "otherAddresses": "نور ادرسونه ({n})"
+  "otherAddresses": "نور ادرسونه ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

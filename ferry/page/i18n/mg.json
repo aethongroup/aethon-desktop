@@ -168,5 +168,10 @@
   "net_carrier": "Data finday",
   "needHotspot": "Mbola tsy misy hotspot. Alefaso ny hotspot ary ho afaka hanokatra ity adiresy ity ilay finday iray hafa.",
   "openHotspot": "Sokafy ny fikirana hotspot",
-  "otherAddresses": "Adiresy hafa ({n})"
+  "otherAddresses": "Adiresy hafa ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

@@ -169,5 +169,10 @@
   "net_carrier": "Mobilie Dati",
   "needHotspot": "Pagaidām nav neviena tīklāja. Ieslēdziet tīklāju, un otrs tālrunis varēs atvērt šo adresi.",
   "openHotspot": "Atvērt tīklājpa piekļuves punkta iestatījumus",
-  "otherAddresses": "Citas adreses ({n})"
+  "otherAddresses": "Citas adreses ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

@@ -152,27 +152,11 @@
       var here = el('button', 'ph-here');
       here.type = 'button';
       here.appendChild(el('span', 'ph-here-t', T('thisDevice')));
-      var hostPort = String(hostOf(main.url) || '\u2014');
-      var cut = hostPort.lastIndexOf(':');
-      // The host and the port are one string and are isolated as one: with dir on each half, an
-      // RTL page laid the two isolated runs out right to left and the port sat to the LEFT of the
-      // address in Arabic - "172.20.0.175:8081" read as ":8081 172.20.0.175". The element that
-      // holds both carries the direction, and its two spans inherit it.
-      var addrEl = el('span', 'ph-here-a');
-      addrEl.setAttribute('dir', 'ltr');
-      var hostEl = el('b', null, cut > 0 ? hostPort.slice(0, cut) : hostPort);
-      addrEl.appendChild(hostEl);
-      if (cut > 0) {
-        var portEl = el('i', null, hostPort.slice(cut));
-        addrEl.appendChild(portEl);
-      }
-      here.appendChild(addrEl);
+      /* His rule: the address is not printed anywhere. The radar says this is the device you are
+       * holding and what it is on; the address itself lives in the QR and in the code. */
       here.appendChild(el('span', 'ph-here-k', T('net_' + (main.kind || 'wifi'))));
       here.addEventListener('click', function () {
-        try {
-          if (navigator.clipboard && main.url) navigator.clipboard.writeText(main.url);
-          if (A().toast) A().toast(T('copy'));
-        } catch (e) {}
+        if (A().toast) A().toast(T('mixSearching'));
       });
       radar.appendChild(here);
     } else {
@@ -199,7 +183,7 @@
     if (st) {
       st.addrState = main ? 'ok' : 'none';
       st.addrWords = main
-        ? hostOf(main.url) + ' | ' + T('net_' + (main.kind || 'wifi'))
+        ? T('mixSearching') + ' | ' + T('net_' + (main.kind || 'wifi'))
         : T('needHotspot') + ' | ' + T('openHotspot') + ' | ' + T('devicesEmptyNoAddr');
     }
 
@@ -227,6 +211,9 @@
     // More than one reachable address is a real thing (a hotspot and a Wi-Fi LAN at once), and two
     // unlabelled addresses would leave him guessing. The best one is the one on the ring; the rest
     // are one tap away and each says which network it is.
+    /* No address, anywhere: the other networks this device is on are named by what they are, not
+     * by their host and port. Which one is reachable is the engine's business, and the code the
+     * screen shows is derived from the one it chose. */
     var rest = reachable().slice(1);
     if (rest.length) {
       var more = el('button', 'ph-more', T('otherAddresses', { n: rest.length }));
@@ -236,9 +223,6 @@
       box.hidden = true;
       rest.forEach(function (a) {
         var row = el('div', 'ph-addr-row');
-        var b = el('b', null, hostOf(a.url));
-        b.setAttribute('dir', 'ltr');
-        row.appendChild(b);
         row.appendChild(el('em', null, T('net_' + (a.kind || 'wifi'))));
         box.appendChild(row);
       });

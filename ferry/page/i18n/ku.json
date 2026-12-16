@@ -169,5 +169,10 @@
   "net_carrier": "Daneyên mobîl",
   "needHotspot": "Hîn xala germ tune ye. Xala germ vekin û telefona din dikare vê navnîşanê veke.",
   "openHotspot": "Mîhengên xala gihîştina înternetê veke",
-  "otherAddresses": "Navnîşanên din ({n})"
+  "otherAddresses": "Navnîşanên din ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

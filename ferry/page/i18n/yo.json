@@ -169,5 +169,10 @@
   "needHotspot": "Ko tii si hotspot. Tan hotspot kí ẹrọ mìíràn lè ṣí àdírẹ́sì yìí.",
   "openHotspot": "Ṣí ètò hotspot",
   "otherAddresses": "Àwọn àdírẹ́sì mìíràn ({n})",
-  "devicesEmptyNoAddr": "Tan hotspot kọ́kọ́. Kò sí àdírẹ́sì fún ẹrọ mìíràn títí di ìgbà yẹn."
+  "devicesEmptyNoAddr": "Tan hotspot kọ́kọ́. Kò sí àdírẹ́sì fún ẹrọ mìíràn títí di ìgbà yẹn.",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

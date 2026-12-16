@@ -168,5 +168,10 @@
   "net_carrier": "מאָביל דאַטן",
   "needHotspot": "קיין האטספּאָט נאָך נישט. צינד אָן דעם האטספּאָט און דער אַנדערער טעלעפאָן קען עפענען דעם אַדרעס.",
   "openHotspot": "עפֿענען האָטספּאָט סעטטינגס",
-  "otherAddresses": "אַנדערע אַדרעסן ({n})"
+  "otherAddresses": "אַנדערע אַדרעסן ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

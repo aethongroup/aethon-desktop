@@ -169,5 +169,10 @@
   "net_carrier": "Δεδομένα Κινητής",
   "needHotspot": "Δεν υπάρχει ακόμη hotspot. Ενεργοποιήστε το hotspot και το άλλο τηλέφωνο θα μπορεί να ανοίξει αυτήν τη διεύθυνση.",
   "openHotspot": "Ρυθμίσεις επίκεντρου",
-  "otherAddresses": "Άλλες διευθύνσεις ({n})"
+  "otherAddresses": "Άλλες διευθύνσεις ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

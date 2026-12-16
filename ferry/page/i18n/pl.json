@@ -169,5 +169,10 @@
   "net_carrier": "Dane komórkowe",
   "needHotspot": "Brak hotspotu. Włącz hotspot, aby drugi telefon mógł otworzyć ten adres.",
   "openHotspot": "Otwórz ustawienia hotspotu",
-  "otherAddresses": "Inne adresy ({n})"
+  "otherAddresses": "Inne adresy ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

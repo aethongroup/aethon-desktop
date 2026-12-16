@@ -168,5 +168,10 @@
   "net_carrier": "Dhaata yemufoni",
   "needHotspot": "Hachisati hwave nehotspot. Bata hotspot kuti rimwe foni rigone kuvhura kero iyi.",
   "openHotspot": "Vhura marongero ehotspot",
-  "otherAddresses": "Mamwe makero ({n})"
+  "otherAddresses": "Mamwe makero ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

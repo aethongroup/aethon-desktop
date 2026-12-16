@@ -168,5 +168,10 @@
   "net_carrier": "Data seluler",
   "needHotspot": "Belum ada hotspot. Aktifkan hotspot dan ponsel lain dapat membuka alamat ini.",
   "openHotspot": "Buka pengaturan hotspot",
-  "otherAddresses": "Alamat lainnya ({n})"
+  "otherAddresses": "Alamat lainnya ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

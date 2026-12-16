@@ -168,5 +168,10 @@
   "net_carrier": "Datos móbiles",
   "needHotspot": "Aínda non hai ningún punto de acceso. Activa o punto de acceso e o outro teléfono poderá abrir este enderezo.",
   "openHotspot": "Abrir a configuración do punto de acceso",
-  "otherAddresses": "Outros enderezos ({n})"
+  "otherAddresses": "Outros enderezos ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

@@ -169,5 +169,10 @@
   "net_carrier": "Mobiele data",
   "needHotspot": "Nog geen hotspot. Schakel de hotspot in, zodat de andere telefoon dit adres kan openen.",
   "openHotspot": "Hotspot Instellingen",
-  "otherAddresses": "ANDERE ADRESSEN ({n})"
+  "otherAddresses": "ANDERE ADRESSEN ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

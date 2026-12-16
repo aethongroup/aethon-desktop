@@ -168,5 +168,10 @@
   "net_carrier": "ຂໍ້ມູນມືຖື",
   "needHotspot": "ຍັງບໍ່ມີຮອດສະປອດ. ເປີດຮອດສະປອດ ແລະ ໂທລະສັບອີກເຄື່ອງໜຶ່ງສາມາດເປີດທີ່ຢູ່ນີ້ໄດ້.",
   "openHotspot": "ເປີດການຕັ້ງຄ່າຮອດສະປອດ",
-  "otherAddresses": "ທີ່ຢູ່ອື່ນໆ ({n})"
+  "otherAddresses": "ທີ່ຢູ່ອື່ນໆ ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

@@ -169,5 +169,10 @@
   "net_carrier": "Mobilieji duomenys",
   "needHotspot": "Kol kas nėra interneto prieigos taško. Įjunkite interneto prieigos tašką, kad kitas telefonas galėtų atidaryti šį adresą.",
   "openHotspot": "Atidaryti interneto prieigos taško nustatymus",
-  "otherAddresses": "Kiti adresai ({n})"
+  "otherAddresses": "Kiti adresai ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

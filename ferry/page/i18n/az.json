@@ -169,5 +169,10 @@
   "net_carrier": "Mobil internet",
   "needHotspot": "Hələlik hotspot yoxdur. Hotspotu aktiv edin və digər telefon bu ünvanı aça bilsin.",
   "openHotspot": "Hotspot parametrlərini açın",
-  "otherAddresses": "Digər ünvanlar ({n})"
+  "otherAddresses": "Digər ünvanlar ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

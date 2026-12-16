@@ -169,5 +169,10 @@
   "net_carrier": "મોબાઇલ ડેટા",
   "needHotspot": "હજી સુધી કોઈ હોટસ્પોટ નથી. હોટસ્પોટ ચાલુ કરો અને બીજો ફોન આ સરનામું ખોલી શકશે.",
   "openHotspot": "હોટસ્પોટ સેટિંગ્સ ખોલો",
-  "otherAddresses": "અન્ય સરનામાંઓ ({n})"
+  "otherAddresses": "અન્ય સરનામાંઓ ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

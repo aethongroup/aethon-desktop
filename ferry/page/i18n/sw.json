@@ -169,5 +169,10 @@
   "needHotspot": "Hakuna hotspot bado. Washa hotspot ili kifaa kingine kiweze kufungua anwani hii.",
   "openHotspot": "Fungua mipangilio ya hotspot",
   "otherAddresses": "Anwani nyingine ({n})",
-  "devicesEmptyNoAddr": "Washa hotspot kwanza. Hadi hapo hakuna anwani ya kufungua kwa kifaa kingine."
+  "devicesEmptyNoAddr": "Washa hotspot kwanza. Hadi hapo hakuna anwani ya kufungua kwa kifaa kingine.",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

@@ -169,5 +169,10 @@
   "needHotspot": "Chưa có điểm phát sóng. Bật điểm phát sóng để thiết bị khác mở được địa chỉ này.",
   "openHotspot": "Mở cài đặt điểm phát sóng",
   "otherAddresses": "Địa chỉ khác ({n})",
-  "devicesEmptyNoAddr": "Bật điểm phát sóng trước. Cho tới lúc đó chưa có địa chỉ nào cho thiết bị khác mở."
+  "devicesEmptyNoAddr": "Bật điểm phát sóng trước. Cho tới lúc đó chưa có địa chỉ nào cho thiết bị khác mở.",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

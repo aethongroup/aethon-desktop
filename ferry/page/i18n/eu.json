@@ -168,5 +168,10 @@
   "net_carrier": "Datu mugikorrak",
   "needHotspot": "Oraindik ez dago hotspotik. Aktibatu hotspota eta beste telefonoak helbide hau ireki ahal izango du.",
   "openHotspot": "Ireki hotspot-aren ezarpenak",
-  "otherAddresses": "Beste helbide batzuk ({n})"
+  "otherAddresses": "Beste helbide batzuk ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

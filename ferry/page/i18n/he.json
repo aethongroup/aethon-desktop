@@ -169,5 +169,10 @@
   "net_carrier": "מידע נייד",
   "needHotspot": "עדיין אין נקודת חמה. הפעילו את נקודת החמה והטלפון השני יוכל לפתוח את הכתובת הזו.",
   "openHotspot": "פתיחת ההגדרות של נקודת החיבור",
-  "otherAddresses": "כתובות אחרות ({n})"
+  "otherAddresses": "כתובות אחרות ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

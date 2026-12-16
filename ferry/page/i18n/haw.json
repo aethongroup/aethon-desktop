@@ -168,5 +168,10 @@
   "net_carrier": "ʻIkepili kelepona",
   "needHotspot": "ʻAʻohe wahi wela i kēia manawa. E hoʻā i ka wahi wela a hiki i ke kelepona ʻē aʻe ke wehe i kēia helu wahi.",
   "openHotspot": "E wehe i nā hoʻonohonoho wahi wela",
-  "otherAddresses": "Nā helu wahi ʻē aʻe ({n})"
+  "otherAddresses": "Nā helu wahi ʻē aʻe ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

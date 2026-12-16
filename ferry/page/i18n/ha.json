@@ -168,5 +168,10 @@
   "net_carrier": "Bayanan waya",
   "needHotspot": "Babu wurin haɗin intanet tukuna. kunna wurin haɗin intanet kuma wayar ɗaya za ta iya buɗe wannan adireshin.",
   "openHotspot": "Buɗe saitunan hotspot",
-  "otherAddresses": "Sauran adireshin ({n})"
+  "otherAddresses": "Sauran adireshin ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

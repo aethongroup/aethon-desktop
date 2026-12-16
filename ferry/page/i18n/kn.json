@@ -169,5 +169,10 @@
   "net_carrier": "ಸೆಲ್ಯುಲಾರ್ ಡೇಟಾ",
   "needHotspot": "ಇನ್ನೂ ಹಾಟ್‌ಸ್ಪಾಟ್ ಇಲ್ಲ. ಹಾಟ್‌ಸ್ಪಾಟ್ ಅನ್ನು ಆನ್ ಮಾಡಿ ಮತ್ತು ಇನ್ನೊಂದು ಫೋನ್ ಈ ವಿಳಾಸವನ್ನು ತೆರೆಯಬಹುದು.",
   "openHotspot": "ಹಾಟ್‌ಸ್ಪಾಟ್ ಸೆಟ್ಟಿಂಗ್‌ಗಳನ್ನು ತೆರೆಯಿರಿ",
-  "otherAddresses": "ಇತರ ವಿಳಾಸಗಳು ({n})"
+  "otherAddresses": "ಇತರ ವಿಳಾಸಗಳು ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

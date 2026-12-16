@@ -168,5 +168,10 @@
   "net_carrier": "Data ya mafoni",
   "needHotspot": "Palibe hotspot panopa. Yatsani hotspot ndipo foni ina ikhoza kutsegula adilesi iyi.",
   "openHotspot": "Tsegulani zoikamo za hotspot",
-  "otherAddresses": "Maadilesi ena ({n})"
+  "otherAddresses": "Maadilesi ena ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

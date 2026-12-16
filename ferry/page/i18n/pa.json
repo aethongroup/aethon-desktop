@@ -169,5 +169,10 @@
   "net_carrier": "ਮੋਬਾਈਲ ਡਾਟਾ",
   "needHotspot": "ਅਜੇ ਤੱਕ ਕੋਈ ਹੌਟਸਪੌਟ ਨਹੀਂ ਹੈ। ਹੌਟਸਪੌਟ ਚਾਲੂ ਕਰੋ ਅਤੇ ਦੂਜਾ ਫ਼ੋਨ ਇਸ ਐਡਰੈੱਸ ਨੂੰ ਖੋਲ੍ਹ ਸਕਦਾ ਹੈ।",
   "openHotspot": "ਹੌਟਸਪੌਟ ਸੈਟਿੰਗਾਂ ਖੋਲ੍ਹੋ",
-  "otherAddresses": "ਹੋਰ ਐਡਰੈੱਸ ({n})"
+  "otherAddresses": "ਹੋਰ ਐਡਰੈੱਸ ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

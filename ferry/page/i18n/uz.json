@@ -169,5 +169,10 @@
   "needHotspot": "Hozircha hotspot yo‘q. Boshqa qurilma bu manzilni ochishi uchun hotspotni yoqing.",
   "openHotspot": "Hotspot sozlamalarini ochish",
   "otherAddresses": "Boshqa manzillar ({n})",
-  "devicesEmptyNoAddr": "Avval hotspotni yoqing. Ungacha boshqa qurilma uchun manzil yo‘q."
+  "devicesEmptyNoAddr": "Avval hotspotni yoqing. Ungacha boshqa qurilma uchun manzil yo‘q.",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

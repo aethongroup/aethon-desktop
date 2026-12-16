@@ -169,5 +169,10 @@
   "net_carrier": "Мобилни данни",
   "needHotspot": "Все още няма хотспот. Включете хотспота и другият телефон ще може да отвори този адрес.",
   "openHotspot": "Отваряне на настройките за хотспот",
-  "otherAddresses": "Други адреси ({n})"
+  "otherAddresses": "Други адреси ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

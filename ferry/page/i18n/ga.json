@@ -168,5 +168,10 @@
   "net_carrier": "Sonraí móibíleacha",
   "needHotspot": "Níl aon bpointe te ann go fóill. Cas air an pointe te agus beidh an fón eile ábalta an seoladh seo a oscailt.",
   "openHotspot": "Oscail socruithe an bhuíon phointe",
-  "otherAddresses": "Seoltaí Eile ({n})"
+  "otherAddresses": "Seoltaí Eile ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

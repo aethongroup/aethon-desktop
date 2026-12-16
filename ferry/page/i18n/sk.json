@@ -169,5 +169,10 @@
   "net_carrier": "Mobilné dáta",
   "needHotspot": "Zatiaľ žiadny hotspot. Zapnite hotspot a druhý telefón bude môcť otvoriť túto adresu.",
   "openHotspot": "Otvoriť nastavenia hotspotu",
-  "otherAddresses": "Iné adresy ({n})"
+  "otherAddresses": "Iné adresy ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

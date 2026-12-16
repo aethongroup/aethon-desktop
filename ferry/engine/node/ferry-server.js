@@ -360,12 +360,48 @@ function entry(rel, st) {
   return { name: rel.split('/').pop(), rel, size: st.size, mtime: Math.round(st.mtimeMs) };
 }
 
+
+/* ---------------------------------------------------------------- who is here now
+ *
+ * A device is reachable when it is on this hotspot with the page open, and that is a fact this
+ * process can see for itself: every page on the hotspot asks this engine for its state, and each
+ * ask carries the id and the name the page gave itself. Nothing here is stored and nothing here
+ * is written to disk - a device that stops asking is gone in twenty seconds, which is exactly
+ * what "nearby" should mean.
+ *
+ * The name comes from the device, never from its address: this map holds no address at all.
+ */
+const PRESENT = new Map();
+const PRESENT_TTL = 20000;
+
+function notePresent(u) {
+  const id = String(u.searchParams.get('cid') || '').slice(0, 64);
+  if (!id) return;
+  const name = String(u.searchParams.get('cname') || '').slice(0, 48);
+  PRESENT.set(id, { id, name: name || '', at: Date.now() });
+}
+
+function presentList(exceptId) {
+  const now = Date.now();
+  const out = [];
+  for (const [id, row] of PRESENT) {
+    if (now - row.at > PRESENT_TTL) { PRESENT.delete(id); continue; }
+    if (exceptId && id === exceptId) continue;
+    out.push({ id, name: row.name, at: row.at });
+  }
+  out.sort((a, b) => b.at - a.at);
+  return out;
+}
+
 function handle(req, res) {
   const u = new URL(req.url, 'http://ferry.local');
   const p = decodeURIComponent(u.pathname);
   const method = req.method;
 
+  notePresent(u);
   if (p === '/api/health') return json(res, 200, { ok: true, version: VERSION });
+  /* who else is on this hotspot right now, minus whoever is asking */
+  if (p === '/api/present') return json(res, 200, { present: presentList(String(u.searchParams.get('cid') || '')) });
   if (p === '/api/info') return json(res, 200, info());
 
   /* ---- uploads ---- */

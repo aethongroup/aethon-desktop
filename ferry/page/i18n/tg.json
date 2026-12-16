@@ -169,5 +169,10 @@
   "needHotspot": "Ҳанӯз ҳотспот нест. Ҳотспотро фаъол кунед, то дастгоҳи дигар ин суроғаро кушояд.",
   "openHotspot": "Танзимоти ҳотспотро кушоед",
   "otherAddresses": "Суроғаҳои дигар ({n})",
-  "devicesEmptyNoAddr": "Аввал ҳотспотро фаъол кунед. То он вақт барои дастгоҳи дигар суроғае нест."
+  "devicesEmptyNoAddr": "Аввал ҳотспотро фаъол кунед. То он вақт барои дастгоҳи дигар суроғае нест.",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

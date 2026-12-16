@@ -168,5 +168,10 @@
   "net_carrier": "Faʻamatalaga feaveaʻi",
   "needHotspot": "E leai se hotspot i le taimi nei. Fakaaoga le hotspot ma e mafai e le isi telefoni ona tatalaina lenei tuatusi.",
   "openHotspot": "Tatala faʻatulagaina o le hotspot",
-  "otherAddresses": "O isi tuatusi ({n})"
+  "otherAddresses": "O isi tuatusi ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

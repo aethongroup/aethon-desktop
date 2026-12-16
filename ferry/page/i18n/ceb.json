@@ -168,5 +168,10 @@
   "net_carrier": "Mobile data",
   "needHotspot": "Wala pa'y hotspot. Ablihi ang hotspot ug ang laing telepono makabukas niini nga address.",
   "openHotspot": "Ablihi ang mga setting sa hotspot",
-  "otherAddresses": "Ubang mga adres ({n})"
+  "otherAddresses": "Ubang mga adres ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

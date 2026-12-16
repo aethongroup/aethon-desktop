@@ -168,5 +168,10 @@
   "needHotspot": "Noch gjin hotspot. Skeakelje de hotspot oan en de oare tillefoan kin dit adres iepenje.",
   "openHotspot": "Hotspot-ynstellingen iepenje",
   "otherAddresses": "Oare adressen ({n})",
-  "net_hotspot": "Hotspot"
+  "net_hotspot": "Hotspot",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

@@ -169,5 +169,10 @@
   "needHotspot": "还没有热点。打开热点后，另一台设备才能打开这个地址。",
   "openHotspot": "打开热点设置",
   "otherAddresses": "其他地址（{n}）",
-  "devicesEmptyNoAddr": "请先打开热点。在那之前没有另一台设备可以打开的地址。"
+  "devicesEmptyNoAddr": "请先打开热点。在那之前没有另一台设备可以打开的地址。",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }

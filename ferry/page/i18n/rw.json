@@ -168,5 +168,10 @@
   "net_carrier": "Amakuru yo kuri terefoni igendanwa",
   "needHotspot": "Nta murongo wa interineti wihariye uraboneka. Fungura umurongo wa interineti wihariye maze undi telefoni izashobore gufungura iyi aderesi.",
   "openHotspot": "Fungura amagenamiterere ya hotspot",
-  "otherAddresses": "Izindi aderesi ({n})"
+  "otherAddresses": "Izindi aderesi ({n})",
+  "mixBack": "Back",
+  "mixSearching": "Looking for a nearby device",
+  "mixNearby": "Nearby devices",
+  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
+  "mixConnected": "Connected"
 }
