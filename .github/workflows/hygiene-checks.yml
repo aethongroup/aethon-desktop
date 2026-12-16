@@ -412,6 +412,20 @@ jobs:
         # now carries it, and tools/ci/record-superseded-runs.sh names the run that covered a commit.
         run: python3 tools/ci/lint-workflow-shape.py
 
+      - name: The tree-guard annotation lint still catches a plain echo, and a real mismatch still annotates
+        # A push run reads only what it changed; the hourly full run carries this one.
+        if: github.event_name != 'push'
+        run: python3 tools/ci/lint-tree-guard-annotation.py --self-test
+      - name: A guard's failure message is an annotation, so the runner's echo of the script cannot read as the finding
+        # A push run reads only what it changed; the hourly full run carries this one.
+        # Whole-tree, and carried by the full run rather than by a push. On 2026-12-16 four gates were read as
+        # failing on "the tree on disk is <sha> and this run was created for <other sha>" when the guard step had
+        # passed in every one: the runner echoes the body of a `run: |` step before it executes it, so the echo of
+        # the message sits in the log of a step that succeeded, and it reads exactly like the finding. An
+        # ::error:: line becomes an annotation, which the echoed body cannot produce, so the marker is present
+        # exactly when the branch fired. 254 messages in 187 workflows carry it as of this step's arrival.
+        run: python3 tools/ci/lint-tree-guard-annotation.py
+
       - name: The Worker host is written once, in a variable, and nowhere else
         # A push run reads only what it changed; the hourly full run carries this one.
         if: github.event_name != 'push'
