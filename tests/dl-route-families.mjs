@@ -73,7 +73,7 @@ globalThis.fetch = async (input, init) => {
         cortex: { platforms: { mac: row('5.85.0', 'cortex-desktop-v5.85.0', 'CORTEX-5.85.0-arm64.dmg') } },
         forge: { platforms: { windows: row('1.0.17', 'forge-desktop-v1.0.17', 'FORGE-Setup.exe') } },
         alhayat: { platforms: { android: row('2.5.0', 'alhayat-android-v2.5.0', 'AlHayat-Android-2.5.0-release.apk') } },
-        lucid: { platforms: { web: row('1.9.78', 'lucid-web-vf1764be-s72227a6', 'lucid-vf1764be-web.zip'),
+        lucid: { platforms: { web: { ...row('1.9.78', 'lucid-web-vf1764be-s72227a6', 'lucid-vf1764be-web.zip'), build: 'vf1764be' },
                               android: row('1.9.78', 'lucid-android-v1.9.78', 'LUCID-1.9.78-release.apk') } },
         stash: { platforms: {}, unavailable: { android: withheld('STASH is built for the device gate: its only release so far (stash-android-v9.9.9) is a prerelease, and prereleases are not offered as downloads', 'prerelease_only') } },
         'orion-sim': { platforms: {}, unavailable: { windows: withheld('ORION Simulator is built for the device gate: its only release so far (orion-sim-v0.3.4) is a prerelease, and prereleases are not offered as downloads', 'prerelease_only') } },
@@ -248,6 +248,13 @@ ok(forge.status === 200 && forge.json && forge.json.version === '1.0.17', '/vers
 const lucidWeb = await ask('/version/lucid/web');
 ok(lucidWeb.status === 200 && lucidWeb.json && lucidWeb.json.tag === 'lucid-web-vf1764be-s72227a6', '/version/lucid/web resolves the suffixed web tag', lucidWeb.status + ' ' + lucidWeb.body.slice(0, 200));
 ok(/lucid-vf1764be-web\.zip$/.test((lucidWeb.json && lucidWeb.json.file) || ''), '/version/lucid/web names the zip that tag carries', (lucidWeb.json && lucidWeb.json.file) || '');
+/* A web row carries two kinds of number and the answer has to say both: the product version the deployed
+   app reports, and the build id the tag and the zip's name carry. The document file has always carried
+   .build; this route rebuilt the answer field by field and dropped it, so a consumer could only learn the
+   build by parsing the tag - which is exactly what PRISM's ship had to do. */
+ok(lucidWeb.json && lucidWeb.json.version === '1.9.78', '/version/lucid/web states the version the app reports', (lucidWeb.json && lucidWeb.json.version) || '');
+ok(lucidWeb.json && lucidWeb.json.build === 'vf1764be', '/version/lucid/web states the build id as its own field', (lucidWeb.json && lucidWeb.json.build) || '');
+ok(lucidWeb.json && String(lucidWeb.json.tag).includes(lucidWeb.json.build || '\u0000') && String(lucidWeb.json.file).includes(lucidWeb.json.build || '\u0000'), 'and that build id is the one the tag and the file name carry', (lucidWeb.json && (lucidWeb.json.tag + ' ' + lucidWeb.json.file)) || '');
 const lucidWebLatest = await ask('/latest/lucid/web');
 ok(lucidWebLatest.status === 302 && /lucid-web-vf1764be-s72227a6/.test(lucidWebLatest.location), '/latest/lucid/web redirects into the suffixed tag', lucidWebLatest.status + ' ' + lucidWebLatest.location);
 

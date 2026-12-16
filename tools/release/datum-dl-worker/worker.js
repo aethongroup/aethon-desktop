@@ -195,6 +195,13 @@ function rowFromDocument(doc, key, os, repo) {
     size: row.size,
     sha256: row.sha256,
     published: row.published,
+    /* The build id, when the document carries one. A web row's build is a commit-derived id that the tag
+       and the zip's name carry and that the product's version does not: PRISM's web row is version 1.0.134,
+       build v1a50dd0. The document file has carried .build since the generator started writing web rows,
+       and this function rebuilt the answer field by field and dropped it - so the only way a consumer
+       could learn the build was to parse the tag, which is what PRISM's ship ended up doing. Emitted when
+       present and absent when not, so a document that does not carry it reads exactly as it did before. */
+    ...(row.build === undefined || row.build === null ? {} : { build: row.build }),
     source: "document"
   };
 }
