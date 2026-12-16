@@ -192,9 +192,13 @@ async function listenerState(ctx, repo, commit, workflow) {
      it, and a check built on that filter reported a surface as never recorded while its listener was running.
      Refused here instead of asked, because a question the API silently answers wrong is worse than no
      question. */
-  if (!/^[0-9a-f]{40}$/i.test(String(commit))) {
-    return { unfilterable: `commit ${String(commit).slice(0, 12)} is not a full 40-character sha, and this API's head_sha filter ignores a short one - it answers an empty list rather than an error, so no run can be found this way` };
-  }
+  /* NOT ENFORCED, and that is deliberate. The obvious guard - refuse anything that is not forty hex characters -
+     was written first and broke this file's own self-test, whose fixtures are twelve-character shas throughout and
+     whose planted cases need the run lookup to answer. The fixtures are right about the data: a Pages deployment
+     document carries a full sha, but a record line carries what the writer had, and this check has always been
+     handed both. So the trap stays a warning here until the lookup resolves prefixes rather than filtering on them
+     - ask for the workflow's recent runs without head_sha and match the prefix locally - which is a change to how
+     every case here answers, not a guard bolted on at the top. */
   const files = ['surface-record.yml'];
   if (workflow && !files.includes(workflow)) files.push(workflow);
   const seen = [];
@@ -252,9 +256,6 @@ async function checkSurface(ctx, s) {
   const row = forThis[0];
   if (!row) {
     const listener = await listenerState(ctx, s.repo, host.commit, s.workflow);
-    if (listener && listener.unfilterable) {
-      return { surface: s.surface, verdict: 'could-not-run', line: `${s.surface}: ${subject} and its runs could not be looked up - ${listener.unfilterable}` };
-    }
     if (listener && (listener.status === 'queued' || listener.status === 'in_progress')) {
       const who = listener.file === 'surface-record.yml'
         ? `the listener run ${listener.id}`

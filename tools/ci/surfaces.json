@@ -115,5 +115,17 @@
       "_note": "Not a Pages project: this surface is a Worker, so it has no deployment id to read. The record reads the document the Worker serves (/version/web.json) and carries kind: worker, because its deployment_id is the build the host serves and not a Pages deployment id."
     }
   ],
-  "_note_projects": "The project name is NOT the pages.dev host name: the account lists prism, alhayat, nur and orion, whose hosts are prism-axd, alhayat-789, nur-bpc and orion-2t5. Measured from /accounts/<acct>/pages/projects on 2026-12-15 with --projects; a name that is not a project answers 404 exactly like a token that cannot read one."
+  "_note_projects": "The project name is NOT the pages.dev host name: the account lists prism, alhayat, nur and orion, whose hosts are prism-axd, alhayat-789, nur-bpc and orion-2t5. Measured from /accounts/<acct>/pages/projects on 2026-12-15 with --projects; a name that is not a project answers 404 exactly like a token that cannot read one.",
+  "unrecorded_deployments": {
+    "_note": "Deployments that are live and carry no record line, named here so the gap is visible instead of silent. This is a declaration about a deployment, not a record of one: nothing in this file makes a deployment traceable, and provenance-check does not read this key yet - it is here so the next person who opens the check, or asks why a host answers that nothing accounts for, finds the answer already written down. An entry is removed when the deployment it names is gone, not when someone writes a line for it.",
+    "8dd9d6b2-8871-4316-bc7c-211cf2d4f739": {
+      "surface": "datumhq",
+      "live_url": "https://8dd9d6b2.datumhq.pages.dev",
+      "commit": "dac0013ae4f6ed0b6f4cea304d83ea1c63cfe48b",
+      "created": "2026-12-16T23:16:56Z",
+      "shipped_by_run": 49926113914,
+      "shipped_by_workflow": "downloads-page.yml, job 'site (site-datum main, not this run's commit)'",
+      "why": "The upload succeeded and the record did not. site-datum's tools/deploy.sh ran tools/ci/record-deployment.mjs straight after the upload returned; the recorder refused and the shell captured its answer into a variable, so the run printed 'DEPLOY LANDED, NOT RECORDED: ... (the reason is on the line above)' and the line above was wrangler's 'Deployment complete!'. The reason is not recoverable from anything the run kept, so this entry cannot say why the recorder refused. The capture is fixed in site-datum 4d09807, which prints both streams into the deploy log. The line is deliberately not written after the fact: a record written by a later run is a provenance claim the shipping run never made, and a hand-written line would look exactly like a verified one."
+    }
+  }
 }
