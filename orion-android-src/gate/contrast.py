@@ -907,6 +907,43 @@ def self_test():
         ok += 1; print('ok   a box painted edge to edge is refused at the 720 floor as it was at 1080')
     else:
         print('FAIL a filled box came back %r (%s)' % (g3, w3))
+    # A WRONG COLOUR MUST STILL FAIL AT THE LOWER FLOOR. The floor decides whether there is a reading at all;
+    # the comparison decides whether the reading is right, and both halves need a case that can fail. This
+    # plants them on a synthetic frame pair: a nine-pixel glyph - a size that only clears the 720 floor -
+    # drawn first in the ink and then in a wrong colour, put through the same mask -> median -> ratio path the
+    # gate uses. On the old build the nine-pixel core was rejected by the twelve-pixel floor, so this case
+    # could not produce a reading at all and fails loudly rather than passing quietly.
+    total += 2
+
+    def _median_for(ink):
+        W, H = 40, 20
+        bare = {(x, y): (255, 255, 255) for x in range(W) for y in range(H)}
+        lit = dict(bare)
+        for dx in range(3):
+            for dy in range(3):
+                lit[(10 + dx, 8 + dy)] = ink
+        core = core_mask(lit, bare, 0, 0, W, H, ink)
+        interior = erode(core, FRINGE_PX) or core
+        good, why = plausible_core(interior, 0, 0, W, H, min_core_px(720))
+        if not good:
+            return None, why, len(core)
+        vals = sorted(ratio(lit[p], bare[p]) for p in interior)
+        return percentile(vals, 0.5), '', len(interior)
+
+    right, why_right, n_right = _median_for((0, 0, 0))
+    wrong, why_wrong, n_wrong = _median_for((150, 150, 150))
+    if right is not None and right >= 15:
+        ok += 1
+        print('ok   a glyph in the ink reads %.1f:1 from a %d-pixel core at the 720 floor' % (right, n_right))
+    else:
+        print('FAIL the ink gave %r from %d px at the 720 floor (%s)' % (right, n_right, why_right))
+    if wrong is not None and right is not None and wrong < 4.5 and wrong < right - 5:
+        ok += 1
+        print('ok   the same glyph in a wrong colour reads %.1f:1 against %.1f:1, which the comparison fails'
+              % (wrong, right))
+    else:
+        print("FAIL a wrong ink read %r (%s) against the ink's %r, and it must read far worse"
+              % (wrong, why_wrong, right))
     print('contrast self-test: %d of %d' % (ok, total))
     return 0 if ok == total else 1
 
