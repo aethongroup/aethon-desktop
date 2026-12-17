@@ -116,8 +116,19 @@ if (existsSync(htmlPath)) {
   }
   const headers = existsSync(path.join(ROOT, 'public/_headers')) ? readFileSync(path.join(ROOT, 'public/_headers'), 'utf8') : '';
   const headerCsp = (headers.match(/Content-Security-Policy:\s*(.+)/i) || [])[1] || '';
-  if (headerCsp && !/img-src[^;]*data:/.test(headerCsp)) {
-    fails.push('public/_headers: a Content-Security-Policy header without data: in img-src would block the embedded mark');
+  if (headerCsp) {
+    // The same question the page above asks, and it used to be a different one: this required img-src to
+    // name data: and so refused a policy that names neither img-src nor default-src. A header carrying
+    // only frame-ancestors restricts nothing about images, and a data: image renders under it perfectly
+    // well. Measured 2026-12-17: CORTEX's _headers is exactly that policy, the site build stopped here,
+    // and the payload CORTEX's desktop lanes pack could not be made at all - a check refusing a tree that
+    // was right, in the one step that decides whether a desktop build can start.
+    const himg = (headerCsp.match(/img-src([^;]*)/) || [])[1];
+    const hdef = (headerCsp.match(/default-src([^;]*)/) || [])[1];
+    const hAllows = (src) => !!src && /(^|\s)data:/.test(src);
+    if (himg ? !hAllows(himg) : (hdef ? !hAllows(hdef) : false)) {
+      fails.push('public/_headers: the Content-Security-Policy does not allow data: images, so the embedded mark cannot render');
+    }
   }
 }
 
