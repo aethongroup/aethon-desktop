@@ -46,6 +46,11 @@ on:
       # record check and nothing here ran on the fix commit, because this list did not name it.
       - 'tools/release/router-families.mjs'
       - 'tools/release/router-families.json'
+      # The gate that reads every version document back against the feed runs in this job, so a change to it
+      # has to be able to prove itself in the same run. Until 2026-12-17 it was not in this list: a commit that
+      # rewrote how the gate counts a document it could not read was merged and no run was created, which is
+      # the same defect this list was written for.
+      - 'tools/release/check-version-docs.mjs'
   # Measured 2026-12-10 with the Actions API, event-filtered: this trigger has fired 36 times, most
   # recently 2026-12-10T01:17Z. An earlier note here said it had never fired and could not; that was
   # wrong, and it came from one publish on 9 Dec that produced no run at all (lucid-web-vfb7d905,
