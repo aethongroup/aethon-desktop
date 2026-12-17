@@ -42,13 +42,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: The token this job deploys with, read before anything is uploaded
-        # A lane that cannot read its token must refuse, not report clean: an empty secret and a token
-        # that was never meant for this run look identical from here. One guard, tools/ci/require-secret.sh,
-        # refuses with the name and the reason and leaves a marker a later step can assert.
-        env:
-          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-        run: bash tools/ci/require-secret.sh CF_API_TOKEN --why "the Pages deploy in this job"
       - name: The credentials this needs are present
         id: creds
         env:
@@ -80,6 +73,17 @@ jobs:
           # prism-web-deploy already pin github.sha; this is the same shape.
           ref: ${{ github.sha }}
           fetch-depth: 0
+      # The guard runs tools/ci/require-secret.sh out of this repository, so it cannot be the first step:
+      # on 17 Dec run 50044896899 failed at step 2 with "bash: tools/ci/require-secret.sh: No such file or
+      # directory" (127) and the deploy was skipped. Ordering only - the guard and its reason are unchanged,
+      # the same fix lucid-web-deploy.yml needed in 507e612.
+      - name: The token this job deploys with, read before anything is uploaded
+        # A lane that cannot read its token must refuse, not report clean: an empty secret and a token
+        # that was never meant for this run look identical from here. One guard, tools/ci/require-secret.sh,
+        # refuses with the name and the reason and leaves a marker a later step can assert.
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: bash tools/ci/require-secret.sh CF_API_TOKEN --why "the Pages deploy in this job"
 
       - name: Say which commit of the product this deploys
         shell: bash
