@@ -35,7 +35,61 @@
     "eon-desktop": ["windows", "linux", "mac"],
     "nur-desktop": ["windows", "linux", "mac"],
     "orion-desktop": ["windows", "linux", "mac"],
-    "_note_family_assets": "A family may name its own suffixes instead of the shared platform_assets list, as an object with platforms and assets. LUCID writes <name>.dmg.sha256 and has no latest.yml, FERRY writes -mac.sha256 and a latest.yml, so one shared list cannot describe both and the shared list stays the fallback for every family that names nothing.",
+    "ident-android": {
+      "platforms": ["android"],
+      "assets": {
+        "android": [".apk", ".apk.sha256"]
+      }
+    },
+    "ident-android-store": {
+      "platforms": ["android"],
+      "assets": {
+        "android": [".apk", ".apk.sha256"]
+      }
+    },
+    "forge-android": {
+      "platforms": ["android"],
+      "assets": {
+        "android": [".apk", ".apk.sha256"]
+      }
+    },
+    "forge-mac": {
+      "_note": "One sidecar for every dmg: forge-mac-1017.yml:214 writes FORGE-macOS.sha256 once, for the whole set, so the shared -mac.sha256 suffix matches nothing here and a shared list would refuse every release of this family.",
+      "platforms": ["mac"],
+      "assets": {
+        "mac": [".dmg", "FORGE-macOS.sha256"]
+      }
+    },
+    "forge-web": {
+      "platforms": ["web"],
+      "assets": {
+        "web": [".zip", ".tar.gz"]
+      }
+    },
+    "forge-desktop": {
+      "_note": "Two platforms, and no sidecars: forge-desktop2.yml:591 uploads out/* and the matrix at :249-250 copies only the .exe, the .AppImage and the .deb, so this release is judged on whether two files exist, with nothing proving the bytes are the bytes. Declared that way on purpose - a family the gate refuses outright is worse than one judged by that family's own standard - and open as its own item: forge-desktop's lane should write sidecars like every other family, after this sweep.",
+      "platforms": ["windows", "linux"],
+      "assets": {
+        "windows": [".exe"],
+        "linux": [".AppImage", ".deb"]
+      }
+    },
+    "ident": {
+      "_note": "Named ident, not ident-desktop: the tag defaults to ident-v<version> (ident-desktop-release.yml:28) and real tags in this repo read ident-v2.2.45. The label is odd next to ident-mac and ident-android, and it is left odd on purpose - renaming a family moves a tag prefix, which is a migration rather than a label change.",
+      "platforms": ["windows", "linux"],
+      "assets": {
+        "windows": [".exe", ".exe.sha256"],
+        "linux": [".AppImage", ".AppImage.sha256", ".deb", ".deb.sha256"]
+      }
+    },
+    "ident-mac": {
+      "platforms": ["mac"],
+      "assets": {
+        "mac": [".dmg", ".dmg.sha256"]
+      }
+    },
+    "_note_family_assets": "A family names its own suffixes, as an object with platforms and assets, and that is the rule rather than an option: measured 2026-12-17, only three of the nine families that publish carry files the shared platform_assets list describes. LUCID writes <name>.dmg.sha256 and has no latest.yml, FERRY writes -mac.sha256 and a latest.yml, ident-desktop writes <file>.sha256, forge-mac writes ONE FORGE-macOS.sha256 for every dmg, and forge-web carries a zip and a tarball and nothing else. The shared list is the fallback for a family that names nothing, and a family that copies it without checking what its own legs write is a family that looks declared and can never publish: the gate would require a suffix its lane does not produce, and every release of it would stay a draft.",
+    "_note_web_platform": "web is a platform with no shared entry: a release that carries a .zip and a .tar.gz and nothing else is a complete release of a web family, and a vocabulary that cannot say so cannot gate one. It is declared only inside the families that name it.",
     "lucid-desktop": {
       "platforms": ["mac", "windows", "linux"],
       "assets": {
