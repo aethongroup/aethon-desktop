@@ -530,7 +530,8 @@ public final class Engine {
         if (!dir.exists()) dir.mkdirs();
         YoutubeDLRequest r = new YoutubeDLRequest(t.url);
         r.addOption("-f", t.format);
-        r.addOption("-o", new File(dir, t.base + ".%(ext)s").getAbsolutePath());
+        r.addOption("-o", Resume.outputTemplate(dir, t.base));
+        Log.d(TAG, "download: " + Resume.describe(dir, t.base));
         r.addOption("--no-playlist");
         r.addOption("--newline");
         r.addOption("--no-mtime");

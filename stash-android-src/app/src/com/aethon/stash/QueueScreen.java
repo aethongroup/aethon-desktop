@@ -108,6 +108,7 @@ public class QueueScreen {
         String meta = t.tag + " · " + state;
         if (t.total > 0) meta += " · " + Fmt.bytes(t.total);
         if (t.state == Store.FAILED && t.error != null && t.error.length() > 0) meta += "\n" + FormatSheet.shortErr(t.error);
+        if (t.interrupted && t.state == Store.QUEUED) meta += "\n" + L10n.t("queue.interrupted");
         if (t.state == Store.QUEUED && t.line != null && t.line.length() > 0
                 && (t.retryAt > System.currentTimeMillis() || t.line.equals(L10n.t("queue.wait_wifi")))) meta += "\n" + t.line;
         return meta;

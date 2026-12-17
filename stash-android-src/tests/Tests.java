@@ -695,6 +695,48 @@ public class Tests {
         ok("dedupe-ignores-an-unrelated-link", Dedupe.match("https://youtu.be/other", "137+140", q) == null,
                 "an unrelated link was reported as already queued");
 
+        // A download that was in flight when the app was killed has to come back, and say why it stopped.
+        Store.Task mid = new Store.Task();
+        mid.id = "mid"; mid.state = Store.RUNNING;
+        ok("revive-marks-a-running-task-interrupted", Store.revive(mid) && mid.state == Store.QUEUED && mid.interrupted,
+                "a task that was running was not revived as interrupted");
+        Store.Task finished = new Store.Task();
+        finished.state = Store.DONE;
+        ok("revive-leaves-a-finished-task-alone", !Store.revive(finished) && !finished.interrupted && finished.state == Store.DONE,
+                "revive touched a task that had already finished");
+        Store.Task stopped = new Store.Task();
+        stopped.state = Store.STOPPED;
+        ok("revive-leaves-a-stopped-task-alone", !Store.revive(stopped) && stopped.state == Store.STOPPED,
+                "revive restarted a download the person stopped");
+        ok("interrupted-survives-the-round-trip", Store.Task.fromJson(mid.toJson()).interrupted,
+                "the interrupted mark was lost when the queue was written");
+
+        // The resume itself. The engine is handed the same output path it had before, and what makes the
+        // next attempt a continuation is the .part sitting beside it, which nothing in the app deletes.
+        File rdir = new File(System.getProperty("java.io.tmpdir"), "stash-resume-" + System.nanoTime());
+        rdir.mkdirs();
+        eq("resume-output-path-is-the-same", Resume.outputTemplate(rdir, "A title [1080p]"),
+                new File(rdir, "A title [1080p].%(ext)s").getAbsolutePath());
+        eq("resume-part-sits-beside-it", Resume.partFor(rdir, "A title [1080p]").getName(), "A title [1080p].part");
+        ok("resume-without-a-part-starts-fresh", !Resume.continuesPartial(rdir, "A title [1080p]"),
+                "a download with no partial file was reported as a continuation");
+        java.io.FileOutputStream rfo = new java.io.FileOutputStream(Resume.partFor(rdir, "A title [1080p]"));
+        rfo.write(new byte[1024]);
+        rfo.close();
+        ok("resume-with-a-part-continues", Resume.continuesPartial(rdir, "A title [1080p]"),
+                "a part holding bytes was not treated as a continuation");
+        ok("resume-describe-names-the-bytes", Resume.describe(rdir, "A title [1080p]").contains("1024"),
+                Resume.describe(rdir, "A title [1080p]"));
+        Resume.partFor(rdir, "A title [1080p]").delete();
+        java.io.FileOutputStream efo = new java.io.FileOutputStream(Resume.partFor(rdir, "A title [1080p]"));
+        efo.close();
+        ok("resume-empty-part-is-not-a-continuation", !Resume.continuesPartial(rdir, "A title [1080p]"),
+                "an empty part was called a continuation");
+        ok("resume-null-base-is-not-a-continuation", !Resume.continuesPartial(rdir, null),
+                "a task with no name was called a continuation");
+        Resume.partFor(rdir, "A title [1080p]").delete();
+        rdir.delete();
+
         System.out.println("\nRESULT pass=" + pass + " fail=" + fail);
         if (fail > 0) System.exit(1);
     }

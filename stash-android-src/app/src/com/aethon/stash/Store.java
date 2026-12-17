@@ -46,6 +46,8 @@ public final class Store {
         public boolean late = false;
         /** Set when the person or the network policy stops this task, so every download path can see it. Not saved. */
         public volatile boolean stop = false;
+        /** True when the app was closed with this download in flight: the queue can say why it is not moving. */
+        public boolean interrupted = false;
 
         public JSONObject toJson() {
             JSONObject o = new JSONObject();
@@ -58,6 +60,7 @@ public final class Store {
                 o.put("merge", merge); o.put("videoFormat", videoFormat); o.put("audioFormat", audioFormat);
                 o.put("line", line);
                 o.put("attempts", attempts); o.put("retryAt", retryAt); o.put("late", late);
+                o.put("interrupted", interrupted);
             } catch (Exception e) { Diag.w("a queue task could not be written: " + id, e); }
             return o;
         }
@@ -73,6 +76,7 @@ public final class Store {
             t.merge = o.optBoolean("merge", false); t.videoFormat = o.optString("videoFormat");
             t.audioFormat = o.optString("audioFormat"); t.line = o.optString("line");
             t.attempts = o.optInt("attempts", 0); t.retryAt = o.optLong("retryAt", 0); t.late = o.optBoolean("late", false);
+            t.interrupted = o.optBoolean("interrupted", false);
             return t;
         }
     }
@@ -86,7 +90,7 @@ public final class Store {
                 Task t = Task.fromJson(a.getJSONObject(i));
                 // A task saved as running belongs to a process that no longer exists. Left as it was, it
                 // would show as downloading for ever and keep the service and its notification alive.
-                if (t.state == RUNNING) t.state = QUEUED;
+                revive(t);
                 tasks.add(t);
             }
         } catch (Exception e) { Diag.w("the saved queue is unreadable; those tasks were not restored", e); }
@@ -107,6 +111,19 @@ public final class Store {
         JSONArray a = new JSONArray();
         for (int i = 0; i < tasks.size(); i++) a.put(tasks.get(i).toJson());
         Prefs.queue(app, a.toString());
+    }
+
+    /**
+     * A task that was running when the process died comes back queued, and says why it stopped.
+     *
+     * Pure on purpose: this is the one decision the queue makes on every launch, and it is the
+     * difference between a download that resumes and a row that claims to be downloading for ever.
+     */
+    public static boolean revive(Task t) {
+        if (t == null || t.state != RUNNING) return false;
+        t.state = QUEUED;
+        t.interrupted = true;
+        return true;
     }
 
     public static Task byId(String id) {

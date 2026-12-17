@@ -114,6 +114,7 @@ public class DownloadService extends Service {
             if (running.size() >= max) continue;
             running.add(t.id);
             t.stop = false;
+            t.interrupted = false;
             t.state = Store.RUNNING;
             Store.save();
             pool.execute(new Runnable() {
