@@ -578,7 +578,7 @@ jobs:
         run: |
           set -euo pipefail
           test -n "${VERSION:-}" || { echo "FAIL: the build reported no payload version, so the tag cannot be named"; exit 1; }
-          TAG="cortex-desktop-v$VERSION-r${{ github.run_number }}"
+          TAG="cortex-desktop-v$VERSION"
           echo "creating refs/tags/$TAG at $GITHUB_SHA, the commit this run is building"
           # The same status-aware read and write as the shared publish path: a refused read is not an
           # absent tag, and a create that fails says what it was told instead of dying quietly.
@@ -674,7 +674,7 @@ jobs:
         env:
           RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "publishing the release, which the job token cannot write"
-      - name: Publish the public release
+      - name: Attach the Windows build to the version's tag, as a draft
         if: inputs.publish == 'true'
         env:
           # The release token, not the installation token: the installation token cannot write a ref at a
@@ -689,7 +689,7 @@ jobs:
           # how "which build is this" stopped having an answer: every rebuild now names itself.
           VERSION="${{ needs.build.outputs.payload_version }}"
           test -n "$VERSION" || { echo "FAIL: the build reported no payload version, so this release would have nothing to be labelled with"; exit 1; }
-          TAG="cortex-desktop-v$VERSION-r$BUILD"
+          TAG="cortex-desktop-v$VERSION"
           ASSET="CORTEX-Setup-$VERSION-$BUILD.exe"
           ls -l win
           test -f win/CORTEX-Setup.exe
@@ -698,17 +698,28 @@ jobs:
           # "Does not exist" and "could not ask" are different facts, and this used to answer both the
           # same way: the 403 on this read on 2026-12-11 was swallowed by `>/dev/null 2>&1`, so the step
           # concluded the tag was free and went on to create it. A refusal is not a measurement.
-          if ! out=$(gh release view "$TAG" --repo ${{ github.repository }} 2>&1); then
-            case "$out" in
-              *"release not found"*|*"HTTP 404"*|*"Not Found"*) : ;;
-              *) echo "COULD-NOT-RUN: could not ask whether $TAG exists, so nothing is published: $(printf '%s' "$out" | head -1)"; exit 3 ;;
-            esac
-          else
-            echo "FAIL: $TAG already exists; a build tag names one binary and is never reused"; exit 1
-          fi
+          # ONE TAG PER VERSION, NOT ONE PER RUN. Until 2026-12-17 this step created the release with no
+          # --draft on a per-run tag (cortex-desktop-v<version>-r<build>), so a Windows build was downloadable
+          # the moment it existed and nothing asked whether the desktop release was complete - a release
+          # windows-only by construction, and everything downstream told to tolerate that. The mac lane says the
+          # rule in as many words: "a separate -rNN tag is a rebuild suffix, and a download that lives on one is
+          # a download the page cannot find". So the tag is the version's tag, this lane only attaches its file,
+          # and tools/release/publish-gate.sh through cortex-desk-publish.yml decides when it becomes public.
+          bash "$GITHUB_WORKSPACE/tools/release/release-exists.sh" "$TAG" "$GITHUB_REPOSITORY" && rel=0 || rel=$?
+          case "$rel" in
+            4) : ;;   # does not exist yet; the create below makes it a draft
+            0) : ;;   # it is there; the shared publisher decides whether these bytes may go on it
+            *) echo "COULD-NOT-RUN: could not read whether $TAG exists, so nothing was created and nothing was uploaded"; exit 3 ;;
+          esac
           # --target is the SHA this job checked out, not the branch name: a tag made at "main" lands on whatever main
           # is when the publish step runs, which on 2026-12-10 was a later commit than the one that was built (r29).
-          gh release create "$TAG" "$ASSET" "$ASSET.sha256" --repo ${{ github.repository }} --title "CORTEX Desktop $VERSION for Windows" --notes "CORTEX $VERSION for Windows, by DATUM.\n\nThe installer is unsigned. Windows SmartScreen will warn the first time; choose More info, then Run anyway.\n\nThis build packages the CORTEX web build named at the end of these notes, taken from https://cortex-datum.pages.dev at build time. The build id, not the word today, is what says which site it carries. Every language pack in the payload is byte-identical to the site's at that build: all 106 i18n files, 1,153 keys in each pack, compared file by file against production before packaging.\n\nNew since the previous Windows build:\n\nNothing in the desktop shell changed, and the version moved to 5.87.3 so the desktop and Android carry one number. The Android fix in this release - the erase control in Settings sitting under the phone dock, so the label that confirms an irreversible action could not be read - is a phone-sheet layout fix and is not in this desktop app.\n\nThe payload is today's live web build, and it brings one thing you will see: destructive controls confirm in place with two presses, naming what the second press will do, instead of opening a browser dialog.\n\nThe installer, the title bar and the in-app byline say DATUM. Updating over an earlier OMNIVERSE or CORTEX install keeps your data."
+          if [ "$rel" = 4 ]; then
+            gh release create "$TAG" --draft --target "$GITHUB_SHA" "$ASSET" "$ASSET.sha256" --repo ${{ github.repository }} --title "CORTEX Desktop $VERSION for Windows" --notes "CORTEX $VERSION for Windows, by DATUM.\n\nThe installer is unsigned. Windows SmartScreen will warn the first time; choose More info, then Run anyway.\n\nThis build packages the CORTEX web build named at the end of these notes, taken from https://cortex-datum.pages.dev at build time. The build id, not the word today, is what says which site it carries. Every language pack in the payload is byte-identical to the site's at that build: all 106 i18n files, 1,153 keys in each pack, compared file by file against production before packaging.\n\nNew since the previous Windows build:\n\nNothing in the desktop shell changed, and the version moved to 5.87.3 so the desktop and Android carry one number. The Android fix in this release - the erase control in Settings sitting under the phone dock, so the label that confirms an irreversible action could not be read - is a phone-sheet layout fix and is not in this desktop app.\n\nThe payload is today's live web build, and it brings one thing you will see: destructive controls confirm in place with two presses, naming what the second press will do, instead of opening a browser dialog.\n\nThe installer, the title bar and the in-app byline say DATUM. Updating over an earlier OMNIVERSE or CORTEX install keeps your data."
+          fi
+          # Through the shared publisher, not gh directly: a published release's assets are immutable, so a
+          # re-run of the same version either matches the bytes already there or is refused by name. This is the
+          # publisher the mac lane uses, so the two legs cannot disagree about what may go on a release.
+          bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" "$ASSET" "$ASSET.sha256"
                     gh release view "$TAG" --repo ${{ github.repository }} --json assets --jq '.assets[].name' > assets.txt
           cat assets.txt
           miss=0
@@ -755,7 +766,7 @@ jobs:
           VERSION: ${{ needs.build.outputs.payload_version }}
         run: |
           set -uo pipefail
-          TAG="cortex-desktop-v$VERSION-r${{ github.run_number }}"
+          TAG="cortex-desktop-v$VERSION"
           ASSET="CORTEX-Setup-$VERSION-${{ github.run_number }}.exe"
           URL="https://github.com/${{ github.repository }}/releases/download/$TAG/$ASSET"
           rc=0
@@ -781,7 +792,7 @@ jobs:
         run: |
           set -uo pipefail
           if [ -z "${VERSION:-}" ]; then echo "no payload version was reported, so this run created no tag"; exit 0; fi
-          TAG="cortex-desktop-v$VERSION-r${{ github.run_number }}"
+          TAG="cortex-desktop-v$VERSION"
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "release $TAG exists, so its tag stays: nothing to clean up"
             exit 0
