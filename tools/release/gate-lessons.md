@@ -3641,3 +3641,16 @@ was not, and the sentence was false for two reports.
 The rule is the same one the rest of this file keeps arriving at: the thing that reports is not the thing
 that knows. Before any sentence about what the tree carries, run `git status --short` and `git log -1` in
 the same command that writes the sentence. A commit hash is evidence; "it is in the tree" is a memory.
+
+## Two canvases that look like the same canvas are not the same canvas
+
+A canvas in the page inherits the document's direction; a canvas built with `document.createElement` inherits
+nothing and resolves LTR. Measured on 2026-12-17 in PRISM: an Arabic caption was exported with its
+sentence-final stop at the wrong end while the preview right beside it, drawn from the same code with the
+same clip, was correct. Nothing in the two paths looked different - the difference was which document each
+canvas belonged to.
+
+The rule for anything that draws text outside the DOM: set the direction on the drawing context from the
+text itself (`ctx.direction`), and restore it afterwards, rather than inheriting from wherever the element
+happens to live. The lane reproduced both states in headless Chrome and read the pixels, which is how a
+claim about a glyph's position stops being an opinion.
