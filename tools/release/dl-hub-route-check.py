@@ -14,7 +14,7 @@ What it asserts, on the live host:
     file bytes, following the redirect chain the host actually sends, including a RELATIVE Location.
   * the worker every route depends on answers bytes, and a path that cannot exist is flagged, so the
     assertion above is proven able to fail.
-  * the install page programs exactly the four products he allowed, and the site home names no
+  * the install page programs exactly the products he allowed (four until REDLINE came back on 2026-12-13), and the site home names no
     excluded product.
 
 What it does NOT cover, because another lane owns it: the static tree's rules and anchors
@@ -81,9 +81,14 @@ def out_of_time():
     return DEADLINE > 0 and (time.time() - STARTED) > DEADLINE
 HOPS = 6
 
-# The four products the public install page may programme. His call, 2026-12-12.
-ALLOWED_INSTALL = {"sentrix", "prism", "lucid", "eon"}
-EXCLUDED_NAMES = ["cortex", "forge", "redline", "almahdy", "al-mahdi"]
+# The products the public install page may programme. His call, 2026-12-12, extended on his word:
+# REDLINE was taken off the site on 2026-12-02 ("شيل كورتكس وريدلاين") and put back on 2026-12-13, when he
+# wrote «ارفع ريد لاين وانشر العرض» at 18:22 EET and «الاتنين» at 18:25 EET to adding it to the site and
+# publishing its presentation. The quote is here, not the word "expected", so the next person reading a red
+# does not have to ask why this list changed. Measured 2026-12-17 21:54 EET: the install page carries the
+# redline entry with all six platforms offered, which is what this check caught before the list was updated.
+ALLOWED_INSTALL = {"sentrix", "prism", "lucid", "eon", "redline"}
+EXCLUDED_NAMES = ["cortex", "forge", "almahdy", "al-mahdi"]
 
 fails, could_not_run, pending = [], [], []
 SIDECAR_ERRORS = []
