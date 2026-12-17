@@ -56,6 +56,7 @@ jobs:
     outputs:
       version: ${{ steps.v.outputs.version }}
       tag: ${{ steps.v.outputs.tag }}
+      datum_hub_sha: ${{ steps.pin.outputs.datum_hub_sha }}
     steps:
       - id: v
         run: |
@@ -70,12 +71,33 @@ jobs:
           fi
           echo "version=$V" >> "$GITHUB_OUTPUT"
           echo "tag=hub-v$V" >> "$GITHUB_OUTPUT"
+      - id: pin
+        name: The hub source commit this build checks out
+        # The hub lives in aethongroup/datum-hub and nowhere else. This file names the commit the
+        # build takes, so the four legs and the stamp all come from one recorded tree rather than
+        # from a copy inside this repository that could drift from it - and did, in both directions,
+        # on 2026-12-17: datum-hub carried a fix the build tree did not, and the build tree carried
+        # one datum-hub did not.
+        run: |
+          P=$(tr -d ' \r\n' < tools/release/datum-hub.pin)
+          if ! printf '%s' "$P" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "FAIL: tools/release/datum-hub.pin is not a 40-character commit id ('$P')" >&2
+            exit 1
+          fi
+          echo "datum_hub_sha=$P" >> "$GITHUB_OUTPUT"
+          echo "the hub source for this build is aethongroup/datum-hub@$P"
 
   linux:
     needs: version
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: The hub source, from the repository that owns it
+        uses: actions/checkout@v4
+        with:
+          repository: aethongroup/datum-hub
+          ref: ${{ needs.version.outputs.datum_hub_sha }}
+          path: datum-hub
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
@@ -107,6 +129,12 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - name: The hub source, from the repository that owns it
+        uses: actions/checkout@v4
+        with:
+          repository: aethongroup/datum-hub
+          ref: ${{ needs.version.outputs.datum_hub_sha }}
+          path: datum-hub
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
@@ -148,6 +176,12 @@ jobs:
     environment: signing
     steps:
       - uses: actions/checkout@v4
+      - name: The hub source, from the repository that owns it
+        uses: actions/checkout@v4
+        with:
+          repository: aethongroup/datum-hub
+          ref: ${{ needs.version.outputs.datum_hub_sha }}
+          path: datum-hub
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
@@ -236,6 +270,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: The hub source, from the repository that owns it
+        uses: actions/checkout@v4
+        with:
+          repository: aethongroup/datum-hub
+          ref: ${{ needs.version.outputs.datum_hub_sha }}
+          path: datum-hub
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
@@ -262,13 +302,16 @@ jobs:
               PUBLISHED=yes
             fi
           fi
+          # The page names both commits: the tree this repository built and the hub source it built
+          # from. A stamp that named only one of them is how the page and the route drifted apart.
+          HUB_SHA="${{ needs.version.outputs.datum_hub_sha }}"
           NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)
           if [ "$PUBLISHED" = yes ]; then
-            printf '{\n  "version": "%s",\n  "tag": "%s",\n  "release": "published",\n  "commit": "%s",\n  "generated": "%s"\n}\n' \
-              "$V" "$TAG" "$GITHUB_SHA" "$NOW" > ui/build.json
+            printf '{\n  "version": "%s",\n  "tag": "%s",\n  "release": "published",\n  "commit": "%s",\n  "hubCommit": "%s",\n  "generated": "%s"\n}\n' \
+              "$V" "$TAG" "$GITHUB_SHA" "$HUB_SHA" "$NOW" > ui/build.json
           else
-            printf '{\n  "version": "%s",\n  "tag": null,\n  "release": "not published",\n  "commit": "%s",\n  "generated": "%s"\n}\n' \
-              "$V" "$GITHUB_SHA" "$NOW" > ui/build.json
+            printf '{\n  "version": "%s",\n  "tag": null,\n  "release": "not published",\n  "commit": "%s",\n  "hubCommit": "%s",\n  "generated": "%s"\n}\n' \
+              "$V" "$GITHUB_SHA" "$HUB_SHA" "$NOW" > ui/build.json
             echo "NOTE: no published release for '$TAG' yet, so the page will not claim a version nobody can install." >&2
           fi
           cat ui/build.json
@@ -319,6 +362,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: The hub source, from the repository that owns it
+        uses: actions/checkout@v4
+        with:
+          repository: aethongroup/datum-hub
+          ref: ${{ needs.version.outputs.datum_hub_sha }}
+          path: datum-hub
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
