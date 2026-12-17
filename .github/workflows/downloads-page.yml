@@ -2594,8 +2594,16 @@ jobs:
 
       # The explainer below lives in THIS repository (aethon-desktop) and this job only checks out
       # site-datum, so on 2026-12-15 it reported a could-not-measure about a deploy that had in fact
-      # refused for a stated reason - a gate explained by nothing. Sparse, one directory, at the commit
-      # this run names, so the step that reads the reason always has the reader.
+      # refused for a stated reason - a gate explained by nothing. Sparse, at the commit this run names,
+      # so the step that reads the reason always has the reader.
+      #
+      # tools/ci is here for the same reason tools/release is: the guard steps below run
+      # `bash tools/ci/require-secret.sh` with working-directory: harness, and a sparse checkout of
+      # tools/release alone left that file absent. Measured 2026-12-17 on run 50059371609, the first run
+      # where this job got as far as its guard: `bash: tools/ci/require-secret.sh: No such file or
+      # directory`, exit 127, deploy skipped, site not shipped. A guard that cannot find its script is the
+      # same defect as the one that made the pins workflow die in 18 seconds this morning, and the fix is
+      # the same shape - make the checkout hold the script, never delete the guard.
       - name: Check out this repository's release tools, for the explainer
         uses: actions/checkout@v4
         with:
@@ -2605,6 +2613,7 @@ jobs:
           fetch-depth: 1
           sparse-checkout: |
             tools/release
+            tools/ci
 
       - name: The token this job needs, read before it is used
         # This job reads the secret and refuses when it is empty; the guard is the same refusal in one
