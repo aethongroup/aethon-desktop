@@ -33,37 +33,20 @@ jobs:
           set -euo pipefail
           mkdir -p out
           # TWO workers, two scripts, one product. majlis-rooms serves the host the fleet reads;
-          # majlis-rooms-live is the copy whose source the lane recovered. Both are read, because a
-          # record of one of two Room-backed workers is not a record.
+          # majlis-rooms-live is the copy whose source the lane recovered into rooms-worker/. A record of
+          # one of two Room-backed workers is not a record, and only one of them has a repository copy.
           for NAME in majlis-rooms majlis-rooms-live; do
             api="https://api.cloudflare.com/client/v4/accounts/$ACCT/workers/scripts/$NAME"
             mkdir -p "out/$NAME"
             s=$(curl -sS -o "out/$NAME/script.raw" -w '%{http_code}' -H "Authorization: Bearer $CF_API_TOKEN" "$api")
             t=$(curl -sS -o "out/$NAME/settings.json" -w '%{http_code}' -H "Authorization: Bearer $CF_API_TOKEN" "$api/settings")
             echo "$NAME script: HTTP $s  settings: HTTP $t"
-            [ "$s" = "200" ] || { echo "FAIL: $NAME's script could not be read (HTTP $s). The record is not written."; head -c 400 "out/$NAME/script.raw"; exit 1; }
-            [ "$t" = "200" ] || { echo "FAIL: $NAME's settings could not be read (HTTP $t)."; head -c 400 "out/$NAME/settings.json"; exit 1; }
-            NAME="$NAME" python3 - <<'PY2'
-          import json, os
-          name = os.environ['NAME']
-          raw = open('out/%s/script.raw' % name, 'rb').read()
-          try:
-              d = json.loads(raw.decode('utf-8'))
-              src = d.get('result', raw.decode('utf-8'))
-              if not isinstance(src, str):
-                  src = json.dumps(src, indent=1, ensure_ascii=False)
-              shape = 'module-source-in-json'
-          except Exception:
-              src = raw.decode('utf-8', 'replace')
-              shape = 'raw-source'
-          open('out/%s/%s.js' % (name, name), 'w', encoding='utf-8').write(src)
-          open('out/%s/shape.txt' % name, 'w', encoding='utf-8').write(shape + '
-')
-          print('  shape:', shape, 'source bytes:', len(src.encode('utf-8')))
-          PY2
+            if [ "$s" != "200" ]; then echo "FAIL: $NAME script could not be read (HTTP $s)."; head -c 400 "out/$NAME/script.raw"; exit 1; fi
+            if [ "$t" != "200" ]; then echo "FAIL: $NAME settings could not be read (HTTP $t)."; head -c 400 "out/$NAME/settings.json"; exit 1; fi
+            python3 tools/ci/worker-script-to-file.py "out/$NAME/script.raw" "out/$NAME/$NAME.js" "out/$NAME/shape.txt"
             rm -f "out/$NAME/script.raw"
-            (cd "out/$NAME" && sha256sum *.js settings.json | tee sha256.txt)
-            python3 -c "import json,sys;d=json.load(open('out/$NAME/settings.json'));r=d.get('result',{});print('  bindings:',[(b.get('type'),b.get('name'),b.get('class_name')) for b in r.get('bindings',[])]);print('  compatibility_date:',r.get('compatibility_date'))"
+            ( cd "out/$NAME" && sha256sum ./*.js settings.json | tee sha256.txt )
+            python3 tools/ci/worker-script-readback.py "out/$NAME/settings.json"
           done
       - name: Keep it
         uses: actions/upload-artifact@v4
