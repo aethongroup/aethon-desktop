@@ -54,3 +54,28 @@ LUCID rows. EON's are release-asset manifests and are covered by the gate. LUCID
 `latest*.yml` at all - none of its eleven releases in this window has one - so the two LUCID rows are a served
 document rather than a release asset, and the ordering gate cannot see them. That check (step 14, which stays
 as it is) is the only thing that reads them, which is the honest reason it stays.
+
+## Using the check from a lane that does not use desktop-release
+
+The gate is a script, not a workflow step, so a lane that publishes its own release calls it immediately before
+its publish step:
+
+    bash tools/release/manifest-after-feed.sh \
+      --assets "$GITHUB_WORKSPACE/assets" \
+      --product "$SLUG" --version "$VERSION" \
+      --feed-readback --retries 6 --retry-sleep 20
+
+and maps this script's own exit 4 to a pass that prints NOT-APPLICABLE, keeping it distinct from feed-readback's
+4 (behind), which is a refusal. desktop-release.yml's finalize is the worked example.
+
+## The gap this leaves, named so the next product does not assume coverage
+
+**The ordering gate cannot see a row that is a served document rather than a release asset, so any product whose
+feed is generated rather than attached needs its own read-back.** LUCID is that product today: none of its eleven
+desktop releases in this window carries a `latest*.yml`, and the two LUCID rows that disagreed on 2026-12-17 are a
+served document. Step 14 in downloads-page.yml reads those, and it is the only thing that does.
+
+What a generated-feed lane would need is the same ordering, read from its own document: the document that names a
+version must not be served before the feed row that resolves it. That needs a reader for that document's schema,
+which this gate deliberately does not invent - a second parser of the feed is how two readers of one fact start
+disagreeing, and the whole day was that defect in five shapes.
