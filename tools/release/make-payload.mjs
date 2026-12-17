@@ -384,6 +384,20 @@ if (stageAnd) {
   assets.android = { name: `${nm('android')}.tar.gz`, sha256: sha(path.join(OUT, `${nm('android')}.tar.gz`)) };
 }
 
+/* Which page this payload carries, answered from the artifact alone. Both fields used to be whatever the
+   caller passed, and the caller passed nothing: cortex-payload-v391d1df ships page_commit null and
+   page_digest null, so a payload built to be compared with a served site could not say which page it
+   carried. Neither value is a guess here. The commit is the one the packed tree's own version.json
+   names - the page's commit, not the packer's - and the digest is the md5 of the packed page, the same
+   md5 tools/release/apk-vs-site.py computes for the site's root, so the two can be paired. */
+const pageCommit = args['page-commit'] || (/^[0-9a-f]{40}$/.test(String(vWeb.source_commit || '')) ? vWeb.source_commit : null);
+const pageDigest = args['page-digest'] || (() => {
+  const page = path.join(webStage, 'index.html');
+  return fs.existsSync(page) ? createHash('md5').update(fs.readFileSync(page)).digest('hex') : null;
+})();
+if (!pageCommit) console.error(`note [payload]: ${P}'s packed tree carries no 40-character source_commit in version.json, so page_commit stays null; pass --page-commit <sha> to name the page this payload packs`);
+if (!pageDigest) console.error(`note [payload]: the packed tree carries no index.html, so page_digest stays null`);
+
 // 5. The manifest is written from the files this run produced, not from memory.
 const desktopFiles = {};
 for (const rel of walk(stageDesk)) desktopFiles[rel] = sha(path.join(stageDesk, rel));
@@ -397,8 +411,8 @@ const manifest = {
   // the digest of that tree. A payload that cannot say which page it carries is a payload nobody can
   // compare against a served site.
   source_tree: (CFG.web && CFG.web.from) ? { repo: CFG.web.from.repo, ref: CFG.web.from.ref || 'main', path: CFG.web.from.path } : null,
-  page_commit: args['page-commit'] || null,
-  page_digest: args['page-digest'] || null,
+  page_commit: pageCommit,
+  page_digest: pageDigest,
   assets,
   desktop_files: desktopFiles,
 };
