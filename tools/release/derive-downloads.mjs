@@ -1475,7 +1475,14 @@ const DESCRIPTION_UNLISTED = {
   // claimed in the router and /dl and /latest answer for it. Whether it appears on the page is the user's
   // call, and on 2026-12-16 he asked for the link only - a new product on the site is his decision, so the
   // page keeps its order and gains no DATUM TV row until he says otherwise.
-  'datum-tv': 'routable and deliberately unlisted: DATUM TV has a published Android build and a live web app at https://datum-tv.pages.dev, both served, but putting a new product on the site is the user\'s decision and he has not made it yet'
+  'datum-tv': 'routable and deliberately unlisted: DATUM TV has a published Android build and a live web app at https://datum-tv.pages.dev, both served, but putting a new product on the site is the user\'s decision and he has not made it yet',
+  // His word tonight, 2026-12-17, in the app chat: «شيل اوريون» - ORION comes off the download page.
+  // The route stays: /dl and /latest still answer for it, so every ORION link he has already sent
+  // someone keeps working and nothing a person saved turns into a 404. What changes is that this page
+  // no longer advertises it. The product card left the company site on his 2026-12-11 «شيلو» and stays
+  // off, so this is the same decision finally reaching the one page that had not heard it - the page
+  // was still offering it because the router has a row for it, and a route is not an advertisement.
+  orion: 'off this page on the user\'s word (2026-12-17, «شيل اوريون»): its route is kept so the links he has already sent keep working, but the download page no longer lists ORION'
 };
 // A product that is reachable but not advertised says why in one sentence, on the page,
 // next to its link. A second CORTEX download sitting beside the first with no explanation
@@ -1490,7 +1497,7 @@ const DESCRIPTION_UNLISTED = {
 // when someone remembers. A second package that lags the first is worse than one package - a person
 // who installs full is on an older build with no way to know. So a yes to listing it comes with a
 // condition: full gets its own release cadence, or it is not offered at all.
-const UNLISTED = new Set(['cortex-full', 'hub', 'datum-tv']);
+const UNLISTED = new Set(['cortex-full', 'hub', 'datum-tv', 'orion']);
 const HIDDEN_NOTE = {
   'cortex-full': 'Reads your notifications, which is why some countries block installing it from a browser. The plain CORTEX installs everywhere.'
 };
