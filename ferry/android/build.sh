@@ -74,6 +74,14 @@ rm -rf assets && mkdir -p assets
 cp -r ../page assets/www
 rm -rf assets/www/_cache assets/www/node_modules
 cp ../VERSION assets/VERSION
+# The identity the release run wrote, copied as handed. The run is the only author of its values - the
+# commit it checked out, the version, the versionCode - so build.sh does not assemble a second copy from
+# arguments: a second place where the same facts are spelled is how a document ends up disagreeing with the
+# package it sits in. The workflow sets FERRY_IDENTITY_FILE; a local build says where its own document is.
+: "${FERRY_IDENTITY_FILE:?build.sh needs FERRY_IDENTITY_FILE - the identity document the release run wrote}"
+[ -s "$FERRY_IDENTITY_FILE" ] || { echo "FAIL: FERRY_IDENTITY_FILE ($FERRY_IDENTITY_FILE) is missing or empty"; exit 1; }
+cp "$FERRY_IDENTITY_FILE" assets/build-identity.json
+echo "identity: $(cat assets/build-identity.json)"
 [ -f assets/www/index.html ] || { echo "FAIL: assets/www/index.html is missing"; exit 1; }
 # The page's stamp is the content hash, not the version: they answer different questions and the
 # version is no longer the hash. Comparing the stamp to $VN failed the moment VERSION-ORDER existed.
