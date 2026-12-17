@@ -12,7 +12,14 @@ MJ=${MJ:-}   # required for a run; the parser's planted case needs no bundle, so
 # The host is the instance under measurement, and it is an input because the app bakes its origin into the
 # APK: measuring the handed-over bytes against a different instance than the one they were built for would
 # read the app's behaviour against a server it never talks to.
-HOST=${HOST:-majlis-rooms.aethongroup.workers.dev}
+# The override, or the committed host, or the run stops. It defaulted to the live worker here, which the
+# defaulted-inputs check refuses: a worker host is the shape that goes stale when someone recreates the worker,
+# and a measurement against the wrong instance reads the app against a server it never talks to.
+HOST=${HOST:-}
+if [ -z "$HOST" ]; then
+  HOST="$(bash "$(dirname "$0")/host-from-config.sh" majlis-rooms)" \
+    || { echo "COULD-NOT-RUN: HOST is not set and the majlis-rooms host could not be read from product-hosts.json"; exit 3; }
+fi
 # APK_IN measures bytes that were handed over instead of building here. The parent asked for exactly that:
 # the APK the Rooms lane built against the live host, launched rather than rebuilt, so what is measured is
 # the file that would be delivered. Empty means build from the bundle, which is what every earlier run did.
