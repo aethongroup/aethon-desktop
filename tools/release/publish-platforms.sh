@@ -29,7 +29,7 @@
 # size is the evidence, so a platform is present only when the file its suffix names carries more than zero
 # bytes; an asset that is there and empty is reported by name and size, not counted as present.
 #
-# Usage: publish-platforms.sh <tag> [--repo owner/repo] [--verify-only]
+# Usage: publish-platforms.sh <tag> [--repo owner/repo] [--verify-only] [--latest]
 set -euo pipefail
 
 if [ "${1:-}" = "--self-test" ]; then
@@ -40,10 +40,16 @@ TAG="${1:-}"; shift || true
 [ -n "$TAG" ] || { echo "FAIL: usage: publish-platforms.sh <tag> [--repo owner/repo] [--verify-only]"; exit 1; }
 REPO="${GITHUB_REPOSITORY:-aethongroup/aethon-desktop}"
 VERIFY=false
+LATEST=false
 while [ $# -gt 0 ]; do
   case "$1" in
     --repo) REPO="${2:?--repo needs owner/repo}"; shift 2 ;;
     --verify-only) VERIFY=true; shift ;;
+    # --latest is how the caller asks for the release to become the repository's latest, which is a property
+    # of the publish and not a second publish. LUCID's gate used to run its own `gh release edit --draft=false
+    # --latest` for it, and that is how a lane that publishes directly stays on the direct-publish list; the
+    # flag is here so the publish stays in one place and the caller keeps its latest pointer.
+    --latest) LATEST=true; shift ;;
     *) echo "FAIL: unknown argument '$1'"; exit 1 ;;
   esac
 done
@@ -181,7 +187,11 @@ if [ "$VERIFY" = "true" ]; then
   exit 0
 fi
 
-gh release edit "$TAG" --repo "$REPO" --draft=false
+if [ "$LATEST" = "true" ]; then
+  gh release edit "$TAG" --repo "$REPO" --draft=false --latest
+else
+  gh release edit "$TAG" --repo "$REPO" --draft=false
+fi
 STATE=$(gh release view "$TAG" --repo "$REPO" --json isDraft --jq '.isDraft')
 [ "$STATE" = "false" ] || { echo "FAIL: asked $REPO to publish $TAG and it still answers isDraft=$STATE"; exit 1; }
 echo "publish-platforms: published $TAG (isDraft=false)"
