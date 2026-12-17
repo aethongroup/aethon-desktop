@@ -11,9 +11,15 @@
   "page": {
    "url": "https://sentrix.aethongroup.workers.dev",
    "build": "ident-console/03e8a027c528",
-   "note": "the page the worker answers with, fetched anonymously here: 270826 bytes of text/html, sha256 829a1317..., carrying <meta name=\"build\" content=\"ident-console/e79cb6a/c466cf19116a\">. This is the served page, not the script, and it is recorded so the two are never confused again.",
+   "note": "the page production answered with when this record was written, fetched anonymously at 2026-12-17T11:55:38Z: 270826 bytes of text/html, sha256 829a1317..., carrying <meta name=\"build\" content=\"ident-console/e79cb6a/c466cf19116a\">. It is kept as what it was - a snapshot of the served page at that moment, not a claim about the tree.",
    "declared_bytes": 418354,
-   "declared_sha256": "19e7c2a6466f766c1e48fd3884c06f174b221d23c41312668d64948afad94cc6"
+   "declared_sha256": "19e7c2a6466f766c1e48fd3884c06f174b221d23c41312668d64948afad94cc6",
+   "changed": {
+    "commit": "f54013e3b",
+    "at": "2026-12-17T12:16:54Z",
+    "what": "the Programs tab and the header select rule at every width; the page grew from the 270826 bytes production served at 11:55:38Z to 418354 bytes",
+    "verdict": "the tree is the truth and this record follows it. The page legitimately changed after the record was written, so the record was corrected to the page's own digest rather than the page being bent back to the record. The served page is older and the next deploy of this workflow replaces it."
+   }
   },
   "built_by": "npx wrangler@3 deploy --dry-run --outdir: the script Cloudflare serves is esbuild's bundle of sentrix-engine/deployed/worker.mjs, not that file. Compare this sha256 only with a bundle produced the same way - the join of ident-console/src/ is a different artifact (on 11 December the join was 1,277,822 / befa1d5b and the bundle of that tree was 1,284,109 / 2ce891e6). This record held the bundle figure 1,284,109 / 2ce891e6 until 2026-12-12 while production served 1,213,903 / ac9f5a22; the two are different artifacts and the record named the wrong one.",
   "note": "why it moved: the record said 1410406 / b66b8817f08584098f0a14da5e0f15e4713b3cfc2ec489774ffcf69006139435 and production answers 1413100 / 1138c150 - something deployed outside this workflow after the record was written at 09:37Z. A record that disagrees with the provider cannot account for the bytes a deploy would replace, so the record is corrected to production before the console change is deployed."
