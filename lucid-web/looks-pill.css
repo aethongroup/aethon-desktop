@@ -155,6 +155,11 @@ html[data-theme="light"] .composer{background:#FFFFFF !important;box-shadow:0 6p
 .tab{padding:7px 14px !important}
 .tab-body .row .ghost-btn,.tab-body .row .danger-btn,.tab-body .row .dl-btn{padding:7px 14px !important}
 
+/* A settings row is a row, but the control in it is still a control: the language, reply-language, theme and
+   font selects and the name field are capsules too, so the sheet speaks the same vocabulary as the composer. */
+#settings select,
+#settings input[type="text"]{border-radius:999px !important}
+
 /* The call screen: the stage card, its language capsule and the actions along the bottom. */
 .voice-card{border-radius:28px !important;background:color-mix(in srgb,#ffffff 9%,var(--bg2)) !important;border:1px solid var(--line) !important;box-shadow:0 10px 30px rgba(2,2,20,.14) !important}
 .voice-actions button,.voice-actions .icon-btn{width:52px !important;height:52px !important;border-radius:999px !important}
