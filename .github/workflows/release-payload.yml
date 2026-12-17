@@ -302,7 +302,7 @@ jobs:
             # serving at pack time, and the equality is asserted where the fact exists: the deploy from this
             # payload reads /version.json back after the upload and refuses unless the site answers the
             # build and version it just deployed.
-            REPO=$(python3 tools/release/build-id.py "$PRODUCT" --from-tree "$WEBDIR" ${BUILD_ID_FILELIST:+--file-list-from "$BUILD_ID_FILELIST"})
+            REPO=$(python3 tools/release/build-id.py "$PRODUCT" --from-tree "$WEBDIR" ${BUILD_ID_FILELIST:+--file-list-from} ${BUILD_ID_FILELIST:-})
             echo "the web tree in this checkout derives $REPO (commit $(git rev-parse --short HEAD))"
             test -n "$REPO" || { echo "COULD NOT MEASURE: the tree's build id could not be derived, so nothing was packed"; exit 3; }
             if [ "$LIVE" = "$REPO" ]; then
@@ -319,7 +319,7 @@ jobs:
             # decides whether a release proceeds. The carried value is still read, and printed beside the
             # derivation, because the two disagreeing is the defect: the tree was changed and never
             # restamped, and a deploy of it would fail at step 1 before packing anything.
-            REPO=$(python3 tools/release/build-id.py "$PRODUCT" --from-tree "$WEBDIR" ${BUILD_ID_FILELIST:+--file-list-from "$BUILD_ID_FILELIST"})
+            REPO=$(python3 tools/release/build-id.py "$PRODUCT" --from-tree "$WEBDIR" ${BUILD_ID_FILELIST:+--file-list-from} ${BUILD_ID_FILELIST:-})
             # build-id.py prints the carried id with the product's own prefix (forge-v1964d28) and the
             # derivation bare (v1964d28), so comparing the two raw strings made every FORGE pack fail with
             # "carries forge-v1964d28 and the tree's own bytes derive v1964d28" - two names for one id, read
@@ -393,9 +393,9 @@ jobs:
         run: |
           set -e
           node tests/build-id-invariant.mjs --dir "$WEBDIR"
-          B=$(python3 tools/release/build-id.py "$PRODUCT" --from-tree "$WEBDIR" ${BUILD_ID_FILELIST:+--file-list-from "$BUILD_ID_FILELIST"})
+          B=$(python3 tools/release/build-id.py "$PRODUCT" --from-tree "$WEBDIR" ${BUILD_ID_FILELIST:+--file-list-from} ${BUILD_ID_FILELIST:-})
           node tools/release/lucid-stamp.mjs --dir "$WEBDIR" --build "$B"
-          GOT=$(python3 tools/release/build-id.py "$PRODUCT" --from-tree "$WEBDIR" ${BUILD_ID_FILELIST:+--file-list-from "$BUILD_ID_FILELIST"})
+          GOT=$(python3 tools/release/build-id.py "$PRODUCT" --from-tree "$WEBDIR" ${BUILD_ID_FILELIST:+--file-list-from} ${BUILD_ID_FILELIST:-})
           test "$GOT" = "$B" || { echo "FAIL: the web tree hashes to $GOT after being stamped $B"; exit 1; }
           echo "$WEBDIR now carries $B, the id of $(git rev-parse --short HEAD)"
 
