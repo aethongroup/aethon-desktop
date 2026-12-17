@@ -160,11 +160,28 @@ jobs:
           test -s alhayat-room-android-src/app/src/main/assets/content.json || { echo "FAIL: no content.json was generated, so the APK would have no lessons"; exit 1; }
           test -s alhayat-room-android-src/app/src/main/assets/i18n.json || { echo "FAIL: no i18n.json was generated, so the APK would have no strings"; exit 1; }
 
+      - name: The room web build this package bundles, in the id space the site publishes
+        id: webbuild
+        if: ${{ inputs.feed_only != true }}
+        # The room host publishes /version/web.json, and its `build` is build-id.py's derivation of
+        # alhayat-room/app. The APK packages a page generated from that same tree, so the package can name the
+        # same id and the fleet reader can pair build with build. Without it the pairing is a page stamp
+        # against a page stamp, which agrees whenever the versions agree - including when the bytes moved.
+        # Measured 2026-12-17: the derivation at commit 66f61a19 is v19f0756, which is what the room host
+        # serves, so the two sides name the same tree rather than two that happen to share a version.
+        run: |
+          set -euo pipefail
+          ID=$(python3 tools/release/build-id.py alhayat-room --from-tree alhayat-room/app 2>/dev/null | tail -1)
+          [ -n "$ID" ] || { echo "COULD-NOT-RUN: the room web tree's id could not be derived, so the package would name no web build and the reader would fall back to the page stamp"; exit 3; }
+          echo "id=$ID" >> "$GITHUB_OUTPUT"
+          echo "the room web tree this package bundles is $ID"
+
       - name: Build the release APK
         if: ${{ inputs.feed_only != true }}
         working-directory: alhayat-room-android-src
         env:
           GRADLE: ./gradlew
+          AH_WEB_BUILD: ${{ steps.webbuild.outputs.id }}
         run: |
           set -euo pipefail
           printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties

@@ -84,6 +84,12 @@ ident = {
     'versionName': version_name,
     'versionCode': version_code,
     'pageStamp': version_name,
+    # The room web tree this package bundled, named in the same id space the site publishes: the room
+    # host's /version/web.json carries build-id.py's derivation of alhayat-room/app, so the fleet reader
+    # pairs build with build instead of stamp with stamp. A page that changed after the cut without a
+    # version bump moves this id and not the stamp, which is the case the stamp cannot see. Absent on a
+    # local build that has no room tree beside it, and then the reader falls back to the page stamp.
+    **({'build': env('AH_WEB_BUILD', '')} if env('AH_WEB_BUILD', '') else {}),
     'workflow': env('GITHUB_WORKFLOW', 'local'),
     'payload': hashlib.sha256(raw).hexdigest(),
     'payloadBytes': len(raw),

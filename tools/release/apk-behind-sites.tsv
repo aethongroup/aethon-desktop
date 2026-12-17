@@ -52,7 +52,7 @@ alhayat-android		https://alhayat-789.pages.dev			AL-HAYAT	al-hayat lane
 # - true here, since the site's sha256 cdc85692... and size 3,920,447 match this APK - and said IN STEP while an
 # offline install read the older page. What he installs being the file the site offers is not the same question
 # as what he reads once it opens.
-alhayat-room-android		https://alhayat-room.aethongroup.workers.dev		AL-HAYAT ROOM	Al-Hayat lane
+alhayat-room-android		https://alhayat-room.aethongroup.workers.dev/version/web.json		AL-HAYAT ROOM	Al-Hayat lane	the root /version.json on this host is the release notes and carries a version and no build, so a row pointed there paired a version against a version - which agree whenever someone wrote the same number twice. /version/web.json is the payload document the room build writes: it names build, page, serviceWorker and the commit of the page's own build, and it is the one document both the package and the site can answer
 datum-tv-android	https://datum-tv.pages.dev	DATUM TV	TV lane (agent-01MA021YM8CDPA86PCNXBMDDX9)	the site serves build.json since the 1.0.1 archive was re-cut from the stamped tree, but the 1.0.1 APK carries no build record of its own under assets/www/, so this row reads NOT MEASURED until a cut ships one
 ident-android		https://aethon-dl.aethongroup.workers.dev/version/ident/web			IDENT	IDENT lane
 redline-android	-	REDLINE	NO-LANE-NAMED	the feed publishes no web platform for REDLINE and this repository has no redline web tree, so there is no served build to compare its APK against

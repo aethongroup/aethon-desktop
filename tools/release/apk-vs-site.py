@@ -371,6 +371,12 @@ CASES = [
     ('the APK packages the page the site is serving',
      {'assets/build-identity.json': '{"product":"almahdy","commit":"94e655c54faa393dd32583daa6cf90388a344f2f","version":"1.0.24","pageStamp":"t270-shell-list","pageMd5":"1720b29aed179caf250138888677e0f8"}'},
      '{"commit":"8ba9824b957fa087d76dda8661e130666f61d345","pageMd5":"1720b29aed179caf250138888677e0f8"}', 0, 'byte for byte'),
+    # AL-HAYAT Room's shape (17 Dec): the package states the page it carries AND the web build it bundled, and
+    # the site serves a page with the same stamp from a different build. The stamps agree, so the page-stamp
+    # branch says IN STEP; the build ids do not, so this case requires the new rule to answer instead.
+    ('the package bundles a web build the site is not serving',
+     {'assets/build-identity.json': '{"product":"alhayat","pageStamp":"1.5.16","versionName":"1.5.16","build":"v01d1234","commit":"eeda7a1f6f57"}'},
+     '{"product":"alhayat-room","version":"1.5.16","build":"v0e79876"}', 1, 'BEHIND'),
     ('the APK packages a page the site is not serving',
      {'assets/build-identity.json': '{"product":"almahdy","commit":"94e655c54faa393dd32583daa6cf90388a344f2f","version":"1.0.24","pageStamp":"t270-shell-list","pageMd5":"1720b29aed179caf250138888677e0f8"}'},
      '{"commit":"94e655c54faa393dd32583daa6cf90388a344f2f","pageMd5":"0badc0ffee0ddf00d0badc0ffee0ddf"}', 1, 'page bytes differ, no version to order them'),
@@ -417,7 +423,7 @@ def suite(script, tmp):
 # The cases this file has. The suite counts them as it runs them and fails when the two disagree, so this
 # number is checked by the run rather than believed: tools/ci/lint-fixture-coverage.py reads it as the file's
 # claim and refuses a declaration that nothing backs.
-CASES_DECLARED = 23
+CASES_DECLARED = 24
 
 
 def self_test():
@@ -548,6 +554,33 @@ def main():
               'the site is serving a page whose md5 is %s. No version orders the two pages, so nothing '
               'downstream can tell which is newer - and an APK that packages different bytes from the page '
               'the site serves is the CORTEX 5.16.24 shape whatever the order.' % (label, p_page, s_page))
+        return 1
+
+    # THE WEB BUILD A PACKAGE BUNDLED DECIDES IT WHEN BOTH SIDES NAME ONE. Narrow on purpose (2026-12-17):
+    # it fires only for a package that states the page it carries (pageStamp) AND the web build it bundled
+    # (build), against a site that names a build of the same kind. It sits beside the page-stamp branch below
+    # rather than replacing it, because that branch answers a different question and its own case is real: a
+    # package whose page stamp is 1.5.16 against a site serving 1.5.17 IS behind, and reordering the branch
+    # would have thrown that away. What the stamp cannot see is the page moving after the cut with no bump:
+    # AL-HAYAT Room at 1.5.26 packaged commit eeda7a1f while the room host served ea738be5, and the stamps
+    # agreed, because a stamp is a version and versions agree whenever someone wrote the same number twice.
+    # A build id is the tree's own derivation, so it moves when the bytes do. Only the room family states both,
+    # so no other product's pairing changes.
+    p_build = next(((src, ids['build']) for src, ids in cands
+                    if ids.get('pageStamp') and usable(ids.get('build')) and kind(ids['build']) == 'fingerprint'),
+                   None)
+    s_build = sids.get('build') if usable(sids.get('build')) and kind(sids.get('build')) == 'fingerprint' else None
+    if p_build and s_build:
+        print('packaged web build: %s  [%s]' % (p_build[1], p_build[0]))
+        print('site web build:     %s  [%s]' % (s_build, ssrc))
+        print('comparing the web build the package bundled against the one the site serves')
+        if p_build[1] == s_build:
+            print('IN STEP: %s packages web build %s, which is the build its site is serving.' % (label, s_build))
+            return 0
+        print('BEHIND (the web build ids differ): %s packages web build %s and the site is serving %s. The '
+              'page inside the package is a different build from the one the site serves, and no version '
+              'orders them, so nothing downstream can tell which is newer - the CORTEX 5.16.24 shape, and the '
+              'one case a page stamp cannot see because the two stamps agree.' % (label, p_build[1], s_build))
         return 1
 
     # THE PAGE QUESTION WINS WHEN THE ARTIFACT NAMES THE PAGE IT PACKAGED. A package that bundles its web - the
