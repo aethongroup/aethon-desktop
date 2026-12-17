@@ -629,30 +629,32 @@ html[data-style="shareit"] {
   --bad: #ff453a;
 }
 html[data-style="shareit"].theme-light {
-  --bg-1: #f2f7ff;
+  /* SHAREit in daylight: the blue is the ground, not a wash on it. White cards sit on a blue field,
+   * the accent stays saturated, and the glow behind the top of the screen is blue. */
+  --bg-1: #dbe8fa;
   --bg-2: #ffffff;
-  --bg-3: #e6effc;
+  --bg-3: #cfe0f7;
   --ink: #0a1a2e;
-  --ink-dim: #4a5f7a;
-  --ink-faint: #7b8ea6;
-  --glass: rgba(255,255,255,.92);
+  --ink-dim: #3d5470;
+  --ink-faint: #6b82a0;
+  --glass: rgba(255,255,255,.96);
   --glass-2: #ffffff;
-  --glass-line: rgba(20,70,130,.16);
+  --glass-line: rgba(14,90,170,.22);
   --glass-hi: #ffffff;
-  --shadow: 0 16px 40px rgba(10,40,80,.14);
+  --shadow: 0 16px 40px rgba(10,50,110,.18);
   --field: #ffffff;
-  --track: rgba(10,40,80,.10);
-  --accent: #0e6fd0;
-  --accent-lo: #0a4f95;
-  --accent-2: #2b9bff;
+  --track: rgba(10,40,80,.12);
+  --accent: #0b6fd6;
+  --accent-lo: #08539f;
+  --accent-2: #4fd8ff;
   --accent-hi: #2b9bff;
-  --accent-line: rgba(14,111,208,.42);
-  --accent-soft: rgba(43,155,255,.14);
-  --focus: rgba(14,111,208,.55);
+  --accent-line: rgba(11,111,214,.45);
+  --accent-soft: rgba(43,155,255,.16);
+  --focus: rgba(11,111,214,.55);
   --on-accent: #ffffff;
-  --glow-1: rgba(43,155,255,.10);
-  --glow-2: rgba(79,216,255,.06);
-  --glow-3: rgba(43,155,255,.05);
+  --glow-1: rgba(43,155,255,.35);
+  --glow-2: rgba(79,216,255,.22);
+  --glow-3: rgba(43,155,255,.18);
   --ok: #1a7f4b;
   --bad: #d92d20;
 }
@@ -686,30 +688,32 @@ html[data-style="quickshare"] {
   --bad: #f2b8b5;
 }
 html[data-style="quickshare"].theme-light {
+  /* Quick Share in daylight is Material 3: a near-white ground, and the surfaces are the pale blue
+   * tonal containers (#D3E3FD), not white cards. One accent, #0B57D0, and no colour wash behind it. */
   --bg-1: #f8fafd;
-  --bg-2: #ffffff;
+  --bg-2: #d3e3fd;
   --bg-3: #eef3fa;
   --ink: #1f1f1f;
   --ink-dim: #444746;
   --ink-faint: #747775;
-  --glass: rgba(255,255,255,.92);
-  --glass-2: #ffffff;
-  --glass-line: rgba(31,31,31,.12);
-  --glass-hi: #ffffff;
-  --shadow: 0 1px 2px rgba(0,0,0,.10), 0 2px 8px rgba(0,0,0,.06);
+  --glass: rgba(211,227,253,.90);
+  --glass-2: #d3e3fd;
+  --glass-line: rgba(11,87,208,.18);
+  --glass-hi: rgba(255,255,255,.75);
+  --shadow: 0 1px 2px rgba(0,0,0,.08), 0 2px 8px rgba(0,0,0,.05);
   --field: #ffffff;
   --track: rgba(31,31,31,.10);
   --accent: #0b57d0;
   --accent-lo: #0842a0;
   --accent-2: #d3e3fd;
   --accent-hi: #4c8df6;
-  --accent-line: rgba(11,87,208,.38);
-  --accent-soft: rgba(211,227,253,.85);
+  --accent-line: rgba(11,87,208,.30);
+  --accent-soft: #d3e3fd;
   --focus: rgba(11,87,208,.55);
   --on-accent: #ffffff;
-  --glow-1: rgba(211,227,253,.55);
-  --glow-2: rgba(211,227,253,.35);
-  --glow-3: rgba(255,255,255,.40);
+  --glow-1: rgba(255,255,255,.65);
+  --glow-2: rgba(211,227,253,.45);
+  --glow-3: rgba(255,255,255,.55);
   --ok: #146c2e;
   --bad: #b3261e;
 }
