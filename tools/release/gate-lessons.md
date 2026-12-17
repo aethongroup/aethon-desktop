@@ -3,6 +3,20 @@
 Rules learned from a gate that passed or failed for the wrong reason. Each one is here because a run
 produced a confident number that meant something other than what it looked like.
 
+## A pinned tree is pinned by a full sha. Anything shorter is a branch name to actions/checkout.
+
+Measured 2026-12-17, eon site deploy 50045151311: a pin written `ref: 43db830` asked the runner for
+`+refs/heads/43db830*:refs/remotes/origin/43db830*`, the fetch failed, and the job died at step 4 - before
+the deploy, before the guard, with nothing in the log but "The process '/usr/bin/git' failed with exit
+code 1". The same commit written as its forty characters pinned the same tree and ran normally.
+
+The failure mode is worth knowing because of where it lands: a short sha does not fail at the pin, where
+a reader is looking for it, and it does not fail the guard that exists to catch a stale pin. It fails at
+checkout, so the log reads like an infrastructure fault and the tempting next move is a re-run.
+
+  a pinned commit is written in full, and a pin that fails at checkout is a malformed pin before it is a
+  broken runner.
+
 ## A step that could not do its work says COULD-NOT-RUN and stops. Nothing downstream judges the product on what was never read.
 
 This is the headline rule, and the argument for it is one day. On 2026-12-14, four separate mechanisms produced
