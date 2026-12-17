@@ -66,9 +66,12 @@ for (const [name, spec] of Object.entries(products)) {
     continue;
   }
   if (build.stamped_in_tree !== true) {
-    // LUCID keeps a placeholder in its source tree and is stamped in the runner when it is packed, so
-    // its committed tree is not supposed to carry the id. A check that demanded one would be red on
-    // every push for a rule the product never agreed to, which is how a check stops being read.
+    // A product may declare that its id is written outside the tree the id is derived from - at pack or
+    // deploy time - and then there is nothing committed to compare. products.json's stamped_in_tree names
+    // which products those are, and this skip is for them alone. LUCID is not one of them: on 17 December
+    // this comment still described LUCID as a placeholder product while its declaration said true, so the
+    // check demanded a stamp LUCID had stopped carrying, and the sentence that explained the skip was the
+    // only thing wrong. A skip justified by a product that is not in the skip is how a check stops being read.
     rows.push(`${name}: not checked - products.json says this tree is stamped at pack time, not in the tree`);
     continue;
   }
