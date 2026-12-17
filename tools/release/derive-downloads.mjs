@@ -54,6 +54,12 @@ import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSy
 import { stopBefore, releaseWindowSelfTest } from './release-window.mjs';
 import { disagreement } from './row-agrees-with-door.mjs';
 import { createHash } from 'node:crypto';
+
+// Every read this file makes has a deadline. A fetch with no signal does not fail slowly, it hangs,
+// and a hung step holds the concurrency group the next rebuild needs: measured 2026-12-17, when one
+// page read with no deadline kept the hub's update route answering the previous version while every
+// run behind it waited. A read that cannot answer in this long is COULD-NOT-RUN, never a pass.
+const FETCH_MS = Number(process.env.FETCH_MS || 30000);
 import { duplicateNames, summaryLine, writeFeedPair, carryForwardDuplicates } from './duplicate-names.mjs';
 import { HELD_DL_PATHS as HELD_DL_LIST } from './held-dl-paths.mjs';
 import { ISO_PARTS, partUrl } from './iso-parts.mjs';
@@ -104,7 +110,7 @@ async function routeState(product, os, row, fault = '') {
   if (fault === 'routebytes') return { tag: row.tag || '', sha: 'f'.repeat(64), len: row.size || 0, url, err: '' };
   let res;
   try {
-    res = await fetch(url, { redirect: 'manual', headers: { 'user-agent': 'aethon-derive-downloads/1.0' } });
+    res = await fetch(url, { signal: AbortSignal.timeout(FETCH_MS), redirect: 'manual', headers: { 'user-agent': 'aethon-derive-downloads/1.0' } });
   } catch (e) {
     return { tag: '', sha: '', len: 0, url, err: `the route could not be read: ${String((e && e.message) || e).slice(0, 120)}` };
   }
@@ -114,7 +120,7 @@ async function routeState(product, os, row, fault = '') {
   if (!tag) return { tag: '', sha: '', len: 0, url, err: `the route answered ${res.status} with no release redirect (${loc.slice(0, 90) || 'no Location'})` };
   let body;
   try {
-    body = await fetch(loc, { redirect: 'follow', headers: { 'user-agent': 'aethon-derive-downloads/1.0' } });
+    body = await fetch(loc, { signal: AbortSignal.timeout(FETCH_MS), redirect: 'follow', headers: { 'user-agent': 'aethon-derive-downloads/1.0' } });
   } catch (e) {
     return { tag, sha: '', len: 0, url, err: `the asset the route names could not be read: ${String((e && e.message) || e).slice(0, 120)}` };
   }
@@ -371,7 +377,7 @@ function applyPrevious(resolvedMap, previousFeed) {
    update at all. */
 
 async function headAsset(url) {
-  const res = await fetch(url, { method: 'HEAD', redirect: 'follow' });
+  const res = await fetch(url, { signal: AbortSignal.timeout(FETCH_MS), method: 'HEAD', redirect: 'follow' });
   return { status: res.status, contentLength: res.headers.get('content-length') };
 }
 
@@ -447,7 +453,7 @@ export function witnessSelfStale(body) {
 /* The witness's own clock and its own admission, read from the body it serves. A body that cannot be
    read is not a witness: an unknown witness is not evidence for either side. */
 async function workerBody(url) {
-  const res = await fetch(url, { method: 'GET', redirect: 'follow' });
+  const res = await fetch(url, { signal: AbortSignal.timeout(FETCH_MS), method: 'GET', redirect: 'follow' });
   if (!res.ok) return null;
   let body = null;
   try { body = await res.json(); } catch { return null; }
@@ -1616,7 +1622,7 @@ async function feedRest(repo, stopBefore = null, cap = 50, allowCapHit = false) 
     const url = `https://api.github.com/repos/${repo}/releases?per_page=100&page=${page}`;
     let res = null, why = '';
     for (let attempt = 1; attempt <= 4; attempt++) {
-      res = await fetch(url, { headers });
+      res = await fetch(url, { signal: AbortSignal.timeout(FETCH_MS), headers });
       if (res.ok) break;
       /* GitHub stops serving the releases list past 1,000 results and says so with HTTP 422 and
          "Only the first 1000 results are available". That is a ceiling, not a refusal to retry and
@@ -1745,8 +1751,7 @@ async function feed(repo, stopBefore = null, cap = 50, allowCapHit = false) {
   for (let page = 1; page <= CAP; page++) {
     let res = null, why = '', answer = null;
     for (let attempt = 1; attempt <= 4; attempt++) {
-      res = await fetch('https://api.github.com/graphql', {
-        method: 'POST',
+      res = await fetch('https://api.github.com/graphql', { signal: AbortSignal.timeout(FETCH_MS), method: 'POST',
         headers: { ...headers, 'content-type': 'application/json', authorization: `Bearer ${token}` },
         body: JSON.stringify({ query, variables: { owner, name, cursor } }),
       });
@@ -2205,7 +2210,7 @@ async function loadPrevious() {
       // the decide job compared against a copy with no checkedAt and the router deploy against one
       // that had them - and a guard that compares against a stale copy cannot see a dropped field.
       const bust = /\?/.test(PREVIOUS) ? '&' : '?';
-      const res = await fetch(PREVIOUS + bust + 't=' + Date.now(), { headers: { 'cache-control': 'no-cache' } });
+      const res = await fetch(PREVIOUS + bust + 't=' + Date.now(), { signal: AbortSignal.timeout(FETCH_MS), headers: { 'cache-control': 'no-cache' } });
       if (!res.ok) { console.log(`previous feed: ${PREVIOUS} answered ${res.status}, so no row was compared`); return null; }
       return await res.json();
     }
@@ -2234,7 +2239,7 @@ async function loadPreviousDuplicates() {
   try {
     if (/^https?:/i.test(where)) {
       const bust = /\?/.test(where) ? '&' : '?';
-      const res = await fetch(where + bust + 't=' + Date.now(), { headers: { 'cache-control': 'no-cache' } });
+      const res = await fetch(where + bust + 't=' + Date.now(), { signal: AbortSignal.timeout(FETCH_MS), headers: { 'cache-control': 'no-cache' } });
       if (!res.ok) { console.log(`previous duplicate report: ${where} answered ${res.status}, so nothing was carried forward`); return null; }
       return await res.json();
     }
@@ -2341,7 +2346,7 @@ function readZipEntry(buf, name) {
 
 async function assetVersion(url) {
   try {
-    const res = await fetch(url, { redirect: 'follow' });
+    const res = await fetch(url, { signal: AbortSignal.timeout(FETCH_MS), redirect: 'follow' });
     if (!res.ok) return { ok: false, why: `the asset answered ${res.status}` };
     const buf = Buffer.from(await res.arrayBuffer());
     const entry = readZipEntry(buf, 'version.json');
@@ -2777,12 +2782,12 @@ ${absentExplained.map(absenceSection).join('\n')}
   var product='${esc(PROBE_PRODUCT)}';
   var os='${esc(PROBE_OS)}';
   var readVersion=function(){
-    return fetch('${PUBLIC_DOOR}/version/'+product,{cache:'no-store'}).then(function(r){
+    return fetch('${PUBLIC_DOOR}/version/'+product,{ signal: AbortSignal.timeout(FETCH_MS), cache:'no-store'}).then(function(r){
       return {ok:r.ok, status:r.status, body:r.ok?r.json():null};
     });
   };
   var readLatest=function(){
-    return fetch('${PUBLIC_DOOR}/latest/'+product+'/'+os,{cache:'no-store',redirect:'manual'}).then(function(r){
+    return fetch('${PUBLIC_DOOR}/latest/'+product+'/'+os,{ signal: AbortSignal.timeout(FETCH_MS), cache:'no-store',redirect:'manual'}).then(function(r){
       return {ok:r.type==='opaqueredirect'||(r.status>=300&&r.status<400)||r.ok, status:r.status};
     });
   };
@@ -2802,7 +2807,7 @@ ${absentExplained.map(absenceSection).join('\n')}
    replaced; past that, the page says so with the date instead of looking current. */
 (function(){
   try{
-    fetch('versions.json',{cache:'no-store'}).then(function(r){
+    fetch('versions.json',{ signal: AbortSignal.timeout(FETCH_MS), cache:'no-store'}).then(function(r){
       if(!r.ok) throw new Error('HTTP '+r.status);
       return r.json();
     }).then(function(j){
@@ -2834,7 +2839,7 @@ ${absentExplained.map(absenceSection).join('\n')}
     var done = false;
     function go(u){ if(done) return; done = true; window.location.href = u; }
     var timer = setTimeout(function(){ go(fallback); }, 2000);
-    fetch(door, { method: 'HEAD', redirect: 'follow' }).then(function(r){
+    fetch(door, { signal: AbortSignal.timeout(FETCH_MS), method: 'HEAD', redirect: 'follow' }).then(function(r){
       clearTimeout(timer);
       go(r && (r.ok || r.status === 0 || r.type === 'opaqueredirect') ? door : fallback);
     }).catch(function(){ clearTimeout(timer); go(fallback); });
@@ -2922,7 +2927,7 @@ if (CHECK_LINKS || SAMPLE > 0) {
     let names = null;
     try {
       const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/releases/tags/${encodeURIComponent(tag)}`,
-        { headers });
+        { signal: AbortSignal.timeout(FETCH_MS), headers });
       if (res.ok) {
         const body = await res.json();
         names = new Set((body.assets || []).map((a) => a.name));
@@ -2971,7 +2976,7 @@ if (CHECK_LINKS || SAMPLE > 0) {
   // one that is not used is the one that breaks unnoticed.
   let proxyRows = 0, directRows = 0, mappingChecked = 0, proxySkipped = '';
   async function statusOf(target) {
-    const res = await fetch(target, { redirect: 'follow', headers: { 'user-agent': 'aethon-derive-downloads/1.0' } });
+    const res = await fetch(target, { signal: AbortSignal.timeout(FETCH_MS), redirect: 'follow', headers: { 'user-agent': 'aethon-derive-downloads/1.0' } });
     return res.status;
   }
   let sampleIdx = null;
@@ -3027,7 +3032,7 @@ if (CHECK_LINKS || SAMPLE > 0) {
             : target;
           const res = (FAULT === 'shortread' && i === 0)
             ? shortReadResponse()
-            : await fetch(fetchTarget, { redirect: 'follow', headers: { 'user-agent': 'aethon-derive-downloads/1.0' } });
+            : await fetch(fetchTarget, { signal: AbortSignal.timeout(FETCH_MS), redirect: 'follow', headers: { 'user-agent': 'aethon-derive-downloads/1.0' } });
           status = res.status;
           if (status === 200) {
             // FEED_CHECK_FAKE_SHA=<hex> answers with that hash; =row answers with the row's own, which is how
@@ -3658,7 +3663,7 @@ if (previousFeed && previousFeed.products) {
           const route = `/version/${product}/${os}`;
           let routerTag = null;
           try {
-            const r = await fetch(PUBLIC_BASE + route, { cache: 'no-store' });
+            const r = await fetch(PUBLIC_BASE + route, { signal: AbortSignal.timeout(FETCH_MS), cache: 'no-store' });
             if (r.ok) routerTag = (await r.json()).tag || null;
           } catch (e) { routerTag = null; }
           if (prevRow && prevRow.disagreement && routerTag && nextRow && nextRow.tag
@@ -4051,7 +4056,7 @@ async function verifiedParts() {
     const relUrl = `https://api.github.com/repos/${part.repo}/releases/tags/${encodeURIComponent(part.tag)}`;
     let rel = null;
     try {
-      const res = await fetch(relUrl, { headers: apiHeaders });
+      const res = await fetch(relUrl, { signal: AbortSignal.timeout(FETCH_MS), headers: apiHeaders });
       if (res.ok) rel = await res.json();
     } catch (e) { rel = null; }
     if (!rel) throw new Error('refusing to publish ' + part.path + ': ' + relUrl + ' did not answer, so the asset it names cannot be verified');
@@ -4060,7 +4065,7 @@ async function verifiedParts() {
     if (asset.size !== part.size) throw new Error('refusing to publish ' + part.path + ': the release reports ' + asset.size + ' bytes and iso-parts.mjs declares ' + part.size + ', so the asset moved or was replaced');
     const sums = (rel.assets || []).find((a) => /^SHA256SUMS/.test(a.name));
     if (!sums) throw new Error('refusing to publish ' + part.path + ': release ' + part.tag + ' publishes no SHA256SUMS asset, so there is no digest to verify the part against');
-    const sumsRes = await fetch(sums.browser_download_url, { headers: { 'user-agent': 'datum-dl-generator' } });
+    const sumsRes = await fetch(sums.browser_download_url, { signal: AbortSignal.timeout(FETCH_MS), headers: { 'user-agent': 'datum-dl-generator' } });
     if (!sumsRes.ok) throw new Error('refusing to publish ' + part.path + ': the release SHA256SUMS asset answered ' + sumsRes.status + ', so the digest could not be read');
     const line = (await sumsRes.text()).split('\n').find((l) => l.trim().endsWith(part.file));
     if (!line) throw new Error('refusing to publish ' + part.path + ': ' + sums.name + ' carries no line for ' + part.file);
@@ -4148,7 +4153,7 @@ async function askGitHubVisibility(url, withToken) {
   const h = { accept: 'application/vnd.github+json', 'user-agent': 'datum-downloads-page' };
   if (withToken && token) h.authorization = 'Bearer ' + token;
   try {
-    const res = await fetch(url, { headers: h });
+    const res = await fetch(url, { signal: AbortSignal.timeout(FETCH_MS), headers: h });
     let body = null;
     try { body = await res.json(); } catch { body = null; }
     return { status: res.status, body };
@@ -4411,7 +4416,7 @@ lines.push('/build/ /build.json 302');
 //   * the Worker has not published the route yet (any answer that is not a redirect with a Location)
 //   * the Worker answers a different asset than the feed resolves - one of the two layers is behind
 async function workerLatest(base, route) {
-  const res = await fetch(base + route, { method: 'HEAD', redirect: 'manual' });
+  const res = await fetch(base + route, { signal: AbortSignal.timeout(FETCH_MS), method: 'HEAD', redirect: 'manual' });
   return { status: res.status, location: res.headers.get('location') };
 }
 
