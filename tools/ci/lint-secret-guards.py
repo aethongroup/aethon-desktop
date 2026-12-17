@@ -74,6 +74,122 @@ def guarded_for(text, secret):
     return bool(inline_guard and inline_marker and inline_assert)
 
 
+# --- placement ---------------------------------------------------------------------------------------------
+# A guard is a script the job runs, and the marker it leaves is a file in that job's temp directory. So the two
+# questions a file-level count cannot answer are: does the assertion sit in the job that called the guard, and does
+# the guard sit in the job that reads the secret? On 2026-12-17 a sweep of 109 files passed a file-level check with
+# 66 placements wrong: the guard in the first job of each file and the assertion in the last, when the token is read
+# in a job between them. Twenty-one lanes exited 3 on every run, and every one of those files looked correct alone.
+
+def _jobs(text):
+    """[(job_id, [lines])] for the jobs in this workflow, read as text so comments survive untouched."""
+    lines = text.splitlines()
+    out, cur, started = [], None, False
+    for line in lines:
+        if re.match(r'^jobs:\s*$', line):
+            started = True
+            continue
+        if not started:
+            continue
+        if re.match(r'^[A-Za-z]', line):
+            break                      # the next top-level key ends jobs:
+        m = re.match(r'^  ([A-Za-z0-9_-]+):\s*$', line)
+        if m:
+            cur = [m.group(1), []]
+            out.append(cur)
+        elif cur is not None:
+            cur[1].append(line)
+    return [(j, body) for j, body in out]
+
+
+def _steps(body):
+    """[[lines]] for each step of a job body, split on the six-space dash."""
+    out, cur = [], None
+    for line in body:
+        if re.match(r'^      - ', line):
+            cur = [line]
+            out.append(cur)
+        elif cur is not None:
+            cur.append(line)
+    return out
+
+
+def _step_text(step):
+    return '\n'.join(step)
+
+
+def _field(step, name):
+    for line in step:
+        m = re.match(r'^        ' + name + r':\s*(.+?)\s*$', line)
+        if m:
+            return m.group(1)
+    return None
+
+
+def _self_checkout_dirs(steps):
+    """The directories where THIS repository's tree is checked out, in order, as the steps go."""
+    dirs = set()
+    for step in steps:
+        if 'actions/checkout' not in _step_text(step):
+            continue
+        repo = None
+        path = '.'
+        inside_with = False
+        for line in step:
+            if re.match(r'^        with:\s*$', line):
+                inside_with = True
+                continue
+            if inside_with:
+                m = re.match(r'^          (\w+):\s*(.+?)\s*$', line)
+                if m:
+                    if m.group(1) == 'repository':
+                        repo = m.group(2)
+                    elif m.group(1) == 'path':
+                        path = m.group(2).strip("'\"")
+        if repo and 'github.repository' not in repo:
+            continue                   # another repository: it carries no tools/ci/require-secret.sh
+        dirs.add(path)
+    return dirs
+
+
+def placement_problems(text):
+    """[(kind, job, secret, detail)] - guards and assertions that cannot work where they are."""
+    problems = []
+    for job, body in _jobs(text):
+        steps = _steps(body)
+        dirs = set()
+        for i, step in enumerate(steps):
+            st = _step_text(step)
+            if 'actions/checkout' in st:
+                dirs = _self_checkout_dirs(steps[:i + 1])
+            run = st
+            if 'require-secret.sh' not in run:
+                continue
+            asserts = set()
+            for grp in re.findall(r'--assert-guarded ([A-Z0-9_ ]+)', run):
+                asserts.update(grp.split())
+            calls = set() if asserts else set(re.findall(r'require-secret\.sh\s+([A-Z][A-Z0-9_]+)', run))
+            earlier = [_step_text(s) for s in steps[:i]]
+            later = [_step_text(s) for s in steps[i + 1:]]
+            for name in sorted(asserts):
+                if not any(re.search(r'require-secret\.sh\s+' + name + r'\b', e) and '--assert-guarded' not in e for e in earlier):
+                    problems.append(('ASSERT-IN-JOB-WITHOUT-GUARD', job, name,
+                                     'the assertion asks for a marker no step before it in this job left'))
+            for name in sorted(calls):
+                reads = [x for x in earlier + later
+                         if re.search(r'\$\{\{[^}]*secrets\.' + name + r'\b', x) and 'require-secret.sh' not in x]
+                if not reads:
+                    problems.append(('GUARD-IN-JOB-THAT-READS-NOTHING', job, name,
+                                     'no step in this job reads %s, so this read exists only to satisfy the check' % name))
+                wd = _field(step, 'working-directory')
+                target = wd if wd else '.'
+                if not any(d == target or d == '.' and target == '.' for d in dirs):
+                    problems.append(('GUARD-UNREACHABLE', job, name,
+                                     'this job has no checkout of this repository at %s, so tools/ci/require-secret.sh '
+                                     'is not there and the step exits 127 before it can guard anything' % target))
+    return problems
+
+
 def scan(directory):
     """{workflow: {'secrets': [...], 'unguarded': [...]}} for every workflow that reads one of them."""
     out = {}
@@ -90,7 +206,7 @@ def scan(directory):
         if not hit:
             continue
         unguarded = [s for s in hit if not guarded_for(text, s)]
-        out[name] = {'secrets': hit, 'unguarded': unguarded}
+        out[name] = {'secrets': hit, 'unguarded': unguarded, 'placement': placement_problems(text)}
     return out
 
 
@@ -98,6 +214,42 @@ def summarise(found):
     guarded = [n for n, v in found.items() if not v['unguarded']]
     unguarded = [n for n, v in found.items() if v['unguarded']]
     return guarded, unguarded
+
+
+PLACEMENT_WHY = {
+    'ASSERT-IN-JOB-WITHOUT-GUARD': 'the assertion asks for a marker a different job left, so it exits 3 every run',
+    'GUARD-IN-JOB-THAT-READS-NOTHING': 'the job does not read the secret, so the guard is decoration',
+    'GUARD-UNREACHABLE': 'the script is not at that path in that job, so the step exits 127',
+}
+
+
+def placement_key(name, problem):
+    kind, job, secret, _ = problem
+    return '%s:%s:%s:%s' % (name, job, kind, secret)
+
+
+def compare_placement(found, recorded, stated_files=()):
+    """New placement problems fail; a recorded one that is gone is a stale claim and also fails.
+
+    Recorded rather than fixed outright because some of these sit in files another lane owns (the site lane is
+    fixing datumhq-deploy and pins-follow-releases today), and a check that cannot land until every lane is clean
+    is a check that does not land. The record may only shrink, on the same rule as the debt: growth is stated in
+    the commit message.
+    """
+    problems, seen = [], set()
+    for name in sorted(found):
+        for problem in found[name].get('placement', []):
+            key = placement_key(name, problem)
+            seen.add(key)
+            if key in recorded or name in stated_files:
+                continue
+            kind, job, secret, detail = problem
+            problems.append('PLACEMENT %s: .github/workflows/%s job=%s %s - %s'
+                            % (kind, name, job, secret, detail))
+    for key in sorted(set(recorded) - seen):
+        problems.append('STALE PLACEMENT RECORD: %s is recorded and the tree no longer has it - delete the entry '
+                        'rather than leaving the record claiming a defect that is gone.' % key)
+    return problems
 
 
 def compare(found, recorded):
@@ -166,6 +318,141 @@ def self_test():
         p = compare(found, dict(rec, **{'guarded.yml': {}}))
         case(any('STALE RECORD: guarded.yml' in x for x in p), 'a workflow that started guarding fails the stale record', str(p))
 
+    # --- placement, the three conditions a file-level count cannot see -------------------------------------
+    # The case that would have caught the 2026-12-17 sweep: the guard in one job and the assertion in another.
+    with tempfile.TemporaryDirectory() as d:
+        def wf(name, text):
+            open(os.path.join(d, name), 'w').write(text)
+
+        wf('placed.yml', """jobs:
+  build:
+    steps:
+      - uses: actions/checkout@v4
+      - name: guard
+        env:
+          T: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why x
+      - name: use
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: gh release view
+      - name: assert
+        if: always()
+        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
+""")
+        wf('split.yml', """jobs:
+  build:
+    steps:
+      - uses: actions/checkout@v4
+      - name: guard
+        env:
+          T: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why x
+      - name: use
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: gh release view
+  note:
+    steps:
+      - uses: actions/checkout@v4
+      - name: assert
+        if: always()
+        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
+""")
+        wf('decor.yml', """jobs:
+  build:
+    steps:
+      - uses: actions/checkout@v4
+      - name: guard
+        env:
+          T: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why x
+  publish:
+    steps:
+      - uses: actions/checkout@v4
+      - name: use
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: gh release view
+""")
+        wf('otherrepo.yml', """jobs:
+  build:
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: aethongroup/datumhq
+          path: datumhq
+      - name: guard
+        env:
+          T: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why x
+      - name: use
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: gh release view
+""")
+        wf('pathwd.yml', """jobs:
+  build:
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: tooling
+      - name: guard
+        working-directory: tooling
+        env:
+          T: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why x
+      - name: use
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: gh release view
+      - name: assert
+        working-directory: tooling
+        if: always()
+        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
+""")
+        wf('pathnowd.yml', """jobs:
+  build:
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: tooling
+      - name: guard
+        env:
+          T: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why x
+      - name: use
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: gh release view
+""")
+        found2 = scan(d)
+        p2 = lambda n: [x[0] for x in found2.get(n, {}).get('placement', [])]
+        case(p2('placed.yml') == [], 'a guard, a read and an assertion in one job is clean', str(p2('placed.yml')))
+        case(p2('split.yml') == ['ASSERT-IN-JOB-WITHOUT-GUARD'],
+             'a guard in one job and the assertion in another fails - the case that would have caught the sweep',
+             str(p2('split.yml')))
+        case(p2('decor.yml') == ['GUARD-IN-JOB-THAT-READS-NOTHING'],
+             'a guard in a job that reads no secret fails', str(p2('decor.yml')))
+        case(p2('otherrepo.yml') == ['GUARD-UNREACHABLE'],
+             'a job that checks out another repository at a path cannot run the script', str(p2('otherrepo.yml')))
+        case(p2('pathwd.yml') == [], 'this repository at a path, with the working directory set, is clean', str(p2('pathwd.yml')))
+        case(p2('pathnowd.yml') == ['GUARD-UNREACHABLE'],
+             'this repository at a path without the working directory cannot run the script', str(p2('pathnowd.yml')))
+        rec = {placement_key(n, pr): {} for n in found2 for pr in found2[n].get('placement', [])}
+        case(compare_placement(found2, rec) == [], 'a record that names every placement defect is not a problem',
+             str(compare_placement(found2, rec)))
+        case(any(x.startswith('PLACEMENT') for x in compare_placement(found2, {})), 'an unrecorded placement defect fails',
+             str(compare_placement(found2, {})))
+        stale = dict(rec)
+        stale['gone.yml:build:GUARD-UNREACHABLE:RELEASE_TOKEN'] = {}
+        case(any('STALE PLACEMENT RECORD' in x for x in compare_placement(found2, stale)),
+             'a recorded placement defect that is gone is a stale claim', str(compare_placement(found2, stale)))
+        case(compare_placement(found2, {}, {'split.yml'}) and
+             all('split.yml' not in x for x in compare_placement(found2, {}, {'split.yml'})),
+             'growth named in the commit message is allowed, and only for the files it names',
+             str(compare_placement(found2, {}, {'split.yml'})))
+
     case(scan(os.path.join(ROOT, 'does-not-exist')) is None, 'an unreadable directory is not a pass', 'returned something')
     print('\nself-test: %d checks passed' % ok if not bad else '\nself-test: %d of %d failed' % (bad, ok + bad))
     return 0 if not bad else 1
@@ -188,6 +475,8 @@ def main():
             'recorded_at': __import__('datetime').date.today().isoformat(),
             'secrets': list(SECRETS),
             'unguarded': {n: found[n]['unguarded'] for n in unguarded},
+            'placement': {placement_key(n, problem): {'why': PLACEMENT_WHY.get(problem[0], '')}
+                          for n in sorted(found) for problem in found[n].get('placement', [])},
         }
         json.dump(doc, open(RECORD, 'w', encoding='utf-8'), indent=1, sort_keys=True)
         open(RECORD, 'a').write('\n')
@@ -202,11 +491,20 @@ def main():
         print('COULD-NOT-RUN: %s is missing or unreadable, so what the tree is allowed to be unguarded is unknown'
               % RECORD)
         return 3
+    placement_recorded = {}
+    try:
+        placement_recorded = (json.load(open(RECORD, encoding='utf-8')) or {}).get('placement') or {}
+    except (OSError, ValueError):
+        placement_recorded = {}
     problems = compare(found, recorded)
+    problems += compare_placement(found, placement_recorded)
     for line in problems:
         print(line)
+    placed = sum(len(found[n].get('placement', [])) for n in found)
     print('secret guards: %d workflow(s) read one of these secrets, %d go through the guard, %d do not, %d recorded as debt'
           % (len(found), len(guarded), len(unguarded), len(recorded)))
+    print('secret guard placement: %d guard or assertion step(s) sit where they cannot work, %d recorded'
+          % (placed, len(placement_recorded)))
     if problems:
         return 1
     return 0
