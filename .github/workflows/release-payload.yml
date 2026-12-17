@@ -56,6 +56,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
+      - name: The token this job needs, read before it is used
+        # A lane that cannot read its token must refuse, not report clean. tools/ci/require-secret.sh
+        # exits 3 naming the secret and this reason when the value is empty or its probe fails, and
+        # leaves a marker the last step of this run asserts.
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job publishes"
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
@@ -634,3 +641,8 @@ jobs:
           for i in $(seq 1 12); do ID=$(find_run); [ -n "$ID" ] && break; sleep 5; done
           [ -n "$ID" ] || { echo "FAIL: dispatched the desktop build for $TAG and no run appeared"; exit 1; }
           echo "dispatched desktop run $ID for $TAG"
+      - name: Every secret this run needed was read through the guard
+        if: always()
+        # The half that survives the next workflow: a run that never called the guard cannot report
+        # success, because this step asks for the marker the guard leaves and exits 3 without it.
+        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN

@@ -28,6 +28,13 @@ jobs:
       PYTHONUTF8: '1'
     timeout-minutes: 150
     steps:
+      - name: The token this job needs, read before it is used
+        # A lane that cannot read its token must refuse, not report clean. tools/ci/require-secret.sh
+        # exits 3 naming the secret and this reason when the value is empty or its probe fails, and
+        # leaves a marker the last step of this run asserts.
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job publishes"
       - uses: actions/checkout@v4
         with:
           ref: gate-sentrix-desk-224
@@ -506,4 +513,9 @@ jobs:
           for f in win/${{ matrix.p }}-Setup-${{ matrix.ver }}.exe lin/*.AppImage lin/*.deb; do (cd "$(dirname $f)" && sha256sum "$(basename $f)" > "$(basename $f).sha256"); done
           ls -l win/*.sha256 lin/*.sha256
           gh release create ${{ matrix.tag }} win/${{ matrix.p }}-Setup-${{ matrix.ver }}.exe win/*.sha256 lin/*.AppImage lin/*.AppImage.sha256 lin/*.deb lin/*.deb.sha256 --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes "Sentrix desktop app v2.2.13: the full automation engine on your computer, with its own database - it works offline. New in 2.2.13: the app carries the new Sentrix mark - the window, the taskbar, the shortcut and the installer show the ribbon instead of the older three-petal mark. Closing the window still quits on Windows and Linux. Windows Setup with a random setup style each run, plus Linux AppImage and deb. Unsigned: Windows SmartScreen may warn (More info, Run anyway). Updates the earlier Sentrix desktop app in place and keeps your data. Tested on a CI runner (installer three times with a different style each time, update over 2.2.11, app flows offline and online, all 98 languages, in-app updater); not on a physical machine."
+      - name: Every secret this run needed was read through the guard
+        if: always()
+        # The half that survives the next workflow: a run that never called the guard cannot report
+        # success, because this step asks for the marker the guard leaves and exits 3 without it.
+        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
 

@@ -26,6 +26,13 @@ jobs:
       PYTHONUTF8: '1'
     timeout-minutes: 150
     steps:
+      - name: The token this job needs, read before it is used
+        # A lane that cannot read its token must refuse, not report clean. tools/ci/require-secret.sh
+        # exits 3 naming the secret and this reason when the value is empty or its probe fails, and
+        # leaves a marker the last step of this run asserts.
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job publishes"
       - name: The Worker host is configured
         shell: bash
         run: ': "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this workflow can build a download URL}"'
@@ -478,3 +485,8 @@ jobs:
           # release-mutation: draft-only - the isDraft read above is what makes this safe: a release read as not a draft is never deleted here
           if [ "$_draft_sentrix_v2_1_5" = "true" ]; then gh release delete sentrix-v2.1.5 --repo ${{ github.repository }} --yes; fi
           gh release create ${{ matrix.tag }} win/${{ matrix.p }}-Setup.exe lin/*.AppImage lin/*.deb --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes "Sentrix desktop app v${{ matrix.ver }}: the full automation engine on your computer, with its own database - it works offline. New in 2.1.5: the company behind Sentrix is DATUM - the installer, the Windows publisher name, the in-app update address and every in-app mention now say DATUM, and downloads come from the new datum-dl address while every old aethon-dl link keeps working. Windows Setup with a random setup style each run, plus Linux AppImage and deb. Unsigned: Windows SmartScreen may warn (More info, Run anyway). Updates the earlier Sentrix desktop app in place and keeps your data. Tested on a CI runner (installer runs, update over the previous version, app flows, all 98 languages, in-app updater); not on a physical machine."
+      - name: Every secret this run needed was read through the guard
+        if: always()
+        # The half that survives the next workflow: a run that never called the guard cannot report
+        # success, because this step asks for the marker the guard leaves and exits 3 without it.
+        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN

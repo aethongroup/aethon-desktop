@@ -43,6 +43,13 @@ jobs:
     # 30-minute wait plus the artifact download and the dispatch itself.
     timeout-minutes: 60
     steps:
+      - name: The token this job needs, read before it is used
+        # A lane that cannot read its token must refuse, not report clean. tools/ci/require-secret.sh
+        # exits 3 naming the secret and this reason when the value is empty or its probe fails, and
+        # leaves a marker the last step of this run asserts.
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job publishes"
       - uses: actions/checkout@v4
       - name: The device gate judges this APK before anything public is created
         shell: bash
@@ -63,3 +70,8 @@ jobs:
           rc=$?
           cat /tmp/verdict.txt
           bash tools/release/gate-exit.sh "the publish gate cortex-gate-verdict" "$rc" /tmp/verdict.txt || exit $?
+      - name: Every secret this run needed was read through the guard
+        if: always()
+        # The half that survives the next workflow: a run that never called the guard cannot report
+        # success, because this step asks for the marker the guard leaves and exits 3 without it.
+        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN

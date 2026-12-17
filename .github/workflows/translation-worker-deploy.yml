@@ -59,6 +59,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - name: The token this job needs, read before it is used
+        # A lane that cannot read its token must refuse, not report clean. tools/ci/require-secret.sh
+        # exits 3 naming the secret and this reason when the value is empty or its probe fails, and
+        # leaves a marker the last step of this run asserts.
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job publishes"
       # The worker's copy of the spend token is set from the repository's copy, here, before anything is
       # deployed. One value, two stores, and nobody carries it between them: the same secret this writes
       # into the worker is the one the verification at the end of this job sends in x-spend-token, so the
@@ -450,3 +457,8 @@ jobs:
           fi
           echo "rolling back $WORKER to $PREV_VERSION"
           npx --yes wrangler@3 rollback "$PREV_VERSION" --name "$WORKER" -y -m "readback failed after deploy" 2>&1 | tail -4
+      - name: Every secret this run needed was read through the guard
+        if: always()
+        # The half that survives the next workflow: a run that never called the guard cannot report
+        # success, because this step asks for the marker the guard leaves and exits 3 without it.
+        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN

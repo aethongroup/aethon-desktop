@@ -33,28 +33,36 @@ GUARD = 'require-secret.sh'
 
 
 def secrets_in(text):
-    return sorted(s for s in SECRETS if re.search(r'\b' + s + r'\b', text))
+    """The secrets this file really needs read, not every name that looks like one.
+
+    A file that writes `CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}` mentions two names and needs one
+    credential: the second is a variable the first was assigned to, and demanding a guard for it invents debt in the
+    direction that hides the real lines. So a name that only ever appears as the left side of such an assignment,
+    and never as secrets.NAME, is not a secret this file has to guard.
+    """
+    out = []
+    for s in SECRETS:
+        if not re.search(r'\b' + s + r'\b', text):
+            continue
+        derived = re.search(r'^\s*' + s + r':\s*\$\{\{\s*secrets\.(\w+)\s*\}\}', text, re.M)
+        reads_itself = re.search(r'secrets\.' + s + r'\b', text)
+        if derived and derived.group(1) in SECRETS and not reads_itself:
+            continue
+        out.append(s)
+    return sorted(out)
 
 
 def guarded_for(text, secret):
-    """True when this file either calls the shared guard or carries its own emptiness test for that secret.
+    """True when this file calls the guard for that secret AND asserts at the end that the guard ran.
 
-    The test is often on a variable the secret was assigned to, not on the secret's own name: lucid-web-deploy
-    writes `CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}` and then tests $CLOUDFLARE_API_TOKEN. A check that
-    only looked for the secret's name counted that lane as unguarded, which is the direction that invents debt -
-    the wrong direction, because it makes a paid debt look outstanding and nobody can tell which lines are real.
+    Both halves, because either alone is a lane that can report success without reading its credential: the guard
+    without the assertion is a step a lane can skip, and the assertion without the guard is an assertion that always
+    fails. A file that carries only its own emptiness test is not counted - its test proves the value was there at
+    that line, and says nothing about whether the run's result was reported on a credential it never read.
     """
-    if GUARD in text:
-        return True
-    if re.search(r'\$\{' + secret + r':\?', text):
-        return True
-    names = {secret}
-    for m in re.finditer(r'^\s*([A-Z_][A-Z0-9_]*):\s*\$\{\{\s*secrets\.' + secret + r'\s*\}\}', text, re.M):
-        names.add(m.group(1))
-    for n in sorted(names):
-        if re.search(r'test\s+-[nz]\s+"?\$(?:\{)?' + n, text):
-            return True
-    return False
+    calls = re.search(r'require-secret\.sh\s+' + secret + r'\b', text)
+    asserts = re.search(r'--assert-guarded[^\n]*\b' + secret + r'\b', text)
+    return bool(calls and asserts)
 
 
 def scan(directory):
@@ -88,9 +96,9 @@ def compare(found, recorded):
     for name in sorted(found):
         if found[name]['unguarded'] and name not in recorded:
             problems.append(
-                'UNGUARDED: .github/workflows/%s reads %s and neither calls tools/ci/%s nor tests it for emptiness. '
-                'A run of it cannot tell an empty credential from a working one, so it can report clean on a secret it '
-                'never read.' % (name, ', '.join(found[name]['unguarded']), GUARD))
+                'UNGUARDED: .github/workflows/%s reads %s and does not both call tools/ci/%s for it and assert at the '
+                'end that the guard ran. A run of it cannot tell an empty credential from a working one, and nothing '
+                'in it stops the run reporting success on a secret it never read.' % (name, ', '.join(found[name]['unguarded']), GUARD))
         if not found[name]['unguarded'] and name in recorded:
             problems.append(
                 'STALE RECORD: %s is recorded as unguarded and now guards %s - delete its entry rather than leaving the '
@@ -115,33 +123,39 @@ def self_test():
 
     with tempfile.TemporaryDirectory() as d:
         open(os.path.join(d, 'bare.yml'), 'w').write('        env:\n          T: ${{ secrets.CF_API_TOKEN }}\n        run: deploy\n')
-        open(os.path.join(d, 'guarded.yml'), 'w').write('        run: |\n          bash tools/ci/require-secret.sh CF_API_TOKEN --why x\n')
+        open(os.path.join(d, 'guarded.yml'), 'w').write(
+            '        run: |\n          bash tools/ci/require-secret.sh CF_API_TOKEN --why x\n'
+            '      - run: bash tools/ci/require-secret.sh --assert-guarded CF_API_TOKEN\n')
+        open(os.path.join(d, 'half.yml'), 'w').write('        run: |\n          bash tools/ci/require-secret.sh CF_API_TOKEN --why x\n')
         open(os.path.join(d, 'own-test.yml'), 'w').write('        run: |\n          test -n "$CF_API_TOKEN" || exit 3\n')
         open(os.path.join(d, 'colon.yml'), 'w').write('        run: echo "${RELEASE_TOKEN:?no token}"\n')
         open(os.path.join(d, 'derived.yml'), 'w').write(
             '        env:\n          CF: ${{ secrets.CF_API_TOKEN }}\n        run: |\n          test -n "$CF" || exit 3\n')
         open(os.path.join(d, 'clean.yml'), 'w').write('        run: echo hello\n')
         found = scan(d)
-        case(sorted(found) == ['bare.yml', 'colon.yml', 'derived.yml', 'guarded.yml', 'own-test.yml'], 'every workflow that reads a secret is seen', str(sorted(found)))
-        case(found['derived.yml']['unguarded'] == [],
-             'a test on the variable the secret was assigned to counts as guarded', str(found['derived.yml']))
+        case(sorted(found) == ['bare.yml', 'colon.yml', 'derived.yml', 'guarded.yml', 'half.yml', 'own-test.yml'], 'every workflow that reads a secret is seen', str(sorted(found)))
+        case(found['half.yml']['unguarded'] == ['CF_API_TOKEN'],
+             'the guard without the assertion is not guarded', str(found['half.yml']))
+        case(found['derived.yml']['unguarded'] == ['CF_API_TOKEN'],
+             'a test on the assigned variable is not the shared guard either', str(found['derived.yml']))
         case(found['bare.yml']['unguarded'] == ['CF_API_TOKEN'], 'a bare reference is unguarded', str(found['bare.yml']))
         case(found['guarded.yml']['unguarded'] == [], 'calling the shared guard counts as guarded', str(found['guarded.yml']))
-        case(found['own-test.yml']['unguarded'] == [], 'a file with its own emptiness test counts as guarded', str(found['own-test.yml']))
-        case(found['colon.yml']['unguarded'] == [], '${VAR:?} counts as guarded', str(found['colon.yml']))
+        case(found['own-test.yml']['unguarded'] == ['CF_API_TOKEN'],
+             'a file with only its own emptiness test is NOT guarded: the test is not the assertion', str(found['own-test.yml']))
+        case(found['colon.yml']['unguarded'] == ['RELEASE_TOKEN'], '${VAR:?} alone is not guarded either', str(found['colon.yml']))
         g, u = summarise(found)
-        case(u == ['bare.yml'], 'the unguarded list is the bare one and nothing else', str(u))
+        case(sorted(u) == ['bare.yml', 'colon.yml', 'derived.yml', 'half.yml', 'own-test.yml'], 'the unguarded list is every file without both halves', str(u))
         # The record holds the UNGUARDED ones only; recording a guarded file is itself a stale claim.
-        case(compare(found, {'bare.yml': {}}) == [], 'a record that names only the unguarded file is not a problem',
-             str(compare(found, {'bare.yml': {}})))
+        rec = {n: {} for n in u}
+        case(compare(found, rec) == [], 'a record that names every unguarded file is not a problem', str(compare(found, rec)))
         case(any('STALE RECORD: guarded.yml' in x for x in compare(found, {'bare.yml': {}, 'guarded.yml': {}})),
              'recording a guarded file is a stale claim', str(compare(found, {'bare.yml': {}, 'guarded.yml': {}})))
         p = compare(found, {})
-        case(len(p) == 1 and p[0].startswith('UNGUARDED'), 'an unrecorded unguarded workflow fails', str(p))
-        p = compare(found, {'bare.yml': {}, 'gone.yml': {}})
+        case(len(p) == len(u) and all(x.startswith('UNGUARDED') for x in p), 'an unrecorded unguarded workflow fails', str(p))
+        p = compare(found, dict(rec, **{'gone.yml': {}}))
         case(any(x.startswith('STALE RECORD: gone.yml') for x in p), 'a recorded workflow that no longer exists fails', str(p))
-        p = compare(found, {'bare.yml': {}, 'own-test.yml': {}})
-        case(any('STALE RECORD: own-test.yml' in x for x in p), 'a workflow that started guarding fails the stale record', str(p))
+        p = compare(found, dict(rec, **{'guarded.yml': {}}))
+        case(any('STALE RECORD: guarded.yml' in x for x in p), 'a workflow that started guarding fails the stale record', str(p))
 
     case(scan(os.path.join(ROOT, 'does-not-exist')) is None, 'an unreadable directory is not a pass', 'returned something')
     print('\nself-test: %d checks passed' % ok if not bad else '\nself-test: %d of %d failed' % (bad, ok + bad))

@@ -74,6 +74,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
+      - name: The token this job needs, read before it is used
+        # A lane that cannot read its token must refuse, not report clean. tools/ci/require-secret.sh
+        # exits 3 naming the secret and this reason when the value is empty or its probe fails, and
+        # leaves a marker the last step of this run asserts.
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job publishes"
       - name: This repository, at the root, for the tooling and for the emulator gate
         # No `path:` here, and that is a change with a reason. The emulator gate this job now runs is the
         # repository's own composite action, and it drives tools/release/gate/*.sh and
@@ -462,3 +469,8 @@ jobs:
             ferry-src/ferry/android/FERRY-*.apk.sha256
           if-no-files-found: warn
           retention-days: 14
+      - name: Every secret this run needed was read through the guard
+        if: always()
+        # The half that survives the next workflow: a run that never called the guard cannot report
+        # success, because this step asks for the marker the guard leaves and exits 3 without it.
+        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN

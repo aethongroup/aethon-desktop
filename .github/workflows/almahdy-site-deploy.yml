@@ -170,3 +170,8 @@ jobs:
           # the record correct. This workflow builds a tree in place, so its worktree is dirty for the same
           # reason and the same failure was waiting here.
           bash tools/ci/commit-record.sh almahdy-store
+      - name: Every secret this run needed was read through the guard
+        if: always()
+        # The half that survives the next workflow: a run that never called the guard cannot report
+        # success, because this step asks for the marker the guard leaves and exits 3 without it.
+        run: bash tools/ci/require-secret.sh --assert-guarded CF_API_TOKEN

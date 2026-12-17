@@ -28,6 +28,13 @@ jobs:
       GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
       TAG: sentrix-android-v1.2.0
     steps:
+      - name: The token this job needs, read before it is used
+        # A lane that cannot read its token must refuse, not report clean. tools/ci/require-secret.sh
+        # exits 3 naming the secret and this reason when the value is empty or its probe fails, and
+        # leaves a marker the last step of this run asserts.
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job publishes"
       - name: Fetch APK and evidence
         run: |
           set -e
@@ -53,3 +60,8 @@ jobs:
             u="https://github.com/${{ github.repository }}/releases/download/$TAG/$f"
             code=$(curl -sL -o /dev/null -w '%{http_code}' "$u"); echo "$code $u"; [ "$code" = 200 ]
           done
+      - name: Every secret this run needed was read through the guard
+        if: always()
+        # The half that survives the next workflow: a run that never called the guard cannot report
+        # success, because this step asks for the marker the guard leaves and exits 3 without it.
+        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN

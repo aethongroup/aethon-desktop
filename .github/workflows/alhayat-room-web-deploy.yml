@@ -254,3 +254,8 @@ jobs:
               sys.exit(1)
           print("the account signed in after the deploy and its progress is intact: lesson durability, exercise 1 marked")
           PY
+      - name: Every secret this run needed was read through the guard
+        if: always()
+        # The half that survives the next workflow: a run that never called the guard cannot report
+        # success, because this step asks for the marker the guard leaves and exits 3 without it.
+        run: bash tools/ci/require-secret.sh --assert-guarded CF_API_TOKEN

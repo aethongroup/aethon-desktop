@@ -28,6 +28,13 @@ jobs:
       PYTHONUTF8: '1'
     timeout-minutes: 40
     steps:
+      - name: The token this job needs, read before it is used
+        # A lane that cannot read its token must refuse, not report clean. tools/ci/require-secret.sh
+        # exits 3 naming the secret and this reason when the value is empty or its probe fails, and
+        # leaves a marker the last step of this run asserts.
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job publishes"
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
@@ -536,3 +543,8 @@ jobs:
           # difference between the built file and matrix.p would publish the unversioned one.
           test -f "win/${{ matrix.p }}-Setup-$VER.exe" || { echo "FAIL: win/${{ matrix.p }}-Setup-$VER.exe is not there after the rename, so this lane would publish a name without its version"; exit 1; }
           gh release create --draft ${{ matrix.tag }} PRISM-Android.apk win/${{ matrix.p }}-Setup-${{ matrix.ver }}.exe lin/*.AppImage lin/*.deb --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes "PRISM v1.0.21. Magenta and sunset redesign, camera and microphone permissions fixed, custom title bar on desktop. Real apps: the editor ships inside the app and works offline, with 98 interface languages. Windows Setup (a random setup style each run), Linux AppImage and deb, and the Android APK (PRISM-Android.apk). Windows install, language switching, sample clip and MP4 export were tested on a Windows machine with the network off. The Android app was tested on an emulator in airplane mode. The macOS build is not part of this release. Unsigned: Windows SmartScreen may warn (More info, Run anyway). On Android, allow install from unknown sources when asked."
+      - name: Every secret this run needed was read through the guard
+        if: always()
+        # The half that survives the next workflow: a run that never called the guard cannot report
+        # success, because this step asks for the marker the guard leaves and exits 3 without it.
+        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN

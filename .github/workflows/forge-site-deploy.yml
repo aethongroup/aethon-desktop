@@ -321,3 +321,8 @@ jobs:
       - name: Commit the line
         if: inputs.publish == 'true' && inputs.branch == 'main' && steps.rec.outputs.rc == '0'
         run: bash tools/ci/commit-record.sh aethonforge
+      - name: Every secret this run needed was read through the guard
+        if: always()
+        # The half that survives the next workflow: a run that never called the guard cannot report
+        # success, because this step asks for the marker the guard leaves and exits 3 without it.
+        run: bash tools/ci/require-secret.sh --assert-guarded CF_API_TOKEN
