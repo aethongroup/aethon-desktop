@@ -75,6 +75,17 @@ const EXCLUDED = {
   carried_reason: 'flag',
 };
 const STRIP = new Set(Object.keys(EXCLUDED));
+
+/* The counter is also embedded in the note's own sentence - "carried forward 9 generation(s)" against
+   "carried forward 10 generation(s)" - so excluding the carried_count field was not enough. On 2026-12-17
+   the freshness job reddened on exactly that: two documents that agreed on every fact and differed only in
+   how many generations the same note had survived (run 50173127025, eon/web). The count is bookkeeping
+   about this comparison, not a fact about a build, so it is normalised inside any string that carries it.
+   Nothing else in the text is touched: a note that names different tags, or that appears at all, still
+   differs, and the self-test proves both directions. */
+const scrubText = (v) => (typeof v === 'string'
+  ? v.replace(/carried forward \d+ generation\(s\)/g, 'carried forward N generation(s)')
+  : v);
 const strip = (v) => {
   if (Array.isArray(v)) return v.map(strip);
   if (v && typeof v === 'object') {
@@ -82,7 +93,7 @@ const strip = (v) => {
     for (const k of Object.keys(v)) if (!STRIP.has(k)) out[k] = strip(v[k]);
     return out;
   }
-  return v;
+  return scrubText(v);
 };
 
 /* The first place two stripped documents disagree, named by its path, so a red says WHICH row is
@@ -179,6 +190,19 @@ function selfTest() {
   ok(/disagreement/.test(r.why), 'and it names the field it found');
   r = behind(doc(), doc({ disagreement: note }));
   ok(r.behind === true, 'a disagreement note that disappeared from the live side is still behind');
+
+  /* The case that made this job red on 2026-12-17 (run 50173127025): the same carried note, differing only
+     in how many generations it had been carried - the count sits inside the note's sentence, not only in
+     carried_count, so it survived the field exclusion. */
+  const carried = (n) => ({ carried_forward: true, carried_count: n,
+    note: 'Not measured since 2026-12-17T18:14:03.248Z: the router answered eon-web-vff415f86-s2acb5bf for /latest/eon/web and the release list resolved eon-web-v630b1123-s2acb5bf when this was last measured. Not measured now, and the route was NOT ASKED this generation: the feed carried no /latest/eon/web line for it, so nothing read the edge and nothing can say the edge was silent. The comparison was measured at 2026-12-17T18:14:03.248Z and carried forward ' + n + ' generation(s).' });
+  r = behind(doc({ disagreement: carried(10) }), doc({ disagreement: carried(9) }));
+  ok(r.behind === false, 'the same note carried one more generation is not a difference - the counter inside the sentence is normalised');
+  /* The proof that normalising the counter did not silence the check: the same note, with a genuinely
+     different tag underneath it, still reddens. */
+  r = behind(doc({ disagreement: carried(10), tag: 't0' }), doc({ disagreement: carried(9), tag: 't1' }));
+  ok(r.behind === true, 'a real difference under a carried note is still behind');
+  ok(/tag names "t0", and the release feed names "t1"/.test(r.why), 'and it names the tag, not the counter');
 
   // Key order is not content either.
   const reordered = JSON.stringify({ products: JSON.parse(doc()).products, generated: '2026-12-12T06:47:11Z' });
