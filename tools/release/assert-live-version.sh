@@ -61,9 +61,9 @@ self_test() {
 
 [ "${1:-}" = "--self-test" ] && { self_test; }
 
-SITE=${1:-}; WANT_V=${2:-}; WANT_B=${3:-}
+SITE=${1:-}; WANT_V=${2:-}; WANT_B=${3:-}; WANT_P=${4:-}
 if [ -z "$SITE" ] || [ -z "$WANT_V" ] || [ -z "$WANT_B" ]; then
-  echo "usage: assert-live-version.sh <site> <expected-version> <expected-build> | --self-test"; exit 3
+  echo "usage: assert-live-version.sh <site> <expected-version> <expected-build> [expected-product] | --self-test"; exit 3
 fi
 command -v curl >/dev/null 2>&1 || { echo "cannot compare: no curl on this machine, so the site was not asked"; exit 3; }
 
@@ -86,6 +86,17 @@ while [ "$i" -lt "$ATTEMPTS" ]; do
   [ "$i" -lt "$ATTEMPTS" ] && sleep "$STEP"
 done
 WAITED=$(( (i - 1) * STEP ))
+# A HOST THAT ANSWERS IS NOT A HOST THAT IS THE RIGHT PRODUCT. Measured 2026-12-17: cortex.pages.dev answers
+# 200 with 872 bytes and is not CORTEX, so a verification pointed at it would compare whatever it found and
+# could report agreement with a confident wrong answer. When the caller names the product, the document has
+# to say it is that product before anything is compared.
+if [ -n "$WANT_P" ]; then
+  GOT_P=$(printf '%s' "$BODY" | jq -r '.product // empty' 2>/dev/null)
+  if [ "$GOT_P" != "$WANT_P" ]; then
+    echo "REFUSING: $SITE/version.json says product '${GOT_P:-<none>}' and this check was for '$WANT_P', so the host that answered is not the product being verified. Nothing was compared." >&2
+    exit 1
+  fi
+fi
 if [ -z "$GOT_V" ] || [ -z "$GOT_B" ]; then
   echo "cannot compare: $SITE/version.json answered no version or no build in $i read(s) over ${WAITED}s, so it cannot be held against $WANT_V $WANT_B"
   echo "it answered: $(printf '%s' "$BODY" | head -c 300)"; exit 3
