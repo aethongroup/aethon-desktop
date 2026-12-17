@@ -436,6 +436,21 @@ async function assetVerdict(answers, row) {
    is true, and the tag is the thing a person can look up, so it is what the feed records. */
 const tagOfUrl = (u) => { const m = /\/download\/([^/]+)\//.exec(u || ''); return m ? m[1] : (u || null); };
 
+/* Which side of a route comparison is newer, when that can be known at all. A tag that carries a
+   dotted version can be ordered; a tag that carries a content id (prism-web-v62471ce) cannot, and
+   "cannot order" is recorded as itself rather than guessed at. Only two answers change a decision:
+   'router-newer' is the feed lagging a release, and 'row-newer' is the router behind. */
+function routeTagOrder(routerTag, rowTag) {
+  const version = (t) => { const m = /(\d+(?:\.\d+)+)/.exec(String(t || '')); return m ? m[1] : ''; };
+  const a = version(routerTag);
+  const b = version(rowTag);
+  if (!a || !b) return 'cannot-order';
+  const d = compareVersions(a, b);
+  if (d === 'unparsed') return 'cannot-order';
+  if (d === 0) return 'equal';
+  return d > 0 ? 'router-newer' : 'row-newer';
+}
+
 /* A witness that says it could not read its own upstream is not evidence of anything.
 
    Measured 2026-12-11: the GitHub API limit made the Worker answer from its last-known-good cache, and
@@ -883,6 +898,26 @@ if (process.argv.includes('--self-test')) {
       if (got.rules.length !== 0) failures.push(`edge rule: the ${name} Worker still produced a rule: ${JSON.stringify(got.rules)}`);
     }
   }
+  /* The rows the splat took away. Since 2026-12-14 the served tree's /latest family is one splat, so the
+     feed carries no /latest line and this function was handed nothing to ask; seven notes were then
+     carried 260-297 generations while every route answered the right file. These cases hold the
+     replacement: a build row is asked on its own, and the three answers are three different facts. */
+  {
+    const row = { product: 'eon', os: 'android', tag: 'eon-android-v1.12.17', file: 'EON-Android-1.12.17.apk', url: goodAsset };
+    const same = await deriveEdgeRules([], 'https://example.invalid', async () => ({ status: 302, location: goodAsset }), { rows: [row], retryMs: 0 });
+    if (same.disagreements.length) failures.push(`edge row: a route that answers the row's own file produced ${same.disagreements.length} disagreement(s)`);
+    if (!same.asked.includes('/latest/eon/android')) failures.push('edge row: the row\'s route was not recorded as asked, so a carried note on it could never clear');
+    if (same.rules.length) failures.push('edge row: asking a row produced a /latest rule, and the served tree writes that family as one splat');
+    const older = await deriveEdgeRules([], 'https://example.invalid', answers.behind, { rows: [row], retryMs: 0 });
+    if (older.disagreements.length !== 1 || older.disagreements[0].source !== 'row') failures.push('edge row: a router answering an older build was not recorded as a row disagreement');
+    if (older.disagreements[0] && older.disagreements[0].code !== 'layers_disagree') failures.push(`edge row: the older router was classified ${older.disagreements[0].code}`);
+    if (older.rules.length) failures.push('edge row: a row disagreement produced a rule');
+    const newer = await deriveEdgeRules([], 'https://example.invalid', async () => ({ status: 302, location: 'https://github.com/aethongroup/aethon-desktop/releases/download/eon-android-v1.12.18/EON-Android-1.12.18.apk' }), { rows: [row], retryMs: 0 });
+    if (newer.disagreements.length) failures.push('edge row: a router AHEAD of the row was recorded as a disagreement, which would withdraw a download that works');
+    if (newer.ahead.length !== 1) failures.push('edge row: a router ahead of the row was not recorded as the feed lagging a release');
+    const silent = await deriveEdgeRules([], 'https://example.invalid', answers.unpublished, { rows: [row], retryMs: 0 });
+    if (silent.disagreements.length !== 1 || silent.disagreements[0].code !== 'route_not_published') failures.push('edge row: a route that answers no redirect was not recorded as a missing route');
+  }
   // The two withholdings, told apart. A router that is behind is a wait: re-read once, and a route
   // that has caught up is a row that was never in doubt. A route that is still behind after the re-read
   // is a disagreement that says so; a file that does not answer a HEAD is a different sentence entirely.
@@ -1248,7 +1283,7 @@ if (process.argv.includes('--self-test')) {
     for (const f of failures) console.error('self-test FAIL: ' + f);
     process.exit(1);
   }
-  console.log('self-test: 1.11.9 published after 1.12.11 keeps 1.12.11 and records regression; a changed asset under one tag is reported; a hash tag is unparsed, not guessed; the edge rule is the Worker\'s own Location, and an unpublished route, a redirect with no Location and a Worker that answers another asset each stop the run; a 403 or a network error on the visibility read is not an answer, and is asked again with the token; a cached answer stands in for a read that failed, a repo with neither leaves its rows marked UNKNOWN instead of refusing the page\'s table, the router\'s own table still stops in that state because it has nothing behind it, and a served tree with rows in the feed and no /latest rule still stops when every repo answered that it is not reachable without our token; a platform a newer release left out is marked with that release and its reason, and one published without the waiver is not; the version-parity table matches the router\'s families platform by platform, and parity reports a product at three versions and not one that agrees; every route says which answer it is - build or withheld - and a route with both or neither is refused rather than written; and a store list naming a product the router does not have is refused rather than silently dropping a real one; and a reason that withholds a build the resolver still finds is refused unless it is an override with a sentence and a future review date, so a withdrawn build leaves the feed instead of sitting behind a button that answers 404; and a quarantined run exits 1 when a row is wrong and 3 when the rows could not be measured at all; and a HEAD that could not be made is COULD-NOT-MEASURE - the row is served and the check owed - while a 404 still withholds it');
+  console.log('self-test: 1.11.9 published after 1.12.11 keeps 1.12.11 and records regression; a changed asset under one tag is reported; a hash tag is unparsed, not guessed; the edge rule is the Worker\'s own Location, and an unpublished route, a redirect with no Location and a Worker that answers another asset each stop the run; a 403 or a network error on the visibility read is not an answer, and is asked again with the token; a cached answer stands in for a read that failed, a repo with neither leaves its rows marked UNKNOWN instead of refusing the page\'s table, the router\'s own table still stops in that state because it has nothing behind it, and a served tree with rows in the feed and no /latest rule still stops when every repo answered that it is not reachable without our token; a platform a newer release left out is marked with that release and its reason, and one published without the waiver is not; the version-parity table matches the router\'s families platform by platform, and parity reports a product at three versions and not one that agrees; every route says which answer it is - build or withheld - and a route with both or neither is refused rather than written; and a store list naming a product the router does not have is refused rather than silently dropping a real one; and a reason that withholds a build the resolver still finds is refused unless it is an override with a sentence and a future review date, so a withdrawn build leaves the feed instead of sitting behind a button that answers 404; and a quarantined run exits 1 when a row is wrong and 3 when the rows could not be measured at all; and a HEAD that could not be made is COULD-NOT-MEASURE - the row is served and the check owed - while a 404 still withholds it; and since the served tree writes /latest as one splat, every build row is asked on its own - a route that answers an older build is a note on the row, a route ahead of it is the feed lagging a release, and a route that answers no redirect is a missing route, and none of the three writes a /latest rule');
   process.exit(0);
 }
 
@@ -3628,20 +3663,26 @@ if (previousFeed && previousFeed.products) {
            edgeAnsweredRoutes, so the note is re-measured or dropped as resolved. */
         if (field === 'disagreement' && carryDisagreement(prevRow, nextRow, `/latest/${product}/${os}`, edgeAnsweredRoutes)) {
           const carriedCount = (Number(prevRow.disagreement.carried_count) || 0) + 1;
+          const carriedReason = (function () {
+            const route = `/latest/${product}/${os}`;
+            if (!askedRoutes.has(route)) {
+              return `Not measured now, and the route was NOT ASKED this generation: the feed carried no ${route} line for it, so nothing read the edge and nothing can say the edge was silent. The comparison was measured at ${prevRow.disagreement.first_seen || 'an unrecorded time'} and carried forward ${carriedCount} generation(s).`;
+            }
+            return `Not measured now. The comparison was measured at ${prevRow.disagreement.first_seen || 'an unrecorded time'} and has been carried forward ${carriedCount} generation(s) since; ${route} was read this generation and did not answer with a build. Nothing here says the two layers agree now.`;
+          })();
+          /* The age belongs at the front of the sentence a reader sees, not only in a field beside it.
+             "The router answers X and the release list resolves Y" reads as a finding about today, and
+             on 2026-12-17 seven of those sentences were measured on 13-14 December and printed by the
+             pins workflow as today's finding. A measurement that stopped being taken has to say so in
+             its first six words. */
+          const lastMeasured = prevRow.disagreement.first_seen || 'an unrecorded time';
           nextRow.disagreement = {
             ...prevRow.disagreement,
             carried_forward: true,
             carried_count: carriedCount,
             carried_at: generated,
-            /* The age belongs in the sentence a reader sees, not only in a field beside it: "this
-               generation" was true on the first carry and a lie by the thirty-fifth. */
-            carried_reason: (function () {
-              const route = `/latest/${product}/${os}`;
-              if (!askedRoutes.has(route)) {
-                return `Not measured now, and the route was NOT ASKED this generation: the feed carried no ${route} line for it, so nothing read the edge and nothing can say the edge was silent. The comparison was measured at ${prevRow.disagreement.first_seen || 'an unrecorded time'} and carried forward ${carriedCount} generation(s).`;
-              }
-              return `Not measured now. The comparison was measured at ${prevRow.disagreement.first_seen || 'an unrecorded time'} and has been carried forward ${carriedCount} generation(s) since; ${route} was read this generation and did not answer with a build. Nothing here says the two layers agree now.`;
-            })(),
+            carried_reason: carriedReason,
+            note: `Not measured since ${lastMeasured}: the router answered ${prevRow.disagreement.worker_tag} for /latest/${product}/${os} and the release list resolved ${prevRow.disagreement.feed_tag} when this was last measured. ${carriedReason}`
           };
           carriedNotes.push(`${product}/${os}`);
           /* Not a refusal and not a field change: a note carried a long time is a measurement problem
@@ -4456,6 +4497,16 @@ async function workerLatest(base, route) {
 export async function deriveEdgeRules(latestLines, base = PUBLIC_BASE, ask = workerLatest, opts = {}) {
   const getWitness = opts.witnessAsk || workerBody;
   const rowFor = opts.rowFor || (() => null);
+  /* The build rows this generation is about, as {product, os, tag, url}. Since 2026-12-14 the served
+     tree's /latest family is ONE splat onto /dl (EMIT_PER_PRODUCT_LATEST = false), so the feed carries
+     no /latest line and this function was being handed nothing to ask. It compared nothing, and every
+     note from before that date was carried for 260 to 297 generations while the routes answered the
+     right file the whole time (measured 2026-12-17: all 85 build rows, 81 agreed, the 7 notes the pins
+     workflow printed as today's finding were measured on 13-14 December). The rows are the subject the
+     comparison was always about, so ask each row's own route. */
+  const rowsToAsk = opts.rows || [];
+  const asked = [];
+  const ahead = [];
   const rules = [];
   const disagreements = [];
   const caughtUp = [];
@@ -4489,6 +4540,7 @@ export async function deriveEdgeRules(latestLines, base = PUBLIC_BASE, ask = wor
     if (!m) throw new Error(`a /latest rule is not in the shape this reads: ${line}`);
     const [, product, shapeOs, feedTarget] = m;
     const route = `/latest/${product}/${shapeOs}`;
+    asked.push(route);
     const { status, location } = await ask(base, route);
     if (![301, 302, 307, 308].includes(status) || !location) {
       // The Worker has not published this route yet. One product's route being behind is that row's
@@ -4584,7 +4636,51 @@ export async function deriveEdgeRules(latestLines, base = PUBLIC_BASE, ask = wor
     // Location copied into it would leave the published rule with no host.
     rules.push(`${route} ${feedTarget} 302`);
   }
-  return { rules, disagreements, caughtUp };
+  /* Every build row whose route no line covered, asked directly. This is the comparison the splat took
+     away, restored where it belongs rather than bolted on in the printer. */
+  for (const r of rowsToAsk) {
+    const route = `/latest/${r.product}/${r.os}`;
+    if (asked.includes(route)) continue;
+    const { status, location } = await ask(base, route);
+    asked.push(route);
+    if (![301, 302, 307, 308].includes(status) || !location) {
+      disagreements.push({
+        product: r.product, os: r.os, route, worker: null, feed: r.url, code: 'route_not_published', source: 'row',
+        reason: `The router has not published ${route} yet - it answered ${status}${location ? ' with ' + location : ' with no Location'}. `
+          + `The row carries ${r.tag} and its own file answers, so this is a route that is missing rather than two layers that disagree about which build is newest.`
+      });
+      continue;
+    }
+    if (sameTarget(location) === sameTarget(r.url)) continue;
+    if (RETRY_MS > 0) {
+      await pause(RETRY_MS);
+      const again = await ask(base, route);
+      if (again && [301, 302, 307, 308].includes(again.status) && again.location
+          && sameTarget(again.location) === sameTarget(r.url)) {
+        console.error(`ROUTE CAUGHT UP: ${r.product}/${r.os} - the router answered ${location} for ${route} and ${again.location} after ${Math.round(RETRY_MS / 1000)}s, which is the row's own file. Served; no disagreement was recorded.`);
+        caughtUp.push({ product: r.product, os: r.os, route, was: location, now: again.location, after_ms: RETRY_MS });
+        continue;
+      }
+    }
+    const routerTag = tagOfUrl(location);
+    const order = routeTagOrder(routerTag, r.tag);
+    if (order === 'router-newer') {
+      /* The router is AHEAD of the row: a release published after this generation's document was
+         written, and the Worker's own second opinion walked to it. That is the feed lagging by less
+         than a generation, not a route that needs fixing, and withholding or noting the row for it
+         would take a download away because the router knew something newer. */
+      ahead.push({ product: r.product, os: r.os, route, worker_tag: routerTag, row_tag: r.tag });
+      continue;
+    }
+    disagreements.push({
+      product: r.product, os: r.os, route, worker: location, feed: r.url, code: 'layers_disagree', source: 'row',
+      router_tag: routerTag, row_tag: r.tag, order,
+      reason: `The router answers ${routerTag} for ${route} and the row this generation carries names ${r.tag}. `
+        + `Asked directly because the served tree's /latest family is one splat onto /dl, so no /latest line in the feed asked it. `
+        + (RETRY_MS > 0 ? `The route was read again after ${Math.round(RETRY_MS / 1000)}s and still answered ${location}.` : 'The route was not re-read (FEED_ROUTE_RETRY_MS is 0).')
+    });
+  }
+  return { rules, disagreements, caughtUp, asked, ahead };
 }
 
 /* The blast radius of a disagreement is the row it is on. Every other product publishes, and the
@@ -4638,6 +4734,15 @@ export function familyRefusal({ writesServedTree, latestRules, visibilityUnknown
    generator has finished, so "no per-product /latest line written here" is the expected state and
    not an empty family. The router's own table keeps its teeth unchanged: it answers /latest itself,
    so a rule per route is still required there and it is still refused when it would be empty. */
+/* The rows the edge comparison is about, one per build row in this generation's document. Built here,
+   beside the refusal that asks how many /latest rules exist, because both answer the same question:
+   which routes does this generation owe an answer about? The served tree writes its /latest family as
+   one splat, so the answer is no longer "the lines". */
+const latestRows = Object.entries(all).flatMap(([product, body]) =>
+  Object.entries((body && body.platforms) || {})
+    .filter(([, row]) => row && row.state === 'build' && row.tag && row.url)
+    .map(([os, row]) => ({ product, os, tag: row.tag, file: row.file, url: row.url, published: row.published })));
+
 const refusal = familyRefusal({ writesServedTree: WRITES_SERVED_TREE && EMIT_PER_PRODUCT_LATEST, latestRules: latestInFeed.length, visibilityUnknown, writesRouterTable: Boolean(ASSETS_OUT) });
 if (refusal) {
   /* The sentence names the shape that is being written. Since 2026-12-14 the served tree's /latest
@@ -4666,7 +4771,7 @@ if (ASSETS_OUT) {
   console.log(`the Worker's own /latest table: ${latestInFeed.length} rule(s), computed from the release feed, not asked of the Worker`);
 } else if (!EDGE_FROM_WORKER) {
   console.log(`edge /latest rules: ${latestInFeed.length}, computed from the release feed (this generation is a probe, not a publish)`);
-} else if (latestInFeed.length) {
+} else if (latestInFeed.length || latestRows.length) {
   // A release URL carries its tag as the path segment after /download/, and the row names the tag
   // rather than the URL: the two layers disagree about which tag is true, and the tag is the thing a
   // person can look up.
@@ -4674,15 +4779,49 @@ if (ASSETS_OUT) {
   const rowFor = (product, os) => (all[product] && all[product].platforms && all[product].platforms[os]) || null;
   const edge = await deriveEdgeRules(latestInFeed, undefined, undefined, {
     rowFor,
+    rows: latestRows,
     retryMs: Number(process.env.FEED_ROUTE_RETRY_MS !== undefined ? process.env.FEED_ROUTE_RETRY_MS : 20000) || 0
   });
   for (const r of edge.rules || []) edgeAnsweredRoutes.add(String(r).split(' ')[0]);
   for (const d of edge.disagreements || []) edgeAnsweredRoutes.add(d.route);
+  /* A route this generation ASKED is not a route that failed to answer. Both sets are filled from what
+     was actually read, so a carried note can tell "the edge was asked and was silent" from "nothing
+     asked". */
+  for (const route of edge.asked || []) { edgeAnsweredRoutes.add(route); askedRoutes.add(route); }
+  for (const a of edge.ahead || []) {
+    console.log(`router ahead of the row: ${a.product}/${a.os} - ${a.route} answers ${a.worker_tag} and the row carries ${a.row_tag}; the release is newer than this generation's document, so the next generation carries it. No note and no withholding.`);
+  }
+  /* A note whose route was ASKED this generation and did not come back as a disagreement is resolved:
+     the router answers the file the row names. Drop it before anything classifies what is left, because
+     until 2026-12-17 nothing dropped these - nothing asked - and seven notes were carried 260 to 297
+     generations while every one of those routes answered the right file the whole time. */
+  const disagreedRoutes = new Set((edge.disagreements || []).map((d) => d.route));
+  const resolvedNotes = [];
+  for (const [product, body] of Object.entries(all)) {
+    for (const [os, row] of Object.entries((body && body.platforms) || {})) {
+      const route = `/latest/${product}/${os}`;
+      if (!row || !row.disagreement) continue;
+      if (!edgeAnsweredRoutes.has(route) || disagreedRoutes.has(route)) continue;
+      resolvedNotes.push(`${product}/${os}: note dropped - ${route} was asked this generation and answered the file the row names (last measured ${row.disagreement.first_seen || 'an unrecorded time'})`);
+      delete row.disagreement;
+    }
+  }
+  if (resolvedNotes.length) {
+    console.log(`${resolvedNotes.length} carried note(s) resolved by asking the route, so they are gone from this generation's rows:`);
+    for (const t of resolvedNotes) console.log('  RESOLVED ' + t);
+  }
+  /* Only notes that still exist are classified: a note this generation resolved is not a note carried
+     a long time, and leaving it in the list made the guard below fail on a route it had just cleared. */
+  const carriedOutstanding = carriedLong.filter((e) => {
+    const m = /^\/latest\/([^/]+)\/([^/]+)$/.exec(e.route);
+    const r = m && all[m[1]] && all[m[1]].platforms && all[m[1]].platforms[m[2]];
+    return Boolean(r && r.disagreement);
+  });
   /* The verdict on a note that has been carried a long time, taken now that the edge has been asked. Only a
      route the edge was asked for and did not answer is a missing route; a route this generation never asked
      about is a fact about the feed, and failing on it blamed the edge for a read that never happened. */
-  if (carriedLong.length) {
-    const { unanswered, unasked } = classifyCarriedLong(carriedLong, edgeAnsweredRoutes);
+  if (carriedOutstanding.length) {
+    const { unanswered, unasked } = classifyCarriedLong(carriedOutstanding, edgeAnsweredRoutes);
     if (unasked.length) {
       /* A ROUTE THE FEED DOES NOT CARRY IS STILL A ROUTE, AND IT CAN STILL BE READ. /latest is written by
          the mirror step onto /dl, not carried as a line in the feed document, so a note about a route
@@ -4766,6 +4905,7 @@ if (ASSETS_OUT) {
   const ownAuthorityRows = [];
   let couldNotMeasure = 0;
   const couldNotMeasureRows = [];
+  const behindFromRow = [];
   if (edge.disagreements.length) {
     // The counter lives in the feed this generator published last - the only generation it can read
     // without a new store. Fail open: a run that cannot read it starts every count again and serves the
@@ -4778,6 +4918,25 @@ if (ASSETS_OUT) {
       const body = all[d.product];
       if (!body) continue;
       const row = body.platforms && body.platforms[d.os];
+      if (d.source === 'row') {
+        /* Asked because the served tree's /latest family is one splat, so no /latest line in the feed
+           asked it. The row is served either way: its own file answers, and a router that names an
+           older build cannot take a working download away from a row that names one that works. The
+           note records which side is behind, and it is re-measured next generation because the route
+           is now in the asked set. */
+        const note = `The router answers ${d.router_tag || tagOf(d.worker)} for ${d.route} and this generation's row names ${d.row_tag || tagOf(d.feed)}. `
+          + 'The row is served from the release list: its own file answers, and a route that names an older build is not a reason to withdraw a download that works. '
+          + 'Asked directly because the served tree writes /latest as one splat onto /dl, so the feed carries no /latest line for this route.';
+        if (row) {
+          row.disagreement = {
+            worker_tag: d.router_tag || tagOf(d.worker), feed_tag: d.row_tag || tagOf(d.feed),
+            first_seen: generated, seen_count: 1, note, asked_from_row: true
+          };
+        }
+        console.error(`ROUTER BEHIND THE ROW: ${d.product}/${d.os} - ${note}`);
+        behindFromRow.push(`${d.product}/${d.os}`);
+        continue;
+      }
       const outcome = await disagreementOutcome(d, row, priorDisagreement(prior, d.product, d.os));
       const decision = publishDecision(outcome);
       if (decision === 'serve' || decision === 'own-authority') {
