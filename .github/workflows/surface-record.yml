@@ -136,6 +136,25 @@ jobs:
             STEP="$(gh api "repos/${{ github.repository }}/actions/runs/$RUN/jobs" --jq '[.jobs[].steps[]? | select(.conclusion=="failure") | .name] | first // ""' 2>/dev/null || true)"
             echo "run $RUN concluded '$CONC' with failing step: ${STEP:-none named}; recording only if the host shows it shipped"
           fi
+          # WHICH COMMIT. head_sha is the commit the run was CREATED for. The ship pushes first, and when its
+          # push loses a race it merges the remote tip in before the upload, so the tree it publishes is a later
+          # commit and the deployment records that one. Comparing the host against head_sha therefore refuses a
+          # deployment that really did ship: on 2026-12-17 it refused two of them (v630 on 849e61d, whose
+          # deployment names 7801647, and v634 on 1224c21, whose deployment names 289462d3). The ship writes its
+          # own line into that repository's tools/ci/surface-deployments.jsonl naming the deployment and the
+          # commit it uploaded, so the line for this run is the fact about what this run published.
+          SHIP_REPO="${{ github.event.workflow_run.repository.full_name }}"
+          SHIPPED=""
+          if [ -n "$SHIP_REPO" ]; then
+            SHIPPED=$(gh api "repos/$SHIP_REPO/contents/tools/ci/surface-deployments.jsonl" -H "Accept: application/vnd.github.raw" 2>/dev/null \
+              | jq -R -s --arg run "$RUN" --arg s "$SURFACE" 'split("\n") | map(select(length>0) | fromjson?) | map(select((.run_id|tostring) == $run and .surface == $s)) | last | .commit // empty' 2>/dev/null || true)
+          fi
+          if [ -n "$SHIPPED" ]; then
+            echo "the record line for run $RUN names $SHIPPED as the commit it uploaded, so that is what gets recorded"
+            SHA="$SHIPPED"
+          else
+            echo "no record line in $SHIP_REPO names run $RUN, so this falls back to the run's head commit $SHA"
+          fi
           rc=0
           # No --project here on purpose: the Pages project name comes from tools/ci/surfaces.json inside the
           # script. Passing "$SURFACE" asked the API for a project called prism-axd, alhayat-789, orion-2t5 or
