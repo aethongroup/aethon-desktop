@@ -236,8 +236,8 @@ jobs:
         run: |
           set -euo pipefail
           [ -n "${GH_TOKEN:-}" ] || { echo "::error::REFUSING TO PUBLISH: secrets.RELEASE_TOKEN is empty, so the promotion would fall back to the workflow token, which cannot write a release."; exit 1; }
-          if [ "${PROMOTE:-false}" != "true" ]; then
-            echo "NOT PUBLISHING: promote is '${PROMOTE:-false}', so $TAG stays a draft. Every check above passed; this run proved the draft and stopped."
+          if [ "${PROMOTE}" != "true" ]; then
+            echo "NOT PUBLISHING: promote is '${PROMOTE}', so $TAG stays a draft. Every check above passed; this run proved the draft and stopped."
             exit 0
           fi
           # The draft is re-proved here, in the same step as the write, so nothing that changed between the
@@ -263,8 +263,8 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -euo pipefail
-          if [ "${PROMOTE:-false}" != "true" ]; then
-            echo "promote is '${PROMOTE:-false}': nothing was published, so there is no public state to read back"
+          if [ "${PROMOTE}" != "true" ]; then
+            echo "promote is '${PROMOTE}': nothing was published, so there is no public state to read back"
             exit 0
           fi
           view=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,publishedAt,assets)

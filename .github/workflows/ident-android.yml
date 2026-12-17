@@ -628,7 +628,7 @@ jobs:
           # The release was created as a draft, so a run cancelled mid-upload leaves a draft nobody can fetch
           # rather than a tag behind its assets. Publish it here, before anything reads it: the feed step below
           # only sees published releases. A run that asked for a draft stops here, on purpose.
-          if [ "${PUBLISH_INPUT:-true}" = "false" ]; then
+          if [ "${PUBLISH_INPUT}" = "false" ]; then
             echo "publish=false: $TAG stays a draft carrying its APK. Nothing is public and the feed is not asked."
           else
             # The draft becomes public in one place, and this is not it. Two families publish through this
@@ -724,7 +724,7 @@ jobs:
           # The release was created as a draft, so a run cancelled mid-upload leaves a draft nobody can fetch
           # rather than a tag behind its assets. Publish it here, before anything reads it: the feed step below
           # only sees published releases. A run that asked for a draft stops here, on purpose.
-          if [ "${PUBLISH_INPUT:-true}" = "false" ]; then
+          if [ "${PUBLISH_INPUT}" = "false" ]; then
             echo "publish=false: $TAG stays a draft carrying its APK. Nothing is public and the feed is not asked."
           else
             # The draft becomes public in one place, and this is not it. Two families publish through this

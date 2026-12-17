@@ -2044,8 +2044,8 @@ jobs:
             # same shape as a readback that would refuse every good release. When the dispatch is not
             # publishing, a missing platform is reported and the release stays a draft, which is what the
             # dispatch asked for anyway.
-            if [ "${PUBLISH:-false}" != "true" ]; then
-              echo "NOT PUBLISHING: publish is '${PUBLISH:-false}' and this release is missing a platform's assets, so it stays a draft. The every-platform requirement is a condition on publishing, not on building."
+            if [ "${PUBLISH}" != "true" ]; then
+              echo "NOT PUBLISHING: publish is '${PUBLISH}' and this release is missing a platform's assets, so it stays a draft. The every-platform requirement is a condition on publishing, not on building."
               exit 0
             fi
             echo "FAIL: leaving $TAG a draft - a platform that did not publish is not a release"
@@ -2145,8 +2145,8 @@ jobs:
                 ;;
             esac
           fi
-          if [ "${PUBLISH:-false}" != "true" ]; then
-            echo "NOT PUBLISHING: publish is '${PUBLISH:-false}', so $TAG stays a draft. A run that cannot help but publish is a control the operator does not have."
+          if [ "${PUBLISH}" != "true" ]; then
+            echo "NOT PUBLISHING: publish is '${PUBLISH}', so $TAG stays a draft. A run that cannot help but publish is a control the operator does not have."
             exit 0
           fi
           echo "PUBLISHING: publish is 'true', so $TAG is being made public now"
