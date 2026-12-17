@@ -763,7 +763,10 @@ jobs:
         if: steps.build.outputs.signed == 'release' && env.PUBLISH == 'true'
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # RELEASE_TOKEN, not the automatic token: the automatic token is refused here with
+          # "HTTP 403: Resource not accessible by integration" on /releases (measured 2026-12-17, run
+          # 50005454755), while the desktop lane in this same repository publishes with this secret.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
           TAG="orion-android-v$VERSION"
