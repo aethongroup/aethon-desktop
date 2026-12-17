@@ -28,28 +28,41 @@ class _Strict(yaml.SafeLoader):
 
 
 def _construct_mapping(loader, node, deep=False):
-    seen = set()
+    seen = {}
     for key_node, _ in node.value:
         key = loader.construct_object(key_node, deep=deep)
         if key in seen:
-            raise ValueError("duplicate key %r at line %d" % (key, key_node.start_mark.line + 1))
-        seen.add(key)
+            # BOTH lines, not just the second: the fix is to merge the two, and a log that names one of them
+            # makes the reader open the file to find the other.
+            raise ValueError("duplicate key %r at line %d, already given at line %d"
+                             % (key, key_node.start_mark.line + 1, seen[key]))
+        seen[key] = key_node.start_mark.line + 1
     return yaml.SafeLoader.construct_mapping(loader, node, deep)
 
 
 _Strict.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _construct_mapping)
 
 
+class Unparseable(Exception):
+    """A document this check cannot read, which is a fact about the file and not a pass."""
+
+
 def check_text(text, name="<text>"):
-    """Returns a list of findings: [] means the document has no duplicate key."""
+    """Returns a list of findings: [] means the document has no duplicate key.
+
+    A document that will not parse raises Unparseable rather than returning []. This used to return an empty
+    list with the comment "somebody else's red", which is only true while something else in the chain parses
+    every workflow - lint-workflow-shell.py does today. The day that changes, this check would go quiet on a
+    broken file, which is the shape we keep finding: green because blind. So it says so itself.
+    """
     try:
         yaml.load(text, Loader=_Strict)
         return []
     except ValueError as e:
         return ["%s: %s" % (name, e)]
     except yaml.YAMLError as e:
-        # Not this check's question: a document that will not parse at all is somebody else's red.
-        return []
+        raise Unparseable("%s does not parse (%s), so whether it carries a duplicate key was not measured"
+                          % (name, str(e).splitlines()[0] if str(e) else "no reason given"))
 
 
 def self_test():
@@ -74,7 +87,19 @@ def self_test():
         print("%s self-test: %s -> %d finding(s) (wanted %d)" % ("PASS" if ok else "FAIL", label, got, want))
         if not ok:
             bad += 1
-    print("self-test: %d of %d cases correct" % (len(cases) - bad, len(cases)))
+    # A document that will not parse is named, not passed. This is the case that used to return [].
+    try:
+        check_text("a: [unclosed\n", "planted.yml")
+        print("FAIL self-test: a document that does not parse was reported as having no duplicate key")
+        bad += 1
+    except Unparseable as e:
+        ok = "planted.yml" in str(e) and "not measured" in str(e)
+        print("%s self-test: a document that does not parse is named and not measured (%s)"
+              % ("PASS" if ok else "FAIL", str(e)[:60]))
+        if not ok:
+            bad += 1
+    cases_total = len(cases) + 1
+    print("self-test: %d of %d cases correct" % (cases_total - bad, cases_total))
     return 0 if bad == 0 else 1
 
 
@@ -92,6 +117,9 @@ def main(argv):
             findings.extend(check_text(open(f, encoding="utf-8").read(), f))
         except OSError as e:
             print("COULD-NOT-RUN: %s could not be read (%s)" % (f, e))
+            return 3
+        except Unparseable as e:
+            print("COULD-NOT-RUN: %s" % e)
             return 3
     for line in findings:
         print("DUPLICATE KEY: " + line)
