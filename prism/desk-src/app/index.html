@@ -7255,7 +7255,13 @@ function capWords(){
         const got=await addTrack(segs,m.id,{pcm:pcm});
         stage(subst(T("autoCapDone"),"n",String(got.n)),null);
       }catch(e){
-        if(aborted)fail("autoCapCancelled");else fail("autoCapOffline");
+        /* Three different things used to arrive here as "could not reach the caption service": a dropped
+           connection, a server that failed, and audio the browser could not decode at all. The last one
+           never leaves the device - telling that person to check their connection sends them looking in
+           the wrong place, and the audio is exactly what went wrong. */
+        if(aborted)fail("autoCapCancelled");
+        else if(e&&e.message==="decode")fail("autoCapFailed");
+        else fail("autoCapOffline");
       }finally{
         if(timer){clearInterval(timer);timer=null;}
         busy=false;b.textContent=T("autoCapGo");

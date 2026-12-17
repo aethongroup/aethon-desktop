@@ -76,10 +76,30 @@ async function captions(request, env) {
       segments
     });
   } catch (e) {
+    /* A refusal is not a failure of the audio. Workers AI answers 4006 when the account has spent its
+     * neurons and 3040 when capacity is briefly full; mapping those to captions_failed told a person
+     * "The transcriber failed on this audio" about their own recording. Measured 2026-12-17 on the live
+     * site: a spent allocation came back as 502 captions_failed carrying "4006: you have used up your
+     * daily free allocation of 10,000 neurons". The app already has an honest sentence for this, and it
+     * is the one for captions_unavailable: temporary, and nothing about their audio. */
+    const message = String((e && e.message) || e);
+    const m = message.match(/\b(4006|3040|429)\b/);
+    const code = Number((e && (e.code || e.status)) || (m ? m[1] : 0)) || 0;
+    const temporary = code === 4006 || code === 3040 || code === 429
+      || /(used up|spent)[^.]*allocation|out of neurons|capacity temporarily exceeded|rate.?limit|quota/i.test(message);
+    if (temporary) {
+      return json({
+        ok: false,
+        error: 'captions_unavailable',
+        reason: 'the transcriber is out of allocation right now',
+        message: message.slice(0, 300),
+        ms: Date.now() - started
+      }, 503);
+    }
     return json({
       ok: false,
       error: 'captions_failed',
-      message: String((e && e.message) || e).slice(0, 300),
+      message: message.slice(0, 300),
       ms: Date.now() - started
     }, 502);
   }
