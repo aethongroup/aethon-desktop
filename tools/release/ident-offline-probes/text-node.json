@@ -1,0 +1,12 @@
+{
+  "about": "First walk on the way to a text node. It stops at the editor on purpose: nobody has seen what that screen offers with the radio off, and writing the text-node press before looking is how the last four runs went. The empty label in `type` is not sloppiness - the page's own New-workflow dialog builds an input with no accessible name, so the last visible input is the only handle there is; with a label, `type` types by the same name the press rules use.",
+  "actions": [
+    {"note": "the console as it opens, offline, before anything is pressed"},
+    {"press": "New"},
+    {"note": "the dialog the New button opens; `type` with an empty label is the only handle its input has"},
+    {"type": ["", "Offline text probe"]},
+    {"press": "OK"},
+    {"wait": 2},
+    {"note": "the editor, as it opens on a workflow created on the device - this row is the list of what it offers"}
+  ]
+}
