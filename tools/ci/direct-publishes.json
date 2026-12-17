@@ -25,12 +25,6 @@
    ],
    "why": "RECORD WHY THIS LANE MAY PUBLISH ALONE"
   },
-  "ident-desktop-release.yml": {
-   "lines": [
-    2047
-   ],
-   "why": "RECORD WHY THIS LANE MAY PUBLISH ALONE"
-  },
   "ident-mac-release.yml": {
    "lines": [
     458
@@ -81,7 +75,6 @@
   "almahdy-android.yml",
   "desktop-publish-draft.yml",
   "eon-android-build.yml",
-  "ident-desktop-release.yml",
   "ident-mac-release.yml",
   "nur-publish-from-build.yml",
   "orion-android.yml",
