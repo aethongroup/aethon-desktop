@@ -49,7 +49,9 @@ In rough order of how much of the system changes:
 1. **A separate hashing service.** A Worker on a plan with a real CPU budget, or a small service off Workers,
    that the API calls. The API keeps the salt and iteration bookkeeping; the service does the derivation.
 2. **A WASM KDF** (Argon2id) with its cost measured on the actual plan, not assumed from a benchmark.
-3. **Hashing on the client** is not an option and should not be revisited.
+3. **Hashing on the client** is not an option and should not be revisited: the password would arrive at the API
+   already derived, so the stored value stops being what protects the account - a leaked digest would be directly
+   usable to sign in - and the server could not tell a real client's derivation from an attacker replaying one.
 
 Whichever it is, the migration is already possible without locking anyone out: `password_iterations` is stored per
 user, verification uses the stored value, so a stronger count can be written on each account's next successful
