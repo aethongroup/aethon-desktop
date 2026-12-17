@@ -15,11 +15,6 @@
       "job": "build"
     },
     {
-      "workflow": "nur-android.yml",
-      "job": "android",
-      "why": "names assets/build-identity.json for tools/release/verify-release-exact.sh but no step in the workflow fails when it is missing"
-    },
-    {
       "workflow": "orion-android.yml",
       "job": "android"
     },

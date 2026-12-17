@@ -487,6 +487,24 @@ jobs:
           grep -q "versionName='$VERSION'" /tmp/badging.txt || { echo "FAIL: wrong versionName"; grep -m2 versionName /tmp/badging.txt; exit 1; }
           grep -q "versionCode='$VCODE'" /tmp/badging.txt || { echo "FAIL: wrong versionCode"; grep -m2 versionCode /tmp/badging.txt; exit 1; }
           grep -q "package: name='com.aethon.nur'" /tmp/badging.txt || { echo "FAIL: wrong package id"; head -1 /tmp/badging.txt; exit 1; }
+          # The document this run wrote before the build has to be inside the package, and it has to be
+          # this run's. NUR wrote one and nothing read it back, so a package could have shipped without it
+          # and every check above would still have passed - the same silence the hub published an anonymous
+          # APK through on 2026-12-17. The path comes from tools/release/products.json, the declaration
+          # tools/release/verify-release-exact.sh reads, so the two cannot drift apart.
+          ID_PATH=$(jq -r '.identity["nur-android"] // .identity.default // empty' tools/release/products.json)
+          test -n "$ID_PATH" || { echo "FAIL: tools/release/products.json declares no identity path for nur-android"; exit 1; }
+          unzip -p "$APK" "$ID_PATH" > /tmp/apk-identity.json 2>/dev/null \
+            || { echo "FAIL: the APK carries no $ID_PATH, so nothing in its bytes says which commit built it"; unzip -l "$APK" | grep -i identity | head -3; exit 1; }
+          ID_COMMIT=$(jq -r '.commit // empty' /tmp/apk-identity.json)
+          ID_VERSION=$(jq -r '.version // empty' /tmp/apk-identity.json)
+          ID_CODE=$(jq -r '.versionCode // empty' /tmp/apk-identity.json)
+          test -n "$ID_COMMIT" -a -n "$ID_VERSION" -a -n "$ID_CODE" \
+            || { echo "FAIL: the identity inside the APK is missing a field: $(cat /tmp/apk-identity.json)"; exit 1; }
+          test "$ID_COMMIT" = "$GITHUB_SHA" || { echo "FAIL: the APK names commit $ID_COMMIT, this run built $GITHUB_SHA"; exit 1; }
+          test "$ID_VERSION" = "$VERSION" || { echo "FAIL: the APK names version $ID_VERSION, this run is $VERSION"; exit 1; }
+          test "$ID_CODE" = "$VCODE" || { echo "FAIL: the APK names versionCode $ID_CODE, the manifest says $VCODE"; exit 1; }
+          echo "identity in the APK: $(cat /tmp/apk-identity.json)"
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1 || true)
           "$APKSIGNER" verify --print-certs "$APK" | grep -m1 'certificate SHA-256 digest'
           # The bundle has to be in there: the page, and the recitation the site's data names.
