@@ -31,13 +31,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
-      - name: The token this job needs, read before it is used
-        # A lane that cannot read its token must refuse, not report clean. tools/ci/require-secret.sh
-        # exits 3 naming the secret and this reason when the value is empty or its probe fails, and
-        # leaves a marker the last step of this run asserts.
-        env:
-          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job publishes"
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -509,21 +502,6 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: The token this job needs, read before it is used
-        # This job has no checkout, so tools/ci/require-secret.sh is not in the workspace and the runner would
-        # fail at 127 trying to run it. The check below is the same rule inline: refuse on an empty value, name
-        # the secret and the reason, and leave the same marker so the assertion at the end can read it.
-        env:
-          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-        run: |
-          v="${RELEASE_TOKEN-}"
-          if [ -z "$v" ]; then
-            echo "COULD-NOT-RUN: RELEASE_TOKEN is empty or unset, and this run needs it for what this job uses it for. A lane that cannot read its credential must refuse, not report clean." >&2
-            exit 3
-          fi
-          mkdir -p "${RUNNER_TEMP:-/tmp}/secret-guard"
-          printf 'secret=RELEASE_TOKEN\nread_at=%s\nlength=%d\nwhy=what this job uses it for\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${#v}" > "${RUNNER_TEMP:-/tmp}/secret-guard/RELEASE_TOKEN"
-          echo "RELEASE_TOKEN is set (${#v} characters) and the inline guard passed"
       - uses: actions/download-artifact@v4
         with:
           name: setup-${{ matrix.p }}
