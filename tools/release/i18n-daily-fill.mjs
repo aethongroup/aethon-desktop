@@ -23,8 +23,9 @@
  * refusing); 1 failed.
  */
 import fs from 'node:fs';
+import { execSync } from 'node:child_process';
 import path from 'node:path';
-import { verdictTwo } from './i18n_roundtrip_prover.mjs';
+import { verdictTwo, senseWords } from './i18n_roundtrip_prover.mjs';
 import { spend, tokensFromText } from './ai-spend.mjs';
 
 const argv = process.argv.slice(2);
@@ -48,14 +49,14 @@ const fail = (c, m) => { process.stderr.write('FAIL: ' + m + '\n'); process.exit
 
 const CONFIG = {
   orion: {
-    dir: '/tmp/orion-web/lang', shape: 'json', ext: '.json',
+    dir: '/tmp/orion-web/lang', repo: 'https://github.com/aethongroup/orion-web.git', shape: 'json', ext: '.json',
     provenance: '/tmp/orion-web/tools/provenance',
     debt: path.join(ROOT, 'tools/release/i18n-key-parity-orion.json'),
     baseline: '/tmp/orion-web/tools/lang-gaps-baseline.json',
     ceiling: '/tmp/orion-web/tools/lang-gaps-limit.json', refSize: '1068',
   },
   stash: {
-    dir: path.join(ROOT, 'stash-android-src/app/assets/locales'), shape: 'properties', ext: '.properties',
+    dir: path.join(ROOT, 'stash-android-src/app/assets/locales'), repo: null, shape: 'properties', ext: '.properties',
     provenance: null,
     debt: path.join(ROOT, 'tools/release/i18n-key-parity-stash.json'),
     baseline: null, ceiling: null,
@@ -63,7 +64,31 @@ const CONFIG = {
 };
 const C = CONFIG[PRODUCT] || fail(2, 'unknown --product ' + PRODUCT);
 if (process.env.TR_DIR) C.dir = process.env.TR_DIR;   /* the stub test points this at a throwaway copy */
-if (!fs.existsSync(C.dir)) fail(3, 'pack directory missing: ' + C.dir);
+if (opt('dir')) C.dir = opt('dir');
+/* An unattended run cannot depend on a path that "happens to exist". The tree is an argument, and when it is
+   absent it is cloned, and either way the run says which tree it read and at which commit: a fill attributed to
+   the wrong tree is worse than a fill that did not happen. */
+if (!fs.existsSync(C.dir)) {
+  if (!C.repo) fail(3, 'pack directory missing and no repository configured to clone: ' + C.dir);
+  const into = path.dirname(C.dir);
+  try { execSync('git clone --depth 1 ' + JSON.stringify(C.repo) + ' ' + JSON.stringify(into), { stdio: 'pipe' }); }
+  catch (e) { fail(3, 'clone of ' + C.repo + ' into ' + into + ' failed: ' + String(e.stderr || e.message).split('\n')[0]); }
+  if (!fs.existsSync(C.dir)) fail(3, 'clone of ' + C.repo + ' left no pack directory at ' + C.dir);
+}
+/* Everything the run writes goes into the tree it read, not into a path that was true on another machine:
+   provenance and the gap records are derived from the pack directory's repository root. */
+{
+  const repoRoot = path.dirname(C.dir);
+  if (C.provenance) C.provenance = path.join(repoRoot, 'tools/provenance');
+  if (C.baseline) C.baseline = path.join(repoRoot, 'tools/lang-gaps-baseline.json');
+  if (C.ceiling) C.ceiling = path.join(repoRoot, 'tools/lang-gaps-limit.json');
+}
+const COMMIT = (() => {
+  for (const root of [path.dirname(C.dir), C.dir]) {
+    try { return execSync('git -C ' + JSON.stringify(root) + ' rev-parse --short HEAD', { stdio: 'pipe' }).toString().trim(); } catch (e) {}
+  }
+  return 'no-commit';
+})();
 if (!fs.existsSync(C.debt)) fail(3, 'debt record missing: ' + C.debt);
 
 /* ---- packs ---- */
@@ -101,40 +126,86 @@ const codes = fs.readdirSync(C.dir).filter((f) => f.endsWith(C.ext))
   .map((f) => f.slice(0, -C.ext.length))
   .filter((c) => c !== 'en' && c !== 'index' && !c.includes('.'));
 
-/* ---- the slice: the cells that are actually short, counted from the packs ----
-   It used to iterate the debt record and take the keys whose `packs` field was highest. That field counts
-   how many packs CARRY the key, not how many lack it, so the sort put the keys present everywhere at the
-   top, found nothing missing, and exited "nothing to do" while the same tree had 4,512 short cells across
-   96 packs and 1,063 keys (measured 2026-12-17). The record also carries 5 keys that are not in English
-   and omits 76 that are. The packs are the fact; the record is a cross-check that is now reported when it
-   disagrees instead of deciding the slice. */
-const debt = JSON.parse(fs.readFileSync(C.debt, 'utf8'));
+/* ---- the packs, read once: the slice is measured from them, not from a record ----
+   The parity record's `packs` field counts how many packs CARRY a key, not how many lack it, so ordering by it
+   puts the keys every pack already has at the top and offers nothing to fill. Measured here instead: every pack
+   is read, every key is looked for, and the record is a cross-check printed beside the measurement. */
 const packs = new Map();
-for (const code of codes) { try { packs.set(code, loadPack(code)); } catch (e) { /* unreadable pack: not counted */ } }
-const shortByKey = new Map();
-let shortCells = 0;
-for (const key of Object.keys(en)) {
-  let n = 0;
-  for (const [code, pack] of packs) if (pack && pack[key] === undefined) n++;
-  if (n > 0) { shortByKey.set(key, n); shortCells += n; }
+const unreadable = [];
+for (const code of codes) {
+  try { packs.set(code, loadPack(code)); } catch (e) { unreadable.push(code); }
 }
-const queue = [];
-for (const [key, n] of [...shortByKey.entries()].sort((a, b) => b[1] - a[1])) {
-  for (const [code, pack] of packs) {
-    if (queue.length >= LIMIT) break;
-    if (pack && pack[key] === undefined) queue.push({ code, key, shortIn: n });
+const enKeys = Object.keys(en);
+if (!packs.size) fail(3, 'read no pack in ' + C.dir + ' beside ' + refPath + ': nothing to measure');
+const missing = new Map(enKeys.map((k) => [k, []]));
+for (const [code, pack] of packs) for (const k of enKeys) if (pack[k] === undefined) missing.set(k, missing.get(k).concat(code));
+const shortKeys = [...missing.entries()].filter(([, v]) => v.length).sort((a, b) => b[1].length - a[1].length || (a[0] < b[0] ? -1 : 1));
+const cellsShort = shortKeys.reduce((n, [, v]) => n + v.length, 0);
+const packsShort = new Set(shortKeys.flatMap(([, v]) => v)).size;
+console.log('tree: ' + C.dir + ' @ ' + COMMIT + '; read ' + packs.size + ' of ' + codes.length + ' pack(s) beside '
+  + refPath + ' (' + enKeys.length + ' English key(s))' + (unreadable.length ? '; unreadable: ' + unreadable.join(',') : ''));
+console.log('short: ' + cellsShort + ' cell(s) across ' + shortKeys.length + ' key(s) and ' + packsShort + ' pack(s)');
+
+/* The record as a cross-check, printed whether or not it agrees. A disagreement that is printed is a
+   disagreement somebody sees; a record quietly trusted is how 4,512 empty cells read as "nothing to do". */
+const debt = JSON.parse(fs.readFileSync(C.debt, 'utf8'));
+const recEntries = Object.entries(debt.entries || {});
+if (recEntries.length) {
+  let disagree = 0; let example = null;
+  for (const [key, meta] of recEntries) {
+    const measured = (missing.get(key) || []).length;
+    const implied = packs.size - Number(meta.packs);
+    if (implied !== measured) { disagree++; if (!example) example = key + ': record implies ' + implied + ' pack(s) short, measured ' + measured; }
   }
-  if (queue.length >= LIMIT) break;
+  console.log('record: ' + recEntries.length + ' key(s), ' + disagree + ' disagree with the packs'
+    + (example ? ' (' + example + ')' : '') + '; ' + (debt.measured || 'no measurement note'));
+} else {
+  console.log('record: no entries in ' + C.debt + '; the slice is the measurement above');
 }
-const recordSays = Object.keys(debt.entries || {}).length;
-console.log('plan: ' + shortCells + ' short cell(s) across ' + shortByKey.size + ' key(s) and ' + packs.size +
-            ' pack(s); the record names ' + recordSays + ' key(s) and this run would fill ' + queue.length + ' cell(s)');
-if (recordSays !== shortByKey.size) {
-  console.log('note: the record and the packs disagree on how many keys are short (' + recordSays + ' vs ' +
-              shortByKey.size + '). The packs decide the slice; the record is the cross-check.');
+
+/* The prover cannot prove a one-word label: a round trip through another language and back lands on a synonym
+   as often as the word itself, so `skipped/short-label` is the verdict and a fill that counted those as filled
+   would be claiming proof it does not have. They are counted here and not filled. */
+/* The prover's own gate, read from the prover: a source of two sense words or fewer is a label to it, and a
+   label's round trip lands on a synonym as often as the word, so it is skipped rather than proven. Asking before
+   the call is the difference between a run that fills cells and a run that spends its slice on holds. */
+const isLabel = (v) => senseWords(v).length <= 2;
+const labelKeys = shortKeys.filter(([k]) => isLabel(en[k]));
+const provableKeys = shortKeys.filter(([k]) => !isLabel(en[k]));
+const labelCells = labelKeys.reduce((n, [, v]) => n + v.length, 0);
+if (labelCells) console.log('labels: ' + labelCells + ' cell(s) in ' + labelKeys.length + ' key(s) are short labels; the prover cannot prove them, so this run does not fill them');
+
+/* A refusal is a fact about a cell, and a daily run that meets the same refused cell every morning spends the
+   day on it. Refusals are remembered in the tree, keyed product|locale|key, and a cell refused twice is not
+   asked again until a person clears it. */
+const REFUSALS = path.join(ROOT, 'tools/release/i18n-daily-fill-refusals.json');
+let refusals = {};
+try { refusals = JSON.parse(fs.readFileSync(REFUSALS, 'utf8')); } catch (e) {}
+refusals[PRODUCT] = refusals[PRODUCT] || {};
+const refusalFor = (code, key) => refusals[PRODUCT][code + '|' + key];
+const perKeyRefused = new Map();
+
+/* Round-robin across keys: one bad key must not eat the whole slice. The first version took every cell of the
+   top key in turn, and a single key the route cannot handle spent the day on three refusals and two skips. */
+const queue = [];
+const lists = [...provableKeys, ...(argv.includes('--labels') ? labelKeys : [])].map(([key, codesMissing]) => ({ key, cells: codesMissing.slice() }));
+let took = true;
+while (queue.length < LIMIT && took) {
+  took = false;
+  for (const { key, cells } of lists) {
+    if (queue.length >= LIMIT) break;
+    const code = cells.shift();
+    if (!code) continue;
+    queue.push({ code, key });
+    took = true;
+  }
 }
-if (!queue.length) { console.log('nothing to do: no key in the English reference is missing from any pack'); process.exit(3); }
-console.log('slice: ' + queue.length + ' cell(s) from ' + C.debt + ' via ' + ROUTE_TAG);
+if (argv.includes('--plan')) {
+  console.log('plan: would fill ' + queue.length + ' of ' + (cellsShort - labelCells) + ' provable short cell(s) (of ' + cellsShort + ' short in total, ' + labelCells + ' of them short labels), ' + shortKeys.length + ' key(s) short');
+  process.exit(0);
+}
+if (!queue.length) { console.log('nothing to do: every key of ' + refPath + ' is in all ' + packs.size + ' pack(s)'); process.exit(3); }
+console.log('slice: ' + queue.length + ' cell(s), ' + shortKeys.length + ' key(s) short in total, via ' + ROUTE_TAG);
 
 /* ---- the route ---- */
 const UA = { 'content-type': 'application/json', accept: 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)' };
@@ -163,7 +234,11 @@ const written = [], held = [];
 for (const { code, key } of queue) {
   if (refusedAll) { held.push({ code, key, why: 'route refused: allocation spent' }); continue; }
   const source = en[key];
-  const j1 = await post('m2m', { source: 'en', target: code, strings: [source] });
+  if (!argv.includes('--labels') && isLabel(source)) { held.push({ code, key, why: 'short label: the prover cannot prove it' }); continue; }
+  const remembered = refusalFor(code, key);
+  if (remembered && remembered.n >= 2) { held.push({ code, key, why: 'refused before (' + remembered.n + 'x): ' + remembered.why }); continue; }
+  if ((perKeyRefused.get(key) || 0) >= 3) { held.push({ code, key, why: 'key refused three times this run; moving on' }); continue; }
+  const j1 = await post('m2m', { strings: [source], source: 'en', target: code });
   let out = ((j1 && j1.results) || [])[0];
   let value = out && out.out ? String(out.out).trim() : '';
   if (out && out.rejected === 'account_quota') {
@@ -172,7 +247,7 @@ for (const { code, key } of queue) {
     continue;
   }
   if (!value || value === source) {
-    const j2 = await post('instruct', { source: 'en', target: code, strings: [source], model: 'llama', max_tokens: 512, repair: true });
+    const j2 = await post('instruct', { strings: [source], source: 'en', target: code });
     const r2 = ((j2 && j2.results) || [])[0];
     value = r2 && r2.out ? String(r2.out).trim() : '';
   }
@@ -181,11 +256,19 @@ for (const { code, key } of queue) {
     continue;
   }
   if (value === source) { held.push({ code, key, why: 'identical to English' }); continue; }
-  if (braces(value) !== braces(source)) { held.push({ code, key, why: 'brace tokens differ: ' + braces(value) + ' vs ' + braces(source), value }); continue; }
-  const b1 = await post('instruct', { source: code, target: 'en', strings: [value], model: 'llama', max_tokens: 512 });
-  const b2 = await post('m2m', { source: code, target: 'en', strings: [value] });
+  if (braces(value) !== braces(source)) {
+    perKeyRefused.set(key, (perKeyRefused.get(key) || 0) + 1);
+    held.push({ code, key, why: 'brace tokens differ: ' + braces(value) + ' vs ' + braces(source), value });
+    continue;
+  }
+  const b1 = await post('instruct', { strings: [value], source: code, target: 'en' });
+  const b2 = await post('m2m', { strings: [value], source: code, target: 'en' });
   const ver = verdictTwo(source, code, { out: value }, { instruct: ((b1 && b1.results) || [])[0] || null, m2m: ((b2 && b2.results) || [])[0] || null });
-  if (ver.state !== 'proven') { held.push({ code, key, value, why: ver.why || ver.state }); continue; }
+  if (ver.state !== 'proven') {
+    perKeyRefused.set(key, (perKeyRefused.get(key) || 0) + 1);
+    held.push({ code, key, value, why: ver.why || ver.state });
+    continue;
+  }
   const pack = loadPack(code);
   pack[key] = value;
   if (WRITE) {
@@ -200,6 +283,7 @@ for (const { code, key } of queue) {
       fs.appendFileSync(path.join(C.provenance, 'written.jsonl'), JSON.stringify({
         ts: new Date().toISOString(), product: PRODUCT, locale: code, key, mark: 'machine',
         route: ROUTE_TAG, route_base: BASE, model: 'm2m100/llama-3.3-70b', run: 'i18n-daily-fill.mjs',
+        tree: C.dir, tree_commit: COMMIT,
       }) + '\n');
     }
   }
@@ -235,6 +319,16 @@ if (WRITE && written.length) {
     }
     console.log('baseline: ' + removed + ' entr(ies) removed');
   }
+}
+if (WRITE) {
+  for (const h of held) {
+    if (!/brace tokens differ|drift|no answer/.test(String(h.why))) continue;   /* not a skip, a refusal */
+    const id = h.code + '|' + h.key;
+    const prev = refusals[PRODUCT][id] || { n: 0 };
+    refusals[PRODUCT][id] = { n: prev.n + 1, why: String(h.why).slice(0, 160), at: new Date().toISOString().slice(0, 10) };
+  }
+  for (const w of written) delete refusals[PRODUCT][w.code + '|' + w.key];
+  fs.writeFileSync(REFUSALS, JSON.stringify(refusals, null, 1) + '\n');
 }
 const by = {};
 for (const h of held) by[h.why] = (by[h.why] || 0) + 1;

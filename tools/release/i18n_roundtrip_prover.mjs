@@ -62,7 +62,7 @@ const FIXTURE_OUT = 'Fijación con {n} ranuras';
 /* ---- the worker's own comparison, copied from tools/translation-worker/worker.js (~lines 270-300) ---- */
 const STOP = new Set(['the', 'a', 'an', 'to', 'of', 'in', 'on', 'and', 'or', 'is', 'are', 'your', 'you', 'it',
   'this', 'that', 'for', 'with', 'as', 'at', 'by', 'be', 'from', 'not', 'has', 'have']);
-const senseWords = (s) => (String(s).toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).filter((w) => !STOP.has(w));
+export const senseWords = (s) => (String(s).toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).filter((w) => !STOP.has(w));
 function near(a, b) {
   if (a === b) return true;
   const n = Math.min(a.length, b.length);
