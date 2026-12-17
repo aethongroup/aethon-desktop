@@ -108,15 +108,19 @@ public final class Theme {
         return tok(name, dark ? darkValue : lightValue);
     }
 
+    // The shipped look is direction 3, "03 Glass" (picked 2026-12-13 11:08). The light values are measured
+    // from the panel he answered; the night values are derived from the same accent by his day-and-night
+    // rule, because the sheet he picked from is a daylight sheet - its filename says "dark" and every panel
+    // on it is light. See docs/DIRECTION-3-GLASS.md.
     public static int accent() { return tok("accent", Style.ACCENT); }
-    public static int accentDim() { return tok("accentDim", 0x332BE08B, 0x3320B06C); }
-    public static int text() { return tok("text", 0xFFF1F7F4, 0xFF0B1412); }
-    public static int dim() { return tok("dim", 0xFF9FB3AC, 0xFF4A5854); }
+    public static int accentDim() { return tok("accentDim", 0x332563EB, 0x332563EB); }
+    public static int text() { return tok("text", Style.NIGHT_TEXT, 0xFF0F1113); }
+    public static int dim() { return tok("dim", Style.NIGHT_DIM, 0xFF5A6B80); }
     public static int danger() { return tok("danger", 0xFFFF6B6B); }
     // 84% over the wallpaper in dark, 92% in light, so body text holds 4.5:1
     // over a white, a mid-grey and a near-black backdrop.
-    public static int bgTop() { return tok("bgTop", 0xD610202A, 0xEBEAF4F0); }
-    public static int bgBottom() { return tok("bgBottom", 0xD605070A, 0xEBF7FBFA); }
+    public static int bgTop() { return tok("bgTop", Style.NIGHT_BG_TOP, 0xFFF8FBFF); }
+    public static int bgBottom() { return tok("bgBottom", Style.NIGHT_BG_BOTTOM, 0xFFE9F2FE); }
 
     // The values that used to sit as literals in the screens. They are tokens for the same reason the
     // colours above are: a look that leaves thirteen elements behind reads as broken in the extremes,
@@ -124,15 +128,15 @@ public final class Theme {
     // nothing about the shipping look moved when they were brought in here.
     public static int onAccent() { return tok("onAccent", Style.INK); }           // ink on the accent fill
     public static int ripple() { return tok("ripple", 0x33FFFFFF); }              // the press ripple's own colour
-    public static int track() { return tok("track", 0x22FFFFFF, 0x14000000); }    // an empty progress bar
-    public static int sheetBg() { return tok("sheetBg", 0xE6101B21, 0xE6F4FAF8); } // the format sheet's card
-    public static int stroke() { return tok("stroke", 0x33FFFFFF, 0x1F000000); }  // a glass edge
+    public static int track() { return tok("track", 0x22FFFFFF, 0x142563EB); }    // an empty progress bar
+    public static int sheetBg() { return tok("sheetBg", Style.NIGHT_SHEET, 0xFFFAFCFF); } // the format sheet's card
+    public static int stroke() { return tok("stroke", 0x332563EB, 0x1F2563EB); }  // a glass edge
     public static int warn() { return tok("warn", 0xFFFFB020); }                  // the engine is not ready
     public static int backdrop() { return tok("backdrop", 0xFF000000); }          // behind the player
     public static int onBackdrop() { return tok("onBackdrop", 0xFFFFFFFF); }      // an icon on the backdrop
     public static int scrim() { return tok("scrim", 0x66000000); }                // the player's close button
     public static int chipScrim() { return tok("chipScrim", 0xCC0B1412); }        // a chip over the backdrop
-    public static int rowTint() { return tok("rowTint", 0x14FFFFFF, 0x0F000000); } // a settings row's fill
+    public static int rowTint() { return tok("rowTint", 0x142563EB, 0xFFECF4FF); } // a settings row's fill
 
     public static GradientDrawable window() {
         return new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[]{bgBottom(), bgTop()});
@@ -152,7 +156,7 @@ public final class Theme {
     // The face is a state list, so a disabled button loses the colour and the shadow without any screen
     // having to remember to say so, and a press darkens without a second drawable being built per button.
     public static Drawable buttonFace(int radiusDp) {
-        int[] s = Style.buttonStops(accent());
+        int[] s = Style.buttonStops(accent(), onAccent(), Style.SHIPPED_HUE_SHIFT);
         StateListDrawable sl = new StateListDrawable();
         sl.addState(new int[]{-android.R.attr.state_enabled}, solid(disabledFill(), radiusDp));
         sl.addState(new int[]{android.R.attr.state_pressed}, gradient(radiusDp, s[2], s[3]));
@@ -166,7 +170,7 @@ public final class Theme {
         return g;
     }
 
-    public static int disabledFill() { return tok("disabledFill", 0x1FFFFFFF, 0x14000000); }
+    public static int disabledFill() { return tok("disabledFill", 0x1F2563EB, 0x1F2563EB); }
 
     public static GradientDrawable solid(int color, int radiusDp) {
         GradientDrawable g = new GradientDrawable();

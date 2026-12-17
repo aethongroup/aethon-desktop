@@ -580,7 +580,9 @@ public class Tests {
         ok("style-hsl-red", Style.hsl(0, 1f, 0.5f) == 0xFFFF0000, "hsl(0,1,.5) is not red");
         ok("style-hsl-green", Style.hsl(120, 1f, 0.5f) == 0xFF00FF00, "hsl(120,1,.5) is not green");
         float[] accentHsl = Style.toHsl(Style.ACCENT);
-        ok("style-accent-is-mint", accentHsl[0] > 140f && accentHsl[0] < 165f, "the accent's hue is " + accentHsl[0]);
+        ok("style-accent-is-the-picked-blue", Style.ACCENT == 0xFF2563EB && accentHsl[0] > 215f && accentHsl[0] < 228f,
+                "the accent is #" + Integer.toHexString(Style.ACCENT) + " at hue " + accentHsl[0]
+                + ", not direction 3's #2563EB");
         int[] stops = Style.buttonStops(Style.ACCENT);
         ok("style-top-is-lighter-than-bottom", Style.luminance(stops[0]) > Style.luminance(stops[1]),
                 "the gradient does not go light to dark");
@@ -596,6 +598,42 @@ public class Tests {
                 + " ink contrast " + Math.round(inkTop * 100f) / 100f + ":1 and " + Math.round(inkBottom * 100f) / 100f + ":1"
                 + ", pressed ink " + Math.round(Style.contrast(Style.INK, stops[2]) * 100f) / 100f + ":1 and "
                 + Math.round(Style.contrast(Style.INK, stops[3]) * 100f) / 100f + ":1");
+
+        // 18. direction 3, "03 Glass": the picked colours, the night half derived from them, and the ink
+        // on both. The light values are measured from the sheet he answered; the night values are derived
+        // from the same accent because the sheet is a daylight sheet. Both halves have to hold 4.5:1.
+        ok("dir3-ink-is-white", Style.INK == 0xFFFFFFFF, "the ink on the picked accent is not white");
+        float d3flat = Style.contrast(Style.INK, Style.ACCENT);
+        ok("dir3-white-on-the-picked-accent", d3flat >= 4.5f, "white on #2563EB is " + d3flat + ":1");
+        int[] blue = Style.buttonStops(Style.ACCENT, Style.INK);
+        boolean blueOk = true;
+        String blueDetail = "";
+        for (int i = 0; i < blue.length; i++) {
+            float c = Style.contrast(Style.INK, blue[i]);
+            if (c < 4.5f) { blueOk = false; blueDetail += " stop " + i + " #" + Integer.toHexString(blue[i]) + " is " + c + ":1"; }
+        }
+        ok("dir3-button-stops-carry-white-ink", blueOk, blueDetail);
+        int[] mint = Style.buttonStops(0xFF2BE08B, 0xFF06120D);
+        boolean mintOk = true;
+        for (int i = 0; i < mint.length; i++) if (Style.contrast(0xFF06120D, mint[i]) < 4.5f) mintOk = false;
+        float dTop = Style.lstar(blue[0]) - Style.lstar(blue[2]);
+        float dBot = Style.lstar(blue[1]) - Style.lstar(blue[3]);
+        ok("dir3-the-press-moves-the-face", dTop >= 8f && dBot >= 8f,
+                "the pressed face moves only " + dTop + " and " + dBot + " L*, which is at the edge of noticing");
+        ok("dir3-the-mint-treatment-still-holds", mintOk, "the previous look's stops stopped carrying their ink");
+        ok("dir3-night-ground-carries-text", Style.contrast(Style.NIGHT_TEXT, Style.NIGHT_BG_TOP) >= 4.5f,
+                "night text on the night ground is " + Style.contrast(Style.NIGHT_TEXT, Style.NIGHT_BG_TOP) + ":1");
+        ok("dir3-night-ground-carries-dim", Style.contrast(Style.NIGHT_DIM, Style.NIGHT_BG_TOP) >= 4.5f,
+                "night dim text on the night ground is " + Style.contrast(Style.NIGHT_DIM, Style.NIGHT_BG_TOP) + ":1");
+        ok("dir3-light-ground-carries-text", Style.contrast(0xFF0F1113, 0xFFF8FBFF) >= 4.5f, "light text on the light ground is under 4.5:1");
+        ok("dir3-light-ground-carries-dim", Style.contrast(0xFF5A6B80, 0xFFE9F2FE) >= 4.5f, "light dim text on the light ground is under 4.5:1");
+        ok("dir3-light-card-is-not-the-ground", 0xFFFAFCFF != 0xFFF8FBFF, "the card fill and the ground are the same colour");
+        System.out.println("  press: L* " + Math.round(Style.lstar(blue[0])) + "->" + Math.round(Style.lstar(blue[2]))
+                + " and " + Math.round(Style.lstar(blue[1])) + "->" + Math.round(Style.lstar(blue[3])) + " (dL* "
+                + Math.round(dTop) + "/" + Math.round(dBot) + ")");
+        System.out.println("  direction 3: white on accent " + Math.round(d3flat * 100f) / 100f + ":1, night text "
+                + Math.round(Style.contrast(Style.NIGHT_TEXT, Style.NIGHT_BG_TOP) * 100f) / 100f + ":1, night dim "
+                + Math.round(Style.contrast(Style.NIGHT_DIM, Style.NIGHT_BG_TOP) * 100f) / 100f + ":1");
 
         System.out.println("\nRESULT pass=" + pass + " fail=" + fail);
         if (fail > 0) System.exit(1);

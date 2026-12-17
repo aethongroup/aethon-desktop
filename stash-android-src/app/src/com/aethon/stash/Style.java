@@ -19,6 +19,12 @@ public final class Style {
     public static final int SHADOW_DP = 8;
     /** The shadow while pressed: the reference's 0 2px 6px. */
     public static final int PRESSED_SHADOW_DP = 2;
+    /**
+     * How far the face moves, in L*, when it is pressed. Ten points is well clear of the 2.3 that counts as
+     * "just noticeable" in deltaE2000, so the press reads at phone size on the face itself and does not lean
+     * on the shadow alone.
+     */
+    public static final float PRESS_LSTAR = 10f;
     /** The corner radius of a primary button, in dp. */
     public static final int RADIUS_DP = 16;
     /** How far the bottom stop turns the hue away from the accent, in degrees (the reference's +24). */
@@ -28,8 +34,30 @@ public final class Style {
      * its own defaults, so there is one source of truth for the colour the gradient is built from and the
      * colour that has to stay readable on it - and a JVM test can check the second without Android.
      */
-    public static final int ACCENT = 0xFF2BE08B;
-    public static final int INK = 0xFF06120D;
+    public static final int ACCENT = 0xFF2563EB;   // direction 3, "03 Glass": measured from the sheet
+    public static final int INK = 0xFFFFFFFF;      // the ink the sheet puts on that accent
+
+    // --- direction 3, the night half ---------------------------------------------------------------
+    // He picked a daylight look: the sheet's panels are all light, whatever its filename says. His own
+    // rule of 2026-12-12 23:12 is that every picked look has a night side, so the night half is derived
+    // from the same accent rather than from a second colour - one hue, the accent's, taken down to a
+    // ground dark enough for the light ink to hold. Derived, not read: nothing in the sheet shows it.
+    // Written as the values hsl() produced, so the release's own checker can read them out of this file:
+    // NIGHT_BG_TOP = hsl(220, 0.42, 0.09), NIGHT_BG_BOTTOM = hsl(220, 0.50, 0.05),
+    // NIGHT_TEXT = hsl(220, 0.30, 0.96), NIGHT_DIM = hsl(220, 0.18, 0.66),
+    // NIGHT_SHEET = 0xE6 alpha over hsl(220, 0.40, 0.10).
+    public static final int NIGHT_BG_TOP = 0xFF0D1421;
+    public static final int NIGHT_BG_BOTTOM = 0xFF060B13;
+    public static final int NIGHT_TEXT = 0xFFF2F4F8;
+    public static final int NIGHT_DIM = 0xFF99A3B8;
+    public static final int NIGHT_SHEET = 0xE60F1624;
+
+    /**
+     * How far the shipped button's gradient turns the hue. The reference turns it 24 degrees, which took the
+     * mint look from mint to teal and reads as one family. On the blue accent the same 24 degrees lands in
+     * indigo, and direction 3 is a one-hue look, so the shipped shift is 8: still a gradient, still blue.
+     */
+    public static final float SHIPPED_HUE_SHIFT = 8f;
 
     private Style() { }
 
@@ -79,17 +107,84 @@ public final class Style {
      * this app's accent; the bottom turns the hue and darkens, which is what gives the face its depth.
      */
     public static int[] buttonStops(int accent) {
+        return buttonStops(accent, INK);
+    }
+
+    /**
+     * The four stops for one accent and the ink that will sit on them.
+     *
+     * The treatment is the same whatever the colour; what changes is which way a stop has to move for the
+     * ink to stay readable. With a dark ink the faces are lifted until they clear 4.5:1 (the mint look),
+     * and with a light ink they are taken down until they do (the blue look, where white on a lifted
+     * #2563EB would land near 3:1). The reference's own proportions are kept as the starting point, so the
+     * gradient still runs light-to-dark and the press still darkens both ends.
+     */
+    public static int[] buttonStops(int accent, int ink) {
+        return buttonStops(accent, ink, HUE_SHIFT);
+    }
+
+    public static int[] buttonStops(int accent, int ink, float hueShift) {
         float[] hsl = toHsl(accent);
         float h = hsl[0], s = hsl[1], l = hsl[2];
-        int top = hsl(h, s, clamp(l + 0.04f, 0f, 0.94f));
-        int bottom = hsl(h + HUE_SHIFT, s * 0.94f, clamp(l * 0.74f, 0.18f, 0.9f));
+        int top = fit(hsl(h, s, clamp(l + 0.04f, 0f, 0.94f)), ink);
+        int bottom = fit(hsl(h + hueShift, s * 0.94f, clamp(l * 0.74f, 0.18f, 0.9f)), ink);
         // The pressed face is darker than the resting one and no darker than the ink can still be read on:
         // at the reference's own depth the ink falls to 3.9:1 on the bottom stop, under the 4.5:1 this app
         // holds text to. So the press travels and tightens the shadow (3dp, 8->2dp) and the face darkens
         // less far than the CSS does, because the ink here is a fixed dark and not white.
-        int pressTop = hsl(h, s * 0.98f, clamp(l * 0.90f, 0.15f, 0.9f));
-        int pressBottom = hsl(h + HUE_SHIFT, s * 0.92f, clamp(l * 0.68f, 0.12f, 0.85f));
+        // The press moves by a perceptual step, not by a multiplier. A multiplier compresses as the face gets
+        // darker: on the blue look the resting bottom sits at L* 29 and a 0.68 multiplier moved it 2.3 in
+        // deltaE, which is the threshold of noticing - the button did not answer the finger at its lower half.
+        // Ten L* points is a change nobody has to look for, and fit() still has the last word on the ink.
+        int pressTop = fit(shiftLstar(top, -PRESS_LSTAR), ink);
+        int pressBottom = fit(shiftLstar(bottom, -PRESS_LSTAR), ink);
         return new int[]{top, bottom, pressTop, pressBottom};
+    }
+
+    /** CIE L* of an opaque colour, 0..100. The perceptual axis a press has to move along. */
+    public static float lstar(int color) {
+        double y = Math.max(0.0, luminance(color));
+        return (float) (116.0 * Math.cbrt(y) - 16.0);
+    }
+
+    /** The same colour, dL L* points lighter (positive) or darker (negative), found by stepping the HSL
+     *  lightness so the hue and the chroma stay where the look put them. */
+    public static int shiftLstar(int color, float dL) {
+        float[] c = toHsl(color);
+        float target = lstar(color) + dL;
+        if (target < 4f) target = 4f;
+        if (target > 96f) target = 96f;
+        float l = c[2];
+        float step = dL < 0 ? -0.004f : 0.004f;
+        int best = color;
+        float bestGap = Math.abs(lstar(color) - target);
+        for (int i = 0; i < 250; i++) {
+            l = clamp(l + step, 0.02f, 0.99f);
+            int cand = hsl(c[0], c[1], l);
+            float gap = Math.abs(lstar(cand) - target);
+            if (gap < bestGap) { bestGap = gap; best = cand; }
+            if (gap < 0.4f) return cand;
+            if ((step < 0 && l <= 0.02f) || (step > 0 && l >= 0.99f)) break;
+        }
+        return best;
+    }
+
+    /**
+     * Moves a stop's lightness away from the ink until the pair clears 4.5:1, and stops at the floor rather
+     * than turning the button black. The floor is a visible button in the worst case, not a guarantee: the
+     * test that pins 4.5:1 on all four stops is what says whether a colour can carry this treatment at all.
+     */
+    static int fit(int color, int ink) {
+        float[] c = toHsl(color);
+        boolean inkIsLight = luminance(ink) > 0.5f;
+        float l = c[2];
+        for (int i = 0; i < 60; i++) {
+            int now = hsl(c[0], c[1], l);
+            if (contrast(now, ink) >= 4.6f) return now;
+            l = inkIsLight ? clamp(l - 0.01f, 0.06f, 0.98f) : clamp(l + 0.01f, 0.06f, 0.98f);
+            if (l <= 0.06f || l >= 0.98f) break;
+        }
+        return hsl(c[0], c[1], l);
     }
 
     /** WCAG relative luminance of an opaque ARGB colour. */
