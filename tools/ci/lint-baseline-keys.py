@@ -82,6 +82,35 @@ PROSE = {'why', 'reason', 'note', '_comment', '_doc', '_note', 'carried', 'retir
 # question gets answered: parts=[(kind, where)], note = what the key is, hint_line_ok = whether a "line"
 # field in this file has been checked against the reader that matches on it.
 BASELINES = {
+    'asset-baseline.json': dict(
+        parts=[('map', 'assets')],
+        numeric_key_ok=True,
+        note='key is the asset id and the value is its digest. The id names the thing; the digest is the measurement '
+             'beside it, and the file says what to do when one changes: do not update it, that is a replaced kit'),
+    'credential-probes.json': dict(
+        parts=[('records', 'credentials')],
+        identity=['name'],
+        note='key is the credential name; the probe and the interval beside it say how it is proved and how often, '
+             'which is evidence about the credential and not part of its name'),
+    'direct-publishes.json': dict(
+        parts=[('map', 'lanes'), ('strings', 'placeholder_lanes')],
+        note='key is the workflow file - the lane that publishes without the gate - which is the thing, not a line. '
+             'The lanes carry "lines" as evidence of where the publish sits, which is not identity; the '
+             'placeholder_lanes list is the same workflow names, written before a reason was recorded for each'),
+    'secret-guard-debt.json': dict(
+        parts=[('map', 'pairs'), ('map', 'unguarded')],
+        note='key is <workflow>:<job>:<secret> in pairs and <workflow> in unguarded - the job that reads a secret, '
+             'which is the defect; a job that starts guarding is a row to delete'),
+    'served-doc-commit-debt.txt': dict(
+        parts=[('lines', None)],
+        key_words=1,
+        note='key is the surface name and the reason beside it. The surface is the thing; a document URL or a line '
+             'would move, and the file only shrinks - a carried surface that starts naming a written commit fails'),
+    'unbounded-reads-allowlist.txt': dict(
+        parts=[('lines', None)],
+        key_words=2,
+        note='a count per script, not a key: fails on growth, prompts on shrink (lint-unbounded-reads.py). The '
+             'script path is the identity and the number is how many unbounded reads it still carries'),
     'build-checkout-refs-baseline.json': dict(
         parts=[('count', 'moving_ref_build_checkouts')],
         note='one count: build checkouts that take a ref that moves. It is a count and not a key on purpose - the '
@@ -263,7 +292,7 @@ POSITION = [
 ]
 
 
-def keys_of(doc, kind, where, identity_fields=None):
+def keys_of(doc, kind, where, identity_fields=None, key_words=None):
     """The identity strings of one part of one baseline document.
 
     Each item is (key, shape) and, for a record, the record's non-prose fields as a third element, because a
@@ -286,7 +315,13 @@ def keys_of(doc, kind, where, identity_fields=None):
             # A tab starts the reason too: evidence-exceptions.txt writes `<evidence id>\t<why it is
             # excepted>`, and the why legitimately names the commit and the date the exception was taken.
             # The same principle as the comment - the key is what sits before the prose, not the prose.
-            out.append((ln.partition('#')[0].split('\t')[0].strip(), 'line'))
+            key = ln.partition('#')[0].split('\t')[0].strip()
+            if key_words:
+                # Some ratchets write '<identity> <count> <reason>' with no comment marker, so the reason would
+                # otherwise become part of the key and a reason that names a date would read as a stale key.
+                # key_words says how many leading fields are the identity; the rest is prose.
+                key = ' '.join(key.split()[:key_words])
+            out.append((key, 'line'))
         return out
     part = doc if where == '.' else (doc.get(where) if isinstance(doc, dict) else None)
     if part is None:
@@ -351,7 +386,7 @@ def scan_file(path, spec):
     except Exception as exc:  # a baseline that cannot be read is a 3, never a pass
         return [('COULD NOT READ %s: %s' % (path, exc), 3)], [], 0
     for kind, where in spec['parts']:
-        got = keys_of(doc, kind, where, spec.get('identity'))
+        got = keys_of(doc, kind, where, spec.get('identity'), spec.get('key_words'))
         if not got and where is not None and kind in ('records', 'paths', 'strings', 'map', 'counts') and (
                 doc if where == '.' else doc.get(where)) is None:
             fails.append(('%s: the part %r named in BASELINES is not in the file' % (path, where), 1))
@@ -370,6 +405,11 @@ def scan_file(path, spec):
                               'empty, so the entry cannot be matched to anything: %r' % (path, key[:160]), 1))
                 continue
             for pattern, why in POSITION:
+                # A numeric id is a run or job id unless the file says its ids ARE the artifacts. GitHub's
+                # release asset ids are numbers, they name the file rather than an execution, and they are what
+                # asset-baseline.json compares a re-upload against - so the file declares that, with a reason.
+                if pattern is RUN_ID and spec.get('numeric_key_ok'):
+                    continue
                 if pattern.search(key):
                     fails.append(('%s: a key carries %s: %r' % (path, why, key[:160]), 1))
                     break

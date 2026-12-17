@@ -1,6 +1,6 @@
 {
  "note": "Jobs that had no timeout-minutes when this rule was written, on 2026-12-13. This list may only shrink: fix a job, remove its line here.",
- "count": 292,
+ "count": 290,
  "jobs": [
   "almahdy-android.yml::publish",
   "apkfix1.yml::fix",
@@ -258,8 +258,6 @@
   "styled-eon-191.yml::linux",
   "styled-eon-192.yml::linux",
   "styled-eon-193.yml::linux",
-  "styled-lucid-sentrix.yml::linux",
-  "styled-lucid-sentrix.yml::publish",
   "styled-omniverse-510.yml::linux",
   "styled-omniverse-510.yml::publish",
   "styled-omniverse-520.yml::linux",

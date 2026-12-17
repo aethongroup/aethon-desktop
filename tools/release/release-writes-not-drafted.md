@@ -133,7 +133,6 @@ Counts by family: omniverse 48, prism 20, sentrix 19, release 7, styled 6, corte
 | sentrix-desk-229.yml | sentrix | `${{ matrix.tag }}` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
 | stash-release.yml | stash | `"$TAG"` | no | this repository | create with --draft, upload, then one final `gh release edit --draft=false` |
 | styled-aethon.yml | styled | `${{ matrix.tag }}` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
-| styled-lucid-sentrix.yml | styled | `${{ matrix.tag }}` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
 | styled-prism-1018.yml | styled | `${{ matrix.tag }}` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
 | styled-prism-1019.yml | styled | `${{ matrix.tag }}` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
 | styled-release.yml | styled | `${{ matrix.tag }}` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |

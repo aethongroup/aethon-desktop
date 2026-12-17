@@ -536,12 +536,6 @@
    "why": "the pipeline reads head's status, not true)'s"
   },
   {
-   "file": ".github/workflows/styled-lucid-sentrix.yml",
-   "line": 54,
-   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
-   "why": "the pipeline reads head's status, not true)'s"
-  },
-  {
    "file": ".github/workflows/styled-sentrix-210.yml",
    "line": 51,
    "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
