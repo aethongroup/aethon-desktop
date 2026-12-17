@@ -64,6 +64,15 @@ jobs:
           fi
           echo "credentials present"
 
+      # 3d688b2 removed this checkout as collateral while removing the secret guard: its diff deleted the
+      # guard's step and the block above it, and the checkout was in that block. Run 50055882974 then failed
+      # at "Say which commit of the product this deploys" because no step had put the repository on disk.
+      # Restored as it was, pinned to the run's own commit.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
       - name: Say which commit of the product this deploys
         shell: bash
         run: |
