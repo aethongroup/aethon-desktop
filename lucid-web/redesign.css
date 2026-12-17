@@ -255,6 +255,24 @@ html[data-theme="light"] .sug{background:#FFFFFF !important;border:1px solid rgb
 html[data-theme="light"] .sug .s-ico{background:#F4F2FC;border-color:rgba(20,20,40,.07)}
 .sug::after{content:'';width:7px;height:7px;flex:none;opacity:.6;border-inline-end:1.5px solid currentColor;border-block-start:1.5px solid currentColor;transform:rotate(45deg)}
 [dir="rtl"] .sug::after{transform:rotate(-135deg)}
+
+/* ---- The suggestions are chips, not rows. His words for #10 are «المقترحات شيبس مش صفوف»:
+   the orb is the subject and the starters are a wrap of small pills under it, not five
+   full-width rows with a sentence and a chevron each. The second line is a sentence, so it
+   is not shown in a chip, and a chip does not point anywhere, so the chevron goes. ---- */
+.suggest{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:520px}
+.sug{flex:0 0 auto;display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:8px 14px;width:auto;min-height:0}
+.sug > span:not(.s-ico){display:none}
+.sug::after{display:none !important}
+.sug .s-ico{width:20px;height:20px;border-radius:6px}
+.sug b{font-size:13px;font-weight:600}
+
+/* ---- One + holding the three tools, which is what he asked for on 2026-12-13. ---- */
+.composer-tools{position:relative}
+.tools-menu{position:absolute;inset-inline-start:0;bottom:calc(100% + 8px);display:flex;gap:8px;padding:8px;border-radius:16px;background:color-mix(in srgb,var(--bg2) 92%,transparent);border:1px solid var(--line2);box-shadow:0 14px 34px rgba(2,2,20,.35);z-index:60;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+html[data-theme="light"] .tools-menu{background:rgba(255,255,255,.97);box-shadow:0 14px 30px rgba(30,26,60,.16)}
+.tools-menu[hidden]{display:none}
+
 @media (max-width:720px){ .sug span{display:none} }
 
 /* ---------- secondary surfaces: bottom sheets with a grab handle ---------- */
