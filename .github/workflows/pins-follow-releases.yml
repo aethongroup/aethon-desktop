@@ -44,6 +44,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # THE GUARD NEEDS ITS OWN SCRIPT BEFORE IT CAN GUARD ANYTHING. This step used to run
+      # `bash tools/ci/require-secret.sh` as the first step of the job, before any checkout - so the
+      # file was not on the runner at all, bash exited 127, and the job died naming a token that was
+      # perfectly fine. Measured 2026-12-17 on run 50053002228: eighteen seconds, "tools/ci/require-secret.sh:
+      # No such file or directory", the pins never moved and the site could not deploy. The repository
+      # that holds the script is this one, so it is checked out first, at a path of its own, and every
+      # call below names that path.
+      - name: Check out this repository for its guard
+        uses: actions/checkout@v4
+        with:
+          path: harness
+          sparse-checkout: tools/ci
+          sparse-checkout-cone-mode: false
+      - name: The token this job needs, read before it is used
+        # A lane that cannot read its token must refuse, not report clean. tools/ci/require-secret.sh
+        # exits 3 naming the secret and this reason when the value is empty or its probe fails, and
+        # leaves a marker the last step of this run asserts.
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: bash harness/tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job publishes"
       - name: Check out the site whose pins move
         # aethongroup/site-datum, not datumhq. Measured 2026-12-13 23:19: the Pages project datumhq has
         # source: null, so Cloudflare names no repo, and the only link from the live host to a repo is the
@@ -65,13 +85,9 @@ jobs:
           token: ${{ secrets.RELEASE_TOKEN }}
           path: datumhq
           fetch-depth: 0
-      - name: The token this job needs, read before it is used
-        # A lane that cannot read its token must refuse, not report clean. tools/ci/require-secret.sh
-        # exits 3 naming the secret and this reason when the value is empty or its probe fails, and
-        # leaves a marker the last step of this run asserts.
-        env:
-          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job publishes"
+      # THE GUARD IS NOT REPEATED HERE. It ran before any checkout at the top of this job, from the
+      # harness copy. A second copy in this position called tools/ci/require-secret.sh against the
+      # datumhq checkout, which does not carry it - the same exit 127 one step later.
       - name: Check out the site that serves datumhq.pages.dev
         # Two hosts read a pin table and there is one writer, so this run writes both. aethongroup/datumhq
         # feeds the datum-dl door (downloads-page.yml runs its tools/deploy.sh against that project);
@@ -196,4 +212,4 @@ jobs:
         if: always()
         # The half that survives the next workflow: a run that never called the guard cannot report
         # success, because this step asks for the marker the guard leaves and exits 3 without it.
-        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
+        run: bash harness/tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
