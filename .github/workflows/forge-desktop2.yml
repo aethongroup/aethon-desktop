@@ -410,6 +410,21 @@ jobs:
       # while the release it just created is fine - a verdict that disagrees with reality.
       actions: write
     steps:
+      - name: The token this job needs, read before it is used
+        # This job has no checkout, so tools/ci/require-secret.sh is not in the workspace and the runner would
+        # fail at 127 trying to run it. The check below is the same rule inline: refuse on an empty value, name
+        # the secret and the reason, and leave the same marker so the assertion at the end can read it.
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          v="${RELEASE_TOKEN-}"
+          if [ -z "$v" ]; then
+            echo "COULD-NOT-RUN: RELEASE_TOKEN is empty or unset, and this run needs it for what this job uses it for. A lane that cannot read its credential must refuse, not report clean." >&2
+            exit 3
+          fi
+          mkdir -p "${RUNNER_TEMP:-/tmp}/secret-guard"
+          printf 'secret=RELEASE_TOKEN\nread_at=%s\nlength=%d\nwhy=what this job uses it for\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${#v}" > "${RUNNER_TEMP:-/tmp}/secret-guard/RELEASE_TOKEN"
+          echo "RELEASE_TOKEN is set (${#v} characters) and the inline guard passed"
       - name: The version to publish comes from the tree that built these bytes, not from this file
         id: ver
         shell: bash
@@ -709,3 +724,12 @@ jobs:
             *) echo "FAIL: the feed reader exited $rc, which is not 0 (pass), 1 (wrong pointer), 3 (blind) or 4 (behind). An exit code nobody planned for is a defect in the tooling."
                exit 1 ;;
           esac
+      - name: Every secret this run needed was read through the guard
+        if: always()
+        # The assertion reads the marker the guard leaves, so a run that never read its credential cannot pass it.
+        run: |
+          if [ ! -f "${RUNNER_TEMP:-/tmp}/secret-guard/RELEASE_TOKEN" ]; then
+            echo "COULD-NOT-RUN: this run never read RELEASE_TOKEN, so whatever it produced is not evidence about it." >&2
+            exit 3
+          fi
+          echo "guarded: RELEASE_TOKEN - read by the guard in this run"

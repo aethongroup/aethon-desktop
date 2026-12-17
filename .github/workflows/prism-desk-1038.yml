@@ -288,6 +288,21 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: The token this job needs, read before it is used
+        # This job has no checkout, so tools/ci/require-secret.sh is not in the workspace and the runner would
+        # fail at 127 trying to run it. The check below is the same rule inline: refuse on an empty value, name
+        # the secret and the reason, and leave the same marker so the assertion at the end can read it.
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          v="${RELEASE_TOKEN-}"
+          if [ -z "$v" ]; then
+            echo "COULD-NOT-RUN: RELEASE_TOKEN is empty or unset, and this run needs it for what this job uses it for. A lane that cannot read its credential must refuse, not report clean." >&2
+            exit 3
+          fi
+          mkdir -p "${RUNNER_TEMP:-/tmp}/secret-guard"
+          printf 'secret=RELEASE_TOKEN\nread_at=%s\nlength=%d\nwhy=what this job uses it for\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${#v}" > "${RUNNER_TEMP:-/tmp}/secret-guard/RELEASE_TOKEN"
+          echo "RELEASE_TOKEN is set (${#v} characters) and the inline guard passed"
       - uses: actions/download-artifact@v4
         with:
           name: linux-PRISM-137
@@ -434,12 +449,36 @@ jobs:
           if git diff --cached --quiet; then echo "the branch already carries this evidence; nothing new to commit"; exit 0; fi
           git commit -m "linux ui flows evidence" || { echo "FAIL: the evidence was not committed, so this run saved nothing and the step would otherwise have gone green"; exit 1; }
           git push origin prism1038-evidence-PRISM || git push -f origin prism1038-evidence-PRISM || { echo "FAIL: the evidence commit was made but never pushed, so the record exists only on this runner"; exit 1; }
+      - name: Every secret this run needed was read through the guard
+        if: always()
+        # The assertion reads the marker the guard leaves, so a run that never read its credential cannot pass it.
+        run: |
+          if [ ! -f "${RUNNER_TEMP:-/tmp}/secret-guard/RELEASE_TOKEN" ]; then
+            echo "COULD-NOT-RUN: this run never read RELEASE_TOKEN, so whatever it produced is not evidence about it." >&2
+            exit 3
+          fi
+          echo "guarded: RELEASE_TOKEN - read by the guard in this run"
   publish:
     needs: [build, linux, linux-ui]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - name: The token this job needs, read before it is used
+        # This job has no checkout, so tools/ci/require-secret.sh is not in the workspace and the runner would
+        # fail at 127 trying to run it. The check below is the same rule inline: refuse on an empty value, name
+        # the secret and the reason, and leave the same marker so the assertion at the end can read it.
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          v="${RELEASE_TOKEN-}"
+          if [ -z "$v" ]; then
+            echo "COULD-NOT-RUN: RELEASE_TOKEN is empty or unset, and this run needs it for what this job uses it for. A lane that cannot read its credential must refuse, not report clean." >&2
+            exit 3
+          fi
+          mkdir -p "${RUNNER_TEMP:-/tmp}/secret-guard"
+          printf 'secret=RELEASE_TOKEN\nread_at=%s\nlength=%d\nwhy=what this job uses it for\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${#v}" > "${RUNNER_TEMP:-/tmp}/secret-guard/RELEASE_TOKEN"
+          echo "RELEASE_TOKEN is set (${#v} characters) and the inline guard passed"
       - uses: actions/download-artifact@v4
         with:
           name: setup-PRISM-137
@@ -463,3 +502,12 @@ jobs:
           if ! gh release view prism-v1.0.38 $R > /dev/null 2>&1; then gh release create prism-v1.0.38 $R --draft --title "PRISM 1.0.38" --notes "PRISM 1.0.38. DRAFT until both gates pass."; fi
           gh release upload prism-v1.0.38 $R PRISM-Setup-1.0.38.exe ./*.AppImage ./*.deb ./*.sha256
           gh release view prism-v1.0.38 $R
+      - name: Every secret this run needed was read through the guard
+        if: always()
+        # The assertion reads the marker the guard leaves, so a run that never read its credential cannot pass it.
+        run: |
+          if [ ! -f "${RUNNER_TEMP:-/tmp}/secret-guard/RELEASE_TOKEN" ]; then
+            echo "COULD-NOT-RUN: this run never read RELEASE_TOKEN, so whatever it produced is not evidence about it." >&2
+            exit 3
+          fi
+          echo "guarded: RELEASE_TOKEN - read by the guard in this run"

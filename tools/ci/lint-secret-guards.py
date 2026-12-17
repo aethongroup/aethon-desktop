@@ -62,7 +62,16 @@ def guarded_for(text, secret):
     """
     calls = re.search(r'require-secret\.sh\s+' + secret + r'\b', text)
     asserts = re.search(r'--assert-guarded[^\n]*\b' + secret + r'\b', text)
-    return bool(calls and asserts)
+    if calls and asserts:
+        return True
+    # A job with no checkout cannot run the shared script - the runner answers 127 because the file is not in the
+    # workspace - so those jobs carry the same rule inline: refuse on an empty value and leave the same marker.
+    # It is a second implementation, and it is counted as guarded only when BOTH halves are there, the same rule
+    # as the script's.
+    inline_guard = re.search(r'COULD-NOT-RUN: ' + secret + r' is empty', text)
+    inline_marker = re.search(r'secret-guard/' + secret, text)
+    inline_assert = re.search(r'this run never read ' + secret, text)
+    return bool(inline_guard and inline_marker and inline_assert)
 
 
 def scan(directory):

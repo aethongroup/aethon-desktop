@@ -23,6 +23,21 @@ jobs:
   read:
     runs-on: ubuntu-latest
     steps:
+      - name: The token this job needs, read before it is used
+        # This job has no checkout, so tools/ci/require-secret.sh is not in the workspace and the runner would
+        # fail at 127 trying to run it. The check below is the same rule inline: refuse on an empty value, name
+        # the secret and the reason, and leave the same marker so the assertion at the end can read it.
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          v="${CF_API_TOKEN-}"
+          if [ -z "$v" ]; then
+            echo "COULD-NOT-RUN: CF_API_TOKEN is empty or unset, and this run needs it for what this job uses it for. A lane that cannot read its credential must refuse, not report clean." >&2
+            exit 3
+          fi
+          mkdir -p "${RUNNER_TEMP:-/tmp}/secret-guard"
+          printf 'secret=CF_API_TOKEN\nread_at=%s\nlength=%d\nwhy=what this job uses it for\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${#v}" > "${RUNNER_TEMP:-/tmp}/secret-guard/CF_API_TOKEN"
+          echo "CF_API_TOKEN is set (${#v} characters) and the inline guard passed"
       - name: read the zone and every record in it
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
@@ -55,3 +70,12 @@ jobs:
           echo "--- the origin a 523 hides is the content of the proxied record above:"
           echo "--- zone-level 301/redirect and SSL mode:"
           api "https://api.cloudflare.com/client/v4/zones/${zid}/settings/ssl" | jq -c '{ssl: .result.value}'
+      - name: Every secret this run needed was read through the guard
+        if: always()
+        # The assertion reads the marker the guard leaves, so a run that never read its credential cannot pass it.
+        run: |
+          if [ ! -f "${RUNNER_TEMP:-/tmp}/secret-guard/CF_API_TOKEN" ]; then
+            echo "COULD-NOT-RUN: this run never read CF_API_TOKEN, so whatever it produced is not evidence about it." >&2
+            exit 3
+          fi
+          echo "guarded: CF_API_TOKEN - read by the guard in this run"

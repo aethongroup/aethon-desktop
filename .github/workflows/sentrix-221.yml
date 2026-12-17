@@ -513,6 +513,21 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: The token this job needs, read before it is used
+        # This job has no checkout, so tools/ci/require-secret.sh is not in the workspace and the runner would
+        # fail at 127 trying to run it. The check below is the same rule inline: refuse on an empty value, name
+        # the secret and the reason, and leave the same marker so the assertion at the end can read it.
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          v="${RELEASE_TOKEN-}"
+          if [ -z "$v" ]; then
+            echo "COULD-NOT-RUN: RELEASE_TOKEN is empty or unset, and this run needs it for what this job uses it for. A lane that cannot read its credential must refuse, not report clean." >&2
+            exit 3
+          fi
+          mkdir -p "${RUNNER_TEMP:-/tmp}/secret-guard"
+          printf 'secret=RELEASE_TOKEN\nread_at=%s\nlength=%d\nwhy=what this job uses it for\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${#v}" > "${RUNNER_TEMP:-/tmp}/secret-guard/RELEASE_TOKEN"
+          echo "RELEASE_TOKEN is set (${#v} characters) and the inline guard passed"
       - uses: actions/download-artifact@v4
         with:
           name: setup-${{ matrix.p }}
@@ -533,3 +548,12 @@ jobs:
           # release-mutation: draft-only - the isDraft read above is what makes this safe: a release read as not a draft is never deleted here
           if [ "$_draft_sentrix_v2_1_6" = "true" ]; then gh release delete sentrix-v2.1.6 --repo ${{ github.repository }} --yes; fi
           gh release create ${{ matrix.tag }} win/${{ matrix.p }}-Setup.exe lin/*.AppImage lin/*.deb --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes "Sentrix desktop app v2.2.1: the same app as 2.2.1 with the product icon on the Windows installer and app now the same outlined mark as the web and Android app. Windows Setup, Linux AppImage and deb. Unsigned: Windows SmartScreen may warn (More info, Run anyway). Updates the earlier Sentrix desktop app in place and keeps your data. Tested on a CI runner (installer runs, update over the previous version, app flows, all 98 languages, the window buttons, the in-app updater); not on a physical machine."
+      - name: Every secret this run needed was read through the guard
+        if: always()
+        # The assertion reads the marker the guard leaves, so a run that never read its credential cannot pass it.
+        run: |
+          if [ ! -f "${RUNNER_TEMP:-/tmp}/secret-guard/RELEASE_TOKEN" ]; then
+            echo "COULD-NOT-RUN: this run never read RELEASE_TOKEN, so whatever it produced is not evidence about it." >&2
+            exit 3
+          fi
+          echo "guarded: RELEASE_TOKEN - read by the guard in this run"

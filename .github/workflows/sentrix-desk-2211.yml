@@ -470,6 +470,21 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: The token this job needs, read before it is used
+        # This job has no checkout, so tools/ci/require-secret.sh is not in the workspace and the runner would
+        # fail at 127 trying to run it. The check below is the same rule inline: refuse on an empty value, name
+        # the secret and the reason, and leave the same marker so the assertion at the end can read it.
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          v="${RELEASE_TOKEN-}"
+          if [ -z "$v" ]; then
+            echo "COULD-NOT-RUN: RELEASE_TOKEN is empty or unset, and this run needs it for what this job uses it for. A lane that cannot read its credential must refuse, not report clean." >&2
+            exit 3
+          fi
+          mkdir -p "${RUNNER_TEMP:-/tmp}/secret-guard"
+          printf 'secret=RELEASE_TOKEN\nread_at=%s\nlength=%d\nwhy=what this job uses it for\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${#v}" > "${RUNNER_TEMP:-/tmp}/secret-guard/RELEASE_TOKEN"
+          echo "RELEASE_TOKEN is set (${#v} characters) and the inline guard passed"
       - uses: actions/download-artifact@v4
         with:
           name: setup-${{ matrix.p }}
@@ -492,3 +507,12 @@ jobs:
           for f in win/${{ matrix.p }}-Setup.exe lin/*.AppImage lin/*.deb; do (cd "$(dirname $f)" && sha256sum "$(basename $f)" > "$(basename $f).sha256"); done
           ls -l win/*.sha256 lin/*.sha256
           gh release create ${{ matrix.tag }} win/${{ matrix.p }}-Setup.exe win/*.sha256 lin/*.AppImage lin/*.AppImage.sha256 lin/*.deb lin/*.deb.sha256 --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes "Sentrix desktop app v2.2.11: the full automation engine on your computer, with its own database - it works offline. New in 2.2.11: the console drops iPhone from the platform list it never built for, the Workflows panel's three buttons sit on one line instead of stacking, and the eight tabs are visible before you sign in (dimmed, with a tooltip) instead of the page looking empty; German fixes: Runs, Dashboard and Approvals now say Läufe, Übersicht and Genehmigungen, and Owner code and the sign-in field are translated instead of staying English; and the pages now carry a build stamp, so anyone can tell which build a window is running and check it. Closing the window still quits on Windows and Linux. Windows Setup with a random setup style each run, plus Linux AppImage and deb. Unsigned: Windows SmartScreen may warn (More info, Run anyway). Updates the earlier Sentrix desktop app in place and keeps your data. Tested on a CI runner (installer three times with a different style each time, update over 2.2.10, app flows offline and online, all 98 languages, in-app updater); not on a physical machine."
+      - name: Every secret this run needed was read through the guard
+        if: always()
+        # The assertion reads the marker the guard leaves, so a run that never read its credential cannot pass it.
+        run: |
+          if [ ! -f "${RUNNER_TEMP:-/tmp}/secret-guard/RELEASE_TOKEN" ]; then
+            echo "COULD-NOT-RUN: this run never read RELEASE_TOKEN, so whatever it produced is not evidence about it." >&2
+            exit 3
+          fi
+          echo "guarded: RELEASE_TOKEN - read by the guard in this run"
