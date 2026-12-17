@@ -184,8 +184,11 @@ html[data-theme="light"] .composer{background:#FFFFFF !important;box-shadow:0 6p
 /* `.vc-top` and its language button were drawn for the dark ground: their label, timer and "AR" keep the
    dark theme's lavender-white (rgb(233,227,255)) in light mode, so on a light card they vanish. Measured on
    the live page, and the light theme's own rule is more specific than `.vc-top span`, so the override has to
-   carry `html[data-theme]` to win. The capsule takes the theme's panel and the theme's ink, which reads in both. */
+   carry `html[data-theme]` to win. The capsule takes the theme's panel and the theme's ink, which reads in both.
+   The ink variable is `--txt` (#F1F1F7 dark, #14161A light); `--ink` does not exist in this build, and a
+   declaration that names it is dropped silently - which is exactly how this screen stayed unreadable while
+   the rule looked present. */
 html[data-theme] .vc-top{background:var(--panel2) !important;border:0 !important;box-shadow:none !important}
 html[data-theme] .vc-top span,
 html[data-theme] .vc-top b,
-html[data-theme] .vc-lang{color:var(--ink) !important}
+html[data-theme] .vc-lang{color:var(--txt) !important}
