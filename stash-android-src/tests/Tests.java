@@ -569,6 +569,34 @@ public class Tests {
         UpdateInfo abiOlder = Feed.pick(abiFeed, "stash-android-v", "1.1.5", 10105, new String[]{"x86_64"});
         ok("abi-older-feed-is-not-an-update", abiOlder == null, "an older feed was reported as something other than no update");
 
+        // 17. the button treatment: the gradient's stops, its depth, and the ink that sits on them
+        // Ported from the look chosen for Al-Hayat Room. The shape is the part that was chosen; the colours
+        // come from this app's accent. The reference values are pinned here so a drift is a failing test
+        // rather than a look somebody has to notice on a phone.
+        eq("style-press-depth", String.valueOf(Style.PRESS_DEPTH_DP), "3");
+        eq("style-shadow", String.valueOf(Style.SHADOW_DP), "8");
+        eq("style-pressed-shadow", String.valueOf(Style.PRESSED_SHADOW_DP), "2");
+        eq("style-radius", String.valueOf(Style.RADIUS_DP), "16");
+        ok("style-hsl-red", Style.hsl(0, 1f, 0.5f) == 0xFFFF0000, "hsl(0,1,.5) is not red");
+        ok("style-hsl-green", Style.hsl(120, 1f, 0.5f) == 0xFF00FF00, "hsl(120,1,.5) is not green");
+        float[] accentHsl = Style.toHsl(Style.ACCENT);
+        ok("style-accent-is-mint", accentHsl[0] > 140f && accentHsl[0] < 165f, "the accent's hue is " + accentHsl[0]);
+        int[] stops = Style.buttonStops(Style.ACCENT);
+        ok("style-top-is-lighter-than-bottom", Style.luminance(stops[0]) > Style.luminance(stops[1]),
+                "the gradient does not go light to dark");
+        ok("style-press-darkens", Style.luminance(stops[2]) < Style.luminance(stops[0])
+                && Style.luminance(stops[3]) < Style.luminance(stops[1]), "the pressed face is not darker than the resting one");
+        float inkTop = Style.contrast(Style.INK, stops[0]), inkBottom = Style.contrast(Style.INK, stops[1]);
+        ok("style-ink-on-top", inkTop >= 4.5f, "ink on the top stop is " + inkTop + ":1, under 4.5:1");
+        ok("style-ink-on-bottom", inkBottom >= 4.5f, "ink on the bottom stop is " + inkBottom + ":1, under 4.5:1");
+        ok("style-ink-on-pressed", Style.contrast(Style.INK, stops[2]) >= 4.5f
+                && Style.contrast(Style.INK, stops[3]) >= 4.5f, "ink on the pressed face drops under 4.5:1");
+        System.out.println("  button stops: top #" + Integer.toHexString(stops[0]) + " bottom #" + Integer.toHexString(stops[1])
+                + " pressed #" + Integer.toHexString(stops[2]) + "/#" + Integer.toHexString(stops[3])
+                + " ink contrast " + Math.round(inkTop * 100f) / 100f + ":1 and " + Math.round(inkBottom * 100f) / 100f + ":1"
+                + ", pressed ink " + Math.round(Style.contrast(Style.INK, stops[2]) * 100f) / 100f + ":1 and "
+                + Math.round(Style.contrast(Style.INK, stops[3]) * 100f) / 100f + ":1");
+
         System.out.println("\nRESULT pass=" + pass + " fail=" + fail);
         if (fail > 0) System.exit(1);
     }

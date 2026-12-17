@@ -4,7 +4,9 @@ import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.util.Log;
 
 import java.io.ByteArrayOutputStream;
@@ -106,7 +108,7 @@ public final class Theme {
         return tok(name, dark ? darkValue : lightValue);
     }
 
-    public static int accent() { return tok("accent", 0xFF2BE08B); }
+    public static int accent() { return tok("accent", Style.ACCENT); }
     public static int accentDim() { return tok("accentDim", 0x332BE08B, 0x3320B06C); }
     public static int text() { return tok("text", 0xFFF1F7F4, 0xFF0B1412); }
     public static int dim() { return tok("dim", 0xFF9FB3AC, 0xFF4A5854); }
@@ -120,7 +122,7 @@ public final class Theme {
     // colours above are: a look that leaves thirteen elements behind reads as broken in the extremes,
     // and each of those thirteen would come back later as a defect. Named with the value it had, so
     // nothing about the shipping look moved when they were brought in here.
-    public static int onAccent() { return tok("onAccent", 0xFF06120D); }          // ink on the accent fill
+    public static int onAccent() { return tok("onAccent", Style.INK); }           // ink on the accent fill
     public static int ripple() { return tok("ripple", 0x33FFFFFF); }              // the press ripple's own colour
     public static int track() { return tok("track", 0x22FFFFFF, 0x14000000); }    // an empty progress bar
     public static int sheetBg() { return tok("sheetBg", 0xE6101B21, 0xE6F4FAF8); } // the format sheet's card
@@ -145,6 +147,26 @@ public final class Theme {
         g.setStroke(UI.dp(1), stroke());
         return g;
     }
+
+    // --- the button treatment chosen for Al-Hayat Room, in this app's own colours -------------------
+    // The face is a state list, so a disabled button loses the colour and the shadow without any screen
+    // having to remember to say so, and a press darkens without a second drawable being built per button.
+    public static Drawable buttonFace(int radiusDp) {
+        int[] s = Style.buttonStops(accent());
+        StateListDrawable sl = new StateListDrawable();
+        sl.addState(new int[]{-android.R.attr.state_enabled}, solid(disabledFill(), radiusDp));
+        sl.addState(new int[]{android.R.attr.state_pressed}, gradient(radiusDp, s[2], s[3]));
+        sl.addState(new int[0], gradient(radiusDp, s[0], s[1]));
+        return sl;
+    }
+
+    public static GradientDrawable gradient(int radiusDp, int top, int bottom) {
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{top, bottom});
+        g.setCornerRadius(UI.dp(radiusDp));
+        return g;
+    }
+
+    public static int disabledFill() { return tok("disabledFill", 0x1FFFFFFF, 0x14000000); }
 
     public static GradientDrawable solid(int color, int radiusDp) {
         GradientDrawable g = new GradientDrawable();

@@ -9,8 +9,10 @@ import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
 import android.view.WindowInsets;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -90,11 +92,58 @@ public final class UI {
     public static TextView button(Context c, String label, boolean primary) {
         TextView b = text(c, label, 15, primary ? Theme.onAccent() : Theme.text(), true);
         b.setGravity(Gravity.CENTER);
-        b.setBackground(primary ? Theme.solid(Theme.accent(), 16) : Theme.glass(16, 0.8f));
         int ph = dp(18), pv = dp(13);
         b.setPadding(ph, pv, ph, pv);
+        if (primary) {
+            // The treatment chosen for Al-Hayat Room, in STASH's colours: a diagonal gradient, a real drop
+            // shadow, a press that travels down and darkens, and a disabled state that loses both. The face
+            // is a state list (Theme.buttonFace), so the colour and the shadow answer the state by
+            // themselves; the outline is what gives the shadow a rounded shape to cast.
+            b.setBackground(Theme.buttonFace(Style.RADIUS_DP));
+            b.setOutlineProvider(roundOutline(Style.RADIUS_DP));
+            b.setClipToOutline(true);
+            b.setElevation(dp(Style.SHADOW_DP));
+            depth(b);
+        } else {
+            b.setBackground(Theme.glass(16, 0.8f));
+        }
         press(b);
         return b;
+    }
+
+    /** The rounded outline a primary button's shadow is cast from. */
+    static ViewOutlineProvider roundOutline(final int radiusDp) {
+        return new ViewOutlineProvider() {
+            public void getOutline(View v, android.graphics.Outline o) {
+                o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(radiusDp));
+            }
+        };
+    }
+
+    /**
+     * The press: the face travels down and its shadow tightens, as the reference does. It returns false so
+     * the click still happens - this moves the button, it does not consume the touch.
+     */
+    static void depth(final View v) {
+        final float rest = dp(Style.SHADOW_DP), down = dp(Style.PRESSED_SHADOW_DP);
+        v.setOnTouchListener(new View.OnTouchListener() {
+            public boolean onTouch(View view, MotionEvent e) {
+                switch (e.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        view.setElevation(down);
+                        view.setTranslationY(dp(Style.PRESS_DEPTH_DP));
+                        break;
+                    case MotionEvent.ACTION_UP:
+                    case MotionEvent.ACTION_CANCEL:
+                        view.setElevation(rest);
+                        view.setTranslationY(0);
+                        break;
+                    default:
+                        break;
+                }
+                return false;
+            }
+        });
     }
 
     public static TextView chip(Context c, String label, boolean on) {
