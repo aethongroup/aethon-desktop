@@ -477,6 +477,30 @@ jobs:
           echo "the hub is live at $ALIAS - asked, not assumed"
           echo "HUB_URL=$ALIAS" >> "$GITHUB_ENV"
 
+      - name: The page states the version the feed serves
+        # The page is the surface a person looks at to see whether the app they have is current, and it has
+        # been four releases behind its own feed since this morning: build.json said 1.1.11 while the feed
+        # served 1.1.14. The scheduled page-vs-feed gate catches that half an hour later from outside; this
+        # catches it in the run that caused it, which is the run a person can still fix. Both reads are
+        # cache-busted, because the bare URLs are edge-cached and a cached document is the previous deploy's.
+        env:
+          HUB_ROUTE: https://datum-dl.pages.dev/version/hub
+          HUB_LIVE: https://datum-hub-4o8.pages.dev/build.json
+        run: |
+          set -e
+          NOW=$(date +%s)
+          PAGE=$(curl -sS --max-time 20 "$HUB_LIVE?x=$NOW" | python3 -c "import json,sys;print(json.load(sys.stdin).get('version',''))" 2>/dev/null || true)
+          FEED=""
+          for i in 1 2 3 4 5 6; do
+            FEED=$(curl -sS --max-time 20 "$HUB_ROUTE/windows?x=$NOW$i" | python3 -c "import json,sys;print(json.load(sys.stdin).get('version',''))" 2>/dev/null || true)
+            [ -n "$FEED" ] && break
+            echo "  attempt $i: the feed route answered no version yet; waiting 10s"
+            sleep 10
+          done
+          [ -n "$FEED" ] || { echo "COULD-NOT-RUN: the feed route answered no version, so the page was not compared with it"; exit 3; }
+          echo "page $PAGE, feed $FEED"
+          [ "$PAGE" = "$FEED" ] || { echo "FAIL: the page states $PAGE and the feed serves $FEED. The page is the surface that tells a person whether their app is current, so it may not name a version the feed disagrees with." >&2; exit 1; }
+
   release:
     needs: [version, linux, windows, android]
     runs-on: ubuntu-latest
