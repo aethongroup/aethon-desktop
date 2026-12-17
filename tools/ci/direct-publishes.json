@@ -13,12 +13,6 @@
    ],
    "why": "RECORD WHY THIS LANE MAY PUBLISH ALONE"
   },
-  "desktop-publish-draft.yml": {
-   "lines": [
-    240
-   ],
-   "why": "RECORD WHY THIS LANE MAY PUBLISH ALONE"
-  },
   "eon-android-build.yml": {
    "lines": [
     903
@@ -67,7 +61,6 @@
  "placeholder_lanes": [
   "alhayat-android-publish.yml",
   "almahdy-android.yml",
-  "desktop-publish-draft.yml",
   "eon-android-build.yml",
   "nur-publish-from-build.yml",
   "orion-android.yml",

@@ -237,7 +237,18 @@ jobs:
           # first proof and now can be published under the recorded digests.
           bash tools/release/verify-existing-draft.sh verify "$TAG" "$SOURCE_COMMIT" "$RUNNER_TEMP/digests.txt"
           echo "PUBLISHING: promote is 'true' and the draft is the recorded one, so $TAG is being made public now"
-          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+          # verify-existing-draft.sh above proves the files that ARE on the draft are the recorded ones. It says
+          # nothing about whether they are all there - a digest check is exactness, not a platform set - and this
+          # lane takes any tag a person names, so before this it could make any family's incomplete draft public.
+          # The gate reads the family from the tag it was already given, so a tag whose family nobody declared is
+          # refused here rather than published: if a family needs promoting, it needs declaring.
+          prc=0
+          bash tools/release/publish-platforms.sh "$TAG" --repo "$GITHUB_REPOSITORY" || prc=$?
+          case "$prc" in
+            0) echo "promoted $TAG: the recorded draft is public, and its platform set is complete" ;;
+            3) echo "::error::FAIL: $TAG stays a draft - a platform its family builds for is missing and the release does not say so. The gate named it above."; exit 3 ;;
+            *) echo "::error::FAIL: publish-platforms refused to promote $TAG (exit $prc), so it stays a draft"; exit "$prc" ;;
+          esac
 
       - name: The release reads back public with the assets it had
         shell: bash
