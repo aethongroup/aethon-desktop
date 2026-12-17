@@ -40,6 +40,32 @@ on:
         description: Commit on main to build (git rev-parse main). The run names it, prints it, and refuses a sha that is not on main.
         required: true
         type: string
+  # CALLABLE AS A JOB, so one publisher can need every leg.
+  #
+  # The publisher that makes a release public has to be a job that needs all of them - that is the whole
+  # point of it - and a job can only need jobs, not workflows. Until this existed the three LUCID legs were
+  # dispatch-only, so the only thing that could publish was each leg itself, and on 17 December two of them
+  # published 1.10.72 in the same hour while neither could see the other's asset.
+  #
+  # The inputs are exactly the four the dispatch already takes. Nothing about what this builds changes.
+  workflow_call:
+    inputs:
+      payload_tag:
+        description: Payload release tag to build (for example lucide-payload-v784)
+        required: true
+        type: string
+      tag:
+        description: Release tag to attach the installers to (for example lucid-desktop-v1.9.12)
+        required: true
+        type: string
+      version:
+        description: Version the release must carry; the run fails if the payload disagrees
+        required: true
+        type: string
+      source_sha:
+        description: Commit on main to build (git rev-parse main). The run names it, prints it, and refuses a sha that is not on main.
+        required: true
+        type: string
 env:
   DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
 
