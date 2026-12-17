@@ -41,7 +41,13 @@ jobs:
           set -euo pipefail
           cd majlis
           test -f public/index.html || { echo "FAIL: no public/index.html in this tree"; exit 1; }
-          npx --yes wrangler@3 pages deploy public --project-name=majlisrooms --branch=main --commit-dirty=true 2>&1 | tail -20
+          # THIS PROJECT IS A WORKER, NOT A PAGES PROJECT, and that is measured rather than assumed: the tree
+          # carries wrangler.jsonc with main src/worker.js, assets ./public and durable-object bindings, and
+          # wrangler.toml beside it with pages_build_output_dir. The first run of this workflow used
+          # "pages deploy" and wrangler answered with a warning that wrangler.jsonc lacks pages_build_output_dir,
+          # deployed something, and the host still answered the SPA's HTML for /version/web.json. A worker deploy
+          # against its own config is the path that matches the project.
+          npx --yes wrangler@3 deploy --config wrangler.jsonc 2>&1 | tail -20
       - name: Ask the host which build it is
         # The point of this deploy: /version/web.json answered the SPA's HTML before it, because the catch-all
         # rewrite answers every unknown path. It answers the deployment's own version.json now, and this says
