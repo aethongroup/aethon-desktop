@@ -1135,19 +1135,28 @@ jobs:
         # this run just made. The sixth is the control, and it is pinned.
         #
         # The control must be a build that PASSED this gate on this image, or a red cannot be told apart
-        # from an image that cannot see the screen. lucid-android-v1.10.5 passed in run 48699551560 (api 33,
-        # google_apis, verdict=PASS, wifi=TURNED_ON, presses=1). Pinned rather than derived because "the
-        # newest passing build" would silently change what a red is measured against; the pin is checked
-        # against that release's own recorded sha256 below, so a control that went missing or was replaced
-        # refuses here instead of dispatching a gate whose control means nothing.
+        # from an image that cannot see the screen. Pinned rather than derived because "the newest passing
+        # build" would silently change what a red is measured against; the pin is checked against that
+        # release's own recorded sha256 below, so a control that went missing or was replaced refuses here
+        # instead of dispatching a gate whose control means nothing.
+        #
+        # THE PIN MOVED FROM 1.10.5 TO 1.10.67 ON 17 DECEMBER, and the reason is the distance, not the
+        # build. 1.10.5 passed here in run 48699551560 (api 33, google_apis, verdict=PASS, wifi=TURNED_ON,
+        # presses=1), but it is sixty-odd versions behind anything being gated: a control that old can fail
+        # for a store policy change, an API it no longer satisfies or a Play Protect signature rule that
+        # moved, and the gate then goes red and says nothing about the build under test. 1.10.67 is the
+        # nearest build with evidence of its own - green sign-in gate 49771301009, and a green verdict from
+        # this gate as a build under test in run 49774549424, on the same image and the same api level
+        # (google_apis, api 33) that this workflow runs - so a red against it is about the build under test.
+        # Anything that moves this pin again should meet that same bar: evidence of its own, on this image.
         if: steps.build.outputs.signed == 'release' && inputs.publish == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
-          CONTROL_TAG: lucid-android-v1.10.5
-          CONTROL_ASSET: LUCID-1.10.5-release.apk
-          CONTROL_SHA: 4359ac9915be86aeb8577cbee8244e16f869ad742589452ffbb5b919348026c6
+          CONTROL_TAG: lucid-android-v1.10.67
+          CONTROL_ASSET: LUCID-1.10.67-release.apk
+          CONTROL_SHA: 2f9717afbf8dbaaae72e60a8c51871f17234f808e5cb33a973e3ef587f8901e1
         run: |
           set -e
           D=$(gh release view "$TAG" --repo ${{ github.repository }} --json isDraft --jq .isDraft 2>/dev/null || true)
