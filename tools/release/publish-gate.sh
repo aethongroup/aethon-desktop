@@ -45,6 +45,30 @@ WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
 fail() { echo "REFUSED: $*"; echo "VERDICT: draft left as it is, nothing published"; exit 1; }
 cant() { echo "COULD-NOT-RUN: $*"; echo "VERDICT: draft left as it is, nothing published"; exit 3; }
 
+# WHETHER THESE PLATFORMS MUST SHIP TOGETHER IS DATA, NOT A WORKFLOW'S OPINION. products.json says it per tag
+# family, and a family declared "together" is refused unless the assertions cover every platform that family
+# declares. Without that a caller can assert two legs of a four-leg family and the gate would publish the two -
+# the shape that put 1.10.66 live with mac and windows and no linux.
+PRODUCTS="$(dirname "$0")/products.json"
+FAMILY="${TAG%%-v*}"
+MODE=""; DECLARED=""
+if [ -f "$PRODUCTS" ]; then
+  FAM=$(python3 "$(dirname "$0")/publish-gate-family.py" "$PRODUCTS" "$FAMILY" 2>/dev/null)
+  case "$FAM" in
+    ""|undeclared) cant "$FAMILY is not declared in products.json's release_platforms, so which platforms this release must carry cannot be read. A missing declaration is not a licence to guess, and it is not a broken release either." ;;
+  esac
+  MODE=${FAM%% *}; DECLARED=${FAM#* }
+  if [ "$MODE" = "together" ] && [ -n "$DECLARED" ]; then
+    HAVE=$(jq -r '.[].container' "$EXPECT" | sort -u)
+    for want in $DECLARED; do
+      printf '%s\n' "$HAVE" | grep -qx "$want" || fail "$FAMILY ships every platform together, and this release asserts only: $(printf '%s ' $HAVE). $want is missing from the assertions, so publishing now would serve a version of this product that does not exist on $want."
+    done
+    echo "family $FAMILY ships together: every declared platform ($DECLARED) is being asserted"
+  else
+    echo "family $FAMILY ships alone: no platform is required beside the ones asserted"
+  fi
+fi
+
 # 1. the release, and whether it is still ours to publish
 gh release view "$TAG" --json isDraft,assets,tagName > "$WORK/release.json" 2>"$WORK/view.err" \
   || cant "the tag $TAG could not be read: $(tr -d '\n' < "$WORK/view.err")"
@@ -129,6 +153,18 @@ done
 [ "$BAD" -eq 0 ] || fail "$BAD of $N containers did not hold. A release published now would serve those routes from whatever was there before."
 
 echo "ALL $N CONTAINERS HOLD: $VERSION build $IDENT_BUILD from $IDENT_COMMIT"
+
+# THE PLATFORM SET IS DERIVED HERE, BY THE ONE PARTY THAT HAS SEEN EVERY LEG. It is written after the assertions
+# rather than before them, so it cannot describe a release that does not exist.
+if [ "$APPLY" -eq 1 ]; then
+  gh release view "$TAG" --json body -q .body > "$WORK/body.txt" 2>/dev/null || : > "$WORK/body.txt"
+  PLAT=$(jq -r '[.[].container] | join(", ")' "$EXPECT")
+  python3 "$(dirname "$0")/publish-gate-body.py" "$WORK/body.txt" "$PLAT" "$VERSION" \
+    || cant "the platform set could not be written into the body, so nothing was published"
+  gh release edit "$TAG" --notes-file "$WORK/body.txt" >/dev/null \
+    || cant "$TAG's body could not be written, so the platform set this gate derived is not on the release and nothing was published"
+  echo "the platform set on $TAG now says what was asserted: $PLAT, all at $VERSION"
+fi
 if [ "$APPLY" -eq 0 ]; then echo "VERDICT: every check passed, nothing published (no --apply)"; exit 0; fi
 gh release edit "$TAG" --draft=false >/dev/null || fail "the release edit itself failed; $TAG is still a draft"
 # Read the field with jq rather than gh's own --jq so the readback does not depend on the flag: this is

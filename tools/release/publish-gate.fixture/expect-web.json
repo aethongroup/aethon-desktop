@@ -1,1 +1,10 @@
-[{"container":"web","identity_container":"web","asset":"prism-v92be51a-web.zip","identity":"prism-web-v92be51a.json","payload":"web","product":"prism"}]
+[
+{
+"container": "web",
+"identity_container": "web",
+"asset": "forge-web-vvaacfd55.zip",
+"identity": "forge-web-vvaacfd55.json",
+"payload": "web",
+"product": "forge"
+}
+]

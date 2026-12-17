@@ -11,7 +11,13 @@ case "$1 $2" in
     [ -f "$FIX/assets/$pat" ] || { echo "no asset $pat" >&2; exit 1; }
     cp "$FIX/assets/$pat" "$dir/$pat"; exit 0;;
   "release edit")
-    [ "$(cat "$FIX/draft")" = "true" ] || { echo "already public" >&2; exit 1; }
-    echo false > "$FIX/draft"; echo "edited"; exit 0;;
+    # Two different edits arrive here now: the gate writes the platform set into the body, and only the
+    # publish edit carries --draft=false. A fake that flips the draft on any edit would publish on the body
+    # write and then report the real publish as a failure - which is exactly what it did on its first run.
+    if printf '%s ' "$@" | grep -q -- '--draft=false'; then
+      [ "$(cat "$FIX/draft")" = "true" ] || { echo "already public" >&2; exit 1; }
+      echo false > "$FIX/draft"; echo "published"; exit 0
+    fi
+    echo "body written"; exit 0;;
 esac
 echo "fakegh: unsupported $*" >&2; exit 64
