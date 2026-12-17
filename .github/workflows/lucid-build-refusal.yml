@@ -37,6 +37,14 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - name: The token this job needs, read before it is used
+        # This job reads the secret and refuses when it is empty; the guard is the same refusal in one
+        # place, and it leaves the marker the assertion at the end of this job asks for. Both are in this
+        # job because a marker does not cross a job boundary.
+        shell: bash
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: bash tools/ci/require-secret.sh CF_API_TOKEN --why "the Cloudflare token this job deploys with"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -112,3 +120,8 @@ jobs:
           fi
           echo "control: with a marker that cannot match the probe refuses to grade (exit 3), so a pass against the marked copy is that surface answering"
           bash tools/release/gate-exit.sh "LUCID's build refusal" "$RC" /tmp/probe.txt
+      - name: Every secret this job needed was read through the guard
+        shell: bash
+        if: always()
+        run: bash tools/ci/require-secret.sh --assert-guarded CF_API_TOKEN
+
