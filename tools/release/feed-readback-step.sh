@@ -43,6 +43,18 @@ case "$rc" in
     # how three correct releases on 2026-12-15 and 16 taught everyone to ignore red.
     SENT=$(grep -E '^feed-readback: (NOT-YET)' "$log" | tail -1)
     [ -n "$SENT" ] || SENT=$(grep -v '^[[:space:]]*$' "$log" | tail -1)
+    # STRICT, for a caller that cannot be green while the route is missing. The publish step of each leg
+    # now asks for the rebuild and waits inside the same job that publishes, so by the time it gets here
+    # the pointer has had its whole wait. A pointer still behind at that point means this publish left a
+    # release public and unservable, which is the 1.10.68 window: the release was public at 12:38:18Z and
+    # the rows named 1.10.67 until 12:42:09Z. The four-green rule below stays the default, because for the
+    # feed job - which runs after publishing by design - late really is not wrong.
+    if [ "${FEED_READBACK_STRICT:-0}" = "1" ]; then
+      echo "FAIL: $label - the feed still does not name what this run published, after asking for a rebuild and waiting. The release is public and a client asking for it would be handed nothing."
+      [ -n "$SENT" ] && echo "  the instrument's own line: $SENT"
+      rm -f "$log"
+      exit 1
+    fi
     echo "PUBLISHED, FEED PENDING (exit 4): $label - the feed is readable and still names an older version. Nothing about this release is wrong; the pointer has not caught up."
     [ -n "$SENT" ] && echo "  the instrument's own line: $SENT"
     echo "::notice title=published, feed pending::$label - the feed still names an older version. The release is published; only the pointer is late."

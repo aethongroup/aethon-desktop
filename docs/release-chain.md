@@ -166,3 +166,19 @@ Two habits come with it. A failed read has to say so in a sentence the log carri
 a command substitution stops the step with no message and leaves the reader reverse-engineering a red
 step. And a check has to be the same kind of thing as what it measures: a body is not a sha, an emptiness
 test is not a shape test, and a static JSON route is not a Function.
+
+## Records carry no digest, and installables must
+
+Decided 2026-12-17, when a release audit asked why `build-identity-<container>.json` and the Windows
+first-install probe log had no `.sha256` beside them while every installer did.
+
+Every installable - the APK, the AppImage, the deb, both dmgs, the Windows installer - carries a
+`.sha256` asset that names the file it digests, and the feed row repeats that digest. A record does not:
+a build identity or a probe log is evidence about a build, read by a person or by a script that opens
+it, and it is never the thing a client downloads and runs. Digesting it would imply it is an artifact
+whose bytes must be preserved, which is not what it is for - and a digest that nobody verifies is a
+claim, not a check.
+
+So: no digest on records, and that is deliberate rather than an omission. If a record ever becomes
+something a machine fetches and trusts, it becomes an installable for this purpose and gets a digest
+in the same commit that makes it one.

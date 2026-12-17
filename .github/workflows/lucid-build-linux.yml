@@ -284,6 +284,15 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ inputs.version }}
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
+          FEED_BASE: https://datum-dl.pages.dev
+          FEED_ROUTE_BASE: ${{ vars.DL_WORKER_HOST }}
+          FEED_PRODUCT: lucid
+          FEED_OS: linux
+          FEED_TAG: ${{ inputs.tag }}
+          FEED_VERSION: ${{ inputs.version }}
+          FEED_READBACK_STRICT: '1'
         run: |
           set -e
           TAG="${{ inputs.tag }}"
@@ -351,7 +360,17 @@ jobs:
             *) printf '%s\n\n%s\n' "$_body" "$_prov" | gh release edit "$TAG" --repo aethongroup/aethon-desktop --notes-file - >/dev/null && echo "provenance recorded: $_prov" ;;
           esac
           echo "$TAG is published"
-          echo "SHIPPED: $TAG is public, published by run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}. This is the last step of this job: nothing after it can turn it red." >> "$GITHUB_STEP_SUMMARY"
+          # THE ANNOUNCEMENT AND THE ROUTE ARE ONE ACT. Until 17 December they were two jobs: this step
+          # published the release, and a separate feed job rebuilt the rows minutes later. On 1.10.68 the
+          # release was public at 12:38:18Z and the rows still said 1.10.67 until 12:42:09Z, so for four
+          # minutes a client could be told 1.10.68 and handed nothing - and no status anywhere was red,
+          # because publishing and feed regeneration were different jobs and nothing in this path could
+          # fail when the feed disagreed. Three products hit that window in one day; a guaranteed window
+          # is what produces that. So the rebuild is asked for and the feed is read back HERE, before this
+          # job can report success, and a feed that will not name what was published turns this step red.
+          bash tools/release/feed-ask-step.sh "whether the download feed carries $TAG" --
+          bash tools/release/feed-readback-step.sh "whether the download feed names the version this run published, before this job reports success" -- --product lucid --os linux --version "${VERSION}" --wait 300
+          echo "SHIPPED: $TAG is public, published by run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}, and the feed was read back naming it before this job reported success." >> "$GITHUB_STEP_SUMMARY"
 
   linux-feed:
     # The feed and the route are checked HERE, after the publish job, and not in it. A release that is
