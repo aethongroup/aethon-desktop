@@ -13,6 +13,14 @@ name: DATUM hub
 # environment. They must exist before the first hub tag: without them the job stops and the release
 # is not published, which is deliberate - a hub APK signed with another key could never be updated.
 #
+# KNOWN LIMIT, and it is a 403 rather than an oversight: the `signing` environment's deployment policy admits
+# the branch main and nothing else, so the Android leg cannot run on a hub-v* tag. Admitting tag refs was tried
+# on 2026-12-17 and refused - POST /repos/aethongroup/aethon-desktop/environments/signing/deployment-branch-policies
+# with {"name":"hub-v*","type":"tag"} answers 403 with the token the lanes use, which can read that policy and
+# not write it. So the tag path publishes the three desktop files and says in the release body that the phone
+# package is not in it, and a dispatch on main with the same version attaches the APK to that release. Do not
+# retry the POST with the same token; it needs repository admin or the owner in the repo settings.
+#
 # The updater's handoff is not retroactive, and a proof has to pick its pair with that in mind. Until
 # datum-hub 5dfdca1 the Windows handoff spawned the installer with an empty argv, detached and unref'd, so
 # what ran was the interactive wizard - on a runner with nobody to click, the install never completed and
