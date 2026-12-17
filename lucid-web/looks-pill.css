@@ -1,0 +1,168 @@
+/* LUCID — direction 4, "Pill".
+ *
+ * He chose this one from ten numbered directions on 2026-12-17. The identity of the direction is not a
+ * colour and not a shade: every control in the app is a capsule with a soft solid fill, and the surfaces
+ * under them are solid too. So this file is not a chat-only skin - it is the vocabulary for the composer,
+ * the mode chips, the tool row, the tabs and settings, the call screen and the empty states, and the same
+ * file has to hold in both themes and in Arabic as well as English.
+ *
+ * Two rules he stated outright, and they are the reason for the shape of the composer rules below:
+ *   - the + sits beside the input, on the input's line, not on a row underneath it;
+ *   - anywhere a secondary control attaches to an input, it sits on the input's line.
+ *
+ * What this look deliberately does NOT carry: the glass. Direction 10 is the glass one; 4 is solid soft
+ * surfaces, so every backdrop-filter in the shell is switched off here rather than tuned down.
+ */
+
+/* ---------- 1. The ground is a solid surface, not a wash ---------- */
+
+/* The violet radial wash under the app belongs to direction 10. On a solid-surface direction it reads as
+   a light leak behind the capsules, so it goes. */
+body{background:var(--bg) !important}
+.main::before,.main::after,.app::before,.app::after{display:none !important}
+
+/* No glass anywhere: the composer, the tool menu and the call card were the three translucent surfaces. */
+.composer,.tools-menu,.voice-card,.ota-card,.sheet-head{
+  -webkit-backdrop-filter:none !important;
+  backdrop-filter:none !important;
+}
+
+/* ---------- 2. One capsule vocabulary ---------- */
+
+/* Every secondary control: capsule, soft fill, no rim, no shadow. The fill is the theme's own panel
+   colour so a palette change carries it without a second rule per palette. */
+.icon-btn,
+.tab,
+.ghost-btn,
+.dl-btn,
+.model-chip,
+.web-chip,
+.vc-lang,
+.ota-x,
+.folder-chip,
+.jump-down,
+.pill,
+.swatches button,
+.tools-menu .icon-btn,
+.composer-tools .icon-btn{
+  border-radius:999px !important;
+  border:0 !important;
+  background:var(--panel2) !important;
+  box-shadow:none !important;
+}
+.icon-btn:hover,
+.tab:hover,
+.ghost-btn:hover,
+.dl-btn:hover,
+.vc-lang:hover,
+.folder-chip:hover,
+.tools-menu .icon-btn:hover{
+  background:color-mix(in srgb,var(--accent) 14%,var(--panel2)) !important;
+}
+/* The primary capsule keeps the accent it already had; only its corner is this file's business. */
+.new-chat,.ota-go,.danger-btn,.send-btn,.call-btn,.send-group{border-radius:999px !important}
+
+/* ---------- 3. The suggestions: capsules, centred, one line each ---------- */
+
+.suggest .sug{
+  border-radius:999px !important;
+  border:0 !important;
+  /* A lifted surface, not the ground: on a solid direction the capsule has to be a value above the page
+     or it reads as an outline. Mixed from the ink so a palette's own night ground carries it. */
+  background:color-mix(in srgb,#ffffff 8%,var(--bg2)) !important;
+  box-shadow:0 1px 2px rgba(2,2,20,.06) !important;
+  padding:12px 18px !important;
+  justify-content:center !important;
+  text-align:center !important;
+}
+html[data-theme="light"] .suggest .sug{background:#FFFFFF !important;box-shadow:0 1px 3px rgba(20,20,40,.10) !important}
+.suggest .sug:hover{background:color-mix(in srgb,var(--accent) 8%,var(--bg2)) !important;transform:none !important}
+
+/* ---------- 4. The composer: one row, and the + rides that row ---------- */
+
+.composer{
+  display:flex !important;
+  align-items:flex-end !important;
+  gap:8px !important;
+  border-radius:999px !important;
+  padding:6px 8px !important;
+  background:color-mix(in srgb,#ffffff 9%,var(--bg2)) !important;
+  border:1px solid var(--line) !important;
+  box-shadow:0 6px 18px rgba(2,2,20,.10) !important;
+}
+html[data-theme="light"] .composer{background:#FFFFFF !important;box-shadow:0 6px 18px rgba(24,18,58,.10) !important}
+.composer:focus-within{
+  border-color:color-mix(in srgb,var(--accent) 55%,var(--line)) !important;
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 14%,transparent) !important;
+}
+.composer textarea{background:transparent !important;border:0 !important}
+
+/* The + is the first thing in the row. The form is RTL in Arabic, so the first item lands at the right
+   edge - the side the text starts from - and the send/call capsule keeps the other end. The tools menu
+   still opens from this control; it is the same button with the same id, moved onto the input's line. */
+.composer-tools{
+  order:-1 !important;
+  position:relative !important;
+  display:flex !important;
+  align-items:center !important;
+  gap:0 !important;
+  margin:0 !important;
+  padding:0 !important;
+  flex:0 0 auto !important;
+}
+.composer-tools .icon-btn{
+  width:40px !important;
+  height:40px !important;
+  border-radius:999px !important;
+  background:color-mix(in srgb,#ffffff 9%,var(--bg2)) !important;
+  border:0 !important;
+  box-shadow:none !important;
+  color:var(--muted) !important;
+  display:grid !important;
+  place-items:center !important;
+}
+.composer-tools .icon-btn[aria-expanded="true"]{
+  background:color-mix(in srgb,var(--accent) 18%,var(--panel2)) !important;
+  color:var(--accent2) !important;
+}
+.tools-menu{
+  inset-inline-start:0 !important;
+  bottom:calc(100% + 10px) !important;
+  border-radius:999px !important;
+  background:color-mix(in srgb,#ffffff 10%,var(--bg2)) !important;
+  border:1px solid var(--line) !important;
+  box-shadow:0 14px 34px rgba(2,2,20,.28) !important;
+  padding:6px !important;
+}
+
+/* The send/call capsule keeps its swap (call at rest, send once there is text) and only loses the glass
+   shadow ring that went with direction 10. */
+.composer .call-btn,.composer .send-btn{box-shadow:none !important}
+.send-group{background:var(--panel) !important;border:0 !important;padding:3px !important}
+
+/* ---------- 5. Settings, tabs, call screen, empty states ---------- */
+
+/* The tabs across the top of the sheet and every button inside it are capsules. Rows stay rows - a list
+   of settings is not a pile of pills - but anything a person presses is one. */
+.tabs{gap:6px !important}
+.tab{padding:7px 14px !important}
+.tab-body .row .ghost-btn,.tab-body .row .danger-btn,.tab-body .row .dl-btn{padding:7px 14px !important}
+
+/* The call screen: the stage card, its language capsule and the actions along the bottom. */
+.voice-card{border-radius:28px !important;background:color-mix(in srgb,#ffffff 9%,var(--bg2)) !important;border:1px solid var(--line) !important;box-shadow:0 10px 30px rgba(2,2,20,.14) !important}
+.voice-actions button,.voice-actions .icon-btn{width:52px !important;height:52px !important;border-radius:999px !important}
+.vc-top .icon-btn,.vc-lang{border-radius:999px !important}
+.voice-list button{border-radius:999px !important}
+
+/* The empty state and the welcome block: the orb keeps its size, and the one line of text sits on the
+   ground rather than in a box. Nothing here needs a capsule except the chips, which rule 3 already has. */
+.welcome .hint{background:none !important;border:0 !important}
+
+/* ---------- 6. Phone first ---------- */
+
+/* 40px is the floor for anything a thumb aims at; the capsules below that were 34-38 before. */
+@media (max-width:720px){
+  .icon-btn,.composer-tools .icon-btn{min-width:40px !important;min-height:40px !important}
+  .suggest .sug{min-height:44px !important}
+  .composer{border-radius:999px !important}
+}
