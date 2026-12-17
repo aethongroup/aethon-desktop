@@ -101,19 +101,39 @@ const codes = fs.readdirSync(C.dir).filter((f) => f.endsWith(C.ext))
   .map((f) => f.slice(0, -C.ext.length))
   .filter((c) => c !== 'en' && c !== 'index' && !c.includes('.'));
 
-/* ---- the slice: the keys short in the most packs, from the record ---- */
+/* ---- the slice: the cells that are actually short, counted from the packs ----
+   It used to iterate the debt record and take the keys whose `packs` field was highest. That field counts
+   how many packs CARRY the key, not how many lack it, so the sort put the keys present everywhere at the
+   top, found nothing missing, and exited "nothing to do" while the same tree had 4,512 short cells across
+   96 packs and 1,063 keys (measured 2026-12-17). The record also carries 5 keys that are not in English
+   and omits 76 that are. The packs are the fact; the record is a cross-check that is now reported when it
+   disagrees instead of deciding the slice. */
 const debt = JSON.parse(fs.readFileSync(C.debt, 'utf8'));
+const packs = new Map();
+for (const code of codes) { try { packs.set(code, loadPack(code)); } catch (e) { /* unreadable pack: not counted */ } }
+const shortByKey = new Map();
+let shortCells = 0;
+for (const key of Object.keys(en)) {
+  let n = 0;
+  for (const [code, pack] of packs) if (pack && pack[key] === undefined) n++;
+  if (n > 0) { shortByKey.set(key, n); shortCells += n; }
+}
 const queue = [];
-for (const [key, meta] of Object.entries(debt.entries || {}).sort((a, b) => b[1].packs - a[1].packs)) {
-  for (const code of codes) {
+for (const [key, n] of [...shortByKey.entries()].sort((a, b) => b[1] - a[1])) {
+  for (const [code, pack] of packs) {
     if (queue.length >= LIMIT) break;
-    let pack;
-    try { pack = loadPack(code); } catch (e) { continue; }
-    if (pack && pack[key] === undefined && en[key] !== undefined) queue.push({ code, key });
+    if (pack && pack[key] === undefined) queue.push({ code, key, shortIn: n });
   }
   if (queue.length >= LIMIT) break;
 }
-if (!queue.length) { console.log('nothing to do: no short cell in the top of ' + C.debt); process.exit(3); }
+const recordSays = Object.keys(debt.entries || {}).length;
+console.log('plan: ' + shortCells + ' short cell(s) across ' + shortByKey.size + ' key(s) and ' + packs.size +
+            ' pack(s); the record names ' + recordSays + ' key(s) and this run would fill ' + queue.length + ' cell(s)');
+if (recordSays !== shortByKey.size) {
+  console.log('note: the record and the packs disagree on how many keys are short (' + recordSays + ' vs ' +
+              shortByKey.size + '). The packs decide the slice; the record is the cross-check.');
+}
+if (!queue.length) { console.log('nothing to do: no key in the English reference is missing from any pack'); process.exit(3); }
 console.log('slice: ' + queue.length + ' cell(s) from ' + C.debt + ' via ' + ROUTE_TAG);
 
 /* ---- the route ---- */
