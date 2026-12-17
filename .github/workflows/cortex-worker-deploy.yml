@@ -66,6 +66,20 @@ jobs:
           CODE=$(curl -sS -o /tmp/d.json -w '%{http_code}' "$URL/v1/auditor/decisions")
           echo "status $CODE"; head -c 200 /tmp/d.json; echo
           case "$CODE" in 401|403) echo "PASS: the route exists and refuses an unauthenticated caller" ;; 404) echo "FAIL: the deployed worker has no /v1/auditor/decisions - the deploy shipped a tree without it"; exit 1 ;; *) echo "NOTE: the route answered $CODE, which is neither the refusal nor a 404 - read the body above" ;; esac
+          echo "--- the same route with the ALLOWED origin (expect an allow-origin header, and not a 403)"
+          # This is the exact thing that was broken: the deployed allowlist named a project deleted on
+          # 2026-12-12, so the real portal got refused. 401/403 from an unauthenticated call is the gate
+          # letting the origin through to auth; a 403 with no allow-origin header is the gate refusing the
+          # origin itself, and the two are different findings.
+          ALLOWED="https://cortex-datum.pages.dev"
+          curl -sS -D /tmp/ha.txt -o /dev/null -H "Origin: $ALLOWED" "$URL/v1/auditor/decisions"
+          if grep -qi "^access-control-allow-origin: *$ALLOWED" /tmp/ha.txt; then
+            echo "PASS: $ALLOWED got an allow-origin header back"
+          else
+            echo "FAIL: $ALLOWED got no allow-origin header - the allowlist the deploy carries does not name the live portal"
+            grep -i '^access-control-allow-origin' /tmp/ha.txt || echo "  (no allow-origin header at all)"
+            exit 1
+          fi
           echo "--- the same route with a foreign origin (expect NO access-control-allow-origin)"
           curl -sS -D /tmp/h.txt -o /dev/null -H 'Origin: https://evil.example' "$URL/v1/auditor/decisions"
           if grep -qi '^access-control-allow-origin' /tmp/h.txt; then echo "FAIL: a foreign origin got an allow-origin header"; grep -i '^access-control-allow-origin' /tmp/h.txt; exit 1; else echo "PASS: no allow-origin header for a foreign origin"; fi
