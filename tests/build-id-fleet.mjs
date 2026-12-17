@@ -32,6 +32,9 @@ const root = resolve(here, '..');
 const argv = process.argv.slice(2);
 const opt = (k) => { const i = argv.indexOf('--' + k); return i >= 0 ? argv[i + 1] : null; };
 const products = JSON.parse(readFileSync(join(root, 'tools/release/products.json'), 'utf8'));
+/* The self-test runs before anything is measured, and both functions it needs are declarations, so it costs
+   nothing here and it is the thing that keeps the two verdicts apart on a day nobody is looking. */
+if (argv.includes('--self-test')) selfTest();
 const only = opt('product');
 /* product=dir, repeatable. A tree that is not in this checkout is supplied by the caller, which is the
    workflow's cross-repository checkout; the path is the checkout root of that product's own repository. */
@@ -154,7 +157,32 @@ for (const [name, spec] of Object.entries(products)) {
        Its properties are measured on the derivation itself: derived twice is the same id, one byte of content
        moves it, and an untracked file does not. */
     const carrierInTree = existsSync(idFile);
-    const readBack = () => (carrierInTree ? idFromFile(name, idFile) : derive());
+    /* A carrier this product declares that the shared stamper does not write cannot be stamped here, and on
+       2026-12-17 attempting it anyway turned a measurement gap into a red against the product: CORTEX's
+       manifest-files.json is written by cortex/site-src/build.mjs (which hashes every served file), so
+       stamp-build refuses rather than leave two carriers disagreeing. So the stamp is ATTEMPTED, and how it
+       ends decides the verdict: a refusal that names a declared carrier is a named limitation (the id is still
+       measured, by deriving it twice), and any other refusal throws into the catch and is COULD-NOT-RUN. */
+    const stamperCannot = Object.entries(products[name]?.web?.build?.carriers_not_written_by_the_stamper || {});
+    let stamped = false;
+    /* One place where a stamp is attempted, so the two calls below cannot drift apart: if the first refused, the
+       second must not try again and turn one named limitation into two. */
+    const stampOrRecord = () => {
+      if (!carrierInTree || row.stampNotMeasured) return;
+      try {
+        stamp(name, tree, row.id);
+        stamped = true;
+      } catch (e) {
+        const why = String(e.message || e).split('\n')[0];
+        const declared = stamperCannot.find(([f]) => why.includes(f) || why.includes(f.split('/').pop()));
+        if (!declared) throw e;
+        row.stampNotMeasured = `${declared[0]} is not written by the shared stamper: ${declared[1]}`;
+      }
+    };
+    /* Read back what this run can trust: a stamped carrier when a stamp ran, otherwise the derivation. Reading
+       the carrier after no stamp would compare the tree's previous id with itself and call an untouched carrier
+       a failed measurement. */
+    const readBack = () => (stamped ? idFromFile(name, idFile) : derive());
     /* A product whose id is content-addressed is asked for the derivation, not for whatever value its
        service worker happens to hold: the value in the file is what the stamp wrote, so reading it back
        proves the stamp ran and proves nothing about whether the id follows the content. products.json's
@@ -164,9 +192,9 @@ for (const [name, spec] of Object.entries(products)) {
     const derived = contentAddressed ? derive() : idFromFile(name, idFile);
     row.id = derived;
 
-    if (carrierInTree) stamp(name, tree, row.id);
+    stampOrRecord();
     const first = readBack();
-    if (carrierInTree) stamp(name, tree, row.id);
+    stampOrRecord();
     const second = readBack();
     row.idempotent = first === second && first === row.id ? 'yes' : `no (${row.id} -> ${first} -> ${second})`;
     if (!carrierInTree) row.carrier = `no carrier in ${web.derive_from || web.dir} (${web.build.file} is written by the build), so the id was measured by deriving it twice rather than by reading a stamp back`;
@@ -188,7 +216,11 @@ for (const [name, spec] of Object.entries(products)) {
       row.untracked = withJunk === after ? 'yes' : `no (${after} -> ${withJunk})`;
       if (row.untracked !== 'yes') row.why = 'an untracked file in the tree moved the id, so the id is a hash of the disk rather than of the build';
     }
+    /* The id was established and the properties were measured: from here a disagreement is a finding about the
+       product. Everything that throws below or above this line is the instrument, not the product. */
+    row.verdict = 'measured';
   } catch (e) {
+    row.verdict = 'could-not-run';
     row.why = String(e.message || e).split('\n')[0];
   } finally {
     try { execFileSync('git', ['-C', (supplied || root), 'worktree', 'remove', '--force', work], { stdio: 'pipe' }); } catch (e) {}
@@ -197,60 +229,136 @@ for (const [name, spec] of Object.entries(products)) {
   rows.push(row);
 }
 
-/* products.json says which products claim a content-addressed id. The others are reported, not failed:
-   a product whose id is typed into sw.js fails this check by construction, and a check that is red for a
-   known reason every day stops being read. Flipping web.build.content_addressed is the migration. */
-let failed = 0, typed = 0, away = 0, unmeasured = 0;
-for (const r of rows) {
-  if (r.away) {
-    away++;
-    console.log(`away  ${r.product.padEnd(10)} id ${''.padEnd(12)} not tested here: ${r.away}`);
-    if (r.unmeasured) { unmeasured++; console.log(`      UNMEASURED: ${r.unmeasured}`); }
-    continue;
+/* THE TWO VERDICTS, kept apart everywhere in this check.
+ *
+ * A row can end in one of three ways, and two of them used to print as the same thing:
+ *
+ *   measured      the id was established, and then either agreed with the artefact or did not. A disagreement
+ *                 is a finding about the product: FAIL, exit 1, the product's lane.
+ *   could-not-run the id was never established - the stamp refused, the tool could not re-stamp, the derivation
+ *                 could not run, the artefact carries no manifest. That is a fact about this run and not a claim
+ *                 about the product: COULD-NOT-RUN, its own line with the reason, exit 3, the harness's lane.
+ *   limitation    a carrier this product declares that the shared stamper does not write (products.json
+ *                 web.build.carriers_not_written_by_the_stamper). The id is still measured by derivation; only
+ *                 the stamp is not, and naming that once is honest where a red every run is noise.
+ *
+ * Measured 2026-12-17: a stamp that refused printed `FAIL  cortex  id v3573ce0 ... the stamp refused: FAIL
+ * [stamp-build]: manifest-files.json carries build v82a32b5 and this tool cannot re-stamp`, and a reader of that
+ * line concludes CORTEX is broken. What happened was that the instrument could not see. The summary below names
+ * each group separately and the exit code routes them differently.
+ */
+function summarise(rows, products) {
+  const lines = [];
+  let failed = 0, typed = 0, away = 0, unmeasured = 0, refused = 0, limited = 0;
+  const measuredNames = [], failedNames = [], refusedNames = [], unmeasuredNames = [], limitedNames = [];
+  for (const r of rows) {
+    const claims = !!(products[r.product]?.web?.build?.content_addressed);
+    if (r.away) {
+      away++;
+      lines.push(`away  ${r.product.padEnd(10)} id ${''.padEnd(12)} not tested here: ${r.away}`);
+      if (r.unmeasured) {
+        unmeasured++;
+        unmeasuredNames.push(`${r.product} (${r.unmeasured})`);
+        lines.push(`      UNMEASURED: ${r.unmeasured}`);
+      }
+      continue;
+    }
+    if (r.unmeasured) {
+      unmeasured++;
+      unmeasuredNames.push(`${r.product} (${r.unmeasured})`);
+      lines.push(`COULD-NOT-RUN  ${r.product.padEnd(10)} ${r.unmeasured}`);
+      continue;
+    }
+    if (r.verdict === 'could-not-run') {
+      refused++;
+      refusedNames.push(`${r.product} (${r.why || 'the id was never established'})`);
+      lines.push(`COULD-NOT-RUN  ${r.product.padEnd(10)} id ${String(r.id || '').padEnd(12)} the id was never established, so this is not a verdict about the product: ${r.why || 'the stamp did not run'}`);
+      continue;
+    }
+    const ok = r.idempotent === 'yes' && r.moves === 'yes' && (r.untracked === undefined || r.untracked === 'yes');
+    const idemLabel = r.stampNotMeasured ? 'derivation twice' : 'stamp twice';
+    const row = `${r.product.padEnd(10)} id ${String(r.id).padEnd(12)} ${idemLabel}: ${r.idempotent}   id moves with content: ${r.moves}   untracked file leaves it: ${r.untracked === undefined ? 'not run' : r.untracked}${r.carrier ? '   ' + r.carrier : ''}${r.stampNotMeasured ? '   stamp: NOT MEASURED (' + r.stampNotMeasured + ')' : ''}${r.why ? '   ' + r.why : ''}`;
+    if (ok) {
+      measuredNames.push(r.product);
+      if (r.stampNotMeasured) { limited++; limitedNames.push(`${r.product} (${r.stampNotMeasured})`); }
+      lines.push(`ok    ${row}`);
+      continue;
+    }
+    if (claims) {
+      failed++;
+      failedNames.push(`${r.product} (${r.why || 'the id does not follow the content'})`);
+      lines.push(`FAIL  ${row}`);
+    } else {
+      typed++;
+      lines.push(`typed ${row}`);
+    }
   }
-  if (r.unmeasured) {
-    unmeasured++;
-    console.log(`COULD-NOT-MEASURE  ${r.product.padEnd(10)} ${r.unmeasured}`);
-    continue;
-  }
-  const claims = !!(products[r.product]?.web?.build?.content_addressed);
-  const ok = r.idempotent === 'yes' && r.moves === 'yes' && (r.untracked === undefined || r.untracked === 'yes');
-  if (!ok && claims) failed++;
-  if (!ok && !claims) typed++;
-  const label = ok ? 'ok  ' : (claims ? 'FAIL' : 'typed');
-  console.log(`${label}  ${r.product.padEnd(10)} id ${String(r.id).padEnd(12)} stamp twice: ${r.idempotent}   id moves with content: ${r.moves}   untracked file leaves it: ${r.untracked === undefined ? 'not run' : r.untracked}${r.carrier ? '   ' + r.carrier : ''}${r.why ? '   ' + r.why : ''}`);
+  if (typed) lines.push(`\n${typed} product(s) carry an id typed into their tree and are not yet content-addressed; see web.build.content_addressed in products.json`);
+  if (away) lines.push(`\n${away} product(s) declare a web tree in another repository (products.json web.build.owner); this checkout cannot see them, so their id was not tested here`);
+  const report = [
+    `MEASURED (${measuredNames.length}): ${measuredNames.join(', ') || 'none'}`,
+    failedNames.length ? `FAILED, measured and disagreed (${failedNames.length}): ${failedNames.join('; ')}` : 'FAILED, measured and disagreed: none',
+    refusedNames.length ? `NOT MEASURED, the id was never established (${refusedNames.length}): ${refusedNames.join('; ')}` : 'NOT MEASURED, the id was never established: none',
+    unmeasuredNames.length ? `NOT MEASURED, no tree in this checkout (${unmeasuredNames.length}): ${unmeasuredNames.join('; ')}` : 'NOT MEASURED, no tree in this checkout: none',
+    limitedNames.length ? `LIMITATION, named and not failed (${limitedNames.length}): ${limitedNames.join('; ')}` : 'LIMITATION, named and not failed: none',
+  ];
+  lines.push('\n' + report.map((l) => 'REPORT: ' + l).join('\n'));
+  return { lines, report, failed, refused, unmeasured, typed, limited, exitCode: failed ? 1 : (refused || unmeasured ? 3 : 0) };
 }
-if (typed) console.log(`\n${typed} product(s) carry an id typed into their tree and are not yet content-addressed; see web.build.content_addressed in products.json`);
-if (away) console.log(`\n${away} product(s) declare a web tree in another repository (products.json web.build.owner); this checkout cannot see them, so their id was not tested here`);
-if (failed) console.log(`${failed} product(s) claim a content-addressed id and do not have one`);
-if (unmeasured) console.log(`${unmeasured} product(s) claim a content-addressed id and were NOT MEASURED: a skip is not a pass, because a product nothing measures passes forever. Supply the tree with --tree <product>=<dir> (the workflow checks the owning repository out).`);
 
-/* The report, as distinct from the exit code. Two products can fail this run for two different reasons that
-   a reader of "exit 1" cannot tell apart: one carries an id that is not its content, and one could not be
-   looked at at all. Measured 2026-12-14, the job said only "3 product(s) claim a content-addressed id and do
-   not have one", which counted a product whose stamp refused because its tree had never been restamped -
-   a finding about the tree, not a broken id, and a different lane's job to fix. The summary names every
-   product in each group, and goes to the run's own summary page when GitHub asks for it. */
-const measured = rows.filter((r) => !r.away && !r.unmeasured && r.idempotent !== 'not run').map((r) => r.product);
-const refused = rows.filter((r) => !r.away && !r.unmeasured && r.idempotent === 'not run').map((r) => `${r.product} (${r.why || 'the stamp did not run'})`);
-const notMeasured = rows.filter((r) => r.unmeasured).map((r) => `${r.product} (${r.unmeasured})`);
-const report = [
-  `MEASURED (${measured.length}): ${measured.join(', ') || 'none'}`,
-  refused.length ? `NOT MEASURED, the stamp refused (${refused.length}): ${refused.join('; ')}` : 'NOT MEASURED, the stamp refused: none',
-  notMeasured.length ? `NOT MEASURED, no tree in this checkout (${notMeasured.length}): ${notMeasured.join('; ')}` : 'NOT MEASURED, no tree in this checkout: none',
-];
-console.log('\n' + report.map((l) => 'REPORT: ' + l).join('\n'));
+/* Its own cases, planted, so the separation cannot quietly collapse back into one verdict. Each case asserts the
+   exit code AND the shape of the output: a refusal must not print FAIL, and a disagreement must. */
+function selfTest() {
+  const fake = {
+    p_claims: { web: { build: { content_addressed: true } } },
+    p_typed: { web: { build: { content_addressed: false } } },
+  };
+  const cases = [
+    ['a measured row that agrees is ok and exits 0',
+      [{ product: 'p_claims', id: 'v1234567', idempotent: 'yes', moves: 'yes', untracked: 'yes', verdict: 'measured' }], 0,
+      (o) => o.lines.some((l) => /^ok /.test(l)) && o.exitCode === 0],
+    ['a measured row that disagrees is FAIL and exits 1',
+      [{ product: 'p_claims', id: 'v1234567', idempotent: 'yes', moves: 'no', untracked: 'yes', verdict: 'measured', why: 'the id does not move with the content' }], 1,
+      (o) => o.lines.some((l) => /^FAIL /.test(l)) && o.report.some((l) => /^FAILED, measured and disagreed \(1\)/.test(l))],
+    ['a stamp that refused is COULD-NOT-RUN, never FAIL, and exits 3',
+      [{ product: 'p_claims', id: 'v1234567', idempotent: 'not run', moves: 'not run', verdict: 'could-not-run',
+        why: 'the stamp refused: FAIL [stamp-build]: manifest-files.json carries build v82a32b5 and this tool cannot re-stamp' }], 3,
+      (o) => !o.lines.some((l) => /^FAIL /.test(l))
+        && o.lines.some((l) => /^COULD-NOT-RUN /.test(l))
+        && o.report.some((l) => /^NOT MEASURED, the id was never established \(1\)/.test(l))
+        && o.report.some((l) => /^FAILED, measured and disagreed: none/.test(l))],
+    ['a carrier the shared stamper does not write is named, not failed, and exits 0',
+      [{ product: 'p_claims', id: 'v1234567', idempotent: 'yes', moves: 'yes', untracked: 'yes', verdict: 'measured',
+        stampNotMeasured: 'public/manifest-files.json is not written by the shared stamper: written by build.mjs' }], 0,
+      (o) => o.lines.some((l) => /^ok /.test(l) && /stamp: NOT MEASURED/.test(l))
+        && o.report.some((l) => /^LIMITATION, named and not failed \(1\)/.test(l))],
+    ['a tree this checkout cannot see exits 3 and is not a product failure',
+      [{ product: 'p_claims', unmeasured: 'pass --tree p_claims=<checkout>', idempotent: 'not run', moves: 'not run' }], 3,
+      (o) => o.lines.some((l) => /^COULD-NOT-RUN /.test(l)) && !o.lines.some((l) => /^FAIL /.test(l))],
+    ['a product that does not claim a content id is typed, not failed, and exits 0',
+      [{ product: 'p_typed', id: 'v1234567', idempotent: 'yes', moves: 'no', untracked: 'yes', verdict: 'measured' }], 0,
+      (o) => o.lines.some((l) => /^typed /.test(l)) && o.report.some((l) => /^FAILED, measured and disagreed: none/.test(l))],
+  ];
+  let bad = 0;
+  for (const [name, rows, wantExit, extra] of cases) {
+    const out = summarise(rows, fake);
+    const ok = out.exitCode === wantExit && extra(out);
+    console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ` (exit ${out.exitCode}, wanted ${wantExit})\n${out.lines.join('\n')}`}`);
+    if (!ok) bad++;
+  }
+  console.log(`build-id-fleet self-test: ${bad === 0 ? 'PASS' : `${bad} FAILED`}`);
+  process.exit(bad === 0 ? 0 : 1);
+}
+
+const out = summarise(rows, products);
+for (const line of out.lines) console.log(line);
 if (process.env.GITHUB_STEP_SUMMARY) {
   try {
-    appendFileSync(process.env.GITHUB_STEP_SUMMARY, '\n### Build id: which products were measured\n\n' + report.map((l) => '- ' + l).join('\n') + '\n');
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, '\n### Build id: which products were measured\n\n' + out.report.map((l) => '- ' + l).join('\n') + '\n');
   } catch (e) { /* a missing summary file is not a finding about a product */ }
 }
-/* 1 is a finding about a product; 3 is a run that could not measure one. Different numbers because they
-   route differently: a red goes to the product's lane, a 3 goes to whoever broke the checkout.
-   A row whose stamp never ran is counted as failed when the product claims a content-addressed id, and that is
-   what made run 49848230378 red on 2026-12-16 - the cause was this check being pointed at the generated
-   deploy/public instead of app/, so the derivation refused and all three of the row's columns read "not run".
-   For a product that does NOT claim one, a refusal used to be printed and passed, which is the same silence in
-   a smaller place; counting refusals here closes it. */
-const refusedRows = rows.filter((r) => !r.away && !r.unmeasured && r.idempotent === 'not run');
-process.exit(failed ? 1 : (unmeasured || refusedRows.length ? 3 : 0));
+/* 1 is a finding about a product; 3 is a run that could not measure one. Different numbers because they route
+   differently: a red goes to the product's lane, a 3 goes to whoever owns the harness. A declared limitation is
+   neither: it is named in the report and does not move the exit code, because a check that is red for a known
+   reason every day is a check nobody reads. */
+process.exit(out.exitCode);

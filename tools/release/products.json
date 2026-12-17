@@ -471,6 +471,9 @@
           "_*"
         ],
         "id_def": 4,
+        "carriers_not_written_by_the_stamper": {
+          "public/manifest-files.json": "written by cortex/site-src/build.mjs, which hashes every served file and counts them; the shared stamper refuses to leave a carrier it cannot re-derive rather than let a tree leave with two ids (measured 2026-12-14). So while this manifest disagrees with the tree, a stamp of this tree cannot complete, and build-id-fleet names the stamp as not measured instead of reporting a red against CORTEX (2026-12-17). Once the manifest is in step the stamp runs normally, and the carrier-agreement itself is checked by tools/release/tree-carries-its-id.mjs, not here."
+        },
         "owner": "aethon-desktop"
       },
       "published_pointer": {
