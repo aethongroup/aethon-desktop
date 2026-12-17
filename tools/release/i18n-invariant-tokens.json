@@ -1,5 +1,5 @@
 {
- "note": "The invariant unit is the proper noun, not the sentence. A locale may translate every word of a string as long as each name below appears in it unchanged. This is what the sweep asserts: a name present and unaltered, not a whole string identical. That works for strings nobody has listed yet, which a whole-string allowlist never could. The list grew on 2026-12-11 to the seventeen names the product ruling covers: the same names now also gate the fleet packs in orion-web (tools/brand-terms.json, check-tree gate 32), and these two files are the same list in two repos. NUR, KELMO, MAVIX, BENCH, ROOMS, Al-Mahdi and Al-Hayat are new here and no pack in this tree carries them yet, which is a zero with a denominator rather than a clean result: the other fifteen tokens match thousands of cells in the same run. AETHON and OMNIVERSE were added on 2026-12-11 because the worker's translation prompt had been protecting them while this file did not: AETHON is the company's former name and OMNIVERSE is CORTEX's former name, both still present in shipped strings. Inlining this list into that prompt without them would have stopped protecting two names while starting to protect fourteen, which is the same defect in the other direction. tools/translation-worker/test-invariant-names.mjs holds the prompt and this file to the same list, in both directions, so the two can no longer drift apart either way.",
+ "note": "The invariant unit is the proper noun, not the sentence. A locale may translate every word of a string as long as each name below appears in it unchanged. This is what the sweep asserts: a name present and unaltered, not a whole string identical. That works for strings nobody has listed yet, which a whole-string allowlist never could. The list grew on 2026-12-11 to the seventeen names the product ruling covers: the same names now also gate the fleet packs in orion-web (tools/brand-terms.json, check-tree gate 32), and these two files are the same list in two repos. NUR, KELMO, MAVIX, BENCH, ROOMS, Al-Mahdi and Al-Hayat are new here and no pack in this tree carries them yet, which is a zero with a denominator rather than a clean result: the other fifteen tokens match thousands of cells in the same run. AETHON and OMNIVERSE were added on 2026-12-11 because the worker's translation prompt had been protecting them while this file did not: AETHON is the company's former name and OMNIVERSE is CORTEX's former name, both still present in shipped strings. Inlining this list into that prompt without them would have stopped protecting two names while starting to protect fourteen, which is the same defect in the other direction. tools/translation-worker/test-invariant-names.mjs holds the prompt and this file to the same list, in both directions, so the two can no longer drift apart either way. ORBIT and ORBIT OS were added on 2026-12-17, when the orion-web fleet renamed the product to ORBIT: that repository's tools/brand-terms.json carries ORBIT now, and a name that is protected in one list and not the other is how the two files drift. ORION and ORION OS stay here through the transition because the orion-os tree still prints the old name and its visible-name pass has not run: pulling ORION out now would leave the one tree that still says ORION free to translate it, and nothing would notice. ORION comes out of this list in the same window as that pass, not before.",
  "ruled_at": "2026-12-10",
  "tokens": [
   "DATUM TECHNOLOGY GROUP",
@@ -8,6 +8,7 @@
   "DATUM HQ",
   "LUCID AI",
   "ORION OS",
+  "ORBIT OS",
   "REDLINE",
   "SENTRIX",
   "CORTEX",
@@ -19,6 +20,7 @@
   "LUCID",
   "MAVIX",
   "ORION",
+  "ORBIT",
   "PRISM",
   "ROOMS",
   "APK",

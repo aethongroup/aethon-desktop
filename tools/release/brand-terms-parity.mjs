@@ -31,11 +31,15 @@ const REMOTE = opt('remote', '');
 const TAKEN = 15000;
 
 /* Forms this tree prints that are not names of their own: a compound of a name, or a format token. Each
- * needs its reason here, so a name cannot be added to this list quietly. */
+ * needs its reason here, so a name cannot be added to this list quietly. A name can sit here too, but only
+ * with the window it leaves on, the way ORION does: a list that is right for one tree and wrong for another
+ * is worse than a list that is briefly wider than it needs to be. */
 const FORMS = {
   'DATUM TECHNOLOGY GROUP': 'the company line, a compound of DATUM, and the packs print it',
   'DATUM HQ': 'a compound of DATUM, and the packs print it',
   'ORION OS': 'a compound of ORION, and the packs print it',
+  'ORBIT OS': 'a compound of ORBIT, and the packs print it',
+  'ORION': 'the old name, kept in aethon-desktop\'s list through the transition because the orion-os tree still prints it; orion-web renamed to ORBIT on 2026-12-17, so its list no longer carries it. This entry and ORION in that list come out in the same window as the orion-os visible-name pass.',
   'LUCID AI': 'a compound of LUCID, and the packs print it',
   'APK': 'a file format, not a brand: it stays APK in every language',
 };
