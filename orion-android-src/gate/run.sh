@@ -557,6 +557,21 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
   # is overwritten or cleared within a frame or two. Measured on 49362364792's frames: bare-1 carries 0 bright
   # pixels in the label band, bare-2..5 carry 549, the same as the lit frames - the hide was undone after the
   # first capture. Holding inkLabels is what makes the block's frames one measurement instead of a race.
+  # THE INK HAS TO BE THE ONE THIS SCREEN ASKED FOR BEFORE IT IS HELD. The page chooses each label's ink from a
+  # map keyed on the wallpaper, the theme and the viewport, and re-inks about 40 ms after any change; holding
+  # it while the map is still the previous screen's is how the same page read white-on-light at 5:1 in one run
+  # and black-on-light at 18:1 in another with nothing in the app between them. So the gate waits for the map
+  # to match this screen first, says how long it waited, and only then holds.
+  ink_wait=0
+  ink_state=""
+  for i in $(seq 1 40); do
+    ink_state=$(python3 "$G/bridges.py" ink-settle 2>&1 | tail -1 || true)
+    case "$ink_state" in
+      *pending*) ink_wait=$((ink_wait + 1)); sleep 0.5 ;;
+      *) break ;;
+    esac
+  done
+  echo "  ink settle: ${ink_state:-the bridge did not answer, so whether the ink belongs to this screen was not established} (waited $((ink_wait * 5 / 10))s)"
   ink_held=""
   for i in 1 2 3 4 5; do
     # tail -1: bridges.py prints the app process line first, and the answer is the line after it

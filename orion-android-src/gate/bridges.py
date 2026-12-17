@@ -170,6 +170,22 @@ JS = {
     # the log could not say whether the map read a dark wall or the choice itself was wrong. window.__inkUrl
     # is the key that map was built for (image|theme|viewport), so this prints the wall it thought it was
     # over and the ink each label got, instead of leaving a reader to infer both from the picture.
+    # HAS THE PAGE FINISHED CHOOSING ITS INK FOR THIS SCREEN? inkLabels picks white or dark per label from a
+    # tone map built from the wallpaper, and it re-inks ~40 ms after any change. The map's key carries the theme
+    # and the viewport, so a map built for another theme answers nothing here - and until it is rebuilt the
+    # labels keep the ink of the screen before. On 2026-12-17 that race produced two different readings of the
+    # same page: white on a near-white wall at about 5:1 in one run, black on it at about 18:1 in another, with
+    # nothing in the app between them. So the gate asks this before it holds the ink, and waits while the
+    # answer is pending rather than holding whatever happened to be on screen.
+    'ink-settle': ("(function(){"
+                   "var key=(document.documentElement.classList.contains('light')?'|l|':'|d|')"
+                   "+'|'+innerWidth+'x'+innerHeight;"
+                   "var have=window.__inkUrl||'';"
+                   "var pend=!!document.querySelector('#homegrid[data-inkpending]');"
+                   "if(!have||have.indexOf(key)<0||pend){"
+                   "try{if(typeof window.inkLabels==='function')window.inkLabels()}catch(e){}"
+                   "return 'pending: the map is '+have+' and this screen is '+key+(pend?' (the page says pending)':'')}"
+                   "return 'settled: the ink map is '+have})()"),
     'ink-report': ("(function(){var mw=window.__inkW||0,mh=window.__inkH||0,map=window.__inkMap||null;"
                    "var vw=innerWidth,vh=innerHeight;"
                    "var out={inkKey:window.__inkUrl||'',"
