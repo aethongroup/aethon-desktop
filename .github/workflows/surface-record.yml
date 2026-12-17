@@ -213,6 +213,9 @@ jobs:
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # So a cross-repository surface can name the run that deployed it instead of saying "its deploy run lives
+          # in another repository". The token this repository already has reads aethongroup/site-datum's runs.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -uo pipefail
           # Only surfaces this repository cannot hear: its own are recorded by the listener above, and the ones

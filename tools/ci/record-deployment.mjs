@@ -89,6 +89,7 @@ const ROW = surfaceRow(surface);
 const project = opt('project', '') || ROW.project || surface;
 const account = process.env.CLOUDFLARE_ACCOUNT_ID || '';
 const cfToken = process.env.CF_API_TOKEN || '';
+const ghToken = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '';
 
 /* A vendored surface is built from another repository's commit and deployed by a commit of this one, so two
    different commits are in play and a line naming one of them lets a later reader take it for the other.
@@ -232,6 +233,30 @@ if (FROM_WORKER_DOC) {
   WORKER_BUILD = hostBuild;
 }
 
+/* A CROSS-REPOSITORY SURFACE GETS ITS RUN ID FROM THE REPOSITORY THAT MADE THE RUN. The clock can read the host
+   and cannot hear another repository's workflow_run events, so its lines said "its deploy run lives in <repo>" and
+   named no run - a record that cannot be verified is a record that proves nothing. Measured 2026-12-17: this
+   repository's token reads aethongroup/site-datum's actions/runs, so datum-legal's line can name the run instead.
+   The match is the workflow the surface declares, on the commit the host says it is serving, concluded
+   successfully; anything else is left unnamed and said out loud, because a wrong run id is worse than none. */
+let hostRunNote = '';
+if (HOST_WATCH && ROW.repo && ROW.repo !== (process.env.GITHUB_REPOSITORY || '') && ghToken) {
+  const q = `https://api.github.com/repos/${ROW.repo}/actions/runs?head_sha=${deploymentCommit}&per_page=50`;
+  const res = await fetch(q, { headers: { Authorization: `Bearer ${ghToken}`, Accept: 'application/vnd.github+json' } })
+    .then(async (x) => ({ ok: x.ok, status: x.status, body: await x.json().catch(() => null) })).catch((e) => ({ ok: false, status: 0, body: String(e) }));
+  if (res.ok && res.body) {
+    const runs = res.body.workflow_runs || [];
+    const named = runs.filter((x) => x.conclusion === 'success' && (!ROW.workflow || String(x.path || '').endsWith('/' + ROW.workflow)));
+    if (named.length === 1) { runId = String(named[0].id); hostRunNote = `; its run ${runId} (${named[0].name})`; }
+    else if (named.length > 1) hostRunNote = `; ${named.length} successful runs on that commit name ${ROW.workflow}, so no run was named`;
+    else hostRunNote = `; no successful run of ${ROW.workflow || 'a workflow'} exists on that commit in ${ROW.repo}`;
+  } else {
+    hostRunNote = `; the run list in ${ROW.repo} answered ${res.status || 'nothing'}, so no run was named`;
+  }
+} else if (HOST_WATCH && ROW.repo && !ghToken) {
+  hostRunNote = '; no GITHUB_TOKEN in this run, so the deploying repository could not be asked for the run';
+}
+
 const line = JSON.stringify({
   surface,
   deployment_id: deploymentId,
@@ -247,7 +272,7 @@ const line = JSON.stringify({
   ...(BY === 'local'
     ? { by: 'local', operator: OPERATOR }
     : HOST_WATCH
-      ? { by: 'host-watch', ...(ROW.repo ? { deployed_from: ROW.repo } : {}) }
+      ? { by: 'host-watch', ...(ROW.repo ? { deployed_from: ROW.repo } : {}), ...(runId ? { run_id: Number(runId) } : {}) }
       : { run_id: Number(runId) }),
   ...(STAMPED ? { run_commit: commit, stamped_commit: true } : {}),
   ...(RUN_CONCLUSION && RUN_CONCLUSION !== 'success' ? { run_conclusion: RUN_CONCLUSION, ...(FAILED_STEP ? { failed_step: FAILED_STEP } : {}) } : {}),
@@ -259,11 +284,25 @@ fs.mkdirSync(path.dirname(file), { recursive: true });
    had two lines for 4120a0d1 from runs 49533801043 and 49533804592), and two lines for one deployment read as two
    deploys. The line is written only if this deployment id is not already recorded. */
 if (fs.existsSync(file)) {
-  const already = fs.readFileSync(file, 'utf8').split('\n').some((l) => {
-    try { return JSON.parse(l).deployment_id === deploymentId; } catch { return false; }
+  const rows = fs.readFileSync(file, 'utf8').split('\n');
+  let hit = -1;
+  let hadRun = false;
+  rows.forEach((l, i) => {
+    try { const j = JSON.parse(l); if (j.deployment_id === deploymentId) { hit = i; hadRun = !!j.run_id; } } catch {}
   });
-  if (already) { console.log(`already recorded: ${surface} deployment ${deploymentId} is in ${file}, so nothing was added`); process.exit(0); }
+  if (hit >= 0 && !(runId && !hadRun)) { console.log(`already recorded: ${surface} deployment ${deploymentId} is in ${file}, so nothing was added`); process.exit(0); }
+  /* A line that named no run can be UPGRADED in place, once, when the run becomes knowable. The clock wrote
+     "its deploy run lives in <repo>" for every cross-repository surface; now that it can read that repository it
+     would otherwise be refused by the one-line-per-deployment rule and the record would keep the weaker line
+     forever. Replacing the line keeps one line per deployment, which is the invariant that rule protects. */
+  if (hit >= 0 && runId && !hadRun) {
+    rows[hit] = line;
+    fs.writeFileSync(file, rows.join('\n'));
+    console.log(`upgraded the existing line for ${surface} deployment ${deploymentId} with its run ${runId}; still one line for one deployment`);
+    console.log('commit this file with the deploy, so the record and the tree that was deployed travel together');
+    process.exit(0);
+  }
 }
 fs.appendFileSync(file, line + '\n');
-console.log(`recorded ${surface} deployment ${deploymentId} on ${deploymentCommit.slice(0, 12)}${VENDORED ? ` (built from ${SOURCE_COMMIT.slice(0, 12)})` : ''} (${BY === 'local' ? `local deploy by ${OPERATOR}` : HOST_WATCH ? `read from the host; its deploy run lives in ${ROW.repo || 'another repository'}` : `run ${runId}`}) in ${file}`);
+console.log(`recorded ${surface} deployment ${deploymentId} on ${deploymentCommit.slice(0, 12)}${VENDORED ? ` (built from ${SOURCE_COMMIT.slice(0, 12)})` : ''} (${BY === 'local' ? `local deploy by ${OPERATOR}` : HOST_WATCH ? `read from the host${ROW.repo ? '; deployed from ' + ROW.repo : ''}${hostRunNote}` : `run ${runId}`}) in ${file}`);
 console.log('commit this file with the deploy, so the record and the tree that was deployed travel together');
