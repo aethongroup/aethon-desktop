@@ -18,8 +18,14 @@ What it writes, and why each field is the one it is:
   payload         a content id over the payload's own bytes (sorted paths, version.json excluded, so writing
                   this file cannot change it). It names the artifact itself, which `build` deliberately does
                   not: `build` says which web build the page is, `payload` says which bytes are in the APK.
-  version         the product's number, from the desk package - the same authority the APK's versionName is
-                  taken from, so the document and the manifest cannot disagree.
+  version         the number this package ships under. For the channel APK that is one patch above the
+                  product's own number, which is how 2.2.61's channel build came to call itself 2.2.62 - and
+                  how, on 2026-12-17, an APK and a site both said 2.2.62 while their pages were four builds
+                  apart. So `version` alone cannot answer "are these two the same release".
+  product_version the product's own number, from the desk package, kept beside it (2026-12-17). On a store
+                  build the two are equal; on a channel build this is the number the family was on when the
+                  APK was cut, and it is the number a site's version.json also carries - so a reader compares
+                  product_version with the site's version and gets a string equality that means something.
   source_commit   the commit the APK was cut from.
   id_def          the derivation definition `payload` was computed under, because an id without its
                   definition is not comparable with another one.
@@ -72,6 +78,7 @@ def main():
     ap.add_argument('--assets', required=True)
     ap.add_argument('--version-from')
     ap.add_argument('--commit')
+    ap.add_argument('--product-version')
     ap.add_argument('--show', action='store_true', help='print the document that is already there')
     a = ap.parse_args()
 
@@ -93,12 +100,16 @@ def main():
         sys.exit('FAIL: %s carries no version' % a.version_from)
     if not re.fullmatch(r'[0-9a-f]{7,40}', a.commit.strip().lower()):
         sys.exit('FAIL: --commit %r is not a commit sha' % a.commit)
+    product_version = (a.product_version or version).strip()
+    if not re.fullmatch(r'\d+(\.\d+)*', product_version):
+        sys.exit('FAIL: --product-version %r is not a version number' % product_version)
 
     doc = {
         'product': 'ident',
         'build': page_build(a.assets),
         'payload': payload_id(a.assets),
         'version': version,
+        'product_version': product_version,
         'source_commit': a.commit.strip().lower(),
         'id_def': 3,
     }
@@ -106,7 +117,7 @@ def main():
         json.dump(doc, f, indent=2)
         f.write('\n')
     print('wrote %s' % out)
-    for k in ('product', 'build', 'payload', 'version', 'source_commit', 'id_def'):
+    for k in ('product', 'build', 'payload', 'version', 'product_version', 'source_commit', 'id_def'):
         print('  %-13s %s' % (k, doc[k]))
     # build.txt is the other half, and it is what tools/release/gate/ident-verify.sh reads back out of the
     # finished APK: the build line plus the sha256 of the page actually inside the package. Without it the

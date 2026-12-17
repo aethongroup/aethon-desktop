@@ -54,7 +54,14 @@ alhayat-android		https://alhayat-789.pages.dev			AL-HAYAT	al-hayat lane
 # as what he reads once it opens.
 alhayat-room-android		https://alhayat-room.aethongroup.workers.dev/version/web.json		AL-HAYAT ROOM	Al-Hayat lane	the root /version.json on this host is the release notes and carries a version and no build, so a row pointed there paired a version against a version - which agree whenever someone wrote the same number twice. /version/web.json is the payload document the room build writes: it names build, page, serviceWorker and the commit of the page's own build, and it is the one document both the package and the site can answer
 datum-tv-android	https://datum-tv.pages.dev	DATUM TV	TV lane (agent-01MA021YM8CDPA86PCNXBMDDX9)	the site serves build.json since the 1.0.1 archive was re-cut from the stamped tree, but the 1.0.1 APK carries no build record of its own under assets/www/, so this row reads NOT MEASURED until a cut ships one
-ident-android		https://aethon-dl.aethongroup.workers.dev/version/ident/web			IDENT	IDENT lane
+# REPOINTED 2026-12-17, and the reason is a drift the old row excused. ident-android-v2.2.62 shipped a page at
+# build v6d8de90 while https://ident-web.pages.dev served v8632401, and both called themselves 2.2.62. Against the
+# feed document this row used to name (/version/ident/web) the reader printed AHEAD and exited 0: that document
+# describes a downloadable zip cut on 2026-12-15 (build v506d94d, version 03e8a027c528), not the page an install
+# mirrors, so the APK's fingerprint was being ordered against an unrelated artifact's. Against the live document
+# the same APK reads BEHIND and exits 1, naming both numbers. The feed's zip row answers "what can I download",
+# and this row asks "what does an installed IDENT show" - two questions, and only the second is this gate's.
+ident-android		https://ident-web.pages.dev/version.json			IDENT	IDENT lane
 redline-android	-	REDLINE	NO-LANE-NAMED	the feed publishes no web platform for REDLINE and this repository has no redline web tree, so there is no served build to compare its APK against
 stash-android	-	STASH	NO-LANE-NAMED	the feed publishes no web platform for STASH and this repository has no stash web tree, so there is no served build to compare its APK against
 # IDENT AND SENTRIX ARE ONE PRODUCT, and both rows above name the same identity document. SENTRIX is IDENT

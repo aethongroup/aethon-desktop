@@ -244,6 +244,45 @@ jobs:
           echo "the marks this run builds from:"
           git status --short android/sentrix ident-console | sed 's/^/  /' || true
 
+      - name: The page this APK will carry belongs to the label it will ship
+        shell: bash
+        # Measured 2026-12-17 on ident-android-v2.2.62. The APK was cut at bccbfbb4, where
+        # sentrix-desk-src/package.json already said 2.2.62 while the web tree still derived v6d8de90 and
+        # ident-web/version.json still said 2.2.61 - so the package shipped a page whose build belonged to the
+        # previous label, and its own version.json carried 2.2.62 beside v6d8de90. The site restamped to v8632401
+        # afterwards and the two disagreed while both called themselves 2.2.62: the version strings agreed and the
+        # builds did not, which is why nothing that compares versions could see it.
+        #
+        # A label is gated at the cut, not at the install. The install has no way to ask this question - an APK
+        # carries the page it was built with, and by the time a person opens it the tree that could have answered
+        # is gone. So the refusal goes here, before the stamp, where the tree can still be restamped.
+        run: |
+          set -euo pipefail
+          TREE_BUILD=$(python3 tools/release/build-id.py ident --from-tree ident-web)
+          PAGE_BUILD=$(sed -n 's/.*<meta name="build" content="\([^"]*\)".*/\1/p' android/sentrix/assets/index.html | head -1)
+          WEB_VN=$(python3 -c "import json;print(json.load(open('ident-web/version.json')).get('version') or '')")
+          PKG_VN=$(python3 -c "import json;print(json.load(open('sentrix-desk-src/package.json')).get('version') or '')")
+          echo "this tree: web build $TREE_BUILD, ident-web/version.json $WEB_VN, the package the APK stamps from $PKG_VN"
+          echo "the page the APK will carry: ${PAGE_BUILD:-none}"
+          test -n "$TREE_BUILD" || { echo "FAIL: build-id.py could not derive the web build from ident-web, so this run cannot say which tree it is cutting from"; exit 1; }
+          test -n "$PAGE_BUILD" || { echo "FAIL: android/sentrix/assets/index.html carries no <meta name=\"build\">, so the page the APK would carry names no build"; exit 1; }
+          test "$PAGE_BUILD" = "$TREE_BUILD" || {
+            echo "FAIL: the APK would carry a page at $PAGE_BUILD and this tree's web builds $TREE_BUILD."
+            echo "      The phone page is derived from the console, so a page that does not match the tree means it"
+            echo "      was not re-derived after the last change: run node tools/release/build-phone-page.mjs and"
+            echo "      commit the result, then cut the APK from that commit."
+            exit 1
+          }
+          test -n "$WEB_VN" -a -n "$PKG_VN" || { echo "FAIL: one side names no version (ident-web/version.json '$WEB_VN', sentrix-desk-src/package.json '$PKG_VN')"; exit 1; }
+          test "$WEB_VN" = "$PKG_VN" || {
+            echo "FAIL: ident-web/version.json names $WEB_VN and the package this APK stamps its version from names $PKG_VN."
+            echo "      IDENT's family shares one number, so an APK cut here would ship a page whose label is not its"
+            echo "      own - which is exactly what 2.2.62 did: version.json said 2.2.62 beside a page at v6d8de90,"
+            echo "      because the label had moved and the web tree had not been restamped with it."
+            exit 1
+          }
+          echo "the page, the web version and the label this APK will ship are the same tree's"
+
       - name: The payload says which build it carries
         shell: bash
         # assets/build.txt and assets/version.json are written here, not committed: they describe the page and
@@ -279,8 +318,13 @@ jobs:
           # on its first run. Stamp again with the channel's own number before building it.
           cd "$GITHUB_WORKSPACE"
           printf '{"version":"%s"}' "$CHANNEL_VN" > /tmp/channel-version.json
+          # The channel number is one patch above the product's, so the document keeps the product's number
+          # beside it: 2.2.61's channel build shipped as 2.2.62, and four hours later the web tree was bumped
+          # to 2.2.62 with a different page. Both documents said 2.2.62 and neither was wrong on its own terms,
+          # which is why the collision has to be visible in the document rather than inferred from a tag.
+          PRODUCT_VN=$(python3 -c "import json;print(json.load(open('sentrix-desk-src/package.json')).get('version') or '')")
           python3 tools/release/ident-payload-stamp.py --assets android/sentrix/assets \
-            --version-from /tmp/channel-version.json --commit "$GITHUB_SHA"
+            --version-from /tmp/channel-version.json --product-version "$PRODUCT_VN" --commit "$GITHUB_SHA"
           cd android/sentrix
           STORE=0 VC="${{ inputs.vc_full }}" VN="$CHANNEL_VN" OUT="IDENT-Android-$CHANNEL_VN.apk" ./build.sh 2>&1 | tail -20
           cp "IDENT-Android-$CHANNEL_VN.apk" "$GITHUB_WORKSPACE/apk/"
@@ -307,8 +351,8 @@ jobs:
             echo "== $apk"
             unzip -p "$apk" assets/build.txt > /tmp/apk-build.txt || { echo "FAIL: $apk carries no assets/build.txt"; exit 1; }
             unzip -p "$apk" assets/version.json > /tmp/apk-version.json || { echo "FAIL: $apk carries no assets/version.json"; exit 1; }
-            bash tools/release/jqbody.sh --file /tmp/apk-version.json '(.product|length>0) and (.build|length>0) and (.payload|length>0) and (.version|length>0) and (.source_commit|length>0)' > /dev/null \
-              || { echo "FAIL: $apk carries a version.json that does not name its product, build, payload, version and commit"; cat /tmp/apk-version.json; exit 1; }
+            bash tools/release/jqbody.sh --file /tmp/apk-version.json '(.product|length>0) and (.build|length>0) and (.payload|length>0) and (.version|length>0) and (.product_version|length>0) and (.source_commit|length>0)' > /dev/null \
+              || { echo "FAIL: $apk carries a version.json that does not name its product, build, payload, version, product_version and commit"; cat /tmp/apk-version.json; exit 1; }
             jq -r '"   build \(.build) payload \(.payload) version \(.version) commit \(.source_commit[0:12])"' /tmp/apk-version.json
             grep -q '^build=' /tmp/apk-build.txt || { echo "FAIL: $apk carries a build.txt with no build= line"; exit 1; }
             grep -q '^sha256=' /tmp/apk-build.txt || { echo "FAIL: $apk carries a build.txt with no sha256= line"; exit 1; }

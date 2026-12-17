@@ -97,3 +97,34 @@ working, not a regression: IDENT's payload page is a hand-woven assembly of the 
 script in ` `, `engine.js` and `catalog.js` inlined, `app.js`/`ota.js`/`sentrix-open.js` woven in) and
 there is no generator for it, so it drifts from the web tree by construction. The fix is a payload builder
 that takes `ident-web/index.html` as its input; until that exists, a BEHIND row is the true answer.
+
+## A channel number and a product number can print the same string (found 2026-12-17)
+
+Measured on the published APK and on the live site, not inferred:
+
+  ident-android-v2.2.62 was cut at bccbfbb4, where the product's number was 2.2.61 - sentrix-desk-src/package.json
+  and ident-web/version.json both say 2.2.61 there, and both pages carry build v6d8de90. The APK's channel
+  number is 2.2.61 plus one patch, so its version.json says version 2.2.62 while the tree it was cut from says
+  2.2.61 everywhere.
+
+  Four hours later the web tree was bumped to 2.2.62 (bf10f8b) with a new page, build v8632401.
+
+So the APK's 2.2.62 is a derived channel number and the site's 2.2.62 is the product's number, and the two
+print the same string. The APK packaged a page at v6d8de90 while the site served v8632401, and every reader
+that compares versions saw agreement. The fleet gate, pointed at the feed's zip document rather than at the
+site, printed AHEAD - its verdict for a legitimate ship order - and exited 0 for four hours of drift.
+
+  A channel number and a product number that print the same string are indistinguishable to every reader
+  downstream. Nothing that compares versions can tell which of the two it is holding.
+
+This is not a defect in the rule above; the rule is the reason both numbers exist. It is the cost of the
+rule, written down so that no gate, parity check or person treats a version string as evidence that two
+artifacts are the same release. Compare builds, which are the same kind of id on both sides, or compare
+product_version with the product number - never channel version with product version.
+
+What the ident lane did about it on the same day, so this is a record and not a request: ident-payload-stamp.py
+now writes product_version beside version, so a channel build reads "version 2.2.62, product_version 2.2.61";
+ident-android.yml refuses to cut an APK whose packaged page is not the build its tree derives, or whose label
+is not the number the web tree carries; and the ident row in apk-behind-sites.tsv now names the site's own
+version.json instead of the feed's zip document. Whether the numbering itself should change - and whether a
+channel build should stop being indistinguishable from the next product number - is this document's call.
