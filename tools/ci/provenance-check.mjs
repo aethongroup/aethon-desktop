@@ -201,7 +201,26 @@ async function verifyRun(ctx, repo, row) {
        069c1df6 while running on 7161e2ad, and this check called its own record a falsehood over it. */
     const stampedByThisRun = row.stamped_commit === true && row.run_commit && sameCommit(run.head_sha, row.run_commit);
     if (!stampedByThisRun) {
-      return `recorded, but run ${row.run_id} ran on ${run.head_sha.slice(0, 12)} and the record claims ${row.commit.slice(0, 12)}`;
+      /* DESCENDANT, NOT EQUAL. A ship that spends a build number stamps and pushes a commit inside its own run,
+         so the commit it deploys is one the run was not created for. Measured 2026-12-17 on orion-web run
+         49970033627: created for 91dcd51c8beb, it stamped, uploaded and tagged 983fd51449bc, and this check
+         called that record a falsehood. The fact that matters is that the record's commit descends from the
+         run's head, and GitHub answers it: compare/<head>.../<record> is "ahead" when the record's commit is a
+         descendant, "identical" when they are the same, "behind" when the record names an older commit, and
+         "diverged" when neither is an ancestor of the other. The last two are different faults - a record that
+         lags its run, and a record unrelated to it - so the line says which one it is. */
+      const cmp = await ctx.http(`https://api.github.com/repos/${repo}/compare/${run.head_sha}...${row.commit}`, { Authorization: `Bearer ${ctx.ghToken}`, Accept: 'application/vnd.github+json' });
+      if (!cmp.ok) {
+        return { unreadable: `the compare of run ${row.run_id}'s head (${String(run.head_sha).slice(0, 12)}) against the commit the record names (${row.commit.slice(0, 12)}) answered ${cmp.status || 'nothing'}: ${short(cmp.body)}` };
+      }
+      const cmpStatus = (cmp.body || {}).status;
+      if (cmpStatus === 'ahead' || cmpStatus === 'identical') {
+        /* The record names a commit this run made. It is this run's deployment. */
+      } else if (cmpStatus === 'behind') {
+        return `recorded, but the commit the record names (${row.commit.slice(0, 12)}) is not a descendant of the run's: run ${row.run_id} ran on ${run.head_sha.slice(0, 12)}, which is ahead of it`;
+      } else {
+        return `recorded, but the commit the record names (${row.commit.slice(0, 12)}) is unrelated to run ${row.run_id}'s ${String(run.head_sha).slice(0, 12)}: neither commit is an ancestor of the other`;
+      }
     }
   }
   /* A value with no dot in it is not a workflow file name, so comparing it proves nothing: site-datum's deploy
@@ -384,6 +403,12 @@ function selfTest() {
        because a line that merely says "stamped" would otherwise excuse any commit at all. */
     { surface: 's-stamped', project: 'stamp', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
     { surface: 's-stamped-wrong', project: 'stamp2', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
+    /* The ship that spends the number: the record names a commit the run pushed inside itself, so it is a
+       descendant of the run's head rather than the head. Three cases, because the two ways it can be wrong are
+       different faults and one way the answer can be missing. */
+    { surface: 's-descended', project: 'desc', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
+    { surface: 's-not-descended', project: 'notdesc', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
+    { surface: 's-compare-unreadable', project: 'cmpdown', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
     /* A record that holds exactly one line. http() JSON-parses it into an object, and a reader that only
        accepts a string sees an empty record. */
     { surface: 's-oneline', project: 'p', repo: 'o/r', record: 'one.jsonl', workflow: 'w.yml' },
@@ -403,7 +428,10 @@ function selfTest() {
     dep2: { id: 'dep-fresh', created_on: new Date(Date.now() - 2 * 60000).toISOString(), deployment_trigger: { metadata: { commit_hash: 'dd4455667788' } } },
     dep3: { id: 'dep-twice', created_on: '2026-12-16T04:00:00Z', deployment_trigger: { metadata: { commit_hash: 'c0ffee123456' } } },
     stamp: { id: 'dep-stamp', created_on: '2026-12-16T04:00:00Z', deployment_trigger: { metadata: { commit_hash: 'e7e7e7e7e7e7' } } },
-    stamp2: { id: 'dep-stamp2', created_on: '2026-12-16T04:00:00Z', deployment_trigger: { metadata: { commit_hash: 'e7e7e7e7e7e7' } } }
+    stamp2: { id: 'dep-stamp2', created_on: '2026-12-16T04:00:00Z', deployment_trigger: { metadata: { commit_hash: 'e7e7e7e7e7e7' } } },
+    desc: { id: 'dep-desc', created_on: '2026-12-17T03:41:00Z', deployment_trigger: { metadata: { commit_hash: 'e8e8e8e8e8e8' } } },
+    notdesc: { id: 'dep-notdesc', created_on: '2026-12-17T03:41:00Z', deployment_trigger: { metadata: { commit_hash: 'e9e9e9e9e9e9' } } },
+    cmpdown: { id: 'dep-cmpdown', created_on: '2026-12-17T03:41:00Z', deployment_trigger: { metadata: { commit_hash: 'eaeaeaeaeaea' } } }
   };
   const record = [
     JSON.stringify({ surface: 's-pass', deployment_id: 'dep-1', commit: 'c0ffee123456', run_id: 111, workflow: 'w.yml', at: '2026-12-15T10:24:25Z' }),
@@ -422,6 +450,9 @@ function selfTest() {
     JSON.stringify({ surface: 's-recovered', deployment_id: 'dep-twice', commit: 'c0ffee123456', run_id: 111, workflow: 'w.yml', run_conclusion: 'failure', failed_step: 'Commit the line', at: '2026-12-16T04:00:10Z' }),
     JSON.stringify({ surface: 's-stamped', deployment_id: 'dep-stamp', commit: 'e7e7e7e7e7e7', run_id: 333, run_commit: 'f00df00df00d', stamped_commit: true, workflow: 'w.yml', at: '2026-12-16T04:00:02Z' }),
     JSON.stringify({ surface: 's-stamped-wrong', deployment_id: 'dep-stamp2', commit: 'e7e7e7e7e7e7', run_id: 334, run_commit: 'beefbeefbeef', stamped_commit: true, workflow: 'w.yml', at: '2026-12-16T04:00:02Z' }),
+    JSON.stringify({ surface: 's-descended', deployment_id: 'dep-desc', commit: 'e8e8e8e8e8e8', run_id: 335, workflow: 'w.yml', at: '2026-12-17T03:41:00Z' }),
+    JSON.stringify({ surface: 's-not-descended', deployment_id: 'dep-notdesc', commit: 'e9e9e9e9e9e9', run_id: 336, workflow: 'w.yml', at: '2026-12-17T03:41:00Z' }),
+    JSON.stringify({ surface: 's-compare-unreadable', deployment_id: 'dep-cmpdown', commit: 'eaeaeaeaeaea', run_id: 337, workflow: 'w.yml', at: '2026-12-17T03:41:00Z' }),
     JSON.stringify({ surface: 's-recovered', deployment_id: 'dep-twice', commit: 'c0ffee123456', run_id: 222, workflow: 'w.yml', at: '2026-12-16T04:20:00Z' }),
     /* A Worker's line: the build id the host serves in its own document stands where a Pages deployment id
        stands, and the commit is the one the host was built from. */
@@ -437,6 +468,16 @@ function selfTest() {
       if (url.includes('/pages/projects/dep3/')) return { ok: true, status: 200, body: { result: [hostFor.dep3] } };
       if (url.includes('/pages/projects/stamp/')) return { ok: true, status: 200, body: { result: [hostFor.stamp] } };
       if (url.includes('/pages/projects/stamp2/')) return { ok: true, status: 200, body: { result: [hostFor.stamp2] } };
+      if (url.includes('/pages/projects/desc/')) return { ok: true, status: 200, body: { result: [hostFor.desc] } };
+      if (url.includes('/pages/projects/notdesc/')) return { ok: true, status: 200, body: { result: [hostFor.notdesc] } };
+      if (url.includes('/pages/projects/cmpdown/')) return { ok: true, status: 200, body: { result: [hostFor.cmpdown] } };
+      /* The ancestry answer, per pair the cases plant. */
+      if (url.includes('/compare/f00df00df00d...e8e8e8e8e8e8')) return { ok: true, status: 200, body: { status: 'ahead' } };
+      if (url.includes('/compare/f00df00df00d...e9e9e9e9e9e9')) return { ok: true, status: 200, body: { status: 'behind' } };
+      if (url.includes('/compare/f00df00df00d...eaeaeaeaeaea')) return { ok: false, status: 502, body: 'bad gateway' };
+      if (url.includes('/compare/c0ffee123456aaa...beef00000000')) return { ok: true, status: 200, body: { status: 'diverged' } };
+      /* The stamped case whose run_commit is not the run's own head: the record's commit is unrelated to it. */
+      if (url.includes('/compare/f00df00df00d...e7e7e7e7e7e7')) return { ok: true, status: 200, body: { status: 'diverged' } };
       /* The deploy workflow that writes its own line, still running on the commit the host is serving. */
       if (url.includes('/actions/workflows/dw.yml/runs')) {
         const live = url.includes('head_sha=dd4455667788');
@@ -468,6 +509,7 @@ function selfTest() {
       if (url.includes('/actions/runs/222')) return { ok: true, status: 200, body: { conclusion: 'success', head_sha: 'c0ffee123456aaa', path: '.github/workflows/w.yml' } };
       if (url.includes('/actions/runs/333')) return { ok: true, status: 200, body: { conclusion: 'success', head_sha: 'f00df00df00d', path: '.github/workflows/w.yml' } };
       if (url.includes('/actions/runs/334')) return { ok: true, status: 200, body: { conclusion: 'success', head_sha: 'f00df00df00d', path: '.github/workflows/w.yml' } };
+      if (url.includes('/actions/runs/335') || url.includes('/actions/runs/336') || url.includes('/actions/runs/337')) return { ok: true, status: 200, body: { conclusion: 'success', head_sha: 'f00df00df00d', path: '.github/workflows/w.yml' } };
       if (url.includes('/actions/runs/999')) return { ok: false, status: 404, body: 'Not Found' };
       return { ok: false, status: 404, body: 'unexpected ' + url };
     }
@@ -499,6 +541,12 @@ function selfTest() {
     's-stamped': 'pass',
     /* The same claim, but the run it names ran on a different commit: the stamp is not this run's, so it is red. */
     's-stamped-wrong': 'red',
+    /* The record names a commit the run pushed inside itself: a descendant, so the deployment is this run's. */
+    's-descended': 'pass',
+    /* The record names an older commit than the run's head: not a descendant, and the line says so. */
+    's-not-descended': 'red',
+    /* The ancestry could not be read: could-not-run, never a red against the surface. */
+    's-compare-unreadable': 'could-not-run',
     /* A record with one line is a record, not an empty one. */
     's-oneline': 'pass',
     /* A Worker whose served build is in the record and whose run verifies is traced like any other surface. */
