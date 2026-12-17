@@ -1371,24 +1371,8 @@ async Runs(v){const q=el('input',{placeholder:'Search workflow name, error or ru
 async Nodes(v){const{nodes}=await api('GET','/api/node-help');const q=el('input',{placeholder:'Search nodes'}),list=el('div',{});
  const draw=()=>{const t=q.value.trim().toLowerCase();const f=nodes.filter(n=>!t||(n.type+' '+n.en+' '+n.ar).toLowerCase().includes(t));list.replaceChildren(...f.map(n=>el('div',{class:'card',style:'margin-bottom:8px'},el('b',{style:'font-family:monospace'},n.type),el('div',{},LANG==='ar'?n.ar:n.en),el('div',{class:'mut'},T('Gives the next node: ')+n.out),DEF[n.type]&&Object.keys(DEF[n.type]).length?el('pre',{style:'margin-top:6px'},JSON.stringify(DEF[n.type],null,1)):'')));if(!f.length)list.append(el('div',{class:'mut'},'No nodes match.'))};
  q.oninput=draw;draw();v.replaceChildren(el('div',{class:'mut'},nodes.length+' node types. Example settings are shown under each one.'),q,list)},
-async Approvals(v){
-  /* THE DEVICE'S OWN DECISIONS DO NOT WAIT ON THE SERVER. A workflow that ran here and stopped at an approval
-     is waiting on a person, and the screen named for decisions is where that person looks. This tab used to
-     await /api/approvals before it rendered anything, so with the radio off it showed the server read's
-     failure and a Retry while the pending approval sat on the phone unseen - the 09:19 offline run pressed
-     Approvals and found exactly that. The device half renders first and always; the server half sits under it
-     and is allowed to be down on its own. */
-  v.replaceChildren();
-  const dev=el('div',{});
-  if(window.sxLocalApprovals&&onDevice())window.sxLocalApprovals(dev);
-  v.append(dev);
-  const srv=el('div',{style:'margin-top:14px'});
-  v.append(srv);
-  let approvals=[];
-  try{({approvals}=await api('GET','/api/approvals'))}
-  catch(e){srv.append(el('div',{class:'mut'},errText(e)),el('button',{class:'g',onclick:()=>show()},'Retry'));return}
-  if(!approvals.length){srv.append(el('div',{class:'mut'},'Nothing is waiting for a decision on the server.'));return}
-  srv.append(...approvals.map(a=>{const c=el('input',{placeholder:'Comment (optional)'}),by=el('input',{placeholder:'Your name'}),m=el('div',{class:'mut'});const dec=d=>async()=>{try{await api('POST','/api/runs/'+a.runId+'/decision',{decision:d,comment:c.value,by:by.value||'console'});show()}catch(e){m.textContent=e.message;m.className='failed'}};
+async Approvals(v){const{approvals}=await api('GET','/api/approvals');if(!approvals.length){v.replaceChildren(el('div',{class:'mut'},'Nothing is waiting for a decision.'));return}
+ v.replaceChildren(...approvals.map(a=>{const c=el('input',{placeholder:'Comment (optional)'}),by=el('input',{placeholder:'Your name'}),m=el('div',{class:'mut'});const dec=d=>async()=>{try{await api('POST','/api/runs/'+a.runId+'/decision',{decision:d,comment:c.value,by:by.value||'console'});show()}catch(e){m.textContent=e.message;m.className='failed'}};
   const cx=async(btn)=>{if(!armPress(btn,'cancel-run','Cancel this run?','Press again to cancel'))return;try{await api('POST','/api/runs/'+a.runId+'/cancel',{});show()}catch(e){m.textContent=e.message;m.className='failed'}};
   return el('div',{class:'card',style:'margin-bottom:10px'},el('h3',{},a.title),el('div',{},a.message),el('div',{class:'mut'},(a.workflowName||a.workflowId)+' · waiting since '+when(a.requestedAt)+(a.assignee?' · assigned to '+a.assignee:'')),a.kind==='webhook'?el('div',{},el('div',{class:'mut'},'Waiting for an event. POST to this URL to continue:'),el('code',{style:'word-break:break-all;display:block;margin-top:4px'},location.origin+'/hooks/resume/'+a.token),el('div',{class:'row',style:'margin-top:8px'},el('button',{class:'g',onclick:cx},'Cancel run'))):el('div',{class:'row',style:'margin-top:8px'},by,c,el('button',{onclick:dec('approved')},'Approve'),el('button',{class:'g',onclick:dec('rejected')},'Reject'),el('button',{class:'g',onclick:cx},'Cancel run')),m)}))},
 async Secrets(v){const{secrets}=await api('GET','/api/secrets');const n=el('input',{placeholder:'NAME (UPPER_CASE)',style:'width:190px'}),val=el('input',{type:'password',placeholder:'Value',autocomplete:'off'}),m=el('div',{class:'mut'});
