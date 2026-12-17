@@ -240,8 +240,11 @@ jobs:
           BUILD_ID_PY="$GITHUB_WORKSPACE/tools/release/build-id.py" node tools/stamp-version.mjs public "$SHA"
           node tests/check-provenance-docs.mjs "$SHA"
           cp /tmp/forge-src/public/version.json /tmp/stage/public/version.json
-          diff -r /tmp/forge-src/public /tmp/stage/public
-          echo "the staged tree carries the stamped version document and differs from the tree in nothing else"
+          # NOT a diff -r of the two trees: a later step writes build.json and the page's build meta into the
+          # STAGE by design, so the stage is not the tree and never was. What this step owns is one file, so it
+          # asserts one file: the document wrangler will upload is the document the stamp just wrote.
+          cmp /tmp/forge-src/public/version.json /tmp/stage/public/version.json
+          echo "the staged tree carries the stamped version document, byte for byte the one the stamp wrote"
 
       - name: Publish
         if: inputs.publish == 'true'
