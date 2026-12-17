@@ -317,6 +317,31 @@ function selfTest() {
   ok(f.findings.length === 0,
     'a comment after a regex literal holding a quote is still recognised as a comment', JSON.stringify(f.findings));
 
+  /* The printing chain, which the pure cases above cannot see. On 17 December a second `if` opened a new
+   * chain in the reporter, so every clean product with nothing undeclared fell through to the else and printed
+   * STALE with 0 carriers - four products reported red on a clean audit (run 50134742364). The pure audit was
+   * right the whole time, which is why no case caught it: the defect was in what the run SAID. This case runs
+   * the tool and reads its words. */
+  {
+    const d = tree('cli-clean', {
+      'index.html': '<meta name="lucid-build" content="v0000000">\n<meta name="build" content="v0000000">\n',
+      'sw.js': 'const C = "v0000000";\n',
+      'version.json': '{"version":"1.0.0"}\n',   // a definition-4 id needs a version beside the tree
+    });
+    const gitIt = () => { for (const args of [['init', '-q'], ['add', '-A'], ['-c', 'user.email=a@b', '-c', 'user.name=a', 'commit', '-q', '-m', 'x']]) spawnSync('git', ['-C', d, ...args], { encoding: 'utf8' }); };
+    gitIt();
+    /* The id has to be the tree's own, so it is derived and written in rather than guessed - the derivation
+     * blanks these fields, so writing it back leaves the id where it was. */
+    const got = (spawnSync('python3', [join(ROOT, 'tools/release/build-id.py'), 'lucid', '--from-tree', d], { encoding: 'utf8' }).stdout || '').trim();
+    writeFileSync(join(d, 'index.html'), `<meta name="lucid-build" content="${got}">\n<meta name="build" content="${got}">\n`);
+    writeFileSync(join(d, 'sw.js'), `const C = "${got}";\n`);
+    gitIt();
+    const out = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--product', 'lucid', '--tree', `lucid=${d}`], { encoding: 'utf8' });
+    const said = (out.stdout || '') + (out.stderr || '');
+    ok(!/STALE/.test(said), 'a clean tree is not reported STALE by the tool that prints it', said.slice(0, 300));
+    ok(out.status === 0, 'a clean tree exits 0', `status=${out.status} ${said.slice(0, 200)}`);
+  }
+
   /* And the stripper must not eat a carrier that follows a URL on the same line: stripping from the // in
      "https://" would hide it, which would be a false clean. */
   const urlThenCarrier = tree('url-then-carrier', {
@@ -437,8 +462,13 @@ for (const [product, entry] of Object.entries(spec)) {
 if (asJson) { console.log(JSON.stringify({ results }, null, 2)); }
 else {
   for (const r of results) {
-    if (r.state === 'clean') console.log(`OK      ${r.product}: ${r.files} served file(s), every id is ${r.id}${r.binary ? ` (${r.binary} binary skipped)` : ''}${r.unclassified ? ` (${r.unclassified} bare-hex token(s) outside a carrier position, counted and not judged)` : ''}${r.declaredMeta ? ` (declared carrier <meta name="${r.declaredMeta}"> present)` : ''}`);
-    if (r.state === 'clean' && r.undeclared && r.undeclared.length) for (const u of r.undeclared) console.log(`UNDECLARED  ${r.product}: index.html carries <meta name="${u.name}" content="${u.token}">, which products.json does not declare - it agrees today and is checked as a carrier, but a carrier nobody declared is one a rename can leave behind`);
+    if (r.state === 'clean') {
+      console.log(`OK      ${r.product}: ${r.files} served file(s), every id is ${r.id}${r.binary ? ` (${r.binary} binary skipped)` : ''}${r.unclassified ? ` (${r.unclassified} bare-hex token(s) outside a carrier position, counted and not judged)` : ''}${r.declaredMeta ? ` (declared carrier <meta name="${r.declaredMeta}"> present)` : ''}`);
+      /* Its own statement, not a second `if` in the chain: as an `if` it opened a new chain and every clean
+         product with nothing undeclared fell through to the else below and printed STALE with 0 carriers -
+         measured in run 50134742364, where prism, cortex, eon and ident were red on a clean audit. */
+      if (r.undeclared && r.undeclared.length) for (const u of r.undeclared) console.log(`UNDECLARED  ${r.product}: index.html carries <meta name="${u.name}" content="${u.token}">, which products.json does not declare - it agrees today and is checked as a carrier, but a carrier nobody declared is one a rename can leave behind`);
+    }
     else if (r.state === 'excluded') console.log(`EXCLUDED  ${r.product}: ${r.why}`);
     else if (r.state === 'stale-exclusion') console.log(`STALE EXCLUSION  ${r.product}: ${r.why}`);
     else if (r.state === 'not-measured') console.log(`NOT MEASURED  ${r.product}: ${r.why}`);
