@@ -478,7 +478,18 @@ function trText(s) {
    after that script loaded still reaches the sign-in popup and the modal. Without this line the
    module's tr() falls back to English on every read and the popup stays English in every language -
    a wired-looking feature that delivers nothing. This page's translator is trText(). */
-try { window.__PTR = trText; } catch (e) {}
+/* A shared module asks this for a label by its ENGLISH source string, and trText() is the wrong answer
+   for that: on an Arabic page trText() does not translate, it only wraps the Latin string in isolation
+   marks, so the caller receives "Account" and draws English beside Arabic. The pack is the right answer,
+   and only when the pack has no such key does trText()'s isolation apply. */
+try { window.__PTR = function (s) {
+  try {
+    const p = packOf(S.lang);
+    const hit = p && typeof p[String(s)] === 'string' ? p[String(s)] : '';
+    if (hit) return hit;
+  } catch (e) {}
+  return trText(s);
+}; } catch (e) {}
 window.trText = trText;
 /* The service-worker message handler lives outside this closure and used t() anyway, which threw a
    ReferenceError every time a precache failed: the warning it exists to show never appeared. */
