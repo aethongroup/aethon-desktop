@@ -1,5 +1,12 @@
 # The release chain: a release becomes a served download in four steps
 
+**Where the EON lane stands, 2026-12-17 16:25 EET: tree 1.12.30, site 1.12.29, shipped APK 1.12.28 - three
+numbers that move together or not at all.** They are stopped here because the site deploy refuses at its
+credential step before it builds anything (`secrets.AETHON_DESKTOP_TOKEN` answers HTTP 401), so the site
+cannot promote, the desktop cut's own guard refuses a version the site is not serving, and the APK gate
+holds its payload to that same live stamp. Nothing downstream of the site can move until it does, and
+nothing here is touched by hand to get around it.
+
 Written 2026-12-14, after a release published ninety seconds after a feed generation blocked a site
 deploy for an hour while looking like four unrelated gate failures.
 

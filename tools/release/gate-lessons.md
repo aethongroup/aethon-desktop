@@ -3,6 +3,22 @@
 Rules learned from a gate that passed or failed for the wrong reason. Each one is here because a run
 produced a confident number that meant something other than what it looked like.
 
+## An error body has no rows, so "refused" and "nothing there" must not read the same.
+
+Measured 2026-12-17 on eon's desktop-release-on-bump run 50070540976: it printed
+`site deploy for f0627632...: none / none` sixty times over twenty minutes, while the site deploy had in
+fact completed thirty seconds after the push. The run-list query was authenticated with a token GitHub
+rejects, and a rejected response has no `workflow_runs` array - so the extraction fell through to its
+`none` default and the loop could not tell "the API refused me" from "there is no such run".
+
+  a reader that turns a missing answer into a default value is an instrument that cannot tell silence
+  from an answer; check the status code and print what came back, then stop, rather than looping on a
+  default.
+
+The same shape appeared three times the same day: a grep that matched its own filename, a DOM probe that
+could only report absence for a product whose offer is a dialog, and this one. The tell is a default
+value that cannot be told apart from a real finding.
+
 ## A tag-dispatched run measures the tag's tree, not main.
 
 Measured 2026-12-17 on eon-desktop-v1.12.29: the tag was dispatched twice, and both runs executed the
