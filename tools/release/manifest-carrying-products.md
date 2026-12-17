@@ -79,3 +79,17 @@ What a generated-feed lane would need is the same ordering, read from its own do
 version must not be served before the feed row that resolves it. That needs a reader for that document's schema,
 which this gate deliberately does not invent - a second parser of the feed is how two readers of one fact start
 disagreeing, and the whole day was that defect in five shapes.
+
+## If a product ever does both
+
+The two readers are separate on purpose and the split holds only while no product both attaches an updater
+manifest and serves a generated feed row. None does today, measured on the releases rather than assumed: the five
+manifest-carrying products are all desktop-release families, and LUCID - the one generated-feed product - carries no
+manifest in any of its releases.
+
+A reader will know this has changed by re-running the measurement in the section above, which is one anonymous call
+over the most recent releases and every asset name checked for `latest*.yml`. If a product appears in both lists -
+a `latest*.yml` on its release and a served `/version/<product>/<os>` row - then its lane calls
+`manifest-after-feed.sh` before it makes the release public and `served-doc-after-release.sh` against each row it
+serves, because the first orders a manifest against the feed and the second checks that a row names bytes that exist.
+Neither call covers the other's half.

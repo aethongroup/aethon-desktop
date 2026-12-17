@@ -112,6 +112,11 @@ print("ok %s %s %s %s %s" % (d["product"], d["os"], d["version"], d["file"], d["
   return 0
 }
 
+# THE FIXTURE PROVES THE LOGIC, ONLY THE REAL SOURCE PROVES THE READER. Both defects this script shipped with in its
+# first ten minutes - the 302 that every real asset answers, and the first status line of two - were invisible to the
+# six cases below and were found by running it against lucid/windows, mac and linux. A case added here is a proof of
+# the logic; the row it will read in production is the proof of the reader, and only running it is.
+
 self_test() {
   local bad=0 st out rc
   st=$(mktemp -d) || { echo "SELF-TEST: no temp dir"; return 3; }
