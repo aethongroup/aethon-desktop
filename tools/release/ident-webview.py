@@ -288,11 +288,16 @@ PRESS_IN_CARD_JS = """
 
 
 EVAL_JS = """
-(() => {
+(async () => {
   // A SPEC'S OWN JAVASCRIPT, run in the page. It exists for two jobs the press/type actions cannot do: reading
   // a value the page keeps out of sight (an engine's run steps, a store's contents), and putting a workflow
   // into the page's own engine so the engine can be measured. Anything it puts there is harness-created state,
   // not a path a person has, and a report that uses it has to say so.
+  //
+  // ASYNC ON PURPOSE. The engine's run() returns a promise, so a spec that measures a run has to await it, and
+  // an await inside a plain arrow is a SyntaxError: the 12:55 run asked for the run's steps and got "await is
+  // only valid in async functions" - the harness refusing its own script, not the app refusing anything.
+  // cdp_eval already asks for awaitPromise, so the wrapper is the only piece that had to change.
   %s
 })()
 """

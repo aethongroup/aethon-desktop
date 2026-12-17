@@ -581,7 +581,7 @@ def probe(apk, outdir, spec_path):
             if r.get("rule") == "the page returned":
                 val = r["value"] if isinstance(r["value"], str) else json.dumps(r["value"], ensure_ascii=False)
                 detail = "the page returned: " + (val[:900] + ("..." if len(val) > 900 else ""))
-            if r.get("into") or r.get("value"):
+            if (r.get("into") or r.get("value")) and r.get("rule") != "the page returned":
                 # The value is trimmed: a graph JSON typed into the editor is one long line, and the row is a
                 # pointer to the screen, not a copy of it.
                 val = str(r.get("value") or "")
