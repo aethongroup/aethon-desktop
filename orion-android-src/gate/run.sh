@@ -1,4 +1,13 @@
 #!/usr/bin/env bash
+
+# WHICH SCRIPT IS RUNNING, printed with its own hash and line count before anything is measured. On
+# 2026-12-17 this gate crashed with "run.sh: line 1275: VR_JSON: unbound variable" while the file at that
+# commit has an echo of PANEL_WIDTH_PX at line 1275 and no unguarded VR_JSON anywhere, and the log could not
+# settle which bytes had run: the commit was confirmed, the file hashed identically to the remote, and the
+# message still did not match the source. One line at the start makes that question answerable from the log
+# next time instead of costing an hour of forensics.
+echo "gate: running $(readlink -f "$0" 2>/dev/null || echo "$0"), sha256 $(sha256sum "$0" 2>/dev/null | cut -d' ' -f1 || echo unreadable), $(wc -l < "$0" 2>/dev/null || echo '?') line(s), and this echo is at line ${LINENO}" 
+
 bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install adb python3 \
   || { echo "FAIL: this gate cannot measure anything without adb python3"; exit 3; }
 # Runs inside the emulator gate: install the built APK, open it, and prove what it draws where.
@@ -10,6 +19,7 @@ bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install adb pytho
 # The words in this file have been wrong before in a way that mattered, so whatever a row measures,
 # the sentence above it says.
 set -euo pipefail
+
 # A row that dies without a sentence is a red nobody can act on. On 48949462393 the bars row printed its heading
 # and the script ended with exit 141 and nothing else; on 48937229160 the portrait row ended with exit 3 and no
 # line of its own. Each cost a run to diagnose. The trap names the command, its line and its status, so the next
