@@ -102,3 +102,4 @@ ferry-android	-	FERRY	NO-LANE-NAMED	the feed's own words: FERRY has no web build
 # ferry-android publishes an APK (ferry-v0.1.7) and FERRY has no web build at all - the feed says so in its own
 # words: "the page it serves runs on the phone itself". Nothing to compare; the row exists so the completeness
 # gate can see the family is accounted for rather than missing.
+hub-android	-	DATUM hub	NO-LANE-NAMED	the feed publishes no web platform for the hub - hub.web is null in the router's table and the feed withholds it - so there is no served build this gate could compare its APK against; the APK is the catalogue app, and whether it packages a page of its own is not something this row measures
