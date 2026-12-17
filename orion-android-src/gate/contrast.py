@@ -143,36 +143,53 @@ def percentile(sorted_vals, p):
     return sorted_vals[i]
 
 
-def core_mask(lit_px, bare_px, x0, y0, x1, y1, fg):
+def core_mask(lit_px, bare_px, x0, y0, x1, y1):
     """Which pixels in the box are the glyph, found by contrast with the box's own range.
 
-    THE GLYPH IS THE EXTREME IN ITS OWN BOX, NOT A COLOUR YOU WERE TOLD. Until 2026-12-14 this kept a pixel
-    only if it was within CORE_DISTANCE of the declared text colour, an absolute test that found nothing on
-    this page: a label's glyph is thin and its five-layer black text shadow covers the middle of the box, so
+    THE GLYPH IS THE EXTREME THE LABEL PAINTED, NOT A COLOUR ANYONE WAS TOLD. Until 2026-12-14 this kept a
+    pixel only if it was within CORE_DISTANCE of the declared text colour, an absolute test that found nothing
+    on this page: a label's glyph is thin and its five-layer black text shadow covers the middle of the box, so
     the centre is dark while the declared colour is near-white, and every row read "0 core px" and fell back
     to judging the box under the name of the core.
 
-    So the test is relative: whichever end of the box the ink is at - brighter than the wallpaper for a light
-    label, darker for a dark one - the extreme decile of luminance in that box is the candidate core, and a
-    pixel has to have been drawn by the label (it differs from the bare frame) to count. The declared colour
-    is used only to say which end the ink is at, so a colour that is slightly wrong no longer decides whether
-    anything is measured at all.
+    Then it became relative - the extreme decile of luminance in the box is the candidate core - but the END
+    was still chosen by the declared colour: brightest decile if the declared ink is lighter than the bare
+    box, darkest if it is darker. On 2026-12-17 that was the whole of ORION's contrast failure. The declared
+    colour comes from the fit probe, which reads the label before the page has finished choosing its ink
+    (inkLabels re-inks ~40 ms after any change, and the gate holds the ink it finds). On the light rows the
+    probe declared white, the page then inked black, and the mask went looking at the brightest decile of a box
+    whose ink was the darkest thing in it - so four labels read "no pixel in the box was at its extreme" and
+    the fifth held 1 px, on a page whose ink was correct all along.
+
+    So the end is not declared any more, it is measured: take both extreme deciles, keep the pixels in each
+    that the label actually painted, and the ink is the end that moved more. A stale or wrong declared colour
+    can no longer point the mask at the wrong end of the box, because there is no declared colour in the
+    decision at all.
     """
     px = [(x, y) for y in range(y0, y1) for x in range(x0, x1)]
     if not px:
         return set()
-    bg_lum = sum(lum(*bare_px[x, y]) for (x, y) in px) / float(len(px))
-    ink_brighter = lum(*fg) >= bg_lum
     ranked = sorted((lum(*lit_px[x, y]), x, y) for (x, y) in px)
     k = max(1, len(ranked) // 10)
-    tail = ranked[-k:] if ink_brighter else ranked[:k]
-    mask = set()
-    for _, x, y in tail:
-        pr, pg, pb = lit_px[x, y]
-        br, bg_, bb = bare_px[x, y]
-        if ((pr - br) ** 2 + (pg - bg_) ** 2 + (pb - bb) ** 2) ** 0.5 > 8:
-            mask.add((x, y))
-    return mask
+
+    def painted(group):
+        """The pixels of this decile the label painted, and how far they moved."""
+        out = set()
+        moved = 0.0
+        for _, x, y in group:
+            pr, pg, pb = lit_px[x, y]
+            br, bg_, bb = bare_px[x, y]
+            d = ((pr - br) ** 2 + (pg - bg_) ** 2 + (pb - bb) ** 2) ** 0.5
+            if d > 8:
+                out.add((x, y))
+                moved += d
+        return out, moved
+
+    dark_end, dark_moved = painted(ranked[:k])
+    light_end, light_moved = painted(ranked[-k:])
+    # Strictly greater, so a box where neither end moved - no ink at all - returns the empty mask and the row
+    # says it could not measure, rather than picking an end on a tie.
+    return dark_end if dark_moved >= light_moved else light_end
 
 
 def plausible_core(mask, x0, y0, x1, y1, floor=12):
@@ -442,8 +459,7 @@ def main():
                 if paint < PAINT_MIN:
                     unpainted.append((i + 1, paint))
                     continue
-                core = core_mask(lpx, bpx, x0, y0, x1, y1,
-                                 fg_at((x0 + x1) // 2, (y0 + y1) // 2)[0])
+                core = core_mask(lpx, bpx, x0, y0, x1, y1)
                 interior = erode(core, FRINGE_PX) or core
                 good, why = plausible_core(interior, x0, y0, x1, y1, CORE_FLOOR)
                 if not good:
@@ -922,13 +938,51 @@ def self_test():
         for dx in range(3):
             for dy in range(3):
                 lit[(10 + dx, 8 + dy)] = ink
-        core = core_mask(lit, bare, 0, 0, W, H, ink)
+        core = core_mask(lit, bare, 0, 0, W, H)
         interior = erode(core, FRINGE_PX) or core
         good, why = plausible_core(interior, 0, 0, W, H, min_core_px(720))
         if not good:
             return None, why, len(core)
         vals = sorted(ratio(lit[p], bare[p]) for p in interior)
         return percentile(vals, 0.5), '', len(interior)
+
+    # THE END IS MEASURED, NOT DECLARED. The regression this replaced: the mask was told the ink's colour and
+    # pointed at the opposite end of the box, so a page whose ink was right read "no pixel in the box was at
+    # its extreme". These two cases plant a box whose ink is at the dark end and pass a colour at the light
+    # end, which is exactly what a stale declared value did on 2026-12-17.
+    total += 2
+
+    def _end_case(ink, wall):
+        W, H = 40, 20
+        bare = {(x, y): wall for x in range(W) for y in range(H)}
+        lit = dict(bare)
+        for dx in range(3):
+            for dy in range(3):
+                lit[(10 + dx, 8 + dy)] = ink
+        core = core_mask(lit, bare, 0, 0, W, H)
+        interior = erode(core, FRINGE_PX) or core
+        good, why = plausible_core(interior, 0, 0, W, H, min_core_px(720))
+        if not good:
+            return None, why
+        vals = sorted(ratio(lit[p], bare[p]) for p in interior)
+        return percentile(vals, 0.5), ''
+
+    dark_ink, why_dark = _end_case((20, 20, 20), (250, 250, 250))
+    if dark_ink is not None and dark_ink >= 15:
+        ok += 1
+        print('ok   a dark glyph on a light box is found with no declared colour, at %.1f:1' % dark_ink)
+    else:
+        print('FAIL a dark glyph on a light box was not found without a declared colour (%s)' % (why_dark,))
+    # AND A LABEL THAT IS GENUINELY UNREADABLE STILL MEASURES AND STILL FAILS. A mask that stops refusing is
+    # not a fix: this ink is a few levels from its wall, so the row must produce a real reading - not
+    # NOT MEASURED - and that reading must be far below what a person can read.
+    weak_ink, why_weak = _end_case((232, 232, 232), (250, 250, 250))
+    if weak_ink is not None and weak_ink < 3.0:
+        ok += 1
+        print('ok   a white-on-white glyph measures %.2f:1 and fails, rather than not measuring' % weak_ink)
+    else:
+        print('FAIL a white-on-white glyph gave %r (%s) instead of a failing measurement'
+              % (weak_ink, why_weak))
 
     right, why_right, n_right = _median_for((0, 0, 0))
     wrong, why_wrong, n_wrong = _median_for((150, 150, 150))
