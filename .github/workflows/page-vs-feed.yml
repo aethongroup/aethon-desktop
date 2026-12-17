@@ -12,6 +12,15 @@ name: The page a person opens names the version its feed offers
 # Both directions are failures. Behind means a person opening the page is told they are on an older version than
 # the one being offered. Ahead means the page names a version the feed does not offer - the 1.1.10 case, where a
 # page was deployed at 10:52:13Z for a release that appeared at 10:54:39Z.
+#
+# A COULD-NOT-RUN HERE IS RED, AND THAT IS A DELIBERATE DEPARTURE FROM THE RULE IN tools/gate/LESSONS.md.
+# That rule exists so a missing instrument is not reported as a failed product, and it is right for a gate inside
+# a deploy: the deploy is already red for its own reason and a false claim about the product would be worse. This
+# gate is different - it is the only thing reading the pair, so a green could-not-run means the protection has
+# stopped while the dashboard stays calm, which is the hub's own failure a second time in a different costume. So
+# the retry lives in the reader (five reads, twelve seconds apart) rather than in this step: a blip does not red
+# the run, and a page that has not answered in five reads is a fact about the page. Exit 3 and exit 1 stay
+# distinct in the message, so a reader knows whether the page disagreed or vanished.
 on:
   workflow_dispatch:
   schedule:
@@ -70,8 +79,9 @@ jobs:
 
       - name: The planted failures come first
         # The gate is only a gate if its own cases fire it. This runs the fixture before the live read, so a
-        # refusal later in this job is a fact about the page and not about a comparator that stopped working:
-        # a page one version behind must fail, a page ahead must fail, and an agreeing pair must pass.
+        # refusal later in this job is a fact about the page and not about a comparator that stopped working: a
+        # page one version behind must fail, a page ahead must fail, an agreeing pair must pass, and a pair that
+        # cannot be read must end as exit 3 with the count rather than as a quiet green.
         shell: bash
         run: node tools/release/page-vs-feed.test.mjs
 
@@ -83,7 +93,7 @@ jobs:
           PRODUCT: ${{ matrix.product }}
         run: |
           set +e
-          node tools/release/page-vs-feed.mjs --page "$PAGE" --route "$ROUTE"
+          node tools/release/page-vs-feed.mjs --page "$PAGE" --route "$ROUTE" --attempts 5 --pause-ms 12000
           CODE=$?
           set -e
           case "$CODE" in
@@ -91,15 +101,12 @@ jobs:
               echo "$PRODUCT: the page and the feed agree"
               ;;
             1)
-              echo "::error::FAIL: $PRODUCT's page and its feed disagree - see the sentence above, which names the page's version, the feed's version and which of the two is ahead"
+              echo "::error::FAIL: $PRODUCT's page and its feed disagree - the sentence above names the page's version, the feed's version, and which of the two is ahead"
               exit 1
               ;;
             3)
-              # A missing instrument is not a failed page. The lesson this repository keeps re-learning: a step
-              # that could not look must say so in its own words and must not borrow the words of a fact it never
-              # established. It ends green with a warning, because a red here would be a claim about the page.
-              echo "::warning::COULD-NOT-RUN: one side of the $PRODUCT pair could not be read, so nothing was measured about the page"
-              exit 0
+              echo "::error::FAIL: $PRODUCT's pair could not be measured after the reader's five reads - the page or the feed did not answer. This is not a version disagreement and it is not a pass: nothing was measured about the page, and a scheduled gate that goes green here is protection that has stopped without saying so."
+              exit 1
               ;;
             *)
               echo "::error::page-vs-feed exited $CODE, which is neither a verdict (0, 1) nor a could-not-run (3)"

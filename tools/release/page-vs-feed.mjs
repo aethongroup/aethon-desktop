@@ -18,9 +18,16 @@
  *   a page deployed at 10:52:13Z for a release that appeared at 10:54:39Z, so the page named a version that
  *   did not exist for two and a half minutes. Behind is stale; ahead is a promise nobody can keep.
  *
- * Exit: 0 the page names the version the feed offers, 1 they disagree, 3 one side could not be read.
+ * Exit: 0 the page names the version the feed offers, 1 they disagree, 3 the pair could not be read at all.
+ *
+ * Exit 3 is not a green result and this reader does not pretend it is. An unreadable side is retried inside
+ * the run - a transient blip must not red a scheduled gate - and after the last read it is still exit 3, with
+ * the count in its sentence, because a scheduled check that goes green when it cannot measure is protection
+ * that has silently stopped while the dashboard stays calm. That is the same failure this gate exists to catch,
+ * in a different costume.
  *
  * Usage: node tools/release/page-vs-feed.mjs --page <build.json url> --route <feed base, e.g. .../version/hub>
+ *        [--attempts N] [--pause-ms MS]
  */
 
 /* Versions are compared as numbers, segment by segment. A string comparison is not a smaller version of this
@@ -65,18 +72,23 @@ export function feedVersion(docs) {
   return { offered, unread, versions, version: versions.length === 1 ? versions[0] : null, generated };
 }
 
-export function decide(pageDoc, feed) {
+export function decide(pageDoc, feed, pageWhy = null) {
   const pageVersion = pageDoc && typeof pageDoc.version === 'string' ? pageDoc.version.trim() : '';
   const where = pageDoc && pageDoc.commit ? ` (commit ${String(pageDoc.commit).slice(0, 7)}, generated ${pageDoc.generated || 'unknown'})` : '';
   const feedWhere = feed && feed.version ? ` (feed document ${feed.generated || 'generated unknown'})` : '';
 
   if (!pageVersion) {
+    /* A page that could not be read and a page that answered without a version are two different facts, and the
+       log has to say which one, because only the second is a defect in the page's own bytes. */
     return { code: 3, kind: 'page-unread',
-      line: 'COULD-NOT-RUN: the page carries no version, so there is nothing to compare with the feed.' };
+      line: pageWhy
+        ? `COULD-NOT-RUN: the page could not be read (${pageWhy}), so there is nothing to compare with the feed.`
+        : 'COULD-NOT-RUN: the page carries no version, so there is nothing to compare with the feed.' };
   }
   if (!feed || feed.versions.length === 0) {
+    const which = feed && feed.unread && feed.unread.length ? ` (${feed.unread.join(', ')} unread)` : '';
     return { code: 3, kind: 'feed-unread',
-      line: 'COULD-NOT-RUN: the feed answered no version on any platform, so the page was not compared with anything.' };
+      line: `COULD-NOT-RUN: the feed answered no version on any platform${which}, so the page was not compared with anything.` };
   }
   if (feed.versions.length > 1) {
     return { code: 1, kind: 'feed-split',
@@ -102,9 +114,12 @@ export function decide(pageDoc, feed) {
       + ' It names a version the feed does not offer, so nothing that reads the feed can match it.' };
 }
 
-const PLATFORMS = ['windows', 'linux', 'linux-deb', 'android'];
+export const PLATFORMS = ['windows', 'linux', 'linux-deb', 'android'];
 
-async function readJson(url) {
+export async function readJson(url) {
+  /* Every read carries a cache-buster. Measured 2026-12-17 on the ident site: the bare version.json answered the
+     previous deploy's document for minutes after a green deploy, so an un-busted read of this pair can report a
+     lag that has already been fixed, or hide one that has not. */
   const bust = `${url}${url.includes('?') ? '&' : '?'}cb=${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), 25000);
@@ -119,6 +134,40 @@ async function readJson(url) {
   }
 }
 
+/* One measurement is a read of the pair, a verdict, and - when the verdict is "could not read" - another read.
+   A disagreement is answered on the first read, because waiting does not change a number that was read. */
+export async function measure({
+  pageUrl, routeBase,
+  read = readJson,
+  sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
+  max = 5,
+  pauseMs = 12000,
+  log = () => {},
+} = {}) {
+  let attempt = 1;
+  let last = null;
+  while (attempt <= max) {
+    const docs = {};
+    for (const p of PLATFORMS) {
+      const r = await read(`${routeBase}/${p}`);
+      docs[p] = r.ok ? r.doc : null;
+      log(`  read ${attempt}/${max} feed ${p}: ${r.ok ? JSON.stringify({ version: r.doc.version ?? null, generated: r.doc.generated ?? null }) : `could not read (${r.why})`}`);
+    }
+    const pageRead = await read(pageUrl);
+    log(`  read ${attempt}/${max} page: ${pageRead.ok ? JSON.stringify({ version: pageRead.doc.version ?? null, commit: (pageRead.doc.commit || '').slice(0, 7), generated: pageRead.doc.generated ?? null }) : `could not read (${pageRead.why})`}`);
+    const verdict = decide(pageRead.ok ? pageRead.doc : null, feedVersion(docs), pageRead.ok ? null : pageRead.why);
+    last = { verdict, attempts: attempt };
+    if (verdict.code !== 3) return last;
+    if (attempt < max) {
+      log(`attempt ${attempt}/${max}: ${verdict.line}`);
+      log(`  retrying in ${Math.round(pauseMs / 1000)}s - one unreadable read is not yet a fact about the page`);
+      await sleep(pauseMs);
+    }
+    attempt += 1;
+  }
+  return last;
+}
+
 function arg(name, fallback) {
   const i = process.argv.indexOf(`--${name}`);
   return i > 0 && process.argv[i + 1] ? process.argv[i + 1] : fallback;
@@ -128,30 +177,22 @@ async function main() {
   const pageUrl = arg('page');
   const routeBase = arg('route');
   if (!pageUrl || !routeBase) {
-    console.error('usage: node tools/release/page-vs-feed.mjs --page <build.json url> --route <feed base, e.g. https://datum-dl.pages.dev/version/hub>');
+    console.error('usage: node tools/release/page-vs-feed.mjs --page <build.json url> --route <feed base, e.g. https://datum-dl.pages.dev/version/hub> [--attempts N] [--pause-ms MS]');
     process.exit(3);
   }
-
-  /* Every read carries a cache-buster. Measured 2026-12-17 on the ident site: the bare version.json answered the
-     previous deploy's document for minutes after a green deploy, so an un-busted read of this pair can report a
-     lag that has already been fixed, or hide one that has not. */
-  const docs = {};
-  const notes = [];
-  for (const p of PLATFORMS) {
-    const r = await readJson(`${routeBase}/${p}`);
-    docs[p] = r.ok ? r.doc : null;
-    notes.push(`  feed ${p}: ${r.ok ? JSON.stringify({ version: r.doc.version ?? null, generated: r.doc.generated ?? null }) : `could not read (${r.why})`}`);
-  }
-  const pageRead = await readJson(pageUrl);
-  notes.push(`  page: ${pageRead.ok ? JSON.stringify({ version: pageRead.doc.version ?? null, commit: (pageRead.doc.commit || '').slice(0, 7), generated: pageRead.doc.generated ?? null }) : `could not read (${pageRead.why})`}`);
-
-  const feed = feedVersion(docs);
-  const verdict = decide(pageRead.ok ? pageRead.doc : null, feed);
+  const max = Number(arg('attempts', '5'));
+  const pauseMs = Number(arg('pause-ms', '12000'));
 
   console.log(`page ${pageUrl}`);
   console.log(`feed ${routeBase}`);
-  for (const n of notes) console.log(n);
-  console.log(verdict.line);
+  const { verdict, attempts } = await measure({ pageUrl, routeBase, max, pauseMs, log: console.log });
+  if (verdict.code === 3) {
+    /* The count belongs in the sentence: "could not read" once is a blip, five times is the page being gone, and
+       a reader of the log needs to know which one they are looking at without counting lines. */
+    console.log(`${verdict.line} Read ${attempts} times${attempts > 1 ? ` over about ${Math.round(((attempts - 1) * pauseMs) / 1000)}s` : ''}; nothing was measured about the page.`);
+  } else {
+    console.log(verdict.line);
+  }
   process.exit(verdict.code);
 }
 
