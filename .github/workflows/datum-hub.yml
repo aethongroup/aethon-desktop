@@ -460,6 +460,10 @@ jobs:
       - name: Ask the download feed to rebuild, and read the row back
         env:
           GH_TOKEN: ${{ github.token }}   # release-guard-ok: dispatches the feed rebuild and writes no release; the release was made public by the step above
+          # The fail is the floor and the re-ask is the recovery: a "behind" answer is re-asked a bounded
+          # number of times with every attempt printed, and a feed that still does not name this release
+          # ends red exactly as before. Turning it on cannot buy a green.
+          FEED_REASK: "1"
           FEED_TAG: ${{ needs.version.outputs.tag }}
           FEED_BASE: https://datum-dl.pages.dev
         run: |
