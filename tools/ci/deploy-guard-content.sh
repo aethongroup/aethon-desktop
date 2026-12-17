@@ -36,7 +36,8 @@ set -uo pipefail
 # takes manifest.webmanifest and lang/index.json out, because for that product they can change for reasons other
 # than the stamp. The default is unchanged so an existing call site keeps working, and index.html is the build-id
 # file either way - it is not part of this list and cannot be moved into it.
-STAMP_FILES=${STAMP_FILES:-'build\.json|version\.json|files\.txt|manifest\.webmanifest|lang/index\.json'}
+STAMP_FILES_DEFAULT='build\.json|version\.json|files\.txt|manifest\.webmanifest|lang/index\.json'
+STAMP_FILES=${STAMP_FILES:-$STAMP_FILES_DEFAULT}
 ID_FILES='index\.html'
 LEDGER=${LEDGER:-}
 
@@ -365,4 +366,4 @@ while [ $# -gt 0 ]; do
     *) break ;;
   esac
 done
-decide "${1:?usage: deploy-guard-content.sh [--stamp-files '<re>'] <repo> <sha>}" "${2:?usage: deploy-guard-content.sh [--stamp-files '<re>'] <repo> <sha>}"
+decide "${1:?usage: deploy-guard-content.sh [--stamp-files RE] <repo> <sha>}" "${2:?usage: deploy-guard-content.sh [--stamp-files RE] <repo> <sha>}"

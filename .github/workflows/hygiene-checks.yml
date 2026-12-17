@@ -107,6 +107,16 @@ jobs:
           bash tools/release/gate-exit.sh "every shell block a workflow runs" "$rc" /tmp/shell-lint.txt || exit $?
       - name: The shell lint itself has been seen to fail on a planted block
         run: python3 tools/ci/lint-workflow-shell.py --self-test
+      - name: No apostrophe inside a ${...} expansion, and the rule catches a planted one
+        # 2026-12-17: the ORION Android gate died three runs in a row at an echo whose message carried
+        # "the labels' scale" inside a ${PANEL_WIDTH_PX:-...} default. bash quote-processes the word inside
+        # ${}, so the apostrophe opened a quote that only closed at the next one further down the file, and
+        # every line in between was swallowed into the word. bash -n passes that file: a later apostrophe
+        # closes the quote, so the script stays syntactically valid while being silently mangled. No syntax
+        # check can see this class, which is why the rule is about the text and why it is planted first.
+        run: python3 tools/ci/lint-expansion-quotes.py --self-test
+      - name: No apostrophe inside a ${...} expansion in any shell script
+        run: python3 tools/ci/lint-expansion-quotes.py
       - name: A gate that cancels in progress can be dispatched on a ref
         # Measured 2026-12-14: 29 commits in two hours became 134 runs, and Hygiene's own push job cancels in
         # progress with a run longer than the four-minute average push interval, so every run it started was

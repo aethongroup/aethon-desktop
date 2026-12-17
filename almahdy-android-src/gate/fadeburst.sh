@@ -85,7 +85,7 @@ printf '%s\n' "$SEEN"
 SFL=$(dumpsys SurfaceFlinger --list 2>/dev/null | grep -i splash | head -1)
 SFC=$(nowms)
 SFD=$((SFC - M0))
-echo "fadeburst: splash layer at $SFC ms: ${SFL:-none in SurfaceFlinger's list}"
+echo "fadeburst: splash layer at $SFC ms: ${SFL:-none in the SurfaceFlinger list}"
 # The list is read inside dumpsys, which costs a few hundred ms here, so the number below is the
 # moment the answer was in hand, not the moment it was asked for: "no splash layer by N ms after the
 # reveal" is a bound, and the gate says it in those words. Written to the device as well as printed,

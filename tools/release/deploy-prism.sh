@@ -35,7 +35,7 @@ deploy_step() {
   # The subdomain is resolved and the extractor proved against wrangler's own output shape BEFORE the
   # upload (see the pre-flight below). A deploy whose address cannot be read is a deploy that cannot say
   # what it published, and finding that out after the upload is a report, not a gate.
-  : "${SUBDOMAIN:?the Pages project's subdomain was not resolved, so a deployment's address cannot be read}"
+  : "${SUBDOMAIN:?the Pages subdomain was not resolved, so a deployment address cannot be read}"
   # THE PAGE'S OWN INLINE SCRIPTS HAVE TO PARSE BEFORE THE UPLOAD. On 2026-12-14 a CSS rule was inserted inside
   # a JavaScript string in a shell page's inline script; the script stopped parsing, the page served a wallpaper
   # and a clock, and it sat at a preview URL for over an hour. Every other check here reads the page as text.

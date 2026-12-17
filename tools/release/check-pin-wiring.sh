@@ -113,7 +113,7 @@ for f in .github/workflows/*.yml; do
   if [ -n "${pub_first:-}" ] && [ "$pub_first" -lt "$mine" ]; then
     bad "$base: the check sits after a publish step, so it would publish before it checked (check at $mine, publish at $pub_first)"
   fi
-  [ "$FAIL" -eq "$before_fail" ] && ok "$base: $how pins ${pin:0:12}... after build '$bname'${pname:+, before publish '$pname'}"
+  [ "$FAIL" -eq "$before_fail" ] && ok "$base: $how pins ${pin:0:12}... after build '$bname'${pname:+, before publish $pname}"
 done
 
 if [ "$FAIL" -ne 0 ]; then say "the pin wiring is not what it claims"; exit 1; fi
