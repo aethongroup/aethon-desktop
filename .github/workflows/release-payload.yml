@@ -201,6 +201,35 @@ jobs:
           echo "PAGE_COMMIT=$COMMIT" >> "$GITHUB_ENV"
           echo "PAGE_DIGEST=$DIGEST" >> "$GITHUB_ENV"
 
+      # A product whose served page lives INSIDE its desktop source (PRISM's is prism/desk-src/app) cannot be
+      # packed from the tree: the packer refuses a web build inside the desk source, and it is right to - that
+      # rule is what stopped a stale copy of FORGE's app shipping inside its own installer. But the answer is
+      # not a second copy of the page in the repository, which is how a product ends up with two truths.
+      #
+      # So the served tree is BUILT here, with the same command the deploy builds it with, into a directory
+      # outside the source, and the payload packs that output. One truth: the bytes the site will serve.
+      - name: Build the served tree when the page lives inside the desktop source
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${WEBDIR:-}" ]; then echo "no web dir was resolved, so there is nothing to build here"; exit 0; fi
+          case "$WEBDIR" in
+            "$DESKDIR"|"$DESKDIR"/*) ;;
+            *) echo "the page is not inside the desktop source ($WEBDIR), so it is packed as it stands"; exit 0 ;;
+          esac
+          OUT="$RUNNER_TEMP/served"
+          rm -rf "$OUT"
+          node tools/release/stamp-build.mjs --src "$WEBDIR" --out "$OUT" --version-from "$DESKDIR/package.json"
+          PV=$(jq -r .version "$DESKDIR/package.json")
+          # stamp-build preserves the version it finds and writes null when it finds none; a source tree
+          # carries the "unstamped" placeholder, so the built copy gets the product version here - the same
+          # thing the deploy does, from the same file, for the same reason.
+          if [ "$(jq -r '.version // empty' "$OUT/version.json")" = "unstamped" ] || [ -z "$(jq -r '.version // empty' "$OUT/version.json")" ]; then
+            jq --arg v "$PV" '.version=$v' "$OUT/version.json" > "$OUT/version.json.tmp" && mv "$OUT/version.json.tmp" "$OUT/version.json"
+          fi
+          echo "WEBDIR=$OUT" >> "$GITHUB_ENV"
+          echo "the served tree was built from $WEBDIR into $OUT, the way the deploy builds it, so the payload carries the bytes the site will serve and no copy of them is committed"
+
       - name: The desktop package must carry the version being released
         shell: bash
         run: |
