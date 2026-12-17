@@ -60,6 +60,17 @@ def fixture(tmp, name="engine-1.0.aar", body=BODY, pin_body=None, also_pin=()):
     return manifest, path
 
 
+def workflow_aar_args(workflow_text):
+    """The archive paths stash-build.yml hands to verify-aar.py, by basename."""
+    for line in workflow_text.splitlines():
+        s = line.strip()
+        if "verify-aar.py" in s and not s.startswith("#"):
+            parts = s.split()
+            i = next(i for i, p in enumerate(parts) if p.endswith("verify-aar.py"))
+            return [os.path.basename(p) for p in parts[i + 1:]]
+    return None
+
+
 def main():
     # A: the pinned file, untouched.
     tmp = tempfile.mkdtemp(prefix="aar-a-")
@@ -105,6 +116,31 @@ def main():
     code, out = run(os.path.join(tmp, "nope.sha256"), [path])
     check("aar-pin-needs-a-manifest", code != 0 and "no manifest" in out, out.strip())
     shutil.rmtree(tmp, ignore_errors=True)
+
+    # G: the workflow and the manifest name the same archives. The first version of this pin asked
+    # the workflow for /tmp/lib.aar while aar.sha256 pinned library-0.18.1.aar, so every real build
+    # failed on names that agreed only in the author's head - and the self-tests passed, because
+    # they made up their own names. A pin whose caller names a different file checks nothing.
+    root = os.path.join(HERE, os.pardir, os.pardir)
+    with open(os.path.join(root, ".github", "workflows", "stash-build.yml"), encoding="utf-8") as fh:
+        names = workflow_aar_args(fh.read())
+    pinned = set()
+    with open(os.path.join(HERE, os.pardir, "aar.sha256"), encoding="utf-8") as fh:
+        for raw in fh:
+            parts = raw.split()
+            if len(parts) == 3 and not raw.strip().startswith("#"):
+                pinned.add(parts[1])
+    missing = [n for n in (names or []) if n not in pinned]
+    check("aar-pin-names-match-the-workflow", bool(names) and not missing,
+          "the workflow asks for %r, aar.sha256 pins %r" % (names, sorted(pinned)))
+
+    # H: and that reading catches the shape that shipped, so the check above cannot pass by looking
+    # at nothing.
+    shipped = workflow_aar_args("python3 stash-android-src/tools/verify-aar.py /tmp/lib.aar /tmp/ffm.aar")
+    check("aar-pin-names-check-bites",
+          shipped == ["lib.aar", "ffm.aar"] and [n for n in shipped if n not in pinned] == shipped,
+          repr(shipped))
+
 
     print("RESULT pass=%d fail=%d" % (passes, fails))
     return 1 if fails else 0
