@@ -132,7 +132,16 @@ function installUpdater({app, ipcMain, getWindow}) {
       send(0);
       await downloadFile(info.url, dest, send);
       let want = '';
-      try { want = (await getText(info.sha256)).trim().split(/\s+/)[0].toLowerCase(); } catch (e) { want = ''; }
+      // The version route publishes the hash itself; a checksum published elsewhere would be a URL.
+      // Reading a bare hash as a URL is how every update in this fleet failed the first time the button
+      // was pressed: the fetch failed, the expected hash came back empty, and the check either refused
+      // the update or - worse - skipped it and installed unverified bytes.
+      const raw = String(info.sha256 || '').trim();
+      try {
+        if (/^https?:\/\//i.test(raw)) want = (await getText(raw)).trim().split(/\s+/)[0].toLowerCase();
+        else want = raw.split(/\s+/)[0].toLowerCase();
+      } catch (e) { want = ''; }
+      if (!/^[0-9a-f]{64}$/.test(want)) { try { fs.unlinkSync(dest); } catch (e) {} return {ok: false, reason: 'the release publishes no usable checksum'}; }
       const got = sha256File(dest);
       if (!want || want !== got) { try { fs.unlinkSync(dest); } catch (e) {} return {ok: false, reason: 'checksum'}; }
       send(100);
