@@ -239,6 +239,13 @@ if (process.argv.includes('--self-test') || WANT_REFUSALS) {
     const name = got && got.name;
     if (r.status === 0 && exe === 'alhayat-room') pass('a name with a space gets a slug executable, so /opt has no space in it');
     else bad('a name with a space gets a slug executable, so /opt has no space in it', `exited ${r.status}, executableName ${JSON.stringify(exe)}, name ${JSON.stringify(name)}`);
+    /* The menu entry's name lives under entry in electron-builder 26.18's LinuxDesktopFile, which refuses
+     * any other key. A flat Name here assembled fine and then killed the linux leg before packaging, so the
+     * shape is asserted where it is written rather than discovered by a build. */
+    const de = got && got.build && got.build.linux && got.build.linux.desktop;
+    const okShape = !!de && !('Name' in de) && de.entry && de.entry.Name === 'Al-Hayat Room';
+    if (okShape) pass('the menu entry name is written under desktop.entry, the only shape 26.18 accepts');
+    else bad('the menu entry name is written under desktop.entry, the only shape 26.18 accepts', `desktop ${JSON.stringify(de)}`);
   }
   {
     const d = tree('no-space-in-name');
@@ -484,7 +491,12 @@ if (/\s/.test(product) && slug) {
   pkgJson.build.linux = { ...(pkgJson.build.linux || {}), executableName: slug };
   pkgJson.build.productName = slug;
   pkgJson.productName = slug;
-  pkgJson.build.linux.desktop = { ...(pkgJson.build.linux.desktop || {}), Name: product };
+  /* electron-builder 26.18 reads linux.desktop as a LinuxDesktopFile - { entry, desktopActions } with
+   * additionalProperties false - so a flat Name here is refused as an invalid configuration object and
+   * the linux leg dies before packaging: "configuration.linux.desktop should be one of these: null".
+   * The Desktop Entry keys live under entry now; the menu entry still carries the name a person reads. */
+  const desktopEntry = pkgJson.build.linux.desktop || {};
+  pkgJson.build.linux.desktop = { ...desktopEntry, entry: { ...(desktopEntry.entry || {}), Name: product } };
 }
 
 if (pkgJson.author && !pkgJson.author.email) {
