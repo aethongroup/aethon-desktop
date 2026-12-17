@@ -482,7 +482,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
-          sparse-checkout: tools/release
+          # tools/ci as well as tools/release: the secret guard lives in tools/ci, and without it here the
+          # job failed with "bash: tools/ci/require-secret.sh: No such file or directory" AFTER downloading
+          # 850 MB of artifacts - measured on the 1.0.138 run, 2026-12-17. A sparse checkout is right; a
+          # sparse checkout that leaves out the one script the job calls first is a checkout that does not
+          # carry what the job needs, and the failure looks like a missing file rather than a wrong list.
+          sparse-checkout: |
+            tools/release
+            tools/ci
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
