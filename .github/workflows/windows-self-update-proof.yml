@@ -192,6 +192,16 @@ jobs:
         # shells carry their own main.js and none of them writes that log, so for any product built from
         # one of those this proof can only ever say "no", confidently and wrongly. The installed bytes
         # are asked directly instead of assumed: if the archive carries no writer, this is could-not-run.
+        #
+        # TWO FACTS, ASKED SEPARATELY, since run 50061353325 (2026-12-17). That run installed EON 1.12.28 and
+        # this step said present=true on a single hit - `const fileName = 'update.log'` inside updatelog.cjs,
+        # the logger's own filename constant. A build that can write a log and a build that records the check
+        # are different instruments: 1.12.28 writes the start line and then nothing before it asks the feed
+        # and nothing when the ask fails, so "no offer line" and "the request hung" were the same one line,
+        # which is no line. An instrument confirming its own filename is not an instrument.
+        #   present    - the build can write update.log at all. This gates printing the log, nothing else.
+        #   checksaid  - the build records the check BEFORE the request goes out (ulog('check ' + checkUrl),
+        #                added in 87beb05, first shipped in 1.12.29). Only then can silence be read.
         run: |
           # grep exits 1 when it counts zero, and pwsh 7 turns a native command's non-zero exit into a
           # terminating error by default - which is how this step reported "Process completed with exit
@@ -207,32 +217,54 @@ jobs:
             "present=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
             exit 0
           }
-          $hits = 0
+          # The pre-fetch line as it appears in the shipped shell source. Matched literally, because it is a
+          # source line and not a message: a build that writes it asked its feed and can say which host it
+          # asked, whether the answer came back, and what the answer listed. A build without it cannot.
+          $checkMarker = "check ' + checkUrl"
+          $writes = 0
+          $records = 0
           if ($asar -and (Test-Path $asar)) {
             $h = (& grep -a -c "update.log" $asar 2>&1 | Out-String).Trim()
-            Write-Host ("update.log mentioned in the installed archive: {0} time(s)" -f $h)
-            if ($h) { $hits += [int]$h }
+            $c = (& grep -a -c $checkMarker $asar 2>&1 | Out-String).Trim()
+            Write-Host ("in the installed archive: update.log mentioned {0} time(s); the pre-fetch check line {1} time(s)" -f $h, $c)
+            if ($h) { $writes += [int]$h }
+            if ($c) { $records += [int]$c }
           }
           if (Test-Path $unpacked) {
             $files = @(Get-ChildItem $unpacked -Recurse -File -Include *.js,*.cjs,*.mjs -ErrorAction SilentlyContinue)
             $h2 = 0
+            $c2 = 0
             foreach ($f in $files) {
               $m = Select-String -Path $f.FullName -Pattern 'update\.log' -SimpleMatch -AllMatches -ErrorAction SilentlyContinue
               if ($m) { $h2 += @($m).Count }
+              $n = Select-String -Path $f.FullName -Pattern $checkMarker -SimpleMatch -AllMatches -ErrorAction SilentlyContinue
+              if ($n) { $c2 += @($n).Count }
             }
-            Write-Host ("update.log mentioned in the unpacked app ({0} files): {1} time(s)" -f $files.Count, $h2)
-            $hits += $h2
+            Write-Host ("in the unpacked app ({0} files): update.log mentioned {1} time(s); the pre-fetch check line {2} time(s)" -f $files.Count, $h2, $c2)
+            $writes += $h2
+            $records += $c2
           }
-          if (-not $hits -or [int]$hits -eq 0) {
+          if (-not $writes -or [int]$writes -eq 0) {
             Write-Host "COULD-NOT-RUN: this product's shell does not write update.log, so this proof cannot measure it."
             Write-Host "               Nothing here is a verdict about whether the app updates; the instrument is absent."
             Write-Host "               The shared shell (tools/desktop/shell/main.js) writes it; a product with its own main.js must write its own."
             Write-Host "               The instrument has to be in the build that RUNS the updater, which is the one installed here, so"
             Write-Host "               the first measurable pair is ${{ inputs.to_version }} -> the next cut. This pair cannot be measured, ever."
             "present=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            "checksaid=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
             exit 0
           }
           "present=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          if (-not $records -or [int]$records -eq 0) {
+            Write-Host "COULD-NOT-RUN: this build writes an update log but does not record the check itself - nothing before it asks the feed, nothing when the ask fails - so its silence after the start line cannot be read as 'the feed listed nothing newer'. On run 50061353325 that was EON 1.12.28: one line in the whole log, and three different states behind it."
+            Write-Host "               Nothing here is a verdict about whether the app updates; the detail of the check is unmeasurable in this build."
+            Write-Host "               The pre-fetch line is in the shared shell (tools/desktop/shell/main.js), added in 87beb05 and first shipped in 1.12.29."
+            Write-Host "               The instrument has to be in the build that RUNS the updater, which is the one installed here, so"
+            Write-Host "               the first measurable pair is ${{ inputs.to_version }} -> the next cut. This pair cannot be measured, ever."
+            "checksaid=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            exit 0
+          }
+          "checksaid=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
       - name: Press Update now
         # Not gated on the instrument. The instrument has to be in the build that RUNS, and the updated
@@ -375,34 +407,43 @@ jobs:
             # and window.__lucidOtaLog is the page's own record of what it received. A press has to land
             # INSIDE the card - a pointerdown anywhere outside it is the dismiss gesture by design - so the
             # click is dispatched on the button element itself, never at a screen coordinate.
+            #
+            # The probe also reports the two handles it is looking for, because on run 50061353325 it answered
+            # "card=not-up" for EON and that reads like a finding about the offer when it is only a fact about
+            # this probe: EON's offer is a native dialog, not an in-page card, so absence here is expected. A
+            # probe that cannot tell "not there" from "not this product's shape" is the same defect as the
+            # grep that matched its own filename.
             $expr = "(() => { const log = (window.__lucidOtaLog ? JSON.stringify(window.__lucidOtaLog) : 'no-log');" +
                     " const card = document.querySelector('#otacard.up');" +
                     " const go = document.querySelector('#otacard .ota-go');" +
                     " const ver = document.querySelector('#otacard .ota-txt b');" +
                     " const vis = e => e && (e.offsetParent !== null || e.getClientRects().length);" +
-                    " if (vis(go)) { go.click(); return 'clicked-lucid:' + ((go.innerText||'').trim()) + '|offer:' + ((ver&&ver.innerText)||'') + '|log:' + log; }" +
+                    " const br = (window.aethonDesktop && window.aethonDesktop.update) ? 'present' : 'absent';" +
+                    " const ota = window.__lucidOtaLog ? 'present' : 'absent';" +
+                    " const seen = '|bridge=' + br + '|ota=' + ota + '|log:' + log;" +
+                    " if (vis(go)) { go.click(); return 'clicked-lucid:' + ((go.innerText||'').trim()) + '|offer:' + ((ver&&ver.innerText)||'') + seen; }" +
                     " const want = /update now|open the download|تحديث/i;" +
                     " const els = Array.from(document.querySelectorAll('button,[role=button],a,input[type=button],input[type=submit]'));" +
                     " const hit = els.find(e => want.test(((e.innerText||e.value||'').trim())) && vis(e));" +
-                    " if (hit) { hit.click(); return 'clicked:' + ((hit.innerText||hit.value||'').trim()).slice(0,40) + '|log:' + log; }" +
-                    " return 'no-control:card=' + (vis(card) ? 'up' : 'not-up') + '|go=' + (go ? 'present-but-hidden' : 'absent') + '|log:' + log; })()"
+                    " if (hit) { hit.click(); return 'clicked:' + ((hit.innerText||hit.value||'').trim()).slice(0,40) + seen; }" +
+                    " return 'no-control:card=' + (vis(card) ? 'up' : 'not-up') + '|go=' + (go ? 'present-but-hidden' : 'absent') + seen; })()"
             Send-Cdp (@{ id = 1; method = 'Runtime.evaluate'; params = @{ expression = $expr; returnByValue = $true; awaitPromise = $false } } | ConvertTo-Json -Compress -Depth 6)
             $reply = Recv-Cdp 15000
             Write-Host ("the page said: " + $reply)
             # Why the card is or is not there, in the page's own words rather than as "no control". The three
             # ways this looks identical from outside are named in the README: the preload never exposed the
             # bridge, the bridge was there and no state was pushed, or the state arrived and the paint failed.
-            if ($reply -match 'bridge-missing') {
-              Write-Host "WHY: bridge-missing - the preload did not expose aethonDesktop.update, so the page could not know about any update"
-            } elseif ($reply -match 'bridge-present' -and $reply -notmatch 'status') {
-              Write-Host "WHY: bridge-present with no state entry - the preload was there and the main process never pushed a state"
-            } elseif ($reply -match 'available') {
-              Write-Host "WHY: the page received a state saying an update is available; what failed is the card, not the check"
+            if ($reply -match 'no-control' -and $reply -match 'bridge=absent' -and $reply -match 'ota=absent') {
+              Write-Host "NOT-APPLICABLE: this product's page exposes none of the in-page offer handles this probe knows - no #otacard, no __lucidOtaLog, no aethonDesktop bridge - so its offer is not an in-page card and this absence is not a finding about the offer. The version on disk is the reader here."
+            } elseif ($reply -match 'bridge=absent') {
+              Write-Host "WHY: bridge=absent - the preload did not expose aethonDesktop.update, so the page could not know about any update"
+            } elseif ($reply -match 'bridge=present') {
+              Write-Host "WHY: bridge=present and the page shows no offer control - the main process pushed no available state, or the state arrived and the paint failed; the log above says which"
             } elseif ($reply -match 'no-control') {
               Write-Host "WHY: the page never received an available state at all - see the log above for what it did receive"
             }
             try { $sock.Dispose() } catch {}
-            return ($reply -and $reply -match 'clicked:')
+            return ($reply -and $reply -match 'clicked')
           }
 
           if (-not (Wait-Log 'verified; handing' 45)) {
@@ -482,10 +523,17 @@ jobs:
       - name: What the from-build could not tell us
         # Kept as a note, not a verdict. The update is judged above, by the version on disk changing and
         # the app coming back; this only says how much detail we lost on the way.
-        if: ${{ always() && steps.instrument.outputs.present != 'true' }}
+        # Two different losses, said differently since run 50061353325: a build with no log at all, and a
+        # build with a log that never records the check. The second used to be reported as the first, which
+        # told a reader the app "never reached the update code" when all that was known was that it was quiet.
+        if: ${{ always() && (steps.instrument.outputs.present != 'true' || steps.instrument.outputs.checksaid != 'true') }}
         shell: pwsh
         run: |
-          Write-Host "note: the installed ${{ inputs.from_version }} build keeps no update.log, so this run cannot say which URL it fetched, which hash it checked or whether it retried. The update itself is judged above by the version on disk and by the line the updated build wrote when it started."
+          if ('${{ steps.instrument.outputs.present }}' -ne 'true') {
+            Write-Host "note: the installed ${{ inputs.from_version }} build keeps no update.log, so this run cannot say which URL it fetched, which hash it checked or whether it retried. The update itself is judged above by the version on disk and by the line the updated build wrote when it started."
+          } else {
+            Write-Host "note: the installed ${{ inputs.from_version }} build writes an update log but records nothing before it asks the feed and nothing when the ask fails, so this run cannot say which host it asked or whether the request timed out. Its silence is unmeasurable, not a verdict that nothing newer was listed. The update itself is judged above by the version on disk and by the line the updated build wrote when it started."
+          }
       - name: Every secret this run needed was read through the guard
         if: always()
         # The half that survives the next workflow: a run that never called the guard cannot report
