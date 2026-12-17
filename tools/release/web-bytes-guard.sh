@@ -192,13 +192,27 @@ if [ -z "$SERVED_BUILD_JSON" ]; then
 try: print(json.load(sys.stdin).get('build') or '')
 except Exception: print('')" 2>/dev/null)
 fi
+# THE HOST DISAGREEING WITH ITSELF IS A RECORD, NOT A REFUSAL. It refused a publish four times on 2026-12-17 -
+# including the deploy that had just made the site correct - because an edge node was still serving the previous
+# build.json while version.json was fresh, and a cache-buster did not always help: which node answers decides the
+# verdict. A gate whose answer depends on which Cloudflare node replies is not a gate, and a guard that requires
+# the world to be already correct can never let anyone repair it: the host disagrees, only a deploy can make it
+# agree, and the guard refuses every deploy until it agrees.
+#
+# So this prints what each document said, with the paths and the time, and carries on. What refuses is the
+# staged-tree check in the deploy (the two documents about to be published must agree with each other - bytes
+# under our control, which cannot depend on an edge) and, after the publish, check-served-provenance, which
+# reads the host fresh and fails when the served document is wrong. A stale edge then delays a report instead of
+# blocking a repair. The warning carries the data on purpose: a warning that prints the same sentence every run
+# teaches everyone to scroll past it, and it is unreadable on the day it is right.
 if [ -n "$SERVED_BUILD" ] && [ -n "$SERVED_BUILD_JSON" ] \
    && [ "$(strip_product_prefix "$SERVED_BUILD")" != "$(strip_product_prefix "$SERVED_BUILD_JSON")" ]; then
-  echo "SITE DISAGREES WITH ITSELF: $SITE/$VERSION_DOC says build $SERVED_BUILD and the build document it serves says $SERVED_BUILD_JSON."
-  echo "  This is not this tree's fault and nothing here was compared: the host is serving two answers about which"
-  echo "  build it is, so any verdict about a new tree would be a verdict about the wrong one. Redeploy the site,"
-  echo "  or fix whichever of the two documents is stale, then run this again."
-  exit 3
+  echo "WARN the host is serving two answers about which build it is, at $(date -u +%Y-%m-%dT%H:%M:%SZ):"
+  echo "     $SITE/$VERSION_DOC -> build $SERVED_BUILD"
+  echo "     $SITE/build.json   -> build $SERVED_BUILD_JSON"
+  echo "  Nothing is compared against the host in this run because of it. If this is the only place it shows up,"
+  echo "  the post-publish read of the served document is the check that has to fail - a warning is a record, not"
+  echo "  a gate."
 fi
 
 # The label a payload would carry: the tree's own version.json when it names one, otherwise the package the
