@@ -3460,23 +3460,53 @@ function srcOf(c,lt){
   acc+=(prevV+speedAt(c,lt))/2*(lt-prevT);
   return c.in+acc;
 }
-function seekV(v,t){return new Promise(res=>{
-  const tgt=clamp(t,0,Math.max(0,(v.duration||t)-0.04));
-  if(Math.abs(v.currentTime-tgt)<0.02)return res();
-  let done=false;const fin=()=>{if(!done){done=true;v.removeEventListener("seeked",fin);res();}};
-  v.addEventListener("seeked",fin);
-  try{v.currentTime=tgt;}catch(e){fin();}
-  setTimeout(fin,700);
-});}
+/* How long a seek may take before the frame is declared missing. The preview asks for frames while a
+   person drags a playhead and a miss there is a repaint, so it keeps the short deadline it always had.
+   The export asks for frames that end up inside the file, so it waits the way a phone decoding 4K waits,
+   and then fails instead of drawing something else. */
+const SEEK_PREVIEW_MS=700,SEEK_EXPORT_MS=8000;
+/* seekV() resolves true only when the frame at t is decoded and on screen: the seek completed, the element
+   completed the seek. It resolves false when the seek errors or when the deadline passes without one, and
+   it never rejects, so a preview can ignore the answer. The export reads it. The fallback this replaces
+   resolved after 700 ms whatever had happened, so a seek that never completed let exportMp4() carry on and
+   draw the previous frame - a file with the wrong frames in it, reported as a success. The element's
+   currentTime is deliberately not compared: this Chrome reports it stuck at 0 across seeks that decode the
+   right frames, so the seeked event is the contract, not the clock. */
+function seekV(v,t,deadline){
+  return new Promise(res=>{
+    const tgt=clamp(t,0,Math.max(0,(v.duration||t)-0.04));
+    if(Math.abs(v.currentTime-tgt)<0.02&&v.readyState>=2)return res(true);
+    let done=false;
+    const fin=ok=>{if(done)return;done=true;
+      v.removeEventListener("seeked",onSeek);v.removeEventListener("loadeddata",onSeek);v.removeEventListener("error",onErr);
+      clearTimeout(timer);res(ok);};
+    const onSeek=()=>fin(true);
+    const onErr=()=>fin(false);
+    v.addEventListener("seeked",onSeek);
+    v.addEventListener("loadeddata",onSeek);
+    v.addEventListener("error",onErr);
+    const timer=setTimeout(()=>fin(false),deadline||SEEK_PREVIEW_MS);
+    try{v.currentTime=tgt;}catch(e){fin(false);}
+  });
+}
+/* Every clip under the playhead is asked for its frame. forExport turns a frame that did not arrive into an
+   error naming the clip and the time it wanted, because the file would otherwise hold a still from
+   somewhere else and the export would still report success. Audio clips are exempt: mixAudio() builds the
+   soundtrack on its own and a seek on one of them cannot change a pixel. */
 async function syncVideos(t,forExport){
   const jobs=[];
   for(const tr of S.tracks)for(const c of tr.clips){
     if(c.kind!=="video"&&c.kind!=="audio")continue;
     if(t>=c.start&&t<c.start+c.dur){
-      const m=S.media[c.mediaId];if(m)jobs.push(seekV(m.el,c.reverse?c.in+(srcOf(c,c.dur)-srcOf(c,t-c.start)):srcOf(c,t-c.start)));
+      const m=S.media[c.mediaId];if(!m)continue;
+      const want=c.reverse?c.in+(srcOf(c,c.dur)-srcOf(c,t-c.start)):srcOf(c,t-c.start);
+      const strict=!!(forExport&&c.kind==="video");
+      jobs.push(seekV(m.el,want,strict?SEEK_EXPORT_MS:SEEK_PREVIEW_MS)
+        .then(ok=>(ok||!strict)?null:{name:m.name||"clip",at:want}));
     }
   }
-  await Promise.all(jobs);
+  const bad=(await Promise.all(jobs)).filter(Boolean);
+  if(bad.length)throw new Error(bad[0].name+" at "+bad[0].at.toFixed(2)+"s: frame did not decode");
 }
 
 /* A video that was just created has no frame decoded, so drawPreview() paints the stage black even
