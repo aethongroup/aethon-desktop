@@ -259,6 +259,15 @@ function short(v) {
    has waited; after PENDING_LIMIT_MINUTES the same state is reported as "the listener never ran", still
    could-not-run and still not a pass. Red is unchanged: no listener run at all, or a listener that refused. */
 const PENDING_LIMIT_MINUTES = 120;
+/* How young a deployment may be before "no record line" means anything. See the grace branch below. */
+const GRACE_MINUTES = 15;
+/* The age of a deployment in whole minutes, or null when its stamp cannot be read. Pure, so the self-test
+   drives the same arithmetic the run does instead of a copy of it. */
+const ageMinutes = (created, now = Date.now()) => {
+  const t = Date.parse(String(created || ''));
+  if (!Number.isFinite(t)) return null;
+  return Math.max(0, Math.round((now - t) / 60000));
+};
 /* WHICH RUNS CAN STILL WRITE THE LINE. Two, not one. Some surfaces record through surface-record.yml, a listener
    that wakes on the deploy and appends the line. Others - datum-dl, alhayat-789, prism-axd, lucid-aethon - write
    their own line inside the workflow that deploys them, and for those the listener is the deploy run itself.
@@ -349,6 +358,19 @@ async function checkSurface(ctx, s) {
         : `pending: ${who} is ${listener.status}, waiting ${listener.ageMin} minute(s), so its line cannot be written yet`;
       return { surface: s.surface, verdict: 'could-not-run', line: `${s.surface}: ${subject} and it is not in the record yet - ${waited}` };
     }
+  /* TOO NEW TO JUDGE. A deployment younger than the grace window is not a finding: the ship writes its line
+     after it has read the upload back, and a check that runs in between reports a deployment nobody has had
+     time to record as one deployed outside its workflow. Measured 2026-12-17: datumhq's host moved at
+     03:28:39 and the check read the record at 03:28:44 - five seconds too early - and the run went red with
+     "deployed outside the workflow" about a deployment its own workflow was recording. The window is
+     generous on purpose: fifteen minutes is longer than any ship here takes to write its line, and the cost
+     of waiting is one could-not-run instead of a ghost to chase at three in the morning. */
+  if (host.created) {
+    const ageMin = ageMinutes(host.created);
+    if (ageMin !== null && ageMin < GRACE_MINUTES) {
+      return { surface: s.surface, verdict: 'could-not-run', line: `${s.surface}: ${subject} was made ${ageMin} minute(s) ago, inside the ${GRACE_MINUTES}-minute grace window - too new to judge, because the ship writes its record line after it reads the upload back. This is not a deployment outside its workflow; read it again after ${GRACE_MINUTES} minutes` };
+    }
+  }
   /* The boundary is the earliest line in this record, with the run that wrote it - not a constant and not a
      separate file. A deployment made before the record existed cannot be in it, and calling that a bypass is
      wrong; a boundary that can be widened by hand would be the hole this check exists to close, so it is
@@ -599,6 +621,13 @@ async function main() {
     if (noHost.verdict === 'pass') { bad++; console.log('FAIL the unreadable host counted as a pass'); }
     const noRun = await checkSurface(ctx, cfg.surfacesList.find((s) => s.surface === 's-norun'));
     if (noRun.verdict === 'pass') { bad++; console.log('FAIL a record line with no run counted as a pass'); }
+    /* The grace window's arithmetic, driven directly: a young deployment is young, an old one is not, and a
+       stamp that cannot be read is null rather than zero - zero would sit inside the window and hide it. */
+    const young = ageMinutes(new Date(Date.now() - 5 * 60000).toISOString());
+    const oldEnough = ageMinutes(new Date(Date.now() - 40 * 60000).toISOString());
+    if (young !== 5) { bad++; console.log(`FAIL a deployment five minutes old read as ${young}`); }
+    if (oldEnough !== 40) { bad++; console.log(`FAIL a deployment forty minutes old read as ${oldEnough}`); }
+    if (ageMinutes('not a date') !== null) { bad++; console.log('FAIL an unreadable stamp was given an age'); }
     console.log(bad ? `FAIL: ${bad} planted case(s) did not come back as expected` : 'ok: every planted case came back as expected');
     process.exit(bad ? 1 : 0);
   }
@@ -644,6 +673,13 @@ async function main() {
   const cnr = verdicts.filter((v) => v.verdict === 'could-not-run');
   const pass = verdicts.filter((v) => v.verdict === 'pass');
   console.log(`\n${pass.length} traced to a run, ${red.length} deployed outside their workflow, ${cnr.length} could not be read`);
+  /* WHICH SURFACES THIS RUN COULD SEE AT ALL. Two runs holding different Cloudflare tokens measure different
+     sets of projects, and their summary lines look like a disagreement when they are two different questions.
+     Measured 2026-12-17: the same tree read with the Pages token said "6 traced", and the workflow's own
+     token said "4 traced, 5 outside, 6 unread", because the second cannot see the projects on another
+     account. The reach is now part of the line, so the numbers cannot be compared as if they were one. */
+  const blind = verdicts.filter((v) => /not readable from this account/.test(v.line)).map((v) => v.surface);
+  console.log(`host reads used the Cloudflare token for account ${ctx.account}: ${blind.length ? `${blind.length} declared surface(s) live on another account and are not measured here - ${blind.join(', ')}` : 'every declared surface is on that account'}`);
   if (red.length) process.exit(1);
   if (cnr.length) process.exit(3);
   process.exit(0);
