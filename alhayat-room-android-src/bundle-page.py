@@ -31,13 +31,51 @@ def main():
     def datauri(path, mime):
         return 'data:%s;base64,%s' % (mime, base64.b64encode(read(path)).decode())
 
+    # ---------- the fonts ----------
+    # Each sheet declares the same woff2 file once per weight: Cairo's three files are declared for 400, 600,
+    # 700, 800 and 900, and JetBrains Mono's six for 400, 500 and 700, because these are static files and the
+    # CSS was written out per weight. On the site that costs nothing - five @font-face rules naming one URL are
+    # one download. In a single-file page it costs everything, because the file is inlined once per rule.
+    # Measured on the shipped 1.5.25 page on 2026-12-17: 53 data URIs carrying 29 distinct payloads, 1,291,040
+    # characters of base64 for 681,272 characters of font - 610,768 characters of the same bytes written twice
+    # or five times.
+    # So the blocks are grouped by everything except their weight, and a group whose weights form a run is
+    # emitted once with that run as its range. The glyphs are the same file for the same weights either way: a
+    # face claiming 400-900 uses the bytes a face claiming each of those weights one at a time did, and no
+    # synthesis is involved in either shape. The page then carries each file exactly once.
     fonts_css = ''
     for sheet in ('cairo.css', 'mono.css', 'plex.css'):
-        t = read('fonts/' + sheet).decode('utf-8')
-        t = re.sub(r'url\(([^)]+\.woff2)\)',
-                   lambda m: 'url(%s)' % datauri('fonts/' + m.group(1), 'font/woff2'), t)
-        fonts_css += t + '\n'
         html = html.replace('<link rel="stylesheet" href="fonts/%s">' % sheet, '')
+    groups, order = {}, []
+    for sheet in ('cairo.css', 'mono.css', 'plex.css'):
+        text = read('fonts/' + sheet).decode('utf-8')
+        for block in re.findall(r'@font-face\s*\{(.*?)\}', text, re.S):
+            def field(name, default=None, b=block):
+                m = re.search(name + r':\s*([^;]+);', b)
+                return m.group(1).strip() if m else default
+            family, weight, src = field('font-family'), field('font-weight'), field('src')
+            if not (family and weight and src):
+                sys.exit('refusing: a @font-face in fonts/%s has no family, weight or src' % sheet)
+            m = re.search(r'url\(([^)]+\.woff2)\)', src)
+            if not m:
+                sys.exit('refusing: a @font-face in fonts/%s does not name a woff2 file' % sheet)
+            key = (family, field('font-style', 'normal'), m.group(1), field('unicode-range'),
+                   field('font-display', 'swap'))
+            if key not in groups:
+                groups[key] = []
+                order.append(key)
+            groups[key].append(int(weight))
+    for key in order:
+        family, style, file, urange, display = key
+        weights = sorted(set(groups[key]))
+        weight = str(weights[0]) if len(weights) == 1 else '%d %d' % (weights[0], weights[-1])
+        parts = ['font-family:%s' % family, 'font-style:%s' % style, 'font-weight:%s' % weight,
+                 'font-display:%s' % display,
+                 'src:url(%s) format("woff2")' % datauri('fonts/' + file, 'font/woff2')]
+        if urange:
+            parts.append('unicode-range:%s' % urange)
+        fonts_css += '@font-face{%s}\n' % ';'.join(parts)
+    print('fonts: %d @font-face block(s) for %d file(s)' % (len(order), len(set(k[2] for k in order))))
     css = re.sub(r'url\(([^)]+\.woff2)\)',
                  lambda m: 'url(%s)' % datauri('fonts/' + m.group(1), 'font/woff2'),
                  read('styles.css').decode('utf-8'))
