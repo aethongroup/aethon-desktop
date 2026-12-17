@@ -20,12 +20,16 @@
  * The radius stays FERRY's. He named the gradient, the depth and the states; the shape of a FERRY button
  * is part of the screen he already picked, so it is not restyled here.
  *
+ * Not on the two choice tiles on the landing screen. He named the button treatment, and those tiles are
+ * the screen's structure rather than an action: his rule is that a look he already chose stays until he
+ * changes it, and two gold slabs is a different landing screen. The action buttons keep it everywhere,
+ * including the files step, which is where a person presses something.
+ *
  * Loaded last, after mix.css, because these are one treatment applied across the screens that were
  * written by two different stylesheets and it must win over both without repeating itself in each.
  */
 
 .btn:not(.ghost),
-.mx-choice,
 .mx-act,
 .ph-btn-primary {
   background: linear-gradient(135deg, var(--accent), var(--accent-lo));
@@ -39,7 +43,6 @@
  * the same gradient with both stops 8 lighter than the resting ones; brightness(.9) on the whole control
  * is the same step with no third colour to keep in step across twenty palettes. */
 .btn:not(.ghost):active,
-.mx-choice:active,
 .mx-act:active,
 .ph-btn-primary:active {
   transform: translateY(3px);
@@ -49,7 +52,6 @@
 
 /* disabled loses the shadow, the gradient and the movement */
 .btn:not(.ghost):disabled,
-.mx-choice:disabled,
 .mx-act:disabled,
 .ph-btn-primary:disabled {
   background: var(--glass-2);
@@ -59,19 +61,10 @@
   transform: none;
 }
 
-/* What sits on the gradient has to be readable on it. These two carry their own colours for the glass
- * ground they used to have, and a mint label on a mint button is a button with no label. */
-.mx-choice .mx-choice-label,
-.mx-choice .mx-choice-disc,
+/* What sits on the gradient has to be readable on it: these carry their own colours for the glass
+ * ground they used to have, and an accent-coloured label on an accent-coloured button is a button with
+ * no label. */
 .mx-act .mx-act-label,
 .mx-act .mx-shape {
   color: var(--on-accent);
-}
-
-/* The icon disc on the choice tiles keeps its shape and loses its glass, so it reads as part of the
- * button rather than a card laid on top of it. */
-.mx-choice .mx-choice-disc {
-  background: rgba(0, 0, 0, .14);
-  border-color: rgba(255, 255, 255, .22);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18);
 }
