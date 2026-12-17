@@ -559,14 +559,12 @@ def _main():
            lambda: wv.page_has(sock, "set"),
            "the run screen carries no set step, so the set step was not read")
 
-    # 3. One text. Opened by its own label; offline the honest outcomes are that it ran, that it stopped for
-    #    the network, or that it was not run at all - and the third is COULD-NOT-RUN, not a pass.
-    def open_text_step():
-        press("text")
-
-    p.step("text", open_text_step,
-           lambda: wv.page_has(sock, "sent") or wv.page_has(sock, "dry run") or wv.page_has(sock, "text"),
-           "the text step's own screen carries no outcome line, so the text step was not read")
+    # 3. The text node is NOT one of these three steps, and that is a fact about the shipped library rather
+    #    than about the harness: of the 27 templates in assets/catalog.js, none carries a `text` node, and the
+    #    one that carries the rest of the proof - approval-gate, trigger.manual + logic.set + review.approval -
+    #    does not either. A proof that fails on a control no bundled workflow has would be measuring the
+    #    library, not the app. Whether the app can make a text node offline is asked separately, on the device,
+    #    by building a workflow rather than by running a template.
 
     # 4. One approval, decided, through the queue's own control.
     def decide():
