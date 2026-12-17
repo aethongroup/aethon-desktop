@@ -30,8 +30,20 @@
 #   no row is a did-not-come-back any more, and no row's published bytes are outside the standard shape: every
 #   product's served APK carries the MY_PACKAGE_REPLACED receiver and all three announcer literals. ALMAHDY was
 #   the last one without them (1.0.24 carried neither) and its 1.0.26 measured a PASS on 2026-12-17.
-#   The closing fleet run is owed and it is the parent's call to dispatch. It is only closing evidence if no row
-#   in it comes back NOT RUN: a run with launch faults re-measures nothing and the file has to say so.
+#   The closing fleet run is run 50003254537 (dispatched 2026-12-17 09:43 EET on 9496fb5, the commit that gives
+#   the reopen job 90 minutes instead of 45). It concluded success as a run: all eleven legs, and its own closing
+#   job, whose last line reads "CLOSING EVIDENCE: 11 product(s), every one a verdict this file will stand behind."
+#   Eleven verdicts and not one NOT RUN: LUCID 1.10.66 -> 1.10.67 PASS, PRISM 1.0.134 -> 1.0.136 PASS,
+#   CORTEX 5.87.6 -> 5.87.7 PASS, EON 1.12.27 -> 1.12.28 PASS, ORION 0.5.1 -> 0.5.2 PASS,
+#   ALMAHDY 1.0.24 -> 1.0.26 PASS, NUR 1.0.12 -> 1.0.13 PASS, FORGE 1.0.42 -> 1.0.44 PASS,
+#   IDENT 2.2.53 -> 2.2.59 PASS, ALHAYAT 2.7.6 -> 2.7.7 PASS, STASH 1.1.2 -> 1.1.5 PASS.
+#   Every one of those eleven check.txt files names its machine: "x86_64, API 33, 4 core(s), 2970 MB RAM, egl
+#   emulation" - 2970 because that is the guest's own MemTotal on a 3072 MB device, not a smaller one.
+#   The run before it, 49996071982, produced the same eleven verdicts and is NOT cited here and must not be
+#   quoted as closing evidence: its CORTEX leg ran 45m03s, finished its measurement and wrote its verdict, and
+#   was then cut by that workflow's then-45-minute job ceiling, so GitHub records the whole run as "cancelled".
+#   A complete measurement that the record calls cancelled is not something a person can point at, which is why
+#   the ceiling is 90 minutes from 9496fb5 on.
 
 # WHAT MACHINE THESE ROWS WERE MEASURED ON (written 2026-12-16 10:40Z):
 #   every row written before that date was taken on a 4-core guest with 3072 MB of RAM. That was the shared
