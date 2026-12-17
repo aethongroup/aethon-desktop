@@ -217,7 +217,11 @@ async function verifyRun(ctx, repo, row) {
            f069528d3448, and asking the repository for it is how that gets said instead of shrugged at. */
         if (cmp.status === 404) {
           const there = await ctx.http(`https://api.github.com/repos/${repo}/commits/${row.commit}`, { Authorization: `Bearer ${ctx.ghToken}`, Accept: 'application/vnd.github+json' });
-          if (there.status === 404) {
+          /* TWO ANSWERS MEAN "NO SUCH COMMIT". A sha the repository does not have comes back 422 with "No commit
+             found for SHA" as often as 404 - measured 2026-12-17 on aethonforge: f069528d3448 answered 422 while
+             the run's own head answered 200. Testing only for 404 read that as "the record's commit is in the
+             repository", which turned a false record into a could-not-run. */
+          if (there.status === 404 || there.status === 422) {
             return `recorded, but the commit the record names (${row.commit.slice(0, 12)}) does not exist in ${repo}, so the record describes a commit nobody made`;
           }
           return { unreadable: `the compare of run ${row.run_id}'s head (${String(run.head_sha).slice(0, 12)}) answered 404 and the record's commit (${row.commit.slice(0, 12)}) is in the repository, so the run's own head could not be read` };
@@ -444,6 +448,8 @@ function selfTest() {
     { surface: 's-compare-unreadable', project: 'cmpdown', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
     /* The record names a commit the repository does not have: a false record, so red - not a could-not-run. */
     { surface: 's-record-ghost', project: 'ghost', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
+    /* The same fault as GitHub actually answered it on aethonforge: 422, "No commit found for SHA". */
+    { surface: 's-record-ghost-422', project: 'ghost422', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
     /* A record that holds exactly one line. http() JSON-parses it into an object, and a reader that only
        accepts a string sees an empty record. */
     { surface: 's-oneline', project: 'p', repo: 'o/r', record: 'one.jsonl', workflow: 'w.yml' },
@@ -467,7 +473,8 @@ function selfTest() {
     desc: { id: 'dep-desc', created_on: '2026-12-17T03:41:00Z', deployment_trigger: { metadata: { commit_hash: 'e8e8e8e8e8e8' } } },
     notdesc: { id: 'dep-notdesc', created_on: '2026-12-17T03:41:00Z', deployment_trigger: { metadata: { commit_hash: 'e9e9e9e9e9e9' } } },
     cmpdown: { id: 'dep-cmpdown', created_on: '2026-12-17T03:41:00Z', deployment_trigger: { metadata: { commit_hash: 'eaeaeaeaeaea' } } },
-    ghost: { id: 'dep-ghost', created_on: '2026-12-17T03:41:00Z', deployment_trigger: { metadata: { commit_hash: '0dd000000000' } } }
+    ghost: { id: 'dep-ghost', created_on: '2026-12-17T03:41:00Z', deployment_trigger: { metadata: { commit_hash: '0dd000000000' } } },
+    ghost422: { id: 'dep-ghost422', created_on: '2026-12-17T03:41:00Z', deployment_trigger: { metadata: { commit_hash: '0ee000000000' } } }
   };
   const record = [
     JSON.stringify({ surface: 's-pass', deployment_id: 'dep-1', commit: 'c0ffee123456', run_id: 111, workflow: 'w.yml', at: '2026-12-15T10:24:25Z' }),
@@ -490,6 +497,7 @@ function selfTest() {
     JSON.stringify({ surface: 's-not-descended', deployment_id: 'dep-notdesc', commit: 'e9e9e9e9e9e9', run_id: 336, workflow: 'w.yml', at: '2026-12-17T03:41:00Z' }),
     JSON.stringify({ surface: 's-compare-unreadable', deployment_id: 'dep-cmpdown', commit: 'eaeaeaeaeaea', run_id: 337, workflow: 'w.yml', at: '2026-12-17T03:41:00Z' }),
     JSON.stringify({ surface: 's-record-ghost', deployment_id: 'dep-ghost', commit: '0dd000000000', run_id: 111, workflow: 'w.yml', at: '2026-12-17T03:41:00Z' }),
+    JSON.stringify({ surface: 's-record-ghost-422', deployment_id: 'dep-ghost422', commit: '0ee000000000', run_id: 111, workflow: 'w.yml', at: '2026-12-17T03:41:00Z' }),
     JSON.stringify({ surface: 's-recovered', deployment_id: 'dep-twice', commit: 'c0ffee123456', run_id: 222, workflow: 'w.yml', at: '2026-12-16T04:20:00Z' }),
     /* A Worker's line: the build id the host serves in its own document stands where a Pages deployment id
        stands, and the commit is the one the host was built from. */
@@ -509,6 +517,7 @@ function selfTest() {
       if (url.includes('/pages/projects/notdesc/')) return { ok: true, status: 200, body: { result: [hostFor.notdesc] } };
       if (url.includes('/pages/projects/cmpdown/')) return { ok: true, status: 200, body: { result: [hostFor.cmpdown] } };
       if (url.includes('/pages/projects/ghost/')) return { ok: true, status: 200, body: { result: [hostFor.ghost] } };
+      if (url.includes('/pages/projects/ghost422/')) return { ok: true, status: 200, body: { result: [hostFor.ghost422] } };
       /* The ancestry answer, per pair the cases plant. */
       if (url.includes('/compare/f00df00df00d...e8e8e8e8e8e8')) return { ok: true, status: 200, body: { status: 'ahead' } };
       if (url.includes('/compare/f00df00df00d...e9e9e9e9e9e9')) return { ok: true, status: 200, body: { status: 'behind' } };
@@ -519,6 +528,8 @@ function selfTest() {
       /* A compare naming a commit the repository does not have. */
       if (url.includes('/compare/c0ffee123456aaa...0dd000000000')) return { ok: false, status: 404, body: 'Not Found' };
       if (url.includes('/commits/0dd000000000')) return { ok: false, status: 404, body: 'Not Found' };
+      if (url.includes('/compare/c0ffee123456aaa...0ee000000000')) return { ok: false, status: 404, body: 'Not Found' };
+      if (url.includes('/commits/0ee000000000')) return { ok: false, status: 422, body: '{"message":"No commit found for SHA: 0ee000000000"}' };
       /* The deploy workflow that writes its own line, still running on the commit the host is serving. */
       if (url.includes('/actions/workflows/dw.yml/runs')) {
         const live = url.includes('head_sha=dd4455667788');
@@ -590,6 +601,7 @@ function selfTest() {
     's-compare-unreadable': 'could-not-run',
     /* A record naming a commit that does not exist is a false record, so it stays red. */
     's-record-ghost': 'red',
+    's-record-ghost-422': 'red',
     /* A record with one line is a record, not an empty one. */
     's-oneline': 'pass',
     /* A Worker whose served build is in the record and whose run verifies is traced like any other surface. */
