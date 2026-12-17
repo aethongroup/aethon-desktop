@@ -534,6 +534,19 @@ echo "  versionCode        20231"
 EOF
   chmod +x "$dir/manifest"
   local ok=0 total=0
+  # THE FAKE DEVICE'S PACKAGE RECORD, in one place, because it is one fact and sixteen bodies used to leave it
+  # unanswered: every body below predates the versionCode check (the proof reads the version the device carries
+  # after installing and compares it with the APK's own manifest), so sixteen of the thirty-four cases died at
+  # "the device carries app.sentrix at versionCode none" and never reached the assertion they make. The bodies
+  # now call these, so a device that has not been installed onto answers nothing, one the image shipped answers
+  # what the image shipped, and one the artifact was installed onto answers the artifact's own number.
+  # Exported, because each body is written out as its own bash script.
+  device_version() {
+    [ -s "$STATEDIR/installed" ] || return 0
+    echo "    versionCode=$(cat "$STATEDIR/installed" 2>/dev/null || echo 20231)"
+  }
+  device_installed() { printf '20231' > "$STATEDIR/installed"; }
+  export -f device_version device_installed
   run() { # name expect_exit fake_adb_body
     local name="$1" want="$2" body="$3"
     rm -f "$dir/init"
@@ -558,28 +571,28 @@ EOF
     fi
   }
   run "installs, starts and is in front" 0 'case "$1" in
-  install) echo "Performing Streamed Install"; echo "Success" ;;
+  install) echo "Performing Streamed Install"; echo "Success"; device_installed ;;
   shell) case "$2" in
            cmd) echo "app.sentrix/.MainActivity" ;;
            am) echo "Status: ok"; echo "Activity: app.sentrix/.MainActivity" ;;
-           dumpsys) echo "  mCurrentFocus=Window{1 u0 app.sentrix/app.sentrix.MainActivity}" ;;
+           dumpsys) case "$3" in package) device_version ;; *) echo "  mCurrentFocus=Window{1 u0 app.sentrix/app.sentrix.MainActivity}" ;; esac ;;
          esac ;;
 esac'
   run "install refuses" 1 'case "$1" in install) echo "Failure [INSTALL_FAILED_INVALID_APK]"; exit 1 ;; esac'
   run "starts but never comes to the front" 1 'case "$1" in
-  install) echo "Success" ;;
+  install) echo "Success"; device_installed ;;
   shell) case "$2" in
            cmd) echo "app.sentrix/.MainActivity" ;;
            am) echo "Status: ok" ;;
-           dumpsys) echo "  mCurrentFocus=Window{2 u0 com.android.launcher3/.Launcher}" ;;
+           dumpsys) case "$3" in package) device_version ;; *) echo "  mCurrentFocus=Window{2 u0 com.android.launcher3/.Launcher}" ;; esac ;;
          esac ;;
 esac'
   run "starts with an error" 1 'case "$1" in
-  install) echo "Success" ;;
+  install) echo "Success"; device_installed ;;
   shell) case "$2" in
            cmd) echo "app.sentrix/.MainActivity" ;;
            am) echo "Error: Activity not started" ;;
-           dumpsys) echo "  mCurrentFocus=Window{1 u0 app.sentrix/app.sentrix.MainActivity}" ;;
+           dumpsys) case "$3" in package) device_version ;; *) echo "  mCurrentFocus=Window{1 u0 app.sentrix/app.sentrix.MainActivity}" ;; esac ;;
          esac ;;
 esac'
   # THE BOUND ITSELF, because a bound nobody exercised is a sentence and not a mechanism: a start that never
@@ -587,10 +600,10 @@ esac'
   # fail the app. Two seconds here so the self-test stays quick; on a real run it is START_BOUND, 20s.
   export ST_BOUND=2
   run "am start hangs: the bound names the instrument and exits 124" 124 'case "$1" in
-  install) echo "Success" ;;
+  install) echo "Success"; device_installed ;;
   shell) case "$2" in
            cmd) echo "app.sentrix/.MainActivity" ;;
-           dumpsys) case "$3" in package) echo "    versionCode=20231" ;; esac ;;
+           dumpsys) case "$3" in package) device_version ;; esac ;;
            am) sleep 300 ;;
          esac ;;
 esac'
@@ -599,7 +612,7 @@ esac'
   # reason=12 DEPENDENCY DIED beside a dying Play Services UI process. That is the device, so it must read
   # as could-not-measure and not as a red on the app.
   run "killed from outside: a system process died and took the app with it" 3 'case "$1" in
-  install) echo "Success" ;;
+  install) echo "Success"; device_installed ;;
   logcat) case "$2" in
             -b) : ;;
             *) echo "I/ActivityManager: Process com.google.android.gms.ui (pid 4692) has died: fg  SVC" ;;
@@ -609,6 +622,7 @@ esac'
            am) echo "Status: ok"; echo "LaunchState: COLD"; echo "TotalTime: 2911" ;;
            pidof) : ;;
            dumpsys) case "$3" in
+                      package) device_version ;;
                       window) echo "  mCurrentFocus=Window{2 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity}" ;;
                       activity) case "$4" in
                                   exit-info) echo "exit| process=app.sentrix reason=12 (DEPENDENCY DIED) subreason=0 (UNKNOWN) status=0" ;;
@@ -619,7 +633,7 @@ esac'
 esac'
   # And the true red has to stay red: the same shape with the app gone for a reason of its own is a failure.
   run "the app exited by itself: still a failure" 1 'case "$1" in
-  install) echo "Success" ;;
+  install) echo "Success"; device_installed ;;
   logcat) case "$2" in
             -b) : ;;
             *) echo "I/ActivityManager: Process app.sentrix (pid 4700) has died: fg  TOP" ;;
@@ -629,6 +643,7 @@ esac'
            am) echo "Status: ok" ;;
            pidof) : ;;
            dumpsys) case "$3" in
+                      package) device_version ;;
                       window) echo "  mCurrentFocus=Window{2 u0 com.android.launcher3/.Launcher}" ;;
                       activity) case "$4" in
                                   exit-info) echo "exit| process=app.sentrix reason=4 (APP CRASH(NATIVE)) subreason=0 (UNKNOWN) status=0" ;;
@@ -645,14 +660,14 @@ esac'
 if [ ! -f "$STATEDIR/init" ]; then echo 20 > "$state"; : > "$STATEDIR/init"; fi
 case "$1" in
   install) if [ -s "$state" ]; then echo "Performing Streamed Install"; echo "adb: failed to install app.apk: Failure [INSTALL_FAILED_VERSION_DOWNGRADE: Update version code 18 is older than current 20]"; exit 1; fi
-           echo "Performing Streamed Install"; echo "Success" ;;
+           echo "Performing Streamed Install"; echo "Success"; device_installed ;;
   uninstall) rm -f "$state"; echo "Success" ;;
   shell) case "$2" in
            pm) [ -s "$state" ] && echo "package:/data/app/~~x/app.sentrix-y/base.apk" ;;
            cmd) echo "app.sentrix/.MainActivity" ;;
            am) echo "Status: ok"; echo "Activity: app.sentrix/.MainActivity" ;;
            dumpsys) case "$3" in
-                      package) [ -s "$state" ] && echo "    versionCode=20 minSdk=24 targetSdk=34" ;;
+                      package) device_version ;;
                       *) echo "  mCurrentFocus=Window{1 u0 app.sentrix/app.sentrix.MainActivity}" ;;
                     esac ;;
          esac ;;
@@ -661,7 +676,7 @@ esac'
   run "the preinstalled build will not come off, so the artifact is not tested" 1 'state="$STATEDIR/installed"
 if [ ! -f "$STATEDIR/init" ]; then echo 20 > "$state"; : > "$STATEDIR/init"; fi
 case "$1" in
-  uninstall) echo "Success" ;;
+  uninstall) rm -f "$STATEDIR/installed"; echo "Success" ;;
   shell) case "$2" in
            pm) echo "package:/data/app/~~x/app.sentrix-y/base.apk" ;;
            dumpsys) case "$3" in package) echo "    versionCode=20" ;; esac ;;
@@ -677,12 +692,12 @@ esac'
   # A package that installs and resolves no launchable activity is not a build that opens. Nothing after
   # this point can measure anything, so the gate stops here and says which of the two it saw.
   run "installs but the device resolves no launchable activity" 1 'case "$1" in
-  install) echo "Success" ;;
+  install) echo "Success"; device_installed ;;
   shell) case "$2" in pm) ;; cmd) ;; esac ;;
 esac'
   # A start that does not report Status: ok did not start, even when it prints no error.
   run "starts but does not report Status: ok" 1 'case "$1" in
-  install) echo "Success" ;;
+  install) echo "Success"; device_installed ;;
   shell) case "$2" in
            pm) ;;
            cmd) echo "app.sentrix/.MainActivity" ;;
@@ -693,13 +708,14 @@ esac'
   # again with an adb that answers the diagnostics, and the log has to carry the process, the resumed activity
   # and the logcat section - otherwise the next red run is exactly as unreadable as 48959088436 was.
   run "starts but never comes to the front, and the failure carries its reason" 1 'case "$1" in
-  install) echo "Success" ;;
+  install) echo "Success"; device_installed ;;
   logcat) echo "12-12 09:49:24.000 E AndroidRuntime: FATAL EXCEPTION: main"; echo "12-12 09:49:24.001 E AndroidRuntime: Process: app.sentrix, PID: 4242" ;;
   shell) case "$2" in
            cmd) echo "app.sentrix/.MainActivity" ;;
            am) echo "Status: ok" ;;
            pidof) echo "4242" ;;
            dumpsys) case "$3" in
+                      package) device_version ;;
                       activity) echo "    topResumedActivity=ActivityRecord{1 u0 com.android.launcher3/.Launcher}" ;;
                       *) echo "  mCurrentFocus=Window{2 u0 com.android.launcher3/.Launcher}" ;;
                     esac ;;
@@ -715,7 +731,7 @@ esac'
   # a product defect on every attempt that hit the second or the third, which is what 40 of 40 did on
   # 2026-12-14. The third is the instrument's limit and it must never read as a fact about the app.
   run "the app is running and the device holds no window record for it" 1 'case "$1" in
-  install) echo "Success" ;;
+  install) echo "Success"; device_installed ;;
   logcat) echo "12-12 09:49:24.000 I ActivityManager: Start proc for app.sentrix" ;;
   shell) case "$2" in
            pm) ;;
@@ -723,6 +739,7 @@ esac'
            am) echo "Status: ok" ;;
            pidof) echo "4242" ;;
            dumpsys) case "$3" in
+                      package) device_version ;;
                       window) case "${4:-}" in
                                 windows) printf "  Window #0 Window{1 u0 com.android.launcher3/.Launcher}:\n    isVisible=true\n    mDrawState=HAS_DRAWN\n  Window #1 Window{2 u0 com.android.systemui/.SystemUI}:\n    isVisible=true\n" ;;
                                 *) echo "  mCurrentFocus=Window{1 u0 com.android.launcher3/.Launcher}" ;;
@@ -744,7 +761,7 @@ esac'
   # reports the instrument's limit for an app that has no window block at all. Here the package
   # appears only in the tail: that is "the app never drew a window", not "this image hides the field".
   run "the package appears only in the ime lines after the blocks" 1 'case "$1" in
-  install) echo "Success" ;;
+  install) echo "Success"; device_installed ;;
   logcat) echo "12-12 09:49:24.000 I ActivityManager: Start proc for app.sentrix" ;;
   shell) case "$2" in
            pm) ;;
@@ -752,6 +769,7 @@ esac'
            am) echo "Status: ok" ;;
            pidof) echo "4242" ;;
            dumpsys) case "$3" in
+                      package) device_version ;;
                       window) case "${4:-}" in
                                 windows) printf "  Window #0 Window{1 u0 com.android.launcher3/.Launcher}:\n    isVisible=true\n    mDrawState=HAS_DRAWN\n  Window #1 Window{2 u0 com.android.systemui/.SystemUI}:\n    isVisible=true\n  imeLayeringTarget in display# 0 Window{3 u0 app.sentrix/app.sentrix.MainActivity}\n  imeInputTarget in display# 0 Window{3 u0 app.sentrix/app.sentrix.MainActivity}\n  imeControlTarget in display# 0 Window{3 u0 app.sentrix/app.sentrix.MainActivity}\n" ;;
                                 *) echo "  mCurrentFocus=Window{1 u0 com.android.launcher3/.Launcher}" ;;
@@ -768,7 +786,7 @@ esac'
     echo "FAIL self-test: the ime lines were read as a window block"; sed -n '1,24p' "$dir/out"
   fi
   run "the app drew a window and the launcher holds the focus" 1 'case "$1" in
-  install) echo "Success" ;;
+  install) echo "Success"; device_installed ;;
   logcat) echo "12-12 09:49:24.000 I ActivityManager: Start proc for app.sentrix" ;;
   shell) case "$2" in
            pm) ;;
@@ -776,6 +794,7 @@ esac'
            am) echo "Status: ok" ;;
            pidof) echo "4242" ;;
            dumpsys) case "$3" in
+                      package) device_version ;;
                       window) case "${4:-}" in
                                 windows) printf "  Window #0 Window{1 u0 com.android.launcher3/.Launcher}:\n    isVisible=true\n    mDrawState=HAS_DRAWN\n  Window #4 Window{9 u0 app.sentrix/app.sentrix.MainActivity}:\n    mAttrs={1 1 1 1}\n    isVisible=true\n    mHasSurface=true\n    mDrawState=HAS_DRAWN\n  Window #5 Window{10 u0 com.android.systemui/.SystemUI}:\n    isVisible=true\n" ;;
                                 *) echo "  mCurrentFocus=Window{1 u0 com.android.launcher3/.Launcher}" ;;
@@ -792,7 +811,7 @@ esac'
     echo "FAIL self-test: a drawn window under another one did not name what holds the focus"; sed -n '1,24p' "$dir/out"
   fi
   run "the launcher holds the focus off a resumed, drawn window" 3 'case "$1" in
-  install) echo "Success" ;;
+  install) echo "Success"; device_installed ;;
   logcat) echo "12-14 20:41:26.028 I SentrixLocal: Bundled local UI ready" ;;
   shell) case "$2" in
            pm) ;;
@@ -800,6 +819,7 @@ esac'
            am) echo "Status: ok" ;;
            pidof) echo "4242" ;;
            dumpsys) case "$3" in
+                      package) device_version ;;
                       window) case "${4:-}" in
                                 windows) printf "  Window #0 Window{1 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity}:\n    isVisible=true\n  Window #9 Window{df38af u0 app.sentrix/app.sentrix.MainActivity}:\n    mAttrs={1 1 1 1}\n    mViewVisibility=0x0 mHaveFrame=true mObscured=false\n    isVisible=true\n    mHasSurface=true\n    mDrawState=HAS_DRAWN\n" ;;
                                 *) echo "  mCurrentFocus=Window{2 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity}" ;;
@@ -816,7 +836,7 @@ esac'
     echo "FAIL self-test: the resumed-and-drawn case was not named for what it is"; sed -n '1,24p' "$dir/out"
   fi
   run "something that is not a launcher holds the focus off a resumed, drawn window" 1 'case "$1" in
-  install) echo "Success" ;;
+  install) echo "Success"; device_installed ;;
   logcat) echo "12-14 20:41:26.028 I SentrixLocal: Bundled local UI ready" ;;
   shell) case "$2" in
            pm) ;;
@@ -824,6 +844,7 @@ esac'
            am) echo "Status: ok" ;;
            pidof) echo "4242" ;;
            dumpsys) case "$3" in
+                      package) device_version ;;
                       window) case "${4:-}" in
                                 windows) printf "  Window #0 Window{1 u0 com.android.systemui/.SystemUI}:\n    isVisible=true\n  Window #9 Window{df38af u0 app.sentrix/app.sentrix.MainActivity}:\n    mAttrs={1 1 1 1}\n    mViewVisibility=0x0 mHaveFrame=true mObscured=false\n    isVisible=true\n    mHasSurface=true\n    mDrawState=HAS_DRAWN\n" ;;
                                 *) echo "  mCurrentFocus=Window{2 u0 com.android.systemui/.SystemUI}" ;;
@@ -842,7 +863,7 @@ esac'
   # The retry: the same claim, against a device that has been asked twice. Both directions are planted,
   # because the branch is only worth having if it can still fail the app that will not come forward.
   run "the app comes to the front on the second ask" 0 'case "$1" in
-  install) echo "Success" ;;
+  install) echo "Success"; device_installed ;;
   logcat) echo "" ;;
   shell) case "$2" in
            pm) ;;
@@ -850,6 +871,7 @@ esac'
            am) echo "$*" >> "$STATEDIR/amlog"; echo "Status: ok" ;;
            pidof) echo "4242" ;;
            dumpsys) case "$3" in
+                      package) device_version ;;
                       window) case "${4:-}" in
                                 windows) printf "  Window #0 Window{1 u0 com.android.launcher3/.Launcher}:\n    isVisible=true\n  Window #9 Window{9 u0 app.sentrix/app.sentrix.MainActivity}:\n    mViewVisibility=0x0 mObscured=false\n    isVisible=true\n    mDrawState=HAS_DRAWN\n" ;;
                                 *) if [ "$(grep -c . "$STATEDIR/amlog" 2>/dev/null || echo 0)" -ge 2 ]; then echo "  mCurrentFocus=Window{9 u0 app.sentrix/app.sentrix.MainActivity}"; else echo "  mCurrentFocus=Window{1 u0 com.android.launcher3/.Launcher}"; fi ;;
@@ -866,7 +888,7 @@ esac'
     echo "FAIL self-test: the second ask did not produce a pass that records the retry"; sed -n '1,24p' "$dir/out"
   fi
   run "the app is still not resumed after the second ask" 1 'case "$1" in
-  install) echo "Success" ;;
+  install) echo "Success"; device_installed ;;
   logcat) echo "" ;;
   shell) case "$2" in
            pm) ;;
@@ -874,6 +896,7 @@ esac'
            am) echo "Status: ok" ;;
            pidof) echo "4242" ;;
            dumpsys) case "$3" in
+                      package) device_version ;;
                       window) case "${4:-}" in
                                 windows) printf "  Window #0 Window{1 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity}:\n    isVisible=true\n  Window #9 Window{9 u0 app.sentrix/app.sentrix.MainActivity}:\n    mViewVisibility=0x0 mObscured=false\n    isVisible=true\n    mDrawState=HAS_DRAWN\n" ;;
                                 *) echo "  mCurrentFocus=Window{2 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity}" ;;
@@ -890,7 +913,7 @@ esac'
     echo "FAIL self-test: an app that will not come forward after two asks was not failed"; sed -n '1,24p' "$dir/out"
   fi
   run "the window record carries no visibility field on this image" 3 'case "$1" in
-  install) echo "Success" ;;
+  install) echo "Success"; device_installed ;;
   logcat) echo "12-12 09:49:24.000 I ActivityManager: Start proc for app.sentrix" ;;
   shell) case "$2" in
            pm) ;;
@@ -898,6 +921,7 @@ esac'
            am) echo "Status: ok" ;;
            pidof) echo "4242" ;;
            dumpsys) case "$3" in
+                      package) device_version ;;
                       window) case "${4:-}" in
                                 windows) printf "  Window #0 Window{1 u0 com.android.launcher3/.Launcher}:\n    isVisible=true\n  Window #4 Window{9 u0 app.sentrix/app.sentrix.MainActivity}:\n    mAttrs={1 1 1 1}\n    ty=APPLICATION\n  Window #5 Window{10 u0 com.android.systemui/.SystemUI}:\n    isVisible=true\n" ;;
                                 *) echo "  mCurrentFocus=Window{1 u0 com.android.launcher3/.Launcher}" ;;
@@ -917,13 +941,14 @@ esac'
   # difference is only visible in the crash buffer and the exit record. This case plants that silence and
   # asserts the log carries both.
   run "the process is gone with no Java crash, so the crash buffer and the exit record are read" 1 'case "$1" in
-  install) echo "Success" ;;
+  install) echo "Success"; device_installed ;;
   logcat) case "$2" in -b) echo "12-12 09:49:24.500 F libc: Fatal signal 11 (SIGSEGV) in tid 4242 (sentrix)" ;; *) echo "12-12 09:49:24.000 I ActivityManager: Start proc for app.sentrix" ;; esac ;;
   shell) case "$2" in
            cmd) echo "app.sentrix/.MainActivity" ;;
            am) echo "Status: ok" ;;
            pidof) ;;
            dumpsys) case "$3" in
+                      package) device_version ;;
                       activity) case "${4:-}" in
                                   exit-info) echo "  ApplicationExitInfo #0: reason=CRASH pid=4242" ;;
                                   *) echo "    topResumedActivity=ActivityRecord{1 u0 com.android.launcher3/.Launcher}" ;;
@@ -959,7 +984,7 @@ EOF
   run_over "install over an existing copy under another key is refused and the old copy keeps working" 0 'state="$STATEDIR/installed"
 case "$1" in
   install) case "$2" in -r) echo "Performing Streamed Install"; echo "adb: failed to install app.apk: Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Package app.sentrix signatures do not match previously installed version; ignoring!]"; exit 1 ;;
-                          *) echo 1 > "$state"; echo "Performing Streamed Install"; echo "Success" ;; esac ;;
+                          *) echo 1 > "$state"; echo "Performing Streamed Install"; echo "Success"; device_installed ;; esac ;;
   uninstall) rm -f "$state"; echo "Success" ;;
   shell) case "$2" in
            pm) [ -s "$state" ] && echo "package:/data/app/~~x/app.sentrix-y/base.apk" ;;
@@ -967,20 +992,21 @@ case "$1" in
            am) echo "Status: ok" ;;
            uiautomator) echo "UI hierchary dumped to: /sdcard/ui.xml" ;;
            dumpsys) case "$3" in
+                      package) device_version ;;
                       activity) echo "    topResumedActivity=ActivityRecord{1 u0 app.sentrix/.MainActivity t8}" ;;
                       *) echo "  mCurrentFocus=Window{9 u0 com.android.packageinstaller/.InstallFailed}" ;;
                     esac ;;
            cat) echo "<node text=\"Update failed, try again\" />" ;;
-           dumpsys) echo "  mCurrentFocus=Window{1 u0 app.sentrix/app.sentrix.MainActivity}" ;;
+           dumpsys) case "$3" in package) device_version ;; *) echo "  mCurrentFocus=Window{1 u0 app.sentrix/app.sentrix.MainActivity}" ;; esac ;;
          esac ;;
 esac'
   run_over "a build that installs over the existing copy has no conflict to prove" 1 'case "$1" in
-  install) echo "Performing Streamed Install"; echo "Success" ;;
+  install) echo "Performing Streamed Install"; echo "Success"; device_installed ;;
   shell) case "$2" in
            pm) echo "package:/data/app/~~x/app.sentrix-y/base.apk" ;;
            cmd) echo "app.sentrix/.MainActivity" ;;
            am) echo "Status: ok" ;;
-           dumpsys) echo "  mCurrentFocus=Window{1 u0 app.sentrix/app.sentrix.MainActivity}" ;;
+           dumpsys) case "$3" in package) device_version ;; *) echo "  mCurrentFocus=Window{1 u0 app.sentrix/app.sentrix.MainActivity}" ;; esac ;;
          esac ;;
 esac'
   run_over "the refusal took the working app with it" 1 'state="$STATEDIR/installed"
@@ -992,7 +1018,7 @@ case "$1" in
            pm) [ -s "$state" ] && echo "package:/data/app/~~x/app.sentrix-y/base.apk" ;;
            cmd) echo "app.sentrix/.MainActivity" ;;
            am) echo "Status: ok" ;;
-           dumpsys) echo "  mCurrentFocus=Window{1 u0 app.sentrix/app.sentrix.MainActivity}" ;;
+           dumpsys) case "$3" in package) device_version ;; *) echo "  mCurrentFocus=Window{1 u0 app.sentrix/app.sentrix.MainActivity}" ;; esac ;;
          esac ;;
 esac'
   echo "self-test: $ok/$total"
