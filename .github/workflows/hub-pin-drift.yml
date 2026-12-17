@@ -19,6 +19,9 @@ permissions:
 jobs:
   pin:
     runs-on: ubuntu-latest
+    # two steps that compare a pin with main. A job with no timeout can sit in progress forever and look exactly like a job that is
+    # working.
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - name: The pin is hub main, or the gap is named
