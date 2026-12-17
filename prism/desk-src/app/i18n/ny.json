@@ -633,4 +633,7 @@
  "Settings": "Zokonda",
  "Permissions": "Zilolezo",
  "Refresh": "Tsitsaninso"
-}
+,
+"Words per card": "Words per card",
+"What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
+"This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once."}

@@ -635,4 +635,5 @@
  "Words per card": "كلمات في البطاقة",
  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": "اللي على الشاشة هو الترجمة نفسها: بطاقات من كلمة لتلات كلمات، وبتتحرق في الفيديو. ملف الـ srt لبرامج ومحرّري الفيديو التانيين، فمكتوب جملة واحدة لكل تسمية.",
  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": "المشروع ده فيه {n} مسارات ترجمة، فالتصدير بيكتب ملف srt لكل مسار باسمه. لو الملف فيه اتنين بيتكلموا مع بعض، المشغّل هيعرضهم فوق بعض."
-}
+,
+"Minimize": "تصغير"}

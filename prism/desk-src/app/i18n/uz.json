@@ -633,4 +633,7 @@
  "by DATUM": "by DATUM",
  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.",
  "PRISM asks the system when a feature needs access. Status below is what the device reports right now. The install permission is used for one thing: installing this app's own updates.": "PRISM tizimdan xususiyatga qachon kirish kerakligini so'raydi. Quyidagi holat hozirda qurilma hisoboti. O'rnatish ruxsati bitta narsa uchun ishlatiladi: ushbu ilovaning yangilanishlarini o'rnatish."
-}
+,
+"Words per card": "Words per card",
+"What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
+"This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once."}
