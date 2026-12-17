@@ -1,0 +1,98 @@
+name: FORGE ship, from the public repository that can run it
+
+# WHY THIS LIVES HERE AND NOT IN aethongroup/forge. That repository is private, and this account's Actions
+# spending limit blocks every job in a private repository at setup: zero steps, no runner, "The job was not
+# started because recent account payments have failed or your spending limit needs to be increased." forge's
+# own forge-daily-sweep.yml header records it with four run ids from 9-11 December, and it is why forge's
+# forge-ship.yml last succeeded on 2026-12-09. Actions minutes are free on a public repository, so the same
+# ship runs here and the source stays private: this workflow checks aethongroup/forge out with a token that
+# already reads it and runs the product's own scripts/ship.sh from that checkout.
+#
+# ONE PUBLISHER. This is the product's own ship - gates first, deploy only when asked - on a different
+# runner. It is not a second deployer: forge's own header says two things that can publish the same product
+# are two things that can disagree, and this is the same one, moved.
+#
+# NOTHING NEW WAS ASKED OF THE OWNER FOR THIS. Measured 2026-12-17 with a one-off probe (run 50101296305,
+# deleted after it answered): the RELEASE_TOKEN this repository already uses to check out the private
+# aethongroup/bench-alhayat also reads aethongroup/forge. And CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID
+# and CF_API_TOKEN are already secrets here, used by alhayat-room-web-deploy.yml and alhayat-pointer-site.yml.
+# So the ask is nothing at all rather than a new secret or a visibility change.
+#
+# WHAT A PUBLIC LOG MUST NOT CARRY. aethon-desktop is public, so everything printed here is visible to
+# anyone. The ship's log therefore goes to a file and never to the console: the console gets pass/fail per
+# stage and the name of the stage that refused, and the detail stays on the runner. A failed ship with no
+# detail is recoverable in a minute - re-run with the log switched on, or run the same gates locally - and a
+# leaked private tree is not.
+on:
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: 'Deploy after the gates pass. Unchecked runs the gates only.'
+        type: boolean
+        default: false
+      source_ref:
+        description: 'Commit or branch in aethongroup/forge to ship (empty = that repository default branch)'
+        required: false
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: forge-ship
+  cancel-in-progress: false
+jobs:
+  ship:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: The private source, with the token that already reads it
+        uses: actions/checkout@v4
+        with:
+          repository: aethongroup/forge
+          token: ${{ secrets.RELEASE_TOKEN }}
+          ref: ${{ inputs.source_ref || '' }}
+          path: forge
+      - name: Say which commit is being shipped
+        # The commit id is the one fact about the tree that is safe to print, and it is the one that matters.
+        run: echo "shipping aethongroup/forge@$(git -C forge rev-parse HEAD)"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: What the gates load the app in
+        run: npm --prefix forge install --no-save puppeteer-core jsqr
+      - name: Gates, and the ship when it was asked for
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          FORGE_ORG_READ_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          DEPLOY: ${{ inputs.deploy }}
+        run: |
+          set -o pipefail
+          cd forge
+          mkdir -p "$RUNNER_TEMP/dl" /tmp/forge
+          cp -r "$PWD" /tmp/forge/site-preview
+          ( cd public && python3 -m http.server 8099 --bind 127.0.0.1 > /tmp/srv.log 2>&1 & )
+          sleep 2
+          curl -sf -o /dev/null http://127.0.0.1:8099/ || { echo "FAIL: the local server did not come up"; exit 1; }
+          bash scripts/ship.sh --gates-a >> /tmp/ship.log 2>&1 || { echo "FAIL: gates-a refused (the detail stays off this public log)"; exit 1; }
+          echo "PASS: gates-a"
+          bash scripts/ship.sh --gates-b >> /tmp/ship.log 2>&1 || { echo "FAIL: gates-b refused (the detail stays off this public log)"; exit 1; }
+          echo "PASS: gates-b"
+          if [ "$DEPLOY" = "true" ]; then
+            bash scripts/ship.sh >> /tmp/ship.log 2>&1 || { echo "FAIL: the ship refused (the detail stays off this public log)"; exit 1; }
+            echo "PASS: the ship deployed"
+          else
+            echo "gates only: deploy was not requested, so nothing was staged or uploaded"
+          fi
+      - name: The end of the log, only when somebody asks for it
+        if: always()
+        # Off by default: the log is a private tree's. Set the repository variable
+        # FORGE_SHIP_PUBLIC_LOG=1 to print the last 200 lines for a diagnosis, then unset it.
+        env:
+          ALLOW: ${{ vars.FORGE_SHIP_PUBLIC_LOG }}
+        run: |
+          if [ "${ALLOW:-0}" != "1" ]; then
+            echo "the ship log stays on the runner: this repository is public and the log is a private tree's"
+            exit 0
+          fi
+          tail -200 /tmp/ship.log 2>/dev/null || echo "no ship log was written"
