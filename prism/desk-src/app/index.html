@@ -2932,6 +2932,16 @@ function clipAlpha(c,lt){
   if(c.fadeOut>0&&c.dur-lt<c.fadeOut)a*=(c.dur-lt)/c.fadeOut;
   return clamp(a,0,1);
 }
+/* The Arabic face every text path falls back to, and the test that a chosen face already carries
+   Arabic so a clip set to Cairo or Amiri is left exactly as the user set it. */
+const AR_STACK="Tajawal, Cairo, Amiri, ";
+const AR_FACE=/tajawal|cairo|amiri|noto|arabic/i;
+let arFontAsked=0;
+function textFontOf(tx,str){
+  const f=String((tx&&tx.font)||"");
+  if(!RTL_SCRIPT.test(String(str||""))||AR_FACE.test(f))return tx.font;
+  return AR_STACK+f;
+}
 function drawClip(ctx,c,t,W,H,xa){
   const lt=t-c.start;
   const alpha=clipAlpha(c,lt)*(xa==null?1:xa);
@@ -2985,7 +2995,16 @@ function drawClip(ctx,c,t,W,H,xa){
       }else if(ta==="spinIn"){ctx.globalAlpha*=p;ctx.rotate((1-p)*Math.PI/2);
       }else if(ta==="blurUp"){ctx.globalAlpha*=p;try{ctx.filter="blur("+((1-p)*8)+"px)";}catch(e){}ctx.translate(0,(1-p)*20);}
     }
-    ctx.font=tx.weight+" "+tx.size+"px "+tx.font;
+    /* A clip written in Arabic keeps the face the user picked for its Latin glyphs, but the Arabic
+       glyphs come from the bundled Arabic face. Poppins, Oswald, Bebas and the rest carry no Arabic
+       at all, so without this the page falls back to whatever the device happens to ship and the
+       same project renders differently on a phone, a laptop and in the exported frame. */
+    const rtlText=RTL_SCRIPT.test(String(tx.str||""));
+    if(rtlText&&!AR_FACE.test(String(tx.font||""))&&!arFontAsked&&document.fonts&&document.fonts.load){
+      arFontAsked=1;
+      document.fonts.load("700 46px Tajawal").then(()=>{try{drawPreview();}catch(e){}}).catch(()=>{});
+    }
+    ctx.font=tx.weight+" "+tx.size+"px "+textFontOf(tx,tx.str);
     try{ctx.letterSpacing=(tx.spacing||0)+"px";}catch(e){}
     ctx.textAlign=tx.align;ctx.textBaseline="middle";
     const lines=String(tx.str).split("\n");
@@ -3035,15 +3054,31 @@ function drawClip(ctx,c,t,W,H,xa){
     if((tx.curve||0)>0&&lines.length===1){
       const str=lines[0];
       ctx.textAlign="left";
+      /* Latin curves a letter at a time and that is what the effect is. Arabic cannot: a letter
+         drawn on its own loses the join to its neighbour, so a curved Arabic line used to come out
+         as a row of detached letters. An Arabic line therefore curves a word at a time, which keeps
+         every join inside the word and is the smallest unit the script can be broken into. The
+         words are walked in visual order, so the first word of an Arabic line sits at its right. */
+      const rtlC=RTL_SCRIPT.test(str);
+      const units=rtlC?String(str).split(/\s+/).filter(Boolean).reverse():Array.from(str);
       const ws=[];let tw=0;
-      for(const ch of str){const w=ctx.measureText(ch).width+(tx.spacing||0);ws.push(w);tw+=w;}
+      for(let i=0;i<units.length;i++){
+        const u=units[i]+((rtlC&&i<units.length-1)?" ":"");
+        const w=ctx.measureText(u).width+(tx.spacing||0);ws.push(w);tw+=w;
+      }
+      /* The glyphs sit on an arc whose centre is R below the line, so the line bends a little and
+         stays where the clip put it. It used to place every glyph at radius R above the origin,
+         which is the same arc only if R is tiny: at any curve setting the text left the frame
+         entirely - measured on a 1280x720 frame, curve 60 drew nothing at all, and on a 3000-px
+         frame the line was a thousand pixels above its own position. */
       const R=Math.max(80,tw*2.5/(tx.curve/100*2+0.05));
       let x=-tw/2;
-      for(let i=0;i<str.length;i++){
-        const w=ws[i];const ang=(x+w/2)/R;
-        ctx.save();ctx.rotate(ang);
-        if((tx.outlineW||0)>0){ctx.lineWidth=tx.outlineW;ctx.strokeStyle=tx.outline||"#000";ctx.lineJoin="round";ctx.strokeText(str[i],-w/2,-R);}
-        ctx.fillText(str[i],-w/2,-R);
+      for(let i=0;i<units.length;i++){
+        const w=ws[i],ang=(x+w/2)/R;
+        const gx=Math.sin(ang)*R,gy=R-Math.cos(ang)*R;
+        ctx.save();ctx.translate(gx,gy);ctx.rotate(ang);
+        if((tx.outlineW||0)>0){ctx.lineWidth=tx.outlineW;ctx.strokeStyle=tx.outline||"#000";ctx.lineJoin="round";ctx.strokeText(units[i],-w/2,0);}
+        ctx.fillText(units[i],-w/2,0);
         ctx.restore();x+=w;
       }
     }else lines.forEach((ln,i)=>{
