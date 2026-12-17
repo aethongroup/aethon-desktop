@@ -37,6 +37,7 @@ run_self_test() {
   cat > "$tmp/serve.py" <<'PY'
 import http.server, socketserver, sys, json
 mode = sys.argv[2]; port = int(sys.argv[1])
+hits = []
 HTML = b'<!doctype html><html><body>not found</body></html>'
 class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -47,20 +48,30 @@ class H(http.server.BaseHTTPRequestHandler):
         p = self.path.split('?')[0]
         if p == '/api/health' and mode == 'up': return self.send(200, 'application/json', json.dumps({"ok": 1}).encode())
         if p == '/probe' and mode == 'data':    return self.send(200, 'application/json', b'{"ok":1}')
+        if p == '/probe' and mode == 'flip':
+            hits.append(1)
+            if len(hits) > 1: return self.send(200, 'application/json', b'{"ok":1}')
+            return self.send(404, 'text/html; charset=utf-8', HTML)
         if p == '/txt':                         return self.send(200, 'text/plain', b'ok')
         if p == '/err':                         return self.send(500, 'text/html', HTML)
         return self.send(404, 'text/html; charset=utf-8', HTML)
 socketserver.TCPServer.allow_reuse_address = True
 with socketserver.TCPServer(('127.0.0.1', port), H) as s: s.serve_forever()
 PY
-  local p1 p2 p3
+  # The retry window is real in a run and must not make the planted cases take two minutes each, so the
+  # self-test asks for the same loop with no delay and three attempts. A case that never answers as data
+  # still has to come back FAIL, which is what keeps the retry from swallowing a real failure.
+  ASSERT_PAGES_API_ATTEMPTS=3 ASSERT_PAGES_API_DELAY=0
+  export ASSERT_PAGES_API_ATTEMPTS ASSERT_PAGES_API_DELAY
+  local p1 p2 p3 p4
   free_port() { python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()'; }
-  local UP DOWN DATA; UP=$(free_port); DOWN=$(free_port); DATA=$(free_port)
+  local UP DOWN DATA FLIP; UP=$(free_port); DOWN=$(free_port); DATA=$(free_port); FLIP=$(free_port)
   python3 "$tmp/serve.py" "$UP" up & p1=$!
   python3 "$tmp/serve.py" "$DOWN" down & p2=$!
   python3 "$tmp/serve.py" "$DATA" data & p3=$!
+  python3 "$tmp/serve.py" "$FLIP" flip & p4=$!
   # cleanup only: the servers may have exited already, and a failing kill here must not decide the run
-  cleanup() { kill $p1 $p2 $p3 2>/dev/null; :; rm -rf "$tmp"; }
+  cleanup() { kill $p1 $p2 $p3 $p4 2>/dev/null; :; rm -rf "$tmp"; }
   trap cleanup EXIT
   local i
   for i in $(seq 1 60); do curl -s -o /dev/null "http://127.0.0.1:$UP/api/health" && break; sleep 0.1; done
@@ -96,6 +107,14 @@ PY
   else echo "FAIL self-test: no control declared exited $got, expected 3"; printf '%s\n' "$out" | sed 's/^/    /'; fails=$((fails+1)); fi
   # and the explicit opt-out still grades the path, so a lane with no second route is not blocked
   check "--no-control grades the path alone instead of refusing" 0 "http://127.0.0.1:$DATA" /probe --no-control
+  # THE CASE THIS RETRY EXISTS FOR. A Functions bundle attaches a few seconds after the deployment document
+  # appears, so the first reading after an upload can be the shell's 404 while the second is data. Measured
+  # 2026-12-17 on orion-web run 49973367109: 404 text/html 13 seconds after the upload, 200 JSON a minute
+  # later, with the bundle named in the upload log.
+  check "a first reading that is not data and a second that is is a pass" 0 "http://127.0.0.1:$FLIP" /probe --control "http://127.0.0.1:$UP/api/health"
+  # and the same retry must not rescue a target that never answers as data: the HTML case above is that,
+  # and it is checked again here with the retry window in force rather than beside it.
+  check "a target that never answers as data still fails with the retry in force" 1 "http://127.0.0.1:$UP" /probe --control "http://127.0.0.1:$UP/api/health"
   if [ "$fails" -gt 0 ]; then echo "SELFTEST FAIL: $fails case(s)"; exit 1; fi
   echo "self-test: 9 cases, each state told apart from the others"
   exit 0
@@ -195,9 +214,28 @@ answers_as_data() {
   return 0
 }
 
+# A FUNCTIONS BUNDLE ATTACHES A FEW SECONDS AFTER THE DEPLOYMENT DOCUMENT APPEARS, so the first reading of a
+# fresh deployment can be the shell page's 404 while the bundle is still landing. Measured 2026-12-17 on
+# orion-web run 49973367109: the probe ran 13 seconds after the upload, the upload log named the bundle
+# ("Uploading Functions bundle"), /api/probe answered 404 text/html, and the same URL answered 200 JSON a
+# minute later. So a reading that is not data is taken again over a bounded window - the same shape
+# verify-live already uses for the old bytes still being served - and the grade afterwards is unchanged: a
+# deployment that still answers the shell page when the window closes is a FAIL, and the control decides
+# whether that FAIL is about the deployment or about the account. A 429 is left to its own retry below,
+# because a throttle is a different fact and it is answered with a different sentence.
 probe "$URL"
-# the target's own reading, kept apart from the control's so the two can be printed together
 t_code=$code; t_ctype=$ctype; t_bytes=$bytes; t_head=$head512
+if ! answers_as_data "$t_code" "$t_ctype" "$t_head" && [ "$t_code" != "429" ]; then
+  RETRY_ATTEMPTS=${ASSERT_PAGES_API_ATTEMPTS:-8}
+  RETRY_DELAY=${ASSERT_PAGES_API_DELAY:-15}
+  for attempt in $(seq 1 "$RETRY_ATTEMPTS"); do
+    echo "  retry $attempt of $RETRY_ATTEMPTS: $t_code with '${t_ctype:-none}' is not data yet, and a Functions bundle attaches a few seconds after the deployment document appears"
+    sleep "$RETRY_DELAY"
+    probe "$URL"
+    t_code=$code; t_ctype=$ctype; t_bytes=$bytes; t_head=$head512
+    answers_as_data "$t_code" "$t_ctype" "$t_head" && break
+  done
+fi
 # A throttle is not a verdict. On 2026-12-13 run 49107684772 this gate read the Worker host's 429
 # page - HTML, because Cloudflare throttles the client and sends its own page - as "the API path
 # answered with HTML, which is the shell page standing in for data", and redded a deploy that was
