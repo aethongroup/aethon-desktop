@@ -147,8 +147,24 @@ run ferry-empty-dmg "$st/r-empty.json" 3 "attached with 0 bytes: FERRY-x64.dmg" 
 mkrel "$st/r-sized.json" true 'FERRY-x64.exe,FERRY-windows.sha256,latest.yml,FERRY-x86_64.AppImage,FERRY-amd64.deb,FERRY-linux.sha256,FERRY-x64.dmg,FERRY-arm64.dmg,FERRY-mac.sha256,FERRY.apk,FERRY.apk.sha256' '' ''
 run ferry-dmg-has-bytes "$st/r-sized.json" 0 "published ferry-v0.1.15" ferry-v0.1.15
 
+# 11. --latest reaches the edit, because a caller that asks for the latest pointer is asking for one publish,
+#     not a second one it has to make itself. And it is not on by default: a flag that is always on is a flag
+#     nobody can tell apart from the gate's own opinion.
+run latest-flag "$st/r-full.json" 0 "published ferry-v0.1.15" ferry-v0.1.15 --latest
+if edits_of latest-flag | grep -q -- "--draft=false --latest"; then
+  echo "PASS self-test: --latest reaches the publish"
+else
+  bad=$((bad+1)); echo "SELF-TEST FAIL: --latest did not reach the publish"; edits_of latest-flag | sed 's/^/    /'
+fi
+run no-latest-flag "$st/r-full.json" 0 "published ferry-v0.1.15" ferry-v0.1.15
+if edits_of no-latest-flag | grep -q -- "--latest"; then
+  bad=$((bad+1)); echo "SELF-TEST FAIL: --latest appeared without being asked for"; edits_of no-latest-flag | sed 's/^/    /'
+else
+  echo "PASS self-test: --latest is not on unless asked"
+fi
+
 if [ "$bad" -eq 0 ]; then
-  echo "SELF-TEST PASS: $n cases - a release missing a platform its family builds for does not publish and names the platform; the same release publishes when its own block says so; a stale block is refused and prints what the page says beside what the assets say; a complete release publishes; an android-only family publishes on its apk; an undeclared family is refused rather than guessed; --verify-only writes nothing; an already-public release is left alone; and an asset with the right name and no bytes keeps the release a draft, naming the file, while the same file with bytes publishes"
+  echo "SELF-TEST PASS: $n cases - a release missing a platform its family builds for does not publish and names the platform; the same release publishes when its own block says so; a stale block is refused and prints what the page says beside what the assets say; a complete release publishes; an android-only family publishes on its apk; an undeclared family is refused rather than guessed; --verify-only writes nothing; an already-public release is left alone; and an asset with the right name and no bytes keeps the release a draft, naming the file, while the same file with bytes publishes; and --latest reaches the publish only when it is asked for"
   exit 0
 fi
 echo "SELF-TEST FAILED: $bad of $n cases did not behave"
