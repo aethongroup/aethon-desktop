@@ -139,6 +139,7 @@ html[data-theme="light"] #otacard .ota-why{color:#B4232A}
 <link rel="stylesheet" href="redesign.css?v=8cd4478">
 <link rel="stylesheet" href="looks-bento.css">
 <link rel="stylesheet" href="palette-glass.css">
+<link rel="stylesheet" href="looks-pill.css?v=8cd4478">
 <script src="arabic-tracking.js?v=8cd4478"></script>
 </head>
 <body>
@@ -273,6 +274,12 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
       <div class="attachments" id="attachments" hidden></div>
       <form class="composer" id="composer">
         <input type="file" id="fileInput" multiple hidden accept="image/*,.txt,.md,.json,.csv,.js,.ts,.html,.css,.py,.pdf,.docx,.xlsx">
+        <div class="composer-tools">
+          <button type="button" class="icon-btn" id="toolsBtn" aria-label="+" title="+" aria-haspopup="true" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+          <div class="tools-menu" id="toolsMenu" hidden>
+          <button type="button" class="icon-btn" id="attachBtn" title="Attach" data-i18n-title="Attach" aria-label="Attach" data-i18n-aria="Attach"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11l-8.5 8.5a5 5 0 01-7-7L13 4a3.5 3.5 0 015 5l-8.5 8.5a2 2 0 01-3-3L14 7.5"/></svg></button>
+          <button type="button" class="icon-btn web-chip" id="webChip" title="Search the web" data-i18n-title="Search the web" aria-label="Search the web" data-i18n-aria="Search the web"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span class="vh">Web</span></button>
+          </div>
         <textarea id="input" rows="1" placeholder="Message Lucid…" data-i18n-ph="typeMsg" autocomplete="off"></textarea>
         <!-- One container for the two controls, not two circles with a gap between them: he asked for «الاتنين
              في مكان واحد». Inside, send comes first in the DOM so that in Arabic - the row is RTL - the call
@@ -285,20 +292,16 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
         <button type="button" class="call-btn" id="micBtn" title="Voice call" data-i18n-title="Voice call" aria-label="Voice call" data-i18n-aria="Voice call"><span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></button>
         </div>
       </form>
-      <!-- The glyph buttons live on their own row under the input, not inside it. Inside the pill they sat
-           6px from the text and from each other with nothing between them, so a thumb reached for Send and
-           got Attach. Each one now has its own surface and 10px of air, and the input row holds only what a
-           person types and what sends it. -->
+      <!-- The + rides the input's line, not a row under it. He set that as the rule on 2026-12-17: a
+           secondary control that attaches to an input sits beside it, on the same line. So the tool
+           container is a child of the form and comes first in it, which in Arabic - the form is RTL -
+           puts it at the right edge, the side the text starts from, with the send/call capsule at the
+           other end. The three tools keep their own ids and the notes button notebook.js inserts after
+           attach keeps working unchanged. -->
       <!-- One + holding the three tools. He asked for this on 2026-12-13: «خليهم كلهم في مكان
            واحد زي كدا +» - one control with same-style icons inside it, not three surfaces in a row.
            The three keep their own ids, so their handlers and the notes button that notebook.js
            inserts after attach all keep working unchanged. -->
-      <div class="composer-tools">
-        <button type="button" class="icon-btn" id="toolsBtn" aria-label="+" title="+" aria-haspopup="true" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
-        <div class="tools-menu" id="toolsMenu" hidden>
-        <button type="button" class="icon-btn" id="attachBtn" title="Attach" data-i18n-title="Attach" aria-label="Attach" data-i18n-aria="Attach"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11l-8.5 8.5a5 5 0 01-7-7L13 4a3.5 3.5 0 015 5l-8.5 8.5a2 2 0 01-3-3L14 7.5"/></svg></button>
-        <button type="button" class="icon-btn web-chip" id="webChip" title="Search the web" data-i18n-title="Search the web" aria-label="Search the web" data-i18n-aria="Search the web"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span class="vh">Web</span></button>
-        </div>
       </div>
       <script>/* The + opens the three tools; a second tap, a choice, an outside tap or Escape closes it. */
       (function(){var b=document.getElementById('toolsBtn'),m=document.getElementById('toolsMenu');if(!b||!m)return;
