@@ -53,7 +53,10 @@ function readHost(key) {
     process.exit(3);
   }
 }
-const BASE = (opt('url', process.env.TR_BASE || readHost('translate-worker'))).replace(/\/+$/, '');
+// The override must win WITHOUT reading the config: as a default argument the read runs on every run, so a lane
+// with an explicit --url still needs product-hosts.json to exist. Read it only when there is no override.
+const RAW_BASE = opt('url', process.env.TR_BASE || '');
+const BASE = (RAW_BASE || readHost('translate-worker')).replace(/\/+$/, '');
 const PATHS = { m2m: opt('path', '/translate'), instruct: opt('instruct-path', '/translate-instruct') };
 if (/\/api(\/|$)|\/chat|pages\.dev/i.test(BASE)) {
   console.error('REFUSING: ' + BASE + ' serves a user-facing product, so a fill must not spend it. Point --url at a translator.');

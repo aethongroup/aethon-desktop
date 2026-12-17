@@ -75,34 +75,39 @@ run_bash_reader alhayat-room-android-src/build-apk.sh 'CLASSROOM_URL="${AH_CLASS
 run_bash_reader alhayat-room-android-src/build-apk.sh 'CLASSROOM_URL="${AH_CLASSROOM_URL:-}"' 'fi' AH_CLASSROOM_URL '' config yes alhayat-room-classroom
 run_bash_reader alhayat-room-android-src/build-apk.sh 'CLASSROOM_URL="${AH_CLASSROOM_URL:-}"' 'fi' AH_CLASSROOM_URL '' refuse no alhayat-room-classroom
 
-# the node reader: same three paths, driven through its own two lines with a stub readHost
-run_node_reader() {
-  local want_mode="$1" tmp out rc
+# the node reader: the same three paths, driven by LOADING THE FILE.
+# The previous version extracted the file's two BASE lines and supplied readHost itself, so a file that called a
+# function nobody defined passed every case - and in production the module threw ReferenceError on load and the fill
+# could not run at all. Loading the file is the difference between proving the reader and proving a copy of two of
+# its lines. Each path stops at the file's own route refusal, which names the base it resolved and exits before any
+# call, so nothing here spends a route.
+run_node_reader() { # <override|config|refuse>
+  local mode="$1" tmp out rc want_rc want_text
   tmp=$(mktemp -d); mkdir -p "$tmp/tools/release"
-  if [ "$want_mode" != refuse ]; then cp "$ROOT/tools/release/product-hosts.json" "$tmp/tools/release/"; fi
-  cp "$ROOT/tools/release/host-from-config.sh" "$tmp/tools/release/"
-  local arg="$2"
-  out=$(cd "$tmp" && node -e '
-const fs = require("node:fs"), cp = require("node:child_process"), path = require("node:path");
-const src = fs.readFileSync(process.argv[1], "utf8").split("\n");
-const lines = src.filter(l => l.startsWith("const RAW_BASE") || l.startsWith("const BASE ="));
-const readHost = (key) => cp.execFileSync("bash", [path.join("tools/release/host-from-config.sh"), key], { encoding: "utf8" }).trim();
-const opt = (name, fallback) => (name === "url" && process.env.STUB_URL) ? process.env.STUB_URL : fallback;
-eval(lines.join("\n") + "\n;globalThis.__BASE = BASE;");
-console.log(globalThis.__BASE);
-' "$ROOT/tools/release/i18n-daily-fill.mjs" 2>&1); rc=$?
-  if [ "$want_mode" = refuse ]; then
-    if [ "$rc" != 0 ]; then ok "tools/release/i18n-daily-fill.mjs: with no override and no config it fails rather than guessing"
-    else no "tools/release/i18n-daily-fill.mjs: expected a failure with no override and no config, got '$out'"; fi
+  cp "$ROOT/tools/release/i18n-daily-fill.mjs" "$ROOT/tools/release/host-from-config.sh" \
+     "$ROOT/tools/release/i18n_roundtrip_prover.mjs" "$ROOT/tools/release/ai-spend.mjs" "$tmp/tools/release/"
+  local args=(--product prism)
+  case "$mode" in
+    override)
+      # no product-hosts.json in this tree: an explicit --url must not need the config to exist
+      args+=(--url https://stub-override.pages.dev); want_rc=2; want_text='REFUSING: https://stub-override.pages.dev' ;;
+    config)
+      printf '{"hosts":{"translate-worker":"https://stub-config.pages.dev"}}\n' > "$tmp/tools/release/product-hosts.json"
+      want_rc=2; want_text='REFUSING: https://stub-config.pages.dev' ;;
+    refuse)
+      want_rc=3; want_text='COULD-NOT-RUN' ;;
+  esac
+  out=$(cd "$tmp" && node tools/release/i18n-daily-fill.mjs "${args[@]}" 2>&1); rc=$?
+  if [ "$rc" = "$want_rc" ] && printf '%s' "$out" | grep -qF "$want_text"; then
+    ok "tools/release/i18n-daily-fill.mjs: $mode path exits $rc naming '$want_text'"
   else
-    if [ "$rc" = 0 ] && [ "$out" = "$arg" ]; then ok "tools/release/i18n-daily-fill.mjs: $want_mode path gives $out"
-    else no "tools/release/i18n-daily-fill.mjs: $want_mode path gave rc=$rc out='$out' wanted '$arg'"; fi
+    no "tools/release/i18n-daily-fill.mjs: $mode path gave rc=$rc, wanted rc=$want_rc and '$want_text'; output: $(printf '%s' "$out" | head -2 | tr '\n' ' ')"
   fi
   rm -rf "$tmp"
 }
-STUB_URL=stub.example run_node_reader override stub.example
-run_node_reader config https://datum-tr.aethongroup.workers.dev
-run_node_reader refuse ''
+run_node_reader override
+run_node_reader config
+run_node_reader refuse
 
 echo
 echo "NOT PROVED HERE: that the real host answers, and that each reader's later steps still work with the value it"

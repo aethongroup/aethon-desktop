@@ -144,7 +144,7 @@ chmod +x "$BIN"/*
 # is a test whose result nobody can act on.
 CONTROL=${STUB_CONTROL:-}
 if [ -z "$CONTROL" ]; then
-  CONTROL="$(bash "$(dirname "$0")/../tools/release/host-from-config.sh" cortex-stub-control)" \
+  CONTROL="$(bash "$(dirname "$0")/../release/host-from-config.sh" cortex-stub-control)" \
     || { echo "COULD-NOT-RUN: STUB_CONTROL is not set and the control host could not be read from product-hosts.json"; exit 3; }
 fi
 run_case() { # run_case <name> <expect> <env...> -> prints "name ok|FAIL ..." and returns 0/1
