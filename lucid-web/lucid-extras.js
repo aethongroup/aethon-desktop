@@ -164,11 +164,16 @@
        exists here, so the button said "Account" while the dialog knew the session - the same split, on
        the other side. The state comes from user(), which is the source the dialog renders from. */
     function me() { var A = window.AethonAuth; try { return (A && A.user) ? A.user() : null; } catch (e) { return null; } }
+    /* The row's two words come from the pack, not from trText(). On an Arabic page trText() does not
+       translate - it wraps the Latin string in isolation marks - so the row would read English beside
+       Arabic. window.__PTR is the pack-first translator the app publishes; tt() stays as the fallback
+       for a page that has not published it yet. */
+    function L(str) { try { return (typeof window.__PTR === 'function') ? window.__PTR(str) : tt(str); } catch (e) { return tt(str); } }
     function paint() {
       var u = me();
-      s.textContent = tt('Account');
+      s.textContent = L('Account');
       v.textContent = (u && u.email) ? u.email : '';
-      b.textContent = u ? tt('Sign out') : tt('Sign in');
+      b.textContent = u ? L('Sign out') : L('Sign in');
       b.setAttribute('aria-label', b.textContent);
     }
     b.onclick = function () { var A = window.AethonAuth; if (!A) return; if (me() && A.signOut) A.signOut(); else if (A.open) A.open(); paint(); };
