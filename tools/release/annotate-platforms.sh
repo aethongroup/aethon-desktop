@@ -28,8 +28,25 @@ names = [a['name'] for a in rel.get('assets', [])]
 # The patterns are data, not a list kept here: tools/release/publish-platforms.sh asks the same question
 # when it decides whether a release may go public, and two copies of it would let the block on the page
 # and the decision to publish disagree. Adding a platform is a line in products.json.
-plat = json.load(open(sys.argv[2], encoding='utf-8'))['platform_assets']
-groups = [(k, v) for k, v in plat.items() if not k.startswith('_')]
+data = json.load(open(sys.argv[2], encoding='utf-8'))
+# The family's OWN suffixes, resolved exactly as the gate resolves them. This read the shared list alone until
+# 2026-12-17, so the page said "mac: MISSING (-mac.sha256 not on the release)" for a family whose lane writes
+# FORGE-macOS.sha256, said nothing at all about a web release carrying a zip and a tarball, and named android
+# MISSING on every desktop release. A page written from a different rule than the one that decides to publish is
+# the disagreement this file exists to prevent, and it was in this file.
+family = sys.argv[1].split('-v')[0]
+entry = data.get('release_platforms', {}).get(family)
+own, declared = {}, None
+if isinstance(entry, dict):
+    declared = entry.get('platforms') or None
+    own = {k: v for k, v in (entry.get('assets') or {}).items() if not k.startswith('_')}
+elif isinstance(entry, list):
+    declared = entry or None
+plat = {k: v for k, v in data['platform_assets'].items() if not k.startswith('_')}
+plat.update(own)
+# An undeclared family has no set to read, so the shared list is all that can be said about it - and that is what
+# gets said, rather than a block implying these are the family's own platforms.
+groups = [(k, plat[k]) for k in declared if k in plat] if declared else [(k, v) for k, v in plat.items()]
 lines = ['<!-- platform-set:start -->', 'Platforms on this release, read from its own assets:', '']
 missing = []
 for plat, pats in groups:
