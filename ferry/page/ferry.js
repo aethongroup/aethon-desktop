@@ -1358,6 +1358,9 @@
   function loadPresent(cb) {
     getJSON('/api/present', function (err, data) {
       state.present = (!err && data && data.present) ? data.present : [];
+      /* The screen that lists devices reads this: nearby means on the hotspot now, and this is the
+       * only source of it. Kept on the window because the mix screen is a separate module. */
+      window.__ferryPresent = state.present;
       try { if (window.FerryMix) window.FerryMix.paint(); } catch (e) {}
       if (cb) cb();
     });

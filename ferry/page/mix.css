@@ -72,21 +72,6 @@ html.theme-light .mx-glass {
   min-height: 0;
 }
 
-/* The screen fills the phone. His rule, 13 December: "البرنامج مش مغطي الشاشة كاملة". The way-in
- * card is the one thing that grows, because it carries the QR: the height that used to sit empty
- * under the last row becomes a larger code instead. The two row cards keep their size and stay at
- * the foot, so nothing floats in the middle of a half-empty page. */
-.mx-body { justify-content: flex-start; }
-.mx-body > .mx-qrcard { flex: 1 1 auto; min-height: 0; }
-.mx-in { justify-content: center; }
-.mx-qr { /* width and height both written out: the phone's engine is older than Chrome 88, so a box
- * sized by aspect-ratio alone collapses to a zero-height strip and the code frame disappears.
- * A width and a height cannot disagree the way a width and an aspect-ratio can. */
-  width: min(72vw, 286px); height: min(72vw, 286px); aspect-ratio: 1; box-sizing: border-box; }
-.mx-qr svg { width: 100%; height: 100%; }
-.mx-code { font-size: 24px; }
-.mx-row { min-height: 64px; }
-
 .mx-modes {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -395,77 +380,10 @@ html[dir="rtl"] .mx-rail i { margin-left: auto; }
   .mx-qr svg { width: 148px; height: 148px; }
 }
 
-/* ---------------------------------------------------------------- the flow he corrected
- * "المفروض المسح يكون بعد اختيار الارسال والاستلام والمفروض ميكونش موجود اختر الملفات"
- * The choice first, then the search or the scanner, then the files - and never a file control
- * on the same screen as the choice or the code.
- */
-
-.mx-back { display: flex; align-items: center; gap: 10px; }
-.mx-backbtn {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 8px 12px; border: 1px solid var(--glass-line); border-radius: 999px;
-  background: var(--glass); color: var(--ink-dim); font: inherit; font-size: 12.5px; cursor: pointer;
-}
-.mx-backbtn:active { transform: scale(.97); }
-.mx-backshape { display: inline-flex; color: var(--ink-dim); }
-html[dir="rtl"] .mx-backshape svg { transform: scaleX(-1); }
-.mx-steptitle { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-faint); }
-
-.mx-choices {
-  flex: 1 1 auto; display: grid; grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; gap: 12px;
-  padding: 4px 0;
-}
-.mx-choice {
-  display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 16px;
-  border: 1px solid var(--glass-line); border-radius: var(--r-lg);
-  background: linear-gradient(158deg, var(--glass-2), var(--glass) 62%, var(--glass-2));
-  box-shadow: 0 18px 40px rgba(0, 0, 0, .26), inset 0 1px 0 var(--glass-hi);
-  color: var(--ink); font: inherit; cursor: pointer;
-}
-.mx-choice:active { transform: scale(.985); }
-.mx-choice-disc { width: 84px; height: 84px; }
-.mx-choice-disc svg { width: 34px; height: 34px; }
-.mx-choice-label { font-size: 21px; font-weight: 700; }
-
-.mx-radar { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px; }
-.mx-radar-ring {
-  position: relative; width: 120px; height: 120px; border-radius: 50%;
-  border: 1px solid var(--glass-line); overflow: hidden;
-}
-.mx-radar-sweep {
-  position: absolute; top: 0; right: 0; bottom: 0; left: 0; border-radius: 50%;
-  background: conic-gradient(from 0deg, transparent 0deg, var(--accent-soft) 44deg, transparent 96deg);
-  animation: mxSweep 2.4s linear infinite;
-}
-@keyframes mxSweep { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .mx-radar-sweep { animation: none; } }
-.mx-radar-dot {
-  position: absolute; top: 50%; left: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px;
-  border-radius: 50%; background: var(--accent);
-}
-.mx-radar-text { font-size: 12.5px; color: var(--ink-dim); }
-.mx-hint { padding: 0 2px; text-align: start; line-height: 1.5; }
-
-.mx-scan {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
-  flex: 1 1 auto; padding: 24px; color: var(--ink); font: inherit; cursor: pointer;
-}
-.mx-scan-mark {
-  color: var(--accent); display: grid; place-items: center; width: 96px; height: 96px;
-  border-radius: 28px; border: 1px solid var(--glass-line); background: var(--glass);
-}
-.mx-scan-mark svg { width: 40px; height: 40px; }
-.mx-scan-text { font-size: 16px; font-weight: 700; }
-.mx-scan-hint { font-size: 12.5px; color: var(--ink-dim); text-align: center; max-width: 28ch; }
-.mx-act-wide { width: 100%; }
-
 /* The line under the two file controls: Android refuses a tree grant on Download itself, so the app
- * says so before the system picker opens rather than letting the refusal look like a FERRY fault. */
+ * says so before the system picker opens rather than letting the refusal look like a FERRY fault.
+ * Body size in the ink colour: it is the sentence that stops the first folder press from failing. */
 .mx-folder-hint {
-  /* Read at arm's length on a phone: the sentence is what stops the first folder press from looking
-   * like a FERRY fault, so it is body text at body size in the ink colour, not fine print in the dim
-   * one. Not a banner - no ground, no border, no icon - just legible. */
   margin: 12px 2px 2px;
   font-size: 14px;
   line-height: 1.55;

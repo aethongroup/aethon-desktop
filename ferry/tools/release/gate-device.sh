@@ -68,13 +68,11 @@ start_count() { adb logcat -d 2>/dev/null | grep -ac "START u0" || echo 0; }
 # by choosing it. There is no mode strip to tap any more, so a step is entered the way a person
 # enters it - or, for a step that needs a second device, by asking the page for it.
 to_send_step() {
-  if rows_now; then
-    if jq -e '.rects.back' "$EV/rows.json" >/dev/null 2>&1; then
-      tap_named back || true
-      sleep 3
-    fi
-  fi
-  tap_named choose-send || true
+  # The landing screen is the three round mode buttons again (files, receive, send, the selected one
+  # filled), so the send step is a mode press and there is nothing to go back from. 0.1.15 opened on a
+  # two-tile chooser and this function pressed choose-send; that screen was mine, not his, and it is
+  # gone.
+  tap_named mode-send || true
   sleep 4
 }
 
@@ -1453,14 +1451,14 @@ cat "$EV/his-size.txt"
 # "the first screen is not the choice (qr=1)" about the screen it had just opened itself.
 say "the flow he corrected: the choice first, and nothing else on that screen"
 if rows_now; then
-  h_send=$(jq -r 'if .rects["choose-send"] then 1 else 0 end' "$EV/rows.json" 2>/dev/null)
-  h_recv=$(jq -r 'if .rects["choose-receive"] then 1 else 0 end' "$EV/rows.json" 2>/dev/null)
-  h_files=$(jq -r 'if .rects.files then 1 else 0 end' "$EV/rows.json" 2>/dev/null)
-  h_qr=$(jq -r 'if .rects.qr then 1 else 0 end' "$EV/rows.json" 2>/dev/null)
-  if [ "$h_send" = 1 ] && [ "$h_recv" = 1 ] && [ "$h_files" = 0 ] && [ "$h_qr" = 0 ]; then
-    echo "the first screen is the choice: send and receive, no code and no file control"
+  h_send=$(jq -r 'if .rects["mode-send"] then 1 else 0 end' "$EV/rows.json" 2>/dev/null)
+  h_recv=$(jq -r 'if .rects["mode-receive"] then 1 else 0 end' "$EV/rows.json" 2>/dev/null)
+  h_files=$(jq -r 'if .rects["mode-files"] then 1 else 0 end' "$EV/rows.json" 2>/dev/null)
+  h_pick=$(jq -r 'if .rects.files then 1 else 0 end' "$EV/rows.json" 2>/dev/null)
+  if [ "$h_send" = 1 ] && [ "$h_recv" = 1 ] && [ "$h_files" = 1 ] && [ "$h_pick" = 0 ]; then
+    echo "the first screen is the three mode buttons he picked: files, receive and send, with no file picker on it"
   else
-    bad "the first screen is not the choice he asked for (send=$h_send receive=$h_recv files=$h_files qr=$h_qr) - he asked for the choice and nothing else"
+    bad "the first screen is not the three mode buttons he picked (send=$h_send receive=$h_recv files=$h_files picker=$h_pick) - he asked for the send and receive buttons with the files above and below"
   fi
 fi
 # The frame a person lands on, taken before anything is pressed.
