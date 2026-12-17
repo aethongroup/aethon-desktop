@@ -102,7 +102,7 @@ function collidingHomes(dir, baseName) {
    (`X['xx-XX'] = {...}`) does not apply and reading it as one threw "not a keyed object literal".
    That threw on the served directory and left this gate red for a file that was never a pack.
    Skipped by name, and the selftest plants one to keep the skip narrow and visible. */
-const META = new Set(['notice', 'complete', 'unreferenced', 'index', 'MANIFEST', 'en', 'en-US', 'provenance', 'folder-seeds', 'origin', 'brand-debt']);
+const META = new Set(['notice', 'complete', 'unreferenced', 'index', 'MANIFEST', 'en', 'en-US', 'provenance', 'folder-seeds', 'origin', 'brand-debt', 'terms']);   /* terms.json is a product's vocabulary - English by design, not a half-translated pack */
 
 /* The word set and the Unicode boundary live in one file, shared with the PRISM copy of this
    gate: two copies of the list is how the same boundary bug had to be fixed twice in one night. */
