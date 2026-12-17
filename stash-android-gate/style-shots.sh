@@ -111,6 +111,88 @@ for f in "$DIR"/*.json; do
 done
 adb shell "run-as $PKG rm -f files/style.json" >/dev/null 2>&1 || true
 
+# --- the button treatment, at rest and under a held press, in both themes, at phone width -------------
+# He chose this treatment by looking at it, so the photograph is the deliverable: the same primary button
+# at rest and held down, in the dark look and the light one. "Held down" is not taken on the harness's
+# word - the two frames the gesture produced are compared inside the button's own rectangle by
+# button-frame.py, and a press that changed nothing is reported as a press that changed nothing.
+BTN_MEASURED=0; BTN_FAILED=0; BTN_SKIPPED=0
+SIZE=$(adb shell wm size 2>/dev/null | tr -d '\r' | sed -n 's/.*: *//p' | tail -1)
+WIDTH=${SIZE%x*}
+PHONE=1
+case "${WIDTH:-}" in
+  ''|*[!0-9]*) say "NOT MEASURED: the device did not report its width (wm size said '${SIZE:-nothing}'), so phone width cannot be checked"; PHONE=0;;
+  *) [ "$WIDTH" -le 1200 ] || { say "NOT MEASURED: the device is ${SIZE}, wider than a phone; the button frames are taken at phone width or not at all"; PHONE=0; };;
+esac
+if [ "$PHONE" -eq 0 ]; then
+  BTN_SKIPPED=$((BTN_SKIPPED + 2))
+else
+  for MODE in dark light; do
+    case "$MODE" in dark) NIGHT=yes;; *) NIGHT=no;; esac
+    if ! adb shell cmd uimode night "$NIGHT" >/dev/null 2>&1; then
+      say "NOT MEASURED: could not put the device in $MODE mode (cmd uimode night $NIGHT), so there is no $MODE button frame"
+      BTN_SKIPPED=$((BTN_SKIPPED + 1)); continue
+    fi
+    adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+    adb shell am start -W -n "$ACT" >/dev/null 2>&1 || true
+    sleep 6
+    adb shell uiautomator dump /sdcard/ui-btn.xml >/dev/null 2>&1 || true
+    adb pull /sdcard/ui-btn.xml "$OUT/ui-btn-$MODE.xml" >/dev/null 2>&1 || true
+    BOUNDS=$(python3 stash-android-gate/button-frame.py bounds "$OUT/ui-btn-$MODE.xml" 2>/dev/null | tail -1)
+    set -- ${BOUNDS:-0 0 0 0 none}
+    BX1=$1; BY1=$2; BX2=$3; BY2=$4; BLABEL=$5
+    if [ "${BX2:-0}" -le "${BX1:-0}" ]; then
+      say "NOT MEASURED: no primary button on the screen this launch landed on (looked for 'Get formats' and 'هات الصيغ'), so there is no $MODE frame to take"
+      BTN_SKIPPED=$((BTN_SKIPPED + 1)); continue
+    fi
+    CX=$(( (BX1 + BX2) / 2 )); CY=$(( (BY1 + BY2) / 2 ))
+    adb exec-out screencap -p > "$OUT/button-$MODE-rest.png" 2>/dev/null
+    adb exec-out screencap > "$OUT/button-$MODE-rest.raw" 2>/dev/null
+    if ! adb shell input motionevent DOWN "$CX" "$CY" >/dev/null 2>&1; then
+      say "NOT MEASURED: this device has no 'input motionevent', so a press cannot be held for a frame"
+      BTN_SKIPPED=$((BTN_SKIPPED + 1)); continue
+    fi
+    sleep 1
+    adb exec-out screencap -p > "$OUT/button-$MODE-down.png" 2>/dev/null
+    adb exec-out screencap > "$OUT/button-$MODE-down.raw" 2>/dev/null
+    adb shell input motionevent UP "$CX" "$CY" >/dev/null 2>&1 || true
+    MEAS=$(python3 stash-android-gate/button-frame.py "$OUT/button-$MODE-rest.raw" "$OUT/button-$MODE-down.raw" "$BX1" "$BY1" "$BX2" "$BY2" 2>&1)
+    MRC=$?
+    printf '%s\n' "$MEAS" | sed 's/^/  /'
+    if [ "$MRC" -ne 0 ]; then
+      say "NOT MEASURED: the $MODE press could not be measured ($(printf '%s' "$MEAS" | head -1))"
+      BTN_SKIPPED=$((BTN_SKIPPED + 1)); continue
+    fi
+    CH=$(printf '%s\n' "$MEAS" | sed -n 's/^CHANGED //p')
+    LU=$(printf '%s\n' "$MEAS" | sed -n 's/^DARKENED //p')
+    REST_L=${LU%% *}; DOWN_L=${LU##* }
+    if awk -v c="$CH" 'BEGIN{exit !(c + 0 >= 0.02)}'; then
+      say "PASS: $MODE - the press changed $(awk -v c="$CH" 'BEGIN{printf "%.1f", c * 100}')% of the button's own pixels, so the face moved or darkened under the gesture"
+      BTN_MEASURED=$((BTN_MEASURED + 1))
+    else
+      say "FAIL: $MODE - the button's face is the same while held as at rest ($(awk -v c="$CH" 'BEGIN{printf "%.1f", c * 100}')% of its pixels changed), so the frame is not a pressed button"
+      BTN_FAILED=$((BTN_FAILED + 1))
+    fi
+    if awk -v a="$REST_L" -v b="$DOWN_L" 'BEGIN{exit !(b + 0 < a + 0)}'; then
+      say "  and it darkened: mean luminance ${REST_L} at rest, ${DOWN_L} held"
+    else
+      say "  but it did not darken: mean luminance ${REST_L} at rest, ${DOWN_L} held"
+      BTN_FAILED=$((BTN_FAILED + 1))
+    fi
+  done
+  adb shell cmd uimode night yes >/dev/null 2>&1 || true
+  if [ -s "$OUT/button-dark-rest.png" ] && [ -s "$OUT/button-light-rest.png" ]; then
+    if [ "$(sha256sum "$OUT/button-dark-rest.png" | cut -d' ' -f1)" = "$(sha256sum "$OUT/button-light-rest.png" | cut -d' ' -f1)" ]; then
+      say "FAIL: the dark and the light button frames are the same picture, so one of the two themes was never applied"
+      BTN_FAILED=$((BTN_FAILED + 1))
+    else
+      say "PASS: the dark and the light frames are different pictures, so both themes were applied"
+      BTN_MEASURED=$((BTN_MEASURED + 1))
+    fi
+  fi
+fi
+say "=== button frames: $BTN_MEASURED measured and proven, $BTN_FAILED failed, $BTN_SKIPPED not measured; ev/button-<theme>-rest.png and -down.png"
+
 say "=== style shots: $CAPTURED of $TOTAL token set(s) photographed and proven, $REJECTED rejected for contrast, $UNPROVEN unproven, $UNCHANGED unchanged, plus the default frame"
 say "=== frames are in ev/style-*.png; the private evidence step hands them over"
-[ "$UNPROVEN" -eq 0 ] && [ "$UNCHANGED" -eq 0 ] && [ "$REJECTED" -eq 0 ]
+[ "$UNPROVEN" -eq 0 ] && [ "$UNCHANGED" -eq 0 ] && [ "$REJECTED" -eq 0 ] && [ "$BTN_FAILED" -eq 0 ] && [ "$BTN_SKIPPED" -eq 0 ]
