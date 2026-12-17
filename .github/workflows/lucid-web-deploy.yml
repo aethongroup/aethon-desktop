@@ -125,14 +125,6 @@ jobs:
       deploy: ${{ steps.decide.outputs.deploy }}
       reason: ${{ steps.decide.outputs.reason }}
     steps:
-      # The guard reads tools/ci/require-secret.sh out of this repository, so it cannot run before the
-      # checkout that puts the repository here: on 17 Dec it ran first and every job carrying it failed
-      # at step one with "bash: tools/ci/require-secret.sh: No such file or directory" (127). Ordering
-      # only; the guard itself is untouched.
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
-          fetch-depth: 0
       - name: The token this job needs, read before it is used
         # A lane that cannot read its token must refuse, not report clean. tools/ci/require-secret.sh
         # exits 3 naming the secret and this reason when the value is empty or its probe fails, and
@@ -140,6 +132,10 @@ jobs:
         env:
           RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job publishes"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
       - id: decide
         name: Does this push change anything the site serves
         # GH_TOKEN because the label-only branch asks version-has-release.sh, which reads the release list.
