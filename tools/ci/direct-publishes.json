@@ -68,12 +68,6 @@
    ],
    "why": "RECORD WHY THIS LANE MAY PUBLISH ALONE"
   },
-  "lucid-control-gate.yml": {
-   "lines": [
-    288
-   ],
-   "why": "RECORD WHY THIS LANE MAY PUBLISH ALONE"
-  },
   "nur-publish-from-build.yml": {
    "lines": [
     176
