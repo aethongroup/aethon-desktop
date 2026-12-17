@@ -118,6 +118,11 @@ jobs:
     needs: version
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    # The comment below says this leg runs from a workflow_dispatch on main - and until 2026-12-17 nothing
+    # made that true, so every hub-v* tag run also ran it, hit the signing environment's branch policy and
+    # reported "android: failure" beside four greens. A skipped leg that was never meant to run on a tag is
+    # honest; a failed one reads as a broken build. The APK is cut by dispatching this workflow on main.
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     # The keystore is an environment secret, so the job has to declare the environment to read it.
     # This leg runs from a workflow_dispatch on main, not from the hub-v* tag: the signing environment's
     # deployment policy admits the branch main and nothing else, and that policy is the owner's to change.
