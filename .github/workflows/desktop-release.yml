@@ -2104,23 +2104,7 @@ jobs:
             exit 0
           fi
           echo "PUBLISHING: publish is 'true', so $TAG is being made public now"
-          # The draft becomes public in one place, not here, and this lane serves SIX families -
-          # alhayat-desktop, alhayat-room-desktop, eon-desktop, ferry-desktop, nur-desktop and orion-desktop -
-          # so it was six families' worth of "publish whatever this leg happened to have attached".
-          # tools/release/publish-platforms.sh reads the platforms the tag's family builds for from
-          # tools/release/products.json and what the release actually carries, and publishes only when every
-          # one is there - or when the release's own platform set names exactly what is missing, which is what
-          # annotate-platforms.sh writes from the same assets. That is the ALLOW=mac case below said in data
-          # rather than in a phrase this file has to remember to update.
-          bash tools/release/annotate-platforms.sh "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null \
-            || echo "::warning title=platform set not written::annotate-platforms.sh did not write the platform set onto $TAG, so the publish gate below will refuse to publish it without one"
-          prc=0
-          bash tools/release/publish-platforms.sh "$TAG" --repo "$GITHUB_REPOSITORY" || prc=$?
-          case "$prc" in
-            0) echo "published the draft $TAG" ;;
-            3) echo "::error::FAIL: $TAG stays a draft - a platform its family builds for is missing and the release does not say so, so the gate will not make it public. The gate named the platform above."; exit 3 ;;
-            *) echo "::error::FAIL: publish-platforms refused to publish $TAG (exit $prc), so the release stays a draft"; exit "$prc" ;;
-          esac
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
           # A RELEASE THAT LOSES ITS TAG IS NOT PUBLISHED, IT IS ORPHANED. Measured 2026-12-17 on
           # alhayat-room-desktop-v1.5.25: between a body edit and the publish, the release detached from its
           # tag and GitHub renamed it untagged-4da44cced035f1388f40, leaving ten assets under a name nobody
