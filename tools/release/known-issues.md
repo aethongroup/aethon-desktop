@@ -1393,3 +1393,24 @@ The defect that made the missing case matter: the link check read a body inside 
 skipped the digest check, and the partial count was compared against the row's size, which quarantined a
 correct row on run 49707645941. Three answers, never two: ended with a digest, failed mid-read, or ended
 short of its own `content-length`. The last two are transient and then could-not-measure.
+
+## The sentrix baseline note is six megabytes behind the file it describes (measured 2026-12-17)
+
+`sentrix-engine/deployed/PROVENANCE.md` calls `worker.mjs` "the deployed script, byte for byte" and records it
+as 979,227 bytes with SHA-256 `f106c5859d58d37a4b996e10eacbfc307accb935e57a0d572000eb264bb253b3`. The file it
+describes is 6,416,172 bytes with SHA-256 `206626b4a3051042421afaafebbd2fd8b6c1cd4bdd4c3d91897a56ce41a1eb40`.
+The snapshot workflow rewrites the file and does not touch the note: three commits carried it on 2026-12-17
+alone (08:33, 11:56, 12:52), each titled `sentrix: record the live Worker script as deployed <time>`.
+
+How it was found: a dead address had to be fixed in the Worker's program directory - the CORTEX tile pointed at
+`omniverse-6av.pages.dev`, a project deleted on 2026-12-12 - and the recorded bundle was the only copy of that
+entry in the repository, so its note was read before deciding whether the file could be edited. It cannot: it is
+a record of what runs, an edit would corrupt the record, and the next snapshot would overwrite it. The fix went
+into `tools/release/sentrix-site/patch-site-worker.py`, which patches the live script instead.
+
+Still unknown: whether the note's size was ever right for the file now on disk, or whether it describes a
+snapshot that has since been replaced several times. The note names one fetch (2026-12-07, via the Workers
+Scripts API) and no revision marker, so nothing ties its measurement to a particular file, and a reader has no
+way to tell which parts of the note - the bindings, the console it says is inlined - still hold. The note should
+either be re-measured by the job that rewrites the file, or retired in favour of that workflow's own record;
+until one of those happens it reads as authoritative about a file it does not describe.
