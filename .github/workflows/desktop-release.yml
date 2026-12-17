@@ -605,9 +605,14 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: deb-sandbox-proof
+          # EVERYTHING THE PROOF WROTE, not the two patterns that were here. `*.log` does not match
+          # app-first.log.rescue - the file the GPU rescue writes when the first launch's GPU process died -
+          # and frame-content.txt, which the FAIL line tells the reader to open, was never uploaded at all.
+          # Measured 2026-12-17 on NUR 0.1.9's linux leg (run 50017996315): the app log showed the GPU process
+          # failing and the renderer killed, the artifact held no rescue log, and so whether the rescue ran,
+          # what it printed and why its window was still empty could not be answered from the evidence.
           path: |
-            ev/sandbox/frame-first.png
-            ev/sandbox/*.log
+            ev/sandbox/*
           if-no-files-found: warn
 
       - name: The deb and the AppImage this leg just built, installed and opened
