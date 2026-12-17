@@ -228,3 +228,12 @@ body.native .choice{aspect-ratio:auto;min-height:190px}
   color:rgba(238,241,246,.55);box-shadow:none;transform:none;
   border:1px solid var(--line);opacity:1;cursor:default;
 }
+
+/* ---- The honest limit, in the hub's own voice.
+   A program opens from its live build, so it needs the network at the moment it opens. The hub says
+   that once where he can read it (app info), and again only when it is true (the offline line above
+   the catalogue), so nothing about it is a surprise discovered later. */
+.offline-line{margin:0 18px 14px;padding:10px 12px;border-radius:12px;
+  background:rgba(255,255,255,.05);border:1px solid var(--line);color:rgba(238,241,246,.72);
+  font-size:13px;line-height:1.45}
+.info-note{margin:10px 0 0;color:rgba(238,241,246,.62);font-size:13px;line-height:1.5;max-width:52ch}
