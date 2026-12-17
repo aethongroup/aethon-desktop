@@ -16,7 +16,10 @@
   var KEYS_HINT = 'Ctrl/Cmd+K search, Ctrl/Cmd+Shift+O new chat, / focus message, Esc stop or close, Ctrl/Cmd+, settings';
   /* tt lives in the download-sheet block further down this file, which is a separate closure: calling it
      from here threw "tt is not defined" on every label this block paints. Each block resolves its own. */
-  function tt(s) { try { return window.trText ? window.trText(s) : s; } catch (e) { return s; } }
+  /* Pack first. trText() does not translate on an Arabic page, it wraps the Latin string in isolation
+     marks, so every toast in this file read English beside Arabic. __PTR is the app's pack-first
+     translator; trText() remains the fallback for a page that has not published it. */
+  function tt(s) { try { return (typeof window.__PTR === 'function') ? window.__PTR(s) : (window.trText ? window.trText(s) : s); } catch (e) { return s; } }
   function T(k) { return tt(tx[k]); }
   function toast(m) { try { if (typeof window.toast === 'function') window.toast(m); } catch (e) {} }
 
@@ -299,7 +302,10 @@
   var OFF = [];
   var ALL = [['Android', 'android'], ['Windows', 'windows'], ['macOS (Apple silicon)', 'mac'], ['macOS (Intel)', 'mac-intel'], ['Linux AppImage', 'linux'], ['Linux .deb', 'linux-deb']];
   var sheet = null;
-  function tt(s) { try { return window.trText ? window.trText(s) : s; } catch (e) { return s; } }
+  /* Pack first. trText() does not translate on an Arabic page, it wraps the Latin string in isolation
+     marks, so every toast in this file read English beside Arabic. __PTR is the app's pack-first
+     translator; trText() remains the fallback for a page that has not published it. */
+  function tt(s) { try { return (typeof window.__PTR === 'function') ? window.__PTR(s) : (window.trText ? window.trText(s) : s); } catch (e) { return s; } }
   function openSheet(e) {
     if (e) e.preventDefault();
     if (!sheet) {
