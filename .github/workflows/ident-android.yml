@@ -471,7 +471,7 @@ jobs:
             # out signed by another key and nothing refused it.
             REC=$(awk '/^[[:space:]]*#/{next} NF>=2 && toupper($1)=="IDENT"{print $2; exit}' tools/android/published-signers.txt)
             test -n "$REC" || { echo "COULD-NOT-RUN: no IDENT line in tools/android/published-signers.txt, so there is nothing to compare against"; exit 3; }
-            if [ -n "$EXPECT" ] && [ "$EXPECT" != "$REC" ]; then echo "FAIL: this dispatch passed expect_sha=$EXPECT and the recorded certificate for IDENT is $REC; a dispatch cannot choose a product's signing identity"; exit 1; fi
+            if [ -n "$EXPECT" ] && [ "$EXPECT" != "$REC" ]; then echo "FAIL: this dispatch passed expect_cert_sha256=$EXPECT and the recorded certificate for IDENT is $REC; a dispatch cannot choose a product's signing identity"; exit 1; fi
             EXPECT="$REC"
             bash tools/release/check-signer.sh "$APK" "$EXPECT" > /tmp/signer.txt 2>&1 || rc=$?
             cat /tmp/signer.txt
