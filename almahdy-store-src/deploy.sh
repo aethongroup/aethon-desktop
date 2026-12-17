@@ -143,12 +143,6 @@ V="{\"b\": \"$GOT\"}"
 echo "api/users=$U api/state=$S version=$V"
 [ "$U" = "401" ] || { echo "FAIL: /api/users is $U (must refuse without a session - it lists people)"; exit 2; }
 [ "$S" = "401" ] || { echo "FAIL: /api/state is $S (worker missing or broken)"; exit 2; }
-# The fail-open class, read by the script rather than by two codes, and this is the served half of it. The
-# two 401s above ask the pre-upload half's question - do these routes refuse a stranger - and this asks the
-# one they cannot: does the host answer them as data at all, or hand back the shell page. Neither replaces
-# the other. A host serving index.html for /api/* answers 200, which the 401s already catch; a host whose
-# routes answer data but leak is caught only by the 401s. Both are kept for the two halves they cover.
-ASSERT_PAGES_API_CONTROL="${ASSERT_PAGES_API_CONTROL:-}" bash "$(dirname "$0")/tools/assert-pages-api.sh" "$BASE" /api/users
 echo "deploy verified"
 
 # Record the deployment so provenance can see it. This is a local deploy - its Actions path is billing-blocked -

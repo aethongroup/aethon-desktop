@@ -1,10 +1,10 @@
 {
   "source_repository": "aethongroup/almahdy",
-  "source_commit": "9fe0eecbd20bbc7e93c12e3bc95708af77685974",
-  "source_commit_date": "2026-12-16T18:17:25+02:00",
-  "source_commit_subject": "build.py: the version comes from the tree, not from a literal default",
-  "copied_at": "2026-12-16T18:17:40+02:00",
-  "copied_by": "Instinct, the APK and wrapper builds lane",
+  "source_commit": "ec9e715a8cd37e78897d9c388bccd92ae560cd9a",
+  "source_commit_date": "2026-12-17T13:41:14+02:00",
+  "source_commit_subject": "Stamp the committed artifacts properly: the build id and file list were missing",
+  "copied_at": "2026-12-17T13:41:59+02:00",
+  "copied_by": "Instinct, the Al-Mahdy lane",
   "excluded": [
     ".git",
     ".github",
