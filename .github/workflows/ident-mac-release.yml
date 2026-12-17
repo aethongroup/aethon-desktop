@@ -455,7 +455,16 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -euo pipefail
-          gh release edit "$TAG" --repo "${{ github.repository }}" --draft=false
+          # The draft becomes public in one place, and this is not it. The gate reads the platforms the tag's
+          # family builds for from tools/release/products.json - ident-mac builds mac - and what the release
+          # actually carries, and publishes only when every one is there.
+          prc=0
+          bash tools/release/publish-platforms.sh "$TAG" --repo "${{ github.repository }}" || prc=$?
+          case "$prc" in
+            0) echo "published $TAG through the platform gate" ;;
+            3) echo "::error::FAIL: $TAG stays a draft - a platform its family builds for is missing and the release does not say so. The gate named it above."; exit 3 ;;
+            *) echo "::error::FAIL: publish-platforms refused to publish $TAG (exit $prc), so it stays a draft"; exit "$prc" ;;
+          esac
           STATE=$(gh release view "$TAG" --repo "${{ github.repository }}" --json isDraft --jq '.isDraft')
           if [ "$STATE" != "false" ]; then
             echo "FAIL: the release is still a draft after the publish step (isDraft=$STATE), so the router check below would ask for a tag nobody can fetch"
