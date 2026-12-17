@@ -25,12 +25,6 @@
    ],
    "why": "RECORD WHY THIS LANE MAY PUBLISH ALONE"
   },
-  "forge-android.yml": {
-   "lines": [
-    680
-   ],
-   "why": "RECORD WHY THIS LANE MAY PUBLISH ALONE"
-  },
   "forge-desktop2.yml": {
    "lines": [
     638
@@ -105,7 +99,6 @@
   "almahdy-android.yml",
   "desktop-publish-draft.yml",
   "eon-android-build.yml",
-  "forge-android.yml",
   "forge-desktop2.yml",
   "forge-mac-1017.yml",
   "forge-web-release.yml",
