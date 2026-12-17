@@ -28,7 +28,6 @@ nur-android-src/gate/scroll-frames.sh 2
 nur-android-src/gate/verse-continuity.sh 1
 orion-android-src/gate/run.sh 1
 stash-android-gate/style-shots.sh 1
-tools/ci/deploy-guard-content.sh 1
 tools/device/sentrix_src_gate_run.sh 1
 tools/release/alhayat-open-proof.sh 2
 tools/release/apk-behind-fleet.sh 1
