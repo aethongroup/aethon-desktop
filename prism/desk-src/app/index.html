@@ -3024,8 +3024,20 @@ function drawClip(ctx,c,t,W,H,xa){
       /* canvas text goes through the same bidi isolation as DOM text: without it an Arabic
          template line with "50%" paints "%50" and a range paints reversed. */
       const bl=bidiNum(ln);
+      /* The line's own script decides the paragraph direction. A canvas the document holds
+         inherits dir from the page, so an Arabic session's preview resolved right-to-left; a
+         canvas made with createElement - which is what the MP4, WebM and GIF exporters draw
+         into - inherits nothing, resolves as LTR, and puts a sentence-final "." or "\u061F" on
+         the wrong end of the line. Measured on one clip with the shipped code: the preview
+         painted the full stop at the left end, the export painted it at the right. An English
+         caption in an Arabic project keeps its period on the right, because this tests the line
+         and not the UI language. */
+      const rtlLine=RTL_SCRIPT.test(bl);
+      if(rtlLine)ctx.save();
+      if(rtlLine)ctx.direction="rtl";
       if((tx.outlineW||0)>0){ctx.lineWidth=tx.outlineW;ctx.strokeStyle=tx.outline||"#000";ctx.lineJoin="round";ctx.strokeText(bl,0,yy);}
       ctx.fillText(bl,0,yy);
+      if(rtlLine)ctx.restore();
     });
     try{ctx.letterSpacing="0px";}catch(e){}
   }else if(c.kind==="shape"){
