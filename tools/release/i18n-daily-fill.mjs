@@ -55,6 +55,12 @@ const CONFIG = {
     baseline: '/tmp/orion-web/tools/lang-gaps-baseline.json',
     ceiling: '/tmp/orion-web/tools/lang-gaps-limit.json', refSize: '1068',
   },
+  prism: {
+    dir: path.join(ROOT, 'prism/desk-src/app/i18n'), repo: null, shape: 'json', ext: '.json',
+    provenance: null,
+    debt: path.join(ROOT, 'tools/release/i18n-key-parity-prism.json'),
+    baseline: null, ceiling: null, refSize: null,
+  },
   stash: {
     dir: path.join(ROOT, 'stash-android-src/app/assets/locales'), repo: null, shape: 'properties', ext: '.properties',
     provenance: null,
