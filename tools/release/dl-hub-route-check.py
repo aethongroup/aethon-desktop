@@ -309,6 +309,16 @@ def main():
             cached += 1
             continue
         fresh.append((slug, plat, u))
+    # The cache is assumed proof, so each pass re-proves the oldest entries in it: without that the window
+    # is a claim nobody re-checks.
+    reprove = max(0, int(os.environ.get("DL_REPROVE", "8") or 0))
+    if reprove:
+        aged = sorted(((v.get("at") or 0, k) for k, v in cache.items()
+                       if isinstance(v, dict) and v.get("ok")), key=lambda x: x[0])[:reprove]
+        for _at, key in aged:
+            slug, plat = key.split("@")[0].split("/")
+            if (slug, plat) in routes and all((slug, plat) != (a, b) for a, b, _u in fresh):
+                fresh.append((slug, plat, routes[(slug, plat)]))
 
     # Most releases do not publish "<file>.sha256". They publish one sidecar per platform - e.g.
     # Al-Hayat-2.6.21-linux.sha256 - which lists several files, one line each. Asking only for the per-file
@@ -326,7 +336,12 @@ def main():
             _, page = fetch_text(f"https://github.com/{repo}/releases/expanded_assets/{tag}", 25)
         except Exception:
             page = ""
-        names = sorted(set(re.findall(r'/releases/download/[^/"]+/([^"?#]+\.sha256)', page)))
+        # The checksum file is not always "<file>.sha256": prism-desktop-v1.0.131 and the web releases
+        # publish one SHA256SUMS.txt for the whole release, which is why twelve rows read as "no sidecar"
+        # on 2026-12-17 when the checksums were there all along. Any asset whose name says sha256 or
+        # checksum is read; the line for the row's file is what counts, not the file's name.
+        names = sorted({n for n in re.findall(r'/releases/download/[^/"]+/([^"?#]+)', page)
+                        if re.search(r'sha256|checksum', n, re.I)})
         if TRACE:
             print(f"TRACE   release {tag} publishes {len(names)} sidecar(s): {', '.join(names[:6])}", flush=True)
         for name in names:
@@ -385,10 +400,20 @@ def main():
                 return hit, "platform sidecar"
             return "", "no sidecar on %s names %s" % (tag, fname)
         except Exception as e:
-            SIDECAR_ERRORS.append(f"{slug}/{plat}: {type(e).__name__}: {e}")
-            if TRACE:
-                print(f"TRACE   sidecar read raised {type(e).__name__}: {e}", flush=True)
-            return "", "%s: %s" % (type(e).__name__, e)
+            # A read that failed is retried once before it is called unread: a transport hiccup that
+            # succeeds on the second attempt is not a finding, and it must not be counted as one.
+            try:
+                time.sleep(1)
+                parts = [x for x in urllib.parse.urlparse(u).path.split("/") if x]
+                tag2, fname2 = (parts[-2], parts[-1]) if len(parts) >= 2 else ("", "")
+                table = release_sidecars(repo, tag2)
+                hit2 = table.get(norm(fname2))
+                if hit2 and hit2 != "AMBIGUOUS":
+                    return hit2, "platform sidecar"
+                return "", "transport: %s on both attempts" % type(e).__name__
+            except Exception as e2:
+                SIDECAR_ERRORS.append(f"{slug}/{plat}: {type(e2).__name__}: {e2}")
+                return "", "transport: %s, then %s" % (type(e).__name__, type(e2).__name__)
 
     stopped_at = None
     stopped_at = None
@@ -471,9 +496,11 @@ def main():
     # The cache is the proof from earlier in its window, so it is part of the count and not a footnote: a
     # warm pass that proves nothing new has still got every provable row proven, and reading that as
     # "proved nothing" reds the check on its own normal state.
-    print(f"INFO digests proven={sum(PROVEN.values())} this pass ({by}) unread={len(UNPROVEN)} "
-          f"| {cached} row(s) already proven in the cache window ({CACHE_HOURS:.0f}h)")
-    for line in UNPROVEN[:5]:
+    print(f"INFO digests: proven={sum(PROVEN.values())} this pass ({by}) | unread={len(UNPROVEN)} named below "
+          f"| cached={cached} proven earlier in a {CACHE_HOURS:.0f}h window and ASSUMED, not re-proved "
+          f"(keyed product/platform@tag, dies on age or a tag change)")
+    print("INFO the green counts links and click paths; it does NOT count the unread rows as agreement")
+    for line in UNPROVEN:
         print(f"INFO unread {line}")
     if UNPROVEN:
         # Named as the gap it is. A row whose release publishes no sidecar naming its own file cannot be
@@ -482,10 +509,13 @@ def main():
         print("INFO the unread rows are a release-shape gap, not a missing comparison: each names a release that "
               "publishes no sidecar naming the file its feed row points at, so those lanes must publish one "
               "that names their files before those rows can be proven at all")
-    if UNPROVEN and not PROVEN and not cached:
-        could_not_run.append("COULD-NOT-MEASURE: not one row's digest could be compared this pass (%d unread, "
-                             "nothing proven earlier in the cache window), so the link digest assertion proved "
-                             "nothing" % len(UNPROVEN))
+    if UNPROVEN:
+        # Not a red and not a green: rows left unread have not had agreement established for them, so the
+        # pass reports could-not-measure rather than summing them into a pass.
+        could_not_run.append("COULD-NOT-MEASURE: %d row(s) unread (%d proven this pass, %d assumed from cache) - "
+                             "the digest assertion covers %d of %d row(s) and makes no claim about the rest"
+                             % (len(UNPROVEN), sum(PROVEN.values()), cached,
+                                sum(PROVEN.values()) + cached, sum(PROVEN.values()) + cached + len(UNPROVEN)))
 
     # --- the click paths: /latest and /dl, every run, with a floor ----------------------
     # Which click paths to measure: the rows whose links changed, then a rotating top-up to the floor.
