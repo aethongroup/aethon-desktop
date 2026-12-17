@@ -3,10 +3,6 @@
   "measured_at": "2026-12-17",
   "unchecked": [
     {
-      "workflow": "ferry-android-release.yml",
-      "job": "release"
-    },
-    {
       "workflow": "redline-android-lang.yml",
       "job": "lang"
     },

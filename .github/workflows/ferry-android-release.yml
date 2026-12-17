@@ -196,11 +196,29 @@ jobs:
           test -s "$RUNNER_TEMP/ferry-release.jks" || { echo "FAIL: the keystore secret did not decode to a file"; exit 1; }
           echo "keystore decoded: $(stat -c%s "$RUNNER_TEMP/ferry-release.jks") bytes"
 
+      - name: Write the identity the package will carry
+        shell: bash
+        run: |
+          set -e
+          # The values have exactly one author: this run knows the commit it checked out, the version and
+          # the versionCode it is building. build.sh copies this file as handed rather than assembling a
+          # second one from arguments, because a second place where the same facts are spelled is how a
+          # document ends up disagreeing with the package it sits in.
+          SRC=$(cat "$GITHUB_WORKSPACE/source-sha.txt")
+          test -n "$SRC" || { echo "FAIL: source-sha.txt is empty, so the identity cannot name its commit"; exit 1; }
+          printf '{"product":"ferry","version":"%s","versionCode":%s,"build":"v%s","commit":"%s","builtAt":"%s","runId":"%s"}\n' \
+            "$VERSION" "$VERSION_CODE" "${SRC:0:7}" "$SRC" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$GITHUB_RUN_ID" \
+            > "$GITHUB_WORKSPACE/ferry-build-identity.json"
+          cat "$GITHUB_WORKSPACE/ferry-build-identity.json"
+
       - name: Build and sign with the product's own script
         shell: bash
         env:
           KEYSTORE_B64: ${{ secrets.FERRY_KEYSTORE_B64 }}
           KS_PASS: ${{ secrets.FERRY_KS_PASS }}
+          # The document the step above wrote. build.sh copies it into assets/ before aapt2 links, so the
+          # package carries it without build.sh ever knowing what is in it.
+          FERRY_IDENTITY_FILE: ${{ github.workspace }}/ferry-build-identity.json
         run: |
           set -e
           # build.sh refuses to mint a throwaway key unless FERRY_ALLOW_NEW_KEY=1, which is the guard that keeps
@@ -232,6 +250,26 @@ jobs:
           # into it, so there is no provider and there should not be one. An APK cannot show which
           # install shape it uses, so the shape is declared here and the session write is asserted in
           # the source this build came from.
+          # The document this run wrote has to be inside the package, and it has to be this run's. Each
+          # field is asserted non-empty before it is compared, because two empty reads agreeing is a match
+          # between two absences rather than a statement about the package. The path comes from
+          # tools/release/products.json, the declaration tools/release/verify-release-exact.sh reads.
+          ID_PATH=$(jq -r '.identity["ferry-android"] // .identity.default // empty' tools/release/products.json)
+          test -n "$ID_PATH" || { echo "FAIL: tools/release/products.json declares no identity path for ferry-android"; exit 1; }
+          unzip -p "$APK" "$ID_PATH" > /tmp/apk-identity.json 2>/dev/null \
+            || { echo "FAIL: the APK carries no $ID_PATH, so nothing in its bytes says which commit built it"; unzip -l "$APK" | grep -i identity | head -3; exit 1; }
+          SRC=$(cat "$GITHUB_WORKSPACE/source-sha.txt")
+          ID_PRODUCT=$(jq -r '.product // empty' /tmp/apk-identity.json)
+          ID_VERSION=$(jq -r '.version // empty' /tmp/apk-identity.json)
+          ID_CODE=$(jq -r '.versionCode // empty' /tmp/apk-identity.json)
+          ID_COMMIT=$(jq -r '.commit // empty' /tmp/apk-identity.json)
+          test -n "$ID_PRODUCT" -a -n "$ID_VERSION" -a -n "$ID_CODE" -a -n "$ID_COMMIT" \
+            || { echo "FAIL: the identity inside the APK is missing a field: $(cat /tmp/apk-identity.json)"; exit 1; }
+          test "$ID_PRODUCT" = ferry || { echo "FAIL: the identity inside the APK names product $ID_PRODUCT"; exit 1; }
+          test "$ID_VERSION" = "$VERSION" || { echo "FAIL: the APK names version $ID_VERSION, this run is $VERSION"; exit 1; }
+          test "$ID_CODE" = "$VERSION_CODE" || { echo "FAIL: the APK names versionCode $ID_CODE, this run is $VERSION_CODE"; exit 1; }
+          test "$ID_COMMIT" = "$SRC" || { echo "FAIL: the APK names commit $ID_COMMIT, this run built $SRC"; exit 1; }
+          echo "identity in the APK: $(cat /tmp/apk-identity.json)"
           grep -q 'openSession' ferry-src/ferry/android/src/app/ferry/Update.java \
             || { echo "FAIL: no PackageInstaller session write in Update.java and no provider either, so the downloaded APK could never be installed"; exit 1; }
           # The signing identity is read from tools/android/published-signers.txt, never from an input.
