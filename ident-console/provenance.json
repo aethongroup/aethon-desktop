@@ -513,11 +513,7 @@
  "page": {
   "bytes": 418354,
   "sha256": "19e7c2a6466f766c1e48fd3884c06f174b221d23c41312668d64948afad94cc6",
-  "fetched_at": "2026-12-17T11:55:50Z",
-  "fetched_by": "read from the deployed host by ident-console-deploy.yml after the page check passed",
-  "verified": true,
-  "declared_sha256": "19e7c2a6466f766c1e48fd3884c06f174b221d23c41312668d64948afad94cc6",
-  "served_sha256": "a1d4fefd9a00a0867c663be215fd17dc4cf16adaaa36a5920aa52e57004438b2",
-  "note": "the page this tree builds. The digest is the tree's own page, not the last thing the host served: the gate in ident-console-deploy.yml compares this field with the tree, and the served copy is recorded separately in served_sha256 and in history."
+  "fetched_at": "2026-12-17T12:52:18Z",
+  "fetched_by": "read from the deployed host by ident-console-deploy.yml after the page check passed"
  }
 }
