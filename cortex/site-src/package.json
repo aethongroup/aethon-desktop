@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node tests/open-mark-embedded.mjs",
+    "test": "node tools/guard-bundle-freshness.mjs && node tests/open-mark-embedded.mjs",
     "mark": "python3 tools/make-open-mark.py"
   },
   "dependencies": {

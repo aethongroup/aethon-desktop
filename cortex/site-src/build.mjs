@@ -4,6 +4,7 @@ import { createHash } from 'crypto';
 import { execFileSync } from 'child_process';
 import { writeManifest } from './tools/stamp-manifest.mjs';
 import { emitPacks } from '../../tools/i18n/pack_source.mjs';
+import { BUNDLE_OPTIONS } from './tools/bundle-options.mjs';
 
 /* The routes file is derived from the files the site serves, so the build writes it. It used to be a
    separate command somebody had to remember, and on 10 Dec a tree with two new font files shipped a
@@ -45,15 +46,14 @@ try {
   process.exit(1);
 }
 
-await build({
-  entryPoints: ['src/main.js'],
-  bundle: true,
-  minify: true,
-  format: 'iife',
-  target: 'es2020',
-  outfile: 'public/app.js',
-  logLevel: 'info',
-});
+await build({ ...BUNDLE_OPTIONS, outfile: 'public/app.js', logLevel: 'info' });
+
+/* The file this build just wrote has to be exactly the build of the source beside it. esbuild is
+   deterministic for this input, so a mismatch means the write did not land or the entry point is not
+   the one the tree thinks it is. Either way the shipped bundle would describe a tree that is not this
+   one, which is the defect the v5.79 archive carried: a public/app.js built before the src/kernel.js
+   its own src/main.js imports. */
+execFileSync(process.execPath, [new URL('./tools/guard-bundle-freshness.mjs', import.meta.url).pathname], { stdio: 'inherit' });
 
 // The build id comes from the commit, not from the clock.
 //
