@@ -28,6 +28,11 @@ inputs:
       renderer draws 2.25 times fewer pixels. Empty means the profile's own panel, unchanged.
       Do not change the dpi without changing the size to match: a different dpi is a different dp width and
       it moves every layout row with it.
+      Measured 2026-12-17 on ORION: the guest had -memory 4096 and reported MemTotal 3915 MB, so the tile
+      exhaustion was not a memory shortfall; and the WebView renderer flag file is inert on this image
+      (com.android.webview 101.0.4951.61, API 33), so no --force-gpu-mem-available-mb can move the budget
+      either. The panel is the lever that works, and 720x1280@280 is the shape to use: same 411dp, 2.25x
+      fewer pixels.
     required: false
     default: ''
   audio:
@@ -425,7 +430,7 @@ runs:
           # The panel, when a caller asked for one: same dp, fewer pixels, so the renderer draws less and
           # the layout rows measure the same layout. Printed with the reading so no log claims a panel it
           # did not get.
-          PANEL="${{ inputs.panel }}"; if [ -n "$PANEL" ]; then SIZE_PART="${PANEL%@*}"; DPI_PART="${PANEL#*@}"; adb shell wm size "$SIZE_PART" >/dev/null 2>&1; adb shell wm density "$DPI_PART" >/dev/null 2>&1; echo "=== panel asked for: $PANEL"; echo "=== panel now: $(adb shell wm size 2>/dev/null | tr -d '\r' | tail -1) / $(adb shell wm density 2>/dev/null | tr -d '\r' | tail -1)"; else echo "=== panel: the profile's own (pixel_2, 1080x1920/420dpi)"; fi
+          PANEL="${{ inputs.panel }}"; if [ -n "$PANEL" ]; then SIZE_PART="${PANEL%@*}"; DPI_PART="${PANEL#*@}"; adb shell wm size "$SIZE_PART" >/dev/null 2>&1; adb shell wm density "$DPI_PART" >/dev/null 2>&1; echo "=== panel asked for: $PANEL (set for this proof: same dp width, fewer pixels to raster)"; echo "=== panel now: $(adb shell wm size 2>/dev/null | tr -d '\r' | tail -1) / $(adb shell wm density 2>/dev/null | tr -d '\r' | tail -1)"; else echo "=== panel: the profile's own (pixel_2, 1080x1920/420dpi)"; fi
           bash tools/release/gate/device-setup.sh
           # The gate window's own logcat, started here and left running: every line this guest logs
           # between now and the emulator being torn down is in the file the next step reads. It is

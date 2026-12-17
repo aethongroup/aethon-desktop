@@ -671,6 +671,23 @@ jobs:
           # does not need Play services passes target: default, because an app that needs none cannot be killed by
           # them. This changes the image the app is measured on, nothing a person sees.
           target: default
+          # THE TILE BUDGET, WHICH IS NOT GUEST RAM. Three facts cost most of a night on 2026-12-17 and
+          # are recorded here so they are not re-learned:
+          #   1. chromium's "tile memory limits exceeded" is the renderer's own tile budget. Guest RAM does
+          #      not buy it back (measured 2026-12-12). Run 49973438044 had -memory 4096, the guest reported
+          #      MemTotal 3915 MB, and the app was still killed with the budget exhausted.
+          #   2. The WebView renderer flag file is INERT on this image: the gate writes
+          #      --force-gpu-mem-available-mb=2048 --disable-gpu-rasterization --disable-oop-rasterization,
+          #      and the renderer's own command line carries none of them (com.android.webview 101.0.4951.61,
+          #      API 33, target: default). No flag set here can move that budget.
+          #   3. The lever that works is the panel: tile count scales with the pixels the guest draws. 720x1280
+          #      at 280dpi is the profile's own 411dp at 2.25 times fewer pixels, so every layout row measures
+          #      the same layout on a renderer with room to draw it. The action's own note on `panel` says the
+          #      same, and warns that changing the dpi without changing the size moves every layout row.
+          # A panel that made the screen small enough for nothing to overflow would buy a green by shrinking the
+          # instrument; the fit judge's own control (CTRL_SIZE 1280x740, a grid the control makes scrollable) is
+          # what keeps that honest, and it runs inside this same gate on this same panel.
+          panel: '720x1280@280'
           # One line, not a block: reactivecircus runs each line of a script: block as its own sh -c,
           # so a block here would lose rc, and the exit-info would never be written at all because the
           # first line failing ends the step. This action's own comments record that trap twice.
