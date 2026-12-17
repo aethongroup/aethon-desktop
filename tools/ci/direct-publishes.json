@@ -1,0 +1,115 @@
+{
+ "lanes": {
+  "alhayat-android-publish.yml": {
+   "lines": [
+    659
+   ],
+   "why": "RECORD WHY THIS LANE MAY PUBLISH ALONE"
+  },
+  "almahdy-android.yml": {
+   "lines": [
+    1338
+   ],
+   "why": "RECORD WHY THIS LANE MAY PUBLISH ALONE"
+  },
+  "desktop-publish-draft.yml": {
+   "lines": [
+    240
+   ],
+   "why": "RECORD WHY THIS LANE MAY PUBLISH ALONE"
+  },
+  "eon-android-build.yml": {
+   "lines": [
+    903
+   ],
+   "why": "RECORD WHY THIS LANE MAY PUBLISH ALONE"
+  },
+  "forge-android.yml": {
+   "lines": [
+    680
+   ],
+   "why": "RECORD WHY THIS LANE MAY PUBLISH ALONE"
+  },
+  "forge-desktop2.yml": {
+   "lines": [
+    638
+   ],
+   "why": "RECORD WHY THIS LANE MAY PUBLISH ALONE"
+  },
+  "forge-mac-1017.yml": {
+   "lines": [
+    241
+   ],
+   "why": "RECORD WHY THIS LANE MAY PUBLISH ALONE"
+  },
+  "forge-web-release.yml": {
+   "lines": [
+    194
+   ],
+   "why": "RECORD WHY THIS LANE MAY PUBLISH ALONE"
+  },
+  "ident-android.yml": {
+   "lines": [
+    627,
+    712
+   ],
+   "why": "RECORD WHY THIS LANE MAY PUBLISH ALONE"
+  },
+  "ident-desktop-release.yml": {
+   "lines": [
+    2047
+   ],
+   "why": "RECORD WHY THIS LANE MAY PUBLISH ALONE"
+  },
+  "ident-mac-release.yml": {
+   "lines": [
+    458
+   ],
+   "why": "RECORD WHY THIS LANE MAY PUBLISH ALONE"
+  },
+  "lucid-control-gate.yml": {
+   "lines": [
+    288
+   ],
+   "why": "RECORD WHY THIS LANE MAY PUBLISH ALONE"
+  },
+  "nur-publish-from-build.yml": {
+   "lines": [
+    176
+   ],
+   "why": "RECORD WHY THIS LANE MAY PUBLISH ALONE"
+  },
+  "orion-android.yml": {
+   "lines": [
+    946,
+    1569
+   ],
+   "why": "RECORD WHY THIS LANE MAY PUBLISH ALONE"
+  },
+  "prism-android-1060-gate.yml": {
+   "lines": [
+    117
+   ],
+   "why": "RECORD WHY THIS LANE MAY PUBLISH ALONE"
+  },
+  "prism-build-android.yml": {
+   "lines": [
+    805
+   ],
+   "why": "RECORD WHY THIS LANE MAY PUBLISH ALONE"
+  },
+  "prism-desk-1060.yml": {
+   "lines": [
+    791
+   ],
+   "why": "RECORD WHY THIS LANE MAY PUBLISH ALONE"
+  },
+  "prism-desk-1061.yml": {
+   "lines": [
+    804
+   ],
+   "why": "RECORD WHY THIS LANE MAY PUBLISH ALONE"
+  }
+ },
+ "note": "Lanes that run gh release edit --draft=false themselves. Every one of these is a lane tools/release/publish-platforms.sh cannot protect; the reason is why it still does, and it is deleted when the lane is converted."
+}
