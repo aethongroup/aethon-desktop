@@ -49,6 +49,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      - name: The token this job needs, read before it is used
+        # This job reads the secret and refuses when it is empty; the guard is the same refusal in one
+        # place, and it leaves the marker the assertion at the end of this job asks for. Both are in this
+        # job because a marker does not cross a job boundary.
+        shell: bash
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job writes and reads, which the job token cannot"
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -363,3 +371,8 @@ jobs:
           compression-level: 0
 
           retention-days: 3
+      - name: Every secret this job needed was read through the guard
+        shell: bash
+        if: always()
+        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
+
