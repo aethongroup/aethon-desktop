@@ -198,6 +198,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      - name: The token this job needs, read before it is used
+        # This job reads the secret and refuses when it is empty; the guard is the same refusal in one
+        # place, and it leaves the marker the assertion at the end of this job asks for. Both are in this
+        # job because a marker does not cross a job boundary.
+        if: env.ALREADY_COVERED != '1'
+        shell: bash
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: bash tools/ci/require-secret.sh CF_API_TOKEN --why "the Cloudflare token this job deploys with"
       - name: The tree being built is the commit that triggered this run
         run: |
           set -e
@@ -1059,3 +1068,8 @@ jobs:
         # The half that survives the next workflow: a run that never called the guard cannot report
         # success, because this step asks for the marker the guard leaves and exits 3 without it.
         run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
+      - name: Every secret this job needed was read through the guard
+        shell: bash
+        if: always() && env.ALREADY_COVERED != '1'
+        run: bash tools/ci/require-secret.sh --assert-guarded CF_API_TOKEN
+
