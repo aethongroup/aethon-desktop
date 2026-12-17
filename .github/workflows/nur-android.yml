@@ -69,13 +69,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
-      - name: The token this job needs, read before it is used
-        # A lane that cannot read its token must refuse, not report clean. tools/ci/require-secret.sh
-        # exits 3 naming the secret and this reason when the value is empty or its probe fails, and
-        # leaves a marker the last step of this run asserts.
-        env:
-          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job publishes"
       - uses: actions/checkout@v4
         with:
           # THE HARNESS, FROM THIS RUN'S OWN COMMIT. The composite actions that run this product's gates take
@@ -1260,6 +1253,15 @@ jobs:
           cp "$(find apk -name '*.apk' | head -1)" "$GITHUB_WORKSPACE/Nour.apk"
           ls -l "$GITHUB_WORKSPACE/Nour.apk"
           sha256sum "$GITHUB_WORKSPACE/Nour.apk" | tee "$GITHUB_WORKSPACE/Nour.apk.txt"
+      - name: The token this job needs, read before it is used
+        # THIS JOB IS WHERE THE TOKEN IS USED, so the guard belongs here and nowhere else. The marker
+        # it leaves lives in this job's $RUNNER_TEMP: a call in another job cannot be seen by the
+        # assertion at the end of this one, and a call in a job that reads no secret is a read that
+        # exists only to satisfy a check.
+        shell: bash
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "publishing the release, which the job token cannot write"
       - name: Publish the APK to its release
         shell: bash
         env:
