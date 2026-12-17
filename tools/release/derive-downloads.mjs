@@ -2414,6 +2414,26 @@ for (const product of Object.keys(WEB_APPS)) {
        which is how PRISM's row came to say "unstamped" while its live app reported 1.0.122.
        When the app declares nothing, the row says so in as many words rather than leaving a build id in
        the version field and calling it unparsed. */
+    /* THE COMPARISON, AS A FIELD RATHER THAN A SENTENCE. The row already carries both numbers - the one
+       the asset states and the one the live app states - but a reader had to parse the prose to find
+       them, and every row also carried `compare: unparsed`, which is a different comparison (this row
+       against the previous feed) and says nothing about whether the file and the app agree. So a row
+       can now be checked instead of read: equal, behind, ahead, or cannot-order with the reason.
+       `behind` is the dangerous one - the file a visitor downloads is older than the version the row
+       states - and it is exactly what three of the five web rows did silently on 2026-12-16. */
+    w.assetCompare = (() => {
+      const why = (state, reason) => ({ state, asset: assetV || null, app: declared || null, why: reason });
+      if (!assetV && !declared) return why('cannot-order', 'neither the published zip nor the live app declares a version');
+      if (!assetV) return why('cannot-order', 'the published zip could not be read for its version');
+      if (!declared) return why('cannot-order', 'the live app declares no version');
+      if (assetV === declared) return { state: 'equal', asset: assetV, app: declared };
+      const order = compareVersions(assetV, declared);
+      if (order === 'unparsed') return why('cannot-order', 'the two are not both numeric, so neither can be ordered against the other');
+      /* 'ahead' is in the list because the comparison can come out that way - a zip built after the app
+         it is compared with - and folding it into 'equal' or 'behind' would be a lie in the field whose
+         whole purpose is to be believable. */
+      return { state: order < 0 ? 'behind' : 'ahead', asset: assetV, app: declared };
+    })();
     if (declared) {
       w.version = declared;
       w.versionSource = app + 'version.json';
@@ -3400,6 +3420,10 @@ for (const product of Object.keys(PRODUCTS)) {
         platforms[os].build = r.build === undefined ? null : r.build;
         platforms[os].versionSource = r.versionSource || null;
         if (r.versionNote) platforms[os].versionNote = r.versionNote;
+        /* The comparison is written with the row, not left in the generator's hands: a field that is
+           computed and then dropped is the same as one that was never computed, and the whole point of
+           it is that a reader can check the row instead of parsing the note. */
+        if (r.assetCompare) platforms[os].assetCompare = r.assetCompare;
       }
     }
     /* No web release means no web row. The generator used to write one pointing at the product's
