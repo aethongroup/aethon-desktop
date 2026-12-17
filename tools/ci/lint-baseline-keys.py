@@ -459,6 +459,26 @@ def report(fails, reviews, lines):
 
 
 SELFTEST = [
+    # One case per shape the table learned, and each one is a key that FITS the new shape and is still wrong: a
+    # shape that cannot produce a failing case is not a shape, it is a hole with a name.
+    ('key_words: the identity itself carries a run id',
+     {'a.txt': dict(parts=[('lines', None)], key_words=2, note='x')},
+     {'a.txt': 'tools/ci/run-50065263707.mjs 2 carried over 2026-12-17, not yet given a deadline'}, 1),
+    ('key_words: the same line with a clean identity - the date in the reason is prose, not the key',
+     {'a.txt': dict(parts=[('lines', None)], key_words=2, note='x')},
+     {'a.txt': 'tools/ci/check.mjs 1 carried over 2026-12-17, not yet given a deadline'}, 0),
+    ('numeric_key_ok: a key that is a date rather than an artifact id',
+     {'a.json': dict(parts=[('map', 'assets')], numeric_key_ok=True, note='x')},
+     {'a.json': {'assets': {'2026-12-17': {'sha256': 'abc'}}}}, 1),
+    ('numeric_key_ok: an asset id, which is what the flag is for',
+     {'a.json': dict(parts=[('map', 'assets')], numeric_key_ok=True, note='x')},
+     {'a.json': {'assets': {'826902814': {'sha256': 'abc'}}}}, 0),
+    ('records+identity: the name is the key and a line field beside it is still fatal',
+     {'a.json': dict(parts=[('records', 'entries')], identity=['name'], note='x')},
+     {'a.json': {'entries': [{'name': 'RELEASE_TOKEN', 'line': 41}]}}, 1),
+    ('records+identity: a probe beside the name is evidence, not a position',
+     {'a.json': dict(parts=[('records', 'entries')], identity=['name'], note='x')},
+     {'a.json': {'entries': [{'name': 'RELEASE_TOKEN', 'probe': 'github:private-contents-read'}]}}, 0),
     ('a key carrying a line number',
      {'a.json': dict(parts=[('records', 'entries')], note='x')},
      {'a.json': {'entries': [{'file': 'w.yml', 'where': 'finalize :: Publish (line 141 of the step)'}]}}, 1),
