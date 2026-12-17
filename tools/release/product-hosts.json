@@ -1,0 +1,8 @@
+{
+  "note": "Hosts a build or a check needs, in one place, so that no script carries a default that turns a missing input into a plausible production host. Read with tools/release/host-from-config.sh <key>, which exits 3 naming the key when it is absent. A value here that goes stale (a deployment-suffixed host) fails in one place instead of quietly in each reader.",
+  "hosts": {
+    "alhayat-room-classroom": "https://alhayat-789.pages.dev/",
+    "hub-feed": "https://datum-dl.pages.dev/version/hub",
+    "hub-build": "https://datum-hub-4o8.pages.dev/build.json"
+  }
+}
