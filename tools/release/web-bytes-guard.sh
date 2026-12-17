@@ -33,7 +33,7 @@ PRODUCT="${1:-}"
 if [ "$PRODUCT" = "--self-test" ]; then SELFTEST=1; else SELFTEST=0; fi
 case "$PRODUCT" in -*|"") [ "$SELFTEST" = "1" ] || { echo "usage: web-bytes-guard.sh <product in tools/release/products.json> [--site URL] [--tree DIR] [--preview]" >&2; exit 3; } ;; esac
 shift
-SITE=""; TREE=""; PREVIEW=0; VERSION_DOC=""; TREE_VERSION_DOC=""; DERIVE_FROM=""
+SITE=""; TREE=""; PREVIEW=0; VERSION_DOC=""; TREE_VERSION_DOC=""; DERIVE_FROM=""; TREE_BUILD_DECLARED=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --site) SITE="${2:-}"; shift 2 ;;
@@ -41,6 +41,7 @@ while [ $# -gt 0 ]; do
     --preview) PREVIEW=1; shift ;;
     --version-doc) VERSION_DOC="${2:?--version-doc needs a path}"; shift 2 ;;
     --tree-version) TREE_VERSION_DOC="${2:?--tree-version needs a path}"; shift 2 ;;
+    --tree-build) TREE_BUILD_DECLARED="${2:?--tree-build needs the id the tree carries}"; shift 2 ;;
     *) echo "unknown argument: $1" >&2; exit 3 ;;
   esac
 done
@@ -209,7 +210,16 @@ PY
 # is in git), and the committed source root for one whose served directory is generated - the room builds
 # deploy/public from app/, and build-id.py refuses a directory it cannot read through git.
 DERIVE_ROOT="${DERIVE_FROM:-$TREE}"
-TREE_BUILD=$(python3 tools/release/build-id.py "$PRODUCT" --from-tree "$DERIVE_ROOT" 2>/dev/null | tail -1)
+# A product whose id is content-addressed by ITS OWN tool cannot be re-derived here: almahdy's
+# buildstamp.py hashes the assembled payload's file list with its own blanking rules, and a second
+# derivation over the same tree answers a different id (measured 2026-12-17: buildstamp v0291d5f,
+# build-id.py vb0b976b). Two derivations that agree today disagree tomorrow, so the caller passes the id
+# the tree's own document carries, and this guard compares that against what the site serves.
+if [ -n "$TREE_BUILD_DECLARED" ]; then
+  TREE_BUILD="$TREE_BUILD_DECLARED"
+else
+  TREE_BUILD=$(python3 tools/release/build-id.py "$PRODUCT" --from-tree "$DERIVE_ROOT" 2>/dev/null | tail -1)
+fi
 
 # A declared re-id that can no longer fire is a dead exception nobody remembers writing. Say so, once, and
 # keep going: the entry is spent the moment the site serves its "to".

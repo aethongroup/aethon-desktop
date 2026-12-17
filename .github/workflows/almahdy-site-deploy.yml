@@ -122,6 +122,21 @@ jobs:
         # here, where the product is checked out, and before the publish rather than after it.
         run: bash tools/ci/site-deploy-promote-test.sh almahdy-store-src/deploy.sh
 
+      # The bytes may not move under a version that did not - the same rule the other five site deploys
+      # share (tools/release/web-bytes-guard.sh). almahdy joins as a caller, not as a copy, with one
+      # difference that is the product's own: its id is content-addressed by buildstamp.py inside the
+      # payload, so the id is the one the tree's own document carries rather than one re-derived here.
+      # Measured on 2026-12-17 this refuses: the tree says v0291d5f, the site already serves v2d6bb4b, both
+      # labelled 1.0.26 - so the label has to move before these bytes can be served.
+      - name: The bytes do not move under a version that did not
+        shell: bash
+        run: |
+          set -uo pipefail
+          bash tools/release/web-bytes-guard.sh almahdy \
+            --tree almahdy-store-src \
+            --tree-version almahdy-store-src/version.json \
+            --tree-build "$(python3 -c "import json;print(json.load(open('almahdy-store-src/version.json'))['id'])")"
+
       - name: The product's own gated deploy
         # From the product's own directory: deploy.sh calls gate/ and buildstamp.py by relative path.
         working-directory: almahdy-store-src
