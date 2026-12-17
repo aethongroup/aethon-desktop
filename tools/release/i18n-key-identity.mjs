@@ -63,7 +63,7 @@ const dir = arg('dir'), refFile = arg('ref'), byCount = process.argv.includes('-
 if (!dir || (!refFile && !byCount)) { console.error('usage: i18n-key-identity.mjs --dir D (--ref EN_FILE | --by-count) | --selftest'); process.exit(2); }
 const refKeys = refFile ? new Set(Object.keys(objectOf(fs.readFileSync(path.join(dir, refFile), 'utf8')))) : null;
 if (refFile && !refKeys.size) { console.error('FAIL: the reference ' + refFile + ' holds no keys, so nothing can be compared'); process.exit(2); }
-const files = fs.readdirSync(dir).filter((f) => (ext ? f.endsWith('.' + ext) : /\.(json|js)$/.test(f)) && !/^(index|notice|provenance|unreferenced)\.(json|js)$/.test(f) && f !== refFile && !/^en\.(json|js)$/.test(f));
+const files = fs.readdirSync(dir).filter((f) => (ext ? f.endsWith('.' + ext) : /\.(json|js)$/.test(f)) && !/^(index|notice|provenance|unreferenced|terms)\.(json|js)$/.test(f)   /* terms.json is a product's vocabulary, not a pack: its keys are English terms, not source strings */ && f !== refFile && !/^en\.(json|js)$/.test(f));
 const packs = {};
 for (const f of files) { try { packs[f] = Object.keys(objectOf(fs.readFileSync(path.join(dir, f), 'utf8'))); } catch (e) { console.error('FAIL: ' + f + ' did not parse: ' + e.message); process.exit(1); } }
 if (!Object.keys(packs).length) { console.error('FAIL: no packs read from ' + dir); process.exit(2); }
