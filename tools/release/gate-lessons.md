@@ -3563,3 +3563,22 @@ skip on the flag.
 That is today's behaviour for any non-zero exit, so nothing regresses and nothing is wrong with the guard: it is
 one caller that has not learned the fourth meaning yet. When anyone is next in that file, adopt it the same way
 downloads-page.yml does. Recorded here so it is found in a note rather than in a red.
+
+## A cancelled leg is not a verdict, and a gate that cannot pass is not a gate
+
+Two things from the Al-Hayat Room 1.5.25 desktop cut, both worth carrying.
+
+**A cancelled sibling says nothing about itself.** The three desktop legs run with fail-fast, so when linux and
+windows failed the mac leg was killed before it started. That cancellation was read for a week as "the mac build
+does not exist", and work was planned to add a leg that was already there. The dmg target was in the electron
+builder config, the leg ran, and on 2026-12-17 it built two dmgs - x64 and arm64 - and a `-mac.sha256` on the
+first cut that got far enough to publish. Read a cancelled job as "not measured", never as a failure of the
+thing it would have measured, and check whether a sibling's failure is why it never ran.
+
+**The ORION publish lane's feed wait could never pass on any version.** It polled
+`/version/orion/android.json`, which the router answers with `404 bad_path` - the `.json` suffix is not a route -
+and its condition read `d["advertised"]["pin"]`, a key the feed does not carry at all. Every round parsed a 404
+body, printed `? error`, and twenty rounds failed; the run went red and nobody read the output, because the same
+step had been "green" only on runs where the version was already public. A gate whose failure is never read is
+the same as a sweep that measures nothing: it is trusted and it measures nothing. When a step has been red for
+a while, read what it printed rather than re-running it.
