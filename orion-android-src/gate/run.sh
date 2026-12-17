@@ -1284,16 +1284,18 @@ echo "--- the fit judge goes red on a chevron that is really hidden"
 # applies `wm size` and writes PANEL_WIDTH_PX into the job environment, so the number the contrast floor is
 # derived from is the number that was actually set, and this file does no adb read of its own.
 #
-# WHY THAT MOVED. The first version read it here, with `adb shell wm size | tr | sed`, and on 2026-12-17 the
-# run carrying it died at this exact spot with "run.sh: line 1275: VR_JSON: unbound variable" twice and then
-# "$1: unbound variable" - and nothing in the file explains it: the hash line at the top of this file proves
-# which bytes ran, line 1275 was the echo below, no use of VR_JSON in this file is unguarded, no trap names it,
-# and no sourced file or composite action defines it. The crash then moved to line 1295 when this file grew by
-# twenty lines, which says the failing command is inside this block and not wherever the line number points.
-# So the block is gone: if the crash goes with it, the read was implicated and the mechanism is still open; if
-# the crash stays, it was never this block and the next suspect is the environment the gate runs in.
+# WHY THE LINE NUMBER MOVED, AND WHAT IT ACTUALLY WAS. The first version read the panel here with an adb call,
+# and on 2026-12-17 that run died at this spot with "run.sh: line 1275: VR_JSON: unbound variable" twice and
+# then "$1: unbound variable". Nothing explained it: the hash line proved which bytes ran, no use of VR_JSON
+# is unguarded, no trap names it. The cause was the sentence below - an apostrophe inside the
+# ${PANEL_WIDTH_PX:-...} default. bash quote-processes the word inside ${}, so that apostrophe opened a quote
+# that only closed at the next one further down the file, and every line in between was swallowed into the
+# word. That is why the line number pointed at the start of the parse unit and why the variable it named came
+# from a line far below. The message says "label scale" for that reason: no apostrophe inside a ${} default.
+# Proved by truncating this file at this line - with the apostrophe bash -n says "unexpected EOF while looking
+# for matching '", without it bash -n is clean at the same truncation.
 PANEL_WIDTH_PX="${PANEL_WIDTH_PX:-}"
-echo "--- panel width for the contrast floor: ${PANEL_WIDTH_PX:-not set by the action (contrast.py derives it from the labels' scale)}"
+echo "--- panel width for the contrast floor: ${PANEL_WIDTH_PX:-not set by the action (contrast.py derives it from the label scale)}"
 
 CTRL_SIZE=1280x740
 adb shell wm size "$CTRL_SIZE" >/dev/null 2>&1
