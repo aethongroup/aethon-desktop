@@ -1053,8 +1053,9 @@ function renderSuggest() {
   $('#welcomeH1').textContent = S.name ? t('Hi {name}', { name: S.name }) : t('welcomeH1');
   $('#welcomeP').textContent = t('welcomeP');
   const st = $('#heroState'); st.innerHTML = '';
-  st.appendChild(el('span', 'pill', 'Lucid'));
-  st.appendChild(el('span', 'pill', navigator.onLine ? t('Online') : t('Offline')));
+  /* The two pills that used to sit here said "Lucid" and Online/Offline, which the header already
+     says with its name and its dot. A fact stated twice on one screen is a fact that can disagree
+     with itself, so they are gone rather than relabelled. */
 }
 
 function providerLabel() {
