@@ -139,6 +139,25 @@ def _field(step, name):
     return None
 
 
+def sparse_dirs(steps):
+    """The sparse-checkout patterns of every checkout in this job, as written."""
+    out = set()
+    for step in steps:
+        txt = _step_text(step)
+        if 'actions/checkout' not in txt:
+            continue
+        for m in re.finditer(r'^\s*sparse-checkout:\s*(.*)$', txt, re.M):
+            v = m.group(1).strip()
+            if v:
+                out.add(v.strip('|').strip())
+        # the block form: a `sparse-checkout: |` line followed by indented patterns
+        for blk in re.finditer(r'^\s*sparse-checkout:\s*\|\s*\n((?:\s+-?\s*\S.*\n)+)', txt, re.M):
+            for line in blk.group(1).splitlines():
+                if line.strip():
+                    out.add(line.strip())
+    return {x for x in out if x and x != '|'}
+
+
 def _step_id(step):
     """A step's id, written either as `- id: x` on the dash line or as a field of its own."""
     inline = re.match(r'^\s*-\s*id:\s*(\S+)\s*$', step[0]) if step else None
@@ -174,6 +193,7 @@ def _self_checkout_dirs(steps):
 def placement_problems(text):
     """[(kind, job, secret, detail)] - guards and assertions that cannot work where they are."""
     problems = []
+    seen_sparse = set()
     for job, body in _jobs(text):
         steps = _steps(body)
         dirs = set()
@@ -202,6 +222,18 @@ def placement_problems(text):
             # later. It was skipped, the pins step used the token anyway, and step 31 exited 3. Placement by
             # file position rather than by job is the same defect the sweep fixed in 66 files this morning;
             # this is its condition-shaped half.
+            # A guard runs from the repository root, and a job that checks this repository out SPARSE may not
+            # have tools/ci in the tree it checks out: `sparse-checkout: tools/release` leaves the guard's own
+            # script absent and the step dies 127 before it can guard anything. Measured 2026-12-17 on run
+            # 50133890287, PRISM's publish job: "bash: tools/ci/require-secret.sh: No such file or directory".
+            # The path check above cannot see this - the checkout is at the root, so the directory exists.
+            sparse = sparse_dirs(steps)
+            if sparse and not any('tools/ci' in x for x in sparse) and ('SPARSE-CHECKOUT-MISSES-GUARD', job) not in seen_sparse:
+                seen_sparse.add(('SPARSE-CHECKOUT-MISSES-GUARD', job))
+                problems.append(('SPARSE-CHECKOUT-MISSES-GUARD', job, ','.join(sorted(asserts | calls)) or 'ANY',
+                                 'this job checks this repository out sparse (%s) and the sparse list does not name '
+                                 'tools/ci, so tools/ci/require-secret.sh is not in the tree the guard runs from'
+                                 % ', '.join(sorted(sparse))))
             cond = _field(step, 'if') or ''
             earlier_ids = {_step_id(s) for s in steps[:i]}
             earlier_ids.discard(None)
@@ -314,6 +346,7 @@ PLACEMENT_WHY = {
     'GUARD-IN-JOB-THAT-READS-NOTHING': 'the job does not read the secret, so the guard is decoration',
     'GUARD-UNREACHABLE': 'the script is not at that path in that job, so the step exits 127',
     'GUARD-CONDITION-UNREACHABLE': 'the condition tests an output of a step that has not run yet, so the guard is skipped every run and the assertion at the end of the job fails',
+    'SPARSE-CHECKOUT-MISSES-GUARD': 'the job checks this repository out sparse without tools/ci, so the guard step exits 127 before it can guard anything',
 }
 
 
@@ -575,6 +608,53 @@ def self_test():
         if: always() && steps.newer.outputs.deployed == 'yes'
         run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
 """)
+        # The sparse case, from run 50133890287 (2026-12-17): PRISM's publish job checks this repository out
+        # with `sparse-checkout: tools/release`, runs the guard from the root, and dies 127 because tools/ci
+        # is not in the tree. The pair is the same file with tools/ci added.
+        wf('sparse.yml', """jobs:
+  publish:
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/release
+          persist-credentials: false
+      - name: The token this job needs, read before it is used
+        env:
+          T: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why x
+      - name: use
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: gh release view
+      - name: Every secret this job needed was read through the guard
+        if: always()
+        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
+""")
+        wf('sparseok.yml', """jobs:
+  publish:
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/release tools/ci
+          persist-credentials: false
+      - name: The token this job needs, read before it is used
+        env:
+          T: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why x
+      - name: use
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: gh release view
+      - name: Every secret this job needed was read through the guard
+        if: always()
+        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
+""")
+        found4 = scan(d)
+        case(sorted({x[0] for x in found4.get('sparse.yml', {}).get('placement', [])}) == ['SPARSE-CHECKOUT-MISSES-GUARD'],
+             'a sparse checkout without tools/ci fails the guard step with 127 - run 50133890287, PRISM publish',
+             str(found4.get('sparse.yml', {}).get('placement')))
+        case(found4.get('sparseok.yml', {}).get('placement', []) == [],
+             'the same job with tools/ci in the sparse list is clean', str(found4.get('sparseok.yml', {}).get('placement')))
         found3 = scan(d)   # these two files were written after the scan above
         # One problem, not two: the assertion sits after `- id: newer`, so its own condition is reachable, and
         # that is exactly why the run looked like a guard that ran and a check that failed. Only the guard, which

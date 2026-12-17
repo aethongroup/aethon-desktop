@@ -85,6 +85,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             site
+            tools/ci
 
       - name: The token read the tree, and the tree is the site
         id: tree
