@@ -18,6 +18,19 @@ usage:
   lint-secret-guards.py --write      record today's list (debt, and it may only shrink)
   lint-secret-guards.py --self-test  prove each ending on files it writes itself
 exit: 0 nothing new is unguarded, 1 a workflow reads a secret with no guard and the record does not know it, 3 nothing read
+
+WHAT A RECORDED LINE MEANS. Every entry in the record - an unguarded file, a misplaced step, an unguarded
+job/secret pair - is a decision someone took after looking, and its `why` is the reason. So the record is not a
+to-do list, and the two ways to get it wrong are both silent:
+
+  a guard added to a recorded pair is a change to a decision, not a fix. The 60 pairs with no checkout cannot run
+  the shared script there at all; the 25 whose job never refuses on an empty value gain a guard that changes
+  nothing a person can see; the 13 read before the checkout and the 3 that check out another repository would get
+  a step that exits 127. Each of those needs its own reason replaced by the change, in the same commit.
+
+  a recorded pair that has disappeared is a stale claim, and it fails the check rather than passing quietly. Fix it
+  by removing the line with the reason the pair is gone (the file deleted, the job renamed, the secret no longer
+  read), never by re-recording the whole list with --write, which would drop every other decision's reason too.
 """
 import json
 import os
