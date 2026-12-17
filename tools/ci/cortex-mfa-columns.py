@@ -27,21 +27,22 @@ def alters():
 
 
 def run(sql):
+    """Run one statement and return (combined output, exit code).
+
+    No JSON parsing: wrangler prints banners and warnings around its output, and a parser that needs the
+    output to be exactly JSON fails on a call that worked. The caller decides from the text.
+    """
     p = subprocess.run(['npx', '--yes', 'wrangler@3', 'd1', 'execute', 'cortex-cloud-db', '--remote',
-                        '--command', sql, '--json'], capture_output=True, text=True)
-    raw = p.stdout[p.stdout.find('{'):] if '{' in p.stdout else ''
-    try:
-        return json.loads(raw), p.returncode
-    except Exception:
-        return None, p.returncode or 1
+                        '--command', sql], capture_output=True, text=True)
+    return (p.stdout or '') + (p.stderr or ''), p.returncode
 
 
 def columns(table):
-    data, rc = run('PRAGMA table_info(%s)' % table)
-    if not data or rc != 0:
+    out, rc = run("SELECT name FROM pragma_table_info('%s')" % table)
+    if rc != 0:
+        print('  pragma failed for %s: %s' % (table, out.strip().splitlines()[-1] if out.strip() else 'no output'))
         return None
-    res = data[0].get('results', []) if isinstance(data, list) else data.get('results', [])
-    return {str(r.get('name')) for r in res}
+    return set(re.findall(r'\b([a-z_][a-z0-9_]*)\b', out))
 
 
 def main():
@@ -57,8 +58,8 @@ def main():
                 return 1
         if col in seen[table]:
             print('present  %s.%s' % (table, col)); skipped += 1; continue
-        data, rc = run('ALTER TABLE %s ADD COLUMN %s %s' % (table, col, rest))
-        ok = rc == 0 and (not data or data[0].get('success', True) if isinstance(data, list) else True)
+        out, rc = run('ALTER TABLE %s ADD COLUMN %s %s' % (table, col, rest))
+        ok = rc == 0 and 'error' not in out.lower()
         print(('added    ' if ok else 'FAILED   ') + '%s.%s  (%s)' % (table, col, f))
         if ok:
             added += 1; seen[table].add(col)
