@@ -94,6 +94,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      - name: The token this job needs, read before it is used
+        # This job reads the secret and refuses when it is empty; the guard is the same refusal in one
+        # place, and it leaves the marker the assertion at the end of this job asks for. Both are in this
+        # job because a marker does not cross a job boundary.
+        shell: bash
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: bash tools/ci/require-secret.sh CF_API_TOKEN --why "the Cloudflare token this job deploys with"
       - name: The window this run occupies, for the deployment record
         # The recorder refuses a host commit that is not this run's head_sha, and accepts one created between
         # the run's start and its end - which is how a deploy that stamps a commit is recorded honestly. That
@@ -446,3 +454,8 @@ jobs:
       # runs `wrangler pages deploy` with no --commit, so the host records the commit from the CI
       # environment, and the deployment provenance named (c309c60b) is a commit in this repository.
       # alhayat's record takes the site tree's commit instead, because its host names bench-alhayat's.
+      - name: Every secret this job needed was read through the guard
+        shell: bash
+        if: always()
+        run: bash tools/ci/require-secret.sh --assert-guarded CF_API_TOKEN
+
