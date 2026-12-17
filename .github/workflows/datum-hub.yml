@@ -78,6 +78,11 @@ jobs:
         # from a copy inside this repository that could drift from it - and did, in both directions,
         # on 2026-12-17: datum-hub carried a fix the build tree did not, and the build tree carried
         # one datum-hub did not.
+        #
+        # A pin is a hand-copied number and fails the way those fail: silently, with a build that
+        # succeeds and a fix that is not in it. hub-pin-drift.yml goes red when datum-hub main moves
+        # ahead of this file, naming the commits, so a release bumps the pin in the same change
+        # rather than shipping without the fix and saying nothing.
         run: |
           P=$(tr -d ' \r\n' < tools/release/datum-hub.pin)
           if ! printf '%s' "$P" | grep -Eq '^[0-9a-f]{40}$'; then
