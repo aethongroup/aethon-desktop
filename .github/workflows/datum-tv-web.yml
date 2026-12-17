@@ -17,6 +17,9 @@ permissions:
 jobs:
   web:
     runs-on: ubuntu-latest
+    # three steps: a build, an upload and a read-back. A job with no timeout can sit in progress forever and look exactly like a job that is
+    # working.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
