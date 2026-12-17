@@ -3747,3 +3747,15 @@ Two things to take from it beyond this file:
   document, the cache in front of it and the runner's view of it are three different facts.
 - Put the measurement in the comment. A query string on a URL looks like noise to the next reader,
   and the only thing that keeps it there is the sentence saying what it cost to learn.
+
+## A `git am` that refuses must abort the script, not fall through
+
+2026-12-17: a stale `.git/rebase-apply` from an earlier aborted `am` made the next `git am` refuse
+with `previous rebase directory .git/rebase-apply still exists but mbox given`. The script did not
+check its exit code, so it went on to commit what was staged - the revert - and the pin was written
+naming that revert. The fix landed and its own undoing in the same push, and only a hand comparison
+of the pin against the hub's main sha caught it.
+
+Two habits, both cheap: run every `am`/`apply` under `set -e` so a refusal ends the script, and make
+the *state the push leaves behind* the thing that is checked - the pin file against the API's main
+sha, not the exit code of the push.
