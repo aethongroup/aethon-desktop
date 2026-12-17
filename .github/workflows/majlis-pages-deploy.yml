@@ -33,36 +33,44 @@ jobs:
           path: majlis
       - name: Say which commit is being deployed
         run: echo "deploying aethongroup/majlis@$(git -C majlis rev-parse HEAD)"
-      - name: Deploy the Pages project
+      - name: Deploy the live entry, and refuse to deploy anything else
         env:
           # CF_API_TOKEN, not CLOUDFLARE_API_TOKEN: the repository's CLOUDFLARE_API_TOKEN is scoped to other
-          # services and answers "No access" on a Worker - which is exactly what the first run of this
-          # workflow got, "A request to the Cloudflare API (/accounts/***/workers/services/majlis) failed".
-          # alhayat-room-web-deploy.yml records the same distinction, and the CORTEX worker deploy proves
-          # CF_API_TOKEN can deploy a Worker and read its scripts.
+          # services and answers "No access" on a Worker.
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
           cd majlis
+          # ONE ENTRY. This repository carries two wrangler configs and only one of them belongs to the
+          # worker that serves the product:
+          #   rooms-worker/wrangler.jsonc  main index.js, ROOM -> class Room   <- the live entry
+          #   wrangler.jsonc               main src/worker.js, class Store    <- not this worker, ever
+          # Measured 2026-12-17: a deploy of the root config created a worker named majlis that nobody
+          # reads, while the host majlis-rooms went on serving its hand-uploaded build; and a deploy of the
+          # root config against the host was refused because that tree does not export the class Room the
+          # live Durable Objects depend on. So the entry is asserted here rather than chosen by habit.
+          ENTRY=rooms-worker/wrangler.jsonc
+          test -f "$ENTRY" || { echo "FAIL: $ENTRY is not in this tree"; exit 1; }
           test -f public/index.html || { echo "FAIL: no public/index.html in this tree"; exit 1; }
-          # THIS PROJECT IS A WORKER, NOT A PAGES PROJECT, and that is measured rather than assumed: the tree
-          # carries wrangler.jsonc with main src/worker.js, assets ./public and durable-object bindings, and
-          # wrangler.toml beside it with pages_build_output_dir. The first run of this workflow used
-          # "pages deploy" and wrangler answered with a warning that wrangler.jsonc lacks pages_build_output_dir,
-          # deployed something, and the host still answered the SPA's HTML for /version/web.json. A worker deploy
-          # against its own config is the path that matches the project.
-          # --name majlis-rooms, because the name in this tree's wrangler.jsonc is not the name of the
-          # worker that serves the product. Measured 2026-12-17: a deploy under the tree's own name created
-          # a worker called majlis, it answers /version.json with the right build, and the host the fleet
-          # reads - majlis-rooms.aethongroup.workers.dev, recorded in tools/ci/surfaces.json as a worker
-          # whose build is uploaded BY HAND - answered the app shell for every path including /version.json.
-          # So every deploy tonight published a worker nobody reads. This publishes to the host itself.
-          # The hand-uploaded bytes were captured first and are kept at
-          # /downloads/majlis-hand-upload-2026-12-17/ in the deploying workspace: the live shell, app.js,
-          # app.css, sw.js and manifest, sha256 recorded. The tree is ahead of all of them - app.js gains 287
-          # lines and loses none that the tree does not already carry - and the live shell has no build stamp.
-          npx --yes wrangler@3 deploy --config wrangler.jsonc --name majlis-rooms 2>&1 | tail -20
+          # The class the live Durable Objects depend on must be exported by the module being deployed, or
+          # Cloudflare refuses the version after uploading every asset - say it before the upload instead.
+          node -e '
+            const fs = require("fs");
+            const src = fs.readFileSync("rooms-worker/index.js", "utf8");
+            const m = src.match(/export\s*\{([^}]*)\}/);
+            const names = m ? m[1].split(",").map((x) => x.trim()) : [];
+            if (!names.includes("Room")) {
+              console.log("FAIL: rooms-worker/index.js does not export Room, which the live Durable Objects depend on: " + names.join(","));
+              process.exit(1);
+            }
+            console.log("PASS: the entry exports Room");
+          '
+          # The name is asserted too: this deploys to the script that serves the product, and a config whose
+          # name is majlis-rooms-live is deployed under --name so it lands on the host and not on a sibling.
+          grep -q '"name": "majlis-rooms-live"' "$ENTRY" || { echo "FAIL: $ENTRY does not name majlis-rooms-live as its own script"; exit 1; }
+          echo "deploying $ENTRY as majlis-rooms"
+          npx --yes wrangler@3 deploy --config "$ENTRY" --name majlis-rooms 2>&1 | tail -20
       - name: Ask the host which build it is
         # The point of this deploy: /version/web.json answered the SPA's HTML before it, because the catch-all
         # rewrite answers every unknown path. It answers the deployment's own version.json now, and this says
