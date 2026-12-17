@@ -228,7 +228,14 @@ concurrency:
   # bodies - while dl-worker-deploy run 50115117228 (17:33) was replacing the worker underneath it. All of
   # those rows answer 200 with their digest now. A group that varies on who asked is a group that cannot
   # serialise anything, because the only thing it separates is the two callers most likely to collide.
-  group: datum-dl-publish
+  # CONSTANT PER WORKFLOW, NOT ACROSS WORKFLOWS. A constant name is repository-wide, so `datum-dl-publish`
+  # made every workflow carrying it share one lane - and a long desktop run, or a cancelled one still winding
+  # down, blocked the feed rebuild behind it. Measured 2026-12-17: three ask-feed-rebuild dispatches were
+  # cancelled at 19:15-19:18 and the next two feed rebuilds sat pending with no jobs created at all.
+  # ${{ github.workflow }} is still constant for THIS workflow, which is the defect being fixed - a push deploy
+  # and a manual dispatch of the same workflow sharing one lane - without making unrelated workflows queue
+  # behind each other.
+  group: ${{ github.workflow }}
   cancel-in-progress: false
 
 env:
