@@ -1153,6 +1153,13 @@ jobs:
           if-no-files-found: warn
 
           retention-days: 7
+
+      - name: Every secret this job needed was read through the guard
+        if: always() && steps.build.outputs.signed == 'release' && env.PUBLISH == 'true'
+        # The marker the guard leaves is in this job's temp directory and does not cross a job
+        # boundary, so this step sits in the job that called it. In any other job it exits 3 on
+        # every run - a real check measuring a job that cannot satisfy it.
+        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
   updater:
     # Proves the in-app updater on a real Android runtime: install the older published build, let the
     # app find this run's newer release by itself, and read the installed version back afterwards.
@@ -1663,8 +1670,3 @@ jobs:
           gh release edit "$TAG" --repo ${{ github.repository }} --draft=true
           echo "REVERTED: $TAG is a draft again, so nothing the feed does not carry stays public"
           exit 1
-      - name: Every secret this run needed was read through the guard
-        if: always()
-        # The half that survives the next workflow: a run that never called the guard cannot report
-        # success, because this step asks for the marker the guard leaves and exits 3 without it.
-        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
