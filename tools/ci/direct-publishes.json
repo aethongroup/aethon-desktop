@@ -31,12 +31,6 @@
    ],
    "why": "RECORD WHY THIS LANE MAY PUBLISH ALONE"
   },
-  "forge-mac-1017.yml": {
-   "lines": [
-    241
-   ],
-   "why": "RECORD WHY THIS LANE MAY PUBLISH ALONE"
-  },
   "forge-web-release.yml": {
    "lines": [
     194
@@ -100,7 +94,6 @@
   "desktop-publish-draft.yml",
   "eon-android-build.yml",
   "forge-desktop2.yml",
-  "forge-mac-1017.yml",
   "forge-web-release.yml",
   "ident-desktop-release.yml",
   "ident-mac-release.yml",
