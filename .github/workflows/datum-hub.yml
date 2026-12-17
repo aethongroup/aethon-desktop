@@ -58,6 +58,10 @@ jobs:
       tag: ${{ steps.v.outputs.tag }}
       datum_hub_sha: ${{ steps.pin.outputs.datum_hub_sha }}
     steps:
+      # The pin is a file in this tree, so this job needs the tree. Without it the pin step failed
+      # with "No such file or directory" on the first run that tried it - which is what a run proves
+      # and a parse does not.
+      - uses: actions/checkout@v4
       - id: v
         run: |
           if [ -n "${{ github.event.inputs.version }}" ]; then
