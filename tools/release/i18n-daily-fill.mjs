@@ -39,6 +39,20 @@ const LIMIT = Number(opt('limit', '40'));
 // The route is an argument, or TR_BASE, or the committed host in product-hosts.json - never a default literal
 // here. It defaulted to the live translator, which the defaulted-inputs check refuses: a worker host goes stale
 // when the worker is recreated, and a fill spending the wrong route is the shape this lane already paid for once.
+const ROOT = opt('root', '.');
+/* The route's host comes from tools/release/product-hosts.json through that file's one reader, never from a
+   literal here: a default that resolves to a live host is exactly what the defaulted-inputs check refuses, and a
+   fill that spends the wrong route is a shape this lane has already paid for once. The reader exits 3 naming the
+   key when it is absent, and this refuses to invent one. */
+function readHost(key) {
+  try {
+    return execSync('bash ' + JSON.stringify(path.join(ROOT, 'tools/release/host-from-config.sh')) + ' ' + JSON.stringify(key),
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  } catch (e) {
+    process.stderr.write('COULD-NOT-RUN: ' + key + ' is not in tools/release/product-hosts.json, so this fill has no route and will not invent one\n');
+    process.exit(3);
+  }
+}
 const BASE = (opt('url', process.env.TR_BASE || readHost('translate-worker'))).replace(/\/+$/, '');
 const PATHS = { m2m: opt('path', '/translate'), instruct: opt('instruct-path', '/translate-instruct') };
 if (/\/api(\/|$)|\/chat|pages\.dev/i.test(BASE)) {
@@ -47,7 +61,6 @@ if (/\/api(\/|$)|\/chat|pages\.dev/i.test(BASE)) {
 }
 for (const [k, v] of Object.entries(PATHS)) if (!v.startsWith('/')) { console.error('REFUSING: --' + k + ' path must start with /'); process.exit(2); }
 const ROUTE_TAG = BASE.replace(/^https?:\/\//, '') + PATHS.m2m;
-const ROOT = opt('root', '.');
 const fail = (c, m) => { process.stderr.write('FAIL: ' + m + '\n'); process.exit(c); };
 
 const CONFIG = {
