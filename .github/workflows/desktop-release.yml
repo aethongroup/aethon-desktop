@@ -664,7 +664,11 @@ jobs:
         run: |
           set -e
           cd work/app/dist
-          sha256sum *.AppImage *.deb > "$PRODUCT-$VERSION-linux.sha256"
+          # A sidecar has to name the file a person will download. GitHub replaces the spaces in an
+          # uploaded asset's name with dots, so "Al-Hayat Room-1.5.25-x64.dmg" is served as
+          # "Al-Hayat.Room-1.5.25-x64.dmg". Measured 2026-12-17: the sidecar named the spaced form while
+          # the asset was the dotted one, so `sha256sum -c` failed on a good download.
+          sha256sum *.AppImage *.deb | awk '{h=$1; $1=""; sub(/^[ \t]+/,""); gsub(/ /,"."); print h"  "$0}' > "$PRODUCT-$VERSION-linux.sha256"
           cat "$PRODUCT-$VERSION-linux.sha256"
           # This leg creates nothing. A release created by whichever leg got there first is the state
           # that gets orphaned: cancel the run and a draft sits there with one platform on it, invisible
@@ -1066,7 +1070,7 @@ jobs:
           # line's first field, which was "#". `sha256sum -c` tolerates a comment on GNU 8.32 and nobody has
           # measured the BSD shasum a Mac user runs. So the checksum file is a checksum file, exactly what
           # every reader already expects, and the machine is a sibling asset with the same stem.
-          sha256sum *.exe > "$PRODUCT-$VERSION-windows.sha256"
+          sha256sum *.exe | awk '{h=$1; $1=""; sub(/^[ \t]+/,""); gsub(/ /,"."); print h"  "$0}' > "$PRODUCT-$VERSION-windows.sha256"
           cat "$PRODUCT-$VERSION-windows.sha256"
           printf '# built on %s at commit %s\n' "${IMAGE_BUILD:-unknown}" "$GITHUB_SHA" \
             > "$PRODUCT-$VERSION-windows.build.txt"
@@ -1435,7 +1439,7 @@ jobs:
         run: |
           set -e
           cd work/app/dist
-          sha256sum *.dmg > "$PRODUCT-$VERSION-mac.sha256"
+          sha256sum *.dmg | awk '{h=$1; $1=""; sub(/^[ \t]+/,""); gsub(/ /,"."); print h"  "$0}' > "$PRODUCT-$VERSION-mac.sha256"
           cat "$PRODUCT-$VERSION-mac.sha256"
           # This leg creates nothing. A release created by whichever leg got there first is the state
           # that gets orphaned: cancel the run and a draft sits there with one platform on it, invisible
