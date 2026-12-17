@@ -324,4 +324,204 @@ if (window.sxUpdateBridge()) {
   _ota.onerror = function () { window.sxOtaError = 'the update card did not load'; };
   document.head.appendChild(_ota);
 }
+</script><!-- sx-local-authoring:start -->
+<script>
+/* Authoring with no connection.
+ *
+ * The console's New and Import are server calls: New prompts for a name and POSTs it, Import reads a file and
+ * POSTs it, and with the radio off both alert "The server could not answer just now" and create nothing. That
+ * is measured, not assumed - the 12:37 run on 2.2.62 pressed New, typed a name, pressed OK, and the console
+ * came back to the same fifteen controls with no workflow and no editor.
+ *
+ * So this keeps a workflow on the phone when the server cannot be reached, and shows it as what it is. Two
+ * rules, both from the same idea: a person should never have to guess which list they are looking at.
+ *   1. A local workflow is a different thing from a server one - its own section, its own words, its own rows.
+ *      Not the same card with a badge.
+ *   2. It says so until a merge exists. Coming back online does not hide it and does not copy it: the section
+ *      is repainted on every re-render, and it always says "On this device, not synced yet".
+ * There is no sync here on purpose. Sync is a second step, and a half-merge that silently duplicates is worse
+ * than a visible gap.
+ */
+window.SX_LOCAL_AUTHORING=(function(){
+  var MARK='On this device, not synced yet';
+  var ROW='sx-local-wf';
+  var BOX='sx-local';
+
+  function defaultGraph(){
+    return {nodes:[{id:'start',type:'trigger.manual'},
+                   {id:'say',type:'text',params:{template:'Hello from this device'}}],
+            edges:[{from:'start',to:'say'}]};
+  }
+  function whyGraph(g){
+    if(!g||typeof g!=='object')return 'there is no graph in it';
+    if(!Array.isArray(g.nodes)||!g.nodes.length)return 'it has no steps';
+    if(!Array.isArray(g.edges))return 'it has no edges';
+    for(var i=0;i<g.nodes.length;i++){var n=g.nodes[i];if(!n||!n.id||!n.type)return 'step '+(i+1)+' has no id or type';}
+    return null;
+  }
+  function newId(){return 'local-'+Math.random().toString(36).slice(2,10);}
+
+  /* The device's store is the only place a local workflow lives. put() is the engine's own, so the engine that
+     will run it is the engine that holds it - the fault the Run button had when the catalogue wrote through a
+     second copy of the store. */
+  function createLocal(engine,name,graph){
+    if(!engine)return {ok:false,why:'the device engine is not loaded'};
+    var n=String(name===undefined||name===null?'':name).trim();
+    if(!n)return {ok:false,why:'a workflow needs a name'};
+    var bad=whyGraph(graph);if(bad)return {ok:false,why:bad};
+    var w={id:newId(),name:n,version:1,graph:graph,local:true,pendingSync:true};
+    engine.data.workflows=engine.data.workflows||[];
+    engine.data.workflows.push(w);
+    engine.save();
+    return {ok:true,workflow:w};
+  }
+
+  /* An import is the file, read here: {name, graph} or {name, nodes, edges}. Nothing is sent anywhere. */
+  function importLocal(engine,text){
+    if(!engine)return {ok:false,why:'the device engine is not loaded'};
+    var j;
+    try{j=JSON.parse(String(text||''));}catch(e){return {ok:false,why:'that file is not JSON'};}
+    if(!j||typeof j!=='object')return {ok:false,why:'that file has nothing in it'};
+    var g=j.graph||(j.nodes?{nodes:j.nodes,edges:j.edges}:null);
+    var bad=whyGraph(g);if(bad)return {ok:false,why:'that file cannot be a workflow: '+bad};
+    return createLocal(engine,j.name||'Imported workflow',g);
+  }
+
+  function localRows(engine){
+    var all=(engine&&engine.data&&engine.data.workflows)||[];
+    return all.filter(function(w){return w&&w.local===true;});
+  }
+
+  /* The section: one heading, one sentence, one row per local workflow. The rows carry the Run here control the
+     template cards carry, so a local workflow is run the same way and by the same engine. */
+  function render(doc,host,engine,runFn){
+    var old=doc.querySelector('#'+BOX);
+    if(old&&old.remove)old.remove();
+    var mine=localRows(engine);
+    if(!mine.length)return 0;
+    if(!host||!host.insertBefore)return 0;
+    var box=doc.createElement('section');
+    box.id=BOX;
+    box.className='sx-local-box';
+    var head=doc.createElement('div');
+    head.className='sx-local-head';
+    head.textContent=MARK;
+    box.appendChild(head);
+    var say=doc.createElement('p');
+    say.className='mut';
+    say.textContent='Kept on this phone. Not on your account, and not in the list below until it is copied there. '
+      +'You can run it here; changing it needs a connection.';
+    box.appendChild(say);
+    for(var i=0;i<mine.length;i++){
+      var w=mine[i];
+      var row=doc.createElement('div');
+      row.className=ROW;
+      var name=doc.createElement('strong');
+      name.textContent=w.name;
+      row.appendChild(name);
+      var tag=doc.createElement('span');
+      tag.className='sx-local-tag';
+      tag.textContent='Local only';
+      row.appendChild(tag);
+      var out=doc.createElement('p');
+      out.className='sx-local-out';
+      var btn=doc.createElement('button');
+      btn.className='g';
+      btn.textContent='Run here';
+      (function(workflow,output){
+        btn.onclick=function(){
+          if(typeof runFn!=='function'){output.textContent='Run is not available on this screen.';return;}
+          try{runFn(workflow,output);}catch(e){output.textContent='Stopped: '+((e&&e.message)||e)+'.';}
+        };
+      })(w,out);
+      row.appendChild(btn);
+      row.appendChild(out);
+      box.appendChild(row);
+    }
+    host.insertBefore(box,host.firstChild||null);
+    return mine.length;
+  }
+
+  function install(win){
+    var doc=win&&win.document;
+    if(!doc)return {wired:false,painted:false};
+    var engine=win.SX_ENGINE||null;
+    var state={wired:false,painted:false,painting:false};
+    function list(){return doc.querySelector('#list');}
+    function paint(){
+      if(state.painting)return;
+      var host=list();
+      if(!host||!host.parentNode)return;
+      state.painting=true;
+      try{state.painted=render(doc,host.parentNode,engine,win.sxRunHere)>0;}finally{state.painting=false;}
+    }
+    /* The console's own functions are lexical globals in the page, so a bare reference finds them and a bare
+       reference to a missing one throws - which is how this tells "the console has it" from "it does not". */
+    function consoleFn(name){
+      try{var f=win.eval(name);return typeof f==='function'?f:null;}catch(e){return null;}
+    }
+    var newBtn=doc.querySelector('#new');
+    if(newBtn){
+      newBtn.onclick=function(){
+        var name=win.prompt('Workflow name');
+        if(!name)return;
+        var graph=defaultGraph();
+        var api=consoleFn('api');
+        if(api){
+          /* The server first, exactly as the console does, so a connected phone behaves as it always has. */
+          var p;
+          try{p=api('POST','/api/workflows',{name:name,graph:graph});}catch(e){p=null;}
+          if(p&&typeof p.then==='function'){
+            p.then(function(w){
+              var reload=consoleFn('loadList'),open=consoleFn('open');
+              if(reload)try{reload();}catch(e){}
+              if(open&&w&&w.id)try{open(w.id);}catch(e){}
+            }).catch(function(){keepLocal();});
+            return;
+          }
+        }
+        keepLocal();
+        function keepLocal(){
+          var r=createLocal(engine,name,graph);
+          if(!r.ok){win.alert(r.why);return;}
+          paint();
+        }
+      };
+      state.wired=true;
+    }
+    var imp=doc.querySelector('#imp'),impf=doc.querySelector('#impf');
+    if(imp&&impf){
+      imp.onclick=function(){impf.click();};
+      impf.onchange=function(e){
+        var f=e&&e.target&&e.target.files&&e.target.files[0];
+        if(e&&e.target)e.target.value='';
+        if(!f)return;
+        var done=function(text){
+          var r=importLocal(engine,text);
+          if(!r.ok){win.alert('Import failed: '+r.why);return;}
+          paint();
+        };
+        if(f.text&&typeof f.text==='function'){f.text().then(done);return;}
+        var rd=new win.FileReader();
+        rd.onload=function(){done(rd.result);};
+        rd.readAsText(f);
+      };
+      state.wired=true;
+    }
+    paint();
+    /* The console repaints the list whenever it reloads, and a connection coming back is one of those times.
+       Repainting on the observer is what keeps the section from vanishing - and removing the old section first
+       is what keeps it from appearing twice. */
+    var mo=win.MutationObserver;
+    if(mo&&list()&&list().parentNode){
+      try{new mo(function(){paint();}).observe(list().parentNode,{childList:true});}catch(e){}
+    }
+    return state;
+  }
+
+  return {MARK:MARK,BOX:BOX,ROW:ROW,defaultGraph:defaultGraph,createLocal:createLocal,
+          importLocal:importLocal,localRows:localRows,render:render,install:install};
+})();
+if(window.SX_LOCAL_AUTHORING)window.SX_LOCAL_AUTHORING.install(window);
 </script>
+<!-- sx-local-authoring:end -->

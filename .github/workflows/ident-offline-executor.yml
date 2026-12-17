@@ -115,6 +115,10 @@ jobs:
           # fails instead of returning empty text. The app's own copy promises "text template" runs on the
           # device, so this is the case that keeps that promise honest.
           node tools/release/test_engine_text.mjs
+          # Authoring with no connection: New keeps the workflow on the phone when the server cannot answer, a
+          # server that answers creates nothing locally, Import reads the file here, the local section is its
+          # own kind of row and exists exactly once however often the console repaints.
+          node tools/release/test_local_authoring.mjs
           # The Approvals tab must show the phone's own pending decisions whether or not the server answers.
           # The 09:19 offline run pressed Approvals and got the server read's failure and a Retry instead.
           node tools/release/test_approvals_offline.mjs
