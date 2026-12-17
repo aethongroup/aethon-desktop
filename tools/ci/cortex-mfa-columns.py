@@ -61,6 +61,12 @@ def main():
         out, rc = run('ALTER TABLE %s ADD COLUMN %s %s' % (table, col, rest))
         ok = rc == 0 and 'error' not in out.lower()
         print(('added    ' if ok else 'FAILED   ') + '%s.%s  (%s)' % (table, col, f))
+        if not ok:
+            # Say why. A column that failed and a column that was skipped look identical in a summary,
+            # and the reason is the only thing that makes the next run different from this one.
+            err = [l for l in out.splitlines() if l.strip() and 'error' in l.lower()] or out.strip().splitlines()[-3:]
+            for l in err[:3]:
+                print('           ' + l.strip()[:300])
         if ok:
             added += 1; seen[table].add(col)
         else:
