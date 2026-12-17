@@ -115,6 +115,39 @@ def read_packaged(apk):
             found.append((name, ids))
     if not found:
         return None, 'it carries no version.json, build-stamp.json or build-identity.json under assets/ or www/, so the build inside it cannot be read'
+    # ONE PACKAGE, MORE THAN ONE BUILD ID. Measured 2026-12-17 on FERRY 0.1.17: assets/build-identity.json says
+    # build v352ceb4 (the commit the package was cut from) while the page inside it carries
+    # <meta name="build" content="vf2a13d7"> (the site build the page came from). Both are true of different
+    # things, and a reader that pairs them calls a correct package behind - the ALMAHDY mistake in a new place.
+    # So the reader says which id it used and what else it saw, rather than choosing silently.
+    page_ids = []
+    for name in zf.namelist():
+        if not name.endswith('index.html'):
+            continue
+        try:
+            m = re.search(rb'<meta\s+name="build"\s+content="([^"]+)"', zf.read(name))
+        except Exception:
+            continue
+        if m:
+            page_ids.append((name, m.group(1).decode('utf-8', 'replace')))
+    if page_ids:
+        doc_ids = set()
+        for _n, ids in found:
+            for k in ('build', 'stamp', 'id', 'payload'):
+                if usable(ids.get(k)) and kind(ids[k]) == 'fingerprint':
+                    doc_ids.add(ids[k])
+        other = [(n, v) for n, v in page_ids if doc_ids and v not in doc_ids]
+        if other:
+            print('note: this package names more than one build id, and they are ids of different things:')
+            for n, ids in found:
+                for k in ('build', 'stamp', 'id', 'payload'):
+                    if usable(ids.get(k)) and kind(ids[k]) == 'fingerprint':
+                        print('      %s -> %s %s (the id the package was built from)' % (n, k, ids[k]))
+            for n, v in other:
+                print('      %s -> <meta name="build" content="%s"> (the id of the page it carries)' % (n, v))
+            print('      the comparison below uses the identity document, not the page meta: pairing a package')
+            print('      build with a page stamp compares two different things and reports a correct package as')
+            print('      behind. The page stamp is compared against the site by the page, not by this reader.')
     return found, None
 
 
