@@ -264,3 +264,33 @@ Two consequences a product has to answer for, and the second is the one that get
 
 `tools/ci/lint-served-tree-declarations.mjs` is the check: every file in a served tree must be tracked or
 ignored, and an undeclared file is named with what to do about it.
+
+## A desktop artifact carries no identity inside it, and the hub's release publishes none beside it
+
+Measured 2026-12-17 on `hub-v1.1.18`, because a person was about to install it and the question was what the
+download surfaces actually serve.
+
+- The APK carries `assets/build-identity.json` inside it: product, version, versionCode, build, commit, builtAt,
+  runId, site. That is the document to read for a phone build, and reading it out of the file is the check -
+  a file named 1.1.18 containing 1.1.17 is exactly the defect this section exists to catch.
+- The desktop payloads carry **no** such document. Unpacked, `resources/app.asar` holds the app's
+  `package.json` and the packaged page tree, and nothing else about the build. `desk-identity.mjs` exists to
+  write the document a desktop release should publish *beside* its artifacts
+  (`build-identity-<container>.json`, read by `desk-behind-fleet.sh`), not inside them - and
+  `hub-v1.1.18` published no such document: its four assets are the Setup.exe, the AppImage, the .deb and
+  the APK. So `desk-behind-fleet.sh` reports COULD-NOT-RUN for the hub, which is the honest verdict: the
+  document does not exist to read.
+
+What the identity check is on desktop, as it stands:
+
+1. The packaged `package.json` `version` inside `resources/app.asar`.
+2. The packaged `ui/app.js` hashed and compared with the `app.js` the deployed site serves. Byte-identical on
+   the AppImage; identical after CRLF normalisation on the Windows payload, because that build checks the
+   tree out with CRLF - comparing raw bytes there reports a difference that is line endings, not code.
+3. The published `sha256` of the artifact against the one the download router serves.
+
+Done that way on 2026-12-17, the AppImage and the Setup.exe both read `datum-hub 1.1.18` with the same page
+code the site served (`da2e10b6…`), and both matched their published sha256. That is a weaker claim than the
+APK's, and it is the claim the artifacts actually support: two facts read out of the payload rather than one
+document written by the leg that built it. If a desktop identity document is worth having for the hub, that
+is a decision for the release lane - this section describes what exists, not what would be nicer.
