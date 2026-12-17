@@ -272,6 +272,11 @@ jobs:
           npm version --no-git-tag-version --allow-same-version "${{ needs.version.outputs.version }}"
           npx cap add android
           node android-apply.mjs "${{ needs.version.outputs.version }}"
+          # What this package is, written into the tree the APK packages and nowhere else: the fleet rule
+          # is that a build id lives in the built tree, never the committed one
+          # (tools/release/BUILD-IDENTITY.md). The versionCode is read back out of the gradle file
+          # android-apply just wrote, so the document and the manifest cannot disagree about the package.
+          node build-identity.mjs --version "${{ needs.version.outputs.version }}" --commit "$BUILD_ID" --run-id "$GITHUB_RUN_ID"
           printf '%s' "$KEYSTORE_B64" | base64 -d > android/app/datum-hub.jks
           npx cap sync android
           cd android
@@ -313,6 +318,26 @@ jobs:
           grep -q "package: name='group.datum.hub'" /tmp/badging.txt || { echo "FAIL: wrong package id"; cat /tmp/badging.txt; exit 1; }
           grep -q "versionName='${{ needs.version.outputs.version }}'" /tmp/badging.txt || { echo "FAIL: wrong versionName"; cat /tmp/badging.txt; exit 1; }
           grep -E "package:|application-label" /tmp/badging.txt | head -3
+          # The package has to state what it is from the inside: a person holding the file had no way to
+          # tell 1.1.15 from 1.1.14, and a fleet read could not order it at all. Read from the APK, not
+          # from the tree that produced it - a document the tree holds proves nothing about the package.
+          unzip -p "dist/DATUM-${{ needs.version.outputs.version }}.apk" assets/public/build-identity.json > /tmp/identity.json \
+            || { echo "FAIL: the APK carries no assets/public/build-identity.json" >&2; exit 1; }
+          node --input-type=module - <<'JS'
+          import { readFileSync } from 'node:fs';
+          const doc = JSON.parse(readFileSync('/tmp/identity.json', 'utf8'));
+          const badging = readFileSync('/tmp/badging.txt', 'utf8');
+          const code = (badging.match(/versionCode='(\d+)'/) || [])[1];
+          const fail = m => { console.error('FAIL: ' + m + ' (document: ' + JSON.stringify(doc) + ')'); process.exit(1); };
+          if (doc.product !== 'hub') fail('product is not hub');
+          if (doc.version !== process.env.VERSION) fail('version is not the release version');
+          if (doc.commit !== process.env.COMMIT) fail('commit is not the commit this run built');
+          if (String(doc.versionCode) !== code) fail('versionCode disagrees with the manifest (' + code + ')');
+          console.log('identity: ' + JSON.stringify(doc));
+          JS
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          COMMIT: ${{ github.sha }}
       - uses: actions/upload-artifact@v4
         with:
           name: android
