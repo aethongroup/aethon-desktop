@@ -213,3 +213,13 @@ html[data-theme] .voice-card{
   background:color-mix(in srgb,var(--accent) 8%,var(--panel)) !important;
   border:1px solid color-mix(in srgb,var(--accent) 16%,var(--line)) !important;
 }
+
+/* ---------- 9. The account row: label, address, action ---------- */
+
+/* The address is a value, not a button, and at 360 it is longer than the space between the label and the
+   sign-out control. It ellipsises rather than pushing either of them off the row, and it is kept
+   left-to-right in both languages because an address is not a sentence: flipping it would misread it. */
+.acct-row{display:flex !important;align-items:center !important;gap:10px !important;flex-wrap:nowrap !important}
+.acct-row .acct-val{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  direction:ltr;unicode-bidi:plaintext;text-align:end;opacity:.72;font-size:13px}
+.acct-row .acct-out{flex:0 0 auto;white-space:nowrap}
