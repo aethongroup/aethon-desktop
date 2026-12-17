@@ -285,7 +285,20 @@ jobs:
             echo "REFUSING to publish: ${{ inputs.tag }} cannot be shown to carry what its tag names (or the release could not be read), so making it public would publish an unproven label. The release is still a draft."
             exit 1
           fi
-          gh release edit "${{ inputs.tag }}" --repo ${{ github.repository }} --draft=false --latest
+          # Exact is not complete. verify-release-exact.sh above proves the ONE asset this run names matches its
+          # tag; it says nothing about the other platforms the family builds, and that is the gap that let
+          # lucid-desktop-v1.10.66 be public with mac and windows and no linux for 29 minutes while every check
+          # that ran was about the file it was handed. So the set is asked for too, from the platforms
+          # tools/release/products.json declares for this tag's family and the assets the release carries, and a
+          # release missing one stays a draft unless its own platform set names it. --latest keeps the pointer
+          # this lane used to set with its own edit, so the publish still happens in one place.
+          prc=0
+          bash tools/release/publish-platforms.sh "${{ inputs.tag }}" --repo "${{ github.repository }}" --latest || prc=$?
+          case "$prc" in
+            0) echo "the release carries every platform its family builds for, or names the one it does not" ;;
+            3) echo "::error::FAIL: ${{ inputs.tag }} stays a draft - a platform its family builds for is missing and the release does not say so. The gate named it above."; exit 3 ;;
+            *) echo "::error::FAIL: publish-platforms refused to publish ${{ inputs.tag }} (exit $prc), so it stays a draft"; exit "$prc" ;;
+          esac
           # Publishing is what creates GitHub's own ref for the tag, and the public read does not serve it
           # the instant the edit returns. This used to compare immediately, so it compared against a release
           # the API still described as a draft: 1.10.54's gate read a race and called it a disagreement.
