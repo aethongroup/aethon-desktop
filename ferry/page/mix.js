@@ -526,6 +526,14 @@
     fold.addEventListener('click', function () { press('btnFolder'); });
     acts.appendChild(fold);
     frag.appendChild(acts);
+    /* Android will not grant a tree on the Download folder itself: on API 30 the system picker says
+     * "Can't use this folder" over it and the person is left with a screen that looks like FERRY is
+     * broken on the first folder they try. The app cannot catch that - the refusal happens inside the
+     * system's own picker and nothing comes back - so it says it before the picker opens, in his own
+     * words, and stays said: a line under the two controls, not a toast that disappears. */
+    var hint = el('div', 'mx-folder-hint', T('folderHint'));
+    hint.setAttribute('data-row', 'folder-hint');
+    frag.appendChild(hint);
 
     var q = queue().filter(function (x) { return x.status !== 'done'; });
     frag.appendChild(head(T('mixFiles'), q.length ? String(q.length) : ''));

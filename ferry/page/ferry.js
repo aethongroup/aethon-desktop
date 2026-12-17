@@ -33,6 +33,7 @@
     dropSub: 'or choose them from this device. Folders work too.',
     chooseFiles: 'Choose files',
     chooseFolder: 'Choose folder',
+    folderHint: 'Android will not hand over the Download folder itself: open it and pick a folder inside it.',
     queueEmpty: 'Nothing in the queue yet.',
     sending: 'Sending',
     devices: 'Devices',
