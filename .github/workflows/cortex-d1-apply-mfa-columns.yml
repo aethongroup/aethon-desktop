@@ -1,0 +1,33 @@
+name: cortex - add the MFA columns, one guarded column at a time
+# The additive schema apply kept only CREATE statements, so no ALTER ran: cortex_users has none of its three
+# MFA columns and cortex_auditor_users none of its four. Sign-in does not need them - MFA enrolment does.
+# Each column is checked with PRAGMA table_info first, so a re-run is safe and a partially migrated database
+# does not stop the batch. Additive only.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Guard, then add
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -uo pipefail
+          cd cortex/site-src/api-d1
+          python3 ../../../tools/ci/cortex-mfa-columns.py 2>&1 | tail -20
+      - name: The columns, after
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -uo pipefail
+          for t in cortex_users cortex_auditor_users cortex_auditor_memberships; do
+            echo "--- $t"
+            npx --yes wrangler@3 d1 execute cortex-cloud-db --remote --command "PRAGMA table_info($t)" --json 2>&1 | grep -oE '"name": "[a-z_]*"' | sed 's/.*: "//;s/"//' | grep -E 'mfa|suspended' | tr '\n' ' '; echo
+          done
