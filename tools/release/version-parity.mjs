@@ -241,6 +241,14 @@ export function parityReport(releases, products = PRODUCTS, only = null) {
 export const PRODUCT_ROWS = ['windows', 'linux', 'linux-deb', 'mac', 'mac-intel', 'android'];
 
 const vnum = (v) => String(v).split('.').map((n) => parseInt(n, 10) || 0);
+/* A version is a dotted number or it is not orderable. vnum() coerces, which is right for a row whose
+   number is "1.12.29" and wrong for one whose number is a build id: measured 2026-12-17,
+   vnum('03e8a027c528') is [3] because parseInt stops at the first letter, and [3] beats [2,2,64] - so
+   IDENT's web row, whose version field held a build id, silently won the "top version" slot in this
+   file's own comparison and could make a real lagging platform look explained. A value that is not a
+   dotted number is named unorderable instead of being ranked by whatever digits it starts with. */
+const numeric = (v) => /^\d+(\.\d+)*(-[A-Za-z0-9]+)?$/.test(String(v == null ? '' : v).trim());
+
 export const vcmp = (a, b) => {
   const A = vnum(a), B = vnum(b);
   for (let i = 0; i < Math.max(A.length, B.length); i++) if ((A[i] || 0) !== (B[i] || 0)) return (A[i] || 0) - (B[i] || 0);
@@ -258,8 +266,10 @@ export function parityFromRows(products, rows = PRODUCT_ROWS) {
     checked += 1;
     const versions = [...new Set(seen.map((r) => r.version))];
     if (versions.length < 2) continue;
-    const top = seen.reduce((m, r) => (vcmp(r.version, m) > 0 ? r.version : m), '0');
-    const lagging = seen.filter((r) => vcmp(r.version, top) < 0);
+    const orderable = seen.filter((r) => numeric(r.version));
+    const unorderable = seen.filter((r) => !numeric(r.version));
+    const top = orderable.reduce((m, r) => (vcmp(r.version, m) > 0 ? r.version : m), '0');
+    const lagging = orderable.filter((r) => vcmp(r.version, top) < 0);
     // A platform behind the newest number is only a lie when nothing says why. A held marker names the
     // release that skipped it and the release note's reason; without one, the gap is the drift.
     problems.push({
@@ -268,6 +278,7 @@ export function parityFromRows(products, rows = PRODUCT_ROWS) {
       platforms: seen.map((r) => `${r.os} ${r.version}`).join(', '),
       lagging,
       unexplained: lagging.filter((r) => !r.held),
+      ...(unorderable.length ? { unorderable } : {}),
     });
   }
   const unexplained_count = problems.filter((pr) => pr.unexplained.length).length;
@@ -412,6 +423,21 @@ if (!isMain) {
       failures.push(`an API error object was not reported as a failed read (exit ${err.status})`);
     }
     rmSync(dir, { recursive: true, force: true });
+  }
+
+  // A caller that DOES include the web row must not let a build id win the comparison by its leading
+  // digits. Measured 2026-12-17: vnum('03e8a027c528') is [3], and [3] beats [2,2,64].
+  {
+    const withWeb = parityFromRows(
+      { ident: { windows: { version: '2.2.55' }, web: { version: '03e8a027c528' }, android: { version: '2.2.64' } } },
+      ['windows', 'web', 'android']);
+    const pr = withWeb.problems[0] || {};
+    if (!(pr.unorderable || []).some((r) => r.os === 'web')) {
+      failures.push('a build id in a version field was not named unorderable: ' + JSON.stringify(pr));
+    }
+    if ((pr.lagging || []).some((r) => r.version === '2.2.64')) {
+      failures.push('a build id became the top version and made a real version look lagging: ' + JSON.stringify(pr));
+    }
   }
 
   if (failures.length) {

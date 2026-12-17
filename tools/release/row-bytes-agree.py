@@ -30,11 +30,14 @@ Usage:
 """
 import io
 import json
+import os
 import re
 import sys
 import time
 import urllib.request
 import zipfile
+
+STATE = "/downloads/watch/row-bytes-shape.json"
 
 FEED = "https://datum-dl.pages.dev/versions.json"
 UA = {"User-Agent": "row-bytes-agree", "Cache-Control": "no-cache"}
@@ -90,17 +93,23 @@ def version_in_apk(data):
     return cands[0]
 
 
+def shape_of(where):
+    """Which shape the payload has: its version.json at the root, or under a directory."""
+    m = re.search(r"nested: (.+?)\)", where or "")
+    return f"nested:{m.group(1)}" if m else "root"
+
+
 def grade_row(product, os_, row, opener=fetch_bytes):
     stated = row.get("version")
     url = row.get("url") or row.get("door")
     if not stated:
-        return ("unread", f"{product}/{os_}: the row states no version, so there is nothing to compare")
+        return ("unread", f"{product}/{os_}: the row states no version, so there is nothing to compare", None)
     if not url:
-        return ("unread", f"{product}/{os_}: the row names no url for its file")
+        return ("unread", f"{product}/{os_}: the row names no url for its file", None)
     try:
         data = opener(url)
     except Exception as e:
-        return ("unread", f"{product}/{os_}: the file could not be read ({e})")
+        return ("unread", f"{product}/{os_}: the file could not be read ({e})", None)
     try:
         if os_ == "web":
             carried, where, _doc = version_in_zip(data)
@@ -108,12 +117,13 @@ def grade_row(product, os_, row, opener=fetch_bytes):
             carried = version_in_apk(data)
             where = "AndroidManifest.xml"
     except Exception as e:
-        return ("unread", f"{product}/{os_}: the file came down but its identity could not be read ({e})")
+        return ("unread", f"{product}/{os_}: the file came down but its identity could not be read ({e})", None)
     if not carried:
-        return ("unread", f"{product}/{os_}: {where} names no version")
+        return ("unread", f"{product}/{os_}: {where} names no version", None)
+    shape = shape_of(where) if os_ == "web" else "n/a"
     if str(carried) == str(stated):
-        return ("agree", f"{product}/{os_}: row states {stated}, {where} carries {carried}")
-    return ("disagree", f"{product}/{os_}: row states {stated}, {where} carries {carried}")
+        return ("agree", f"{product}/{os_}: row states {stated}, {where} carries {carried}", shape)
+    return ("disagree", f"{product}/{os_}: row states {stated}, {where} carries {carried}", shape)
 
 
 def main(argv):
@@ -145,6 +155,7 @@ def main(argv):
 
     agree, disagree, unread, uncovered = [], [], [], []
     nested = []
+    shapes = {}
     for product, body in sorted((doc.get("products") or {}).items()):
         if product_filter and product != product_filter:
             continue
@@ -154,10 +165,12 @@ def main(argv):
                 continue
             if os_ not in COVERED:
                 continue
-            state, line = grade_row(product, os_, row or {})
+            state, line, shape = grade_row(product, os_, row or {})
             {"agree": agree, "disagree": disagree, "unread": unread}[state].append(line)
-            if "(nested:" in line:
+            if shape and shape.startswith("nested:"):
                 nested.append(f"{product}/{os_}")
+            if shape:
+                shapes[f"{product}/{os_}"] = shape
 
     for line in agree:
         print(f"AGREE    {line}")
@@ -165,6 +178,26 @@ def main(argv):
         print(f"DISAGREE {line}")
     for line in unread:
         print(f"UNREAD   {line}")
+    # The shape is a fact about the payload that can change without any number moving, so a change is
+    # printed as its own line: an absence is the hardest thing for a person to notice, and a re-cut that
+    # moves the files to the root is exactly the change this check exists to make visible.
+    try:
+        prev = json.load(open(STATE, encoding="utf-8")).get("shapes", {}) if os.path.exists(STATE) else {}
+    except Exception:
+        prev = {}
+    for key in sorted(set(prev) | set(shapes)):
+        was, now = prev.get(key), shapes.get(key)
+        if was and now and was != now:
+            print(f"SHAPE CHANGE {key}: was {was}, now {now}")
+        elif was and not now:
+            print(f"SHAPE CHANGE {key}: was {was}, no longer read this generation (unread or not covered)")
+    if shapes:
+        try:
+            os.makedirs(os.path.dirname(STATE), exist_ok=True)
+            json.dump({"shapes": shapes, "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())},
+                      open(STATE, "w"), indent=0, sort_keys=True)
+        except Exception as e:
+            print(f"SHAPE NOTE: the shape state could not be written ({e}), so the next run cannot compare")
     if nested:
         print(f"SHAPE {len(nested)} row(s) were read through a nested version.json, not the root: "
               + ", ".join(nested) + " - if a re-cut moves the payload to the root this line disappears, "
@@ -215,7 +248,7 @@ def _selftest():
     ]
     bad = 0
     for name, row, want in cases:
-        state, line = grade_row("x", "web", row, opener=opener)
+        state, line, _shape = grade_row("x", "web", row, opener=opener)
         if state != want:
             print(f"FAIL selftest: {name} graded {state}, expected {want} ({line})")
             bad += 1
