@@ -179,12 +179,12 @@ JS = {
     # answer is pending rather than holding whatever happened to be on screen.
     'ink-settle': ("(function(){"
                    "var key=(document.documentElement.classList.contains('light')?'|l|':'|d|')"
-                   "+'|'+innerWidth+'x'+innerHeight;"
+                   "+innerWidth+'x'+innerHeight;"
                    "var have=window.__inkUrl||'';"
                    "var pend=!!document.querySelector('#homegrid[data-inkpending]');"
                    "if(!have||have.indexOf(key)<0||pend){"
                    "try{if(typeof window.inkLabels==='function')window.inkLabels()}catch(e){}"
-                   "return 'pending: the map is '+have+' and this screen is '+key+(pend?' (the page says pending)':'')}"
+                   "return 'pending: the map field (window.__inkUrl) is '+JSON.stringify(have)+' and this screen is '+key+(pend?' (the page says pending)':'')}"
                    "return 'settled: the ink map is '+have})()"),
     'ink-report': ("(function(){var mw=window.__inkW||0,mh=window.__inkH||0,map=window.__inkMap||null;"
                    "var vw=innerWidth,vh=innerHeight;"
