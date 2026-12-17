@@ -2721,6 +2721,29 @@ jobs:
             *) echo "::error::deploy-log-reason.sh exited $rc on $log, so the reason was not read; the tail above is the evidence" ;;
           esac
 
+          # THE DOOR AHEAD OF THE HUB IS A STATE, NOT AN ACCIDENT. The deploy publishes datum-dl (the door)
+          # before the checks that gate the hub's own upload, so a run that fails after step 12 leaves the
+          # door one generation ahead of https://datumhq.pages.dev. Measured 2026-12-17 on run 50053863963:
+          # the door carried generated 2026-12-17T12:42:09Z while the hub still served build 22b065b2ce5f
+          # from 08:21:59Z, and nothing in the run said so - the next person to read that red had to
+          # reconstruct it from two build.json reads. Reported, never a gate: the two are allowed to differ
+          # for exactly as long as a gate is refusing, and rolling the door back would take away the only
+          # copy that was actually measured.
+          door=$(curl -sS --max-time 20 "https://datum-dl.pages.dev/build.json?cb=$(date +%s)" 2>/dev/null || true)
+          hub=$(curl -sS --max-time 20 "https://datumhq.pages.dev/build.json?cb=$(date +%s)" 2>/dev/null || true)
+          field() { printf '%s' "$1" | python3 -c "import sys,json;d=json.load(sys.stdin);print(d.get('$2') or 'unknown')" 2>/dev/null || echo unknown; }
+          door_t=$(field "$door" generated); door_b=$(field "$door" build)
+          hub_t=$(field "$hub" generated); hub_b=$(field "$hub" build)
+          if [ "$door_t" = "unknown" ] || [ "$hub_t" = "unknown" ]; then
+            line="COULD-NOT-MEASURE: the door and the hub could not both be read (door generated: ${door_t}, hub generated: ${hub_t}), so whether the door is ahead of the hub is unknown. The failing step above is still the reason this run is red."
+          elif [ "$door_t" != "$hub_t" ]; then
+            line="THE DOOR IS AHEAD OF THE HUB: https://datum-dl.pages.dev published generated ${door_t} (build ${door_b}); https://datumhq.pages.dev still serves build ${hub_b}, generated ${hub_t}. Nothing was rolled back on purpose - the door holds the generation that was measured, and the hub holds the last one whose rows all agreed. The failing step above is why the hub did not follow."
+          else
+            line="the door and the hub serve the same generation (${hub_t}, build ${hub_b}), so this failure did not split them."
+          fi
+          echo "$line"
+          { echo "### Deploy outcome"; echo; echo "$line"; } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Keep the deploy log
         if: always()
         uses: actions/upload-artifact@v4
