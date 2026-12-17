@@ -22,28 +22,64 @@ public final class Resume {
         return new File(dir, base + ".%(ext)s").getAbsolutePath();
     }
 
-    /** The half file for a destination base, whatever extension the engine was going to write. */
+    /**
+     * Every half file the engine left for a base, largest first.
+     *
+     * yt-dlp names its half file after the destination it was going to write, extension included: a
+     * download of "A title.mp4" leaves "A title.mp4.part", not "A title.part". The app cannot know that
+     * extension in advance, because the engine picks it, so the only honest way to find the half file is
+     * to look for one rather than to guess a name and then report that nothing is there.
+     */
+    public static File[] partsFor(File dir, String base) {
+        if (dir == null || base == null || base.length() == 0) return new File[0];
+        File[] all = dir.listFiles();
+        if (all == null) return new File[0];
+        java.util.ArrayList<File> found = new java.util.ArrayList<File>();
+        String prefix = base + ".";
+        for (int i = 0; i < all.length; i++) {
+            File f = all[i];
+            if (!f.isFile()) continue;
+            String n = f.getName();
+            if (!n.startsWith(prefix)) continue;
+            if (!n.endsWith(".part")) continue;
+            // <base>.*.part needs something between the dot and ".part": the extension the engine chose.
+            // Without this, a file called "<base>.part" - which the engine never writes - would match.
+            if (n.length() <= prefix.length() + ".part".length()) continue;
+            found.add(f);
+        }
+        File[] out = found.toArray(new File[0]);
+        java.util.Arrays.sort(out, new java.util.Comparator<File>() {
+            public int compare(File a, File b) {
+                if (b.length() < a.length()) return -1;
+                if (b.length() > a.length()) return 1;
+                return a.getName().compareTo(b.getName());
+            }
+        });
+        return out;
+    }
+
+    /** The largest half file for a base, or null when the engine left none. */
     public static File partFor(File dir, String base) {
-        return new File(dir, base + ".part");
+        File[] ps = partsFor(dir, base);
+        return ps.length == 0 ? null : ps[0];
     }
 
     /**
      * Whether this task continues bytes that are already on disk rather than starting from zero.
      *
-     * A task only counts as continuing when its own `.part` is there and holds something: an empty
-     * part file is a download that failed before its first byte, and calling that a resume would be
+     * A task only counts as continuing when the engine's own half file is there and holds something: an
+     * empty part file is a download that failed before its first byte, and calling that a resume would be
      * the same kind of claim this project keeps having to take back.
      */
     public static boolean continuesPartial(File dir, String base) {
-        if (dir == null || base == null || base.length() == 0) return false;
         File part = partFor(dir, base);
-        return part.isFile() && part.length() > 0;
+        return part != null && part.length() > 0;
     }
 
     /** For a person reading a log line: what the next attempt will do with what is on disk. */
     public static String describe(File dir, String base) {
-        if (!continuesPartial(dir, base)) return "no partial file, this attempt starts from the beginning";
-        long bytes = partFor(dir, base).length();
-        return String.format(Locale.ROOT, "continuing from %d bytes already in %s", bytes, partFor(dir, base).getName());
+        File part = partFor(dir, base);
+        if (part == null || part.length() == 0) return "no partial file, this attempt starts from the beginning";
+        return String.format(Locale.ROOT, "continuing from %d bytes already in %s", part.length(), part.getName());
     }
 }

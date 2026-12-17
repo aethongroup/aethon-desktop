@@ -38,16 +38,29 @@ public class LibraryScreen {
 
         c.addView(UI.text(a, L10n.t("lib.title"), 24, Theme.text(), true));
         File root = Library.root(a);
-        c.addView(UI.spacer(a, 4));
-        TextView path = UI.text(a, root.getAbsolutePath(), 11, Theme.dim(), false);
-        path.setMaxLines(2);
-        c.addView(path);
-        c.addView(UI.spacer(a, 12));
+        c.addView(UI.spacer(a, 8));
 
+        // The folder path is printed once, further down, as the link that opens it. It used to be here as
+        // well, so the screen said the same thing twice and the second time it did nothing.
         List<File> files = Library.files(root, sort, false);
         long total = 0;
         for (int i = 0; i < files.size(); i++) if (files.get(i).isFile()) total += files.get(i).length();
-        c.addView(UI.text(a, L10n.t("lib.count", files.size(), Fmt.bytes(total)), 12, Theme.dim(), false));
+        // The count line only exists when there is something to count. It read "0 files -" on an empty
+        // library, and an empty library already says "No files yet" below it.
+        if (files.size() > 0) {
+            String size = total > 0 ? Fmt.bytes(total) : "0 B";
+            c.addView(UI.text(a, L10n.t("lib.count", files.size(), size), 12, Theme.dim(), false));
+            // Where the files went, once, and it opens the folder. The empty state says the same thing in
+            // its own note; a library with files in it is exactly when somebody wants to find them.
+            TextView where = UI.text(a, Library.displayPath(a), 12, Theme.accent(), false);
+            where.setSingleLine(true);
+            where.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+            final File rootDir = root;
+            where.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) { openFolder(rootDir); }
+            });
+            c.addView(where);
+        }
         c.addView(UI.spacer(a, 12));
 
         LinearLayout chips = UI.row(a);
@@ -103,6 +116,42 @@ public class LibraryScreen {
             c.addView(row);
         }
         return sv;
+    }
+
+    /**
+     * Opens the folder the library lives in.
+     *
+     * A folder is not a file, so there is no one intent that every phone answers. Under a public location
+     * the system documents provider can address it directly; anywhere else - the app's own files directory,
+     * which is where the default root points - nothing can browse it, so the click falls back to showing the
+     * path, which is still the answer to the question the person asked.
+     */
+    private void openFolder(File dir) {
+        if (dir == null) return;
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW);
+            String abs = dir.getAbsolutePath();
+            String pub = android.os.Environment.getExternalStorageDirectory().getAbsolutePath();
+            if (abs.startsWith(pub + "/") && !abs.contains("/Android/")) {
+                String rel = abs.substring(pub.length() + 1);
+                Uri u = android.provider.DocumentsContract.buildDocumentUri(
+                        "com.android.externalstorage.documents", "primary:" + rel);
+                i.setDataAndType(u, "vnd.android.document/directory");
+            } else {
+                i.setDataAndType(FileProviderLite.uriFor(dir), "resource/folder");
+            }
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            a.startActivity(i);
+        } catch (Exception e) {
+            // What happened, in a sentence a person can read, and it stays until they dismiss it. This was a
+            // toast: the path itself, which named the package, and on the device it was measured on the toast
+            // was gone in about a second even at LENGTH_LONG. A fallback nobody can read in time may as well
+            // not fire, so it is a dialog with one button.
+            new AlertDialog.Builder(a)
+                    .setMessage(L10n.t("lib.no_folder"))
+                    .setPositiveButton(a.getString(android.R.string.ok), null)
+                    .show();
+        }
     }
 
     private void open(File f) {

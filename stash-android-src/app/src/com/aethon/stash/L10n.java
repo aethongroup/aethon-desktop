@@ -34,6 +34,54 @@ public final class L10n {
 
     public static int count() { return LANGS.length; }
 
+    /**
+     * Test seam: read one pack as the chosen language, with the English pack behind it.
+     *
+     * A language pack may be missing keys - a translator has not reached them yet - and the app answers with
+     * the English sentence rather than a blank. That rule is only worth anything if something exercises it,
+     * and on a build machine there is no phone to put a half-translated pack on.
+     */
+    /**
+     * Whether a pack is one a person can read: every key English has is present and filled in, and the pack
+     * is not a copy of English. A pack with 120 of 127 keys is not 94% translated, it is not translated, so
+     * this is all-or-nothing per key set rather than a percentage - the one thing the number must not do is
+     * round up.
+     */
+    public static boolean countsAsTranslated(Properties pack, Properties english) {
+        if (pack == null || english == null || english.isEmpty()) return false;
+        int same = 0, keys = 0;
+        for (Object k : english.keySet()) {
+            keys++;
+            String want = english.getProperty((String) k);
+            String got = pack.getProperty((String) k);
+            if (got == null || got.trim().length() == 0) return false;
+            if (want != null && want.equals(got)) same++;
+        }
+        // A pack that agrees with English on nearly every line is English under another name. The line sits
+        // well above every pack that was really translated: the least-translated real pack here agrees with
+        // English on 43% of its lines, a copied one on 100%.
+        return same * 10 < keys * 9;
+    }
+
+    private static int translated = -1;
+
+    /** How many packs a person can read, counted once. Settings used to print the number of files. */
+    public static int translatedCount(Context c) {
+        if (translated >= 0) return translated;
+        int n = 0;
+        for (int i = 0; i < LANGS.length; i++) {
+            Properties p = load(c, LANGS[i][0]);
+            if (!p.isEmpty() && countsAsTranslated(p, en)) n++;
+        }
+        translated = n;
+        return n;
+    }
+
+    public static void usePackForTest(Properties pack, Properties english) {
+        cur = pack == null ? new Properties() : pack;
+        en = english == null ? new Properties() : english;
+    }
+
     public static void init(Context c) {
         en = load(c, "en");
         /* The phone's own language comes first, then a choice the person made inside the app, then English.

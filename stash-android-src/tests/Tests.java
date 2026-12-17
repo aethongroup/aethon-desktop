@@ -238,24 +238,73 @@ public class Tests {
         ok("task-json-merge", t1.merge && "vf".equals(t1.videoFormat) && "af".equals(t1.audioFormat),
             "merge=" + t1.merge + " v=" + t1.videoFormat + " a=" + t1.audioFormat);
 
-        // 6. every locale file parses with all keys
+        // 6. locale files: every file parses, English carries every key, and a language pack is allowed to be
+        //    missing keys. Presence is not translation - a pack holding the English sentence is not a
+        //    translated pack, and a rule that counts files cannot tell the two apart.
         File dir = new File("app/assets/locales");
         Properties en = new Properties();
         en.load(new InputStreamReader(new FileInputStream(new File(dir, "en.properties")), "UTF-8"));
-        int files = 0, bad = 0;
+        int files = 0, broken = 0, whole = 0, partial = 0;
+        Properties ar = null;
+        int carryNoFolder = 0;
         String[] codes = dir.list();
+        java.util.Arrays.sort(codes);
         for (String f : codes) {
             if (!f.endsWith(".properties")) continue;
             files++;
             Properties p = new Properties();
-            p.load(new InputStreamReader(new FileInputStream(new File(dir, f)), "UTF-8"));
+            try {
+                p.load(new InputStreamReader(new FileInputStream(new File(dir, f)), "UTF-8"));
+            } catch (Exception e) {
+                broken++;
+                System.out.println("  unreadable " + f + ": " + e.getMessage());
+                continue;
+            }
+            if ("ar.properties".equals(f)) ar = p;
+            if (p.getProperty("lib.no_folder") != null) carryNoFolder++;
+            int missing = 0;
             for (Object k : en.keySet()) {
                 String v = p.getProperty((String) k);
-                if (v == null || v.trim().length() == 0) { bad++; System.out.println("  missing " + k + " in " + f); }
+                if (v == null || v.trim().length() == 0) missing++;
             }
+            if (missing == 0) whole++; else partial++;
         }
         ok("locales-files-98", files == 98, "files=" + files);
-        ok("locales-complete", bad == 0, "missing=" + bad);
+        ok("locales-all-parse", broken == 0, "unreadable=" + broken);
+        // A partial pack is a normal state, not a failure: the runtime answers with English per key.
+        System.out.println("  locales: " + whole + " whole, " + partial + " partial (they read English per key)");
+        ok("locales-partial-is-allowed", files == whole + partial, "whole=" + whole + " partial=" + partial);
+        // The rule has to be exercised, not just declared: a pack missing a key must still answer.
+        Properties halfPack = new Properties();
+        L10n.usePackForTest(halfPack, en);
+        eq("locale-falls-back-per-key", L10n.t("lib.no_folder"),
+                "No app on this phone can open that folder");
+        eq("locale-unknown-key-is-its-own-name", L10n.t("no.such.key.anywhere"), "no.such.key.anywhere");
+        // A language counts when a person can read it, and that is all-or-nothing per key set.
+        Properties arPack = new Properties();
+        arPack.load(new InputStreamReader(new FileInputStream(new File(dir, "ar.properties")), "UTF-8"));
+        Properties frPack = new Properties();
+        frPack.load(new InputStreamReader(new FileInputStream(new File(dir, "fr.properties")), "UTF-8"));
+        ok("locale-ar-counts-as-translated", L10n.countsAsTranslated(arPack, en), "Arabic did not count");
+        ok("locale-fr-does-not-count-yet", !L10n.countsAsTranslated(frPack, en),
+                "a pack missing a key counted as translated");
+        ok("locale-english-copy-does-not-count", !L10n.countsAsTranslated(en, en),
+                "a copy of English counted as a translation");
+        int readable = 0;
+        for (String f : codes) {
+            if (!f.endsWith(".properties")) continue;
+            Properties p = new Properties();
+            p.load(new InputStreamReader(new FileInputStream(new File(dir, f)), "UTF-8"));
+            if (L10n.countsAsTranslated(p, en)) readable++;
+        }
+        System.out.println("  readable packs: " + readable + " of " + files);
+        ok("locale-readable-is-not-the-file-count", readable < files, "readable=" + readable + " files=" + files);
+        // And no English stand-ins: the new key lives in the two packs that were translated, not in 96 copies.
+        ok("locale-no-english-stand-ins", carryNoFolder == 2, "packs carrying lib.no_folder=" + carryNoFolder);
+        ok("locale-no-folder-ar-is-arabic",
+                ar != null && ar.getProperty("lib.no_folder") != null
+                        && !ar.getProperty("lib.no_folder").equals(en.getProperty("lib.no_folder")),
+                "Arabic carries the English sentence");
         int emptyVals = 0;
         for (Object k : en.keySet()) {
             String v = en.getProperty((String) k);
@@ -268,7 +317,6 @@ public class Tests {
                 && en.containsKey("home.paste");
         ok("locale-en-keys", en.size() >= 77 && emptyVals == 0, "keys=" + en.size() + " empty=" + emptyVals);
         ok("locale-first-open-keys", firstOpenKeys, "first-open keys present");
-        ok("locale-lib-no-placeholder", !String.valueOf(en.getProperty("empty.lib.line", "")).contains("%s"), "path is its own row");
 
 
         // 7. update package verification rules
@@ -712,29 +760,53 @@ public class Tests {
                 "the interrupted mark was lost when the queue was written");
 
         // The resume itself. The engine is handed the same output path it had before, and what makes the
-        // next attempt a continuation is the .part sitting beside it, which nothing in the app deletes.
+        // next attempt a continuation is the .part the engine itself left beside it.
         File rdir = new File(System.getProperty("java.io.tmpdir"), "stash-resume-" + System.nanoTime());
         rdir.mkdirs();
         eq("resume-output-path-is-the-same", Resume.outputTemplate(rdir, "A title [1080p]"),
                 new File(rdir, "A title [1080p].%(ext)s").getAbsolutePath());
-        eq("resume-part-sits-beside-it", Resume.partFor(rdir, "A title [1080p]").getName(), "A title [1080p].part");
         ok("resume-without-a-part-starts-fresh", !Resume.continuesPartial(rdir, "A title [1080p]"),
                 "a download with no partial file was reported as a continuation");
-        java.io.FileOutputStream rfo = new java.io.FileOutputStream(Resume.partFor(rdir, "A title [1080p]"));
+        // The name is the engine's, not the app's. yt-dlp writes <destination>.part and the destination
+        // carries the extension the engine chose, so the half file of a 1080p MP4 is
+        // "A title [1080p].mp4.part". This block used to assert "A title [1080p].part" instead, which is
+        // the app's guess: the suite agreed with the app and could not see what yt-dlp actually writes.
+        File ytdlpPart = new File(rdir, "A title [1080p].mp4.part");
+        java.io.FileOutputStream rfo = new java.io.FileOutputStream(ytdlpPart);
         rfo.write(new byte[1024]);
         rfo.close();
+        eq("resume-finds-the-part-the-engine-wrote", Resume.partFor(rdir, "A title [1080p]").getName(),
+                "A title [1080p].mp4.part");
         ok("resume-with-a-part-continues", Resume.continuesPartial(rdir, "A title [1080p]"),
                 "a part holding bytes was not treated as a continuation");
         ok("resume-describe-names-the-bytes", Resume.describe(rdir, "A title [1080p]").contains("1024"),
                 Resume.describe(rdir, "A title [1080p]"));
-        Resume.partFor(rdir, "A title [1080p]").delete();
-        java.io.FileOutputStream efo = new java.io.FileOutputStream(Resume.partFor(rdir, "A title [1080p]"));
+        ok("resume-describe-names-the-engine-file", Resume.describe(rdir, "A title [1080p]").contains(".mp4.part"),
+                Resume.describe(rdir, "A title [1080p]"));
+        // Two half files for one base - a video and an audio stream of the same title - is a real state.
+        File second = new File(rdir, "A title [1080p].m4a.part");
+        java.io.FileOutputStream sfo = new java.io.FileOutputStream(second);
+        sfo.write(new byte[4096]);
+        sfo.close();
+        eq("resume-picks-the-largest-half-file", Resume.partFor(rdir, "A title [1080p]").getName(),
+                "A title [1080p].m4a.part");
+        second.delete();
+        ytdlpPart.delete();
+        java.io.FileOutputStream efo = new java.io.FileOutputStream(ytdlpPart);
         efo.close();
         ok("resume-empty-part-is-not-a-continuation", !Resume.continuesPartial(rdir, "A title [1080p]"),
                 "an empty part was called a continuation");
+        ytdlpPart.delete();
+        // A file named the way the app used to guess is not the engine's half file. Nothing in the app
+        // writes it, so finding one must not make the app claim there is a download to continue.
+        java.io.FileOutputStream gfo = new java.io.FileOutputStream(new File(rdir, "A title [1080p].part"));
+        gfo.write(new byte[64]);
+        gfo.close();
+        ok("resume-does-not-guess-a-name", Resume.partFor(rdir, "A title [1080p]") == null,
+                "a file the engine never writes was reported as the half file");
+        new File(rdir, "A title [1080p].part").delete();
         ok("resume-null-base-is-not-a-continuation", !Resume.continuesPartial(rdir, null),
                 "a task with no name was called a continuation");
-        Resume.partFor(rdir, "A title [1080p]").delete();
         rdir.delete();
 
         System.out.println("\nRESULT pass=" + pass + " fail=" + fail);

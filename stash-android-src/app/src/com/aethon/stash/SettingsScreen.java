@@ -109,7 +109,8 @@ public class SettingsScreen {
         about.addView(UI.text(a, "STASH", 15, Theme.text(), true));
         about.addView(UI.text(a, L10n.t("set.about"), 12, Theme.dim(), false));
         about.addView(UI.spacer(a, 6));
-        about.addView(UI.text(a, L10n.t("set.languages_count", L10n.count()), 11, Theme.dim(), false));
+        // The number of languages a person can actually read, not the number of files that exist.
+        about.addView(UI.text(a, L10n.t("set.languages_count", L10n.translatedCount(a)), 11, Theme.dim(), false));
         c.addView(about);
         return sv;
     }
@@ -150,10 +151,13 @@ public class SettingsScreen {
     }
 
     private void languages() {
+        // The list is built first and handed to the builder. It used to be the other way round: the builder
+        // was given an empty ScrollView, the dialog was created, and then the populated view was set on it -
+        // and what a person saw was an empty grey panel, on both API 26 and API 28. The panel is the door to
+        // every language pack, so it is built once, populated, and then shown.
         LinearLayout list = UI.col(a);
         list.setPadding(UI.dp(8), UI.dp(8), UI.dp(8), UI.dp(8));
-        final AlertDialog d = new AlertDialog.Builder(a).setView(new ScrollView(a)).create();
-        ScrollView sv = new ScrollView(a);
+        final AlertDialog[] holder = new AlertDialog[1];
         for (int i = 0; i < L10n.LANGS.length; i++) {
             final String code = L10n.LANGS[i][0];
             String name = L10n.LANGS[i][1];
@@ -165,15 +169,16 @@ public class SettingsScreen {
             r.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
                     L10n.set(a, code, true);
-                    d.dismiss();
+                    if (holder[0] != null) holder[0].dismiss();
                     a.recreate();
                 }
             });
             list.addView(r);
         }
+        ScrollView sv = new ScrollView(a);
         sv.addView(list);
-        d.setContentView(sv);
-        d.show();
+        holder[0] = new AlertDialog.Builder(a).setView(sv).create();
+        holder[0].show();
     }
 
     private void theme() {
