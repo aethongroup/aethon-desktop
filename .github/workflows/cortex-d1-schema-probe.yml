@@ -1,0 +1,32 @@
+name: cortex - which database holds the schema, read only
+# Why: every route that reads a users table answers 500 server_error on the live API (POST /v1/auth/session
+# and POST /v1/auditor/auth/session both do, with any input), while /health and the CORS gate answer normally
+# and POST /v1/audit-share/access reaches its own 400 before touching D1. Two configs in this tree bind a
+# database: wrangler.toml says omniverse-db, cortex-wrangler.toml says cortex-cloud-db. If the worker was
+# deployed under the first, every cortex_* table is missing and that is the 500.
+#
+# This job only reads. It runs SELECT statements against both databases and prints what it finds.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: List the cortex tables in each database
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -uo pipefail
+          for DB in omniverse-db:f7f93fa6-c335-4cb9-8773-599f0cdaae07 cortex-cloud-db:9497d0a0-e9a8-488d-b060-95b5e097db8b; do
+            NAME=${DB%%:*}; ID=${DB##*:}
+            echo "===== $NAME ($ID)"
+            npx --yes wrangler@3 d1 execute "$NAME" --remote --command "SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'cortex%' ORDER BY name" --json 2>&1 | tail -c 1200 || true
+            echo
+            npx --yes wrangler@3 d1 execute "$NAME" --remote --command "SELECT (SELECT COUNT(*) FROM cortex_users) AS users, (SELECT COUNT(*) FROM cortex_auditor_users) AS auditors" --json 2>&1 | tail -c 600 || true
+            echo
+          done
