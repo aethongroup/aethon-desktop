@@ -165,9 +165,14 @@ async function verifyRun(ctx, repo, row) {
        repository. It is not a pass - no run here proves it - and it is not the red the rule above was written
        for, which is a line that claims a workflow and names none. Named, with where the run actually is. */
     if (row.by === 'host-watch') {
-      /* Named, not "could not verify": there is no run here to verify, so borrowing the words of a failed
-         verification would describe something that never happened. */
-      return { named: `recorded from the host by the surface watch at ${row.at || 'an unrecorded time'}; its deploy run lives in ${row.deployed_from || 'another repository'}, which this repository's listener cannot see - the deployment is real and no run here proves it` };
+      /* UNVERIFIED, which is its own fact and not a shade of red. The deployment is real - the host serves it -
+         and nothing here proves a workflow made it, because its run lives in a repository this listener cannot
+         see. "Unverified" and "wrong" are different things and the next person should not have to guess which
+         one they are looking at: a red says something is live that no run accounts for, this says nobody has
+         looked yet. It still fails the check unless the surface carries an allowance naming who accepted it and
+         when that acceptance ends, because a record that accepts an unverifiable line will one day say green
+         about a deploy nobody can point at. */
+      return { unverified: `recorded from the host by the surface watch at ${row.at || 'an unrecorded time'}; its deploy run lives in ${row.deployed_from || 'another repository'}, which this repository's listener cannot see - the deployment is real and no run here proves it` };
     }
     return `the record line for ${row.deployment_id} names no run_id, so nothing proves a workflow made it`;
   }
@@ -426,6 +431,7 @@ async function checkSurface(ctx, s) {
     return { surface: s.surface, verdict: 'red', line: `${s.surface}: deployment ${host.id} was recorded from run ${row.run_id}, which concluded ${row.run_conclusion}${row.failed_step ? ` at "${row.failed_step}"` : ''} - it shipped, then the run failed, so nothing successful accounts for what is live` };
   }
   const why = await verifyRun(ctx, s.repo, row);
+  if (why && why.unverified) return { surface: s.surface, verdict: 'unverified', line: `${s.surface}: ${why.unverified}` };
   if (why && why.named) return { surface: s.surface, verdict: 'could-not-run', line: `${s.surface}: ${why.named}` };
   if (why && why.unreadable) return { surface: s.surface, verdict: 'could-not-run', line: `${s.surface}: could not verify the run - ${why.unreadable}` };
   if (why) return { surface: s.surface, verdict: 'red', line: `${s.surface}: ${why}` };
@@ -597,10 +603,12 @@ function selfTest() {
     /* A local deploy is named, not passed: it is a deployment no run proves, and saying so is the point. */
     's-local': 'could-not-run',
     /* A deployment read from the host by the watch is named the same way: real, and unproved by any run here. */
-    's-hostwatch': 'could-not-run',
+    /* A host-watch line names no run, so it is UNVERIFIED - its own verdict, neither a pass nor the red a line
+       that claims a workflow and names none gets. */
+    's-hostwatch': 'unverified',
     /* A line in the writer's record is judged, not ignored: named could-not-run with the owning repository,
        which is the difference between "no record at all" and "recorded, and no run here proves it". */
-    's-fromwriter': 'could-not-run',
+    's-fromwriter': 'unverified',
     /* A deployment older than the record is named with the boundary, not called a bypass. */
     's-predates': 'could-not-run',
     /* Recorded, and older than every other line: the boundary must not exclude something the record holds. */
@@ -641,6 +649,28 @@ function selfTest() {
     's-worker-noline': 'red'
   };
   return { cfg, ctx, expect };
+}
+
+/* AN UNVERIFIED SURFACE FAILS UNLESS SOMEBODY ACCEPTED IT, BY NAME, UNTIL A DATE. The allowance is the only thing
+   that turns it green, and it is written on the surface itself so it is visible in the diff that adds it:
+   unverified_accepted_by names who accepted it and unverified_until the day the acceptance ends. Past that day the
+   surface fails again. An allowance that is not dated is not an allowance, it is a blind spot with a name - which
+   is what the exception this replaced turned out to be, since it was doing nothing while the check passed. */
+function unverifiedUnaccepted(unverifiedVerdicts, declared) {
+  const out = [];
+  for (const v of unverifiedVerdicts) {
+    const s = (declared || []).find((x) => x.surface === v.surface) || {};
+    const who = String(s.unverified_accepted_by || '').trim();
+    const until = String(s.unverified_until || '').trim();
+    if (!who || !/^\d{4}-\d{2}-\d{2}$/.test(until)) {
+      out.push(`${v.surface}: unverified, and no unverified_accepted_by and unverified_until say who accepted it or until when`);
+      continue;
+    }
+    if (Date.parse(until + 'T23:59:59Z') < Date.now()) {
+      out.push(`${v.surface}: unverified, and the acceptance by ${who} expired on ${until}`);
+    }
+  }
+  return out;
 }
 
 /* A SURFACE NOBODY CAN READ NEEDS AN OWNER AND A DATE. Measured 2026-12-17: this check was red on every run of
@@ -720,6 +750,17 @@ async function main() {
     /* The ownership rule, driven directly: a could-not-run surface with no owner is unowned, one with an owner
        and a future date is carried, and one whose date has passed is unowned again - which is the whole point of
        the date. */
+    /* The allowance rule, driven directly: no allowance is unaccepted, a live one carries, an expired one does
+       not. The date is the whole point - an allowance that never expires is a blind spot with a name. */
+    const allowCases = [
+      ['no allowance', [{ surface: 's1' }], 1],
+      ['a live allowance', [{ surface: 's1', unverified_accepted_by: 'o/r', unverified_until: '2099-01-01' }], 0],
+      ['an expired allowance', [{ surface: 's1', unverified_accepted_by: 'o/r', unverified_until: '2026-01-01' }], 1],
+    ];
+    for (const [name, declared, want] of allowCases) {
+      const got = unverifiedUnaccepted([{ surface: 's1', verdict: 'unverified', line: 'x' }], declared).length;
+      if (got !== want) { bad++; console.log(`FAIL an unverified surface with ${name} read as ${got} unaccepted, wanted ${want}`); }
+    }
     const cnrCases = [
       ['no owner and no date', [{ surface: 's1' }], 1],
       ['an owner and a future date', [{ surface: 's1', cnr_owner: 'o/r', cnr_until: '2099-01-01' }], 0],
@@ -768,12 +809,13 @@ async function main() {
 
   const verdicts = [];
   for (const s of list) verdicts.push(await checkSurface(ctx, s));
-  for (const v of verdicts) console.log(`${v.verdict === 'pass' ? 'PASS' : v.verdict === 'red' ? 'FAIL' : 'COULD-NOT-RUN'}: ${v.line}`);
+  const label = (verdict) => (verdict === 'pass' ? 'PASS' : verdict === 'red' ? 'FAIL' : verdict === 'unverified' ? 'UNVERIFIED' : 'COULD-NOT-RUN');
+  for (const v of verdicts) console.log(`${label(v.verdict)}: ${v.line}`);
 
   const red = verdicts.filter((v) => v.verdict === 'red');
   const cnr = verdicts.filter((v) => v.verdict === 'could-not-run');
   const pass = verdicts.filter((v) => v.verdict === 'pass');
-  console.log(`\n${pass.length} traced to a run, ${red.length} deployed outside their workflow, ${cnr.length} could not be read`);
+  console.log(`\n${pass.length} traced to a run, ${red.length} deployed outside their workflow, ${unverified.length} unverified, ${cnr.length} could not be read`);
   /* WHICH SURFACES THIS RUN COULD SEE AT ALL. Two runs holding different Cloudflare tokens measure different
      sets of projects, and their summary lines look like a disagreement when they are two different questions.
      Measured 2026-12-17: the same tree read with the Pages token said "6 traced", and the workflow's own
@@ -782,6 +824,22 @@ async function main() {
   const blind = verdicts.filter((v) => /not readable from this account/.test(v.line)).map((v) => v.surface);
   console.log(`host reads used the Cloudflare token for account ${ctx.account}: ${blind.length ? `${blind.length} declared surface(s) live on another account and are not measured here - ${blind.join(', ')}` : 'every declared surface is on that account'}`);
   if (red.length) process.exit(1);
+  /* AN UNVERIFIED SURFACE FAILS UNLESS SOMEBODY ACCEPTED IT, BY NAME, UNTIL A DATE. The allowance is the only
+     thing that turns it green, and it is written on the surface itself so it is visible in the diff that adds it:
+     unverified_accepted_by names the person and unverified_until the day the acceptance ends. Past that day the
+     acceptance is gone and the surface fails again. An allowance that is not dated is not an allowance, it is a
+     blind spot with a name - which is what the exception this replaced turned out to be. */
+  const unverified = verdicts.filter((v) => v.verdict === 'unverified');
+  const unaccepted = unverifiedUnaccepted(unverified, list);
+  for (const v of unverified) {
+    const s = list.find((x) => x.surface === v.surface) || {};
+    if (!unaccepted.some((u) => u.startsWith(v.surface + ':'))) console.log(`ACCEPTED: ${v.surface}: unverified until ${s.unverified_until}, accepted by ${s.unverified_accepted_by}`);
+  }
+  if (unaccepted.length) {
+    for (const u of unaccepted) console.log(`FAIL: ${u}`);
+    console.log('\nunverified is not a pass: a line nobody can prove is a deployment nobody can point at. Name who accepted it and until when, or make the run knowable');
+    process.exit(1);
+  }
   const unowned = cnrUnowned(cnr, list);
   if (unowned.length) {
     for (const u of unowned) console.log(`FAIL: ${u}`);

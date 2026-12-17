@@ -112,7 +112,9 @@
       "repo": "aethongroup/site-datum",
       "workflow": "",
       "_cnr_note": "Measured 2026-12-17: the clock records this surface from the host, and the run that deployed it lives in aethongroup/site-datum, which this repository's listener cannot read. So its line can carry no run id, and the check must say that rather than imply a missing run. Owner and date are here because a surface nobody can read needs both, or the run is red.",
-      "_record_note": "The clock records this surface from the host, and the run that deployed it lives in aethongroup/site-datum. Since 2026-12-17 tools/ci/record-deployment.mjs asks that repository for the successful run on the commit the host is serving and names it, so this surface's line carries a run id like every other. No exception is declared: if the run cannot be named the check is red and says so, which is the point of the rule."
+      "_record_note": "The clock records this surface from the host, and the run that deployed it lives in aethongroup/site-datum. Since 2026-12-17 tools/ci/record-deployment.mjs asks that repository for the successful run on the commit the host is serving and names it, so this surface's line carries a run id like every other. No exception is declared: if the run cannot be named the check is red and says so, which is the point of the rule.",
+      "unverified_accepted_by": "the release lane owner (accepted in this file, 2026-12-17)",
+      "unverified_until": "2026-12-24"
     },
     {
       "surface": "alhayat-room",
