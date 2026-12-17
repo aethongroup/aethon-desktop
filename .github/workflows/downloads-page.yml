@@ -400,8 +400,23 @@ jobs:
           # feed-freshness.yml, a */15 cron, generated the feed without --check-links and deployed it over
           # the checked one. This comparison could not see that, because its own generation is unchecked
           # too - so the field's absence is what it has to look for, and it costs no request at all.
-          missing=$(jq -r '[.products // {} | to_entries[] | .value.platforms // {} | to_entries[]
-                            | select(.value.sha256 != null and .value.checkedAt == null)] | length' /tmp/live-versions.json 2>/dev/null || echo 0)
+          # A live row with no check blocks this deploy UNLESS this generation supplies the check for the
+          # same bytes - identical sha256, generated row carries checkedAt and checkedSha256, live row
+          # carries neither. That is improvement-only and keyed to the digest, so it cannot let a changed
+          # file through: a changed file changes the digest and falls straight back into the strict test.
+          # It exists because five rows written by the release path had no check at all, and the deploy
+          # that would have stamped them was refusing on the live rows it was about to replace.
+          missing=$(jq -r --slurpfile gen downloads/versions.json '
+            [ .products // {} | to_entries[] as $p
+              | ($p.value.platforms // {}) | to_entries[]
+              | . as $row
+              | select($row.value.sha256 != null and $row.value.checkedAt == null)
+              | select(
+                  ((($gen[0].products[$p.key].platforms[$row.key]) // {}) as $g
+                   | (($g.sha256 == $row.value.sha256) and ($g.checkedAt != null) and ($g.checkedSha256 != null))
+                   | not)
+                )
+            ] | length' /tmp/live-versions.json 2>/dev/null || echo 0)
           if [ "$want" = "$got" ] && [ "${missing:-0}" = "0" ]; then
             echo "the live feed already names every published build, and every row that has a sha256 carries the check that read it"
             run=false
