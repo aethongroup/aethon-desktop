@@ -16,6 +16,13 @@ window resets, and only for packs whose language has a dictionary and the animal
   because that repo's version writer owns the number.
 - The aethon-desktop `forge-site/i18n/bs.json` fix is **moot**: `forge-site/` was deleted at 07af9450 as a checked copy
   that nothing serves. The commit stays in history and touches nothing.
+- PRISM `desk-src/app/index.html`, written 2026-12-17 with the seek guard: one English sentence needs a key. The
+  export's failure detail - `"<clip> at 1.2s: frame did not decode"` - ships as plain text appended to the
+  localized `expErr` line, so a failed export explains itself in English inside an Arabic interface. It was left
+  as plain text on purpose: the fix is a correctness fix and should not wait on a fill. It wants one English key
+  and the packs behind it, and adding the key moves the asked key set, so `tools/release/served-i18n-known.json`
+  must be re-recorded with `--record-keyset` in the same commit as the fill, not before it - the gate refuses to
+  compare against a key set that has moved.
 
 ## 3. Queued next - the 16 counted sentences
 
