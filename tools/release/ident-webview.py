@@ -250,7 +250,7 @@ PRESS_IN_CARD_JS = """
   // press, and there is one "Run here" per card. Pressing by label alone would take whichever card answered
   // first; this presses the one inside the named card.
   const wantCard = %s, wantBtn = %s;
-  const norm = s => (s || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const norm = s => String(s === null || s === undefined ? '' : s).replace(/\s+/g, ' ').trim().toLowerCase();
   const vis = e => e.offsetParent !== null;
   const cards = [...document.querySelectorAll('.card, [class*="card"]')].filter(vis);
   for (const card of cards) {
@@ -275,11 +275,37 @@ PRESS_IN_CARD_JS = """
     return {ok: false, reason: 'the card named ' + JSON.stringify(wantCard) + ' carries no control named '
       + JSON.stringify(wantBtn) + '; it offers: ' + (inside.join(' | ') || '<none>')};
   }
-  const names = [...document.querySelectorAll('h1, h2, h3')].filter(vis).map(norm).slice(0, 20);
+  // The same mistake the `head` map above records, still here in the fallback: mapping elements through norm
+  // calls .replace on an element. It only runs when no card matches, so it survived until a run had no cards
+  // to match - the offline console - and then it ended the press with a TypeError instead of saying what the
+  // screen offered. The elements are mapped through their text, and norm coerces so the next slip is a bad
+  // label rather than a dead press.
+  const names = [...document.querySelectorAll('h1, h2, h3')].filter(vis).map(e => norm(e.textContent)).slice(0, 20);
   return {ok: false, reason: 'no card carries the name ' + JSON.stringify(wantCard)
     + '; the headings on this screen are: ' + (names.join(' | ') || '<none>')};
 })()
 """
+
+
+EVAL_JS = """
+(() => {
+  // A SPEC'S OWN JAVASCRIPT, run in the page. It exists for two jobs the press/type actions cannot do: reading
+  // a value the page keeps out of sight (an engine's run steps, a store's contents), and putting a workflow
+  // into the page's own engine so the engine can be measured. Anything it puts there is harness-created state,
+  // not a path a person has, and a report that uses it has to say so.
+  %s
+})()
+"""
+
+
+def eval_js(sock, script, mid=4):
+    """Run a spec's script in the page and return its value, or the exception in the page's own words."""
+    if not isinstance(script, str) or not script.strip():
+        return {"ok": False, "reason": "the js action needs a script"}
+    try:
+        return cdp_eval(sock, EVAL_JS % script, mid=mid)
+    except Exception as e:
+        return {"ok": False, "reason": "the page threw: %r" % e}
 
 
 def press_in_card(sock, card, label, mid=4):

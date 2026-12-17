@@ -1,0 +1,38 @@
+{
+  "about": "HARNESS-CREATED STATE. This walk puts a workflow into the page's own engine through SX_ENGINE.put, because the console has no offline authoring path: New and Import are server calls, and no shipped template carries a text step. So this measures one question only - can this device run a text node with the radio off - and it is NOT a user path. A person with no connection cannot create this workflow tonight. The engine call is the same LocalEngine the page's own Run here uses.",
+  "actions": [
+    {
+      "note": "the console as it opens, offline"
+    },
+    {
+      "js": "const g={\"nodes\":[{\"id\":\"start\",\"type\":\"trigger.manual\"},{\"id\":\"set\",\"type\":\"set\",\"params\":{\"values\":{\"message\":\"on this device\"}}},{\"id\":\"say\",\"type\":\"text\",\"params\":{\"template\":\"Offline text: {{message}}\"}}],\"edges\":[{\"from\":\"start\",\"to\":\"set\"},{\"from\":\"set\",\"to\":\"say\"}]};window.SX_ENGINE.put({id:'probe-text',name:'Offline text probe',version:1,graph:g});return {workflows:(window.SX_ENGINE.data.workflows||[]).map(function(w){return w.name;}),supportsText:window.SX_ENGINE.supports('text')};"
+    },
+    {
+      "note": "after the seed: does the Workflows screen list a workflow the engine holds?"
+    },
+    {
+      "press": "Workflows"
+    },
+    {
+      "wait": 2
+    },
+    {
+      "note": "the Workflows screen with a local workflow in the store"
+    },
+    {
+      "js": "const r=await window.SX_ENGINE.run('probe-text',{});return {status:r.status,message:r.message||null,steps:(r.steps||[]).map(function(s){return {node:s.node,type:s.type,status:s.status,output:s.output};})};"
+    },
+    {
+      "note": "the engine's own run record for the text node"
+    },
+    {
+      "press": "Runs"
+    },
+    {
+      "wait": 2
+    },
+    {
+      "note": "the Runs screen: does the app show the run the engine just made?"
+    }
+  ]
+}
