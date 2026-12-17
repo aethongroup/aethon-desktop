@@ -3,6 +3,28 @@
 Rules learned from a gate that passed or failed for the wrong reason. Each one is here because a run
 produced a confident number that meant something other than what it looked like.
 
+## The check sits on the wrong side of what it depends on. That is one failure, not three.
+
+Three faults on 2026-12-17, in three different files, each found by a different person, and each one the
+same mistake:
+
+- A guard ran before its own checkout, so it judged a tree that was not there yet.
+- A step assumed an artifact existed because a sibling tree's did, and reported a product's failure when
+  the thing it was reading had never been built in that lane.
+- A credential was checked after the build it gates. Three deploys built a web release zip and discarded
+  it, because the last step of the job was the first place that anything noticed the token answered 401.
+
+None of these is a wrong check. Each check was correct about the wrong moment. So the rule is not "check
+more", and it is not three rules for three files:
+
+  a check belongs immediately after the thing it depends on exists and before anything depends on the
+  check. A precondition that can be decided in the first second of a job and is decided in its last step
+  has not been checked, it has been discovered - and the bill is every minute of work in between.
+
+Two habits follow, and they are cheaper than remembering the three stories: when adding a check, write
+down what it reads and ask whether that exists at that point in the job; and when a step fails, ask what
+the job knew earlier that would have made the failure free.
+
 ## A pinned tree is pinned by a full sha. Anything shorter is a branch name to actions/checkout.
 
 Measured 2026-12-17, eon site deploy 50045151311: a pin written `ref: 43db830` asked the runner for
