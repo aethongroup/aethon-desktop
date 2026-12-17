@@ -446,6 +446,24 @@ jobs:
         with:
           ref: ${{ github.sha }}
 
+      - name: The token this job needs, read before it is used
+        # This job reads the secret and refuses when it is empty; the guard is the same refusal in one
+        # place, and it leaves the marker the assertion at the end of this job asks for. Both are in this
+        # job because a marker does not cross a job boundary.
+        if: steps.newer.outputs.deployed == 'yes'
+        shell: bash
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job writes and reads, which the job token cannot"
+      - name: The token this job needs, read before it is used
+        # This job reads the secret and refuses when it is empty; the guard is the same refusal in one
+        # place, and it leaves the marker the assertion at the end of this job asks for. Both are in this
+        # job because a marker does not cross a job boundary.
+        if: inputs.skip_deploy != 'true'
+        shell: bash
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: bash tools/ci/require-secret.sh CF_API_TOKEN --why "the Cloudflare token this job deploys with"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -1259,6 +1277,15 @@ jobs:
   # One thing this job must not do is deploy an older tree over a newer one. It cannot: GitHub starts the
   # waiting deploy only after the running one finishes, and a third arrival replaces the waiting one, so
   # the deploy order follows arrival order and the last deploy of a burst is the newest generation.
+      - name: Every secret this job needed was read through the guard
+        shell: bash
+        if: always() && inputs.skip_deploy != 'true'
+        run: bash tools/ci/require-secret.sh --assert-guarded CF_API_TOKEN
+      - name: Every secret this job needed was read through the guard
+        shell: bash
+        if: always() && steps.newer.outputs.deployed == 'yes'
+        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
+
   deploy:
     needs: [decide, page]
     # !cancelled() so a skipped page job does not skip this one by itself, and the restore disjunct is
@@ -1274,6 +1301,14 @@ jobs:
         with:
           ref: ${{ github.sha }}
 
+      - name: The token this job needs, read before it is used
+        # This job reads the secret and refuses when it is empty; the guard is the same refusal in one
+        # place, and it leaves the marker the assertion at the end of this job asks for. Both are in this
+        # job because a marker does not cross a job boundary.
+        shell: bash
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: bash tools/ci/require-secret.sh CF_API_TOKEN --why "the Cloudflare token this job deploys with"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -2347,6 +2382,11 @@ jobs:
         # boundary, so this step sits in the job that called it. In any other job it exits 3 on
         # every run - a real check measuring a job that cannot satisfy it.
         run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
+      - name: Every secret this job needed was read through the guard
+        shell: bash
+        if: always()
+        run: bash tools/ci/require-secret.sh --assert-guarded CF_API_TOKEN
+
   edge:
     # A generation is not finished until the edge answers what the feed says.
     #
@@ -2377,6 +2417,13 @@ jobs:
       WORKER: ${{ vars.DL_WORKER_HOST }}
     steps:
       - uses: actions/checkout@v4
+      - name: The token this job needs, read before it is used
+        # This job reads the secret and refuses when it is empty; the guard is the same refusal in one
+        # place, and it leaves the marker the assertion at the end of this job asks for. Both are in this
+        # job because a marker does not cross a job boundary.
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job writes and reads, which the job token cannot"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -2485,6 +2532,10 @@ jobs:
   # This job deploys aethongroup/site-datum from that repository's own main, not from this run's commit,
   # so its result is not a verdict on the commit the run names: it says what the company site's tree
   # deploys as. The job's name carries that, because the name is what a person reads in the run summary.
+      - name: Every secret this job needed was read through the guard
+        if: always()
+        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
+
   site:
     name: site (site-datum main, not this run's commit)
     # Page success, not deploy success. The site job is the one that carries the pin table, and the pins
@@ -2546,6 +2597,14 @@ jobs:
           sparse-checkout: |
             tools/release
 
+      - name: The token this job needs, read before it is used
+        # This job reads the secret and refuses when it is empty; the guard is the same refusal in one
+        # place, and it leaves the marker the assertion at the end of this job asks for. Both are in this
+        # job because a marker does not cross a job boundary.
+        working-directory: harness
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: bash tools/ci/require-secret.sh CF_API_TOKEN --why "the Cloudflare token this job deploys with"
       - name: Deploy the site from the tree it holds, then read the alias back
         # site-datum, not datumhq: datumhq is the Pages project's name, site-datum is the repository that
         # owns it. The datumhq repository's own deploy.sh refuses for exactly that reason - "site-datum
@@ -2677,6 +2736,11 @@ jobs:
   #
   # So the last word about the alias is taken here, after the site and edge jobs, and it names both facts:
   # the commit and the generation stamp. A promotion that did not take fails the run it belongs to.
+      - name: Every secret this job needed was read through the guard
+        working-directory: harness
+        if: always()
+        run: bash tools/ci/require-secret.sh --assert-guarded CF_API_TOKEN
+
   alias:
     needs: [deploy, site, edge]
     # Only a run that deployed can speak for the alias. A run whose deploy was skipped yielded to a newer
