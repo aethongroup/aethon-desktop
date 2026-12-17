@@ -98,7 +98,7 @@ def compare(tree, version, code, fmt="gradle", name_key="ahVersionName", code_ke
     return 0
 
 
-def set_tree(tree, version, code, fmt="gradle", name_key="ahVersionName", code_key="ahVersionCode"):
+def set_tree(tree, version, code, fmt="gradle", name_key="ahVersionName", code_key="ahVersionCode", allow_backward=False):
     p = Path(tree)
     name, tcode, err = read_tree(tree, fmt, name_key, code_key)
     if err:
@@ -107,6 +107,19 @@ def set_tree(tree, version, code, fmt="gradle", name_key="ahVersionName", code_k
     if name == version and tcode == str(code):
         print("UNCHANGED: %s already carries versionName \"%s\" versionCode %s" % (tree, version, code))
         return 1
+    # A WRITE-BACK MOVES A TREE FORWARD, NEVER BACKWARD. Measured 2026-12-17: CORTEX's tree said 5.87.8
+    # while the newest published APK was 5.87.7, and a write-back "from the artifact" moved the tree back
+    # to 5.87.7 - dragging a cut that had already been made backwards, which is the opposite of what this
+    # tool is for. A tree ahead of its artifact is a release in flight, not a stale record.
+    try:
+        if int(tcode) > int(code) and not allow_backward:
+            print("FAIL: %s carries versionCode %s and this write-back would set %s, which is BACKWARD." % (tree, tcode, code))
+            print("      A tree ahead of its published artifact is a cut that has not shipped yet, not a stale")
+            print("      record, and the tree is the order. If the withdrawal is really meant, pass --allow-backward")
+            print("      and say why in the commit.")
+            return 1
+    except (TypeError, ValueError):
+        pass
     text = p.read_text(encoding="utf-8")
     name_re, code_re = patterns(fmt, name_key, code_key)
     if fmt == "properties":
@@ -181,6 +194,13 @@ def self_test():
 
     case("the write-back moves a properties tree and the guard then passes", 0, write_props)
 
+    # The planted red from tonight's own mistake: CORTEX's tree was AHEAD of its published artifact, and a
+    # write-back "from the artifact" would have dragged a cut that had already been made backwards.
+    ahead = d / "ahead.gradle"
+    ahead.write_text('android {\n    defaultConfig {\n        versionCode 58708\n        versionName "5.87.8"\n    }\n}\n')
+    case("a write-back that moves the tree backward is refused", 1, lambda: set_tree(str(ahead), "5.87.7", "58707"))
+    case("a backward write-back is allowed when it is asked for by name", 0, lambda: set_tree(str(ahead), "5.87.7", "58707", allow_backward=True))
+
     print("self-test: %d/%d" % (ok, total))
     return 0 if ok == total and total else 1
 
@@ -195,6 +215,8 @@ def main():
                     help="the shape the tree keeps its version in: a gradle file (default) or a gradle.properties")
     ap.add_argument("--name-key", default="ahVersionName", help="the properties key that carries the name")
     ap.add_argument("--code-key", default="ahVersionCode", help="the properties key that carries the code")
+    ap.add_argument("--allow-backward", action="store_true",
+                    help="permit a --set that lowers the tree's versionCode (a withdrawn cut, and say why)")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args()
     if a.self_test:
@@ -203,7 +225,7 @@ def main():
         print("COULD-NOT-RUN: --tree, --version and --version-code are all required, so nothing was compared")
         return 3
     if a.set:
-        return set_tree(a.tree, a.version, a.version_code, a.format, a.name_key, a.code_key)
+        return set_tree(a.tree, a.version, a.version_code, a.format, a.name_key, a.code_key, a.allow_backward)
     return compare(a.tree, a.version, a.version_code, a.format, a.name_key, a.code_key)
 
 
