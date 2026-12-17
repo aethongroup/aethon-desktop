@@ -139,13 +139,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
-      - name: The token this job needs, read before it is used
-        # A lane that cannot read its token must refuse, not report clean. tools/ci/require-secret.sh
-        # exits 3 naming the secret and this reason when the value is empty or its probe fails, and
-        # leaves a marker the last step of this run asserts.
-        env:
-          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job publishes"
       - name: The destination comes from the record, not from the dispatch
         # A publish destination is a fact about the product, so it is not something a person types. The
         # input stays as an echo a dispatcher can compare against, and a value that disagrees with the
@@ -1223,6 +1216,15 @@ jobs:
           cp "$APK" "$GITHUB_WORKSPACE/$(basename "$APK")"
           ls -l "$GITHUB_WORKSPACE"/*.apk
           sha256sum "$GITHUB_WORKSPACE"/*.apk | tee /tmp/apk.sha256
+      - name: The token this job needs, read before it is used
+        # THIS JOB IS WHERE THE TOKEN IS USED, so the guard belongs here and nowhere else. The marker
+        # it leaves lives in this job's $RUNNER_TEMP: a call in another job cannot be seen by the
+        # assertion at the end of this one, and a call in a job that reads no secret is a read that
+        # exists only to satisfy a check.
+        shell: bash
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "publishing the release, which the job token cannot write"
       - name: Publish the APK to its release
         shell: bash
         env:
@@ -1419,6 +1421,13 @@ jobs:
   # cancelled or failed, and in the run list that looks exactly like a release that went out. It happened
   # on 2026-12-14: the publish job was skipped over a version nobody released, and the run read green.
   # This turns that into a red that names what happened.
+
+      - name: Every secret this job needed was read through the guard
+        if: always()
+        # The marker the guard leaves is in this job's temp directory and does not cross a job
+        # boundary, so this step sits in the job that called it. In any other job it exits 3 on
+        # every run - a real check measuring a job that cannot satisfy it.
+        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
   publish-not-skipped:
     needs: [android, opening-pre12, publish]
     if: always() && inputs.publish == 'true'
