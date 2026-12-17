@@ -91,7 +91,7 @@ assets/build.txt" and `tools/release/apk-vs-site.py` could only answer COULD-NOT
 that had never executed, which looks exactly like two checks that pass. Both files are now written at build
 time by `tools/release/ident-payload-stamp.py` and read back out of both finished APKs.
 
-What to expect on the row after this cut: `apk-vs-site` will say BEHIND (order unreadable), because the page
+What to expect on the row after this cut: `apk-vs-site` will say BEHIND (order unreadable, version not bumped), because the page
 inside the payload names web build `v5b6bcb4` while the web tree derives its current id. That is the row
 working, not a regression: IDENT's payload page is a hand-woven assembly of the console page (a 3.4 KB bridge
 script in ` `, `engine.js` and `catalog.js` inlined, `app.js`/`ota.js`/`sentrix-open.js` woven in) and

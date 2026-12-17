@@ -14,7 +14,7 @@ have one, otherwise builds, otherwise whatever key they share. A key that says "
   IN STEP       the APK packages the build the site serves                      exit 0
   AHEAD         the APK carries a build the site does not serve yet (printed)   exit 0
   BEHIND        the APK packages an older build than the site serves            exit 1
-  BEHIND (order unreadable)  the ids differ and the versions do not order them  exit 1
+  BEHIND (order unreadable, version not bumped)  the ids differ and the versions do not order them  exit 1
   COULD-NOT-RUN either side could not be read                                   exit 3
   NO WEB BUILD  the artifact states, in its own identity document, that it has no web build at all   exit 4
                 (web_build: "none"). Nothing to compare, and that is a fact about the product rather
@@ -324,8 +324,9 @@ CASES = [
      '{"product":"x","build":"vCCCC","version":"1.0.2"}', 1, 'BEHIND'),
     ('ahead by version', {'assets/version.json': '{"product":"x","build":"vBBBB","version":"1.0.1"}'},
      '{"product":"x","build":"vAAAA","version":"1.0.0"}', 0, 'AHEAD'),
-    ('same version, different build', {'assets/version.json': '{"product":"x","build":"vAAAA","version":"1.0.0"}'},
-     '{"product":"x","build":"vDDDD","version":"1.0.0"}', 1, 'order unreadable'),
+    ('same version, different build - and the line names the fault as a version that was not bumped',
+     {'assets/version.json': '{"product":"x","build":"vAAAA","version":"1.0.0"}'},
+     '{"product":"x","build":"vDDDD","version":"1.0.0"}', 1, 'order unreadable, version not bumped'),
     ('a stamp against a stamp', {'assets/www/build-stamp.json': '{"stamp":"nur-web-v239","build":"null"}'},
      '{"stamp":"nur-web-v239","build":"82ba5229"}', 0, 'comparing stamp'),
     # ORION's shape: the APK calls its stamp "build", the site answers a fingerprint under "build" and the
@@ -372,7 +373,7 @@ CASES = [
      '{"commit":"8ba9824b957fa087d76dda8661e130666f61d345","pageMd5":"1720b29aed179caf250138888677e0f8"}', 0, 'byte for byte'),
     ('the APK packages a page the site is not serving',
      {'assets/build-identity.json': '{"product":"almahdy","commit":"94e655c54faa393dd32583daa6cf90388a344f2f","version":"1.0.24","pageStamp":"t270-shell-list","pageMd5":"1720b29aed179caf250138888677e0f8"}'},
-     '{"commit":"94e655c54faa393dd32583daa6cf90388a344f2f","pageMd5":"0badc0ffee0ddf00d0badc0ffee0ddf"}', 1, 'page bytes differ'),
+     '{"commit":"94e655c54faa393dd32583daa6cf90388a344f2f","pageMd5":"0badc0ffee0ddf00d0badc0ffee0ddf"}', 1, 'page bytes differ, no version to order them'),
 ]
 
 
@@ -543,10 +544,10 @@ def main():
             print('IN STEP: %s packages the page its site is serving (%s), and the bytes agree, so what he '
                   'installs is what the page shows.' % (label, p_page))
             return 0
-        print('BEHIND (page bytes differ): %s packages a page whose md5 is %s, and the site is serving a page '
-              'whose md5 is %s. A digest cannot say which side is newer and it does not have to: an APK that '
-              'packages different bytes from the page the site serves is the CORTEX 5.16.24 shape whatever '
-              'the order.' % (label, p_page, s_page))
+        print('BEHIND (page bytes differ, no version to order them): %s packages a page whose md5 is %s, and '
+              'the site is serving a page whose md5 is %s. No version orders the two pages, so nothing '
+              'downstream can tell which is newer - and an APK that packages different bytes from the page '
+              'the site serves is the CORTEX 5.16.24 shape whatever the order.' % (label, p_page, s_page))
         return 1
 
     # THE PAGE QUESTION WINS WHEN THE ARTIFACT NAMES THE PAGE IT PACKAGED. A package that bundles its web - the
@@ -585,10 +586,10 @@ def main():
             print('BEHIND: %s packages page %s and the site serves page %s, so an install that opens with the '
                   'network off reads a page one release behind the one online.' % (label, pstamp, s_web))
             return 1
-        print('BEHIND (order unreadable): %s packages page %s and the site serves page %s. The two differ and '
-              'the versions do not order them, so which is newer cannot be read from the artifact - and a '
-              'package carrying a different page from the one the site serves is the CORTEX 5.16.24 shape '
-              'whatever the order.' % (label, pstamp, s_web))
+        print('BEHIND (order unreadable, version not bumped): %s packages page %s and the site serves page %s. '
+              'The two pages differ and no version orders them, so nothing downstream can tell which is '
+              'newer - and a package carrying a different page from the one the site serves is the CORTEX '
+              '5.16.24 shape whatever the order.' % (label, pstamp, s_web))
         return 1
 
     # Like with like, chosen by SHAPE first and key name second. Every id either side offers is a candidate,
@@ -650,10 +651,10 @@ def main():
               'carries a build the site does not serve yet - a legitimate ship order, printed so nobody '
               'reads it as in step.' % (label, P, pver, S, sver))
         return 0
-    print('BEHIND (order unreadable): %s packages %s and the site serves %s, and both say version %s. '
-          'The ids differ and the versions do not, so which side is newer cannot be read from the '
-          'artifact - and an APK packaging a different build from the one the site serves is the CORTEX '
-          '5.16.24 shape whatever the order.' % (label, P, S, pver or 'unknown'))
+    print('BEHIND (order unreadable, version not bumped): %s packages %s and the site serves %s, and both '
+          'say version %s. A new build shipped under an unchanged version, so nothing downstream can tell '
+          'which is newer - and an APK packaging a different build from the one the site serves is the '
+          'CORTEX 5.16.24 shape whatever the order.' % (label, P, S, pver or 'unknown'))
     return 1
 
 
