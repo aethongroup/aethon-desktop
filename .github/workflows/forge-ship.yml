@@ -43,6 +43,15 @@ jobs:
   ship:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    # The gates require the browser driver from an absolute path, and they read it from PPT/JSQR rather than
+    # from node's resolution: check-ai-diff.js and the other browser gates default to
+    # /tmp/forge/t/node_modules/puppeteer-core when PPT is unset, which is the sandbox's layout and not a
+    # runner's. Measured tonight by running the gates here and reading the refusal: "NOT MEASURED: no browser
+    # driver at /tmp/forge/t/node_modules/puppeteer-core" - so a ship without these two set blocks on a gate
+    # that never exercised its subject. Set at job level so every step, including the ship itself, sees them.
+    env:
+      PPT: ${{ github.workspace }}/node_modules/puppeteer-core
+      JSQR: ${{ github.workspace }}/node_modules/jsqr
     steps:
       - name: The private source, with the token that already reads it
         uses: actions/checkout@v4
@@ -57,8 +66,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: What the gates load the app in
-        run: npm --prefix forge install --no-save puppeteer-core jsqr
+      - name: Chrome and the driver the gates launch
+        # The same step forge's own workflow runs, for the same reason: the gates launch a browser at
+        # /usr/bin/google-chrome and count colours with Pillow, and a runner that is missing either reports a
+        # gate as NOT RUN rather than passing it - which is correct and which blocks the ship.
+        run: |
+          set -eu
+          node -v
+          if [ -x /usr/bin/google-chrome ]; then echo "chrome: $(/usr/bin/google-chrome --version)"; else echo "NO CHROME at /usr/bin/google-chrome - the browser gates hardcode that path"; fi
+          npm install --no-audit --no-fund --no-save puppeteer-core@23 jsqr
+          test -d "$PPT" || { echo "puppeteer-core did not install where the gates look for it"; exit 1; }
+          test -d "$JSQR" || { echo "jsqr did not install where the QR gate looks for it"; exit 1; }
+          python3 -m pip install --quiet --break-system-packages Pillow 2>/dev/null || python3 -m pip install --quiet Pillow 2>/dev/null || true
+          python3 -c 'from PIL import Image' && echo "pillow: ok" || echo "NO PILLOW - check-open-layer will report NOT RUN and block the ship"
       - name: Gates, and the ship when it was asked for
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
