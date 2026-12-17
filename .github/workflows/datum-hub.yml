@@ -275,7 +275,11 @@ jobs:
           if-no-files-found: error
 
   web:
-    needs: version
+    # After the release leg: the page now reads its version from the route, and the route cannot answer
+    # a version that has not been published yet. Before this change the page deployed ahead of the
+    # release and guessed, which is what put 1.1.10 on it at 10:52:13Z for a release that appeared at
+    # 10:54:39Z.
+    needs: [version, release]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -293,37 +297,93 @@ jobs:
       # The page has to be able to say which build it is. It is stamped next to itself here and the footer
       # reads it, so nobody has to diff a stylesheet to find out what is deployed.
       - name: Stamp the build this page is
-        working-directory: datum-hub
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          V="${{ needs.version.outputs.version }}"
-          TAG="${{ needs.version.outputs.tag }}"
-          # A page may only claim a version a person can actually get. This job deploys the web build
-          # before the release job publishes it, so for a while the page names a version that does not
-          # exist yet; when the publish leg fails it names one that never will. The stamp checks first
-          # and says "not published" instead, which the app info panel shows in words.
-          PUBLISHED=no
-          if printf '%s' "$TAG" | grep -qE '^hub-v[0-9]+\.[0-9]+\.[0-9]+$'; then
-            if curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
-                 "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/$TAG" >/dev/null 2>&1; then
-              PUBLISHED=yes
+          # This job owns the page's version document: it is the only lane that knows the version at the
+          # moment the version exists, so it is the only lane allowed to write it. It used to stamp
+          # needs.version.outputs.version before the release leg had published, which is how the page
+          # came to name 1.1.10 at 10:52:13Z - two and a half minutes before that release existed.
+          #
+          # So it reads the route, the same document an installed hub's updater reads, and it refuses to
+          # write a number lower than the one already published. The job runs after the release leg.
+          #
+          # It retries a bounded three times, about five minutes, because the route healed itself within
+          # minutes three times on 2026-12-17 and refusing on the first read turns a transient into a red
+          # run - and a red run that heals itself teaches people to ignore red. Every attempt prints what
+          # the route answered, so an eventual refusal reads as "it tried and the feed was still behind"
+          # rather than "it gave up".
+          # Every read of the route carries a cache-busting query, and it is not decoration.
+          # Measured 2026-12-17 11:09Z from this project's own runner network: the plain path answers
+          # "cache-control: public, max-age=60", so an edge between the runner and the worker may hand
+          # back a copy up to a minute old. The site lane hit exactly that - a re-fetch after the feed
+          # had regenerated was served the old document and refused a deploy over it, while another
+          # client at the same moment got the new one. Cloudflare does not expose cf-cache-status or age
+          # on these responses, so the copy is invisible in the headers and cannot be detected after the
+          # fact. That is why the buster is unconditional: a retry that re-asks the same URL is three
+          # ways of asking the same cached question.
+          ROUTE="${HUB_ROUTE:-https://datum-dl.pages.dev/version/hub}"
+          LIVE="${HUB_LIVE:-https://datum-hub-4o8.pages.dev/build.json}"
+          MAX="${HUB_RETRY_MAX:-3}"
+          PAUSE="${HUB_RETRY_SLEEP:-150}"
+          ATTEMPT=1
+          while :; do
+            TMP=$(mktemp -d)
+            CB="$(date +%s)-$ATTEMPT-$RANDOM"
+            for os in windows linux linux-deb android; do
+              curl -fsS --max-time 20 "$ROUTE/$os?cb=$CB" -o "$TMP/$os.json" || printf '{}' > "$TMP/$os.json"
+            done
+            ROUTE_VERSION=$(jq -r '.version // ""' "$TMP/linux.json" 2>/dev/null || printf '')
+            ROUTE_GEN=$(jq -r '.generated // ""' "$TMP/linux.json" 2>/dev/null || printf '')
+            ROUTE_AGE=$(printf '%s' "$ROUTE_GEN" | jq -Rr 'if . == "" then "unknown age" else (sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) as $t | (((now - $t) / 60) | floor | tostring) + " minutes old" end' 2>/dev/null || printf 'unknown age')
+            LIVE_JSON=$(curl -fsS --max-time 20 "$LIVE?cb=$CB" || printf '{}')
+            OLD=$(printf '%s' "$LIVE_JSON" | jq -r '.version // ""' 2>/dev/null || printf '')
+            echo "attempt $ATTEMPT of $MAX: the route answers ${ROUTE_VERSION:-nothing} (document ${ROUTE_GEN:-none}, $ROUTE_AGE); the page carries ${OLD:-nothing}" >&2
+            # A cache that ignores the buster would hand every attempt the same document. That is not
+            # detectable from the headers on this path, but it is detectable here: two attempts with one
+            # generated timestamp means the retry never reached a fresh read, and the verdict is then a
+            # verdict about a copy. It still refuses rather than publishes, but the log says why.
+            if [ -n "$PREV_GEN" ] && [ "$ROUTE_GEN" = "$PREV_GEN" ]; then
+              echo "attempt $ATTEMPT: the route answered the same document as the previous attempt (generated $ROUTE_GEN); this retry did not reach a fresh read" >&2
             fi
-          fi
-          # The page names both commits: the tree this repository built and the hub source it built
-          # from. A stamp that named only one of them is how the page and the route drifted apart.
-          HUB_SHA="${{ needs.version.outputs.datum_hub_sha }}"
-          NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-          if [ "$PUBLISHED" = yes ]; then
-            printf '{\n  "version": "%s",\n  "tag": "%s",\n  "release": "published",\n  "commit": "%s",\n  "hubCommit": "%s",\n  "generated": "%s"\n}\n' \
-              "$V" "$TAG" "$GITHUB_SHA" "$HUB_SHA" "$NOW" > ui/build.json
-          else
-            printf '{\n  "version": "%s",\n  "tag": null,\n  "release": "not published",\n  "commit": "%s",\n  "hubCommit": "%s",\n  "generated": "%s"\n}\n' \
-              "$V" "$GITHUB_SHA" "$HUB_SHA" "$NOW" > ui/build.json
-            echo "NOTE: no published release for '$TAG' yet, so the page will not claim a version nobody can install." >&2
-          fi
+            PREV_GEN="$ROUTE_GEN"
+            BEHIND=no
+            if [ -n "$ROUTE_VERSION" ] && [ -n "$OLD" ] && [ "$ROUTE_VERSION" != "$OLD" ] \
+               && [ "$(printf '%s\n%s\n' "$OLD" "$ROUTE_VERSION" | sort -V | tail -1)" = "$OLD" ]; then
+              BEHIND=yes
+            fi
+            if [ "$BEHIND" = no ]; then
+              NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+              jq -n --arg commit "$GITHUB_SHA" --arg hub "${{ needs.version.outputs.datum_hub_sha }}" \
+                --arg generated "$NOW" \
+                --slurpfile windows "$TMP/windows.json" --slurpfile linux "$TMP/linux.json" \
+                --slurpfile deb "$TMP/linux-deb.json" --slurpfile android "$TMP/android.json" \
+                '($windows[0]) as $w | ($linux[0]) as $l | ($deb[0]) as $d | ($android[0]) as $a
+                 | {source: "route", commit: $commit, hubCommit: $hub, generated: $generated,
+                    offered: {windows: ($w.version // null), linux: ($l.version // null),
+                              "linux-deb": ($d.version // null), android: ($a.version // null)},
+                    tag: ($l.tag // null),
+                    routeGenerated: ($l.generated // null),
+                    release: (if ($l.tag // null) != null then "published" else "not published" end)}
+                 | .versions = ([.offered[]] | map(select(. != null)) | unique)
+                 | .version = (if (.versions | length) == 1 then .versions[0] else null end)
+                 | .unread = [.offered | to_entries[] | select(.value == null) | .key]' \
+                > ui/build.json
+              break
+            fi
+            if [ "$ATTEMPT" -ge "$MAX" ]; then
+              echo "FAIL: refusing to publish the page." >&2
+              echo "FAIL: the route answers $ROUTE_VERSION; its document was generated ${ROUTE_GEN:-unknown} ($ROUTE_AGE)." >&2
+              echo "FAIL: the page already carries $OLD, which is newer than that." >&2
+              echo "FAIL: the feed is behind, not the page. Nothing was written after $ATTEMPT attempts." >&2
+              echo "FAIL: re-run once the route answers $OLD or newer." >&2
+              exit 1
+            fi
+            echo "attempt $ATTEMPT: the route is behind the page; retrying in ${PAUSE}s" >&2
+            ATTEMPT=$((ATTEMPT + 1))
+            sleep "$PAUSE"
+          done
           cat ui/build.json
+
       - name: Publish the web build
         working-directory: datum-hub
         env:
