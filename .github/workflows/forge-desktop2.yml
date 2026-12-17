@@ -635,7 +635,16 @@ jobs:
           [ "${READ:-0}" = "1" ] || { echo "FAIL: the body of $TAG carries ${READ:-0} install line(s) after the write, so the sentence a reader needs is not there exactly once"; exit 1; }
           [ "${SRC:-0}" = "1" ] || { echo "FAIL: the body of $TAG carries ${SRC:-0} provenance line(s) after the write, so what these bytes were built from is not stated exactly once"; exit 1; }
           printf '%s\n' "$BODY" | grep -qF "${SRC_SHA:0:7}" || { echo "FAIL: the body of $TAG does not name ${SRC_SHA:0:7}, which is the commit these bytes were built from"; exit 1; }
-          gh release edit "$TAG" --draft=false --repo "${{ github.repository }}"
+          # The draft becomes public in one place, and this is not it. The gate reads the platforms the tag's
+          # family builds for from tools/release/products.json - forge-desktop builds windows+linux - and what the release
+          # actually carries, and publishes only when every one is there.
+          prc=0
+          bash tools/release/publish-platforms.sh "$TAG" --repo "${{ github.repository }}" || prc=$?
+          case "$prc" in
+            0) echo "published $TAG through the platform gate" ;;
+            3) echo "::error::FAIL: $TAG stays a draft - a platform its family builds for is missing and the release does not say so. The gate named it above."; exit 3 ;;
+            *) echo "::error::FAIL: publish-platforms refused to publish $TAG (exit $prc), so it stays a draft"; exit "$prc" ;;
+          esac
           echo "published $TAG: assets written, and a body naming the commit they came from"
 
       - name: Ask the download feed to rebuild
