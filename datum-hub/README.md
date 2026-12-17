@@ -1,42 +1,33 @@
 # DATUM hub
 
-One program that holds every company product, published and unpublished, and runs each one at its
-newest live build. He asked for it on 16 Dec 2026 (app chat, 19:29): full screen, choose computer or
-mobile on entry, then try every program after its updates, with the updates live and no update
-button pressed anywhere.
+One program that holds every DATUM product, published or not, and runs each one at its newest live
+build. He opens it, says whether he is on a computer or a phone, and gets the catalogue for that side;
+tapping a program runs it inside the hub, under a bar the hub draws itself.
 
-## What is real in here
+This repository is the hub's source of truth. The page at https://datum-hub-4o8.pages.dev is deployed
+from `ui/` here by `.github/workflows/pages.yml`, and the deploy stamps `ui/build.json` and then asks
+the edge to confirm the commit it is serving. Nothing is deployed from a working tree anywhere else.
 
-- The catalogue is never typed into the program. `fleet.json` holds one line per product (name, icon,
-  web URL, and either a dedicated repo or the tag prefixes that belong to it); versions, dates and
-  download URLs come from `api.github.com/repos/.../releases` at every launch and every 60 seconds
-  while the catalogue is open.
-- Newest build per product is chosen by release date, never by sorting version strings, because the
-  fleets do not share a version scheme.
-- A tag that matches no product is reported, not dropped. Programs he keeps out of the hub
-  (Al-Hayat, Al-Mahdi) and pipeline tags (payloads, CI stamps, setup kits) are named in
-  `notInHub` / `infraPatterns` so the warning stays meaningful.
-- Requests are conditional (ETag), so a refresh that finds nothing new costs no GitHub quota.
-- Running a product launches the installed build and watches it for 2.5s: if it exits, the hub says
-  why instead of pretending it opened. The web build is a second, smaller action for a quick look.
+## What is where
 
-## Run it
+- `ui/` - the page itself, and the only thing the web deploy publishes.
+  - `index.html`, `style.css`, `app.js` - the chooser, the catalogue, the program viewer, app info.
+  - `feed-core.js` - how a product's builds are worked out from the fleet's releases (shared with the desktop build).
+  - `feed-web.js` - reads the registry and the releases API; also reads `build.json` so the page can state its own build.
+  - `bridge-web.js` / `bridge-android.js` - what a browser can do and what a phone can do; same UI on top.
+- `fleet.json` - the registry the page reads: one line per product, the tag prefixes each one uses, the
+  live web address where there is one, and `noFrame`, the programs that refuse to be shown inside
+  another page (with the reason and where that rule lives).
+- `main.js`, `preload.js`, `webbar-preload.js`, `package.json` - the Electron build (Linux AppImage/deb, Windows installer).
+- `capacitor.config.json`, `android-apply.mjs`, `build/` - the Android build: same `ui/` tree in a webview,
+  status bar hidden so the app is the whole screen.
+- `RELEASE-NOTES.md` - what changed, by release.
 
-    npm install
-    npm start
+## Rules this tree keeps
 
-## Check it without a display
-
-    HUB_SHOT_DIR=/tmp/shots xvfb-run -s "-screen 0 1600x900x24" npx electron . --shot --no-sandbox
-    xvfb-run -s "-screen 0 1600x900x24" npx electron . --selftest --no-sandbox
-
-`--shot` drives the real window and writes the screens it drew. `--selftest` downloads the smallest
-real release, installs it, launches it and reports what happened.
-
-## Still to do before it ships to him
-
-1. Android build (the phone half of the entry choice). Same UI, product opens by package intent.
-   Needs Capacitor packaging plus the Android SDK.
-2. Installers (Windows/macOS/Linux) and a `hub-v*` / `hub-android-v*` release, then `fleet.json`
-   moves to the repo so adding a product needs no hub update.
-3. The hub's own app icon in icon pack 1b, with no plate behind it.
+- Nothing is invented: a version, a count or a date that cannot be read is said to be unreadable rather
+  than guessed.
+- Every card states one fact once, on the control that acts on it.
+- A program that cannot run where you are says so; a program that refuses to be framed opens on its own
+  page rather than in an empty box.
+- The hub's own build is printed in app info, from `build.json`, not typed into the source.

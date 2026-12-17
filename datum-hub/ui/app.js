@@ -26,6 +26,11 @@ const T = {
     inProgress: 'in progress',
     registry: 'registry', bundled: 'bundled copy', remote: 'from the repo',
     noneFor: 'nothing published for this side yet',
+    appInfo: 'App info', version: 'version', build: 'build', packageId: 'package', thisBuild: 'this build',
+    openIt: 'open it', runsOnItsOwn: 'this one runs on its own page - the hub cannot show it inside itself',
+    what: 'what it is', whatText: 'every DATUM program at its newest live build, in one program',
+    programsCount: 'programs', withWeb: 'with a live web build', withPhone: 'with a phone build', withDesktop: 'with a computer build',
+    unknown: 'not readable here', credits: 'made by', opens: 'opens',
     lang: 'العربية'
   },
   ar: {
@@ -51,6 +56,11 @@ const T = {
     inProgress: 'قيد التنفيذ',
     registry: 'السجل', bundled: 'نسخة جوه البرنامج', remote: 'من الريبو',
     noneFor: 'مفيش حاجة متنشرة للناحية دي',
+    appInfo: 'معلومات التطبيق', version: 'النسخة', build: 'البناء', packageId: 'الباكدج', thisBuild: 'البناء دا',
+    openIt: 'افتحه', runsOnItsOwn: 'البرنامج دا بيفتح في صفحته - الهب مش قادر يعرضه جواه',
+    what: 'بيعمل ايه', whatText: 'كل برامج DATUM بآخر نسخة لايف، في برنامج واحد',
+    programsCount: 'برنامج', withWeb: 'لهم نسخة ويب لايف', withPhone: 'لهم نسخة موبايل', withDesktop: 'لهم نسخة كمبيوتر',
+    unknown: 'مش مقروء من هنا', credits: 'من', opens: 'بيفتح',
     lang: 'English'
   }
 };
@@ -78,6 +88,9 @@ function applyLang() {
   document.getElementById('entry-foot').textContent = L.foot;
   document.getElementById('back-label').textContent = L.back;
   document.getElementById('lang').textContent = L.lang;
+  document.getElementById('info-label').textContent = L.appInfo;
+  document.getElementById('info-title').textContent = L.appInfo;
+  document.getElementById('info-back-label').textContent = L.back;
   if (S.side) document.getElementById('side-label').textContent = S.side === 'computer' ? L.computer : L.mobile;
   paintCounts();
   if (S.feed) renderCatalogue();
@@ -260,17 +273,6 @@ function renderCatalogue() {
   for (const img of grid.querySelectorAll('img.icon')) {
     img.addEventListener('error', () => img.remove(), { once: true });
   }
-  document.getElementById('foot-left').textContent =
-    `${L.registry}: ${S.feed.registryFrom === 'remote' ? L.remote : L.bundled} · ${L.ready} ${fmtTime(S.feed.fetchedAt)}`;
-  const hub = S.feed.hub || {};
-  const built = hub.commit ? ` <span class="small">· ${esc(String(hub.commit).slice(0, 7))}</span>` : '';
-  // On the web the update button would promise an install the page cannot do, so it is only offered
-  // where something can act on it.
-  const canUpdate = S.platform !== 'web' && hub.newest && hub.version && hub.newest !== hub.version;
-  const ver = hub.version ? ` <span class="num">${esc(hub.version)}</span>` : '';
-  document.getElementById('foot-right').innerHTML =
-    `DATUM${ver}` + built +
-    (canUpdate ? ` <button class="btn sub" data-act="hub-update" data-id="hub" data-plat="linux" style="margin-inline-start:10px;padding:6px 11px">${esc(L.update)} <span class="num">${esc(hub.newest)}</span></button>` : '');
 }
 
 async function probeAll() {
@@ -299,9 +301,107 @@ function backToEntry() {
   document.getElementById('entry').classList.remove('hidden');
 }
 
+// ---- App info: what this program is, read from the program itself rather than typed in here.
+function infoRow(label, value, extra) {
+  return `<div class="info-row"><span class="info-k">${esc(label)}</span><span class="info-v">${esc(value)}` +
+    (extra ? ` <span class="info-x">${esc(extra)}</span>` : '') + `</span></div>`;
+}
+
+async function showInfo() {
+  const L = t();
+  const body = document.getElementById('info-body');
+  body.innerHTML = `<div class="info-wait">${esc(L.reading)}</div>`;
+  document.getElementById('catalogue').classList.add('hidden');
+  document.getElementById('appinfo').classList.remove('hidden');
+  const own = window.hub.appInfo ? await window.hub.appInfo() : {};
+  const hub = (S.feed && S.feed.hub) || {};
+  const products = (S.feed && S.feed.products) || [];
+  const canUpdate = S.platform !== 'web' && hub.newest && hub.version && hub.newest !== hub.version;
+  const rows = [
+    infoRow(L.version, (own.version || hub.version || L.unknown) + (canUpdate ? `  ·  ${L.update} ${hub.newest}` : '')),
+    infoRow(L.build, own.build || (hub.commit ? String(hub.commit).slice(0, 7) : L.unknown)),
+    infoRow(L.packageId, own.appId || 'group.datum.hub'),
+    infoRow(L.thisBuild, own.platform || S.platform)
+  ];
+  if (S.feed) {
+    rows.push(infoRow(L.programsCount, String(products.length)));
+    rows.push(infoRow(L.withWeb, String(products.filter(x => x.web).length)));
+    rows.push(infoRow(L.withPhone, String(products.filter(x => x.mobile).length)));
+    rows.push(infoRow(L.withDesktop, String(products.filter(x => x.desktop).length)));
+    rows.push(infoRow(L.registry, S.feed.registryFrom === 'remote' ? L.remote : L.bundled, `${L.ready} ${fmtTime(S.feed.fetchedAt)}`));
+  }
+  body.innerHTML = `<div class="info-name">DATUM</div>
+    <div class="info-what">${esc(L.whatText)}</div>
+    <div class="info-rows">${rows.join('')}</div>
+    <div class="info-credit">${esc(L.credits)} DATUM Technology Group</div>`;
+}
+
+function hideInfo() {
+  document.getElementById('appinfo').classList.add('hidden');
+  document.getElementById('catalogue').classList.remove('hidden');
+}
+
+// ---- Opening a program: it runs inside the hub, under a bar the hub draws itself, so the way out is
+// always there - in the APK there is no browser bar to fall back on.
+function openProgram(p, url) {
+  if (!url) return;
+  const L = t();
+  document.getElementById('program-name').textContent = p.name;
+  document.getElementById('program-back-label').textContent = L.back;
+  document.getElementById('program-open-label').textContent = L.openIt;
+  const frame = document.getElementById('program-frame');
+  const own = document.getElementById('program-own');
+  const openBtn = document.getElementById('program-open');
+  openBtn.dataset.url = url;
+  if (p.frameable === false) {
+    // It refuses to be framed, so the hub does not show an empty box: it says so and offers the way in.
+    frame.classList.add('hidden');
+    frame.removeAttribute('src');
+    own.classList.remove('hidden');
+    own.innerHTML = `<div class="own-name">${esc(p.name)}</div><div class="own-line">${esc(L.runsOnItsOwn)}</div>`;
+    openBtn.classList.remove('hidden');
+    openBtn.dataset.url = url;
+  } else {
+    own.classList.add('hidden');
+    openBtn.classList.remove('hidden');
+    frame.classList.remove('hidden');
+    frame.title = p.name;
+    frame.src = url;
+  }
+  S.program = { id: p.id, url: url };
+  document.getElementById('catalogue').classList.add('hidden');
+  document.getElementById('viewer').classList.remove('hidden');
+}
+
+function closeProgram() {
+  const frame = document.getElementById('program-frame');
+  S.program = null;
+  document.getElementById('viewer').classList.add('hidden');
+  frame.src = 'about:blank';
+  document.getElementById('catalogue').classList.remove('hidden');
+}
+
+function takeReturn() {
+  let m = null;
+  try {
+    m = JSON.parse(localStorage.getItem('hub.return') || 'null');
+    localStorage.removeItem('hub.return');
+  } catch (e) { m = null; }
+  return m && m.side ? m : null;
+}
+
 document.getElementById('pick-computer').addEventListener('click', () => enter('computer'));
 document.getElementById('pick-mobile').addEventListener('click', () => enter('mobile'));
 document.getElementById('back').addEventListener('click', backToEntry);
+document.getElementById('info').addEventListener('click', showInfo);
+document.getElementById('program-back').addEventListener('click', closeProgram);
+document.getElementById('program-open').addEventListener('click', ev => {
+  const url = ev.currentTarget.dataset.url;
+  if (!url) return;
+  try { localStorage.setItem('hub.return', JSON.stringify({ side: S.side, scroll: document.getElementById('grid').scrollTop })); } catch (e) { /* no storage, still opens */ }
+  window.location.href = url;
+});
+document.getElementById('info-back').addEventListener('click', hideInfo);
 document.getElementById('lang').addEventListener('click', () => { S.lang = S.lang === 'en' ? 'ar' : 'en'; applyLang(); });
 
 document.getElementById('grid').addEventListener('click', async ev => {
@@ -310,7 +410,7 @@ document.getElementById('grid').addEventListener('click', async ev => {
   const { act, id, plat, url } = btn.dataset;
   const p = S.feed.products.find(x => x.id === id);
   if (!p) return;
-  if (act === 'web') { await window.hub.openWeb(id, url); return; }
+  if (act === 'web') { openProgram(p, url || p.web); return; }
   if (act === 'download') {
     const r = await (window.hub.download ? window.hub.download(id, plat) : { ok: false, error: 'not available here' });
     S.busy[id] = r.ok ? (r.note || t().downloading) : r.error;
@@ -335,10 +435,16 @@ window.hub.onProgress(p => {
   renderCatalogue();
 });
 
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.side) backToEntry(); });
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (S.program) { closeProgram(); return; }
+  if (S.side) backToEntry();
+});
 
 applyLang();
-loadFeed(true);
+// Coming back from a program lands on the card he left, not at the top of the list.
+const RETURN = takeReturn();
+loadFeed(true).then(() => { if (RETURN) { enter(RETURN.side); document.getElementById('grid').scrollTop = RETURN.scroll || 0; } });
 // The catalogue is never a snapshot: it re-reads the feed while it is open, so a build
 // published a minute ago is already on screen without pressing anything.
 setInterval(() => { if (S.side) loadFeed(false); }, 60 * 1000);

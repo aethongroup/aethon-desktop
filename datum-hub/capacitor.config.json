@@ -13,7 +13,7 @@
       "backgroundColor": "#08090c"
     },
     "StatusBar": {
-      "overlaysWebView": false,
+      "overlaysWebView": true,
       "style": "DARK",
       "backgroundColor": "#08090c"
     }

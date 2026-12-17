@@ -52,6 +52,11 @@
       openLive(url);
       return Promise.resolve({ ok: true });
     },
+    // What this build is, so the app-info screen can say it. A page knows its package id; the version
+    // and the commit come from the build.json the deploy stamped beside it (read by the feed).
+    appInfo: function () {
+      return Promise.resolve({ platform: 'web', appId: 'group.datum.hub' });
+    },
     // A browser cannot turn the device; the layout still switches.
     setSide: function () { return Promise.resolve({ ok: false }); },
     quit: function () {},

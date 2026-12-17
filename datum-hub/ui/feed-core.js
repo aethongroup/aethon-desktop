@@ -39,6 +39,7 @@
   }
 
   function computeProducts(registry, byRepo) {
+    var noFrame = registry.noFrame || [];
     var all = [];
     Object.keys(byRepo).forEach(function (repo) { all = all.concat(byRepo[repo]); });
     var products = [];
@@ -77,6 +78,7 @@
       list.sort(function (a, b) { return a.published_at < b.published_at ? 1 : -1; });
       products.push({
         id: p.id, name: p.name, site: !!p.site, web: p.web || null, icon: p.icon || null,
+        frameable: noFrame.indexOf(p.id) === -1,
         builds: builds,
         newest: list[0] || null,
         desktop: ['windows', 'linux', 'macos'].map(function (k) { return builds[k]; })

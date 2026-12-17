@@ -13,6 +13,10 @@
     "tag": "hub-v1.1.0",
     "note": "The hub's own release. A deployed page overrides the version with the build.json it was stamped with at deploy time."
   },
+  "noFrame": [
+    "eon"
+  ],
+  "noFrameNote": "EON refuses the hub's origin with a frame-ancestors rule set at the zone, not in any repository, so the hub opens it on its own page. PRISM, CORTEX and ORION were measured refusing on 2026-12-17 but their trees now allow the hub origin and they will run inside the hub once their deploys land.",
   "products": [
     {
       "id": "ident",

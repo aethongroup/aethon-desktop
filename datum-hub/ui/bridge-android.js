@@ -63,6 +63,16 @@
       if (!orientation) return Promise.resolve(P.ScreenOrientation.unlock().catch(function () { return null; }));
       return Promise.resolve(P.ScreenOrientation.lock({ orientation: orientation }).catch(function () { return null; }));
     },
+    // The installed build's own identity, from the app package itself - the version and versionCode
+    // Android gave it, not something typed into the page.
+    appInfo: function () {
+      if (P.App && P.App.getInfo) {
+        return P.App.getInfo().then(function (i) {
+          return { platform: 'android', appId: i.id || 'group.datum.hub', version: i.version || null, build: i.build || null };
+        }).catch(function () { return { platform: 'android', appId: 'group.datum.hub' }; });
+      }
+      return Promise.resolve({ platform: 'android', appId: 'group.datum.hub' });
+    },
     quit: function () { if (P.App && P.App.exitApp) return P.App.exitApp(); },
     fullscreen: function () { return Promise.resolve(); },
     onProgress: function () {}

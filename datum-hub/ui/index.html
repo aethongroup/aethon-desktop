@@ -41,14 +41,35 @@
       <button id="back" class="ghost" type="button"><span class="arrow">&#8592;</span> <span id="back-label">Catalogue</span></button>
       <div class="catalogue-title"><span id="side-label">Computer</span></div>
       <div class="feed-state"><span id="feed-dot" class="dot"></span><span id="feed-text">reading the feed</span></div>
+      <button id="info" class="ghost" type="button"><span id="info-label">App info</span></button>
     </header>
     <div class="grid" id="grid"></div>
-    <footer class="foot">
-      <span id="foot-left"></span>
-      <span id="foot-right"></span>
-    </footer>
   </section>
 
+  <!-- What this program is: the version and build it is running, the package it installs as, and where
+       its catalogue comes from. Everything here is read at runtime, nothing is typed in. -->
+  <!-- A program runs inside the hub, under a bar the hub draws itself: the back control belongs to the
+       hub, so there is always a way out of a program, including inside the APK where there is no
+       browser bar at all. -->
+  <section id="viewer" class="screen hidden">
+    <header class="bar viewer-bar">
+      <button id="program-back" class="ghost" type="button"><span class="arrow">&#8592;</span> <span id="program-back-label">Catalogue</span></button>
+      <div class="catalogue-title"><span id="program-name"></span></div>
+      <button id="program-open" class="ghost hidden" type="button"><span id="program-open-label">open it</span></button>
+    </header>
+    <div class="viewer-body" id="viewer-body">
+      <iframe id="program-frame" title="" src="about:blank"></iframe>
+      <div id="program-own" class="viewer-own hidden"></div>
+    </div>
+  </section>
+
+  <section id="appinfo" class="screen hidden">
+    <header class="bar">
+      <button id="info-back" class="ghost" type="button"><span class="arrow">&#8592;</span> <span id="info-back-label">Catalogue</span></button>
+      <div class="catalogue-title"><span id="info-title">App info</span></div>
+    </header>
+    <div class="info-body" id="info-body"></div>
+  </section>
 
 </div>
 <script src="feed-core.js"></script>
