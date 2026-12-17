@@ -256,6 +256,15 @@ jobs:
             win) cp work/dist/*.exe out/ ;;
             linux) cp work/dist/*.AppImage out/; cp work/dist/*.deb out/ ;;
           esac
+          # A SIDECAR FOR EVERY FILE, not only a SHA256SUMS.txt for the set. Every other family publishes
+          # <file>.sha256 and the release gate requires one as part of what a platform is, so forge-desktop was
+          # the one family judged on whether a file exists. Written from the files themselves, in the same
+          # format the other lanes write (the digest alone), so a reader that knows one family knows this one.
+          for f in out/*; do
+            case "$f" in *.sha256|*SHA256SUMS.txt) continue ;; esac
+            sha256sum "$f" | awk '{print $1}' > "$f.sha256"
+            echo "sidecar: $f.sha256 $(cat "$f.sha256")"
+          done
           ls -l out
       - name: The installer must pass its own archive test
         shell: bash

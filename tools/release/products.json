@@ -159,18 +159,21 @@
       }
     },
     "forge-desktop": {
-      "_note": "Two platforms, and no sidecars: forge-desktop2.yml:591 uploads out/* and the matrix at :249-250 copies only the .exe, the .AppImage and the .deb, so this release is judged on whether two files exist, with nothing proving the bytes are the bytes. Declared that way on purpose - a family the gate refuses outright is worse than one judged by that family's own standard - and open as its own item: forge-desktop's lane should write sidecars like every other family, after this sweep.",
+      "_note": "Two platforms, and a sidecar for every file. Until 2026-12-17 this family was declared with no sidecars at all: forge-desktop2.yml uploaded out/* and the matrix copied only the .exe, the .AppImage and the .deb, so the release was judged on whether two files existed, with nothing proving the bytes were the bytes - the one family held to a weaker standard than every other. The workflow now writes <file>.sha256 beside each file and this map requires them, in the same change, because a declaration that permits a gap makes the gap permanent.",
       "platforms": [
         "windows",
         "linux"
       ],
       "assets": {
         "windows": [
-          ".exe"
+          ".exe",
+          ".exe.sha256"
         ],
         "linux": [
           ".AppImage",
-          ".deb"
+          ".AppImage.sha256",
+          ".deb",
+          ".deb.sha256"
         ]
       }
     },
