@@ -264,11 +264,24 @@ jobs:
       - name: Refuse to publish a build older than the one the site serves
         if: ${{ inputs.dry_run != 'true' }}
         run: |
+          rc=0
+          (
           set -euo pipefail
           node tools/release/refuse-backwards-deploy.mjs site --live "$SITE/build.json"
+          ) || rc=$?
+          # Exit 4 is the guard's fourth meaning: the live build is newer than this run's AND carries the
+          # same commit, so a sibling run of this commit published first. That is a no-op, not a failure -
+          # painting it red teaches everyone to re-run until green. The step ends green, says so about this
+          # surface, and the steps that would measure or change a deployment this run did not make skip.
+          if [ "$rc" -eq 4 ]; then
+            echo "::notice title=Already covered::the live policies site is newer than this run's and carries the same commit, so it already has this change. Nothing was deployed from this run, and the read-back is skipped because there is no deployment of this run's to read."
+            echo "ALREADY_COVERED=1" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          exit "$rc"
 
       - name: Deploy
-        if: ${{ inputs.dry_run != 'true' }}
+        if: env.ALREADY_COVERED != '1' && inputs.dry_run != 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ env.ACCOUNT }}
@@ -302,7 +315,7 @@ jobs:
           bash tools/release/gate-exit.sh "the deployment's four static pages" "$RB" /tmp/readback-policies.txt
 
       - name: Read all four URLs back
-        if: ${{ inputs.dry_run != 'true' }}
+        if: env.ALREADY_COVERED != '1' && inputs.dry_run != 'true'
         run: |
           set -euo pipefail
           for path in / /prism/ /lucid/ /eon/; do

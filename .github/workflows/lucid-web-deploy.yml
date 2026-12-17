@@ -429,10 +429,23 @@ jobs:
       # rather than a copy kept somewhere else.
       - name: Refuse to publish a build older than the one the site serves
         run: |
+          rc=0
+          (
           set -euo pipefail
           mkdir -p /tmp/lucid-incoming
           cp lucid-web/version.json /tmp/lucid-incoming/build.json
           node tools/release/refuse-backwards-deploy.mjs /tmp/lucid-incoming --live https://lucid-aethon.pages.dev/version.json
+          ) || rc=$?
+          # Exit 4 is the guard's fourth meaning: the live build is newer than this run's AND carries the
+          # same commit, so a sibling run of this commit published first. That is a no-op, not a failure -
+          # painting it red teaches everyone to re-run until green. The step ends green, says so about this
+          # surface, and the steps that would measure or change a deployment this run did not make skip.
+          if [ "$rc" -eq 4 ]; then
+            echo "::notice title=Already covered::the live lucid-aethon build is newer than this run's and carries the same commit, so the site already has this change. Nothing was deployed from this run; the steps that read or change a deployment this run did not make are skipped."
+            echo "ALREADY_COVERED=1" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          exit "$rc"
 
       - name: What this deploy is supposed to change
         env:
@@ -473,6 +486,7 @@ jobs:
         run: node tools/release/check-deploy.mjs lucid-web
 
       - name: Deploy
+        if: env.ALREADY_COVERED != '1'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
         run: |
@@ -499,6 +513,7 @@ jobs:
           echo "deployed $BRANCH; the steps below read $SITE"
 
       - name: The deployed site answers its API as data, not with the shell page
+        if: env.ALREADY_COVERED != '1'
         # The fail-open class: a Pages site deployed without its Functions bundle answers every /api/* path
         # with index.html - a 200, alive-looking, wrong, and no error anywhere. One request per deploy closes
         # it. The control route is the account-wide alibi, because a 404 from a missing bundle and a 404 from
@@ -521,6 +536,7 @@ jobs:
           echo "Every production URL below is this URL; every publish step refuses." >> "$GITHUB_STEP_SUMMARY"
 
       - name: The registered sign-in callback path answers with the app, not a 404
+        if: env.ALREADY_COVERED != '1'
         run: |
           set -e
           # The provider compares redirect_uri as an exact string, and the one registered for this client
@@ -549,6 +565,7 @@ jobs:
           echo "the 404 at /auth is gone: it answers 200 with the shell, and the shell loads the handler"
 
       - name: The API still answers as an API (no Functions bundle means the shell page answers /api/*)
+        if: env.ALREADY_COVERED != '1'
         run: |
           set -e
           # A preview alias is a static deployment: Pages serves the Functions bundle from the production
@@ -566,6 +583,7 @@ jobs:
           ASSERT_PAGES_API_CONTROL="${{ vars.ASSERT_PAGES_API_CONTROL }}" bash tools/release/assert-pages-api.sh "$SITE" api/health --expect-json
 
       - name: Prove it against the change itself
+        if: env.ALREADY_COVERED != '1'
         env:
           EXPECT_ABSENT: ${{ inputs.expect_absent || 'none' }}
           EXPECT_PRESENT: ${{ inputs.expect_present || 'none' }}
@@ -652,6 +670,7 @@ jobs:
           exit $fail
 
       - name: Publish this build as the web download the router serves
+        if: env.ALREADY_COVERED != '1'
         # A feed row that follows the site only when somebody remembers to run a script by hand is the same
         # failure as a version that only updates when somebody types it: on 9 Dec the row still named v865
         # while the site served v866. The deploy publishes its own build, and the script proves it through
@@ -741,6 +760,7 @@ jobs:
           echo "PUBLISHED_TAG=lucid-web-v${BUILD#v}-s${SERVER}" >> "$GITHUB_ENV"
 
       - name: Ask the router to regenerate, wait for it, then ask the feed
+        if: env.ALREADY_COVERED != '1'
         # The static feed is what /dl/<product>/<os> and version/<product>/<os>.json serve, and it only
         # moves when something regenerates it. `release: published` does not: this release is cut with
         # GITHUB_TOKEN, and GitHub starts no workflow run for an event a GITHUB_TOKEN causes, so
@@ -831,6 +851,7 @@ jobs:
           fi
 
       - name: The router resolves this build, once it has caught up (unmeasured is not a failure)
+        if: env.ALREADY_COVERED != '1'
         # Run 48359108270 is why this is not the publish step's last line. The paired tag
         # lucid-web-vfb7d905-s72227a6 was created and both assets uploaded correctly, and the check
         # failed on /latest because the worker still answered with the tag before it - the publish was
@@ -876,6 +897,7 @@ jobs:
           fi
 
       - name: The old handler path points at the canonical handler, not at a copy        # The file is deleted from the tree, but the edge kept answering 200 with the 11 KB handler for a
+        if: env.ALREADY_COVERED != '1'
         # path with no file behind it. _redirects now sends that path to the canonical handler on datumhq.
         # This step is the experiment and the proof at once: a 302 to the canonical URL passes, and the
         # cached object winning instead of the rule fails the run with the status it actually answered.
@@ -897,6 +919,7 @@ jobs:
           test "$body_bytes" -lt 400 || { echo "FAIL: the path answered $body_bytes bytes of body, so something is still published there"; exit 1; }
 
       - name: The page, the app build and the service worker cache name the same build
+        if: env.ALREADY_COVERED != '1'
         # tools/release/build-stamp-gate.mjs has existed since the day LUCID's page carried <meta
         # name="lucid-build" content="v823"> beside <meta name="build" content="v774"> and every gate that read
         # lucid-build said the site was current. Nothing ran it, so a gate that existed was the same as no
@@ -904,6 +927,7 @@ jobs:
         # cannot see.
         run: node tools/release/build-stamp-gate.mjs --base https://lucid-aethon.pages.dev
       - name: Every entry in the service worker's precache list answers 2xx, and the check can see a redirect
+        if: env.ALREADY_COVERED != '1'
         # cache.addAll() rejects on any entry that does not come back as a usable response, and one
         # redirecting path fails the whole install: the worker never activates and the previous worker keeps
         # serving and writing its own cache. Every deploy looked correct on the server and nothing was ever
@@ -922,6 +946,7 @@ jobs:
           bash tools/release/gate-exit.sh "LUCID's precache list" "$RC" /tmp/precache.txt
 
       - name: The shared version read-back
+        if: env.ALREADY_COVERED != '1'
         # LUCID already writes version.json from the derivation (build from build-id.py, version from the desk
         # package, commit, generated and id_def), and the site gate below compares the served document byte for
         # byte. This is the other half in the shared words: tools/release/assert-live-version.sh says whether
@@ -942,6 +967,7 @@ jobs:
           [ "$VRC" = "0" ] || { echo "FAIL: the shared version read-back did not verify $SITE (exit $VRC: 0 verified, 1 disagrees, 3 could not measure); its own sentence is above"; exit 1; }
 
       - name: The site read back, including its backend
+        if: env.ALREADY_COVERED != '1'
         # A Pages deploy uploads what is in the directory, so a deploy that leaves the Functions behind
         # turns every /api/* route into the app page with a 200 - the TTS and every model call go
         # through the worker here, so that failure would look like a broken voice rather than a broken
@@ -970,11 +996,11 @@ jobs:
             --document lucid-web/index.html --stamp-meta
 
       - name: The voice, measured, with the tail in the gate
+        if: env.ALREADY_COVERED != '1' && inputs.tts_gate == '1'
         # A gate that records only the median passes while one request in twenty takes twelve seconds,
         # and that is the request the person remembers. This one asserts the median AND the worst case,
         # and records which model answered each sample, because the slow sample in the first run was
         # found by its content type rather than by its time.
-        if: ${{ inputs.tts_gate == '1' }}
         shell: bash
         env:
           LUCID_ALLOW_PROD: '1'
@@ -1000,7 +1026,7 @@ jobs:
       # environment, so the host records this run's commit. alhayat's record takes its site tree's
       # commit instead because its host names bench-alhayat's.
       - name: Record it, so provenance can trace this surface to this run
-        if: ${{ inputs.preview != '1' }}
+        if: env.ALREADY_COVERED != '1' && inputs.preview != '1'
         shell: bash
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
@@ -1016,7 +1042,7 @@ jobs:
         id: rec
 
       - name: Commit the line
-        if: ${{ inputs.preview != '1' && steps.rec.outcome == 'success' }}
+        if: env.ALREADY_COVERED != '1' && inputs.preview != '1' && steps.rec.outcome == 'success'
         shell: bash
         run: |
           set -euo pipefail
