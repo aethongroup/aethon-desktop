@@ -248,7 +248,14 @@ function lateSentence(late) {
   const rows = late
     .map((f) => `${f.row} names ${f.names} and ${f.newest} carries ${f.newest_file}, attached ${f.attached} after the feed was generated ${f.generated}`)
     .join('; ');
-  return `COULD-NOT-RUN: ${late.length} row(s) name the newest release whose file existed when the feed was generated; a newer file attached afterwards, so this feed is due a regeneration before it can be asserted: ${rows}.`;
+  /* WHO OWES THE REGENERATION, said where the reader is. A publish that attaches a file to a release owes the
+     feed a regeneration, and nothing does it by itself: attaching an asset to an existing release fires no
+     `release: published` event, so the page workflow is not started by the attach. Measured 2026-12-17: the
+     alhayat-room 1.5.25 APK attached at 06:55:11Z against a feed generated 06:35:14Z, and the next page run
+     found it and stopped here - which is this gate working, and also the only place anyone learns that the
+     publish created the debt. Say it in the verdict rather than leaving it to be rediscovered. */
+  return `COULD-NOT-RUN: ${late.length} row(s) name the newest release whose file existed when the feed was generated; a newer file attached afterwards, so this feed is due a regeneration before it can be asserted: ${rows}.`
+    + ' A publish that attaches a file to a release owes the feed a regeneration: attaching to an existing release fires no release-published event, so nothing starts the page workflow by itself, and the page workflow has to be dispatched before this row can be asserted.';
 }
 
 let feed, record, releases;
