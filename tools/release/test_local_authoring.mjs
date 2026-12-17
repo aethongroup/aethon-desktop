@@ -71,15 +71,38 @@ function load(win) {
 }
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
-let bad = 0;
-const want = (name, ok, detail) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${ok ? '' : ' -> ' + detail}`); bad += ok ? 0 : 1; };
+let bad = 0, checks = 0;
+const want = (name, ok, detail) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${ok ? '' : ' -> ' + detail}`); checks++; bad += ok ? 0 : 1; };
+
+// Real parse order: the module runs in head, then the console assigns its handler in body.
+{
+  const doc = makeDoc();
+  const query = doc.querySelector;
+  let ready;
+  doc.readyState = 'loading';
+  doc.querySelector = () => null;
+  doc.addEventListener = (type, fn) => { if (type === 'DOMContentLoaded') ready = fn; };
+  let posts = 0, oldHandler = 0;
+  const win = makeWindow(doc, { api: () => { posts++; return Promise.reject(new Error('no network')); } });
+  win.navigator = { onLine: false };
+  const { engine, mod } = load(win);
+  doc.querySelector = query;
+  doc.nw.onclick = () => oldHandler++;
+  doc.readyState = 'interactive';
+  if (ready) ready();
+  await doc.nw.onclick();
+  const box = doc.querySelector('#sx-local');
+  want('phone parse order: New uses local authoring after the console binds, without a POST',
+    oldHandler === 0 && posts === 0 && mod.localRows(engine).length === 1 && !!box && box.text.includes('Offline probe'),
+    JSON.stringify({ oldHandler, posts, rows: mod.localRows(engine).length }));
+}
 
 // 1. No server at all: New keeps the workflow on the phone, and the screen says what it is.
 {
   const doc = makeDoc(); const alerts = [];
   const win = makeWindow(doc, { alertLog: alerts });
   const { engine, mod } = load(win);
-  doc.nw.onclick();
+  await doc.nw.onclick();
   const kept = mod.localRows(engine);
   const box = doc.querySelector('#sx-local');
   want('New with no server keeps the workflow on the phone', kept.length === 1 && kept[0].name === 'Offline probe',
@@ -96,7 +119,7 @@ const want = (name, ok, detail) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name
   const doc = makeDoc();
   const win = makeWindow(doc, { api: () => Promise.resolve({ id: 'srv-1' }) });
   const { engine, mod } = load(win);
-  doc.nw.onclick();
+  await doc.nw.onclick();
   await tick();
   want('a server that answers creates nothing on the device', mod.localRows(engine).length === 0,
     JSON.stringify(mod.localRows(engine)));
@@ -107,7 +130,7 @@ const want = (name, ok, detail) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name
   const doc = makeDoc();
   const win = makeWindow(doc, { api: () => Promise.reject(new Error('the server could not answer just now')) });
   const { engine, mod } = load(win);
-  doc.nw.onclick();
+  await doc.nw.onclick();
   await tick();
   want('a server that fails falls back to the device', mod.localRows(engine).length === 1,
     JSON.stringify(mod.localRows(engine)));
@@ -142,7 +165,7 @@ const want = (name, ok, detail) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name
   const doc = makeDoc();
   const win = makeWindow(doc);
   const { engine, mod } = load(win);
-  doc.nw.onclick();
+  await doc.nw.onclick();
   const host = doc.list.parentNode;
   mod.render(doc, host, engine, null);
   mod.render(doc, host, engine, null);
@@ -172,7 +195,7 @@ const want = (name, ok, detail) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name
   const { engine, mod } = load(win);
   win.sxRunHere = (w, out) => { ran = w.name; out.textContent = 'Ran on this device: success, 2 step(s).'; };
   mod.install(win);
-  doc.nw.onclick();
+  await doc.nw.onclick();
   const box = doc.querySelector('#sx-local');
   const row = box.children.find((c) => c.className === 'sx-local-wf');
   const btn = row.children.find((c) => c.tagName === 'BUTTON');
@@ -186,7 +209,7 @@ const want = (name, ok, detail) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name
   const doc = makeDoc();
   const win = makeWindow(doc);
   const { engine, mod } = load(win);
-  const h = doc.pane.appendChild(new El('h2')); h.textContent = 'Runs';
+  doc.querySelector = ((query) => (sel) => sel === '#tabs button.on' ? { textContent: 'Runs' } : query(sel))(doc.querySelector);
   engine.data.runs = [{ id: 'r1', name: 'Offline text probe', status: 'success', steps: [
     { node: 'start', type: 'trigger.manual', status: 'success', output: {} },
     { node: 'say', type: 'text', status: 'success', output: 'Offline text: on this device' }] }];
@@ -206,12 +229,12 @@ const want = (name, ok, detail) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name
   const doc = makeDoc();
   const win = makeWindow(doc);
   const { mod } = load(win);
-  const h = doc.pane.appendChild(new El('h2')); h.textContent = 'Runs';
+  doc.querySelector = ((query) => (sel) => sel === '#tabs button.on' ? { textContent: 'Runs' } : query(sel))(doc.querySelector);
   mod.install(win);
   want('no section when nothing ran on the device',
     doc.querySelector('#sx-local-runs') === null && doc.querySelector('#sx-local-scope') === null,
     'a section was painted with no runs');
 }
 
-console.log(`local authoring: ${10 - bad} of 10 cases correct`);
+console.log(`local authoring: ${checks - bad} of ${checks} checks correct`);
 process.exit(bad === 0 ? 0 : 1);

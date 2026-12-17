@@ -485,6 +485,11 @@ window.SX_LOCAL_AUTHORING=(function(){
       state.className='sx-local-state';
       state.textContent=r.status==='success'?'Ran on this device, no connection needed':('Stopped on this device: '+(r.status||'unknown'));
       row.appendChild(state);
+      // Keep node IDs, types and raw outputs visible for diagnosis, not as the run's status.
+      var details=doc.createElement('div');
+      details.className='mut sx-local-diagnostics';
+      details.textContent='Step diagnostics (raw output)';
+      row.appendChild(details);
       var steps=doc.createElement('pre');
       steps.className='sx-local-steps';
       steps.textContent=(r.steps||[]).map(function(st){
@@ -513,12 +518,9 @@ window.SX_LOCAL_AUTHORING=(function(){
     function list(){return doc.querySelector('#list');}
     function view(){return doc.querySelector('#view');}
     function onRuns(){
-      /* The Runs screen has no stable id of its own, but its heading does: the console draws <h2>Runs</h2> at the
-         top of the view. Reading the heading is reading what a person reads. */
-      var v=view();if(!v)return false;
-      var h=v.querySelector?v.querySelector('h2'):null;
-      if(!h)return false;
-      return String(h.textContent||'').trim().toLowerCase()==='runs';
+      // The console marks the active tab with .on, including when its account read fails.
+      var active=doc.querySelector('#tabs button.on');
+      return !!active&&String(active.textContent||'').trim().toLowerCase()==='runs';
     }
     function paint(){
       if(state.painting)return;
@@ -530,35 +532,38 @@ window.SX_LOCAL_AUTHORING=(function(){
         if(v&&onRuns())state.painted=renderRuns(doc,v,engine)>0||state.painted;
       }finally{state.painting=false;}
     }
-    /* The console's own functions are lexical globals in the page, so a bare reference finds them and a bare
-       reference to a missing one throws - which is how this tells "the console has it" from "it does not". */
-    function consoleFn(name){
-      try{var f=win.eval(name);return typeof f==='function'?f:null;}catch(e){return null;}
+    function tell(text){
+      if(typeof flash==='function')flash(text,true);
+      else if(typeof win.alert==='function')win.alert(text);
     }
     var newBtn=doc.querySelector('#new');
     if(newBtn){
-      newBtn.onclick=function(){
-        var name=win.prompt('Workflow name');
+      // This is the phone's sole New handler, installed after the console's inline scripts.
+      newBtn.onclick=async function(){
+        var connected=!win.navigator||win.navigator.onLine!==false;
+        var ask=typeof askText==='function'?askText:win.prompt;
+        var name=await ask('Workflow name');
         if(!name)return;
         var graph=defaultGraph();
-        var api=consoleFn('api');
-        if(api){
-          /* The server first, exactly as the console does, so a connected phone behaves as it always has. */
-          var p;
-          try{p=api('POST','/api/workflows',{name:name,graph:graph});}catch(e){p=null;}
-          if(p&&typeof p.then==='function'){
-            p.then(function(w){
-              var reload=consoleFn('loadList'),open=consoleFn('open');
-              if(reload)try{reload();}catch(e){}
-              if(open&&w&&w.id)try{open(w.id);}catch(e){}
-            }).catch(function(){keepLocal();});
-            return;
+        var post=typeof api==='function'?api:win.api;
+        if(connected&&typeof post==='function'){
+          var w;
+          try{w=await post('POST','/api/workflows',{name:name,graph:graph});}
+          catch(err){
+            // An explicit server rejection is not a network failure; do not silently keep rejected input.
+            if(err&&err.status&&err.status<500){tell(err.message);return;}
+            return keepLocal();
           }
+          if(w&&w.id){
+            if(typeof loadList==='function')await loadList();
+            if(typeof open==='function')open(w.id);
+          }
+          return;
         }
         keepLocal();
         function keepLocal(){
           var r=createLocal(engine,name,graph);
-          if(!r.ok){win.alert(r.why);return;}
+          if(!r.ok){tell(r.why);return;}
           paint();
         }
       };
@@ -573,7 +578,7 @@ window.SX_LOCAL_AUTHORING=(function(){
         if(!f)return;
         var done=function(text){
           var r=importLocal(engine,text);
-          if(!r.ok){win.alert('Import failed: '+r.why);return;}
+          if(!r.ok){tell('Import failed: '+r.why);return;}
           paint();
         };
         if(f.text&&typeof f.text==='function'){f.text().then(done);return;}
@@ -592,10 +597,17 @@ window.SX_LOCAL_AUTHORING=(function(){
       /* Two places to watch: the Workflows list's parent (the local section sits beside it) and the view (the Runs
          screen is redrawn there on every tab change). Both are repaints by the console, and both are exactly when
          a local section would otherwise vanish. */
+      function changedOutsideSections(records){
+        if(!records||Array.from(records).some(function(r){
+          return Array.from(r.addedNodes).concat(Array.from(r.removedNodes)).some(function(n){
+            return n.id!==BOX&&n.id!==RUNBOX&&n.id!==SCOPE;
+          });
+        }))paint();
+      }
       var l=list();
-      if(l&&l.parentNode){try{new mo(function(){paint();}).observe(l.parentNode,{childList:true});}catch(e){}}
+      if(l&&l.parentNode){try{new mo(changedOutsideSections).observe(l.parentNode,{childList:true});}catch(e){}}
       var v=view();
-      if(v){try{new mo(function(){paint();}).observe(v,{childList:true});}catch(e){}}
+      if(v){try{new mo(changedOutsideSections).observe(v,{childList:true});}catch(e){}}
     }
     return state;
   }
@@ -604,6 +616,12 @@ window.SX_LOCAL_AUTHORING=(function(){
           createLocal:createLocal,importLocal:importLocal,localRows:localRows,localRuns:localRuns,
           render:render,renderRuns:renderRuns,install:install};
 })();
-if(window.SX_LOCAL_AUTHORING)window.SX_LOCAL_AUTHORING.install(window);
+// The phone layer parses in head. Bind only after the console has created the controls
+// and assigned its desktop handlers, or the server-only New handler wins on the phone.
+(function(){
+  function ready(){window.SX_LOCAL_AUTHORING.install(window);}
+  if(window.document.readyState==='loading')window.document.addEventListener('DOMContentLoaded',ready,{once:true});
+  else ready();
+})();
 </script>
 <!-- sx-local-authoring:end -->

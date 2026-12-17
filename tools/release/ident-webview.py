@@ -252,7 +252,7 @@ PRESS_IN_CARD_JS = """
   const wantCard = %s, wantBtn = %s;
   const norm = s => String(s === null || s === undefined ? '' : s).replace(/\s+/g, ' ').trim().toLowerCase();
   const vis = e => e.offsetParent !== null;
-  const cards = [...document.querySelectorAll('.card, [class*="card"]')].filter(vis);
+  const cards = [...document.querySelectorAll('.card, [class*="card"], .sx-local-wf')].filter(vis);
   for (const card of cards) {
     // The heading elements are mapped through their TEXT. Mapping the elements themselves was the 03:04 crash:
     // norm() calls .replace on what it is given, an element has no .replace, and the whole press died on a

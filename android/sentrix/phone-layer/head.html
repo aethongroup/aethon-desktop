@@ -54,3 +54,13 @@ window.SX_LOCAL = (function () {
   return { load: load, save: save, summary: summary, exportJson: exportJson, importJson: importJson };
 })();
 </script>
+
+<style>
+.sx-local-tag,.sx-local-state{margin-inline-start:.5em}
+.sx-local-wf > button{margin-inline-start:.5em}
+.sx-local-diagnostics{margin-top:.5em}
+@media(max-width:480px){
+ .sx-local-tag,.sx-local-state{display:block;margin:.25em 0 0}
+ .sx-local-wf > button{margin:.5em 0 0}
+}
+</style>

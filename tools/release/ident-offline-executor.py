@@ -571,6 +571,16 @@ def probe(apk, outdir, spec_path):
             r = {"ok": False, "reason": "the driver raised: %r" % e}
         time.sleep(1.5)
         after = connectivity()
+        if "js" in action:
+            # Keep a frame beside each explicit checkpoint, even when its assertion failed.
+            try:
+                capture = frames.sh("adb exec-out screencap -p", check=False, binary=True)
+                if not capture.startswith(b"\x89PNG\r\n\x1a\n"):
+                    raise ValueError("screencap did not return a PNG")
+                with open(os.path.join(outdir, "probe-%02d.png" % (i + 1)), "wb") as image:
+                    image.write(capture)
+            except Exception as e:
+                print("frame for checkpoint %d could not be saved: %s" % (i + 1, e))
         controls = screen()
         verdict = "DONE" if (isinstance(r, dict) and r.get("ok")) else "COULD-NOT-RUN"
         detail = ""
