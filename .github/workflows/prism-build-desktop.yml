@@ -539,7 +539,12 @@ jobs:
           RELTAG="${{ (inputs.tag || needs.resolve.outputs.tag) }}"
           bash tools/release/release-exists.sh "$RELTAG" ${{ github.repository }} && rel=0 || rel=$?
           if [ "$rel" = 4 ]; then
-            gh release create "$RELTAG" --repo ${{ github.repository }} \
+            # A DRAFT, because a release that is public the moment it is created is public before it carries
+            # anything. Measured on 1.0.138: the release went live at 19:18:50Z with seven installers and NO
+            # build-identity document, because the identity step runs after this one and had failed twice - so
+            # the release was public and uncomparable, which is the state the documents exist to prevent. The
+            # draft is flipped public at the end of the identity step, once every document is on it.
+            gh release create "$RELTAG" --repo ${{ github.repository }} --draft \
               --title "PRISM desktop ${{ (inputs.version || needs.resolve.outputs.version) }}" \
               --notes "PRISM ${{ (inputs.version || needs.resolve.outputs.version) }} desktop, built from ${{ (inputs.payload_tag || needs.resolve.outputs.payload_tag) }} (web build ${{ needs.prepare.outputs.build }})."
           elif [ "$rel" != 0 ]; then
@@ -617,6 +622,26 @@ jobs:
               echo "no $C asset in $RELTAG, so no $C identity document is written - a document for a container this release does not carry would claim a build nobody can download"
             fi
           done
+
+          # WHAT "PUBLISHED" MEANS NOW INCLUDES THE DOCUMENTS. A container whose bytes are on this release
+          # must have its identity document beside them, and the release does not become public until it
+          # does. Without this a release can be live and uncomparable - which is exactly what 1.0.138 is.
+          HAVE=$(gh release view "$RELTAG" --repo ${{ github.repository }} --json assets --jq '.assets[].name')
+          MISSING=""
+          for pair in "linux:AppImage|deb" "win:exe" "mac:dmg"; do
+            C=${pair%%:*}; PAT=${pair#*:}
+            printf '%s\n' "$HAVE" | grep -qE "\.(${PAT})$" || continue
+            printf '%s\n' "$HAVE" | grep -qx "build-identity-$C.json" || MISSING="$MISSING $C"
+          done
+          if [ -n "$MISSING" ]; then
+            echo "FAIL: $RELTAG carries installers but no identity document for:$MISSING. It stays a draft: a release that cannot be compared with the site it was cut for is not published here."
+            exit 1
+          fi
+          gh release edit "$RELTAG" --repo ${{ github.repository }} --draft=false \
+            || { echo "FAIL: the draft could not be published"; exit 1; }
+          NOW=$(gh release view "$RELTAG" --repo ${{ github.repository }} --json isDraft --jq '.isDraft')
+          [ "$NOW" = "false" ] || { echo "FAIL: the edit returned and $RELTAG still reads isDraft=$NOW"; exit 1; }
+          echo "published $RELTAG: every container with bytes on it carries its identity document"
 
       - name: Publish the web build the download router reads
         shell: bash
