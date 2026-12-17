@@ -208,39 +208,54 @@ jobs:
         # app's own build, and the service worker's cache name.
         run: |
           set -euo pipefail
-          SJ=$(curl -sS --max-time 20 "$SITE/version.json")
-          python3 - "$SJ" "$BUILD" "$(python3 -c "import json;print(json.load(open('ident-web/version.json'))['version'])")" <<'PY'
-          import json, sys
-          raw, build, version = sys.argv[1], sys.argv[2], sys.argv[3]
-          d = json.loads(raw)
-          bad = []
-          if d.get('build') != build: bad.append(f"build {d.get('build')!r} != {build!r}")
-          if d.get('version') != version: bad.append(f"version {d.get('version')!r} != {version!r}")
-          if bad:
-              print("FAIL: the site's version.json does not name this deploy: " + "; ".join(bad))
-              sys.exit(1)
-          print(f"the site's version.json names build {build} and version {version}")
-          PY
-          curl -sS --max-time 30 --compressed "$SITE/" -o /tmp/served.html
+          VERSION=$(python3 -c "import json;print(json.load(open('ident-web/version.json'))['version'])")
           WANT=$(sha256sum ident-web/index.html | cut -d' ' -f1)
-          GOT=$(sha256sum /tmp/served.html | cut -d' ' -f1)
-          if [ "$WANT" != "$GOT" ]; then
-            echo "FAIL: the site serves a page this tree does not build."
-            echo "      tree:   $(stat -c%s ident-web/index.html) bytes, sha256 $WANT"
-            echo "      served: $(stat -c%s /tmp/served.html) bytes, sha256 $GOT"
+          # BOUNDED RETRY, BECAUSE THE EDGE PROPAGATES ONE FILE AT A TIME. On the 2.2.62 deploy this step read
+          # version.json and the page at v8632401 while sw.js still answered v6d8de90, and reported FAIL on a
+          # deploy that had worked - the reader arrived a moment before the last file flipped. A red nobody can
+          # act on is worse than no check, because it trains everyone to ignore the check. So: ten reads with a
+          # wait between them, and the failure is printed only after all ten disagree. What is compared does not
+          # change - the page's bytes, the page's meta, the service worker's cache name, version.json - only
+          # how long it is given to become true.
+          attempt=1
+          max=10
+          ok=0
+          while [ "$attempt" -le "$max" ]; do
+            SJ=$(curl -sS --max-time 20 "$SITE/version.json" || true)
+            curl -sS --max-time 30 --compressed "$SITE/" -o /tmp/served.html || true
+            SW=$(curl -sS --max-time 20 "$SITE/sw.js" || true)
+            GOT=$(sha256sum /tmp/served.html 2>/dev/null | cut -d' ' -f1 || echo none)
+            SC=$(printf '%s' "$SW" | grep -o 'const C = "[^"]*"' | head -1 | sed 's/.*"\(.*\)"/\1/' || true)
+            SM=$(grep -o '<meta name="build" content="[^"]*"' /tmp/served.html 2>/dev/null | head -1 | sed 's/.*"\(.*\)"/\1/' || true)
+            # The three numbers that describe one build, read on the served side. build-stamp-gate.mjs is not
+            # used here because it compares a page's <meta name="lucid-build"> with its <meta name="build">, and
+            # ident's page carries only the second - a generic version of that gate would compare one number
+            # with itself and pass for a reason that is not about the deploy.
+            VB=$(printf '%s' "$SJ" | python3 -c "import json,sys;print(json.load(sys.stdin).get('build',''))" 2>/dev/null || echo '')
+            VV=$(printf '%s' "$SJ" | python3 -c "import json,sys;print(json.load(sys.stdin).get('version',''))" 2>/dev/null || echo '')
+            if [ "$GOT" = "$WANT" ] && [ "$SC" = "$BUILD" ] && [ "$SM" = "$BUILD" ] && [ "$VB" = "$BUILD" ] && [ "$VV" = "$VERSION" ]; then
+              ok=1
+              break
+            fi
+            echo "read $attempt/$max: version.json build '$VB' version '$VV', page meta '$SM', sw cache '$SC', page sha256 $GOT - not this deploy yet"
+            attempt=$((attempt + 1))
+            [ "$attempt" -le "$max" ] && sleep 6
+          done
+          if [ "$ok" != "1" ]; then
+            if [ "$VB" != "$BUILD" ] || [ "$VV" != "$VERSION" ]; then
+              echo "FAIL: the site's version.json does not name this deploy: build '$VB' != '$BUILD', version '$VV' != '$VERSION' (after $max reads)"
+            fi
+            if [ "$GOT" != "$WANT" ]; then
+              echo "FAIL: the site serves a page this tree does not build (after $max reads)."
+              echo "      tree:   $(stat -c%s ident-web/index.html) bytes, sha256 $WANT"
+              echo "      served: $(stat -c%s /tmp/served.html) bytes, sha256 $GOT"
+            fi
+            if [ "$SC" != "$BUILD" ]; then echo "FAIL: the served service worker caches under '$SC' and this deploy is $BUILD (after $max reads)"; fi
+            if [ "$SM" != "$BUILD" ]; then echo "FAIL: the served page carries '$SM' and this deploy is $BUILD (after $max reads)"; fi
             exit 1
           fi
           echo "the site serves the tree's own page: $(stat -c%s /tmp/served.html) bytes, sha256 $WANT"
-          # The three numbers that describe one build, read on the served side. build-stamp-gate.mjs is not
-          # used here because it compares a page's <meta name="lucid-build"> with its <meta name="build">, and
-          # ident's page carries only the second - a generic version of that gate would compare one number with
-          # itself and pass for a reason that is not about the deploy.
-          SW=$(curl -sS --max-time 20 "$SITE/sw.js")
-          SC=$(printf '%s' "$SW" | grep -o 'const C = "[^"]*"' | head -1 | sed 's/.*"\(.*\)"/\1/')
-          SM=$(grep -o '<meta name="build" content="[^"]*"' /tmp/served.html | head -1 | sed 's/.*"\(.*\)"/\1/')
           echo "served: page meta $SM, sw cache name $SC, version.json $BUILD"
-          test "$SC" = "$BUILD" || { echo "FAIL: the served service worker caches under '$SC' and this deploy is $BUILD"; exit 1; }
-          test "$SM" = "$BUILD" || { echo "FAIL: the served page carries '$SM' and this deploy is $BUILD"; exit 1; }
 
       - name: The site's API answers as data, not with the shell page
         # The fail-open class: a Pages deploy that loses its _worker.js answers every /api/* path with the app

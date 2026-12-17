@@ -496,15 +496,22 @@
    "bytes": 402894,
    "sha256": "a1d4fefd9a00a0867c663be215fd17dc4cf16adaaa36a5920aa52e57004438b2",
    "note": "verified: the host serves the page the commit declared"
+  },
+  {
+   "at": "2026-12-17T12:41:09Z",
+   "bytes": 418354,
+   "sha256": "19e7c2a6466f766c1e48fd3884c06f174b221d23c41312668d64948afad94cc6",
+   "note": "the page changed at 12:16:54Z in f54013e3b (Programs tab, header select rule at every width) and grew from 402894 bytes to 418354. The tree is the truth, so page.sha256 and page.bytes follow it; the old value stays here: 402894 bytes, sha256 a1d4fefd9a00a0867c663be215fd17dc4cf16adaaa36a5920aa52e57004438b2, served at 11:55:50Z. served_sha256 still holds that served value until the next deploy rewrites it."
   }
  ],
  "page": {
-  "bytes": 402894,
-  "sha256": "a1d4fefd9a00a0867c663be215fd17dc4cf16adaaa36a5920aa52e57004438b2",
+  "bytes": 418354,
+  "sha256": "19e7c2a6466f766c1e48fd3884c06f174b221d23c41312668d64948afad94cc6",
   "fetched_at": "2026-12-17T11:55:50Z",
   "fetched_by": "read from the deployed host by ident-console-deploy.yml after the page check passed",
   "verified": true,
-  "declared_sha256": "a1d4fefd9a00a0867c663be215fd17dc4cf16adaaa36a5920aa52e57004438b2",
-  "served_sha256": "a1d4fefd9a00a0867c663be215fd17dc4cf16adaaa36a5920aa52e57004438b2"
+  "declared_sha256": "19e7c2a6466f766c1e48fd3884c06f174b221d23c41312668d64948afad94cc6",
+  "served_sha256": "a1d4fefd9a00a0867c663be215fd17dc4cf16adaaa36a5920aa52e57004438b2",
+  "note": "the page this tree builds. The digest is the tree's own page, not the last thing the host served: the gate in ident-console-deploy.yml compares this field with the tree, and the served copy is recorded separately in served_sha256 and in history."
  }
 }
