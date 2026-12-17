@@ -3,11 +3,11 @@
   "source": {
     "repo": "aethongroup/eon",
     "path": "web/public",
-    "commit": "916927ac08fbc6e0e20e1062227df6dcc77452a5",
-    "subject": "eon 1.12.28: the release the rebuilt installers will carry",
+    "commit": "e62a5b33e74fb07999ebfe96210486915622a806",
+    "subject": "eon 1.12.29: the build an update can be proved against",
     "product": "eon",
-    "version": "1.12.28",
-    "build": "e6e5cffc"
+    "version": "1.12.29",
+    "build": "630b1123"
   },
   "generated_by": "tools/release/eon-web-mirror.py --source <clone> --commit <sha>",
   "note": "eon-web is a copy of aethongroup/eon web/public at this commit, not a source: edit aethongroup/eon and re-run the mirror. Nothing in this tree is written by hand, and no webfont ships - the served stylesheet references none, so eon-web/fonts was a local artifact and is not here.",
@@ -77,7 +77,7 @@
     {
       "path": "eon.js",
       "bytes": 190061,
-      "sha256": "71839e304027d2f82de69228dc7e5a0629ca9ae9534974cf869fea2e88f9fc0d"
+      "sha256": "5cabdc0eb01b7e226f8d88bddd7af1f0317495a486f9c39e18f01f7e581abce4"
     },
     {
       "path": "favicon-16.png",
@@ -637,7 +637,7 @@
     {
       "path": "index.html",
       "bytes": 25933,
-      "sha256": "a27bc9e4e19814c5463ff6378ba0f88cc948c14e3d81a737652dd30a8b6cfe73"
+      "sha256": "da782792b85608ac36661ebcdb9b871f375570805aefc0b7946fc3ed6c80b86b"
     },
     {
       "path": "manifest.webmanifest",
@@ -647,7 +647,7 @@
     {
       "path": "sw.js",
       "bytes": 3019,
-      "sha256": "b76f6620600cbf9952aa6b218074bf0bc0ed41502278666dadc3c9f344d4f78e"
+      "sha256": "1877c30f48389534864d39d9f8e3510ebad8cf3390950e6bb02e0d2e2f6fee05"
     },
     {
       "path": "tracking-ar.js",
@@ -657,7 +657,7 @@
     {
       "path": "version.json",
       "bytes": 158,
-      "sha256": "543e60217fffde4a2e4677ee969c56b67eb2c2ba0932310cf3bde7bc22cf7c9b"
+      "sha256": "f2d903aea97b836aa8400d35b4a7e44d416adeefa24c07890bb9cdba20573493"
     }
   ],
   "unserved": [
