@@ -627,6 +627,10 @@ html[data-style="shareit"] {
   --glow-3: rgba(43,155,255,.10);
   --ok: #34d399;
   --bad: #ff453a;
+  --r-lg: 22px;
+  --r-md: 14px;
+  --r-sm: 10px;
+  --pad: 16px;
 }
 html[data-style="shareit"].theme-light {
   /* SHAREit in daylight: the blue is the ground, not a wash on it. White cards sit on a blue field,
