@@ -13,6 +13,16 @@ name: DATUM hub
 # environment. They must exist before the first hub tag: without them the job stops and the release
 # is not published, which is deliberate - a hub APK signed with another key could never be updated.
 #
+# The updater's handoff is not retroactive, and a proof has to pick its pair with that in mind. Until
+# datum-hub 5dfdca1 the Windows handoff spawned the installer with an empty argv, detached and unref'd, so
+# what ran was the interactive wizard - on a runner with nobody to click, the install never completed and
+# the machine still reported the old version. 5dfdca1 runs it with /S, waits for the exit code and only
+# reports success when the installed version on disk reads the new one, and hub-v1.1.15 is the first release
+# cut from it. So anyone on hub-v1.1.14 or earlier still gets the wizard when they press update, and a proof
+# that updates FROM one of those builds is measuring the old updater whatever it updates to. Measured on run
+# 50069266964: the installed 1.1.14 offered, downloaded, verified and handed over, the installer was still
+# alive when the job ended, and the version on disk never moved.
+#
 # No macOS leg on purpose: the macOS runner queue is account capacity this repo has already measured
 # as scarce, and a release should not wait on it.
 #
