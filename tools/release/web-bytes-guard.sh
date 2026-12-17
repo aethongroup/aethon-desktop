@@ -153,7 +153,13 @@ if [ -z "$TREE" ] || [ -z "$SITE" ]; then
   exit 3
 fi
 
-served_json=$(curl -sS --max-time 20 "$SITE/$VERSION_DOC" 2>/dev/null || true)
+# A CACHE-BUSTER ON EVERY READ OF THE HOST. Measured 2026-12-17, minutes after FORGE 1.0.45 published: a
+# plain curl of /build.json answered the PREVIOUS deploy's id (v13bb264) while a cache-busted read answered
+# vaacfd55, and this guard refused the deploy that had just made the site correct. The edge keeps serving a
+# stale document for a while after a publish, so a read that does not ask for a fresh one measures the
+# cache and calls it the site.
+STAMP="cb=$(date +%s%N)"
+served_json=$(curl -sS --max-time 20 "$SITE/$VERSION_DOC?$STAMP" 2>/dev/null || true)
 SERVED_VERSION=$(printf '%s' "$served_json" | python3 -c "import json,sys
 try: print(json.load(sys.stdin).get('version') or '')
 except Exception: print('')" 2>/dev/null)
@@ -174,7 +180,7 @@ fi
 # would do it for a reason that has nothing to do with the tree. That is not a deploy to refuse: the site is
 # already lying about itself, and the only useful thing to do is name both ids and stop.
 SERVED_BUILD_JSON=""
-served_build_json=$(curl -sS --max-time 20 "$SITE/build.json" 2>/dev/null || true)
+served_build_json=$(curl -sS --max-time 20 "$SITE/build.json?$STAMP" 2>/dev/null || true)
 if [ -n "$served_build_json" ]; then
   SERVED_BUILD_JSON=$(printf '%s' "$served_build_json" | python3 -c "import json,sys
 try: print(json.load(sys.stdin).get('build') or '')
