@@ -3722,3 +3722,28 @@ branch is "the console is reachable", say so with a lookup that survives a chang
 an explicit object, a named export, anything the build cannot quietly relocate - and make the fallback
 announce itself in the log when it fires, so a silent switch to local is visible in a run rather than
 inferred from a screen.
+## A re-fetch is not a fresh read unless the URL changes
+
+Pages hands the runner's edge its own cached copy of a plain path, and `cache-control: no-cache` on the
+request does not change that. So a gate that re-reads the same URL to prove something changed is asking
+the same question twice and calling the second answer evidence.
+
+Measured 2026-12-17 on the download feed snapshot. The site job's feed-newest gate refused with
+REGENERATION DUE, a bounded re-ask waited for the live document's `generated` to move, saw it move -
+10:50:58.093Z to 11:02:17.700Z - re-fetched, and the second verdict named the same rows against
+`generated 10:50:58.093Z`. The feed was fresh; the runner kept being handed the old copy. A second
+client reading the same URL at the same moment saw 11:02:17.700Z. Without the re-ask the conclusion
+would have been "the feed is still behind", which was true of the copy in hand and false of the feed.
+
+The fix is one query string: `/versions.json?cb=<epoch>` answers 200 with the same document (checked
+live before it was relied on), so every read is a different URL and every read is a miss. The same
+shape was already sitting in the same script: the /build.json poll retried six times over a minute
+against one path, which is one read six times, and it was added because a static asset lagged the
+alias. It polls a different URL per attempt now.
+
+Two things to take from it beyond this file:
+
+- When a check says "still the same", ask what it read and where from before believing it. The
+  document, the cache in front of it and the runner's view of it are three different facts.
+- Put the measurement in the comment. A query string on a URL looks like noise to the next reader,
+  and the only thing that keeps it there is the sentence saying what it cost to learn.
