@@ -1,22 +1,15 @@
 {
-  "why": "Android legs in publishing workflows that ship a package with no identity of its own. The hub was the sixth of these and the one that shipped an anonymous APK on 2026-12-17 while LUCID, EON, NUR, PRISM and both AL-HAYAT lanes each read assets/build-identity.json back out of the package and exit 1 when it is missing. This list may only shrink: guarding a leg means removing its row in the same commit, and a new leg appears here only by failing tools/ci/lint-android-identity.py first. Measured from the workflows themselves by tools/ci/android-identity.py, not from memory.",
+  "why": "Android legs in publishing workflows that ship a package with no identity of its own. The hub was the sixth of these and the one that shipped an anonymous APK on 2026-12-17 while LUCID, EON, NUR, PRISM and both AL-HAYAT lanes each read assets/build-identity.json back out of the package and exit 1 when it is missing. This list may only shrink: guarding a leg means removing its row in the same commit, and a new leg appears here only by failing tools/ci/lint-android-identity.py first. Measured from the workflows themselves by tools/ci/android-identity.py, not from memory. Two of the first seven rows this file carried were wrong: IDENT and CORTEX were guarded all along, by their own document pair and by tools/release/package-identity.py, and the classifier could not see either spelling until 2026-12-17.",
   "measured_at": "2026-12-17",
   "unchecked": [
-    {
-      "workflow": "cortex-android-build.yml",
-      "job": "android"
-    },
     {
       "workflow": "ferry-android-release.yml",
       "job": "release"
     },
     {
-      "workflow": "ident-android.yml",
-      "job": "build"
-    },
-    {
       "workflow": "orion-android.yml",
-      "job": "android"
+      "job": "android",
+      "why": "carries assets/www/BUILD-STAMP.json, which names the site build and the page bytes but not the commit the package was built from"
     },
     {
       "workflow": "redline-android-lang.yml",

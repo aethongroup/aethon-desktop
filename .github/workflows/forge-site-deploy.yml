@@ -246,6 +246,35 @@ jobs:
           cmp /tmp/forge-src/public/version.json /tmp/stage/public/version.json
           echo "the staged tree carries the stamped version document, byte for byte the one the stamp wrote"
 
+      - name: The two documents about to be published agree with each other
+        shell: bash
+        # THIS JUDGES THE OUTPUT, NOT THE WORLD. Every other check in this file compares the tree or the host
+        # against something, and a guard that requires the world to already be correct can never let anyone
+        # repair it: the host disagrees, only a deploy can make it agree, and the guard refuses every deploy
+        # until it agrees. This one reads the two documents inside the staged tree - the bytes wrangler is
+        # about to upload - and refuses only when they would disagree with each other once served. A stale host
+        # is not an obstacle then; it is the thing the publish is there to replace.
+        run: |
+          set -euo pipefail
+          node - <<'JS'
+          const fs = require('node:fs');
+          const strip = (v) => String(v || '').replace(/^forge-/, '');
+          const read = (p) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return null; } };
+          const v = read('/tmp/stage/public/version.json');
+          const b = read('/tmp/stage/public/build.json');
+          if (!v) { console.error('COULD-NOT-RUN: the staged tree has no readable version.json'); process.exit(3); }
+          if (!b) { console.error('COULD-NOT-RUN: the staged tree has no readable build.json'); process.exit(3); }
+          const problems = [];
+          if (strip(v.build) !== strip(b.build || b.id)) problems.push('build: version.json ' + v.build + ' vs build.json ' + (b.build || b.id));
+          if (String(v.version) !== String(b.version)) problems.push('version: version.json ' + v.version + ' vs build.json ' + b.version);
+          if (problems.length) {
+            console.error('FAIL: the two documents in the staged tree disagree, so the site would serve two answers about itself:');
+            for (const p of problems) console.error('  ' + p);
+            process.exit(1);
+          }
+          console.log('the staged tree agrees with itself: version ' + v.version + ', build ' + v.build + ' in both documents');
+          JS
+
       - name: Publish
         if: inputs.publish == 'true'
         env:

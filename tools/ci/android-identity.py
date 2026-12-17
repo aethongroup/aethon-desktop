@@ -25,7 +25,14 @@ BUILD = ("assemblerelease", "assembledebug", "bundlerelease", "flutter build apk
 # Two ways a leg names the document: the literal path, or the declaration in tools/release/products.json
 # that tools/release/verify-release-exact.sh reads (NUR reads it that way, so the check and the provenance
 # verifier cannot drift). Either counts, as long as the same step can fail.
-DOC = ("build-identity.json", "products.json")
+# What a leg may name the document by: the fleet's own file, the declaration in tools/release/products.json
+# that the provenance verifier reads, the tool that writes and checks one (tools/release/package-identity.py),
+# or a product's own pair of files that carry the same facts (IDENT ships assets/version.json and
+# assets/build.txt). All four are guards; only the spelling differs.
+DOC = ("build-identity", "products.json", "package-identity", "version.json", "build.txt")
+# And it has to read the package itself, not the directory it was built from: a file in a tree is not a file
+# in an APK, which is the sentence IDENT's own step carries above its check.
+READS_APK = ("unzip", "package-identity")
 # A workflow publishes when any of its jobs creates or fills a release. Identity is about what ships: a
 # device-test or capture lane that builds an APK and throws it away is not a publisher, and demanding a
 # document from it would be noise that gets the lint switched off.
@@ -61,8 +68,7 @@ def _builds_apk(job):
 def _states_identity(job):
     for s in _steps(job):
         run = _run(s).lower()
-        names = any(d in run for d in DOC) and "identity" in run
-        if names and any(f in run for f in FAILS):
+        if any(d in run for d in DOC) and any(r in run for r in READS_APK) and any(f in run for f in FAILS):
             return True
     return False
 
@@ -129,6 +135,23 @@ jobs:
           unzip -p "$APK" "$ID_PATH" > /tmp/i.json || { echo "FAIL: none"; exit 1; }
       - run: gh release upload v1 dist/*.apk
 """,
+    "products-own-pair": """
+jobs:
+  android:
+    steps:
+      - run: ./gradlew :app:assembleRelease
+      - run: |
+          unzip -p "$APK" assets/version.json > /tmp/v.json || { echo "FAIL: none"; exit 1; }
+      - run: gh release upload v1 dist/*.apk
+""",
+    "identity-tool": """
+jobs:
+  android:
+    steps:
+      - run: ./gradlew :app:assembleRelease
+      - run: python3 tools/release/package-identity.py check --apk "$APK" --badging /tmp/b.txt || exit 1
+      - run: gh release upload v1 dist/*.apk
+""",
     "test-lane-not-a-publisher": """
 jobs:
   device:
@@ -141,7 +164,8 @@ jobs:
 }
 EXPECTED = {"with-check": ["IDENTITY"], "without-check": ["NO-IDENTITY"],
             "prints-but-cannot-fail": ["NO-IDENTITY"], "not-a-leg": [],
-            "reads-the-declaration": ["IDENTITY"], "test-lane-not-a-publisher": []}
+            "reads-the-declaration": ["IDENTITY"], "products-own-pair": ["IDENTITY"],
+            "identity-tool": ["IDENTITY"], "test-lane-not-a-publisher": []}
 
 
 def self_test():
