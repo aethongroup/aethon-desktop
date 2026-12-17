@@ -382,6 +382,13 @@ jobs:
   # at all, and does the APK the feed points to install and launch on it? It is a probe of the machine and
   # not a gate - it measures no product row, and a green here is only permission to move the gate onto this
   # machine. Nothing about STASH may be reported from it.
+
+      - name: Every secret this job needed was read through the guard
+        if: always()
+        # The marker the guard leaves is in this job's temp directory and does not cross a job
+        # boundary, so this step sits in the job that called it. In any other job it exits 3 on
+        # every run - a real check measuring a job that cannot satisfy it.
+        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
   arm64-probe:
     if: ${{ inputs.arm64_probe && inputs.probe_linux }}
     runs-on: ubuntu-24.04-arm
@@ -538,8 +545,3 @@ jobs:
             sleep 10
             echo "in front: $(adb shell dumpsys window | grep -m1 mCurrentFocus | tr -d '\r')"
             echo "app pid: $(adb shell pidof com.aethon.stash | tr -d '\r')"
-      - name: Every secret this run needed was read through the guard
-        if: always()
-        # The half that survives the next workflow: a run that never called the guard cannot report
-        # success, because this step asks for the marker the guard leaves and exits 3 without it.
-        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
