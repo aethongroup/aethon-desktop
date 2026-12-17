@@ -426,7 +426,7 @@
       for (var m = 0; m < moved.length; m++) {
         var t = moved[m] || {};
         var when = t.at ? agoText(t.at) : '';
-        var dir = (t.dir === 'in') ? T('received') : T('doneWord');
+        var dir = (t.kind === 'in') ? T('received') : T('doneWord');
         rcard.appendChild(fileRow(t.name || '—', t.size || 0, dir + (when ? ' · ' + when : ''), 'is-accent', null));
       }
     }
