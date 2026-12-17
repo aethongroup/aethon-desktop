@@ -258,7 +258,12 @@ for (const { code, key } of queue) {
   const source = en[key];
   if (!argv.includes('--labels') && isLabel(source)) { held.push({ code, key, why: 'short label: the prover cannot prove it' }); continue; }
   const remembered = refusalFor(code, key);
-  if (remembered && remembered.n >= 2) { held.push({ code, key, why: 'refused before (' + remembered.n + 'x): ' + remembered.why }); continue; }
+  /* A refusal is a fact about a cell on a day, not forever. The record carries the date it was taken, so a cell
+     refused twice today is skipped for the rest of today and retried from scratch tomorrow: a route that was
+     silent at 15:00 is not evidence about 00:00, and carrying one day's skip into the next is how a record from
+     one day gets printed as another day's finding. */
+  const TODAY = new Date().toISOString().slice(0, 10);
+  if (remembered && remembered.n >= 2 && remembered.at === TODAY) { held.push({ code, key, why: 'refused earlier today (' + remembered.n + 'x): ' + remembered.why }); continue; }
   if ((perKeyRefused.get(key) || 0) >= 3) { held.push({ code, key, why: 'key refused three times this run; moving on' }); continue; }
   const j1 = await post('m2m', { strings: [source], source: 'en', target: code });
   let out = ((j1 && j1.results) || [])[0];
@@ -268,13 +273,23 @@ for (const { code, key } of queue) {
     held.push({ code, key, why: 'route refused: account_quota (allocation spent)' });
     continue;
   }
+  let r2rejected = null;
   if (!value || value === source) {
     const j2 = await post('instruct', { strings: [source], source: 'en', target: code });
     const r2 = ((j2 && j2.results) || [])[0];
+    r2rejected = r2 && r2.rejected ? r2.rejected : null;
     value = r2 && r2.out ? String(r2.out).trim() : '';
   }
   if (!value) {
-    held.push({ code, key, why: refusedAll ? 'route refused: account_quota (allocation spent)' : 'no answer' });
+    /* The route names its own refusals - untranslated_fragment is its word, not ours - and a fill that reports
+       "no answer" for a route that answered with a reason is the defect we spent the day removing: a message
+       asserting a cause it did not measure. Measured 2026-12-17 against datum-tr: "One cue per spoken sentence"
+       comes back 200 with translated: 0 and rejected: untranslated_fragment, while "One line per spoken
+       sentence" translates, so the class is the route's fragment heuristic and not length or quota. */
+    const why = refusedAll ? 'route refused: account_quota (allocation spent)'
+      : (out && out.rejected ? 'route rejected: ' + String(out.rejected)
+        : (r2rejected ? 'route rejected: ' + String(r2rejected) : 'no answer'));
+    held.push({ code, key, why });
     continue;
   }
   if (value === source) { held.push({ code, key, why: 'identical to English' }); continue; }
