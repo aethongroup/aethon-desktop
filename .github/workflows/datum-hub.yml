@@ -33,6 +33,7 @@ on:
 
 permissions:
   contents: write
+  actions: write   # to dispatch the download feed's rebuild once the hub release is public
 
 concurrency:
   group: datum-hub-${{ github.ref }}
@@ -301,3 +302,21 @@ jobs:
               --title "DATUM hub $VERSION" \
               --notes-file "$NOTES"
           fi
+
+      # A PUBLIC RELEASE AND A FEED THAT SAYS OTHERWISE is the failure this repository has already paid
+      # for once: on 2026-12-09 three agents spent a night blaming a pin table, a generator and a worker,
+      # and the answer was that nothing had told the feed to rebuild. GitHub does not create a run for an
+      # event raised with the default GITHUB_TOKEN, so every publish path asks explicitly.
+      #
+      # The hub was the one that did not, and it drifted: on 2026-12-17 hub-v1.1.4 was public at
+      # 09:14:57Z while /version/hub still answered 1.1.0 from a document generated at 08:58:37Z - four
+      # versions behind, which is why an installed copy had nothing newer to take. The hub asks for its
+      # own rebuild now, so its row cannot drift again and neither can anything that adopts this shape.
+      - name: Ask the download feed to rebuild, and read the row back
+        env:
+          GH_TOKEN: ${{ github.token }}   # release-guard-ok: dispatches the feed rebuild and writes no release; the release was made public by the step above
+          FEED_TAG: ${{ needs.version.outputs.tag }}
+          FEED_BASE: https://datum-dl.pages.dev
+        run: |
+          bash tools/release/ask-feed-rebuild.sh --self-test
+          bash tools/release/feed-ask-step.sh "whether the download feed names the hub release this run published" --
