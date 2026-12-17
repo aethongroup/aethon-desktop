@@ -151,16 +151,28 @@
   function accountRow() {
     var nm = document.getElementById('setName'); if (!nm || document.getElementById('xAccount')) return;
     var row = nm.closest('label') || nm.parentElement; if (!row || !row.parentElement) return;
-    var d = document.createElement('div'); d.className = 'row'; d.id = 'xAccount';
-    var s = document.createElement('span'); var b = document.createElement('button'); b.type = 'button'; b.className = 'ghost-btn';
+    /* The address and the action are two different things and they do not share a control. An action
+       and an identifier in one pill reads as "sign out" applied to the email: the row's label says what
+       the row is, the address is the row's value, and signing out is a control of its own at the row's
+       end. Reading it left to right, or right to left, now gives the same sentence. */
+    var d = document.createElement('div'); d.className = 'row acct-row'; d.id = 'xAccount';
+    var s = document.createElement('span');
+    var v = document.createElement('span'); v.className = 'acct-val';
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'ghost-btn acct-out';
     /* One auth object now: the shared control. It exposes user(), open() and signOut(), and it owns the
        dialog. Reading signedIn/email off it was reading LUCID's own module's shape, which no longer
        exists here, so the button said "Account" while the dialog knew the session - the same split, on
        the other side. The state comes from user(), which is the source the dialog renders from. */
     function me() { var A = window.AethonAuth; try { return (A && A.user) ? A.user() : null; } catch (e) { return null; } }
-    function paint() { var u = me(); s.textContent = tt('Account'); b.textContent = u ? (tt('Sign out') + (u.email ? ' (' + u.email + ')' : '')) : tt('Sign in'); }
+    function paint() {
+      var u = me();
+      s.textContent = tt('Account');
+      v.textContent = (u && u.email) ? u.email : '';
+      b.textContent = u ? tt('Sign out') : tt('Sign in');
+      b.setAttribute('aria-label', b.textContent);
+    }
     b.onclick = function () { var A = window.AethonAuth; if (!A) return; if (me() && A.signOut) A.signOut(); else if (A.open) A.open(); paint(); };
-    d.appendChild(s); d.appendChild(b); row.parentElement.insertBefore(d, row.nextSibling); paint();
+    d.appendChild(s); d.appendChild(v); d.appendChild(b); row.parentElement.insertBefore(d, row.nextSibling); paint();
     try { new MutationObserver(paint).observe(document.documentElement, { attributes: true, attributeFilter: ['lang', 'dir'] }); } catch (e) {}
     window.addEventListener('aethon-auth', paint);
     window.addEventListener('datum-auth', paint);
