@@ -1,0 +1,53 @@
+name: FORGE app export - an update reaches people who installed it
+
+# tools/forge-app-sw-cache.mjs carries two guards for one defect: a static one (no service-worker cache name
+# in the export builder may be a literal) and a behavioural one (build the same app twice with a change
+# between them, run each generated worker's install and activate in a stub CacheStorage, and check that the
+# second installs into its own cache while its activate deletes the first's). Until this file the tool was
+# written and nothing ran it, which is the shape this repository keeps paying for: a guard that exists and
+# cannot run is worse than no guard, because it looks like coverage.
+#
+# Exit 3 means the instrument could not run (no Chrome, no puppeteer-core). That is a warning and not a pass:
+# the run says so in as many words, so nobody reads a green run as the behavioural half having been proved.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '20 4 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  cache-name:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: A browser and the driver the tool asks for
+        run: |
+          set -e
+          npm init -y >/dev/null 2>&1 || true
+          npm i --no-audit --no-fund puppeteer-core@23 >/dev/null
+          echo "PPT=$PWD/node_modules/puppeteer-core" >> "$GITHUB_ENV"
+          command -v google-chrome || command -v chromium || echo "no browser on this runner"
+      - name: The export builder's cache name is derived, and an update really invalidates
+        env:
+          ROOT_OVERRIDE: ${{ github.workspace }}/forge-desk-src/app
+        run: |
+          set +e
+          node tools/forge-app-sw-cache.mjs
+          rc=$?
+          set -e
+          case "$rc" in
+            0) echo "PASS: both guards hold - no literal cache name, and the second build's worker replaces the first's cache" ;;
+            1) echo "::error::FAIL: the export builder writes a cache name that does not change with the build" ; exit 1 ;;
+            3) echo "::warning::NOT RUN: the behavioural half did not run - the tool could not find a browser or its driver. This run proves nothing about an update reaching an installed app." ; exit 0 ;;
+            *) echo "::error::FAIL: the tool exited $rc, which is not a result it defines" ; exit 1 ;;
+          esac
