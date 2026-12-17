@@ -49,6 +49,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
+      - name: The token this job deploys with, read before anything is uploaded
+        # A lane that cannot read its token must refuse, not report clean: an empty secret and a token
+        # that was never meant for this run look identical from here. One guard, tools/ci/require-secret.sh,
+        # refuses with the name and the reason and leaves a marker a later step can assert.
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: bash tools/ci/require-secret.sh CF_API_TOKEN --why "the Pages deploy in this job"
       - name: The credentials this needs are present
         id: creds
         env:

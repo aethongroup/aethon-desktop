@@ -39,6 +39,13 @@ jobs:
       name: ${{ steps.make.outputs.name }}
       pin: ${{ steps.make.outputs.pin }}
     steps:
+      - name: The token this job deploys with, read before anything is uploaded
+        # A lane that cannot read its token must refuse, not report clean: an empty secret and a token
+        # that was never meant for this run look identical from here. One guard, tools/ci/require-secret.sh,
+        # refuses with the name and the reason and leaves a marker a later step can assert.
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: bash tools/ci/require-secret.sh CF_API_TOKEN --why "the Worker deploy in this job"
       - name: Make an account and leave some progress on the live Worker
         id: make
         shell: bash

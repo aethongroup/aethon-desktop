@@ -37,13 +37,23 @@ def secrets_in(text):
 
 
 def guarded_for(text, secret):
-    """True when this file either calls the shared guard or carries its own emptiness test for that secret."""
+    """True when this file either calls the shared guard or carries its own emptiness test for that secret.
+
+    The test is often on a variable the secret was assigned to, not on the secret's own name: lucid-web-deploy
+    writes `CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}` and then tests $CLOUDFLARE_API_TOKEN. A check that
+    only looked for the secret's name counted that lane as unguarded, which is the direction that invents debt -
+    the wrong direction, because it makes a paid debt look outstanding and nobody can tell which lines are real.
+    """
     if GUARD in text:
-        return True
-    if re.search(r'test\s+-[nz]\s+"?\$(?:\{)?' + secret, text):
         return True
     if re.search(r'\$\{' + secret + r':\?', text):
         return True
+    names = {secret}
+    for m in re.finditer(r'^\s*([A-Z_][A-Z0-9_]*):\s*\$\{\{\s*secrets\.' + secret + r'\s*\}\}', text, re.M):
+        names.add(m.group(1))
+    for n in sorted(names):
+        if re.search(r'test\s+-[nz]\s+"?\$(?:\{)?' + n, text):
+            return True
     return False
 
 
@@ -108,9 +118,13 @@ def self_test():
         open(os.path.join(d, 'guarded.yml'), 'w').write('        run: |\n          bash tools/ci/require-secret.sh CF_API_TOKEN --why x\n')
         open(os.path.join(d, 'own-test.yml'), 'w').write('        run: |\n          test -n "$CF_API_TOKEN" || exit 3\n')
         open(os.path.join(d, 'colon.yml'), 'w').write('        run: echo "${RELEASE_TOKEN:?no token}"\n')
+        open(os.path.join(d, 'derived.yml'), 'w').write(
+            '        env:\n          CF: ${{ secrets.CF_API_TOKEN }}\n        run: |\n          test -n "$CF" || exit 3\n')
         open(os.path.join(d, 'clean.yml'), 'w').write('        run: echo hello\n')
         found = scan(d)
-        case(sorted(found) == ['bare.yml', 'colon.yml', 'guarded.yml', 'own-test.yml'], 'every workflow that reads a secret is seen', str(sorted(found)))
+        case(sorted(found) == ['bare.yml', 'colon.yml', 'derived.yml', 'guarded.yml', 'own-test.yml'], 'every workflow that reads a secret is seen', str(sorted(found)))
+        case(found['derived.yml']['unguarded'] == [],
+             'a test on the variable the secret was assigned to counts as guarded', str(found['derived.yml']))
         case(found['bare.yml']['unguarded'] == ['CF_API_TOKEN'], 'a bare reference is unguarded', str(found['bare.yml']))
         case(found['guarded.yml']['unguarded'] == [], 'calling the shared guard counts as guarded', str(found['guarded.yml']))
         case(found['own-test.yml']['unguarded'] == [], 'a file with its own emptiness test counts as guarded', str(found['own-test.yml']))
