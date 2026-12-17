@@ -192,3 +192,24 @@ html[data-theme] .vc-top{background:var(--panel2) !important;border:0 !important
 html[data-theme] .vc-top span,
 html[data-theme] .vc-top b,
 html[data-theme] .vc-lang{color:var(--txt) !important}
+
+/* ---------- 8. Two things the frames caught ---------- */
+
+/* The colour row. accent-row.css keeps seven 44px hit areas on one line because 7 x 44 = 308 fits a 360
+   viewport - but that assumed the row gets the viewport's width, and a settings row inside this direction's
+   sheet has its own padding, so the last swatch was cut at the edge: a colour he cannot reach. The row
+   stays one line (wrapping reads as six colours and a stray one) and the hit area comes down to 40, which
+   is this file's own floor for a thumb, so 7 x 40 + 6 x 2 = 292 sits inside the sheet at 360 with room. */
+.accent-row{flex-wrap:nowrap !important;max-width:100% !important;overflow:visible !important}
+.accent-row .accent-hit{min-width:40px !important}
+.row.col{overflow:visible !important}
+
+/* The preview card. It is a card on a page, so it has to be a surface in both themes: in the light theme
+   its own fill resolved to white on a #F6F7F9 page and read as a gap rather than a card. Tinting it with
+   the running accent keeps it a surface and keeps it the theme's own colour, which is what the direction
+   asks for. */
+html[data-theme] .preview-bubble,
+html[data-theme] .voice-card{
+  background:color-mix(in srgb,var(--accent) 8%,var(--panel)) !important;
+  border:1px solid color-mix(in srgb,var(--accent) 16%,var(--line)) !important;
+}
