@@ -294,3 +294,22 @@ code the site served (`da2e10b6…`), and both matched their published sha256. T
 APK's, and it is the claim the artifacts actually support: two facts read out of the payload rather than one
 document written by the leg that built it. If a desktop identity document is worth having for the hub, that
 is a decision for the release lane - this section describes what exists, not what would be nicer.
+
+## A restamp is not a build, and one field proves it
+
+A restamp writes the id onto an artefact the product build would have written. It is legitimate when the build
+cannot run where the lane is - CORTEX's 5.162.6 was restamped because the lane's clone had no node_modules for
+esbuild - but it has a trap that produces a file which looks right and describes a state that is not true.
+
+Measured on 2026-12-17: a restamp that skipped the product build wrote `version.json` with `"version": null`,
+because filling that field is the product build's job. The artefact then claims an id and names no version, and
+nothing downstream is checking the second half.
+
+Two things follow.
+
+1. After any restamp, run the product build where it can run and compare. CORTEX 5.162.6 was checked this way:
+the build refused the uncommitted tree ("this tree is not its commit"), so the patch was committed first, and
+then the build produced `vebc445b` - the same id the restamp carried - and left the tree unchanged. That is
+what "the restamp was right" looks like: identical id, identical bytes.
+2. A build refuses an uncommitted tree on purpose. An id that describes uncommitted bytes describes nothing
+anyone can check out, so the refusal is the instrument working, not an obstacle to route around.
