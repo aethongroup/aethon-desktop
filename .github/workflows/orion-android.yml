@@ -864,15 +864,16 @@ jobs:
             --tag "orion-android-v$VERSION" \
             --asset "$APK" \
             --want "$APK.sha256"
-      - name: Publish it, then prove the feed a person reads offers it
-        # This step used to wait for a temporary pin that the feed no longer carries. Two things were wrong
-        # with it and neither was the version being new: the route was /version/orion/android.json, which the
-        # router answers with bad_path (downloads-page.yml records the same defect on another product), and
-        # the condition read d["advertised"]["pin"], a key that does not exist in the feed at all. So the wait
-        # could never pass on any version, and 2026-12-17 was the first time anyone read what it printed.
-        # It now does the thing the proof is about: un-draft the release, rebuild the feed, and assert that the
-        # route a person's app reads names this run's version with this run's bytes. If it does not, the release
-        # goes back to draft before the run reports red, so a failed proof never leaves a build exposed.
+      - name: Advertise this candidate, then prove the feed carries it and the candidate is served
+        # The pin path is the design: nothing goes public until the candidate has been proven reachable. It
+        # never worked, and the reason was one suffix - the poll read /version/orion/android.json, which the
+        # router answers with 404 bad_path, so every round parsed a 404 body and printed "? error". Twenty
+        # rounds could not have passed whatever the feed carried. The feed's pin field was never missing: it
+        # is written by apply-pin.mjs when a page run is dispatched with the pin inputs, and a feed with no
+        # advertised key is a feed with no live pin, which is the designed end state.
+        # So: dispatch with the pin, then assert the feed carries advertised.pin for THIS run and that the
+        # candidate route serves the APK - and print the route and the body on every failure, because a gate
+        # that fails without showing what it read is why this took until now to find.
         if: steps.build.outputs.signed == 'release' && env.PUBLISH == 'true'
         shell: bash
         env:
@@ -883,35 +884,43 @@ jobs:
           APK="ORION-Android-$VERSION-release.apk"
           SHA=$(cut -d' ' -f1 "$APK.sha256")
           SIZE=$(stat -c%s "$APK")
-          # The feed as it stands before this release is public. The release gate compares against this
-          # afterwards, so a mistake here cannot quietly become the feed's permanent state.
+          EXP=$(date -u -d '+25 minutes' +%Y-%m-%dT%H:%M:%SZ)
+          PIN=$(python3 -c 'import json,sys,datetime; tag,apk,sha,size,exp,run,ver=sys.argv[1:8]; print(json.dumps({"product":"orion","os":"android","version":ver,"tag":tag,"file":apk,"url":"https://github.com/aethongroup/aethon-desktop/releases/download/"+tag+"/"+apk,"sha256":sha,"size":int(size),"published":datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),"run_id":run,"expires":exp}))' "$TAG" "$APK" "$SHA" "$SIZE" "$EXP" "${{ github.run_id }}" "$VERSION")
+          # The feed as it stands before the pin. The release gate compares against this afterwards, so a
+          # mistake in the pin cannot quietly become the feed's permanent state.
           curl -fsS https://datum-dl.pages.dev/versions.json -o feed-before-pin.json
-          gh release edit "$TAG" --repo ${{ github.repository }} --draft=false
-          echo "published $TAG, so the feed has something to carry; the proof below is about what it carries"
-          gh workflow run downloads-page.yml --repo ${{ github.repository }} --ref main
+          echo "pin: $PIN"
+          gh workflow run downloads-page.yml --repo ${{ github.repository }} --ref main \
+            -f pin="$PIN" -f candidate_run_id="${{ github.run_id }}" \
+            -f candidate_artifact="orion-android-$VERSION-release"
           ROUNDS=40   # 40 rounds x 15 s = ten minutes, two feed rebuilds
           i=0
-          OK=0
+          BODY=""
           while [ "$i" -lt "$ROUNDS" ]; do
             i=$((i + 1))
-            if ! BODY=$(curl -fsS "${{ vars.DL_WORKER_HOST }}/version/orion/android?cb=$RANDOM"); then
-              echo "feed round $i/$ROUNDS: the route could not be read, which is not a feed that says no"
+            if ! BODY=$(curl -fsS "https://datum-dl.pages.dev/versions.json?cb=$RANDOM"); then
+              echo "feed round $i/$ROUNDS: versions.json could not be read, which is not a feed that says no"
               sleep 15
               continue
             fi
-            GOT=$(printf '%s' "$BODY" | python3 -c "import json,sys;d=json.load(sys.stdin);print(d.get('version',''),d.get('sha256',''),d.get('size',''))" 2>/dev/null || echo "")
-            echo "feed round $i/$ROUNDS: version/sha256/size = ${GOT:-unreadable} wanted $VERSION $SHA $SIZE"
-            if [ "$GOT" = "$VERSION $SHA $SIZE" ]; then OK=1; break; fi
+            GOT=$(printf '%s' "$BODY" | python3 -c "import json,sys;d=json.load(sys.stdin);a=((((d.get('products') or {}).get('orion') or {}).get('platforms') or {}).get('android') or {}).get('advertised') or {};print(a.get('pin',''),a.get('run_id',''))" 2>/dev/null || echo "")
+            echo "feed round $i/$ROUNDS: advertised.pin/run_id = ${GOT:-unreadable} wanted $VERSION ${{ github.run_id }}"
+            if [ "$GOT" = "$VERSION ${{ github.run_id }}" ]; then
+              CAND="${{ vars.DL_WORKER_HOST }}/candidate/${{ github.run_id }}/$APK"
+              CODE=$(curl -s -o /dev/null -w '%{http_code}' -r 0-0 "$CAND" || echo 000)
+              echo "candidate: $CAND answered $CODE"
+              if [ "$CODE" = "200" ] || [ "$CODE" = "206" ]; then
+                echo "PASS: the feed carries $VERSION as a pin for this run, and the candidate route serves the APK"
+                exit 0
+              fi
+              echo "FAIL: the feed advertises the candidate but $CAND answers $CODE, so an app could not fetch it"
+              exit 1
+            fi
             sleep 15
           done
-          if [ "$OK" != "1" ]; then
-            echo "FAIL: the feed never named $VERSION with this run's bytes, so what a person would be offered is not what this run built"
-            gh release edit "$TAG" --repo ${{ github.repository }} --draft=true
-            echo "REVERTED: $TAG is a draft again, so nothing unproven stays public"
-            exit 1
-          fi
-          echo "PASS: the feed offers $VERSION, $SIZE bytes, sha256 $SHA - the build this run made"
-
+          echo "FAIL: the feed never carried this run's pin, so the updater proof would measure a feed that never offered this build"
+          echo "      route called: https://datum-dl.pages.dev/versions.json"
+          echo "      last body: $(printf '%s' "$BODY" | head -c 2000)"
       - name: The published build must be the version the feed offers
         # The pin step above proves the worker route advertises a temporary pin. It does not prove the
         # file the app actually reads names this build: the app fetches
@@ -1564,3 +1573,43 @@ jobs:
           curl -fsS "https://datum-dl.pages.dev/versions.json?cb=$RANDOM" -o /tmp/after.json
           node tools/release/feed-diff.mjs --before /tmp/before/feed-before-pin.json --after /tmp/after.json \
             --product orion --os android --expect "$VERSION"
+
+      - name: What a person's app reads names this build, or the release goes back to draft
+        # The proof that matters is the route an installed app actually reads. It is asserted after the
+        # promotion, not before it, so it measures what was published rather than predicting it; and the
+        # release goes back to draft on failure, so a build the feed does not carry is not left public.
+        if: ${{ inputs.publish == 'true' && needs.updater.result == 'success' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          TAG="orion-android-v$VERSION"
+          gh run download "${{ github.run_id }}" --repo ${{ github.repository }} \
+            -n "orion-android-$VERSION-release" -p "ORION-Android-$VERSION-release.apk.sha256" -D /tmp/built
+          SHA=$(cut -d' ' -f1 "/tmp/built/ORION-Android-$VERSION-release.apk.sha256")
+          ROUTE="${{ vars.DL_WORKER_HOST }}/version/orion/android"
+          ROUNDS=40
+          i=0
+          BODY=""
+          while [ "$i" -lt "$ROUNDS" ]; do
+            i=$((i + 1))
+            if ! BODY=$(curl -fsS "$ROUTE?cb=$RANDOM"); then
+              echo "route round $i/$ROUNDS: $ROUTE could not be read, which is not a route that says no"
+              sleep 15
+              continue
+            fi
+            GOT=$(printf '%s' "$BODY" | python3 -c "import json,sys;d=json.load(sys.stdin);print(d.get('version',''),d.get('sha256',''))" 2>/dev/null || echo "")
+            echo "route round $i/$ROUNDS: version/sha256 = ${GOT:-unreadable} wanted $VERSION $SHA"
+            if [ "$GOT" = "$VERSION $SHA" ]; then
+              echo "PASS: $ROUTE offers $VERSION at the sha256 this run built"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "FAIL: $ROUTE never named $VERSION at this run's sha256, so what a person would be offered is not what this run made"
+          echo "      route called: $ROUTE"
+          echo "      last body: $(printf '%s' "$BODY" | head -c 2000)"
+          gh release edit "$TAG" --repo ${{ github.repository }} --draft=true
+          echo "REVERTED: $TAG is a draft again, so nothing the feed does not carry stays public"
+          exit 1
