@@ -312,6 +312,17 @@ echo "electron-builder: $EB_FLAGS"
 npm install --no-save --no-audit --no-fund electron-builder@26.18.0 2>&1 | tail -2
 test -f ../gate-common/nsis-template-guard.sh || { echo "FAIL: gate-common/nsis-template-guard.sh is not in the tree this run checked out, so the NSIS template is unguarded and this build must not proceed"; exit 1; }
 bash ../gate-common/nsis-template-guard.sh node_modules/app-builder-lib/templates/nsis/multiUser.nsh
+# Which /D form this payload parses, said out loud for whoever has to call it. electron-builder 26.12.0 and
+# later parse /D themselves and keep the quotes, so a host must pass it UNQUOTED; 25.x reads it with
+# StdUtils.GetParameter, which strips quotes, so a path with a space needs them. Get that wrong and the
+# installer runs, exits 0, and leaves the old version in place - the shape the hub's self-update test hit on
+# 17 December. ident's lane classifies this per payload for the same reason; LUCID did not, so nothing here
+# could tell a caller which convention its own installer wants. It exits 3 when the template carries neither
+# form, which is a failure rather than a default.
+DFORM=$(bash ../gate-common/nsis-template-guard.sh --classify node_modules/app-builder-lib/templates/nsis/multiUser.nsh) \
+  || { echo "FAIL: the guard could not say which /D form this payload parses, so no caller can be told how to pass it"; exit 1; }
+echo "payload /D form: $DFORM - a host calling this installer must pass /D $( [ "$DFORM" = "raw" ] && echo 'UNQUOTED (26.12.0 and later keep the quotes)' || echo 'QUOTED (25.x strips quotes)' )"
+echo "DFORM=$DFORM" >> "${GITHUB_ENV:-/dev/null}"
 for a in 1 2 3; do (npx --no-install electron-builder $EB_FLAGS) && break; echo "retry $a"; sleep 15; done
 ls -l dist
 ls dist/*.exe >/dev/null || { echo 'FAIL: no installer was built'; exit 1; }
