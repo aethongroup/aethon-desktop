@@ -208,7 +208,9 @@ PRESS_JS = """
     return {ok: true, rule: 'text with a short tail', tag: e.tagName, text: label(e)}; }
   // A refusal says what the page did offer, read the same way that failed, so the next run is not another
   // guess about which of the two readings is right.
-  const seen = [...new Set(els.filter(vis).map(label).filter(Boolean))].slice(0, 25);
+  // Short per entry, because one of the controls on this page is a language <select> whose label is every
+  // option concatenated - hundreds of characters that push everything after it out of the report's view.
+  const seen = [...new Set(els.filter(vis).map(label).filter(Boolean).map(t => t.slice(0, 40)))].slice(0, 25);
   return {ok: false, reason: 'no element whose own text, accessible name or short-tail text is '
     + JSON.stringify(want) + '; the page offers: ' + (seen.join(' | ') || '<nothing pressable>')};
 })()

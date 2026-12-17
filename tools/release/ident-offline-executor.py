@@ -451,6 +451,12 @@ def _main():
                     "off. Pressable controls seen: %s. The page reads: %s"
                     % (" | ".join(labels[:20]) or "<none>", " | ".join(lines[:30]) or "<empty>"), outdir)
     st0 = wv.shell_state(sock) if hasattr(wv, "shell_state") else {}
+    # The labels the shell's own buttons carry, and every control the press can see. The 01:28 run had
+    # tabs_in_dom=8 and tabs_visible=8 at every sample, no reload, and still refused every press, so the two
+    # readings disagree about the same eight buttons. Which labels they carry is the only thing that settles it.
+    p.notes.append("controls at readiness: %s" % (" | ".join(l[:40] for l in labels[:15]) or "<none>"))
+    p.notes.append("tab buttons at readiness: %s"
+                   % (" | ".join(l[:40] for l in (st0.get("tabs_labels") or [])) or "<none>"))
     p.notes.append("ready at +%.1fs with %d pressable controls; shell: tabs_in_dom=%s tabs_visible=%s "
                    "tabs_display=%s authbox=%s time_origin=%s ready=%s"
                    % (time.time() - t_attach, len(labels), st0.get("tabs_in_dom"), st0.get("tabs_visible"),
@@ -495,6 +501,8 @@ def _main():
             except Exception:
                 now_labels = []
             st1 = wv.shell_state(sock) if hasattr(wv, "shell_state") else {}
+            p.notes.append("%r: tab buttons then: %s"
+                           % (label, " | ".join(l[:40] for l in (st1.get("tabs_labels") or [])) or "<none>"))
             p.notes.append("%r refused at +%.1fs with %d pressable controls; shell: tabs_in_dom=%s "
                            "tabs_visible=%s tabs_display=%s authbox=%s time_origin=%s ready=%s"
                            % (label, time.time() - t_attach, len(now_labels), st1.get("tabs_in_dom"),
@@ -566,9 +574,10 @@ def _main():
     verdict = "COULD-NOT-RUN" if not st_end else ("SHELL-DRAWN" if drawn else "SHELL-REPLACED")
     p.rows.append(("shell", verdict,
                    "the tab row after the four steps: tabs_in_dom=%s tabs_visible=%s tabs_display=%s "
-                   "authbox=%s time_origin=%s"
+                   "authbox=%s time_origin=%s tab_labels=%s"
                    % (st_end.get("tabs_in_dom"), st_end.get("tabs_visible"), st_end.get("tabs_display"),
-                      st_end.get("authbox"), st_end.get("time_origin")),
+                      st_end.get("authbox"), st_end.get("time_origin"),
+                      " | ".join(l[:40] for l in (st_end.get("tabs_labels") or [])) or "<none>"),
                    "", "", []))
 
     report = p.write_report(boot)
