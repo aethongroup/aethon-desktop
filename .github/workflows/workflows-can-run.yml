@@ -1,0 +1,40 @@
+name: Every workflow can run
+# A workflow GitHub refuses is worse than a red one: the run appears with the file's name and no job at
+# all, which reads as a runner stuck in the queue rather than as a broken file. Two of those landed on
+# 2026-12-17 - one from a converter writing `- name:` onto the end of a `run:` line, which PyYAML
+# accepts as a plain scalar, and one earlier the same day - and both were found by a person reading a
+# run rather than by a check.
+#
+# So the check runs on every push, as its own workflow, and it refuses the whole file rather than the
+# suspicious part: duplicate keys, a job with no steps, a `- name:` mid-line, a jobs block that is
+# empty. A file that cannot run is a file that should not merge.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  can-run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: The strict loader
+        run: python3 -m pip install --quiet pyyaml
+      - name: Every workflow file parses, and every one of them would produce a job
+        run: python3 tools/ci/check-workflows.py
+      - name: The check can go red
+        # A check that has never refused anything is a check nobody has seen work. This plants the
+        # shape that broke NUR - a `- name:` joined to the end of a run: line - in a copy, and fails
+        # if the checker accepts it.
+        run: |
+          set -e
+          tmp=$(mktemp -d)
+          printf 'name: planted\non: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo hi      - name: joined\n' > "$tmp/planted.yml"
+          if python3 tools/ci/check-workflows.py "$tmp/planted.yml" >/dev/null 2>&1; then
+            echo "FAIL: the checker accepted a joined '- name:' that GitHub would refuse"; exit 1
+          fi
+          echo "PASS: the checker refuses the shape that produced a zero-job run"
