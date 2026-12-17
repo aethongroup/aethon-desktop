@@ -50,7 +50,7 @@ feed_version_from_url() {
 }
 
 main() {
-  local assets='' product='' version='' feed_file='' feed_url=''
+  local assets='' product='' version='' feed_file='' feed_url='' readback=0 retries=6 sleep_s=20
   while [ $# -gt 0 ]; do
     case "$1" in
       --assets) assets="${2:-}"; shift 2;;
@@ -58,6 +58,9 @@ main() {
       --version) version="${2:-}"; shift 2;;
       --feed-file) feed_file="${2:-}"; shift 2;;
       --feed-url) feed_url="${2:-}"; shift 2;;
+      --feed-readback) readback=1; shift;;
+      --retries) retries="${2:-6}"; shift 2;;
+      --retry-sleep) sleep_s="${2:-20}"; shift 2;;
       *) echo "usage: manifest-after-feed.sh --assets DIR --product SLUG --version V (--feed-file JSON | --feed-url URL)"; return 1;;
     esac
   done
@@ -96,6 +99,67 @@ PY
   local rc=0
   # 2. The feed must already resolve every version the manifest names. This is the ordering, and it is
   #    the whole point: a manifest is a promise about bytes a client will fetch by version.
+  # THE READBACK PATH: ask the repository's own instrument, once per OS the manifest covers, rather than
+  # parsing a second schema here. feed-readback.mjs answers "does the feed resolve this version for this
+  # product and OS" with 0 yes, 1 a different version, 3 could not measure, 4 behind. Its 3 is retried,
+  # because a feed that is briefly unreachable should not stop a release - and then refused, because a feed
+  # that is still unreachable at the moment of publishing is exactly when a version must not go out. Its 4
+  # is the ordering defect this gate exists for, and it is refused in words that say BEHIND.
+  if [ "$readback" = 1 ]; then
+    local os_list='' f base u
+    for f in $manifests; do
+      base=$(basename "$f")
+      case "$base" in
+        latest.yml) os_list="$os_list windows";;
+        latest-mac.yml) os_list="$os_list mac";;
+        latest-linux.yml) os_list="$os_list linux";;
+      esac
+    done
+    [ -n "$os_list" ] || { echo "COULD-NOT-RUN: $manifests names no OS this gate recognises (latest.yml, latest-mac.yml, latest-linux.yml)"; return 3; }
+    local os attempt out3
+    for os in $os_list; do
+      for v in $manifest_versions; do
+        attempt=0
+        while : ; do
+          attempt=$((attempt+1))
+          out3=$(${READBACK:-node tools/release/feed-readback.mjs} --product "$product" --os "$os" --version "$v" 2>&1); rc=$?
+          case "$rc" in
+            0) break;;
+            4) echo "REFUSED: BEHIND - the manifest in $assets names $v for $product/$os and the feed still resolves an older version."
+               printf '%s\n' "$out3" | tail -3
+               echo "  A manifest published before its feed row announces a version no client can fetch. Land the feed"
+               echo "  row first, then publish the manifest. (This is not this script's own 4: 4 here means the assets"
+               echo "  carry no manifest at all, which is NOT-APPLICABLE and is a pass.)"
+               rc=1; break;;
+            3) if [ "$attempt" -gt "$retries" ]; then
+                 echo "COULD-NOT-RUN: the feed could not be read for $product/$os after $retries retries, so whether it"
+                 echo "  resolves $v was not measured. Refusing: a release published on an unread feed is the case this"
+                 printf '%s\n' "$out3" | tail -3
+                 rc=3; break
+               fi
+               sleep "$sleep_s";;
+            *) echo "REFUSED: the feed answered for $product/$os with a different version than $v."
+               printf '%s\n' "$out3" | tail -3
+               rc=1; break;;
+          esac
+        done
+        [ $rc -eq 0 ] || break
+      done
+      [ $rc -eq 0 ] || break
+    done
+    if [ $rc -eq 0 ]; then
+      for u in $(printf '%s\n' "$named" | awk '$1=="url"{print $2}'); do
+        if [ ! -f "$assets/$u" ]; then
+          echo "REFUSED: the manifest names $u and $assets does not contain it, so nothing measures those bytes."; rc=1
+        elif [ ! -f "$assets/$u.sha256" ] && [ ! -f "$assets/$u.sha512" ]; then
+          echo "REFUSED: the manifest names $u and no $u.sha256 or $u.sha512 sits beside it."; rc=1
+        fi
+      done
+    fi
+    [ $rc -eq 0 ] && echo "the manifest and the feed agree for $product ($(echo $os_list)), and every named artifact carries a digest"
+    return $rc
+  fi
+
   local feed_v
   if [ -n "$feed_file" ]; then feed_v=$(feed_version_from_file "$feed_file" "$product"); rc=$?
   elif [ -n "$feed_url" ]; then feed_v=$(feed_version_from_url "$feed_url" "$product"); rc=$?
@@ -184,9 +248,34 @@ YML
   if [ "$rc" = 3 ]; then echo "PASS self-test: a feed with no row for this product is COULD-NOT-RUN"
   else bad=$((bad+1)); echo "SELF-TEST FAIL: a feed with no row gave rc=$rc: $out"; fi
 
+  # 7-9. THE READBACK PATH. These three are the ones the wiring depends on, so they are proved here rather
+  # than in a lane: behind is refused in words, a briefly blind feed is retried and then passes, and a feed
+  # that stays blind is refused rather than skipped.
+  printf '#!/bin/sh\nexit 4\n' > "$st/rb-behind.sh"
+  printf '#!/bin/sh\nif [ -f %s/rb-count ]; then exit 0; fi\n: > %s/rb-count\nexit 3\n' "$st" "$st" > "$st/rb-flaky.sh"
+  printf '#!/bin/sh\nexit 3\n' > "$st/rb-blind.sh"
+  chmod +x "$st/rb-behind.sh" "$st/rb-flaky.sh" "$st/rb-blind.sh"
+  mkdir -p "$st/full"
+  cp "$st/eon/latest.yml" "$st/full/" 2>/dev/null || true
+  : > "$st/full/EON-Setup-1.12.24.exe"
+  : > "$st/full/EON-Setup-1.12.24.exe.sha256"
+  out=$(READBACK="bash $st/rb-behind.sh" bash "$0" --assets "$st/full" --product eon --version 1.12.24 --feed-readback --retries 1 --retry-sleep 0 2>&1); rc=$?
+  if [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'REFUSED: BEHIND'; then
+    echo "PASS self-test: a feed that resolves an older version refuses the publish, and says BEHIND in words"
+  else bad=$((bad+1)); echo "SELF-TEST FAIL: the behind case gave rc=$rc: $out"; fi
+
+  out=$(READBACK="bash $st/rb-flaky.sh" bash "$0" --assets "$st/full" --product eon --version 1.12.24 --feed-readback --retries 3 --retry-sleep 0 2>&1); rc=$?
+  if [ "$rc" = 0 ]; then echo "PASS self-test: a feed that is blind once and then answers is retried, not refused"
+  else bad=$((bad+1)); echo "SELF-TEST FAIL: the flaky feed gave rc=$rc: $out"; fi
+
+  out=$(READBACK="bash $st/rb-blind.sh" bash "$0" --assets "$st/full" --product eon --version 1.12.24 --feed-readback --retries 2 --retry-sleep 0 2>&1); rc=$?
+  if [ "$rc" = 3 ] && printf '%s' "$out" | grep -q 'COULD-NOT-RUN'; then
+    echo "PASS self-test: a feed still unreadable after the retries is refused with COULD-NOT-RUN, not skipped"
+  else bad=$((bad+1)); echo "SELF-TEST FAIL: the blind feed gave rc=$rc: $out"; fi
+
   rm -rf "$st"
   if [ $bad -eq 0 ]; then
-    echo "SELF-TEST PASS: 6 cases - the EON windows case refuses and names both versions, a matching feed passes, a digest-less artifact refuses, no manifest is NOT-APPLICABLE, an unreadable feed and a missing row are COULD-NOT-RUN"
+    echo "SELF-TEST PASS: 9 cases - the EON windows case refuses and names both versions, a matching feed passes, a digest-less artifact refuses, no manifest is NOT-APPLICABLE, an unreadable feed and a missing row are COULD-NOT-RUN, and on the readback path behind refuses in words, a blind feed is retried, and a feed still blind after the retries refuses"
     return 0
   fi
   echo "SELF-TEST FAIL: $bad case(s)"; return 1

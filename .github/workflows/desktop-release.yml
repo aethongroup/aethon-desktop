@@ -1923,6 +1923,33 @@ jobs:
           bash "$GITHUB_WORKSPACE/gate-common/release-notes.sh" write "$TAG" "$PRODUCT" "$VERSION" "$SOURCE_DESC" \
             '*.exe' '*.deb' '*.AppImage' '*.dmg'
 
+      - name: The updater manifest does not name a version the feed cannot serve
+        # THE ORDERING, ENFORCED WHERE THE RELEASE BECOMES PUBLIC. On 2026-12-17 the DATUM page deploy found
+        # five EON rows and two LUCID rows where the published manifest named a version while the feed still
+        # resolved the previous one: two releases announced a version they could not serve. The manifest ships
+        # with the release and the feed row is written afterwards by a different job, so the window is real and
+        # a run cancelled inside it leaves the promise standing. This step sits between creating the draft and
+        # making it public, so a refusal leaves a draft nobody can install by accident.
+        #
+        # It asks feed-readback.mjs, the repository's own instrument, once per OS the manifest covers, rather
+        # than parsing the feed a second way here. Its 4 (behind) is refused in words; its 3 (could not
+        # measure) is retried and then refused, because a feed that is briefly unreachable should not stop a
+        # release and a feed that is still unreachable at the moment of publishing is exactly when a version
+        # must not go out. This script's own 4 means something different - no manifest at all - and is mapped
+        # to a pass with the word NOT-APPLICABLE, so the two facts never share a conclusion.
+        shell: bash
+        env:
+          SLUG: ${{ inputs.slug }}
+        run: |
+          set -uo pipefail
+          rc=0
+          bash tools/release/manifest-after-feed.sh --assets "$GITHUB_WORKSPACE/assets" \
+            --product "$SLUG" --version "$VERSION" --feed-readback --retries 6 --retry-sleep 20 || rc=$?
+          case "$rc" in
+            0) exit 0;;
+            4) echo "NOT-APPLICABLE: this lane's assets carry no updater manifest, so there is no ordering to check"; exit 0;;
+            *) exit "$rc";;
+          esac
       - name: Publish only when every platform's assets are on the release
         env:
           # The publish is the release write, so it is done with RELEASE_TOKEN and never with the job token.
