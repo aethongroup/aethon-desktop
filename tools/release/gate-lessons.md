@@ -3582,3 +3582,22 @@ body, printed `? error`, and twenty rounds failed; the run went red and nobody r
 step had been "green" only on runs where the version was already public. A gate whose failure is never read is
 the same as a sweep that measures nothing: it is trusted and it measures nothing. When a step has been red for
 a while, read what it printed rather than re-running it.
+
+## New bytes take a new version, and nobody has to ask
+
+Three version questions in one night, three different answers, which is two too many. The rule:
+
+**A new build takes a new version, always, and the lane does not stop to ask.** A version number is
+bookkeeping about which bytes are which; it is not a product decision. The gates already know this -
+"the bytes do not move under a version that did not", "a new build under an unchanged version" - and they
+refuse exactly because a number that stays still while the bytes move makes every row, every feed and
+every report unable to say which build is live.
+
+**The one case that stops for a person is a version already promised to one.** A release that has been
+told to somebody, a number on a page being shown, a build a person has been asked to install: there the
+number is a promise, and changing it or moving bytes under it is the user's call. Nothing else is.
+
+Measured on 2026-12-17, in one night: IDENT's web tree derived a new build under an unchanged 2.2.60 and
+the deploy refused it; EON's site and feed both carried 1.12.28 with different build ids, so the row could
+not say which was live; and PRISM's APK gate names the same fault for a re-cut under an unchanged number.
+All three are the same defect, and all three are answered by the same sentence.
