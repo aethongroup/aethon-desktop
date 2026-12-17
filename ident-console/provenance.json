@@ -477,16 +477,7 @@
  "page": {
   "bytes": 402894,
   "sha256": "a1d4fefd9a00a0867c663be215fd17dc4cf16adaaa36a5920aa52e57004438b2",
-  "fetched_at": null,
-  "fetched_by": "moved deliberately, not fetched: the record named the page the host answered with at 2026-12-16T16:44:24Z (401955 / 20a8aca7), and the tree has built a different page since the approvals change and its restamp. Nothing has read the host since this correction; the next deploy's readback replaces these fields and sets verified true.",
-  "verified": false,
-  "declared_sha256": "a1d4fefd9a00a0867c663be215fd17dc4cf16adaaa36a5920aa52e57004438b2",
-  "served_sha256": "a1d4fefd9a00a0867c663be215fd17dc4cf16adaaa36a5920aa52e57004438b2",
-  "note": "the record was stale, not the page: 20a8aca7 was true of the host on 16 Dec and the page has moved twice since (the approvals change, then the id restamp), so the record is corrected to the page this tree builds. The page has been right since the approvals change; only the record never moved.",
-  "previous": {
-   "bytes": 401955,
-   "sha256": "20a8aca7923decb2c7a3e37e32abbd76c3a2dcf731e329ddbd612d986de5cc31",
-   "fetched_at": "2026-12-16T16:44:24Z"
-  }
+  "fetched_at": "2026-12-17T08:32:52Z",
+  "fetched_by": "read from the deployed host by ident-console-deploy.yml after the page check passed"
  }
 }
