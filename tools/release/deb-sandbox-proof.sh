@@ -216,6 +216,9 @@ SIZE=$(stat -c %s "$EV/frame-first.png")
 # FERRY's page is amber by day and the shared default is teal, so FERRY is judged by its own profile: accents read
 # from the stylesheet the package was built from, floors measured on its frames. Everyone else: the shared default.
 PROFILE_ARGS=()
+# A product whose accents live in a stylesheet the checker cannot find by itself: NUR's app.css names no
+# html[data-style] look, so the shared default judged its amber page against teal and refused it.
+if [ -n "${ACCENTS_FROM:-}" ]; then PROFILE_ARGS+=(--accents-from "$ACCENTS_FROM"); fi
 if [ "$PRODUCT" = FERRY ] && [ -f ferry/page/themes.css ]; then PROFILE_ARGS=(--profile ferry); fi
 if ! python3 "$(dirname "$0")/frame-content.py" --frame "$EV/frame-first.png" ${PROFILE_ARGS[@]+"${PROFILE_ARGS[@]}"} > "$EV/frame-content.txt" 2>&1; then
   echo "FAIL: the window was photographed but the frame has no content in it (see $EV/frame-content.txt):"

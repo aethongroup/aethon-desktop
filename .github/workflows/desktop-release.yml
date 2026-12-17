@@ -598,6 +598,12 @@ jobs:
         run: |
           set -e
           DEB=$(ls "$GITHUB_WORKSPACE"/work/app/dist/*.deb | head -1)
+          # The page's own stylesheet, when the package carries one, so the accent the checker looks for is
+          # the product's rather than the shared default. Empty means the shared default.
+          if [ -f "$GITHUB_WORKSPACE/work/renderer/app.css" ]; then
+            export ACCENTS_FROM="$GITHUB_WORKSPACE/work/renderer/app.css"
+            echo "accents read from $ACCENTS_FROM"
+          fi
           bash "$GITHUB_WORKSPACE/tools/release/deb-sandbox-proof.sh" \
             --deb "$DEB" --ev "$GITHUB_WORKSPACE/ev/sandbox" --product "$PRODUCT"
       - name: Keep the sandbox proof's frame
