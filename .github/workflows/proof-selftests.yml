@@ -1,0 +1,53 @@
+name: The install proof still behaves like a proof
+# THE FAILURE THIS EXISTS FOR (17 Dec): tools/release/apk-install-proof.sh carries a --self-test of 35 cases, and
+# 16 of them had stopped reaching the assertion they make - every body predated the versionCode check the proof
+# grew, so each one died at "the device carries app.sentrix at versionCode none" and its assertion was never
+# evaluated. The script's own verdict was honest (`[ "$ok" = "$total" ]`), but nothing in CI ever ran it, so
+# sixteen dead cases sat in a file everyone read as a checked gate.
+#
+# A self-test nobody runs is a comment. This runs it on every change to the proof and on every change to this
+# workflow, and fails on the script's own exit code - which is nonzero whenever any case did not behave - and
+# again on the summary line, so a script that printed "34/35" while exiting 0 would still be caught here.
+#
+# The list is deliberately one file. Adding a script to it means adding a script whose self-test is known to be
+# green today; a broken self-test wired in here turns this lane into a red that says nothing about the change
+# that triggered it, which is the thing it is meant to prevent.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/release/apk-install-proof.sh'
+      - '.github/workflows/proof-selftests.yml'
+  pull_request:
+    paths:
+      - 'tools/release/apk-install-proof.sh'
+      - '.github/workflows/proof-selftests.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  install-proof:
+    name: The proof can still tell a pass, a stall and a refusal apart
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Every case in the install proof reaches its own assertion
+        # The script exits 1 when any case did not behave, so this step alone would fail the lane. The summary
+        # is read as well, because the exit code is the script's opinion of itself and the count is the record:
+        # a case that silently stopped being counted would keep the exit code green.
+        shell: bash
+        run: |
+          set -euo pipefail
+          out=$(mktemp)
+          bash tools/release/apk-install-proof.sh --self-test | tee "$out"
+          line=$(grep -E '^self-test: [0-9]+/[0-9]+$' "$out" | tail -1 || true)
+          [ -n "$line" ] || { echo "FAIL: the self-test printed no summary line, so how many cases behaved is not known"; exit 1; }
+          ok=${line#self-test: }; ok=${ok%%/*}
+          total=${line##*/}
+          [ "$ok" = "$total" ] || { echo "FAIL: $ok of $total cases behaved - every case has to, because a case that does not is a check nobody is making"; exit 1; }
+          [ "$ok" -gt 0 ] || { echo "FAIL: the self-test ran zero cases and called that a pass"; exit 1; }
+          echo "every one of the $total cases behaved"
