@@ -215,7 +215,13 @@ concurrency:
   # eight cancellations and a /version document stale for over half an hour. Superseding the WAITING arrival is
   # free; killing the RUNNING one is what starves the feed. The deploy jobs keep edge-deploy with false as well,
   # so a deploy that has started is never killed by any of this.
-  group: ${{ github.workflow }}-${{ github.event.release.tag_name || inputs.candidate_run_id || inputs.restore_from_run || (inputs.full_release_list == 'true' && 'full-read' || '') || (github.event.schedule && 'sweep' || '') || 'manual' }}
+  #
+  # A PUSH gets its own key, and that is not a detail. The first version of this change gave every event that was
+  # not a release, a schedule or a candidate the constant `manual`, which quietly folded push runs in with
+  # dispatches: a dispatch could then cancel a pending push run and the page would sit on an older commit until
+  # the next push or sweep. Two pushes to main still supersede each other's waiting run, because the newer commit
+  # is the one worth generating; a dispatch and a push are different work and no longer cancel one another.
+  group: ${{ github.workflow }}-${{ github.event.release.tag_name || inputs.candidate_run_id || inputs.restore_from_run || (inputs.full_release_list == 'true' && 'full-read' || '') || (github.event.schedule && 'sweep' || '') || (github.event_name == 'push' && 'push' || '') || 'manual' }}
   cancel-in-progress: false
 
 env:
