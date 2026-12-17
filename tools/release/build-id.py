@@ -64,6 +64,12 @@ ID_DEF = 4
 #   missing from the output -> refusal: the stamp did not write everything it claims
 #   present in the output and not in the list -> reported, not part of the id
 FILE_LIST_FROM = None
+# The same fact can arrive as an environment variable, because a built served tree has several callers -
+# the payload chain, the stamp assertions, the bytes guard - and each of them would otherwise need its own
+# flag. BUILD_ID_FILELIST names the SOURCE tree whose git holds the file list; the bytes still come from
+# --from-tree. Without this a built tree is refused by every caller that was not told separately.
+if not FILE_LIST_FROM and os.environ.get("BUILD_ID_FILELIST"):
+    FILE_LIST_FROM = os.environ["BUILD_ID_FILELIST"]
 if "--file-list-from" in sys.argv:
     _i = sys.argv.index("--file-list-from")
     if _i + 1 >= len(sys.argv):
