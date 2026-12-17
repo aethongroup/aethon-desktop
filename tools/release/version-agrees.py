@@ -36,9 +36,23 @@ from pathlib import Path
 NAME_RE = re.compile(r'versionName\s+"([^"]*)"')
 CODE_RE = re.compile(r'versionCode\s+(\d+)')
 
+# TWO SHAPES OF TREE, because the fleet does not keep a version one way. A gradle file writes
+# versionName "X" / versionCode N; a gradle.properties file (alhayat-room's, added 2026-12-17) writes
+# key=value, and its build.gradle reads those as project properties. The rule is the same in both: the
+# tree and the dispatch cannot disagree. One mechanism per shape, not one mechanism forced on both.
+FORMATS = ("gradle", "properties")
 
-def read_tree(path):
+
+def patterns(fmt, name_key, code_key):
+    if fmt == "properties":
+        return (re.compile(r'(?m)^\s*%s\s*=\s*(\S+)\s*$' % re.escape(name_key)),
+                re.compile(r'(?m)^\s*%s\s*=\s*(\d+)\s*$' % re.escape(code_key)))
+    return NAME_RE, CODE_RE
+
+
+def read_tree(path, fmt="gradle", name_key="ahVersionName", code_key="ahVersionCode"):
     """The version a tree file declares, or a refusal that says which half is missing."""
+    name_re, code_re = patterns(fmt, name_key, code_key)
     p = Path(path)
     if not p.is_file():
         return None, None, "there is no file at %s, so no version was read" % path
@@ -46,20 +60,20 @@ def read_tree(path):
         text = p.read_text(encoding="utf-8", errors="replace")
     except OSError as e:
         return None, None, "%s could not be read (%s)" % (path, e)
-    m = NAME_RE.search(text)
-    c = CODE_RE.search(text)
+    m = name_re.search(text)
+    c = code_re.search(text)
     if not m or not c:
         missing = []
         if not m:
-            missing.append("versionName")
+            missing.append("versionName" if fmt == "gradle" else name_key)
         if not c:
-            missing.append("versionCode")
+            missing.append("versionCode" if fmt == "gradle" else code_key)
         return None, None, "%s declares no %s, so it cannot be compared with a dispatch" % (path, " and no ".join(missing))
     return m.group(1), c.group(1), None
 
 
-def compare(tree, version, code):
-    name, tcode, err = read_tree(tree)
+def compare(tree, version, code, fmt="gradle", name_key="ahVersionName", code_key="ahVersionCode"):
+    name, tcode, err = read_tree(tree, fmt, name_key, code_key)
     if err:
         print("COULD-NOT-RUN: %s" % err)
         return 3
@@ -80,9 +94,9 @@ def compare(tree, version, code):
     return 0
 
 
-def set_tree(tree, version, code):
+def set_tree(tree, version, code, fmt="gradle", name_key="ahVersionName", code_key="ahVersionCode"):
     p = Path(tree)
-    name, tcode, err = read_tree(tree)
+    name, tcode, err = read_tree(tree, fmt, name_key, code_key)
     if err:
         print("COULD-NOT-RUN: %s" % err)
         return 3
@@ -90,14 +104,22 @@ def set_tree(tree, version, code):
         print("UNCHANGED: %s already carries versionName \"%s\" versionCode %s" % (tree, version, code))
         return 1
     text = p.read_text(encoding="utf-8")
-    text = NAME_RE.sub('versionName "%s"' % version, text, count=1)
-    text = CODE_RE.sub("versionCode %s" % code, text, count=1)
+    name_re, code_re = patterns(fmt, name_key, code_key)
+    if fmt == "properties":
+        text = name_re.sub("%s=%s" % (name_key, version), text, count=1)
+        text = code_re.sub("%s=%s" % (code_key, code), text, count=1)
+    else:
+        text = name_re.sub('versionName "%s"' % version, text, count=1)
+        text = code_re.sub("versionCode %s" % code, text, count=1)
     p.write_text(text, encoding="utf-8")
-    after_name, after_code, err = read_tree(tree)
+    after_name, after_code, err = read_tree(tree, fmt, name_key, code_key)
     if err or after_name != version or after_code != str(code):
         print("FAIL: wrote %s but it now reads versionName \"%s\" versionCode %s" % (tree, after_name, after_code))
         return 1
-    print('WROTE: %s now carries versionName "%s" versionCode %s (was "%s" %s)' % (tree, version, code, name, tcode))
+    if fmt == "properties":
+        print("WROTE: %s now carries %s=%s %s=%s (was %s=%s %s=%s)" % (tree, name_key, version, code_key, code, name_key, name, code_key, tcode))
+    else:
+        print('WROTE: %s now carries versionName "%s" versionCode %s (was "%s" %s)' % (tree, version, code, name, tcode))
     return 0
 
 
@@ -140,6 +162,21 @@ def self_test():
     case("a write-back with nothing to change says so", 1, lambda: set_tree(str(other), "0.5.5", "505"))
     case("the write-back refuses a tree it cannot read", 3, lambda: set_tree(str(d / "nope.gradle"), "1.0.0", "1"))
 
+    # The second shape: a gradle.properties file, which is where alhayat-room's version now lives. Same rule,
+    # different syntax, and a guard that only understood the gradle shape would read this file as empty and
+    # call a product with a version a product with none.
+    props = d / "gradle.properties"
+    props.write_text("org.gradle.jvmargs=-Xmx2g\nahVersionName=1.5.24\nahVersionCode=10524\n")
+    case("a properties tree and the dispatch agree", 0, lambda: compare(str(props), "1.5.24", "10524", "properties"))
+    case("a properties tree one code ahead is refused", 1, lambda: compare(str(props), "1.5.24", "10525", "properties"))
+
+    def write_props():
+        if set_tree(str(props), "1.5.25", "10525", "properties") != 0:
+            return 99
+        return compare(str(props), "1.5.25", "10525", "properties")
+
+    case("the write-back moves a properties tree and the guard then passes", 0, write_props)
+
     print("self-test: %d/%d" % (ok, total))
     return 0 if ok == total and total else 1
 
@@ -150,6 +187,10 @@ def main():
     ap.add_argument("--version")
     ap.add_argument("--version-code")
     ap.add_argument("--set", action="store_true")
+    ap.add_argument("--format", choices=FORMATS, default="gradle",
+                    help="the shape the tree keeps its version in: a gradle file (default) or a gradle.properties")
+    ap.add_argument("--name-key", default="ahVersionName", help="the properties key that carries the name")
+    ap.add_argument("--code-key", default="ahVersionCode", help="the properties key that carries the code")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args()
     if a.self_test:
@@ -158,8 +199,8 @@ def main():
         print("COULD-NOT-RUN: --tree, --version and --version-code are all required, so nothing was compared")
         return 3
     if a.set:
-        return set_tree(a.tree, a.version, a.version_code)
-    return compare(a.tree, a.version, a.version_code)
+        return set_tree(a.tree, a.version, a.version_code, a.format, a.name_key, a.code_key)
+    return compare(a.tree, a.version, a.version_code, a.format, a.name_key, a.code_key)
 
 
 if __name__ == "__main__":
