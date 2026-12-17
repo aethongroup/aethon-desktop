@@ -1272,6 +1272,16 @@ def judge(hits, frozen, walked, records=()):
     if stale_debt:
         stale = list(stale) + [('debt', f) for f in stale_debt]
     if stale:
+        # Name it. A count with no name is a gate that cannot be acted on: on 2026-12-17 this printed "1 stale frozen
+        # entry - FAIL" and the only way to find which of 41 it was would have been to re-implement this file's own
+        # matching rule somewhere else, which is how a person ends up deleting the wrong line.
+        for _f, _v in sorted(stale, key=lambda x: (str(x[0]), str(x[1]))):
+            if _f == 'debt':
+                print('defaulted-inputs: stale debt entry for %s - the file now has fewer findings than the record says'
+                      % _v)
+            else:
+                print('defaulted-inputs: stale frozen entry: %s %s - the line it named is gone or no longer a fallback'
+                      % (_f, _v))
         print('defaulted-inputs: %d stale frozen entr%s - FAIL: the list may only shrink, and an entry that '
               'matches nothing is a decision recorded against a line that is gone. Take it out in the commit '
               'that removed the line, and say on the entry whether it left because it was "%s" or because '
