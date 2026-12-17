@@ -275,13 +275,7 @@ jobs:
           if-no-files-found: error
 
   web:
-    # The page must be stamped AFTER its release exists. It needed only `version` until 2026-12-17, so it
-    # always ran before the release job had published anything and the release-aware stamp wrote tag null
-    # every time - a branch that could only ever say no. `always()` keeps the page deploying when the
-    # release job is skipped (a dispatch that is not a release), because a page that stops updating
-    # because a job it does not need was skipped is the same defect pointing the other way.
-    needs: [version, release]
-    if: always() && needs.version.result == 'success'
+    needs: version
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -311,17 +305,6 @@ jobs:
           # exist yet; when the publish leg fails it names one that never will. The stamp checks first
           # and says "not published" instead, which the app info panel shows in words.
           PUBLISHED=no
-          # This job now runs after the release job (needs: [version, release]) so a page and its release
-          # land in the right order. But the release job is skipped for a dispatch that is not a release,
-          # and then there is no version of this run's to claim: the page deploys with the route's own
-          # answer rather than a number nobody can install or a page that stops updating.
-          if [ "${{ needs.release.result }}" != "success" ]; then
-            echo "NOTE: the release leg did not run (${{ needs.release.result }}), so this page keeps the route's own version." >&2
-            curl -sS --max-time 20 "https://datum-hub-4o8.pages.dev/build.json" > ui/build.json 2>/dev/null || \
-              printf '{ "release": "not published" }\n' > ui/build.json
-            cat ui/build.json
-            exit 0
-          fi
           if printf '%s' "$TAG" | grep -qE '^hub-v[0-9]+\.[0-9]+\.[0-9]+$'; then
             if curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
                  "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/$TAG" >/dev/null 2>&1; then
@@ -437,10 +420,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}   # release-guard-ok: dispatches the feed rebuild and writes no release; the release was made public by the step above
           FEED_TAG: ${{ needs.version.outputs.tag }}
           FEED_BASE: https://datum-dl.pages.dev
-          # The fail is the floor and the re-ask is the recovery: a "behind" answer is re-asked a bounded
-          # number of times, and if the feed still does not name this release the step ends red anyway.
-          # Turning it on can only help; it cannot buy a green.
-          FEED_REASK: "1"
         run: |
           bash tools/release/ask-feed-rebuild.sh --self-test
           bash tools/release/feed-ask-step.sh "whether the download feed names the hub release this run published" --
