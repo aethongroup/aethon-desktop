@@ -114,10 +114,14 @@ jobs:
           set -euo pipefail
           rm -rf /tmp/out && mkdir -p /tmp/out
           cd /tmp/forge-src
-          # The whole of public/, packed as it stands, so a file the site serves cannot be missing from the
-          # payload for any reason but the tree not having it.
-          tar -czf "/tmp/out/forge-web-v$ID.tar.gz" public
-          python3 -m zipfile -c "/tmp/out/forge-web-v$ID.zip" public
+          # The CONTENTS of public at the root, not the directory itself. Packing the directory put every file
+          # one level down - public/index.html - so the payload was a zip no static host could serve, and on
+          # 2026-12-17 the feed's reader refused the release for exactly that reason (no version.json at the
+          # root) and the row stayed on the previous one. Teaching the reader to look inside public/ would have
+          # pointed the feed at a payload nothing can serve, so the producer is fixed here and the publisher's
+          # own assertion proves the root rather than discovering it afterwards.
+          ( cd public && tar -czf "/tmp/out/forge-web-v$ID.tar.gz" . )
+          ( cd public && python3 -m zipfile -c "/tmp/out/forge-web-v$ID.zip" . )
           python3 - "/tmp/out/forge-web-v$ID.json" "$ID" "$SRC_SHA" <<'PY'
           import json, sys, datetime
           path, build, sha = sys.argv[1], sys.argv[2], sys.argv[3]
