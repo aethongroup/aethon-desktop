@@ -8,6 +8,11 @@ name: cortex - which database holds the schema, read only
 # This job only reads. It runs SELECT statements against both databases and prints what it finds.
 on:
   workflow_dispatch:
+    inputs:
+      sql:
+        description: 'A single read-only SELECT to run against cortex-cloud-db (empty = the table inventory)'
+        required: false
+        default: ''
 permissions:
   contents: read
 jobs:
@@ -16,7 +21,21 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - name: One read-only SELECT, if one was asked for
+        if: ${{ inputs.sql != '' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SQL: ${{ inputs.sql }}
+        run: |
+          set -uo pipefail
+          case "$SQL" in
+            [Ss][Ee][Ll][Ee][Cc][Tt]*) : ;;
+            *) echo "FAIL: this workflow runs SELECTs only"; exit 1 ;;
+          esac
+          npx --yes wrangler@3 d1 execute cortex-cloud-db --remote --command "$SQL" --json 2>&1 | tail -c 2000
       - name: List the cortex tables in each database
+        if: ${{ inputs.sql == '' }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
