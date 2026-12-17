@@ -293,6 +293,16 @@ public class FormatSheet {
 
     /** late: the link's title is not known yet (a pasted batch) and is read just before its download starts. */
     public static Store.Task queue(MainActivity a, String url, String site, String title, Plan.Option o, boolean late) {
+        // A second tap on the same link in the same format is the same download, not another one. The
+        // queue keeps a row per tap otherwise, and two engine processes write into the same file.
+        String already = Dedupe.match(url, o.format, Store.tasks);
+        if (already != null) {
+            // Said with a word that is already in all 98 locales: the download is queued, or it is
+            // running. A new sentence here would be English in every other language until translated.
+            Store.Task dup = Store.byId(already);
+            a.toast(L10n.t(dup != null && dup.state == Store.RUNNING ? "queue.running" : "queue.queued"));
+            return dup;
+        }
         Store.Task t = new Store.Task();
         t.id = UUID.randomUUID().toString();
         t.url = url;

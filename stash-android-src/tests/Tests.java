@@ -667,6 +667,34 @@ public class Tests {
         ok("store-keeps-attempts", back.attempts == 2, "attempts came back as " + back.attempts);
         ok("store-keeps-retry-at", back.retryAt == kept.retryAt, "retryAt came back as " + back.retryAt);
 
+        // A duplicate queue submission is a second row for one file, and two engine processes writing
+        // into the same name. The normaliser is what makes a shared link and a copied link the same link.
+        eq("dedupe-strips-fragment", Dedupe.normalize("https://youtu.be/abc#t=30"), "https://youtu.be/abc");
+        eq("dedupe-strips-share-param", Dedupe.normalize("https://youtu.be/abc?si=XYZ123"), "https://youtu.be/abc");
+        eq("dedupe-keeps-meaningful-param", Dedupe.normalize("https://www.youtube.com/watch?v=1&list=L"), "https://www.youtube.com/watch?v=1&list=L");
+        eq("dedupe-keeps-path-case", Dedupe.normalize("https://Example.COM/AbC/"), "https://example.com/AbC");
+        eq("dedupe-empty", Dedupe.normalize(null), "");
+
+        List<Store.Task> q = new ArrayList<Store.Task>();
+        Store.Task a1 = new Store.Task();
+        a1.id = "one"; a1.url = "https://youtu.be/abc?si=SHARE"; a1.format = "137+140"; a1.state = Store.RUNNING;
+        q.add(a1);
+        eq("dedupe-finds-the-running-task", Dedupe.match("https://youtu.be/abc", "137+140", q), "one");
+        ok("dedupe-allows-another-format", Dedupe.match("https://youtu.be/abc", "140", q) == null,
+                "a different format was treated as the same download");
+        Store.Task done = new Store.Task();
+        done.id = "two"; done.url = "https://youtu.be/done"; done.format = "137+140"; done.state = Store.DONE;
+        q.add(done);
+        ok("dedupe-lets-a-finished-one-be-asked-for-again", Dedupe.match("https://youtu.be/done", "137+140", q) == null,
+                "a finished download blocked a new request for the same file");
+        Store.Task failed = new Store.Task();
+        failed.id = "three"; failed.url = "https://youtu.be/bad"; failed.format = "137+140"; failed.state = Store.FAILED;
+        q.add(failed);
+        ok("dedupe-lets-a-failed-one-be-retried", Dedupe.match("https://youtu.be/bad", "137+140", q) == null,
+                "a failed download blocked the retry the person asked for");
+        ok("dedupe-ignores-an-unrelated-link", Dedupe.match("https://youtu.be/other", "137+140", q) == null,
+                "an unrelated link was reported as already queued");
+
         System.out.println("\nRESULT pass=" + pass + " fail=" + fail);
         if (fail > 0) System.exit(1);
     }
