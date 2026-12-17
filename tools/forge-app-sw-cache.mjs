@@ -30,7 +30,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-const ROOT = '/home/sandbox/desk-work/forge-desk-src/app';
+/* The tree is an argument, not a weld: it defaulted to one agent's checkout, so the guard could only ever run on
+   that machine and a CI run read as NOT RUN. A check that cannot be pointed at the tree it is checking is a check
+   nobody else can run. */
+const ROOT = process.env.FORGE_APP_ROOT || '/home/sandbox/desk-work/forge-desk-src/app';
 let puppeteer;
 try { puppeteer = require(process.env.PPT || '/tmp/forge/t/node_modules/puppeteer-core'); }
 catch (e) { console.log('NOT RUN: puppeteer-core not found'); process.exit(3); }

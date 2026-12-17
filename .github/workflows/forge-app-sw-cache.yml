@@ -39,7 +39,7 @@ jobs:
           command -v google-chrome || command -v chromium || echo "no browser on this runner"
       - name: The export builder's cache name is derived, and an update really invalidates
         env:
-          ROOT_OVERRIDE: ${{ github.workspace }}/forge-desk-src/app
+          FORGE_APP_ROOT: ${{ github.workspace }}/forge-desk-src/app
         run: |
           set +e
           node tools/forge-app-sw-cache.mjs
