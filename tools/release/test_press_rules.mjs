@@ -52,5 +52,44 @@ r = run(['Templates 12', 'Nodes'], 'Templates');
 want('a tab with a short tail is pressed', r.result.ok === true && /short tail/.test(r.result.rule || ''),
      JSON.stringify(r.result));
 
+// 5. The card press, which is what the 03:04 run crashed on: the heading elements were mapped through norm()
+//    instead of their text, so norm() got an element and called .replace on it. This drives the real
+//    PRESS_IN_CARD_JS against a fake card, so that class of mistake fails here instead of on a device.
+const cardSrc = src.match(/PRESS_IN_CARD_JS = """([\s\S]*?)"""/);
+if (!cardSrc) { console.error('FAIL: PRESS_IN_CARD_JS not found'); process.exit(1); }
+
+function runCard(cards, cardName, btnLabel) {
+  const made = cards.map(c => {
+    const buttons = c.buttons.map(text => ({
+      tagName: 'BUTTON', textContent: text, offsetParent: {},
+      getAttribute: () => null, scrollIntoView: () => {}, click: () => { clicked.push(text); },
+    }));
+    const heads = c.heads.map(text => ({ textContent: text }));
+    const clicked = [];
+    const card = {
+      offsetParent: {},
+      querySelectorAll: sel => (/h1/.test(sel) ? heads : buttons),
+      click: () => {},
+    };
+    return { card, clicked };
+  });
+  return made;
+}
+
+// A single card whose heading is "Approval gate" and whose only control is "Run here".
+const clickedCards = [];
+{
+  const heads = [{ textContent: 'Approval gate' }];
+  const btn = { tagName: 'BUTTON', textContent: 'Run here', offsetParent: {}, getAttribute: () => null,
+                scrollIntoView: () => {}, click: () => clickedCards.push('Run here') };
+  const card = { offsetParent: {}, querySelectorAll: sel => (/h1/.test(sel) ? heads : [btn]) };
+  globalThis.document = { querySelectorAll: () => [card] };
+  const js = cardSrc[1].replace('%s', JSON.stringify('Approval gate')).replace('%s', JSON.stringify('Run here'));
+  let out;
+  try { out = eval(js); } catch (e) { out = { ok: false, reason: 'THREW ' + e.message }; }
+  want('a card control is pressed inside its own card', out.ok === true && clickedCards[0] === 'Run here',
+       JSON.stringify(out));
+}
+
 console.log(`press rules: ${bad} failure(s)`);
 process.exit(bad === 0 ? 0 : 1);

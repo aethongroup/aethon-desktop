@@ -254,7 +254,10 @@ PRESS_IN_CARD_JS = """
   const vis = e => e.offsetParent !== null;
   const cards = [...document.querySelectorAll('.card, [class*="card"]')].filter(vis);
   for (const card of cards) {
-    const head = [...card.querySelectorAll('h1, h2, h3, b, strong')].map(norm).join(' | ');
+    // The heading elements are mapped through their TEXT. Mapping the elements themselves was the 03:04 crash:
+    // norm() calls .replace on what it is given, an element has no .replace, and the whole press died on a
+    // TypeError that took a run to read because the report only carried the last line of the traceback.
+    const head = [...card.querySelectorAll('h1, h2, h3, b, strong')].map(e => norm(e.textContent)).join(' | ');
     if (!head.includes(norm(wantCard))) continue;
     const btn = [...card.querySelectorAll('button, a, [role="button"]')]
       .filter(e => vis(e) && norm(e.textContent || e.getAttribute('aria-label')) === norm(wantBtn))[0];
