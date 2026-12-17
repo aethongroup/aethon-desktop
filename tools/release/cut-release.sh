@@ -7,7 +7,11 @@
 # releases behind. This is the half that moves it: one command, in the commit that cuts the release, and
 # the dispatch values it prints are read from the tree it just wrote, not typed.
 #
-# usage: cut-release.sh --tree PATH --version V --version-code C [--product LABEL] [--push]
+# usage: cut-release.sh --tree PATH --version V --version-code C [--format gradle|properties|json]
+#                        [--name-key K] [--code-key K] [--product LABEL] [--push]
+#
+# A tree that keeps its number in a package.json (IDENT's sentrix-desk-src) passes --format json
+# --name-key version; a tree that keeps it in a gradle.properties passes --format properties.
 #
 # It writes the tree, stages only that file, commits, and prints the dispatch inputs. It does not push
 # unless --push is given: a cut that lands on main before the dispatch is what makes the guard in front
@@ -18,13 +22,16 @@
 # could not be read.
 set -uo pipefail
 
-TREE=""; VERSION=""; VCODE=""; LABEL=""; PUSH=0
+TREE=""; VERSION=""; VCODE=""; LABEL=""; PUSH=0; FORMAT="gradle"; NAME_KEY=""; CODE_KEY=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --tree) TREE="$2"; shift 2 ;;
     --version) VERSION="$2"; shift 2 ;;
     --version-code) VCODE="$2"; shift 2 ;;
     --product) LABEL="$2"; shift 2 ;;
+    --format) FORMAT="$2"; shift 2 ;;
+    --name-key) NAME_KEY="$2"; shift 2 ;;
+    --code-key) CODE_KEY="$2"; shift 2 ;;
     --push) PUSH=1; shift ;;
     *) echo "unknown argument: $1"; exit 3 ;;
   esac
@@ -35,12 +42,15 @@ done
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 [ -n "$LABEL" ] || LABEL=$(basename "$TREE" | sed 's/\.gradle$//')
 
+EXTRA=(--format "$FORMAT")
+[ -n "$NAME_KEY" ] && EXTRA+=(--name-key "$NAME_KEY")
+[ -n "$CODE_KEY" ] && EXTRA+=(--code-key "$CODE_KEY")
 rc=0
-python3 "$HERE/version-agrees.py" --tree "$TREE" --version "$VERSION" --version-code "$VCODE" --set || rc=$?
+python3 "$HERE/version-agrees.py" --tree "$TREE" --version "$VERSION" --version-code "$VCODE" --set "${EXTRA[@]}" || rc=$?
 if [ "$rc" = 3 ]; then exit 3; fi
 if [ "$rc" = 1 ]; then
   # Already carried it: nothing to commit, and the dispatch values below are still the tree's own.
-  python3 "$HERE/version-agrees.py" --tree "$TREE" --version "$VERSION" --version-code "$VCODE" || exit $?
+  python3 "$HERE/version-agrees.py" --tree "$TREE" --version "$VERSION" --version-code "$VCODE" "${EXTRA[@]}" || exit $?
   echo "the tree already carries $VERSION / $VCODE, so there was nothing to commit"
 else
   git add -- "$TREE" || { echo "FAIL: could not stage $TREE"; exit 1; }

@@ -40,13 +40,18 @@ CODE_RE = re.compile(r'versionCode\s+(\d+)')
 # versionName "X" / versionCode N; a gradle.properties file (alhayat-room's, added 2026-12-17) writes
 # key=value, and its build.gradle reads those as project properties. The rule is the same in both: the
 # tree and the dispatch cannot disagree. One mechanism per shape, not one mechanism forced on both.
-FORMATS = ("gradle", "properties")
+FORMATS = ("gradle", "properties", "json")
 
 
 def patterns(fmt, name_key, code_key):
     if fmt == "properties":
         return (re.compile(r'(?m)^\s*%s\s*=\s*(\S+)\s*$' % re.escape(name_key)),
                 re.compile(r'(?m)^\s*%s\s*=\s*(\d+)\s*$' % re.escape(code_key)))
+    if fmt == "json":
+        # A package.json carries the product's own number and no code at all - IDENT's sentrix-desk-src is
+        # exactly this shape, and its guard refused a dispatch for 2.2.65 while that file still said 2.2.63.
+        # The code for that lane is derived from the name, so there is nothing to compare here.
+        return (re.compile(r'"%s"\s*:\s*"([^"]+)"' % re.escape(name_key)), None)
     return NAME_RE, CODE_RE
 
 
@@ -61,15 +66,15 @@ def read_tree(path, fmt="gradle", name_key="ahVersionName", code_key="ahVersionC
     except OSError as e:
         return None, None, "%s could not be read (%s)" % (path, e)
     m = name_re.search(text)
-    c = code_re.search(text)
-    if not m or not c:
+    c = code_re.search(text) if code_re is not None else None
+    if not m or (code_re is not None and not c):
         missing = []
         if not m:
             missing.append("versionName" if fmt == "gradle" else name_key)
-        if not c:
+        if code_re is not None and not c:
             missing.append("versionCode" if fmt == "gradle" else code_key)
         return None, None, "%s declares no %s, so it cannot be compared with a dispatch" % (path, " and no ".join(missing))
-    return m.group(1), c.group(1), None
+    return m.group(1), (c.group(1) if c is not None else ""), None
 
 
 def compare(tree, version, code, fmt="gradle", name_key="ahVersionName", code_key="ahVersionCode"):
@@ -80,7 +85,7 @@ def compare(tree, version, code, fmt="gradle", name_key="ahVersionName", code_ke
     bad = []
     if name != version:
         bad.append('versionName: the dispatch asks for %s and the tree says "%s"' % (version, name))
-    if tcode != str(code):
+    if tcode != "" and tcode != str(code):
         bad.append("versionCode: the dispatch asks for %s and the tree says %s" % (code, tcode))
     if bad:
         print("FAIL: %s and the dispatch disagree." % tree)
@@ -104,7 +109,7 @@ def set_tree(tree, version, code, fmt="gradle", name_key="ahVersionName", code_k
     if err:
         print("COULD-NOT-RUN: %s" % err)
         return 3
-    if name == version and tcode == str(code):
+    if name == version and (tcode == "" or tcode == str(code)):
         print("UNCHANGED: %s already carries versionName \"%s\" versionCode %s" % (tree, version, code))
         return 1
     # A WRITE-BACK MOVES A TREE FORWARD, NEVER BACKWARD. Measured 2026-12-17: CORTEX's tree said 5.87.8
@@ -122,7 +127,9 @@ def set_tree(tree, version, code, fmt="gradle", name_key="ahVersionName", code_k
         pass
     text = p.read_text(encoding="utf-8")
     name_re, code_re = patterns(fmt, name_key, code_key)
-    if fmt == "properties":
+    if fmt == "json":
+        text = name_re.sub('"%s": "%s"' % (name_key, version), text, count=1)
+    elif fmt == "properties":
         text = name_re.sub("%s=%s" % (name_key, version), text, count=1)
         text = code_re.sub("%s=%s" % (code_key, code), text, count=1)
     else:
@@ -130,7 +137,7 @@ def set_tree(tree, version, code, fmt="gradle", name_key="ahVersionName", code_k
         text = code_re.sub("versionCode %s" % code, text, count=1)
     p.write_text(text, encoding="utf-8")
     after_name, after_code, err = read_tree(tree, fmt, name_key, code_key)
-    if err or after_name != version or after_code != str(code):
+    if err or after_name != version or (after_code != "" and after_code != str(code)):
         print("FAIL: wrote %s but it now reads versionName \"%s\" versionCode %s" % (tree, after_name, after_code))
         return 1
     if fmt == "properties":
@@ -213,7 +220,7 @@ def main():
     ap.add_argument("--set", action="store_true")
     ap.add_argument("--format", choices=FORMATS, default="gradle",
                     help="the shape the tree keeps its version in: a gradle file (default) or a gradle.properties")
-    ap.add_argument("--name-key", default="ahVersionName", help="the properties key that carries the name")
+    ap.add_argument("--name-key", default="ahVersionName", help="the properties/json key that carries the name")
     ap.add_argument("--code-key", default="ahVersionCode", help="the properties key that carries the code")
     ap.add_argument("--allow-backward", action="store_true",
                     help="permit a --set that lowers the tree's versionCode (a withdrawn cut, and say why)")
