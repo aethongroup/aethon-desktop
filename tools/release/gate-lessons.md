@@ -3401,13 +3401,43 @@ in a script is the same trap as a regex - it describes the world at the moment s
 absorbs the next error. The delta has to be measured and printed every run, so that when the path changes under
 it the row says so instead of hiding it.
 
-## "Declares the variable" is not "uses the mechanism" (measured 2026-12-16)
+## "Declares the variable" is not "uses the mechanism" (measured 2026-12-16, corrected 2026-12-17)
 
 AL-HAYAT was read as converted because a grep for the inset variables found them: `--inset-top`,
-`--inset-right`, `--inset-bottom`, declared once from `env(safe-area-inset-*)` at app.html:89-91. It is not
-converted. It applies them as padding inside the box - `.topbar { padding-top: calc(10px + var(--inset-top)) }`,
-`#screen-room { padding-top: var(--inset-top) }` - which is exactly the shape the ORION fix replaced, because a
-box that starts at the edge and pads inward still draws its background under the status bar.
+`--inset-right`, `--inset-bottom`, declared once from `env(safe-area-inset-*)` at app.html:89-91, and applied
+as padding inside the box - `.topbar { padding-top: calc(10px + var(--inset-top)) }`,
+`#screen-room { padding-top: var(--inset-top) }`. That is the shape the ORION fix replaced, because a box that
+starts at the edge and pads inward still draws its background under the status bar.
+
+The description was true of an older tree and was wrong by the time anyone acted on it. When the conversion
+was done on 2026-12-17 there was no `--inset-*` variable anywhere in alhayat-room, no `.topbar` and no
+`#screen-room`. What was there were three raw reads written straight into the padding they fed, in
+`alhayat-room/app/styles.css`:
+
+- `.hd { padding-top: calc(env(safe-area-inset-top,0px) + 8px) }` - the screen header
+- `#nav { padding-bottom: calc(env(safe-area-inset-bottom,0px) + 6px) }` - the bottom bar
+- `#credit { padding-bottom: calc(env(safe-area-inset-bottom,0px) + 90px) !important }`
+
+The same mechanism, one step worse: with no declared variable the app could not be simulated at all, so the
+only way to check it was a phone with a notch. `#nav` is what padding inside a fixed box does at the bottom -
+`.nav` is a fixed 64px box at `bottom:12px`, so the inset does not move the bar, it squeezes the labels up
+inside a bar still 12px from the edge with 22px of its own height in a 34px gesture area.
+
+Converted the same day: the four insets declared once in `:root` as `--sa-t/--sa-r/--sa-b/--sa-l`; `.sb`, the
+strip that draws the app's own clock, offsetting its box with `margin-top`; `.nav` offsetting its box with
+`bottom: calc(12px + var(--sa-b))`; `#credit` clearing with `margin-bottom`; and no `env()` read left outside
+the `:root` declaration. There is no sticky bar in this app since the black band was removed, so there is no
+`top: var(--sa-t)` to set - the bar is a row in the column, not something content runs under.
+
+Measured on the live page at 412x915 with Chrome's `Emulation.setSafeAreaInsetsOverride`, so `env()` resolved
+to a real 47/34 rather than a variable being overridden: the strip's own height 44 in all four states with its
+top moving 0 to 47; the header's height 85 instead of growing to 132; the bottom bar 64 tall, 12 above the
+bottom edge without an inset and 46 with a 34px one, and its gap to the credit line 34.5 either way. At zero
+inset six captures of the two builds differed by at most 2 of 255, which is the background's dithering.
+
+A note about a tree is dated. This one named a `.topbar` and a `#screen-room` that had already been replaced,
+and it sent the next reader looking for variables that were never there. Re-read the tree before acting on a
+note, and correct the note in place when it is wrong.
 
 The rule that follows: a grep answers the question it was asked, and the question here is not "is the variable
 there" but "does the box move". The test for the mechanism is a simulated inset that moves the bar and the work
