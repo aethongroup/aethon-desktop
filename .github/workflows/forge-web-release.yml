@@ -204,7 +204,11 @@ jobs:
           [ "$GOT" = "$UPLOAD_SET" ] || { echo "FAIL: $TAG carries $GOT non-empty asset(s) and $UPLOAD_SET were expected, so it stays a draft."; exit 1; }
           # Read the manifest back from the release and check it against the release's own asset list: the
           # digests have to describe the published set, not the set in this runner's /tmp.
-          gh release download "$TAG" --repo "${{ github.repository }}" --pattern 'SHA256SUMS.txt' --dir /tmp/back --clobber
+          # The whole set comes back down, not just the manifest: with --pattern 'SHA256SUMS.txt' alone this
+          # line failed by construction (measured on run 50122131802, 2026-12-17: "No such file or directory"
+          # for each of the three assets the manifest names), so the check that proves the digests describe
+          # the published set had never been green and would have refused every publish.
+          gh release download "$TAG" --repo "${{ github.repository }}" --dir /tmp/back --clobber
           ( cd /tmp/back && sha256sum -c SHA256SUMS.txt ) || { echo "FAIL: the manifest published on $TAG does not verify against the files it names."; exit 1; }
           # The draft becomes public in one place, and this is not it. The gate reads the platforms the tag's
           # family builds for from tools/release/products.json - forge-web builds web - and what the release
