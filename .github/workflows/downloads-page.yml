@@ -1178,14 +1178,19 @@ jobs:
             exit 0
           fi
           echo "pin move run $id"
-          for i in $(seq 1 18); do
+          # Fifteen minutes, not three. The pins job's own timeout is ten, and on a busy runner queue the
+          # three-minute budget expired while the run it was waiting for was still queued: measured
+          # 2026-12-17, run 50055018228 was asked for at 12:40:12 and this loop gave up at 12:43:31, and
+          # the run then concluded success. A wait shorter than the thing it waits for is a gate that
+          # cannot pass on a busy day, which is the same defect as one that cannot fail.
+          for i in $(seq 1 45); do
             s=$(timeout 30 gh run view "$id" --repo "$GITHUB_REPOSITORY" --json status,conclusion --jq '"\(.status)/\(.conclusion // "-")"' 2>/dev/null || echo unreadable)
             case "$s" in
               completed/*) echo "the pin move concluded: $s"; exit 0;;
             esac
-            sleep 10
+            sleep 20
           done
-          echo "COULD-NOT-RUN: pin move run $id had not finished within three minutes of starting, so the site job may stop on a pin that is still moving."
+          echo "COULD-NOT-RUN: pin move run $id had not finished within fifteen minutes of appearing, longer than the pins job's own ten-minute timeout, so the site job may stop on a pin that is still moving."
       - name: The mirror answers /version and /sha256 from the Worker
         if: ${{ steps.newer.outputs.deployed == 'yes' }}
         shell: bash
