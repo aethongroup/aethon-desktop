@@ -97,8 +97,19 @@ async function workerDoc(ctx, s) {
 
 /* The owner repository's record, as text. Absence is reported, not guessed at. */
 async function readRecord(ctx, repo, recordPath) {
-  const url = `https://api.github.com/repos/${repo}/contents/${recordPath}?ref=main`;
-  const r = await ctx.http(url, { Authorization: `Bearer ${ctx.ghToken}`, Accept: 'application/vnd.github.raw' });
+  /* ?ref=main is answered from a cache, and a cached copy of a record that has since moved reads exactly like
+     a deployment nobody recorded. Measured twice: on 2026-12-16 a datumhq line committed 52 minutes earlier was
+     reported missing, and on 2026-12-17 deployment abc2fdda - committed to site-datum at 04:40:52Z - was
+     reported missing by a run that started at 04:57, from a blob whose newest entry was 2026-12-16T17:07:20Z
+     and which was 164 lines long. So the ref is resolved to a commit first and the read is pinned to that
+     commit, with no-cache on both requests, and the identity line names the commit the record was read at. A
+     pin that cannot be resolved falls back to main - the old behaviour - and the line says "main" so nobody
+     mistakes the fallback for a pin. */
+  const ref = await ctx.http(`https://api.github.com/repos/${repo}/git/ref/heads/main`,
+    { Authorization: `Bearer ${ctx.ghToken}`, Accept: 'application/vnd.github+json', 'cache-control': 'no-cache' });
+  const refSha = ref && ref.ok && ref.body && ref.body.object && ref.body.object.sha ? String(ref.body.object.sha) : '';
+  const url = `https://api.github.com/repos/${repo}/contents/${recordPath}?ref=${refSha || 'main'}`;
+  const r = await ctx.http(url, { Authorization: `Bearer ${ctx.ghToken}`, Accept: 'application/vnd.github.raw', 'cache-control': 'no-cache' });
   if (r.status === 404) return { missing: `no ${recordPath} in ${repo}` };
   if (!r.ok) return { unreadable: `the repository answered ${r.status || 'nothing'}: ${short(r.body)}` };
   /* http() JSON-parses whatever comes back, and a record with exactly ONE line is valid JSON: the body arrives
@@ -116,7 +127,7 @@ async function readRecord(ctx, repo, recordPath) {
   for (const [i, line] of trimmed.entries()) {
     try { rows.push(JSON.parse(line)); } catch { rows.push({ __bad: i + 1, __raw: line.slice(0, 120) }); }
   }
-  return { rows, blobSha: r.etag || '', ref: 'main' };
+  return { rows, blobSha: r.etag || '', ref: refSha || 'main' };
 }
 
 /* WHAT THE RECORD READ ACTUALLY WAS. A red that says "not in the record" while the line is in the record is
@@ -137,7 +148,7 @@ async function recordProvenance(ctx, repo, recordPath, rec) {
   } catch (e) {}
   if (rec && rec.blobSha) out.push(`blob ${String(rec.blobSha).slice(0, 12)}`);
   if (rec && Array.isArray(rec.rows)) out.push(`${rec.rows.length} line(s)`);
-  return out.length ? ` [the read was ${repo}/${path}@${rec && rec.ref ? rec.ref : 'main'}: ${out.join(', ')}]` : '';
+  return out.length ? ` [the read was ${repo}/${path}@${rec && rec.ref && rec.ref !== 'main' ? 'main at ' + String(rec.ref).slice(0, 12) : 'main'}: ${out.join(', ')}]` : '';
 }
 
 /* Does the record line's run exist, succeed, and belong to this commit? */
@@ -182,6 +193,15 @@ async function verifyRun(ctx, repo, row) {
   const fromElsewhere = usedRepo !== repo;
   if (!r.ok) return { unreadable: `the run lookup answered ${r.status || 'nothing'}: ${short(r.body)}` };
   const run = r.body || {};
+  /* A RECORD LINE CAN NAME A RUN THAT HAS NOT FINISHED. The recorder writes its line after it reads the upload
+     back, and a deploy job that records and then keeps working leaves a line naming a run that is still going -
+     a deployment nothing has judged yet, not a run that failed. Measured 2026-12-17: datumhq's newest line
+     named run 49978986663, still in_progress, and the check answered "nothing successful deployed this" about
+     a deploy that had not finished happening. Pending, with the run's state and how long it has been running. */
+  if (run.status && run.status !== 'completed') {
+    const ageMin = ageMinutes(run.created_at);
+    return { named: `run ${row.run_id} is ${run.status}${ageMin === null ? '' : `, ${ageMin} minute(s) in`}, so the deployment it recorded has not finished - nothing to judge yet` };
+  }
   if (run.conclusion !== 'success') return `recorded, but run ${row.run_id} concluded ${run.conclusion || run.status}, so nothing successful deployed this`;
   const sameCommit = (a, b) => {
     const n = Math.min(String(a).length, String(b).length);
@@ -429,6 +449,7 @@ function selfTest() {
     { surface: 's-predates', project: 'old', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
     { surface: 's-recorded-old', project: 'old', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
     { surface: 's-pending', project: 'pend', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
+    { surface: 's-running', project: 'p', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
     { surface: 's-shipped-then-failed', project: 'p', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
     /* The other shape: a surface whose own deploy workflow writes the line. Its run is in progress on the
        commit the host is serving, so the line cannot exist yet. */
@@ -499,6 +520,8 @@ function selfTest() {
     JSON.stringify({ surface: 's-record-ghost', deployment_id: 'dep-ghost', commit: '0dd000000000', run_id: 111, workflow: 'w.yml', at: '2026-12-17T03:41:00Z' }),
     JSON.stringify({ surface: 's-record-ghost-422', deployment_id: 'dep-ghost422', commit: '0ee000000000', run_id: 111, workflow: 'w.yml', at: '2026-12-17T03:41:00Z' }),
     JSON.stringify({ surface: 's-recovered', deployment_id: 'dep-twice', commit: 'c0ffee123456', run_id: 222, workflow: 'w.yml', at: '2026-12-16T04:20:00Z' }),
+    /* A line whose run has not finished yet: pending, never "nothing successful deployed this". */
+    JSON.stringify({ surface: 's-running', deployment_id: 'dep-1', commit: 'c0ffee123456', run_id: 555, workflow: 'w.yml', at: '2026-12-17T05:27:00Z' }),
     /* A Worker's line: the build id the host serves in its own document stands where a Pages deployment id
        stands, and the commit is the one the host was built from. */
     JSON.stringify({ surface: 's-worker', deployment_id: 'vw1', kind: 'worker', commit: 'aabbccdd1122', run_id: 444, workflow: 'dw.yml', at: '2026-12-16T16:00:00Z' })
@@ -547,6 +570,7 @@ function selfTest() {
       if (url.includes('/repos/o/writer/contents/tools/ci/surface-deployments.jsonl')) {
         return { ok: true, status: 200, body: JSON.stringify({ surface: 's-fromwriter', deployment_id: 'dep-1', commit: 'c0ffee123456', by: 'host-watch', deployed_from: 'o/r', at: '2026-12-15T10:24:25Z' }) };
       }
+      if (url.includes('/git/ref/heads/main')) return { ok: true, status: 200, body: { object: { sha: 'refsha123456' } } };
       if (url.includes('/contents/rec.jsonl')) return { ok: true, status: 200, body: record };
       if (url.includes('/contents/missing.jsonl')) return { ok: false, status: 404, body: 'Not Found' };
       /* One line, already parsed by http(): the shape a one-line record actually arrives in. */
@@ -562,6 +586,7 @@ function selfTest() {
       if (url.includes('/actions/runs/333')) return { ok: true, status: 200, body: { conclusion: 'success', head_sha: 'f00df00df00d', path: '.github/workflows/w.yml' } };
       if (url.includes('/actions/runs/334')) return { ok: true, status: 200, body: { conclusion: 'success', head_sha: 'f00df00df00d', path: '.github/workflows/w.yml' } };
       if (url.includes('/actions/runs/335') || url.includes('/actions/runs/336') || url.includes('/actions/runs/337')) return { ok: true, status: 200, body: { conclusion: 'success', head_sha: 'f00df00df00d', path: '.github/workflows/w.yml' } };
+      if (url.includes('/actions/runs/555')) return { ok: true, status: 200, body: { status: 'in_progress', conclusion: null, head_sha: 'c0ffee123456aaa', created_at: new Date(Date.now() - 6 * 60000).toISOString(), path: '.github/workflows/w.yml' } };
       if (url.includes('/actions/runs/999')) return { ok: false, status: 404, body: 'Not Found' };
       return { ok: false, status: 404, body: 'unexpected ' + url };
     }
@@ -582,6 +607,8 @@ function selfTest() {
     's-recorded-old': 'pass',
     /* A listener that is still queued is pending with its run id and its age, not a bypass. */
     's-pending': 'could-not-run',
+    /* A record line naming a run that has not finished is pending, not a failure. */
+    's-running': 'could-not-run',
     /* A deploy that shipped and then failed is red, and names the run and the step. */
     's-shipped-then-failed': 'red',
     /* A surface whose own deploy run is still in progress is pending with that run's id, not a bypass. */
@@ -640,6 +667,34 @@ async function main() {
     if (young !== 5) { bad++; console.log(`FAIL a deployment five minutes old read as ${young}`); }
     if (oldEnough !== 40) { bad++; console.log(`FAIL a deployment forty minutes old read as ${oldEnough}`); }
     if (ageMinutes('not a date') !== null) { bad++; console.log('FAIL an unreadable stamp was given an age'); }
+    /* The record read is pinned to a commit. A stub whose ?ref=main copy is stale and whose pinned copy holds
+       the line proves which one the reader asked for; the second half proves an unresolvable pin falls back to
+       main rather than reading nothing. */
+    const line = JSON.stringify({ surface: 's-pinned', deployment_id: 'dep-1', commit: 'c0ffee123456', run_id: 111, workflow: 'w.yml', at: '2026-12-17T04:40:51Z' });
+    const pinCtx = {
+      ghToken: 't',
+      http: async (url) => {
+        if (url.includes('/git/ref/heads/main')) return { ok: true, status: 200, body: { object: { sha: 'abc123abc123abc123abc123abc123abc123abcd' } } };
+        if (url.includes('ref=abc123abc123abc123abc123abc123abc123abcd')) return { ok: true, status: 200, body: line, etag: 'pinblob' };
+        if (url.includes('ref=main')) return { ok: true, status: 200, body: JSON.stringify({ surface: 's-other', deployment_id: 'dep-old', at: '2026-12-16T17:07:20Z' }), etag: 'staleblob' };
+        return { ok: false, status: 404, body: 'unexpected ' + url };
+      },
+    };
+    const pinned = await readRecord(pinCtx, 'o/r', 'rec.jsonl');
+    if (!(pinned.rows || []).some((x) => x && x.deployment_id === 'dep-1')) { bad++; console.log('FAIL the record read was not pinned to the ref it resolved, so a stale ?ref=main copy was used'); }
+    if (pinned.blobSha === 'staleblob') { bad++; console.log('FAIL the pinned read came back from the stale copy'); }
+    if (pinned.ref !== 'abc123abc123abc123abc123abc123abc123abcd') { bad++; console.log(`FAIL the read does not report the commit it was pinned to (it says ${pinned.ref}), so the identity line cannot tell a fresh read from a stale one`); }
+    const fallbackCtx = {
+      ghToken: 't',
+      http: async (url) => {
+        if (url.includes('/git/ref/heads/main')) return { ok: false, status: 404, body: 'Not Found' };
+        if (url.includes('ref=main')) return { ok: true, status: 200, body: line, etag: 'mainblob' };
+        return { ok: false, status: 404, body: 'unexpected ' + url };
+      },
+    };
+    const fellBack = await readRecord(fallbackCtx, 'o/r', 'rec.jsonl');
+    if (fellBack.ref !== 'main' || !(fellBack.rows || []).length) { bad++; console.log('FAIL an unresolvable ref did not fall back to main'); }
+    if (!String(await recordProvenance(fallbackCtx, 'o/r', 'rec.jsonl', fellBack)).includes('@main')) { bad++; console.log('FAIL the fallback is not named as main in the identity line'); }
     console.log(bad ? `FAIL: ${bad} planted case(s) did not come back as expected` : 'ok: every planted case came back as expected');
     process.exit(bad ? 1 : 0);
   }
