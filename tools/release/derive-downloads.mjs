@@ -4675,8 +4675,61 @@ if (ASSETS_OUT) {
   if (carriedLong.length) {
     const { unanswered, unasked } = classifyCarriedLong(carriedLong, edgeAnsweredRoutes);
     if (unasked.length) {
-      console.log(`${unasked.length} note(s) carried more than three generations on routes this generation did NOT ASK: the feed carried no /latest line for them, so nothing read the edge and nothing here says it was silent:`);
-      for (const d of unasked) console.log('  ' + d.text + ' (not asked this generation)');
+      /* A ROUTE THE FEED DOES NOT CARRY IS STILL A ROUTE, AND IT CAN STILL BE READ. /latest is written by
+         the mirror step onto /dl, not carried as a line in the feed document, so a note about a route
+         that has no line here could never clear - it was carried 261 times on 2026-12-17 while
+         https://datum-dl.pages.dev/latest/lucid/web answered 302 to the right file the whole time. The
+         check was not tolerating a disagreement; it was looking in a place that cannot hold the answer.
+         So ask the route directly, now, and let the note live or die on the answer. */
+      console.log(`${unasked.length} note(s) carried more than three generations on routes the feed did not ask about; asking each one directly:`);
+      const resolvedNow = [];
+      const stillCarried = [];
+      for (const d of unasked) {
+        const m = /^\/latest\/([^/]+)\/([^/]+)$/.exec(d.route);
+        if (!m) { stillCarried.push(d); continue; }
+        const [, product, os] = m;
+        const row = rowFor(product, os);
+        const wantTag = row && row.tag;
+        let got = null;
+        try {
+          const res = await fetch(`https://aethon-dl.aethongroup.workers.dev${d.route}`, { redirect: 'manual' });
+          const loc = res.headers.get('location') || '';
+          const mm = /\/releases\/download\/([^/]+)\//.exec(loc);
+          if (res.status >= 300 && res.status < 400 && mm) got = mm[1];
+        } catch (e) { got = null; }
+        if (got && wantTag && got === wantTag) {
+          const r2 = row;
+          if (r2 && r2.disagreement) delete r2.disagreement;
+          resolvedNow.push(`${d.route}: the router answers ${got}, the row carries ${wantTag} - resolved, the note is gone`);
+        } else if (got) {
+          stillCarried.push({ ...d, text: `${d.text} (asked directly: the router answers ${got}, the row carries ${wantTag || 'no tag'})` });
+        } else {
+          /* No answer at all is the instrument failing; an answer that disagrees is a fact about the
+             product, and the two must not be collapsed - one is this check's defect and the other is
+             work for a lane. */
+          stillCarried.push({ ...d, silent: true, text: `${d.text} (asked directly: no redirect with a release in it)` });
+        }
+      }
+      for (const t of resolvedNow) console.log('  RESOLVED ' + t);
+      for (const d of stillCarried) console.log('  ' + d.text);
+      /* A COMPARISON THAT HAS NEVER ONCE RESOLVED IS A DEFECT IN THE INSTRUMENT, NOT A FACT ABOUT THE
+         PRODUCT. 261 generations of the same note is not patience, it is a check that cannot answer; it
+         should be red so somebody fixes the check rather than watching a number grow. */
+      const neverResolved = stillCarried.filter((d) => {
+        if (!d.silent) return false;
+        const n = /carried (\d+) generation/.exec(d.text);
+        return n && Number(n[1]) >= 12;
+      });
+      if (neverResolved.length) {
+        console.log(`FAIL: ${neverResolved.length} note(s) have been carried 12 or more generations and the route does not answer even when asked directly - the comparison has never succeeded, which is a defect in this check rather than a finding about the product:`);
+        for (const d of neverResolved) console.log('  ' + d.text);
+        process.exit(1);
+      }
+      const measured = stillCarried.filter((d) => !d.silent);
+      if (measured.length) {
+        console.log(`${measured.length} note(s) are now MEASURED rather than carried: the route answers, and it answers with a different build than the row carries. That is a disagreement for the lanes, not a defect in this check:`);
+        for (const d of measured) console.log('  ' + d.text);
+      }
     }
     if (unanswered.length) {
       console.log(`FAIL: ${unanswered.length} note(s) carried more than three generations on routes the edge WAS asked for and did not answer with a build - a missing route rather than a slow read:`);
