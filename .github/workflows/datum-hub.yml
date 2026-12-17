@@ -513,6 +513,13 @@ jobs:
 
   release:
     needs: [version, linux, windows, android]
+    # A SKIPPED NEED MUST NOT SKIP THE RELEASE. The android leg runs only on a workflow_dispatch (the signing
+    # environment admits main and nothing else), so on a hub-v* tag it is skipped - and until 2026-12-17 this
+    # job inherited that skip and published nothing at all, while version, linux and windows all went green.
+    # A tag that builds three legs and ships none of them reads as a release and is not one; the feed stayed
+    # on the previous version and nothing said why. The condition below keeps the rule that matters - every
+    # leg that RAN must have succeeded - and stops treating "did not run" as "failed".
+    if: ${{ !cancelled() && needs.version.result == 'success' && needs.linux.result == 'success' && needs.windows.result == 'success' && (needs.android.result == 'success' || needs.android.result == 'skipped') }}
     runs-on: ubuntu-latest
     # it uploads every platform asset and then waits on the feed rebuild. A job with no timeout can sit in progress forever and look exactly like a job that is
     # working.
@@ -530,12 +537,38 @@ jobs:
           path: artifacts
           merge-multiple: true
       - name: Refuse to publish a release that is missing a platform
+        # WHAT THE RUN COULD PRODUCE, NOT WHAT A DIFFERENT TRIGGER COULD. The three desktop files are always
+        # required. The APK is required only when the android leg ran, because on a tag it does not run at all
+        # and demanding it there made every tag publish nothing. When it did not run, the release says so in
+        # its own body - a release that simply omits a platform looks complete and is not.
+        env:
+          ANDROID_RESULT: ${{ needs.android.result }}
         run: |
           ls -la artifacts
           test -n "$(ls -1 artifacts/*.AppImage 2>/dev/null)" || { echo "The release has no AppImage; not publishing." >&2; exit 1; }
           test -n "$(ls -1 artifacts/*.deb 2>/dev/null)" || { echo "The release has no deb; not publishing." >&2; exit 1; }
           test -n "$(ls -1 artifacts/*.exe 2>/dev/null)" || { echo "The release has no Windows installer; not publishing." >&2; exit 1; }
-          test -n "$(ls -1 artifacts/*.apk 2>/dev/null)" || { echo "The release has no phone package; not publishing." >&2; exit 1; }
+          if [ "$ANDROID_RESULT" = "success" ]; then
+            test -n "$(ls -1 artifacts/*.apk 2>/dev/null)" || { echo "The android leg ran and left no phone package; not publishing." >&2; exit 1; }
+            echo "android leg ran: the release carries the APK"
+          else
+            echo "android leg did not run in this workflow ($ANDROID_RESULT): the release carries the three desktop files and its body says the phone package comes from a dispatch on main"
+          fi
+          # The note the publish step appends, built here where the reason is known.
+          if [ "$ANDROID_RESULT" = "success" ]; then
+            : > /tmp/android-note.md
+          else
+            # printf rather than a heredoc: a heredoc inside a YAML block scalar needs its terminator at the
+            # block's own indentation, and a terminator that does not match is a bash error that reads like a
+            # missing file.
+            {
+              printf '\n## This release carries no phone package\n\n'
+              printf 'The Android leg runs only from a dispatch on `main`, because the signing environment admits\n'
+              printf 'that branch and nothing else. A tag publishes the three desktop files. To cut the phone\n'
+              printf 'package, dispatch this workflow on `main` with this version; it attaches the APK to this\n'
+              printf 'release.\n'
+            } > /tmp/android-note.md
+          fi
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
@@ -546,12 +579,16 @@ jobs:
           # electron-builder already names them DATUM-<version>.AppImage, datum-hub_<version>_amd64.deb
           # and DATUM-<version>-Setup.exe, so the files on the release say which program and which
           # version they are.
+          # The body is the release notes plus, when this run could not build it, the sentence that says the
+          # phone package is missing and where it comes from.
+          cat "$NOTES" /tmp/android-note.md > /tmp/release-notes.md
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" artifacts/* --clobber
+            gh release edit "$TAG" --notes-file /tmp/release-notes.md
           else
             gh release create "$TAG" artifacts/* \
               --title "DATUM hub $VERSION" \
-              --notes-file "$NOTES"
+              --notes-file /tmp/release-notes.md
           fi
 
       # A PUBLIC RELEASE AND A FEED THAT SAYS OTHERWISE is the failure this repository has already paid
