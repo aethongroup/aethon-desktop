@@ -3601,3 +3601,16 @@ Measured on 2026-12-17, in one night: IDENT's web tree derived a new build under
 the deploy refused it; EON's site and feed both carried 1.12.28 with different build ids, so the row could
 not say which was live; and PRISM's APK gate names the same fault for a re-cut under an unchanged number.
 All three are the same defect, and all three are answered by the same sentence.
+
+## A draft release does not create its tag
+
+Measured twice on 2026-12-17, once on the hub and once on ORION. `gh release create --draft` makes a
+release object and no ref: a draft's tag is created when the release is published, not when it is
+created. So a workflow that triggers on `push: tags:` fires nothing, and a lane that cuts a draft and
+waits for its deploy waits for something that was never going to happen.
+
+What that means in practice: the tag and the release are two different events. The tag is what a deploy
+listens for; the release is where the binaries land. Cutting a version means creating the tag - by pushing
+it, or by creating the ref at the commit - and a draft release beside it if the binaries are not ready.
+Publishing an empty release to make a tag appear is the wrong repair: it is a public release with nothing
+in it, and the download gate refuses it within ninety seconds, correctly.
