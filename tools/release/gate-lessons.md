@@ -3837,3 +3837,22 @@ The rule: one fact, one owner. A second copy is not a convenience, it is a futur
 on it. When two values must agree, make one of them the source and make the other read it - and when they
 must be *checked* against each other, check them against the thing that was actually made (the bytes, the
 committed tree, the published document), never against each other's claim about themselves.
+
+## A blocked lane must not be able to unblock itself by editing the thing that blocked it
+
+2026-12-17. Every cut in the repository refused at the id-definition ratchet with `alhayat-room is at
+id_def 4 and is not in the baseline`. lucid-desktop run 50051115285 died there before dispatching a leg.
+`tools/release/id-def-baseline.json` states its own rule - every product that declares id_def in
+products.json must appear in it - and alhayat-room had never been recorded, so the record was incomplete
+and the guard was right.
+
+The dangerous part is the shape, not the fix: the file that blocked the lane is a file the lane can edit.
+The rule that keeps it honest, set by main on the day: **a baseline key may only be added at the value
+products.json already declares for that product, never at a value chosen to make a cut pass**, and every
+addition is recorded here with its commit and its reason. If a product's declared id_def is itself wrong,
+that is a finding against that product's definition and its own lane - not a reason to record a different
+number in the baseline.
+
+Added 2026-12-17 in 405224c: `alhayat-room: 4`, the value products.json declares at
+alhayat-room/web/build. Nothing else changed, and the ratchet's own cases still refuse a regression, a
+store added below 3, a product removed from products.json, and a cut that moved nothing.
