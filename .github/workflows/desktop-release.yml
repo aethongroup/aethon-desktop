@@ -1984,6 +1984,26 @@ jobs:
             exit 1
           fi
           if [ -z "$ALLOW" ] && gone "$MAC_RESULT"; then
+            # SAY WHICH KIND OF CANCELLED. A macOS job that was never given a runner is a capacity accident and
+            # reads identically to a job that ran and was killed, unless the run says which it was. Measured on
+            # run 49821329335: the mac job sat 14:34:53 to 14:52:36 with ZERO steps and an EMPTY runner name -
+            # queued, never picked up. So the run asks the API for that job's own record and prints the answer,
+            # and when the evidence says queued it says "queued and never got a runner" instead of "cancelled".
+            # Bounded and non-failing: if the API cannot be read, it says so and carries on.
+            if [ "$MAC_RESULT" = "cancelled" ]; then
+              MAC_JOB=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" \
+                "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/jobs?per_page=100" 2>/dev/null \
+                | jq -r '[.jobs[] | select((.name|ascii_downcase)|startswith("mac"))] | .[0] | "\(.conclusion // "no-conclusion")|\((.steps|length))|\(.runner_name // "EMPTY")|\(.started_at // "none")|\(.completed_at // "none")"' 2>/dev/null || true)
+              if [ -n "${MAC_JOB:-}" ] && [ "${MAC_JOB}" != "null" ]; then
+                IFS='|' read -r MJ_CONC MJ_STEPS MJ_RUNNER MJ_START MJ_END <<< "$MAC_JOB"
+                echo "note: the macOS job's own record says conclusion '$MJ_CONC', $MJ_STEPS step(s), runner '$MJ_RUNNER', started $MJ_START, ended $MJ_END."
+                if [ "$MJ_STEPS" = "0" ] || [ -z "$MJ_RUNNER" ] || [ "$MJ_RUNNER" = "EMPTY" ]; then
+                  MAC_RESULT="queued and never got a runner"
+                fi
+              else
+                echo "note: the macOS job's own record could not be read, so this run cannot say whether it was queued or ran. That is a could-not-measure about the instrument, not a verdict about macOS."
+              fi
+            fi
             echo "note: macOS ended '$MAC_RESULT' while linux and windows both built, so this release is finished without macOS and the note says so in the feed's own words. The macOS row in the feed keeps answering the previous version."
             ALLOW=mac
             OTHERS_PHRASE="${OTHERS_PHRASE:-Windows and Linux}"
