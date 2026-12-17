@@ -63,7 +63,12 @@ def version_in_zip(data):
         # The shallowest one is the payload's own; a nested copy belongs to something vendored inside it.
         names.sort(key=lambda n: n.count("/"))
         doc = json.loads(z.read(names[0]).decode("utf-8", "replace"))
-        return doc.get("version"), names[0], doc
+        # The path is part of the answer, not a detail: a payload packed with its files under a directory is
+        # a different shape from one packed at the root, and a check that reads both without saying which
+        # would not notice the shape changing under it. Measured 2026-12-17: forge's re-cut is the reason
+        # this exists at all.
+        where = "version.json (root)" if names[0] == "version.json" else f"version.json (nested: {names[0]})"
+        return doc.get("version"), where, doc
 
 
 def version_in_apk(data):
@@ -139,6 +144,7 @@ def main(argv):
     print(f"SOURCE: versions.json generated {gen}")
 
     agree, disagree, unread, uncovered = [], [], [], []
+    nested = []
     for product, body in sorted((doc.get("products") or {}).items()):
         if product_filter and product != product_filter:
             continue
@@ -150,6 +156,8 @@ def main(argv):
                 continue
             state, line = grade_row(product, os_, row or {})
             {"agree": agree, "disagree": disagree, "unread": unread}[state].append(line)
+            if "(nested:" in line:
+                nested.append(f"{product}/{os_}")
 
     for line in agree:
         print(f"AGREE    {line}")
@@ -157,6 +165,10 @@ def main(argv):
         print(f"DISAGREE {line}")
     for line in unread:
         print(f"UNREAD   {line}")
+    if nested:
+        print(f"SHAPE {len(nested)} row(s) were read through a nested version.json, not the root: "
+              + ", ".join(nested) + " - if a re-cut moves the payload to the root this line disappears, "
+              "and if it moves again the path is named here rather than silently followed")
     if uncovered:
         print(f"UNCOVERED {len(uncovered)} installer row(s) carry no identity this check can read: "
               + ", ".join(uncovered))

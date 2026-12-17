@@ -1279,11 +1279,37 @@ if (process.argv.includes('--self-test')) {
     }
   }
 
+  // A web row's version comes from its bytes, never from the live app. The case that makes it fail is the
+  // one that happened on 2026-12-17: an app at 1.0.45 and a zip carrying 1.0.37.
+  {
+    const mislabelled = webRowVersion({ assetV: '1.0.37', declared: '1.0.45', fromAsset: { ok: true }, file: 'forge-web-x.zip' });
+    if (mislabelled.version !== '1.0.37') {
+      failures.push('a row whose bytes carry 1.0.37 while the app reports 1.0.45 stated ' + JSON.stringify(mislabelled.version) + ', so the row still promises a version its file does not carry');
+    }
+    if (!/carries 1\.0\.37; the live app reports 1\.0\.45/.test(String(mislabelled.versionNote))) {
+      failures.push('the disagreement was not recorded on the row: ' + JSON.stringify(mislabelled.versionNote));
+    }
+    if (!String(mislabelled.versionSource).startsWith('asset:')) {
+      failures.push('the row credited the app as its version source while stating the asset number: ' + JSON.stringify(mislabelled.versionSource));
+    }
+    const unreadable = webRowVersion({ assetV: null, declared: '1.0.45', fromAsset: { ok: false, why: 'the zip answered 404' }, file: 'x.zip' });
+    if (unreadable.version !== null) {
+      failures.push('a row whose zip could not be read fell back to the app and stated ' + JSON.stringify(unreadable.version));
+    }
+    if (!/may not state a version its bytes do not carry/.test(String(unreadable.versionNote))) {
+      failures.push('an unreadable zip was not explained on the row: ' + JSON.stringify(unreadable.versionNote));
+    }
+    const agreeing = webRowVersion({ assetV: '1.12.29', declared: '1.12.29', fromAsset: { ok: true }, file: 'eon.zip' });
+    if (agreeing.version !== '1.12.29' || agreeing.versionNote) {
+      failures.push('a row whose app and zip agree did not state the number plainly: ' + JSON.stringify(agreeing));
+    }
+  }
+
   if (failures.length) {
     for (const f of failures) console.error('self-test FAIL: ' + f);
     process.exit(1);
   }
-  console.log('self-test: 1.11.9 published after 1.12.11 keeps 1.12.11 and records regression; a changed asset under one tag is reported; a hash tag is unparsed, not guessed; the edge rule is the Worker\'s own Location, and an unpublished route, a redirect with no Location and a Worker that answers another asset each stop the run; a 403 or a network error on the visibility read is not an answer, and is asked again with the token; a cached answer stands in for a read that failed, a repo with neither leaves its rows marked UNKNOWN instead of refusing the page\'s table, the router\'s own table still stops in that state because it has nothing behind it, and a served tree with rows in the feed and no /latest rule still stops when every repo answered that it is not reachable without our token; a platform a newer release left out is marked with that release and its reason, and one published without the waiver is not; the version-parity table matches the router\'s families platform by platform, and parity reports a product at three versions and not one that agrees; every route says which answer it is - build or withheld - and a route with both or neither is refused rather than written; and a store list naming a product the router does not have is refused rather than silently dropping a real one; and a reason that withholds a build the resolver still finds is refused unless it is an override with a sentence and a future review date, so a withdrawn build leaves the feed instead of sitting behind a button that answers 404; and a quarantined run exits 1 when a row is wrong and 3 when the rows could not be measured at all; and a HEAD that could not be made is COULD-NOT-MEASURE - the row is served and the check owed - while a 404 still withholds it; and since the served tree writes /latest as one splat, every build row is asked on its own - a route that answers an older build is a note on the row, a route ahead of it is the feed lagging a release, and a route that answers no redirect is a missing route, and none of the three writes a /latest rule');
+  console.log('self-test: 1.11.9 published after 1.12.11 keeps 1.12.11 and records regression; a changed asset under one tag is reported; a hash tag is unparsed, not guessed; the edge rule is the Worker\'s own Location, and an unpublished route, a redirect with no Location and a Worker that answers another asset each stop the run; a 403 or a network error on the visibility read is not an answer, and is asked again with the token; a cached answer stands in for a read that failed, a repo with neither leaves its rows marked UNKNOWN instead of refusing the page\'s table, the router\'s own table still stops in that state because it has nothing behind it, and a served tree with rows in the feed and no /latest rule still stops when every repo answered that it is not reachable without our token; a platform a newer release left out is marked with that release and its reason, and one published without the waiver is not; the version-parity table matches the router\'s families platform by platform, and parity reports a product at three versions and not one that agrees; every route says which answer it is - build or withheld - and a route with both or neither is refused rather than written; and a store list naming a product the router does not have is refused rather than silently dropping a real one; and a reason that withholds a build the resolver still finds is refused unless it is an override with a sentence and a future review date, so a withdrawn build leaves the feed instead of sitting behind a button that answers 404; and a quarantined run exits 1 when a row is wrong and 3 when the rows could not be measured at all; and a HEAD that could not be made is COULD-NOT-MEASURE - the row is served and the check owed - while a 404 still withholds it; and since the served tree writes /latest as one splat, every build row is asked on its own - a route that answers an older build is a note on the row, a route ahead of it is the feed lagging a release, and a route that answers no redirect is a missing route, and none of the three writes a /latest rule; and a web row states the version its zip carries and not the version the live app reports, a zip that could not be read leaves the row stating no version at all, and an agreeing pair carries no note');
   process.exit(0);
 }
 
@@ -2437,6 +2463,27 @@ async function webAppVersion(app) {
 }
 
 const webLines = {};
+/* The row's version is a promise about the file the row hands out, so it comes from that file and never
+   from the live app. Extracted on 2026-12-17 so the self-test can make it fail: forge/web stated 1.0.45
+   while the only file behind it was the 1.0.37 zip, and a client told 1.0.45 that can only fetch 1.0.37
+   never updates and never complains. */
+function webRowVersion({ assetV, declared, fromAsset, file }) {
+  if (assetV) {
+    return {
+      version: assetV,
+      versionSource: `asset:${file}`,
+      versionNote: (declared && declared !== assetV)
+        ? `The published zip this row points at carries ${assetV}; the live app reports ${declared}. The row states the zip's own version, because that is the file a visitor downloads.`
+        : null,
+    };
+  }
+  return {
+    version: null,
+    versionSource: null,
+    versionNote: `The published zip could not be read for its version (${(fromAsset && fromAsset.why) || 'no reason recorded'}), so this row states no version: the only other number available is the live app's (${declared || 'none'}), and a row may not state a version its bytes do not carry.`,
+  };
+}
+
 for (const product of Object.keys(WEB_APPS)) {
   if (!resolved[product]) continue;
   const app = WEB_APPS[product];
@@ -2485,40 +2532,13 @@ for (const product of Object.keys(WEB_APPS)) {
          whole purpose is to be believable. */
       return { state: order < 0 ? 'behind' : 'ahead', asset: assetV, app: declared };
     })();
-    if (declared) {
-      w.version = declared;
-      w.versionSource = app + 'version.json';
-      if (assetV && assetV !== declared) {
-        w.versionNote = `The published zip this row points at carries ${assetV}; the live app reports ${declared}. The row states the app's own version, because that is what a visitor runs.`;
-      } else {
-        /* A note explains a disagreement between two numbers read in the same generation. When the asset
-           and the live app now state the same version there is nothing left to explain, and carrying the
-           old sentence writes a document that argues with its own version field: on 2026-12-14 lucid/web
-           served "the zip carries 1.10.33; the live app reports 1.10.34" beside version 1.10.38 - three
-           numbers and no way for a reader to tell which one is current. A note about a value is generated
-           with the value or it is not there; its absence is the row saying the two agree, which is a
-           state, not a lost field (see the guard below). */
-        delete w.versionNote;
-      }
-    } else if (assetV) {
-      w.version = assetV;
-      w.versionSource = `asset:${w.file}`;
-      if (fromAsset.cached) {
-        w.versionNote = `Read from the asset when its tag was published${w.published ? ` (${w.published})` : ''}; the tag has not moved since, so the asset was not downloaded again.`;
-      } else if (fromAsset.ok) {
-        /* A fresh read this generation, so the sentence describes this generation's read and carries the
-           date it happened. Carrying the previous generation's sentence instead put an old method beside
-           a current value, which is the same defect as the versionNote above. */
-        w.versionNote = `Read from the asset ${w.file || ''} on ${generated}${assetV ? `; it carries ${assetV}` : ''}.`;
-      } else {
-        delete w.versionNote;
-      }
-    } else {
-      w.version = declared;
-      w.versionSource = app + 'version.json';
-      w.versionNote = `The published zip could not be read for its version (${fromAsset.why}), so the row falls back to the live app. `
-        + (declared ? '' : 'The live app declares no product version either, so version is null rather than the build number.');
-    }
+    /* The row states what its bytes carry. The app's number is still read and still recorded - it is the
+       `app` side of assetCompare - but it is no longer the row's version, because the app and the zip are
+       different objects and only one of them is the file a visitor downloads. */
+    const decided = webRowVersion({ assetV, declared, fromAsset, file: w.file });
+    w.version = decided.version;
+    w.versionSource = decided.versionSource;
+    if (decided.versionNote) w.versionNote = decided.versionNote; else delete w.versionNote;
   }
 }
 // A product with a live web app but no published web release still gets a web line in the feed, with
