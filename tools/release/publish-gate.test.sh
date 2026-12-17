@@ -29,5 +29,26 @@ case4() { mkfix /tmp/publish-gate-f4
 case5() { mkfix /tmp/publish-gate-f5
   printf '{"product":"LUCID","container":"mac","build":"v99cc33d","version":"1.10.73","source_commit":"99cc33d4e5"}' > /tmp/publish-gate-f5/assets/build-identity-mac.json
   run /tmp/publish-gate-f5 --apply; echo "   draft flag now: $(cat /tmp/publish-gate-f5/draft)"; }
+mkfixweb() { # $1=dir $2=layout(root|public|noindex)
+  rm -rf "$1"; mkdir -p "$1/assets"; echo true > "$1/draft"
+  jq -n '{tagName:"prism-web-v92be51a",isDraft:true,assets:[
+    {name:"prism-v92be51a-web.zip"},{name:"prism-web-v92be51a.json"}]}' > "$1/release.json"
+  printf '{"product":"prism","container":"web","build":"prism-v92be51a","version":"1.0.137","source_commit":"92be51a0c1"}' > "$1/assets/prism-web-v92be51a.json"
+  python3 - "$1/assets/prism-v92be51a-web.zip" "$2" <<'ZIP'
+import json, sys, zipfile
+path, layout = sys.argv[1], sys.argv[2]
+pre = "public/" if layout == "public" else ""
+with zipfile.ZipFile(path, "w") as z:
+    z.writestr(pre + "index.html", "<html></html>")
+    z.writestr(pre + "version.json", json.dumps({"product":"prism","build":"prism-v92be51a","version":"1.0.137"}))
+    if layout == "noindex":
+        z.writestr("index.html", "<html></html>")   # entry page at the root, version.json only under public/
+        z.writestr("public/version.json", json.dumps({"product":"prism","build":"prism-v92be51a","version":"1.0.137"}))
+ZIP
+}
+runweb() { FIX="$1" PATH="$BIN:$PATH" ./publish-gate.sh --tag prism-web-v92be51a --version 1.0.137 --expect "$FIXTURE/expect-web.json" ${2:-}; echo "   exit=$?"; }
+case7() { mkfixweb /tmp/publish-gate-f7 root; runweb /tmp/publish-gate-f7; }
+case8() { mkfixweb /tmp/publish-gate-f8 public; runweb /tmp/publish-gate-f8 --apply; echo "   draft flag now: $(cat /tmp/publish-gate-f8/draft)"; }
+case9() { mkfixweb /tmp/publish-gate-f9 noindex; runweb /tmp/publish-gate-f9 --apply; echo "   draft flag now: $(cat /tmp/publish-gate-f9/draft)"; }
 case6() { mkfix /tmp/publish-gate-f6; echo false > /tmp/publish-gate-f6/draft; run /tmp/publish-gate-f6 --apply; }
 for n in "$@"; do echo "=== CASE $n"; "case$n"; echo; done

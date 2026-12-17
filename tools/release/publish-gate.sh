@@ -105,6 +105,24 @@ while [ "$i" -lt "$N" ]; do
     [ "$IB" = "$IDENT_BUILD" ] || { echo "$C: DIFFERENT BUILD - $I names $IB, another leg names $IDENT_BUILD"; BAD=$((BAD+1)); continue; }
     [ "$IS" = "$IDENT_COMMIT" ] || { echo "$C: DIFFERENT SOURCE - $I names $IS, another leg names $IDENT_COMMIT"; BAD=$((BAD+1)); continue; }
   fi
+  # A web container's asset is not installable just because it is present. A zip whose tree is rooted one
+  # directory down serves nothing, and on 17 December forge web published exactly that: version.json and
+  # index.html both under public/, so the feed's reader found no version.json at the root, refused the
+  # release, and the row stayed on the previous one. The refusal was right and the release was wrong. So a
+  # web payload is opened here, before it can be made public, and asserted twice: the file the host serves
+  # (index.html) and the file that says what it is (version.json) must both be at the root, and version.json
+  # must name this release's product, version and build.
+  if [ "$(jq -r ".[$((i-1))].payload // empty" "$EXPECT")" = "web" ]; then
+    PROD=$(jq -r ".[$((i-1))].product // empty" "$EXPECT")
+    rm -rf "$WORK/$C/payload"; mkdir -p "$WORK/$C/payload"
+    gh release download "$TAG" --pattern "$A" --dir "$WORK/$C/payload" >/dev/null 2>&1 \
+      || cant "$C: $A is listed on $TAG but could not be downloaded"
+    PV=$(python3 "$(dirname "$0")/publish-gate-payload.py" "$WORK/$C/payload/$A" "$VERSION" "$PROD" "$IB" 2>&1)
+    case "$PV" in
+      ok*) : ;;
+      *) echo "$C: NOT SERVABLE - $A: $PV"; BAD=$((BAD+1)); continue;;
+    esac
+  fi
   echo "$C: ok - $A, $I names $IV $IB $IS"
 done
 
