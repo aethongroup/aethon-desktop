@@ -301,7 +301,7 @@ async function geminiTtsStream(env, text, lang, askVoice) {
 async function geminiStt(env, b64, mime, lang, errs) {
   const key = geminiKey(env);
   if (!key) return '';
-  const ask = 'Transcribe this recording word for word. Output only the transcript, in the script the words were spoken in: Arabic speech in Arabic letters, never Latin transliteration. No commentary.' + (lang ? ' The speaker is using ' + lang + '.' : '');
+  const ask = 'Transcribe this recording word for word. Output only the transcript, in the language it was spoken: Arabic speech in Arabic letters, never Latin transliteration, and English speech in Latin letters, never Arabic transliteration. No commentary.' + (lang ? ' The speaker is using ' + lang + '.' : '');
   const body = JSON.stringify({
     contents: [{ role: 'user', parts: [{ text: ask }, { inline_data: { mime_type: mime || 'audio/webm', data: b64 } }] }],
     generationConfig: { temperature: 0, maxOutputTokens: 400 }
