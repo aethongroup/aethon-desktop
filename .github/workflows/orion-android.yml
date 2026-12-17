@@ -219,6 +219,15 @@ jobs:
           PAGE_SHA=$(sha256sum "$WWW/index.html" | cut -d' ' -f1)
           PAGE_BYTES=$(stat -c%s "$WWW/index.html")
           printf '{"site":"%s","stamp":"%s","index_sha256":"%s","index_bytes":%s,"fetched_at":"%s"}\n' "$SITE" "$PAGE_STAMP" "$PAGE_SHA" "$PAGE_BYTES" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$WWW/BUILD-STAMP.json"
+          # The package's own identity, beside the site's. BUILD-STAMP.json above names the site build and
+          # the page bytes - the site's identity, which says nothing about which commit cut this package.
+          # The fleet reads assets/build-identity.json (tools/release/products.json, identity default) to
+          # bind the bytes a person downloads to the commit they were built from, and until this step
+          # existed ORION's package carried the site's identity in the place that file belongs.
+          ID=orion-android-src/app/src/main/assets/build-identity.json
+          printf '{"product":"orion","version":"%s","versionCode":%s,"build":"v%s","commit":"%s","builtAt":"%s","runId":"%s","site":"%s"}\n' \
+            "$VERSION" "$VCODE" "${GITHUB_SHA:0:7}" "$GITHUB_SHA" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$GITHUB_RUN_ID" "$SITE" > "$ID"
+          cat "$ID"
           echo "apk page: $SITE -> $PAGE_BYTES byte index.html, shell stamp $PAGE_STAMP, sha256 $PAGE_SHA"
           # The picker promises every language the site offers. Inside the APK the
           # page cannot fetch, so the corpus has to be in the bundle or 96 of the
@@ -426,6 +435,24 @@ jobs:
           grep -q "versionName='$VERSION'" /tmp/badging.txt || { echo "FAIL: the APK does not carry versionName $VERSION"; exit 1; }
           grep -q "versionCode='$VCODE'" /tmp/badging.txt || { echo "FAIL: the APK does not carry versionCode $VCODE"; exit 1; }
           grep -q "application-label:'ORION'" /tmp/badging.txt || { echo "FAIL: the APK is not labelled ORION"; exit 1; }
+          # The document this run wrote has to be inside the package, and it has to be this run's. Each
+          # field is asserted non-empty before it is compared, because two empty reads agreeing is a match
+          # between two absences rather than a statement about the package.
+          ID_PATH=$(jq -r '.identity["orion-android"] // .identity.default // empty' tools/release/products.json)
+          test -n "$ID_PATH" || { echo "FAIL: tools/release/products.json declares no identity path for orion-android"; exit 1; }
+          unzip -p "$APK" "$ID_PATH" > /tmp/apk-identity.json 2>/dev/null \
+            || { echo "FAIL: the APK carries no $ID_PATH, so nothing in its bytes says which commit built it"; unzip -l "$APK" | grep -i identity | head -3; exit 1; }
+          ID_PRODUCT=$(jq -r '.product // empty' /tmp/apk-identity.json)
+          ID_VERSION=$(jq -r '.version // empty' /tmp/apk-identity.json)
+          ID_CODE=$(jq -r '.versionCode // empty' /tmp/apk-identity.json)
+          ID_COMMIT=$(jq -r '.commit // empty' /tmp/apk-identity.json)
+          test -n "$ID_PRODUCT" -a -n "$ID_VERSION" -a -n "$ID_CODE" -a -n "$ID_COMMIT" \
+            || { echo "FAIL: the identity inside the APK is missing a field: $(cat /tmp/apk-identity.json)"; exit 1; }
+          test "$ID_PRODUCT" = orion || { echo "FAIL: the identity inside the APK names product $ID_PRODUCT"; exit 1; }
+          test "$ID_VERSION" = "$VERSION" || { echo "FAIL: the APK names version $ID_VERSION, this run is $VERSION"; exit 1; }
+          test "$ID_CODE" = "$VCODE" || { echo "FAIL: the APK names versionCode $ID_CODE, the manifest says $VCODE"; exit 1; }
+          test "$ID_COMMIT" = "$GITHUB_SHA" || { echo "FAIL: the APK names commit $ID_COMMIT, this run built $GITHUB_SHA"; exit 1; }
+          echo "identity in the APK: $(cat /tmp/apk-identity.json)"
           # grep -q closes the pipe as soon as it matches, and with -o pipefail that kills
           # unzip with SIGPIPE: run 47949072197 failed this step with "grep: write error:
           # Broken pipe" on a page that was perfectly fine. Read the page out once, then grep

@@ -7,11 +7,6 @@
       "job": "release"
     },
     {
-      "workflow": "orion-android.yml",
-      "job": "android",
-      "why": "carries assets/www/BUILD-STAMP.json, which names the site build and the page bytes but not the commit the package was built from"
-    },
-    {
       "workflow": "redline-android-lang.yml",
       "job": "lang"
     },
