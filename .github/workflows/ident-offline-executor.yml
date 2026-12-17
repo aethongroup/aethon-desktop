@@ -108,6 +108,19 @@ jobs:
           # The Approvals tab must show the phone's own pending decisions whether or not the server answers.
           # The 09:19 offline run pressed Approvals and got the server read's failure and a Retry instead.
           node tools/release/test_approvals_offline.mjs
+          # EVERY GENERATED COPY, COMPARED TO WHAT ITS GENERATOR BUILDS NOW. Three copies drifted silently in
+          # one day and each was found by a person noticing. This is the check that catches them, and it runs
+          # here so a stale copy shows up in a run's summary rather than only when a lane thinks to ask. It
+          # does not fail the run: the offline proof measures the app, and a stale copy elsewhere is a finding
+          # to report, not a reason to skip the measurement. Run by hand on a fresh clone this prints
+          # COULD-NOT-MEASURE for the desk page until the console has been built, because
+          # ident-console/dist/worker.mjs is not committed - an unmeasured copy, not a passing one.
+          node ident-console/build.mjs >/dev/null
+          if node tools/release/generated-copies.mjs; then
+            echo "generated copies: every copy matches its generator" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "**Generated copies are stale** - see the generated-copies line in this step's log" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Enable KVM
         run: |
