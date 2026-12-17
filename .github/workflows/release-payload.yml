@@ -234,17 +234,14 @@ jobs:
           if [ "$(jq -r '.version // empty' "$OUT/version.json")" = "unstamped" ] || [ -z "$(jq -r '.version // empty' "$OUT/version.json")" ]; then
             jq --arg v "$PV" '.version=$v' "$OUT/version.json" > "$OUT/version.json.tmp" && mv "$OUT/version.json.tmp" "$OUT/version.json"
           fi
-          # The id is derived from the built tree's own file list, not from git: this directory was BUILT, not
-          # cloned, so `git rev-parse` cannot answer for it and build-id.py refused the whole payload on
-          # 2026-12-17 ("prism's tree at .../served is not in a git work tree"). stamp-build writes the list
-          # of files it produced, which is exactly the fact the id needs - the bytes this build wrote.
-          if [ -f "$OUT/manifest-files.json" ]; then
-            echo "BUILD_ID_FILELIST=$OUT/manifest-files.json" >> "$GITHUB_ENV"
-            echo "the id for this built tree comes from its own manifest-files.json"
-          else
-            echo "FAIL: the built tree has no manifest-files.json, so its id cannot be a fact about what it wrote" >&2
-            exit 1
-          fi
+          # The id of a BUILT tree comes from the source tree's git, and the bytes come from the output:
+          # build-id.py's own words for --file-list-from are "the file list is the source tree's git; the
+          # bytes are the ones under base". Without it the tool asks git about $OUT, which was built rather
+          # than cloned, and refuses the whole payload ("prism's tree at .../served is not in a git work
+          # tree"). My first attempt required a manifest-files.json in the output, which this stamper does
+          # not write - so the run failed on a file I had assumed rather than checked.
+          echo "BUILD_ID_FILELIST=$WEBDIR" >> "$GITHUB_ENV"
+          echo "the id for this built tree takes its file list from the source tree ($WEBDIR)"
           echo "WEBDIR=$OUT" >> "$GITHUB_ENV"
           echo "the served tree was built from $WEBDIR into $OUT, the way the deploy builds it, so the payload carries the bytes the site will serve and no copy of them is committed"
 
