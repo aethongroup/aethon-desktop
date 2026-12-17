@@ -1,0 +1,122 @@
+# One entry point for a LUCID desktop cut, and ONE publisher at the end of it.
+#
+# Why this exists at all: publishing used to be a step inside each leg. Each leg waited for its own asset,
+# then called publish-platforms.sh, which would publish if every platform its family builds for was present -
+# or if the release's body carried a platform set saying which were missing, a set written four lines earlier
+# by that same leg. A voucher written by the party it vouches for is not a voucher. That rule is how
+# 1.10.66 went public with mac and windows and no linux, and how 1.10.72 was published by two legs in one hour
+# while neither could see the other's asset.
+#
+# So the legs build, and nothing else. The publish job needs every leg and is the only caller of
+# tools/release/publish-gate.sh, which refuses unless every leg's artifact is on the release AND every leg's
+# build-identity file names this version and one build and one source commit. A desktop release is
+# all-or-nothing: every program on every system at the same version, or nothing published.
+name: LUCID desktop release
+
+on:
+  workflow_dispatch:
+    inputs:
+      payload_tag:
+        description: Payload release tag to build (for example lucide-payload-v784)
+        required: true
+        type: string
+      tag:
+        description: Release tag to attach the installers to (for example lucid-desktop-v1.10.73)
+        required: true
+        type: string
+      version:
+        description: Version the release must carry; every leg fails if the payload disagrees
+        required: true
+        type: string
+      source_sha:
+        description: Commit on main to build (git rev-parse main)
+        required: true
+        type: string
+      platforms:
+        description: 'all, or a comma list of win,linux,mac. Cutting a release with a leg deliberately absent is how the publisher is proved to refuse.'
+        required: false
+        default: all
+        type: string
+
+# One cut at a time. Two of these at once would build the same version twice and hand the publisher two
+# different sets of bytes for one number.
+concurrency:
+  group: lucid-desktop-release-${{ inputs.tag }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  win:
+    if: inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',win,')
+    uses: ./.github/workflows/lucid-build-win.yml
+    secrets: inherit
+    with:
+      payload_tag: ${{ inputs.payload_tag }}
+      tag: ${{ inputs.tag }}
+      version: ${{ inputs.version }}
+      source_sha: ${{ inputs.source_sha }}
+
+  linux:
+    if: inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',linux,')
+    uses: ./.github/workflows/lucid-build-linux.yml
+    secrets: inherit
+    with:
+      payload_tag: ${{ inputs.payload_tag }}
+      tag: ${{ inputs.tag }}
+      version: ${{ inputs.version }}
+      source_sha: ${{ inputs.source_sha }}
+
+  mac:
+    if: inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',mac,')
+    uses: ./.github/workflows/lucid-build-mac.yml
+    secrets: inherit
+    with:
+      payload_tag: ${{ inputs.payload_tag }}
+      tag: ${{ inputs.tag }}
+      version: ${{ inputs.version }}
+      source_sha: ${{ inputs.source_sha }}
+
+  publish:
+    name: publish (needs every leg)
+    needs: [win, linux, mac]
+    # always(): a leg that did not run is not a leg that passed, and this job's own assertions are what
+    # decide. A skipped or failed leg leaves its artifact off the release, and the gate names it.
+    if: always() && !cancelled()
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      # Before the release is judged, the tree is: a family that has converted must not have grown a second
+      # door back. This is the guard from the commit that removed the per-leg publish, run where drift would
+      # actually bite rather than in a place someone remembers to look.
+      - name: No other door into this release
+        run: bash tools/release/only-the-gate-publishes.sh
+      - name: Every leg's artifact, and every leg's identity, or nothing
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -uo pipefail
+          # The names the legs write, built from the version rather than typed here twice. The linux leg
+          # uploads two assets under one identity file - the AppImage and the deb - so both are asserted and
+          # both must agree with the same build.
+          python3 - "$VERSION" > /tmp/expect.json <<'PY'
+          import json, sys
+          v = sys.argv[1]
+          print(json.dumps([
+            {"container": "windows", "identity_container": "win",
+             "asset": f"LUCID.Setup.{v}.exe", "identity": "build-identity-win.json"},
+            {"container": "linux", "identity_container": "linux",
+             "asset": f"LUCID-{v}.AppImage", "identity": "build-identity-linux.json"},
+            {"container": "linux-deb", "identity_container": "linux",
+             "asset": f"lucid-desktop_{v}_amd64.deb", "identity": "build-identity-linux.json"},
+            {"container": "mac", "identity_container": "mac",
+             "asset": f"LUCID-{v}.dmg", "identity": "build-identity-mac.json"},
+          ], indent=1))
+          PY
+          cat /tmp/expect.json
+          bash tools/release/publish-gate.sh --tag "$TAG" --version "$VERSION" --expect /tmp/expect.json --apply
