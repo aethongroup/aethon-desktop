@@ -176,8 +176,13 @@ def attach(pkg="app.sentrix", local_port=9333):
 # label, so a card that contains the word does not answer for the button that is the word.
 PRESS_JS = """
 (() => {
-  const want = %s;
   const norm = s => (s || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  // THE WANT IS NORMALISED TOO. Every comparison below is against norm(), which lowercases, and this line used
+  // to hold the raw label - so "Templates" never matched "templates" and no press ever answered on a control
+  // whose label starts with a capital. The 02:30 run showed it with both lists side by side: the tab buttons
+  // read Workflows | Templates | Nodes | ... and the press reported that no element carried that text. The
+  // readiness check never saw it because it lowercases both sides.
+  const want = norm(%s);
   const vis = e => e.offsetParent !== null;
   // The SAME set of elements, and the same label, that pressable_labels() reports. They used to differ - this
   // list carried li/div/span/label and no input/select, that one carried input/select and no li/div/span - so a
@@ -341,6 +346,13 @@ def self_test():
          selector_match(["Runs on this device", "Runs"], "Runs"), "Runs")
     want("a missing label is not matched by a longer one",
          selector_match(["Runs on this device"], "Runs"), None)
+    # 3. The case rule, planted with the 02:30 failure: the press compared a lowercased label against a label
+    #    that still had its capitals, so every capitalised control was unreachable. This asserts the page's
+    #    matching is case-insensitive in both directions, on the same strings the device reports.
+    want("a capitalised label matches a lowercased request",
+         selector_match(["Workflows", "Templates", "Nodes"], "templates"), "Templates")
+    want("a lowercased label matches a capitalised request",
+         selector_match(["workflows", "templates"], "Templates"), "templates")
     print("self-test: %d failure(s)" % bad)
     return 0 if bad == 0 else 1
 

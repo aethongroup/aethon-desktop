@@ -100,6 +100,11 @@ jobs:
           # device is asked for one: framing that is wrong would read as "the page said nothing".
           python3 tools/release/ident-webview.py --self-test
           python3 tools/release/ident-webview.py --selftest-server
+          # The press rules themselves, against the real PRESS_JS and a fake DOM. The 02:30 run refused every
+          # control while listing those same controls as present, because the request was compared to a
+          # lowercased label without being lowercased: a rule, not a device, and no Python mirror of the rules
+          # could have caught it. This runs the JavaScript the phone runs, and it fails on the build that had it.
+          node tools/release/test_press_rules.mjs
 
       - name: Enable KVM
         run: |
