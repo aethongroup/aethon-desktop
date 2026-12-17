@@ -139,7 +139,14 @@ exit 0
 SH
 chmod +x "$BIN"/*
 
-CONTROL=${STUB_CONTROL:-https://cortex-datum.pages.dev/api/health}
+# The stub control host comes from the override, or from product-hosts.json, or the test stops. It defaulted
+# to a live host, which the defaulted-inputs check refuses - a test measuring a control endpoint it did not choose
+# is a test whose result nobody can act on.
+CONTROL=${STUB_CONTROL:-}
+if [ -z "$CONTROL" ]; then
+  CONTROL="$(bash "$(dirname "$0")/../tools/release/host-from-config.sh" cortex-stub-control)" \
+    || { echo "COULD-NOT-RUN: STUB_CONTROL is not set and the control host could not be read from product-hosts.json"; exit 3; }
+fi
 run_case() { # run_case <name> <expect> <env...> -> prints "name ok|FAIL ..." and returns 0/1
   local name=$1 expect=$2; shift 2
   local log=$TMP/log; : > "$log"
