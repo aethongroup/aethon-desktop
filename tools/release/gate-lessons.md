@@ -3,6 +3,48 @@
 Rules learned from a gate that passed or failed for the wrong reason. Each one is here because a run
 produced a confident number that meant something other than what it looked like.
 
+## A health check that opens nothing can only report that the Worker loaded.
+
+Measured 2026-12-17 on `cortex-cloud-api`: `/health` answered 200 with `{"ok":true,"service":"cortex-cloud-api"}`
+on every probe while `POST /v1/auth/session`, `POST /v1/auditor/auth/session` and `POST /v1/auth/register` all
+answered 500 `server_error` for every caller. CORTEX sign-in was broken for every person who tried it, and every
+probe said healthy.
+
+The handler is one line: it returns a constant and a timestamp, opens no binding and runs no query, so it cannot
+fail for any reason except the Worker not loading. Every route that would have revealed the breakage either
+queries D1 and 500s, or gates on auth first and answers 401 to an unauthenticated caller - and 401 is exactly
+what a healthy Worker answers to the same caller. A probe of the shape "health 200, protected route 401, CORS
+correct" could not see this by construction, on this deploy or any deploy.
+
+The same day produced the second half of the lesson. A probe reported 19 of the 32 `cortex_*` tables missing,
+and that number was an instrument error: the job printed its table list through `tail -c 1200`, the JSON was
+truncated, and the comparison invented sixteen tables that had existed all along. The real gap was three. Then
+the DDL was applied additively, all 32 tables were present, and every auth route still answered 500 - so the
+schema was not the cause either. Two confident numbers, one outage, neither of them the thing.
+
+  a health check reports on the thing it measures, not the thing it is named after; if it opens no dependency,
+  its 200 means "the process answered", and it must never be quoted as evidence that the product works. Give it
+  a mode that runs the work the failing path runs - a prepared statement against the table that path reads
+  first - and let it answer 503 with the error it caught. Counting objects proves a schema exists; it does not
+  prove the Worker can use it, and on this day it would have answered healthy on a Worker whose every auth
+  route 500s.
+
+The fix that came out of it: `GET /health?deep=1` runs the work the failing paths run - a prepared read against
+`cortex_login_attempts`, one against `cortex_auditor_users`, and one PBKDF2 derivation at the configured
+iteration count - and answers 503 `auth_path_unreadable` naming the error it caught, with the table count as a
+detail reported only after something has already failed. The expected-table list is carried in the Worker and
+asserted against `cortex-schema.sql` plus every migration by `scripts/test-health-deep.mjs`, because a list that
+can drift from the schema is the same rumour in another place. The plain `/health` is left as it was: a deploy
+probe that answers in a millisecond is useful, it is only forbidden to call it evidence.
+
+The derivation is in that list because it turned out to be the cause. Workers refuses PBKDF2 above 100,000
+iterations with `NotSupportedError: Pbkdf2 failed: iteration counts above 100000 are not supported`, and this
+Worker asked for 210,000, so every route that hashes a password - register, owner sign-in, auditor sign-in -
+threw and answered 500 while everything else was healthy. workerd and `wrangler dev` carry no such cap, which is
+why every local test passed; the limit lives in the hosted runtime's limit enforcer and nowhere in the source.
+The general form: a runtime limit that only exists in production is invisible to a test suite, and the only
+probe that can see it is one that performs the operation the failing path performs.
+
 ## An error body has no rows, so "refused" and "nothing there" must not read the same.
 
 Measured 2026-12-17 on eon's desktop-release-on-bump run 50070540976: it printed

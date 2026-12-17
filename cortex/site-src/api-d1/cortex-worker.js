@@ -14,6 +14,15 @@ const fail = (error,status=400,origin=null) => response({ok:false,error},status,
 // list. ALLOWED_ORIGIN (single origin) is still honoured so an older configuration keeps working.
 // Never widen this to *: a wildcard is refused as misconfiguration.
 const allowedOrigins = (env) => String(env.ALLOWED_ORIGINS || env.ALLOWED_ORIGIN || '').split(',').map((s) => s.trim()).filter(Boolean);
+// v5.162.6: the tables this Worker's SQL expects. Measured 2026-12-17, the live database was short of this
+// list while /health answered 200 throughout, because it opens no binding. The first count said nineteen and
+// was wrong: the probe that produced it printed its JSON through `tail -c 1200`, which cut the table list, and
+// comparing against a truncated list invents tables that are present. The real gap was three. That is the
+// second reason this check runs a round trip rather than counting tables - a count from a bad instrument and
+// a count from a good one look the same. GET /health?deep=1 compares this list with sqlite_master and
+// names what is missing. The list cannot drift from the schema: scripts/test-health-deep.mjs asserts it
+// against api-d1/cortex-schema.sql plus every file in api-d1/migrations, in both directions.
+const EXPECTED_TABLES = ['cortex_audit','cortex_audit_chain_heads','cortex_audit_shares','cortex_auditor_access_log','cortex_auditor_activity','cortex_auditor_invitations','cortex_auditor_memberships','cortex_auditor_org_approval_votes','cortex_auditor_org_approvals','cortex_auditor_org_report_policies','cortex_auditor_organization_members','cortex_auditor_organizations','cortex_auditor_realtime_tickets','cortex_auditor_recovery_codes','cortex_auditor_report_grants','cortex_auditor_security_events','cortex_auditor_sessions','cortex_auditor_users','cortex_changes','cortex_devices','cortex_governance_notifications','cortex_login_attempts','cortex_mfa_recovery_codes','cortex_org_risk_alerts','cortex_org_risk_settings','cortex_realtime_tickets','cortex_security_alerts','cortex_security_approvals','cortex_security_policies','cortex_security_response_actions','cortex_sessions','cortex_users'];
 const clean = (v,max=120) => typeof v==='string' ? v.normalize('NFC').replace(/[\u0000-\u001f\u007f<>]/g,'').trim().slice(0,max) : '';
 function b64(bytes){ let s=''; for(const b of new Uint8Array(bytes)) s+=String.fromCharCode(b); return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
 function unb64(s){ const x=atob(s.replace(/-/g,'+').replace(/_/g,'/')); return Uint8Array.from(x,c=>c.charCodeAt(0)); }
@@ -368,10 +377,50 @@ async function decideOrganizationApproval(req,env,auditor,id,origin){const d=awa
 async function revokeOrganizationReportPolicy(env,user,organizationId,shareId,origin){if(!/^[0-9a-f-]{36}$/i.test(organizationId)||!/^[0-9a-f-]{36}$/i.test(shareId))return fail('invalid_resource_id',400,origin);const now=Date.now(),r=await env.DB.prepare(`UPDATE cortex_auditor_org_report_policies SET revoked_at=? WHERE organization_id=? AND share_id=? AND revoked_at IS NULL AND organization_id IN (SELECT id FROM cortex_auditor_organizations WHERE owner_user_id=?)`).bind(now,organizationId,shareId,user.id).run();if(!r.meta?.changes)return fail('policy_not_found',404,origin);await audit(env,user.id,'organization_report_policy_revoked',{organizationId,shareId});return response({ok:true,revokedAt:now},200,origin);}
 async function updateAuditorOrganization(req,env,user,organizationId,origin){const d=await readBody(req);if(!d)return fail('invalid_json',400,origin);const name=clean(d.name,100),description=clean(d.description||'',500);if(!name)return fail('invalid_organization_name',400,origin);const now=Date.now();try{const r=await env.DB.prepare('UPDATE cortex_auditor_organizations SET name=?,description=?,updated_at=? WHERE id=? AND owner_user_id=?').bind(name,description,now,organizationId,user.id).run();if(!r.meta?.changes)return fail('organization_not_found',404,origin);}catch{return fail('organization_name_unavailable',409,origin);}await audit(env,user.id,'auditor_organization_updated',{organizationId,name});return response({ok:true,organization:{id:organizationId,name,description,updatedAt:now}},200,origin);}
 
+// The deep half of /health. It answers the question a constant cannot: does this Worker have the database its
+// SQL assumes? The table names are already public - every one of them is in cortex-schema.sql in a public
+// repository - so naming the missing ones discloses nothing that was not already published, and a check that
+// hides them cannot be acted on. A short database is 503, not 200 with a warning field: a probe that reads
+// only the status must not be able to call it healthy.
+async function deepHealth(env,origin){
+ const unavailable=(detail)=>response({ok:false,error:'database_unreadable',detail,checks:[],tables:null},503,origin);
+ if(!env.DB||typeof env.DB.prepare!=='function')return unavailable('no DB binding on this Worker');
+ // A binding that cannot answer the cheapest question is a database problem, not an auth-path problem, and the
+ // two must not read the same: one means the Worker has no database, the other means it has one it cannot use.
+ try{ await env.DB.prepare('SELECT 1 AS one').first(); }
+ catch(e){ return unavailable(String((e&&e.message)||e).slice(0,200)); }
+ // The verdict is a round trip, not a count. Measured 2026-12-17: a check that counted cortex_* tables would
+ // have answered healthy while every auth route 500s, because the schema existing and the Worker being able to
+ // use it are different facts. So each check runs a statement the sign-in path itself runs, with values that
+ // cannot match anything, and reports the error D1 raised.
+ const checks=[];
+ const probe=async(name,fn)=>{
+  try{ await fn(); checks.push({name,ok:true}); }
+  catch(e){ checks.push({name,ok:false,error:String((e&&e.message)||e).slice(0,200)}); }
+ };
+ await probe('owner_sign_in_read',()=>env.DB.prepare('SELECT COUNT(*) AS n,MIN(created_at) AS oldest FROM cortex_login_attempts WHERE email_hash=? AND ip_hash=? AND created_at>?').bind('0'.repeat(64),'0'.repeat(64),0).first());
+ await probe('auditor_sign_in_read',()=>env.DB.prepare("SELECT * FROM cortex_auditor_users WHERE email=? AND status='active'").bind('probe@invalid.example').first());
+ // The third check is the one that would have caught 2026-12-17: the Workers runtime refuses PBKDF2 above
+ // 100,000 iterations, so every route that hashes a password answered 500 while the schema was complete and
+ // the database was readable. One derivation at the configured count costs what a single sign-in costs, which
+ // is the point - it is the work the failing path does, not a description of it.
+ await probe('password_kdf',()=>passwordHash('probe-not-a-password',b64(new Uint8Array(16)),ITERATIONS));
+ const failed=checks.filter((c)=>!c.ok);
+ if(!failed.length)return response({ok:true,service:'cortex-cloud-api',time:Date.now(),checks},200,origin);
+ // Only when something already failed is it worth asking which of the expected tables are absent: the answer
+ // is a detail for the operator, never the verdict, so a healthy probe does not pay for it.
+ let tables=null;
+ try{
+  const rows=(await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table'").all()).results||[];
+  const present=new Set(rows.map((r)=>String(r.name)));
+  tables={expected:EXPECTED_TABLES.length,present:EXPECTED_TABLES.filter((t)=>present.has(t)).length,missing:EXPECTED_TABLES.filter((t)=>!present.has(t))};
+ }catch(e){ tables={unreadable:String((e&&e.message)||e).slice(0,200)}; }
+ return response({ok:false,error:'auth_path_unreadable',service:'cortex-cloud-api',time:Date.now(),checks,tables},503,origin);
+}
 async function route(req,env){ const url=new URL(req.url), path=url.pathname.replace(/\/+$/,'')||'/', origin=req.headers.get('Origin'), list=allowedOrigins(env); if(!list.length||list.some((o)=>o.includes('*')))return fail('server_origin_not_configured',503); const allowed=origin&&list.includes(origin)?origin:null; if(origin&&!allowed)return fail('origin_not_allowed',403); if(req.method==='OPTIONS'){ if(!allowed)return new Response(null,{status:403}); return new Response(null,{status:204,headers:{...JSON_HEADERS,'Access-Control-Allow-Origin':allowed,'Access-Control-Allow-Methods':'GET,POST,PUT,DELETE,OPTIONS','Access-Control-Allow-Headers':'Authorization,Content-Type','Access-Control-Max-Age':'86400','Vary':'Origin'}}); }
  if(req.method==='POST'&&path==='/v1/realtime/ticket') { const user=await auth(req,env); if(!user)return fail('unauthorized',401,origin===allowed?allowed:null); return realtimeTicket(env,user,origin===allowed?allowed:null); }
  if(req.method==='GET'&&path==='/v1/realtime'&&url.searchParams.has('ticket')) { if(req.headers.get('Upgrade')?.toLowerCase()!=='websocket')return fail('websocket_required',426); const ticket=url.searchParams.get('ticket'); if(!/^[A-Za-z0-9_-]{40,100}$/.test(ticket))return fail('invalid_ticket',401); const now=Date.now(), hash=await digest(ticket); const auditorRow=await env.DB.prepare('UPDATE cortex_auditor_realtime_tickets SET consumed_at=? WHERE ticket_hash=? AND consumed_at IS NULL AND expires_at>? RETURNING auditor_user_id').bind(now,await digest(`CORTEX-AUDITOR-REALTIME:${ticket}`),now).first(); const row=auditorRow?{user_id:auditorRow.auditor_user_id,device_id:null}:await env.DB.prepare('UPDATE cortex_realtime_tickets SET consumed_at=? WHERE ticket_hash=? AND consumed_at IS NULL AND expires_at>? RETURNING user_id,device_id').bind(now,hash,now).first(); if(!row)return fail('invalid_or_expired_ticket',401,origin===allowed?allowed:null); const id=env.REALTIME.idFromName(row.user_id), stub=env.REALTIME.get(id), headers=new Headers(req.headers); headers.set('X-Cortex-User',row.user_id); headers.set('X-Cortex-Audience',auditorRow?'auditor':'owner'); if(row.device_id)headers.set('X-Cortex-Device',row.device_id); return stub.fetch(new Request('https://cortex-realtime.internal/connect',{headers,method:'GET'})); }
- if(req.method==='GET'&&path==='/health')return response({ok:true,service:'cortex-cloud-api',time:Date.now()},200,origin===allowed?allowed:null);
+ if(req.method==='GET'&&path==='/health'){ if(url.searchParams.get('deep')==='1')return deepHealth(env,origin===allowed?allowed:null); return response({ok:true,service:'cortex-cloud-api',time:Date.now()},200,origin===allowed?allowed:null); }
  if(req.method==='POST'&&path==='/v1/audit-share/access')return accessAuditorShare(req,env,origin===allowed?allowed:null); if(req.method==='POST'&&path==='/v1/auditor/invitations/accept')return acceptAuditorInvitation(req,env,origin===allowed?allowed:null); if(req.method==='POST'&&path==='/v1/auditor/auth/session')return auditorLogin(req,env,origin===allowed?allowed:null); const auditor=await auditorAuth(req,env); if(auditor){if(req.method==='GET'&&path==='/v1/auditor/me')return response({ok:true,auditor:{id:auditor.id,email:auditor.email,displayName:auditor.displayName}},200,origin===allowed?allowed:null);if(req.method==='POST'&&path==='/v1/auditor/auth/logout')return auditorLogout(env,auditor,origin===allowed?allowed:null);if(req.method==='POST'&&path==='/v1/auditor/realtime/ticket')return auditorRealtimeTicket(env,auditor,origin===allowed?allowed:null);if(req.method==='GET'&&path==='/v1/auditor/mfa/status')return auditorMfaStatus(env,auditor,origin===allowed?allowed:null);if(req.method==='POST'&&path==='/v1/auditor/mfa/enroll')return auditorMfaEnroll(env,auditor,origin===allowed?allowed:null);if(req.method==='POST'&&path==='/v1/auditor/mfa/confirm')return auditorMfaConfirm(req,env,auditor,origin===allowed?allowed:null);if(req.method==='POST'&&path==='/v1/auditor/mfa/disable')return auditorMfaDisable(req,env,auditor,origin===allowed?allowed:null);if(req.method==='POST'&&path==='/v1/auditor/mfa/recovery/regenerate')return auditorMfaRecovery(req,env,auditor,origin===allowed?allowed:null);if(req.method==='GET'&&path==='/v1/auditor/approvals')return listAuditorApprovals(env,auditor,origin===allowed?allowed:null);if(req.method==='GET'&&path==='/v1/auditor/decisions')return listAuditorDecisions(env,auditor,origin===allowed?allowed:null);if(req.method==='POST'&&path==='/v1/auditor/decisions')return recordAuditorDecision(req,env,auditor,origin===allowed?allowed:null);if(req.method==='GET'&&path==='/v1/auditor/notifications')return listGovernanceNotifications(env,'auditor',auditor.id,origin===allowed?allowed:null);const auditorNotif=path.match(/^\/v1\/auditor\/notifications\/([0-9a-f-]{36})\/read$/i);if(req.method==='POST'&&auditorNotif)return markGovernanceNotification(req,env,'auditor',auditor.id,auditorNotif[1],origin===allowed?allowed:null);const auditorApprovalDecision=path.match(/^\/v1\/auditor\/approvals\/([0-9a-f-]{36})\/decision$/i);if(req.method==='POST'&&auditorApprovalDecision)return decideOrganizationApproval(req,env,auditor,auditorApprovalDecision[1],origin===allowed?allowed:null);const auditorReportMatch=path.match(/^\/v1\/auditor\/reports\/([0-9a-f-]{36})$/i);if(req.method==='GET'&&auditorReportMatch)return auditorReport(env,auditor,auditorReportMatch[1],origin===allowed?allowed:null);return fail('not_found',404,origin===allowed?allowed:null);}
  if(req.method==='POST'&&path==='/v1/auth/register')return register(req,env,origin===allowed?allowed:null);
  if(req.method==='POST'&&path==='/v1/auth/session')return createSession(req,env,origin===allowed?allowed:null);
@@ -397,4 +446,4 @@ async function route(req,env){ const url=new URL(req.url), path=url.pathname.rep
 export default { async fetch(req,env){ try{return await route(req,env);}catch{const o=req.headers.get('Origin');return fail('server_error',500,o&&allowedOrigins(env).includes(o)?o:null);} }, async scheduled(event,env,ctx){ctx.waitUntil(runScheduledGovernanceMonitoring(env));} };
 
 // Exported pure helpers are used by the Node validation suite; not part of the HTTP API.
-export const __test={clean,EMAIL_RE,passwordHash,ITERATIONS,base32,unbase32,totp,verifyTotp,makeRecoveryCode,LOGIN_FAILURE_LIMIT,LOGIN_FAILURE_WINDOW_MS,AUDIT_CHAIN_GENESIS,auditEventHash,signedAuditReport};
+export const __test={clean,EMAIL_RE,passwordHash,ITERATIONS,base32,unbase32,totp,verifyTotp,makeRecoveryCode,LOGIN_FAILURE_LIMIT,LOGIN_FAILURE_WINDOW_MS,AUDIT_CHAIN_GENESIS,auditEventHash,signedAuditReport,EXPECTED_TABLES};
