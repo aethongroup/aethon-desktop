@@ -1,0 +1,12 @@
+{
+  "name": "direction-3-glass",
+  "_comment": "Direction 3, '03 Glass', as measured from the sheet he answered (STASH-directions-dark-ar-f6b860f9.png, panel 03). Only the values that were read from the pixels are here: the light rendering. The night rendering is not in the sheet and is not invented here.",
+  "accent": "#FF2563EB",
+  "onAccent": "#FFFFFFFF",
+  "text_light": "#FF0F1113",
+  "bgTop_light": "#FFF8FBFF",
+  "bgBottom_light": "#FFE9F2FE",
+  "sheetBg_light": "#FFFAFCFF",
+  "rowTint_light": "#FFECF4FF",
+  "stroke_light": "#1F2563EB"
+}
