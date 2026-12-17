@@ -87,8 +87,12 @@ def compare(tree, version, code, fmt="gradle", name_key="ahVersionName", code_ke
         for b in bad:
             print("      %s" % b)
         print("      A release ships what the tree carries, so a dispatch that disagrees with it is a build")
-        print("      that is not this product's next version. Bump the tree in the commit that cuts the")
-        print("      release (--set), or dispatch the number the tree already carries.")
+        print("      that is not this product's next version. THE NEXT COMMAND, in one commit:")
+        print("")
+        print("        tools/release/cut-release.sh --tree %s --version %s --version-code %s --push" % (tree, version, code))
+        print("")
+        print("      then re-dispatch the same version. Do not edit the file by hand: the hand edit is how the")
+        print("      literal went stale in the first place, and a tree moved by hand is a number nobody derived.")
         return 1
     print("PASS: %s carries versionName \"%s\" versionCode %s, and the dispatch asks for exactly that" % (tree, name, tcode))
     return 0
