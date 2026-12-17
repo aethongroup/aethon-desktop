@@ -234,6 +234,17 @@ jobs:
           if [ "$(jq -r '.version // empty' "$OUT/version.json")" = "unstamped" ] || [ -z "$(jq -r '.version // empty' "$OUT/version.json")" ]; then
             jq --arg v "$PV" '.version=$v' "$OUT/version.json" > "$OUT/version.json.tmp" && mv "$OUT/version.json.tmp" "$OUT/version.json"
           fi
+          # The id is derived from the built tree's own file list, not from git: this directory was BUILT, not
+          # cloned, so `git rev-parse` cannot answer for it and build-id.py refused the whole payload on
+          # 2026-12-17 ("prism's tree at .../served is not in a git work tree"). stamp-build writes the list
+          # of files it produced, which is exactly the fact the id needs - the bytes this build wrote.
+          if [ -f "$OUT/manifest-files.json" ]; then
+            echo "BUILD_ID_FILELIST=$OUT/manifest-files.json" >> "$GITHUB_ENV"
+            echo "the id for this built tree comes from its own manifest-files.json"
+          else
+            echo "FAIL: the built tree has no manifest-files.json, so its id cannot be a fact about what it wrote" >&2
+            exit 1
+          fi
           echo "WEBDIR=$OUT" >> "$GITHUB_ENV"
           echo "the served tree was built from $WEBDIR into $OUT, the way the deploy builds it, so the payload carries the bytes the site will serve and no copy of them is committed"
 
@@ -294,7 +305,7 @@ jobs:
             # serving at pack time, and the equality is asserted where the fact exists: the deploy from this
             # payload reads /version.json back after the upload and refuses unless the site answers the
             # build and version it just deployed.
-            REPO=$(python3 tools/release/build-id.py "$PRODUCT" --from-tree "$WEBDIR")
+            REPO=$(python3 tools/release/build-id.py "$PRODUCT" --from-tree "$WEBDIR" ${BUILD_ID_FILELIST:+--file-list-from "$BUILD_ID_FILELIST"})
             echo "the web tree in this checkout derives $REPO (commit $(git rev-parse --short HEAD))"
             test -n "$REPO" || { echo "COULD NOT MEASURE: the tree's build id could not be derived, so nothing was packed"; exit 3; }
             if [ "$LIVE" = "$REPO" ]; then
@@ -311,7 +322,7 @@ jobs:
             # decides whether a release proceeds. The carried value is still read, and printed beside the
             # derivation, because the two disagreeing is the defect: the tree was changed and never
             # restamped, and a deploy of it would fail at step 1 before packing anything.
-            REPO=$(python3 tools/release/build-id.py "$PRODUCT" --from-tree "$WEBDIR")
+            REPO=$(python3 tools/release/build-id.py "$PRODUCT" --from-tree "$WEBDIR" ${BUILD_ID_FILELIST:+--file-list-from "$BUILD_ID_FILELIST"})
             # build-id.py prints the carried id with the product's own prefix (forge-v1964d28) and the
             # derivation bare (v1964d28), so comparing the two raw strings made every FORGE pack fail with
             # "carries forge-v1964d28 and the tree's own bytes derive v1964d28" - two names for one id, read
@@ -385,9 +396,9 @@ jobs:
         run: |
           set -e
           node tests/build-id-invariant.mjs --dir "$WEBDIR"
-          B=$(python3 tools/release/build-id.py "$PRODUCT" --from-tree "$WEBDIR")
+          B=$(python3 tools/release/build-id.py "$PRODUCT" --from-tree "$WEBDIR" ${BUILD_ID_FILELIST:+--file-list-from "$BUILD_ID_FILELIST"})
           node tools/release/lucid-stamp.mjs --dir "$WEBDIR" --build "$B"
-          GOT=$(python3 tools/release/build-id.py "$PRODUCT" --from-tree "$WEBDIR")
+          GOT=$(python3 tools/release/build-id.py "$PRODUCT" --from-tree "$WEBDIR" ${BUILD_ID_FILELIST:+--file-list-from "$BUILD_ID_FILELIST"})
           test "$GOT" = "$B" || { echo "FAIL: the web tree hashes to $GOT after being stamped $B"; exit 1; }
           echo "$WEBDIR now carries $B, the id of $(git rev-parse --short HEAD)"
 
