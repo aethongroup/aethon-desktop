@@ -450,15 +450,6 @@ jobs:
         # This job reads the secret and refuses when it is empty; the guard is the same refusal in one
         # place, and it leaves the marker the assertion at the end of this job asks for. Both are in this
         # job because a marker does not cross a job boundary.
-        if: steps.newer.outputs.deployed == 'yes'
-        shell: bash
-        env:
-          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job writes and reads, which the job token cannot"
-      - name: The token this job needs, read before it is used
-        # This job reads the secret and refuses when it is empty; the guard is the same refusal in one
-        # place, and it leaves the marker the assertion at the end of this job asks for. Both are in this
-        # job because a marker does not cross a job boundary.
         if: inputs.skip_deploy != 'true'
         shell: bash
         env:
@@ -1137,6 +1128,19 @@ jobs:
       # "version drift: N pin(s) behind a newer release" and somebody runs --update and pushes. The pin
       # move lives in datumhq (.github/workflows/pins-follow-releases.yml) because that is the repository
       # whose file moves; this is the handoff, fired when the feed actually changed rather than on a clock.
+      # The token this job needs, read BEFORE the step that uses it - and after the step that decides
+      # whether this run uses it at all. This guard used to sit at the top of the job, testing
+      # steps.newer.outputs.deployed before the step with id: newer had run, so its condition was empty,
+      # the guard was skipped on every run, and the marker the assertion at the end of this job asks for
+      # was never written. Measured 2026-12-17 on run 50058227422: the first page run in a while with
+      # deployed=yes asked datumhq to move the pins, then died at the closing assertion with "this run
+      # never read RELEASE_TOKEN" - a job failing a check about a secret it had in fact used.
+      - name: The token this job needs, read before it is used
+        if: ${{ steps.newer.outputs.deployed == 'yes' }}
+        shell: bash
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job writes and reads, which the job token cannot"
       - name: Ask datumhq to move the pins this generation changed
         if: ${{ steps.newer.outputs.deployed == 'yes' }}
         shell: bash
