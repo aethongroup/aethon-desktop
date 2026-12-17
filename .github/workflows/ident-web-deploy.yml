@@ -50,6 +50,9 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    # a deploy that builds the tree, checks it against its own bytes and uploads. A job with no timeout can sit in progress forever and look exactly like a job that is
+    # working.
+    timeout-minutes: 30
     env:
       SITE: https://ident-web.pages.dev
     steps:
