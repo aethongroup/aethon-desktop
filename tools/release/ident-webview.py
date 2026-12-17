@@ -379,6 +379,46 @@ def current_tab(sock, mid=3):
         return ""
 
 
+TYPE_JS = """
+(() => {
+  // Type into a control by its own label, or into the last visible text input when no label is given - the
+  // page's own dialogs (askText) build an input with no accessible name, so "the input in the dialog" is the
+  // only handle there is. Same element set and same label as press(), so a control that can be pressed can be
+  // typed into by the same name.
+  const want = %s, text = %s;
+  const norm = s => (s || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const vis = e => e.offsetParent !== null;
+  const els = [...document.querySelectorAll('input, textarea, select, [contenteditable="true"]')].filter(vis);
+  const label = e => norm(e.textContent || e.value || e.getAttribute('aria-label') || e.getAttribute('placeholder') || e.title || '');
+  let el = null, rule = '';
+  if (want) {
+    el = els.filter(e => label(e) === norm(want))[0] || els.filter(e => label(e).startsWith(norm(want)))[0] || null;
+    rule = el ? 'by label' : '';
+  } else {
+    el = els[els.length - 1] || null;
+    rule = el ? 'the last visible input' : '';
+  }
+  if (!el) return {ok: false, reason: 'no visible input' + (want ? ' whose label is ' + JSON.stringify(want) : '')};
+  // The native setter, so React-style listeners see the change; plain assignment when there is no descriptor.
+  let setter = null;
+  try {
+    const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    const d = Object.getOwnPropertyDescriptor(proto, 'value');
+    setter = d && d.set ? d.set : null;
+  } catch (e) { setter = null; }
+  if (setter) setter.call(el, text); else el.value = text;
+  el.dispatchEvent(new Event('input', {bubbles: true}));
+  el.dispatchEvent(new Event('change', {bubbles: true}));
+  return {ok: true, rule: rule, into: label(el) || el.tagName.toLowerCase(), value: el.value};
+})()
+"""
+
+
+def type_into(sock, label, text, mid=4):
+    """Type into a control by label, or into the last visible input when label is empty."""
+    return cdp_eval(sock, TYPE_JS % (json.dumps(label or ""), json.dumps(text)), mid=mid)
+
+
 def pressable_labels(sock, mid=5):
     """Every control on the page that a person could press, by its own label. The shell can be drawn and dead,
     so presence of text is not the same fact as presence of something pressable."""

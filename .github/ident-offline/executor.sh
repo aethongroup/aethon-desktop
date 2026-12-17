@@ -30,7 +30,15 @@ adb shell am broadcast -a android.intent.action.AIRPLANE_MODE --ez state true >/
 sleep 8
 
 MODE="${MODE:-steps}"
+SPEC="${SPEC:-tools/release/ident-offline-probes/text-node.json}"
 say "mode: $MODE, radio off"
+if [ "$MODE" = "probe" ]; then
+  # A walk of the device's own screens, driven by a JSON list of actions, so a node type the driver has never
+  # reached is a spec rather than an instrument. The report carries the controls on the screen after every
+  # action and the connectivity reading beside it.
+  python3 tools/release/ident-offline-executor.py --probe "$APK" "$OUT" "$SPEC"
+  exit $?
+fi
 if [ "$MODE" = "watch" ]; then
   # Does the shell appear and get torn down, or never appear? That decides the size of the fix, so it is
   # measured before anything is changed.

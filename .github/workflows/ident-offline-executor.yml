@@ -28,8 +28,13 @@ on:
         required: false
         default: ''
         type: string
+      spec:
+        description: For mode=probe, the JSON list of actions to walk on the device. Ignored otherwise.
+        required: false
+        default: tools/release/ident-offline-probes/text-node.json
+        type: string
       mode:
-        description: steps (drive the four steps) or watch (sample the page every 200ms and record what the shell does)
+        description: steps (drive the three steps), watch (sample the page), or probe (walk the actions in spec)
         required: true
         default: steps
         type: string
@@ -134,6 +139,7 @@ jobs:
           PKG: ${{ inputs.pkg }}
           ACT: ${{ inputs.activity }}
           MODE: ${{ inputs.mode }}
+          SPEC: ${{ inputs.spec }}
         with:
           api-level: 34
           target: google_apis

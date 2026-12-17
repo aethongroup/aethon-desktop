@@ -29,6 +29,7 @@ Exit: 0 the four steps were driven and each has a verdict (findings included, wh
 """
 import contextlib
 import importlib.util
+import json
 import traceback
 import io
 import os
@@ -99,6 +100,29 @@ def self_test():
               % ("PASS" if ok else "FAIL", completed, text[:48], got, want))
         bad += 0 if ok else 1
     print("self-test: %d of %d cases correct" % (len(cases) - bad, len(cases)))
+    # The spec reader gets the same treatment: the first spec case is a planted bad one it must refuse, or
+    # "the spec was accepted" is a claim rather than a receipt.
+    import tempfile
+    specs = [
+        ("refused", '{"about": "x", "actions": []}', None),
+        ("refused", '{"actions": [{"jump": "Up"}]}', None),
+        ("refused", '[{"type": "no-label-pair"}]', None),
+        ("accepted", '{"about": "why the empty label", "actions": [{"press": "New"}, {"type": ["", "name"]}]}',
+         "why the empty label"),
+        ("accepted", '[{"press": "New"}]', ""),
+    ]
+    for want, body, want_about in specs:
+        fh = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False)
+        fh.write(body)
+        fh.close()
+        about, actions, err = load_spec(fh.name)
+        got = "refused" if err else "accepted"
+        ok = got == want and (want != "accepted" or about == want_about)
+        print("%s spec: %s -> %s%s" % ("PASS" if ok else "FAIL", body[:44], got,
+                                       (" (%s)" % err) if err else ""))
+        bad += 0 if ok else 1
+        os.unlink(fh.name)
+    print("self-test: %d of %d cases correct" % (len(cases) + len(specs) - bad, len(cases) + len(specs)))
     return 0 if bad == 0 else 1
 
 
@@ -356,6 +380,158 @@ def watch(apk, outdir, seconds=90.0, interval=0.2):
     return 0
 
 
+def load_spec(spec_path):
+    """Read a probe spec: (about, actions, error).
+
+    A spec is either the bare list of actions or {"about": ..., "actions": [...]}. The "about" line is where a
+    spec says why it does something that looks odd - the empty label in a `type` action is the first case - so
+    the next person reads the reason before deleting it as sloppy.
+    """
+    try:
+        with open(spec_path) as f:
+            spec = json.load(f)
+    except Exception as e:
+        return "", None, "the probe spec at %r could not be read: %r" % (spec_path, e)
+    about = ""
+    if isinstance(spec, dict):
+        about, actions = str(spec.get("about") or ""), spec.get("actions")
+    else:
+        actions = spec
+    if not isinstance(actions, list) or not actions:
+        return about, None, "the probe spec at %r has no non-empty list of actions" % spec_path
+    for i, action in enumerate(actions):
+        if not isinstance(action, dict) or not action:
+            return about, None, "action %d in %r is not an object with one verb" % (i + 1, spec_path)
+        known = {"press", "in_card", "type", "wait", "note"}
+        if not (set(action) & known):
+            return about, None, ("action %d in %r has no verb this driver knows (%s)"
+                                 % (i + 1, spec_path, ", ".join(sorted(known))))
+        if "type" in action:
+            v = action["type"]
+            if not (isinstance(v, list) and len(v) == 2 and isinstance(v[1], str)):
+                return about, None, ("action %d: `type` takes [label-or-empty, text], got %r"
+                                     % (i + 1, v))
+    return about, actions, ""
+
+
+def probe(apk, outdir, spec_path):
+    """Walk a list of actions on the device and report what each one left on the screen.
+
+    The three steps the proof drives are three node types the driver already knew how to reach. Every other
+    node type needs a workflow built on the device first, and building one is a walk: open the editor, name it,
+    add the node, run it. So the walk is data - a JSON list of actions - and a new node type is a new list
+    rather than a new instrument:
+
+        [{"press": "New"}, {"type": ["", "Offline text probe"]}, {"press": "OK"}, {"wait": 2}]
+
+    Actions: press (by label), in_card ([card, label]), type ([label-or-empty, text]), wait (seconds), note.
+    After every action the report carries the controls on the screen, the page's own short lines and the
+    device's connectivity reading, because "the node was added" is an assertion and the screen is the evidence.
+    """
+    frames = load_frames()
+    wv = load_webview()
+    os.makedirs(outdir, exist_ok=True)
+    about, actions, err = load_spec(spec_path)
+    if err:
+        sys.stderr.write("FAIL: %s\n" % err)
+        return 1
+
+    def adb(cmd):
+        return frames.sh(cmd)
+
+    def connectivity():
+        am = adb("adb shell settings get global airplane_mode_on").strip()
+        default = ""
+        for line in adb("adb shell dumpsys connectivity").splitlines():
+            if "Active default network" in line:
+                default = line.strip()
+                break
+        ping = adb("adb shell 'ping -c 1 -W 3 1.1.1.1 >/dev/null 2>&1; echo $?'").strip()
+        return "airplane_mode_on=%s | %s | ping 1.1.1.1 exit=%s" % (am, default or "no Active default network line", ping)
+
+    def screen():
+        try:
+            labels = wv.pressable_labels(sock) or []
+        except Exception as e:
+            labels = ["<controls could not be read: %r>" % e]
+        return labels
+
+    def page_short(n=6):
+        try:
+            lines = [l.strip() for l in (wv.page_text(sock) or "").splitlines()]
+            short = [l for l in lines if 0 < len(l) <= 60]
+            return " | ".join(short[:n]) if short else "the page said nothing"
+        except Exception as e:
+            return "the page could not be read back: %r" % e
+
+    frames.sh("adb uninstall %s" % frames.PKG, check=False)
+    frames.sh("adb install -r %s" % apk)
+    frames.sh("adb shell pm clear %s" % frames.PKG)
+    frames.sh("adb shell am force-stop %s" % frames.PKG)
+    frames.sh("adb logcat -c", check=False)
+    frames.sh("adb shell am start -W -n %s/.MainActivity" % frames.PKG)
+    time.sleep(4.0)
+    sock, page_url = wv.attach(frames.PKG)
+
+    rows = []
+    for i, action in enumerate(actions):
+        name = ", ".join("%s=%r" % (k, v) for k, v in action.items())[:80]
+        before = connectivity()
+        try:
+            if "press" in action:
+                r = wv.press(sock, action["press"])
+            elif "in_card" in action:
+                card, label = action["in_card"]
+                r = wv.press_in_card(sock, card, label)
+            elif "type" in action:
+                label, text = action["type"]
+                r = wv.type_into(sock, label, text)
+            elif "wait" in action:
+                time.sleep(float(action["wait"]))
+                r = {"ok": True, "rule": "waited %ss" % action["wait"]}
+            elif "note" in action:
+                r = {"ok": True, "rule": "note"}
+            else:
+                r = {"ok": False, "reason": "unknown action"}
+        except Exception as e:
+            r = {"ok": False, "reason": "the driver raised: %r" % e}
+        time.sleep(1.5)
+        after = connectivity()
+        controls = screen()
+        verdict = "DONE" if (isinstance(r, dict) and r.get("ok")) else "COULD-NOT-RUN"
+        detail = ""
+        if isinstance(r, dict):
+            detail = r.get("rule") or r.get("reason") or ""
+            if r.get("threw"):
+                detail += " (the handler raised %s)" % r["threw"]
+        rows.append((i + 1, name, verdict, detail, " | ".join(controls[:12]) or "<none>", page_short(),
+                     before, after))
+        print("\n[%d] %s -> %s %s" % (i + 1, name, verdict, detail))
+        print("    controls: %s" % (" | ".join(controls[:12]) or "<none>"))
+
+    path = os.path.join(outdir, "executor.md")
+    with open(path, "w") as f:
+        f.write("# IDENT offline probe\n\n")
+        f.write("Device: %s, page %s\n\n" % (frames.PKG, page_url))
+        if about:
+            f.write("%s\n\n" % about.replace("\n", " ").strip())
+        f.write("| # | action | verdict | what it did | controls after | page | connectivity before | connectivity after |\n")
+        f.write("| --- | --- | --- | --- | --- | --- | --- | --- |\n")
+
+        def cell(v):
+            return str(v if v not in (None, "") else "-").replace("|", "\\|").replace("\n", " ")
+        for row in rows:
+            f.write("| %s | %s | **%s** | %s | %s | %s | %s | %s |\n"
+                    % (cell(row[0]), cell(row[1]), cell(row[2]), cell(row[3]), cell(row[4]), cell(row[5]),
+                       cell(row[6]), cell(row[7])))
+        f.write("\nA step marked COULD-NOT-RUN was not measured: the walk did not reach the control it names.\n"
+                "The controls column is what the screen offered at that moment, so the next spec is written "
+                "against the screen rather than against a guess.\n")
+    print("\nreport: %s" % path)
+    unmeasured = [r for r in rows if r[2] == "COULD-NOT-RUN"]
+    return 3 if unmeasured else 0
+
+
 def main():
     """A run that dies must still leave a report.
 
@@ -412,6 +588,12 @@ def main():
 def _main():
     if len(sys.argv) == 2 and sys.argv[1] == "--self-test":
         return self_test()
+    if "--probe" in sys.argv:
+        rest = [a for a in sys.argv[1:] if a != "--probe"]
+        if len(rest) < 3:
+            sys.stderr.write("usage: ident-offline-executor.py --probe <apk> <outdir> <spec.json>\n")
+            return 2
+        return probe(rest[0], rest[1], rest[2])
     if "--watch" in sys.argv:
         rest = [a for a in sys.argv[1:] if a != "--watch"]
         if len(rest) < 2:
