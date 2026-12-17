@@ -1,4 +1,4 @@
-// CORTEX v5.162.5 — the decision surface over the approval queue.
+// CORTEX v5.162.6 — the decision surface over the approval queue.
 //
 // The auditor portal asks one question of this module: given the approvals this auditor can see, which
 // ones deserve a decision first, and what would each choice cost. The reasoning lives in
@@ -10,11 +10,12 @@
 // and nothing here can change an approval. Acting on a report stays in the approval queue, through
 // /v1/auditor/approvals/{id}/decision, by a person.
 //
-// One limit is stated rather than papered over: the approvals feed carries created_at, expires_at and a
-// count of approving votes, and nothing else. It does not carry the time of the newest vote, so the
-// engine's "last movement" for an approval is its creation time. That makes a stale-approval signal
-// conservative - it never calls something fresh when it is not - and it is the only field the mapping
-// has to approximate.
+// The approvals feed carries created_at, expires_at, a count of approving votes and, since v5.162.6,
+// lastVoteAt: the time of the newest vote on that request, read from the vote rows themselves. The
+// engine's "last movement" is the newest vote when there is one, because that is the last time anything
+// happened to the request. Where there is no vote, creation is genuinely the last movement, so
+// created_at is the answer and not an approximation of one. A feed that does not carry the field at all
+// (an older server) maps exactly as it did before this release: creation time, conservative.
 
 import {
   buildDecisionSet,
@@ -23,7 +24,7 @@ import {
   DECISION_ENGINE_VERSION,
 } from './decision-engine.js';
 
-export const SURFACE_VERSION = '1.0.0';
+export const SURFACE_VERSION = '1.1.0';
 
 export const CONFIDENCE_LEVELS = Object.freeze(['high', 'medium', 'low']);
 export const SUBJECT_KINDS = Object.freeze(['approval']);
@@ -40,6 +41,11 @@ export function approvalToRow(approval, now) {
   const approvedCount = Number(approval?.approvedCount) || 0;
   const expiresAt = Number(approval?.expiresAt);
   const createdAt = Number(approval?.createdAt);
+  /* The newest vote is the last time this request moved. lastVoteAt arrives as a number of milliseconds
+     and as null when nobody has voted; 0, a negative or anything non-numeric is treated as absent rather
+     than as the epoch, which would make a request look decades stale. */
+  const lastVoteAt = Number(approval?.lastVoteAt);
+  const movedAt = Number.isFinite(lastVoteAt) && lastVoteAt > 0 ? lastVoteAt : null;
   let engineStatus;
   if (status === 'approved') engineStatus = 'done';
   else if (status === 'rejected' || status === 'expired') engineStatus = 'cancelled';
@@ -53,7 +59,7 @@ export function approvalToRow(approval, now) {
     priority: 'medium',
     dueAt: Number.isFinite(expiresAt) && expiresAt > 0 ? expiresAt : null,
     createdAt: Number.isFinite(createdAt) && createdAt > 0 ? createdAt : null,
-    updatedAt: Number.isFinite(createdAt) && createdAt > 0 ? createdAt : null,
+    updatedAt: movedAt !== null ? movedAt : (Number.isFinite(createdAt) && createdAt > 0 ? createdAt : null),
     completedAt: null,
     // Kept beside the engine's fields so a rendered card can name the request it is about.
     approval: {
