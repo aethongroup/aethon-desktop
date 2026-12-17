@@ -66,6 +66,15 @@ decide() { # <served_version> <served_build> <tree_version> <tree_build> [<reid_
   printf 'collision\n'
 }
 
+# Two ids about the same build, spelled differently, are one build. The host writes the product prefix into
+# version.json's build ("forge-v13bb264") and the build document writes the bare id ("v13bb264"), and the
+# pre-check below compared them as strings and refused a correct deploy for the prefix. Measured 2026-12-17
+# on run 50079763528: "SITE DISAGREES WITH ITSELF: https://aethonforge.pages.dev/version.json says build
+# forge-v13bb264 and the build document it serves says v13bb264" - one build, named twice, and FORGE's site
+# deploy stopped for it. The refusal is right when the ids really differ; it has to look at the id, not at
+# the spelling.
+strip_product_prefix() { local p="${2:-$PRODUCT}"; printf '%s' "$1" | sed -E "s/^${p}-//"; }
+
 if [ "$SELFTEST" = "1" ]; then
   F=0
   want() { # <wanted> <sv> <sb> <tv> <tb> [<reid_from> <reid_to>]
@@ -85,7 +94,17 @@ if [ "$SELFTEST" = "1" ]; then
   want collision  1.5.20 vaa9248f 1.5.20 vdeadbee vaa9248f v9e0a206   # same label, a build the entry does not name
   want collision  1.5.20 vOTHER01 1.5.20 v9e0a206 vaa9248f v9e0a206   # the entry's "from" is spent: the site moved
   want collision  1.5.20 vaa9248f 1.5.20 v9e0a206                    # no entry declared at all
-  [ "$F" = 0 ] && { echo "self-test: 10 of 10 outcomes correct, a collision is one of them, and the one declared re-id fires for exactly one pair"; exit 0; }
+  # The served-side pre-check: two spellings of one id are one build, and two ids are two builds. Run 50079763528
+  # is the first case - FORGE's site deploy refused for a prefix.
+  same_id() { # <a> <b> <want same|differ>
+    if [ "$(strip_product_prefix "$1" forge)" = "$(strip_product_prefix "$2" forge)" ]; then got=same; else got=differ; fi
+    if [ "$got" = "$3" ]; then echo "PASS self-test: served $1 vs $2 -> $got"
+    else echo "SELF-TEST FAIL: served $1 vs $2 wanted $3, got $got"; F=$((F+1)); fi
+  }
+  same_id forge-v13bb264 v13bb264 same     # run 50079763528: one build, two spellings
+  same_id v13bb264 v13bb264 same           # neither carries the prefix
+  same_id forge-v13bb264 forge-vc331498 differ   # two builds, both prefixed
+  [ "$F" = 0 ] && { echo "self-test: 13 of 13 outcomes correct, a collision is one of them, the one declared re-id fires for exactly one pair, and two spellings of one served id are one build"; exit 0; }
   echo "self-test: $F outcome(s) wrong"; exit 1
 fi
 
@@ -167,7 +186,8 @@ if [ -z "$SERVED_BUILD_JSON" ]; then
 try: print(json.load(sys.stdin).get('build') or '')
 except Exception: print('')" 2>/dev/null)
 fi
-if [ -n "$SERVED_BUILD" ] && [ -n "$SERVED_BUILD_JSON" ] && [ "$SERVED_BUILD" != "$SERVED_BUILD_JSON" ]; then
+if [ -n "$SERVED_BUILD" ] && [ -n "$SERVED_BUILD_JSON" ] \
+   && [ "$(strip_product_prefix "$SERVED_BUILD")" != "$(strip_product_prefix "$SERVED_BUILD_JSON")" ]; then
   echo "SITE DISAGREES WITH ITSELF: $SITE/$VERSION_DOC says build $SERVED_BUILD and the build document it serves says $SERVED_BUILD_JSON."
   echo "  This is not this tree's fault and nothing here was compared: the host is serving two answers about which"
   echo "  build it is, so any verdict about a new tree would be a verdict about the wrong one. Redeploy the site,"
