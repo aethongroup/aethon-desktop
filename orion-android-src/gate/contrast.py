@@ -144,55 +144,34 @@ def percentile(sorted_vals, p):
 
 
 def core_mask(lit_px, bare_px, x0, y0, x1, y1):
-    """Which pixels in the box are the glyph, found by contrast with the box's own range.
+    """Which pixels in the box are the glyph: the ones the label painted.
 
-    THE GLYPH IS THE EXTREME THE LABEL PAINTED, NOT A COLOUR ANYONE WAS TOLD. Until 2026-12-14 this kept a
-    pixel only if it was within CORE_DISTANCE of the declared text colour, an absolute test that found nothing
-    on this page: a label's glyph is thin and its five-layer black text shadow covers the middle of the box, so
-    the centre is dark while the declared colour is near-white, and every row read "0 core px" and fell back
-    to judging the box under the name of the core.
+    Three attempts, and the third is the one the frames support. Until 2026-12-14 this kept a pixel only if it
+    was within CORE_DISTANCE of the declared text colour, an absolute test that found nothing on this page. Then
+    it kept the extreme decile of the lit box - the darkest tenth, or the brightest tenth, with the end chosen
+    by the declared colour - and that found the wallpaper instead of the ink: on 2026-12-17 the Files box at
+    844x390/dark holds 40 painted pixels and the row reported 1, because the darkest tenth of that box is pure
+    (0,0,0) wall and shadow that never moved, while the ink sits a few levels up at (39,32,48). The same at the
+    bright end, where the wall out-shines the ink. A decile that finds the wallpaper and then reports that the
+    wallpaper did not move is an instrument measuring the wrong pixels and calling the answer empty.
 
-    Then it became relative - the extreme decile of luminance in the box is the candidate core - but the END
-    was still chosen by the declared colour: brightest decile if the declared ink is lighter than the bare
-    box, darkest if it is darker. On 2026-12-17 that was the whole of ORION's contrast failure. The declared
-    colour comes from the fit probe, which reads the label before the page has finished choosing its ink
-    (inkLabels re-inks ~40 ms after any change, and the gate holds the ink it finds). On the light rows the
-    probe declared white, the page then inked black, and the mask went looking at the brightest decile of a box
-    whose ink was the darkest thing in it - so four labels read "no pixel in the box was at its extreme" and
-    the fifth held 1 px, on a page whose ink was correct all along.
-
-    So the end is not declared any more, it is measured: take both extreme deciles, keep the pixels in each
-    that the label actually painted, and the ink is the end that moved more. A stale or wrong declared colour
-    can no longer point the mask at the wrong end of the box, because there is no declared colour in the
-    decision at all.
+    So there is no decile and no declared colour. The mask is every pixel the label painted: the ones that
+    differ between the lit frame and the bare one, which is the only thing in the box that can be the label by
+    definition. The three guards in plausible_core are what keep this honest - an empty mask refuses, one under
+    the floor refuses, and one covering the whole box refuses, which is what stops a moving wall from being
+    scored as a glyph.
     """
-    px = [(x, y) for y in range(y0, y1) for x in range(x0, x1)]
-    if not px:
-        return set()
-    ranked = sorted((lum(*lit_px[x, y]), x, y) for (x, y) in px)
-    k = max(1, len(ranked) // 10)
-
-    def painted(group):
-        """The pixels of this decile the label painted, and how far they moved."""
-        out = set()
-        moved = 0.0
-        for _, x, y in group:
+    mask = set()
+    for y in range(y0, y1):
+        for x in range(x0, x1):
             pr, pg, pb = lit_px[x, y]
             br, bg_, bb = bare_px[x, y]
-            d = ((pr - br) ** 2 + (pg - bg_) ** 2 + (pb - bb) ** 2) ** 0.5
-            if d > 8:
-                out.add((x, y))
-                moved += d
-        return out, moved
-
-    dark_end, dark_moved = painted(ranked[:k])
-    light_end, light_moved = painted(ranked[-k:])
-    # Strictly greater, so a box where neither end moved - no ink at all - returns the empty mask and the row
-    # says it could not measure, rather than picking an end on a tie.
-    return dark_end if dark_moved >= light_moved else light_end
+            if ((pr - br) ** 2 + (pg - bg_) ** 2 + (pb - bb) ** 2) ** 0.5 > 8:
+                mask.add((x, y))
+    return mask
 
 
-def plausible_core(mask, x0, y0, x1, y1, floor=12):
+def plausible_core(mask, x0, y0, x1, y1, floor=12, raw=None):
     """Whether a mask is a glyph at all. Returns (ok, why) - the guards that stop the relative mask from
     becoming the next thing that measures something else and keeps its name.
 
@@ -205,6 +184,18 @@ def plausible_core(mask, x0, y0, x1, y1, floor=12):
     ys = [p[1] for p in mask]
     bw, bh = max(xs) - min(xs) + 1, max(ys) - min(ys) + 1
     box = float((x1 - x0) * (y1 - y0))
+    # THE WHOLE-BOX GUARD IS MEASURED ON WHAT THE LABEL PAINTED, NOT ON THE ERODED SET. Erosion takes two
+    # pixels off every edge, so a mask covering the entire box erodes to 0.72 of it and slips past a guard
+    # that only ever saw the eroded copy - which is how a moving wall would be read as a glyph. `raw` is the
+    # mask before erosion, and the guard uses it when it is given.
+    if raw is not None:
+        rxs = [p[0] for p in raw]
+        rys = [p[1] for p in raw]
+        if rxs:
+            rbw, rbh = max(rxs) - min(rxs) + 1, max(rys) - min(rys) + 1
+            if (rbw * rbh) >= 0.9 * box:
+                return False, ('the extreme covered %d of %d px of the box, which is the whole box and not a glyph'
+                               % (rbw * rbh, int(box)))
     if len(mask) < floor:
         return False, ('the extreme held only %d px, fewer than the %d a glyph core needs on this panel'
                        % (len(mask), floor))
@@ -461,7 +452,7 @@ def main():
                     continue
                 core = core_mask(lpx, bpx, x0, y0, x1, y1)
                 interior = erode(core, FRINGE_PX) or core
-                good, why = plausible_core(interior, x0, y0, x1, y1, CORE_FLOOR)
+                good, why = plausible_core(interior, x0, y0, x1, y1, CORE_FLOOR, raw=core)
                 if not good:
                     stat_why = why
                     interior = set()
@@ -945,6 +936,21 @@ def self_test():
             return None, why, len(core)
         vals = sorted(ratio(lit[p], bare[p]) for p in interior)
         return percentile(vals, 0.5), '', len(interior)
+
+    # A MOVING WALL MUST NOT BE READ AS A GLYPH. With the decile gone, the mask is every pixel that changed, so
+    # the whole-box guard is the only thing between a real measurement and a wallpaper that moved between the
+    # two captures being scored as ink. This plants exactly that: a box whose every pixel differs by more than
+    # the threshold, which must come back refused as the whole box and not as a reading.
+    total += 1
+    W, H = 40, 20
+    _bare = {(x, y): (40, 40, 40) for x in range(W) for y in range(H)}
+    _moved = {(x, y): (90, 90, 90) for x in range(W) for y in range(H)}
+    _whole = core_mask(_moved, _bare, 0, 0, W, H)
+    _g, _w = plausible_core(erode(_whole, FRINGE_PX) or _whole, 0, 0, W, H, min_core_px(720), raw=_whole)
+    if (not _g) and 'the whole box' in _w:
+        ok += 1; print('ok   a box where every pixel moved is refused as the whole box, not read as ink')
+    else:
+        print('FAIL a wholly-moved box came back %r (%s)' % (_g, _w))
 
     # THE END IS MEASURED, NOT DECLARED. The regression this replaced: the mask was told the ink's colour and
     # pointed at the opposite end of the box, so a page whose ink was right read "no pixel in the box was at
