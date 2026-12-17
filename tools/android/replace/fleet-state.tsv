@@ -55,6 +55,22 @@
 #   core(s), <mb> MB RAM, egl <mode>", with "unread" for anything it could not read. A row from that commit
 #   onward that carries no such line is a run whose evidence is incomplete, and the absence means that - not
 #   that the shape was the default.
+#   The number reads 2970 MB on a 3072 MB device and that is right, not a smaller machine: 3072 is the device's
+#   configured size, 2970 is the MemTotal the guest itself reports after the kernel and the emulator reserve
+#   theirs. Do not "correct" it to 3072 - the line is a reading from inside the guest, and a reading edited to
+#   match the launch line stops being a reading.
+
+# THE PERSON'S ROUTE HAS TWO FORMS, AND EVERY ROW SAYS WHICH IT USED (written 2026-12-17 10:15Z):
+#   the check opens the app the way a person would, and it can only tap the icon when it can find the icon by
+#   name - which needs the build's label to be a string literal in the resource table. When it is, the row says
+#   "a real icon tap" and the coordinates it tapped. When it is not (CORTEX, ORION, LUCID, NUR, STASH, ALMAHDY,
+#   PRISM as measured) it falls back to a launcher intent through monkey and the row says that in those words.
+#   Both are the app being opened from outside itself, so the claim - it does not reopen by itself, and it is
+#   the new version when you open it - holds on either route. It is not the same sentence though: an icon tap is
+#   the person's own route and a launcher intent is close to it. The fix is in the check and not in any product:
+#   resolve the label out of the APK instead of looking for a literal, on the next pass through reopen-check.sh.
+#   Until then, do not make the rows uniform by dropping the distinction - a verdict that names its own route is
+#   worth more than a tidy one that hides which route it took.
 
 product	package	receiver commit	published	receiver in the bytes	announcer in the bytes	announcer on main	verdict
 LUCID	com.aethon.lucid	a8b3e53	1.10.67	yes (com.aethon.lucid.update.AfterUpdateReceiver)	yes	yes - UpdateAnnouncer.announce() from onResume	check 49786800990, expect=updated, 1.10.66 -> 1.10.67 (the pair a person holds today): updated - the package moved to 1.10.67; the data directory went 24 KB -> 12688 KB; 0 from the package in the shade; the person's route opened it: yes after 2s -> PASS. Dispatched on the open queue (1 queued, 5 in progress), launch_seconds=150. The app still did not reopen by itself, left nothing in the shade, kept its data, and opened from the person's own route 2s later (monkey, because the build carries no literal label). Measured on: the machine this was measured on: x86_64, API 33, 4 core(s), 2970 MB RAM, egl emulation.
