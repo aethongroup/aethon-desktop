@@ -109,3 +109,28 @@ and the voice button, because the composer carries a violet focus ring and the v
 it. A threshold that passes both points is not a threshold. The real values, measured on the frame the
 gate had just taken: 0.92 for the send control, 0.68 for the voice button. Pick the number from two
 measured points, and write both beside it.
+
+## A page that lags its own feed is quieter than a red run (2026-12-17)
+
+DATUM hub, 2026-12-17: the web job died at "Stamp the build this page is" on `ui/build.json: No such file
+or directory`. The hub source is checked out into `datum-hub/` and the publish step runs there, but the
+stamp still wrote to `ui/` at the workspace root - one path that predates the source moving to its own
+checkout. Four runs went red (#44, #46, #47, with #45 cancelled) and in each of them the other five jobs
+were green, because none of them touch that path.
+
+The red runs were the loud half. The quiet half: the page had not moved since #43 at 11:07:15Z, so
+https://datum-hub-4o8.pages.dev/build.json still said version 1.1.11 / commit 2bd6480 while the feed route
+it reads answered 1.1.14. A page four releases behind the feed, with a green check on the job that would
+have caught it, is the same failure with nobody looking at it.
+
+The lesson is not "watch the runs". The web job does compare the route with the page - but only with the
+page it is about to publish, inside the job that died. Nothing reads the DEPLOYED page's own build.json
+and compares it with the feed. A red run asks a person for attention; a lagging page asks for nothing, so
+the lag needs its own gate: read the live page's version against the route on a schedule, not only inside
+the job that would have republished it.
+
+The same family, one step earlier: an installed app compares versions, so a payload cut at an unchanged
+label is refused by its own guard and the release reaches nobody. ident web run #27 on 773e59c is the
+case - the tree derived v19d78a8 while the site served v6d8de90, both labelled 2.2.61, and the guard
+refused before deploying. That one was loud because a guard read the label. Where no guard reads it, the
+same cut ships nothing and says nothing, which is why the label is gated at the cut, not at the install.

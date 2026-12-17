@@ -217,6 +217,16 @@ jobs:
           # wait between them, and the failure is printed only after all ten disagree. What is compared does not
           # change - the page's bytes, the page's meta, the service worker's cache name, version.json - only
           # how long it is given to become true.
+          # A READER OF version.json IS NOT THE ONLY THING THAT ASKS, AND IT IS NOT THIS STEP. The bare URL is
+          # served from an edge cache (measured 2026-12-17: cache-control public, max-age=60), so a person who
+          # opens it can be reading the previous deploy's document and conclude that the wrong run produced
+          # what is live. Measured that day: at 12:53Z the plain URL still answered bf10f8b / 12:47:36Z while a
+          # cache-busted read answered 3ef00f9 / 12:52:22Z, four minutes after the green run. The two fields
+          # that name a run are source_commit and generated; build and version describe the tree, so two
+          # deploys of an unchanged tree carry the same build id and this step's comparison is satisfied by
+          # either. That is why this step is a check on the bytes and not a provenance record: to say which
+          # run produced the served bytes, read "$SITE/version.json?cb=$(date +%s)" and quote source_commit
+          # and generated - never the plain URL, and never this step's PASS line as evidence about a run.
           attempt=1
           max=10
           ok=0
