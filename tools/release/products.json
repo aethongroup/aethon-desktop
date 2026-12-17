@@ -47,6 +47,14 @@
     ]
   },
   "release_platforms": {
+ "prism": {
+  "platforms": ["windows", "linux"],
+  "assets": {
+   "windows": [".exe", ".exe.sha256"],
+   "linux": [".AppImage", ".AppImage.sha256", ".deb", ".deb.sha256"]
+  },
+  "_note": "The PRISM desktop family, whose tag is prism-v<version> - so the key is the tag family, everything before -v, which is what this file keys on everywhere. Declared 2026-12-17, when the desk lanes started writing build-identity files and handing their release to the publisher. Until then this family was published by its own publish job with a bare gh release edit and no declaration here, so nothing said which platforms a PRISM desktop release must carry."
+ },
     "_note": "What a release of each tag family must carry before it may become public: the platforms that family's own build matrix covers. Keyed by tag family - everything before -v, the same key the identity block uses. One line per family. A family that is not here cannot be published by tools/release/publish-platforms.sh, and the refusal names this file: a missing declaration is not a licence to guess. A family that ships one platform says so - almahdy-android builds a desktop app too, but those builds upload artifacts and have no release of their own, so its release family is android alone.",
     "ferry": [
       "windows",

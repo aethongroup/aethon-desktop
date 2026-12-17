@@ -820,11 +820,33 @@ jobs:
             grep -qxF "$f.sha256" assets.txt || { echo "FAIL: $f was published without a checksum, so its download route serves null"; miss=1; }
           done < assets.txt
           if [ "$miss" -ne 0 ]; then echo "FAIL: an artifact went up without its checksum, so its download route would serve null; leaving prism-v1.0.60 as a draft"; exit 1; fi
-          # Publishing is shipping, and it is the last action: until here the release is a draft and the
-          # route cannot see it, so a failed or cancelled run leaves nothing unverified servable.
-          gh release edit prism-v1.0.60 --repo ${{ github.repository }} --draft=false
-          echo "prism-v1.0.60 is published"
-          echo "every published artifact carries its own checksum"
+          # THE IDENTITY IS READ OUT OF THE ARTEFACT THAT SHIPS, and the publisher asserts it before anything
+          # goes public. PRISM desktop releases carried no build-identity file at all until now, so there was
+          # nothing on a release tying its bytes to a commit: the checksum loop above proves a file matches
+          # itself, and only the identity proves it matches the tree.
+          #
+          # The installer is the thing a person downloads, so its identity comes from inside it - 7z unpacks
+          # the NSIS payload and the script reads app/version.json from what was packed. The AppImage likewise
+          # is extracted by the script. Nothing here reads the workflow's own inputs, because a label written
+          # from those agrees with itself and proves nothing.
+          test -f tools/release/publish-gate.sh || { echo "FAIL: tools/release/publish-gate.sh is not in this checkout, so the publisher this job must use is not here"; exit 1; }
+          if ! command -v 7z >/dev/null 2>&1; then sudo apt-get update -qq && sudo apt-get install -y -qq p7zip-full >/dev/null; fi
+          command -v 7z >/dev/null 2>&1 || { echo "COULD-NOT-RUN: 7z is not on this runner, so the installer's own version.json was not read and no identity can be written from it"; exit 3; }
+          rm -rf /tmp/winx && mkdir -p /tmp/winx
+          7z x -y -o/tmp/winx PRISM-Setup.exe >/dev/null || { echo "COULD-NOT-RUN: the installer could not be unpacked, so its packaged version.json was not read"; exit 3; }
+          bash tools/release/write-build-identity.sh --container win --version 1.0.60 --source-sha "${GITHUB_SHA}" --from /tmp/winx --out build-identity-win.json
+          bash tools/release/write-build-identity.sh --container linux --version 1.0.60 --source-sha "${GITHUB_SHA}" --from PRISM-Linux-x86_64.AppImage --out build-identity-linux.json
+          gh release upload prism-v1.0.60 build-identity-win.json build-identity-linux.json --repo ${{ github.repository }} --clobber
+          cat > /tmp/expect.json <<'EXPECT'
+          [
+           {"container":"windows","identity_container":"win","asset":"PRISM-Setup.exe","identity":"build-identity-win.json"},
+           {"container":"linux","identity_container":"linux","asset":"PRISM-Linux-x86_64.AppImage","identity":"build-identity-linux.json"},
+           {"container":"linux-deb","identity_container":"linux","asset":"PRISM-Linux-amd64.deb","identity":"build-identity-linux.json"}
+          ]
+          EXPECT
+          # One publisher, and it writes the platform set from what it asserted before it sets draft=false.
+          bash tools/release/publish-gate.sh --tag prism-v1.0.60 --version 1.0.60 --expect /tmp/expect.json --apply
+          echo "every published artifact carries its own checksum and its identity"
       - name: Every secret this run needed was read through the guard
         if: always()
         # The half that survives the next workflow: a run that never called the guard cannot report
