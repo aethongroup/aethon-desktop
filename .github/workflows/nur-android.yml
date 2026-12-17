@@ -1442,7 +1442,8 @@ jobs:
           # refusing to run when it is empty. Same refusal, named where the lint can see it.
           : "${DL_WORKER_HOST:?DL_WORKER_HOST is not set, so the host the router answers on is unknown and the feed could not be asked}"
           : "${FEED_ROUTE_BASE:?DL_WORKER_HOST is not set, so the host the router answers on is unknown and the feed could not be asked}"
-          bash tools/release/ask-feed-rebuild.sh      - name: Every secret this run needed was read through the guard
+          bash tools/release/ask-feed-rebuild.sh
+      - name: Every secret this run needed was read through the guard
         if: always()
         # The half that survives the next workflow: a run that never called the guard cannot report
         # success, because this step asks for the marker the guard leaves and exits 3 without it.

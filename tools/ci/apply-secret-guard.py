@@ -23,6 +23,54 @@ import yaml
 GUARD = 'require-secret.sh'
 
 
+class Strict(yaml.SafeLoader):
+    """A loader that refuses a duplicate key instead of keeping the last one.
+
+    A tolerant parse said the nur-android edit was valid while the file had two `run:` keys in one step, because
+    the inserted step's first line had been joined to the line above and never started a list item. YAML keeps the
+    last of two identical keys and says nothing; GitHub refuses the whole file and the run is a zero-job run named
+    by its path. So every edit here is checked with a parser that refuses what GitHub refuses.
+    """
+
+
+def _unique(loader, node, deep=False):
+    seen = set()
+    for k, _ in node.value:
+        key = loader.construct_object(k, deep=deep)
+        if key in seen:
+            raise ValueError('duplicate key %r at line %d' % (key, k.start_mark.line + 1))
+        seen.add(key)
+    return yaml.SafeLoader.construct_mapping(loader, node, deep=deep)
+
+
+Strict.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _unique)
+
+
+def strict_load(text):
+    return yaml.load(text, Loader=Strict)
+
+
+def step_names(doc):
+    """Every step name in the document, in job order."""
+    out = []
+    for job in (doc.get('jobs') or {}).values():
+        if not isinstance(job, dict):
+            continue
+        for st in (job.get('steps') or []):
+            if isinstance(st, dict):
+                out.append(st.get('name') or '<unnamed>')
+    return out
+
+
+def joined_step(text):
+    """True when a `- name:` appears mid-line, which is how the nur-android edit swallowed a step."""
+    for line in text.splitlines():
+        i = line.find('      - name:')
+        if i > 0:
+            return True
+    return False
+
+
 def job_bounds(lines):
     """[(start, end, name)] for each job block, in file order.
 
@@ -72,6 +120,8 @@ def insert(text, secret, why):
              '        env:\n'
              '          %s: ${{ secrets.%s }}\n'
              '        run: bash tools/ci/%s %s --why "%s"\n' % (secret, secret, GUARD, secret, why))
+    if not lines[steps_at].endswith('\n'):
+        lines[steps_at] = lines[steps_at] + '\n'
     lines.insert(steps_at + 1, guard)
     # Recompute: the assertion goes at the end of the LAST job's steps
     jobs = job_bounds(lines)
@@ -91,11 +141,58 @@ def insert(text, secret, why):
                  '        # The half that survives the next workflow: a run that never called the guard cannot report\n'
                  '        # success, because this step asks for the marker the guard leaves and exits 3 without it.\n'
                  '        run: bash tools/ci/%s --assert-guarded %s\n' % (GUARD, secret))
+    if insert_at > 0 and not lines[insert_at - 1].endswith('\n'):
+        lines[insert_at - 1] = lines[insert_at - 1] + '\n'
     lines.insert(insert_at, assertion)
     return ''.join(lines), 'guard in %s, assertion in %s' % (first_name, last_name)
 
 
+def verify(paths, rev):
+    import subprocess
+    bad = 0
+    for p in paths:
+        try:
+            old = subprocess.run(['git', 'show', '%s:%s' % (rev, p)], capture_output=True, text=True, check=True).stdout
+        except subprocess.CalledProcessError:
+            old = None
+        try:
+            new = open(p, encoding='utf-8').read()
+            after = step_names(strict_load(new))
+        except (OSError, yaml.YAMLError, ValueError) as e:
+            print('BROKEN %-56s %s' % (os.path.basename(p), str(e).splitlines()[0]))
+            bad += 1
+            continue
+        if joined_step(new):
+            print('BROKEN %-56s a `- name:` sits mid-line' % os.path.basename(p))
+            bad += 1
+            continue
+        if old is not None:
+            try:
+                before = step_names(strict_load(old))
+            except (yaml.YAMLError, ValueError):
+                before = None
+            if before is not None and len(after) != len(before) + 2:
+                # A lane guarded across two commits gains one step in this range and has both halves already;
+                # the names are what decide, and the count is only a second opinion.
+                has_both = (any(n.startswith(('The token this job needs', 'The token this job deploys with')) for n in after)
+                            and any(n.startswith('Every secret this run needed') for n in after))
+                if not has_both:
+                    print('BROKEN %-56s steps %d -> %d, expected +2' % (os.path.basename(p), len(before), len(after)))
+                    bad += 1
+    print('%d file(s) checked, %d broken' % (len(paths), bad))
+    return 0 if bad == 0 else 1
+
+
 def main(argv):
+    if '--verify' in argv:
+        import subprocess
+        rev = 'HEAD~1'
+        for i, a in enumerate(argv):
+            if a == '--rev' and i + 1 < len(argv):
+                rev = argv[i + 1]
+        out = subprocess.run(['git', 'diff', '--name-only', rev, '--', '.github/workflows'],
+                             capture_output=True, text=True).stdout.split()
+        return verify(out, rev)
     if '--all' in argv:
         root = os.path.join('.github', 'workflows')
         names = sorted(n for n in os.listdir(root) if n.endswith('.yml'))
@@ -129,9 +226,22 @@ def main(argv):
             skipped.append((p, note))
             continue
         try:
-            yaml.safe_load(new)
-        except yaml.YAMLError as e:
-            skipped.append((p, 'the edit would not parse: %s' % str(e).splitlines()[0]))
+            before = step_names(strict_load(text))
+            after = step_names(strict_load(new))
+        except (yaml.YAMLError, ValueError) as e:
+            skipped.append((p, 'the edit would not parse under a parser that refuses duplicate keys: %s'
+                            % str(e).splitlines()[0]))
+            continue
+        if joined_step(new):
+            skipped.append((p, 'the edit left a `- name:` mid-line, which swallows the step above it'))
+            continue
+        if len(after) != len(before) + 2:
+            skipped.append((p, 'the edit changed the step count by %d, and it adds exactly two'
+                            % (len(after) - len(before))))
+            continue
+        if not any(n.startswith(('The token this job needs', 'The token this job deploys with')) for n in after) or \
+           not any(n.startswith('Every secret this run needed') for n in after):
+            skipped.append((p, 'one of the two steps the edit adds is not in the parsed result'))
             continue
         if not dry:
             open(p, 'w', encoding='utf-8').write(new)

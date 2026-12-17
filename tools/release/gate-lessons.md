@@ -3772,3 +3772,11 @@ The same shape bit the feed re-ask the same day, one level deeper: `feed-reask.s
 single escaped word, so `FEED_REASK=1` died with exit 127 the first time it was ever turned on, and its
 self-test could not see it because the stub it used was one word. A test built from a stub that differs
 from the real caller in the one way that matters tests the stub.
+
+## A converter that validates with a more permissive tool than the one that will judge the output has not validated anything
+
+2026-12-17, in the lane's own words, kept verbatim because it is the most reusable sentence of the day.
+The secret-guard converter wrote `- name:` onto the end of a `run:` line in nur-android.yml, PyYAML
+accepted it because the line was a plain scalar, and GitHub answered with a run that had no job at all -
+which reads as a queue, not as a broken file. The fix validates with the same strict loader that refuses
+duplicate keys, refuses a mid-line `- name:`, and requires the step count to move by exactly two.
