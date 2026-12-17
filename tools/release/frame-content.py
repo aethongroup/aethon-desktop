@@ -49,6 +49,16 @@ def accents_from_theme(path, style):
     except OSError:
         return []
     out = []
+    if not style:
+        # A stylesheet with no data-style look: every --accent it declares, in file order. NUR's app.css is
+        # this shape - 17 accents across its themes and no html[data-style] selector anywhere - so the
+        # checker read nothing, fell back to the shared teal default, and refused a frame that was the app
+        # drawn in its own amber. Measured 2026-12-17 on NUR 0.1.9's linux leg (run 50017996315): the frame
+        # carries 1601 sampled pixels of #9cc08a and 971 of #a8741f; the teal default scores 0, 1, 0, 0.
+        for h in re.findall(r'--accent(?:-hi)?:\s*(#[0-9a-fA-F]{6})\b', css):
+            if h.lower() not in [x.lower() for x in out]:
+                out.append(h)
+        return out
     for m in re.finditer(r'html\[data-style="%s"\][^{]*\{(.*?)\}' % re.escape(style), css, re.S):
         for h in re.findall(r'--accent(?:-hi)?:\s*(#[0-9a-fA-F]{6})\b', m.group(1)):
             if h.lower() not in [x.lower() for x in out]:
