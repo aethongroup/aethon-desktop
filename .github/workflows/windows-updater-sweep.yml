@@ -1,0 +1,171 @@
+name: Windows updater sweep - five products, one report
+
+# WHY. Every declared updater now hands the install over with /S and does not wait - CORTEX, FORGE, PRISM,
+# LUCID and IDENT - and not one of them has ever run on Windows. An empty baseline reads as "done" to everyone
+# who was not in the conversation that emptied it, so the list is closed by measurement rather than by the code
+# reading correctly. The proof already exists as windows-self-update-proof.yml, which takes the product as an
+# input: this workflow is the sweep around it, one row per product, one report.
+#
+# It also carries the trigger that matters more than the clock: dispatch it by hand for one product
+# (inputs.only) BEFORE that product's next release, so a fix does not ship unproven. The weekly run is for
+# regressions; the manual one is for changes.
+#
+# What it will not do is invent a pair. A proof needs an older published build and a newer one, and a product
+# without two published Windows builds is reported as "could not pair" with the reason, in the same table as
+# the passes. A row that quietly did not run is the defect this whole lane exists to remove.
+on:
+  schedule:
+    # Mondays, 06:10 UTC. One run, five products, one report.
+    - cron: '10 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'One product to sweep (LUCID, PRISM, FERRY, CORTEX, FORGE, IDENT). Empty sweeps all of them.'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+  actions: write   # to dispatch the proof and read its conclusion
+
+concurrency:
+  group: windows-updater-sweep
+  cancel-in-progress: false
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        # family: the release tag family this product's desktop builds publish under.
+        # label:  the name the installed app calls itself, which the proof finds the install by.
+        include:
+          - family: lucid-desktop
+            label: LUCID
+          - family: prism-desktop
+            label: PRISM
+          - family: ferry
+            label: FERRY
+          - family: cortex-desktop
+            label: CORTEX
+          - family: forge-desktop
+            label: FORGE
+          - family: ident-desktop
+            label: IDENT
+    steps:
+      - uses: actions/checkout@v4
+      - name: Skip when this run asked for one product
+        id: want
+        env:
+          ONLY: ${{ inputs.only }}
+        run: |
+          set -euo pipefail
+          WANT="${{ matrix.label }}"
+          if [ -n "${ONLY:-}" ] && [ "$ONLY" != "$WANT" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "not sweeping $WANT: this run asked for $ONLY"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Find two published Windows builds to pair
+        id: pair
+        if: steps.want.outputs.skip == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FAMILY: ${{ matrix.family }}
+          LABEL: ${{ matrix.label }}
+        run: |
+          set -euo pipefail
+          # The newest two published, non-draft releases of this family that carry a Windows installer. Sorted by
+          # creation time in the API rather than by tag, because a tag is not in version order.
+          gh api --paginate "repos/${{ github.repository }}/releases?per_page=100" \
+            | jq -s --arg fam "$FAMILY" '
+                [ .[][] | select(.draft|not) | select(.tag_name|startswith($fam + "-v")) ]
+                | map(. + {win: [.assets[] | select(.name|test("\\.exe$"))]})
+                | map(select(.win|length > 0))
+                | sort_by(.created_at) | reverse' > /tmp/rel.json
+          COUNT=$(jq 'length' /tmp/rel.json)
+          echo "family $FAMILY: $COUNT published release(s) with a Windows installer"
+          if [ "$COUNT" -lt 2 ]; then
+            echo "could-pair=false" >> "$GITHUB_OUTPUT"
+            echo "reason=only $COUNT published release(s) with a Windows installer, so there is no older build to update from" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          FROM=$(jq -r '.[1].tag_name' /tmp/rel.json)
+          FROM_URL=$(jq -r '.[1].win[0].browser_download_url' /tmp/rel.json)
+          FROM_SIZE=$(jq -r '.[1].win[0].size' /tmp/rel.json)
+          TO=$(jq -r '.[0].tag_name' /tmp/rel.json)
+          FROM_V=$(printf '%s' "$FROM" | sed -E 's/.*-v//')
+          TO_V=$(printf '%s' "$TO" | sed -E 's/.*-v//')
+          echo "pairing $FROM ($FROM_V) -> $TO ($TO_V)"
+          # The digest the proof installs against. A release asset carries no sha256 in its metadata, so it is
+          # downloaded and hashed here rather than assumed - the proof refuses bytes that do not match.
+          curl -fsSL -o /tmp/from.exe "$FROM_URL"
+          GOT_SIZE=$(stat -c %s /tmp/from.exe)
+          [ "$GOT_SIZE" = "$FROM_SIZE" ] || { echo "could-pair=false" >> "$GITHUB_OUTPUT"; echo "reason=the downloaded $FROM is $GOT_SIZE bytes and the release says $FROM_SIZE" >> "$GITHUB_OUTPUT"; exit 0; }
+          FROM_SHA=$(sha256sum /tmp/from.exe | cut -d' ' -f1)
+          {
+            echo "could-pair=true"
+            echo "from_url=$FROM_URL"
+            echo "from_sha256=$FROM_SHA"
+            echo "from_version=$FROM_V"
+            echo "to_version=$TO_V"
+          } >> "$GITHUB_OUTPUT"
+      - name: Dispatch the proof and wait for its own conclusion
+        id: proof
+        if: steps.want.outputs.skip == 'false' && steps.pair.outputs.could-pair == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          LABEL: ${{ matrix.label }}
+          FROM_URL: ${{ steps.pair.outputs.from_url }}
+          FROM_SHA: ${{ steps.pair.outputs.from_sha256 }}
+          FROM_V: ${{ steps.pair.outputs.from_version }}
+          TO_V: ${{ steps.pair.outputs.to_version }}
+        run: |
+          set -euo pipefail
+          gh workflow run windows-self-update-proof.yml \
+            -f from_url="$FROM_URL" -f from_sha256="$FROM_SHA" \
+            -f from_version="$FROM_V" -f to_version="$TO_V" \
+            -f label="$LABEL" -f expect=update
+          # The run this dispatch created, found by asking rather than by assuming: the newest run of that
+          # workflow created after now minus a minute.
+          SINCE=$(date -u -d '-1 minute' +%Y-%m-%dT%H:%M:%SZ)
+          RID=""
+          for _ in $(seq 1 20); do
+            RID=$(gh api "repos/${{ github.repository }}/actions/workflows/windows-self-update-proof.yml/runs?per_page=10" \
+              | jq -r --arg since "$SINCE" --arg l "$LABEL" '[.workflow_runs[] | select(.created_at > $since)] | .[0].id // empty')
+            [ -n "$RID" ] && break
+            sleep 10
+          done
+          [ -n "$RID" ] || { echo "conclusion=could-not-run"; echo "detail=the dispatched proof did not appear in the runs list"; exit 0; }
+          echo "dispatched proof run $RID for $LABEL ($FROM_V -> $TO_V)"
+          # Bounded wait. The proof itself budgets its own press and its own polling; this only has to outlast it.
+          for _ in $(seq 1 100); do
+            ST=$(gh api "repos/${{ github.repository }}/actions/runs/$RID" --jq '.status')
+            [ "$ST" = "completed" ] && break
+            sleep 30
+          done
+          CONC=$(gh api "repos/${{ github.repository }}/actions/runs/$RID" --jq '.conclusion')
+          {
+            echo "conclusion=${CONC:-could-not-run}"
+            echo "detail=run $RID, $FROM_V -> $TO_V"
+          } >> "$GITHUB_OUTPUT"
+      - name: One line for this product
+        if: steps.want.outputs.skip == 'false'
+        run: |
+          set -euo pipefail
+          L="${{ matrix.label }}"
+          if [ "${{ steps.pair.outputs.could-pair }}" != "true" ]; then
+            echo "| $L | could not pair | ${{ steps.pair.outputs.reason }} |" >> "$GITHUB_STEP_SUMMARY"
+            echo "$L: COULD NOT PAIR - ${{ steps.pair.outputs.reason }}"
+            exit 0
+          fi
+          C="${{ steps.proof.outputs.conclusion }}"
+          D="${{ steps.proof.outputs.detail }}"
+          echo "| $L | $C | $D |" >> "$GITHUB_STEP_SUMMARY"
+          echo "$L: $C ($D)"
+          # The sweep does not fail on one product's red: the report is the product, and a failed job would hide
+          # the four other rows behind a single red mark. The summary above is what a person reads.
