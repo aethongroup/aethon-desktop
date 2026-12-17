@@ -161,11 +161,19 @@ jobs:
           if [ "${{ steps.pair.outputs.could-pair }}" != "true" ]; then
             echo "| $L | could not pair | ${{ steps.pair.outputs.reason }} |" >> "$GITHUB_STEP_SUMMARY"
             echo "$L: COULD NOT PAIR - ${{ steps.pair.outputs.reason }}"
-            exit 0
+            # NOT PROVEN, so the job is red. A product that cannot be paired has an unproven updater in exactly
+            # the way a product that fails has a broken one; the difference belongs in this row's reason, not in
+            # the job's colour. A green job carrying red rows is a gate that cannot fail at the level anyone
+            # watches, and the product that can never be paired is then the one nobody looks at again.
+            exit 1
           fi
           C="${{ steps.proof.outputs.conclusion }}"
           D="${{ steps.proof.outputs.detail }}"
           echo "| $L | $C | $D |" >> "$GITHUB_STEP_SUMMARY"
           echo "$L: $C ($D)"
-          # The sweep does not fail on one product's red: the report is the product, and a failed job would hide
-          # the four other rows behind a single red mark. The summary above is what a person reads.
+          # RED UNLESS PROVEN. Every matrix job prints its own row whether it passes or fails, so all rows are in
+          # the summary either way - and the job still fails, because a green run with red rows is invisible.
+          if [ "$C" != "success" ]; then
+            echo "::error::$L was not proven: $C ($D)"
+            exit 1
+          fi
