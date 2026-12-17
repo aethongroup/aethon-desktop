@@ -8,6 +8,12 @@ conversation gets rediscovered by somebody with less patience, usually by reorde
 
 ## Why each step precedes the next
 
+**The source before the APK.** The build refuses when `prism-android-src/app/build.gradle` and the dispatch
+disagree, and it is right to: a version typed at dispatch and a version compiled into the package are two
+different facts, and only the second one ends up inside the APK. So `build.gradle` carries the new
+versionName and versionCode before the build is dispatched - 10138 for 1.0.138, read from the published APK's
+own manifest rather than incremented from a note.
+
 **The payload before the APK.** The Android build refuses to stamp a version the payload does not carry:
 "the payload is version 1.0.137 and this run would stamp 1.0.138. A number that moves without a payload is a
 repackage; declare repackage=true, or cut a payload tag." A repackage keeps the old version, so a new number
