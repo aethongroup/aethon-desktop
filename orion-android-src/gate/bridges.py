@@ -164,6 +164,20 @@ JS = {
     # loop for the length of the capture block, so what the page chose is what every frame carries;
     # `labels-release` puts it back. It changes no colour and no layout: the labels keep the ink the page chose
     # for this viewport and theme.
+    # WHICH WALL THE INK WAS CHOSEN FOR, beside the ink it chose. inkLabels() picks white or dark for each
+    # label from a tone map built from one wallpaper image, and on 2026-12-17 the five home-grid labels came
+    # out white on a near-white wall at 800x360/light: the gate refused to measure them, which is right, but
+    # the log could not say whether the map read a dark wall or the choice itself was wrong. window.__inkUrl
+    # is the key that map was built for (image|theme|viewport), so this prints the wall it thought it was
+    # over and the ink each label got, instead of leaving a reader to infer both from the picture.
+    'ink-report': ("(function(){var out={inkKey:window.__inkUrl||'',"
+                   "theme:(document.documentElement.classList.contains('light')?'light':'dark'),"
+                   "labels:[].slice.call(document.querySelectorAll('.hg span')).map(function(sp){"
+                   "var b=sp.getBoundingClientRect();var cs=getComputedStyle(sp);"
+                   "return {t:(sp.textContent||'').trim(),color:cs.color,"
+                   "stroke:cs.webkitTextStrokeColor||'',"
+                   "box:[Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)]}})};"
+                   "return JSON.stringify(out)})()"),
     'labels-hold': ("(function(){"
                     "if(window.__gbInkHold)return 'already held';"
                     "var g=document.getElementById('homegrid');"

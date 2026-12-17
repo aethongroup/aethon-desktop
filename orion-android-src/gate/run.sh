@@ -567,6 +567,10 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
     esac
   done
   echo "  ink: ${ink_held:-the bridge did not answer, so the page may re-ink between frames}"
+  # The ink and the wall it was chosen for, printed with the row. A contrast row that says a label has no
+  # glyph core is only actionable if the log also says what colour the page inked it and which wallpaper
+  # image the map behind that choice was built from.
+  echo "  ink report: $(python3 "$G/bridges.py" ink-report 2>&1 | tail -1 || echo 'the bridge did not answer, so which wall the ink was chosen for was not recorded')"
   for i in 1 2 3 4 5; do
     f="ev/lit-$1-$2-$i.png"
     python3 "$G/bridges.py" shot "$f" >/dev/null 2>&1 || true
