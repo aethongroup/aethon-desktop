@@ -1,0 +1,126 @@
+name: i18n route fill - one slice on a runner, with its spend recorded
+# Why this exists. On 2026-12-17 four languages were filled by four hand runs, and nobody could say where the
+# day's Workers AI ration went: a hand run leaves no runner record, no start time, and a ledger that
+# tools/release/ai-spend.mjs writes to AI_SPEND_LEDGER, else a checkout of aethongroup/ai-spend, else the
+# machine's own home. Its own comment calls that last one "a fork of the ledger the moment one exists - a lane
+# that books to its own home has spent the account without saying so in the place anyone reads".
+#
+# So a fill runs here, where the ledger is a file in the run: the path is set below, the report prints by
+# product and route at the end whether the fill succeeded or not, and the rows are uploaded as an artifact.
+#
+# It does not schedule itself, and it does not commit. Dispatch is a person's decision because the pool is
+# shared and this workflow cannot yet read how much of it is left - datum-tr has no GET on /spend, only a POST
+# that books a row. And the packs it writes are uploaded as an artifact for a person to commit, because a run
+# that both spends the account and pushes the result is two promises in one step.
+#
+# A refused call books 0 neurons on purpose, so these rows record cost and not pressure. That is why the run
+# fails when it booked nothing at all: a fill that spent nothing and booked nothing is indistinguishable from a
+# fill that spent everything and lost the receipt.
+on:
+  workflow_dispatch:
+    inputs:
+      product:
+        description: 'the product whose packs are filled (prism, lucid, stash, eon)'
+        required: true
+        default: 'prism'
+        type: string
+      dir:
+        description: 'the pack directory'
+        required: true
+        default: 'prism/desk-src/app/i18n'
+        type: string
+      kind:
+        description: 'json or js'
+        required: true
+        default: 'json'
+        type: choice
+        options: [json, js]
+      locales:
+        description: 'comma-separated locales, or empty for the eighteen route-only codes'
+        required: false
+        default: ''
+        type: string
+      route:
+        description: 'the translate route to spend'
+        required: true
+        default: 'translate'
+        type: choice
+        options: [translate, instruct]
+      budget_minutes:
+        description: 'wall-clock budget for the fill; it stops itself at this deadline'
+        required: true
+        default: '8'
+        type: string
+permissions:
+  contents: read
+concurrency:
+  # One fill at a time, because they share one account pool: two in flight is the race this workflow exists to
+  # make visible. cancel-in-progress is false on purpose - a cancelled fill has already spent what it spent.
+  group: i18n-route-fill
+  cancel-in-progress: false
+jobs:
+  fill:
+    name: Fill one slice, and say what it spent
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: The ledger is a file in this run, not a machine's home
+        # Printed before anything spends, because a lane that books to the wrong place is the defect this
+        # workflow was built for and it is invisible from the outside once the run is over.
+        run: |
+          set -uo pipefail
+          echo "AI_SPEND_LEDGER=$GITHUB_WORKSPACE/ai-spend.jsonl" >> "$GITHUB_ENV"
+          AI_SPEND_LEDGER="$GITHUB_WORKSPACE/ai-spend.jsonl" node -e '
+            import("./tools/release/ai-spend.mjs").then((m) => {
+              console.log("ledger: " + m.LEDGER);
+              if (!m.LEDGER_IS_FLEET) { console.error("REFUSING: this run would book to a machine home rather than a ledger named for the run"); process.exit(1); }
+            });'
+
+      - name: Fill
+        # The script writes the packs it fills into the checkout; nothing is committed from here.
+        run: |
+          set -uo pipefail
+          args=( "${{ inputs.product }}" "${{ inputs.dir }}" "${{ inputs.kind }}" "${{ inputs.budget_minutes }}" --route "${{ inputs.route }}" )
+          if [ -n "${{ inputs.locales }}" ]; then args+=( --locales "${{ inputs.locales }}" ); fi
+          echo "fill: node tools/release/i18n_route_fill.mjs ${args[*]}"
+          node tools/release/i18n_route_fill.mjs "${args[@]}"
+
+      - name: What this run spent, by product and route
+        if: always()
+        run: |
+          set -uo pipefail
+          node tools/release/ai-spend.mjs --report --days 1 | tee /tmp/spend.txt
+          rows=$(wc -l < "$GITHUB_WORKSPACE/ai-spend.jsonl" 2>/dev/null || echo 0)
+          echo "booked rows: $rows"
+          if [ "$rows" = "0" ]; then
+            echo "FAIL: this run booked no row at all. Either it spent nothing, or it spent and the ledger did not record it - and the second one is the reason this workflow exists."
+            exit 1
+          fi
+
+      - name: The packs this run changed, and the record it wrote
+        if: always()
+        run: |
+          set -uo pipefail
+          git status --porcelain > /tmp/changed.txt || true
+          cat /tmp/changed.txt
+          git diff > /tmp/fill.patch || true
+          ls -l /tmp/filllog-*.json 2>/dev/null || echo "no filllog: the fill did not reach its own record"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: i18n-fill-${{ inputs.product }}-${{ inputs.route }}-${{ github.run_id }}
+          path: |
+            ai-spend.jsonl
+            /tmp/spend.txt
+            /tmp/fill.patch
+            /tmp/changed.txt
+            /tmp/filllog-*.json
+          if-no-files-found: warn
+          retention-days: 30
