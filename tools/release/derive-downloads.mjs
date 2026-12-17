@@ -1388,16 +1388,25 @@ const DESCRIPTION = {
   forge: 'FORGE turns a description of what you want into a multi-page website you can edit, preview and download.',
   eon: 'EON lets you create digital entities with a genome, memory and a published identity, talk to them, and put two to four of them on one task as a squad.',
   lucid: 'LUCID is an AI assistant for chat, code, files and voice that keeps the conversation on the device and needs the internet to answer.',
-  ident: 'IDENT runs automations on your own server: webhooks and schedules start them, steps send email and Slack messages or call an AI model, and each workspace keeps its own secrets and run history.',
-  prism: 'PRISM edits video on a phone: a timeline with effects, keyframes and captions, exported as an MP4 on the device.',
+  /* "on your own server" was the sentence before this one, and the file a visitor downloads is the desktop
+     app, which starts the engine on the machine it is installed on; the Docker server edition is the other
+     way to run the same engine. Naming both is true of both. */
+  ident: 'IDENT runs automations on your own computer or server: webhooks and schedules start a workflow, its steps send email and Slack messages or call an AI model, and each workspace keeps its own secrets and run history.',
+  /* "on a phone" was true of the Android row and wrong for the Windows, macOS and Linux rows beside it, and
+     it is the same editor on all of them. The sentence names what it does, not the device it does it on. */
+  prism: 'PRISM edits video on a timeline with effects, keyframes and captions, and exports an MP4 on the device.',
   cortex: 'CORTEX is a desktop that runs in a browser, with movable windows, a Start menu, its own apps and a cortex:// address.',
-  redline: 'REDLINE shows what your PC is doing while you play: frame rate in an overlay, ready-made looks, a benchmark and saved profiles.',
-  // Arabic because the app is Arabic and it is his workplace's app rather than a DATUM product. On an
-  // English page it reads as the odd one out, which is accurate.
-  almahdy: "المهدي keeps a building-materials yard's accounts: sales and invoices, customers, stock, expenses, and what each worker has taken.",
+  /* REDLINE's Android row monitors the phone, so "your PC" left that row described by nothing. */
+  redline: 'REDLINE shows what your PC or phone is doing while you play: frame rate in an overlay, ready-made styles, a benchmark and saved profiles.',
+  /* The app is Arabic and its name is Arabic; this page is English and its heading already reads ALMAHDY,
+     so the sentence stays in the language of the page and keeps the name it is filed under. */
+  almahdy: "ALMAHDY keeps a building-materials yard's accounts: sales and invoices, customers, stock, expenses, and what each worker has taken.",
   stash: 'STASH takes a link from YouTube, TikTok, Instagram, Facebook or Smule, lets you pick a video or audio format, and keeps the file, and it saves WhatsApp statuses before they go.',
   nur: 'NUR is a Quran app: read the mushaf, memorise, follow prayer times and adhkar, listen to a reciter, and read the stories of the prophets, inside the app and offline.',
-  orion: 'ORION is a full desktop you install on a PC or a phone, with its own apps and its own look.',
+  /* "a full desktop" read as the operating system, and what a visitor gets is the ORION desktop running as
+     an app on the system they already have: it cannot run their programs. True of every row: this is the
+     same desktop the ORION image boots into. */
+  orion: 'ORION is a desktop you install as an app on Windows, Linux, macOS or Android: the same taskbar, windows and built-in programs that the ORION system boots into.',
   ferry: 'FERRY serves a page from your phone over its own hotspot, so any other device can open the address it shows and send files and folders both ways in a browser - no internet, no account, no cable, and nothing to install on the other side.',
   alhayat: 'The classroom: lessons, a code editor and your progress.',
   'alhayat-room': 'The room you join with a code: chat, screen share and voice.'
@@ -1405,10 +1414,10 @@ const DESCRIPTION = {
 
 /* The products whose owner has not yet said, in one sentence, what the product is for - with the reason,
    because a name alone reads as an oversight. Printed by the generation on every run.
-   The list is the debt, not the plan. When it is empty the check below becomes a hard fail, and a product
-   in the door's table with no description then stops the generation instead of shipping a page that says
-   nothing about itself. Nobody writes these from memory: each one comes from the lane that owns the
-   product - one sentence, plain English, what a person gets.
+   The list is the debt, not the plan, and it does not disarm the check: the hard fail below is on a product
+   that has a build and no sentence, so this list can only ever hold a product with nothing to download
+   yet, and an empty list is the same rule with no exceptions left. Nobody writes these from memory: each
+   one comes from the lane that owns the product - one sentence, plain English, what a person gets.
    ORION Simulator is the last one and it is here on purpose rather than by omission. */
 const DESCRIPTION_DEBT = {
   'orion-sim': 'every platform row for it is a reason rather than an asset, and its only release is a prerelease the device gate uses, so there is no build a sentence could be true of. Held line, for the day the first public build exists: "ORION Simulator runs the ORION desktop on Windows so you can try it without installing the system."'
@@ -5362,6 +5371,16 @@ console.log(`\n${resolvedCount} platform(s) resolved, ${missing} declared-but-un
     for (const p of unlisted) console.log(`  ${p} (unlisted by decision, not a missing sentence): ${DESCRIPTION_UNLISTED[p]}`);
   } else {
     console.log("\ndescriptions: every product in the door's table carries one");
+  }
+  /* THE HARD FAIL, and why it is not gated on the debt being empty: DESCRIPTION_DEBT names products whose
+     sentence cannot be written yet because there is nothing to download (orion-sim alone, today), and a
+     debt that never empties would leave the check decorative forever. The rule is the one the debt's own
+     comment promised, applied where it can be true: a product with a build to offer and no sentence stops
+     the run. Once the debt empties this is the whole rule, unchanged. */
+  const owesWithBuild = owed.filter((p) => hasARow(p));
+  if (owesWithBuild.length) {
+    console.error(`FAIL: ${owesWithBuild.join(', ')} ${owesWithBuild.length === 1 ? 'has a build' : 'have builds'} on the page and no sentence in DESCRIPTION. A product a person can download must say what it is for; DESCRIPTION_DEBT is only for a product with nothing to download yet.`);
+    process.exit(1);
   }
 }
 
