@@ -268,7 +268,14 @@ const I = {
   code: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/></svg>',
   send: '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M3 11.5 21 3l-6.5 18-3.2-7.3z"/></svg>'
 };
-const dirArrow = () => (state.lang === "ar" ? I.back : I.chev);
+/* The two chevrons, named by what they mean rather than by where they point, because where they point
+depends on the interface's direction. A chevron is a direction glyph: in Arabic the reading order runs
+right to left, so "back" leaves to the RIGHT and "go in" leads to the LEFT. The old single helper
+returned the left chevron for Arabic and the right one for English for BOTH jobs, which is exactly
+backwards in each language: the back button pointed forwards and every row's "go in" arrow pointed out
+of the row. */
+const fwdArrow = () => (state.lang === "ar" ? I.back : I.chev);   // into the row, with the reading order
+const backArrow = () => (state.lang === "ar" ? I.chev : I.back);  // out of the screen, against it
 
 /* ---------- shell ---------- */
 function clock() {
@@ -535,7 +542,7 @@ function viewRoom() {
         <span class="tx"><b dir="auto">${tt(s.name)}</b><small dir="auto">${tt(s.desc)}</small>
           <span class="bar"><i style="width:${st.pct}%"></i></span>
           <small class="snext">${st.done}/${st.total} ${t("lessons")} · ${t("next_lesson")}: <b dir="auto">${tt(st.next.title)}</b></small></span>
-        <span class="ar">${I.chev}</span></button>`;
+        <span class="ar">${fwdArrow()}</span></button>`;
     }).join("")}
   </section>
   <section class="card share">
@@ -610,7 +617,7 @@ function viewSubject(id) {
   if (!s) return `<div class="empty">—</div>`;
   const st = subjectStats(s);
   const sd = subjDetail(s);
-  return `<button class="back" data-go="subjects">${dirArrow()}${t("back")}</button>
+  return `<button class="back" data-go="subjects">${backArrow()}${t("back")}</button>
   <div class="hd"><div><h1>${tt(s.name)}</h1><span class="lic">${tt(s.desc)}</span></div></div>
   <div class="stats" style="margin-top:12px">
     <div class="st"><b>${st.done}<span>/${st.total}</span></b><small>${t("stat_lessons")}</small></div>
@@ -626,7 +633,7 @@ function viewSubject(id) {
         <span class="no">${d === 1 ? "✓" : i + 1}</span>
         <span class="tt"><b dir="auto">${tt(l.title)}</b><small>${l.ex.length} ${t("exercises")} · ${l.mins} ${t("minutes")}${got ? " · " + got + " " + t("answered") : ""}</small>
           <span class="bar" style="height:3px;margin-top:6px"><i style="width:${Math.round(d * 100)}%"></i></span></span>
-        <span class="go">${I.chev}</span></button>`;
+        <span class="go">${fwdArrow()}</span></button>`;
     }).join("")}</div>`).join("")}`;
 }
 
@@ -634,7 +641,7 @@ function viewLesson(id) {
   const l = getLesson(id);
   if (!l) return `<div class="empty">${t("err_lesson")}</div>`;
   const p = state.progress[id] || { ex: {} };
-  return `<button class="back" data-go="subject/${l.subject}">${dirArrow()}${t("back")}</button>
+  return `<button class="back" data-go="subject/${l.subject}">${backArrow()}${t("back")}</button>
   <div class="les-hd"><h2 dir="auto">${tt(l.title)}</h2>
     <div class="meta"><span class="chip">${l.mins} ${t("minutes")}</span><span class="chip">${l.ex.length} ${t("exercises")}</span></div>
     <div class="goal"><b>${t("goal")}:</b> ${tt(l.goal)}</div>

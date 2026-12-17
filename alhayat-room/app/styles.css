@@ -17,9 +17,16 @@
   --g3:hsl(calc(var(--bh) + 46) 30% 17%);
   --bg:radial-gradient(120% 80% at 100% 0%,var(--g1) 0%,var(--g2) 45%,var(--g3) 100%);
   --txt:#F2F7FA;
-  --txt-80:var(--txt-80);
-  --txt-70:var(--txt-70);
-  --txt-55:var(--txt-55);
+  /* the three greys and the four surfaces, given real values. They used to be written as
+     `--txt-80:var(--txt-80)` and so on, which is a custom property that refers to itself: the
+     browser throws it away, every `color:var(--txt-80)` in the sheet became invalid and fell back
+     to the inherited colour, and every `background:var(--s2)` fell back to nothing. The dark theme
+     therefore had no greys at all - muted labels painted at full white - and no glass on the
+     surfaces that were not repainted by the direction-6 block. The day theme always had real
+     values here; this is the dark theme's set, in the same shape. */
+  --txt-80:rgba(242,247,250,.82);
+  --txt-70:rgba(242,247,250,.70);
+  --txt-55:rgba(242,247,250,.58);
   --glass:var(--s2);
   --glass-2:var(--s2);
   --glass-3:var(--s3);
@@ -28,11 +35,11 @@
   --danger:#FF9A9A;
   --ink-text:#FFFFFF;
   /* surfaces and edges, named so a second theme can repaint them */
-  --s1:var(--s1);
-  --s2:var(--s2);
-  --s3:var(--s3);
-  --s4:var(--s4);
-  --hair:var(--hair);
+  --s1:rgba(255,255,255,.04);
+  --s2:rgba(255,255,255,.06);
+  --s3:rgba(255,255,255,.09);
+  --s4:rgba(255,255,255,.12);
+  --hair:rgba(255,255,255,.14);
   --hair-2:var(--s3);
   --page:#0F1620;
   --card-shadow:0 8px 26px rgba(0,0,0,.22),0 0 22px hsl(var(--h) var(--s) var(--l) / .05);
@@ -126,6 +133,7 @@ input{font-family:inherit}
 .subj .tx b{display:block;font-size:14.5px;font-weight:700;font-family:'Cairo'}
 .subj .tx small{display:block;font-size:11px;color:var(--txt-55);margin-top:3px}
 .subj .ar{width:18px;height:18px;color:var(--txt-55);flex:0 0 auto}
+.subj .ar svg,.les .go svg{width:100%;height:100%;display:block}
 .bar{height:5px;border-radius:99px;background:var(--s3);overflow:hidden;margin-top:8px}
 .bar i{display:block;height:100%;background:var(--accent);border-radius:99px;transition:width .5s ease,background .4s}
 .chip{display:inline-flex;align-items:center;gap:4px;font-size:10px;color:var(--txt-70);background:var(--s2);border:1px solid var(--line-2);border-radius:99px;padding:2px 8px}
@@ -200,7 +208,11 @@ input{font-family:inherit}
 .sw2.on{border-color:var(--accent-line);background:var(--accent-soft)}
 .sw2.on span{color:#fff;font-weight:700}
 /* update banner + sheet */
-.banner{position:fixed;left:12px;right:12px;top:52px;z-index:40;display:flex;align-items:center;gap:10px;
+/* the update card is a row of the app, not a card floating over it. It used to be position:fixed at the top, so the
+   screen scrolled underneath it and its own two lines collided with whatever passed behind - the same fault the nav
+   bar had at the bottom, at the other end of the screen. In the flow it takes its own space, the view starts below it
+   and nothing is ever behind it, so it can stay glass. */
+.banner{margin:6px 12px 0;display:flex;align-items:center;gap:10px;
   background:rgba(20,28,38,.94);border:1px solid var(--accent-line);border-radius:16px;padding:10px 12px;backdrop-filter:blur(20px);box-shadow:0 14px 34px rgba(0,0,0,.4)}
 .banner .tx{flex:1;min-width:0}
 .banner .tx b{display:block;font-size:12px;color:#fff;font-weight:700}
@@ -222,8 +234,10 @@ input{font-family:inherit}
 .splash h1{margin:0;font-family:'Cairo';font-size:34px;font-weight:800;letter-spacing:-.5px}
 .splash small{display:block;margin-top:8px;font-size:11px;color:var(--txt-55)}
 
-/* direction-aware details */
-[dir="rtl"] .subj .ar svg,[dir="rtl"] .les .go svg{transform:scaleX(-1)}
+/* direction-aware details. The two row chevrons used to be flipped here with scaleX(-1) on top of an icon that
+   already pointed right; the direction is now chosen in app.js from the interface's own language (fwdArrow and
+   backArrow), so the CSS does not flip a glyph a second time - two mechanisms disagreeing is how a chevron ends
+   up pointing out of its row. */
 [dir="rtl"] .nav button,[dir="rtl"] .seg button{font-family:'Cairo'}
 
 .exli{display:flex;gap:8px;align-items:flex-start;margin-top:9px}
@@ -231,7 +245,7 @@ input{font-family:inherit}
 .exli p{margin:0}
 .exli .p-ar{margin-top:3px}
 
-body.has-banner .view{padding-top:60px}
+
 
 /* subjects + progress: real state on every card, nothing decorative */
 .cont{margin-top:14px;padding:14px}
@@ -404,7 +418,7 @@ body.gated .view{padding-bottom:24px}
   .langs{flex-wrap:wrap;overflow:visible}
   .sim .simtools button{font-size:11px;padding:7px 11px}
   .nav{left:50%;transform:translateX(-50%);max-width:720px;width:calc(100% - 64px)}
-  .banner{max-width:760px;left:50%;transform:translateX(-50%)}
+  .banner{max-width:760px;margin:6px auto 0}
 }
 @media (min-width: 1280px){
   .view{max-width:1280px}
@@ -506,7 +520,10 @@ body.gated .view{padding-bottom:24px}
   box-shadow:0 8px 20px hsl(var(--h) 65% 38% / .45);
   transition:transform .09s ease,box-shadow .09s ease,background .09s ease}
 [data-btns="5"] .send{border-radius:50%}
-[data-btns="5"] .go{border-radius:12px;padding:8px 12px;font-size:11.5px}
+/* the update card's button, and only a button. `.go` is also the class of the chevron at the end of a lesson row,
+   which is a span - so this rule was painting that chevron as a mint button with near-black ink inside it, and what
+   he saw at the end of every lesson row was a mint blob instead of an arrow. */
+[data-btns="5"] button.go{border-radius:12px;padding:8px 12px;font-size:11.5px}
 [data-btns="5"] .btn-sm.ghost{
   background:linear-gradient(180deg,var(--s4),var(--s1));
   color:var(--txt-80);border:1px solid var(--hair);font-weight:700}
@@ -570,7 +587,7 @@ body.gated .view{padding-bottom:24px}
 .edhi .num{color:#FFD08A}
 .edhi .fn{color:#A8B8FF}
 .edhi .str{color:#A8E6A1}
-.edhi .cm{color:#6B7C8C}
+.edhi .cm{color:#7A8CA0}   /* the comment was 4.45:1 on the editor ground: a hair under the floor for 11.5px text */
 @media (min-width:641px){ .edwrap{height:260px} .edhi,.edbody .codeed,.edgut{font-size:12.5px} }
 
 /* ---- اشرح: the explainer's panel, in the same card the output uses ---- */
@@ -603,7 +620,7 @@ html[data-theme="light"]{
   --txt:#1F2A3A;
   --txt-80:rgba(31,42,58,.88);
   --txt-70:rgba(31,42,58,.74);
-  --txt-55:rgba(31,42,58,.56);
+  --txt-55:rgba(31,42,58,.68);
   --page:#E9EDF5;
   --bg:#E9EDF5;
   --glass:#E9EDF5;
@@ -671,7 +688,7 @@ html[data-theme="light"] .edbody .codeed{caret-color:#1F2A3A}
 html[data-theme="light"] .edhi .num{color:#B26A00}
 html[data-theme="light"] .edhi .fn{color:#3B5BDB}
 html[data-theme="light"] .edhi .str{color:#2F7D32}
-html[data-theme="light"] .edhi .cm{color:#7A8699}
+html[data-theme="light"] .edhi .cm{color:#5B6B7C}   /* the comment was 3.5:1 on the pale editor */
 html[data-theme="light"] .pane .out-pre,
 html[data-theme="light"] .out-pre{color:#1F2A3A}
 html[data-theme="light"] .preview iframe{background:#fff}
@@ -689,11 +706,11 @@ html[data-theme="light"] .code .num{color:#B26A00}
 html[data-theme="light"] .code .fn{color:#3B5BDB}
 html[data-theme="light"] .typing{color:rgba(31,42,58,.55)}
 html[data-theme="light"] .out .vals span{background:#DDE4EF;color:#1F2A3A}
-html[data-theme="light"] .tabs{border-bottom-color:rgba(31,42,58,.10);color:rgba(31,42,58,.55)}
+html[data-theme="light"] .tabs{border-bottom-color:rgba(31,42,58,.10);color:rgba(31,42,58,.68)}
 html[data-theme="light"] .tabs .on{color:#1F2A3A}
 html[data-theme="light"] .tabs .run{background:var(--accent-soft);color:var(--accent-strong)}
 html[data-theme="light"] .expl{background:var(--page);box-shadow:var(--raise-shadow);border-radius:14px;padding:12px 13px}
-html[data-theme="light"] .expl .lbl{color:rgba(31,42,58,.6)}
+html[data-theme="light"] .expl .lbl{color:rgba(31,42,58,.72)}
 
 /* the vocabulary cards' English word was hard-coded white: on the day theme it vanished into the card */
 html[data-theme="light"] .words b{color:#0F1D33}
@@ -701,7 +718,12 @@ html[data-theme="light"] .words b{color:#0F1D33}
 /* day theme, second pass: the mint accent is a light colour, so every place that used it as
    TEXT on a dark ground now needs ink instead. Found by rendering each screen and measuring
    the contrast of every text node against the surface behind it. */
-html[data-theme="light"]{--accent-ink:#0B6E58;--ink:#0F1D33;--danger-ink:#A3231C}
+html[data-theme="light"]{--accent-ink:#0B6E58;--ink:#0F1D33;--danger-ink:#A3231C;
+  /* the accent as TEXT needs an ink on a pale page, and this is it: the mint itself is a light colour and measured
+     1.4:1 on the page. Every rule below that paints accent text asks for --accent-strong, so on the day theme that
+     name resolves to the ink and they all move at once. The mint fill keeps its own lightness: dark ink on it reads
+     at 8:1, which is why the filled buttons are NOT in the ink list below. */
+  --accent-strong:var(--accent-ink)}
 html[data-theme="light"] .ni.on,
 html[data-theme="light"] .ni.on span,
 html[data-theme="light"] .st b,
@@ -710,7 +732,6 @@ html[data-theme="light"] .exq .qn,
 html[data-theme="light"] .seg button.on,
 html[data-theme="light"] .lchip.on,
 html[data-theme="light"] .expbtn,
-html[data-theme="light"] .btn-sm,
 html[data-theme="light"] .btn-sm.ghost,
 html[data-theme="light"] .btn.ghost,
 html[data-theme="light"] .edhi .k{color:var(--accent-ink)}
@@ -733,10 +754,10 @@ html[data-theme="light"] .why b{color:var(--accent-ink)!important}
 /* the presence dot's ring is cut out of the dark ground; on the day theme it cuts out of the page */
 html[data-theme="light"] .av .adot{border-color:#E9EDF5}
 
-/* the bar floats over the page, but nothing may be read through it: the surface behind it
-   fades the content out instead of letting the lesson title collide with the nav labels */
-.view{-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 152px),transparent calc(100% - 14px));
-  mask-image:linear-gradient(to bottom,#000 calc(100% - 152px),transparent calc(100% - 14px))}
+/* The bar no longer floats over the scrolling area: the credit line clears it, so the scrolling area ends above it
+   and there is nothing behind the bar to fade out. The fade had to go with it, because it was eating the bottom
+   152px of every screen - the room's own "open the lesson" button sat inside it and came out half transparent, which
+   reads as a broken button rather than as a fade. */
 .nav{z-index:2}
 
 /* ---------- direction 6: dark glass (2026-12-17) ----------
@@ -753,13 +774,17 @@ html[data-theme="dark"] body{
 }
 html[data-theme="dark"] .app{background:transparent !important}
 html[data-theme="dark"] .app::before{opacity:.18 !important}
+/* the surfaces are the things that are cards. `.sect` used to be in this list and is not a card - it is the
+   grouping box around a list - so every list sat inside a glass slab and its cards sat on that slab, two layers of
+   the same tint over each other. That is the mid-grey the subject cards showed while the room's cards stayed dark.
+   `.stat` never matched anything either: the tile is `.st`, so the three numbers had no surface in this theme while
+   they had one in the day theme. */
 html[data-theme="dark"] .card,
-html[data-theme="dark"] .sect,
 html[data-theme="dark"] .subcard,
 html[data-theme="dark"] .subj,
 html[data-theme="dark"] .les,
 html[data-theme="dark"] .exq,
-html[data-theme="dark"] .stat,
+html[data-theme="dark"] .st,
 html[data-theme="dark"] .sheet{
   background:linear-gradient(180deg,rgba(255,255,255,.085),rgba(255,255,255,.042)) !important;
   border:1px solid rgba(255,255,255,.14) !important;
@@ -768,7 +793,9 @@ html[data-theme="dark"] .sheet{
   border-radius:22px !important;
 }
 html[data-theme="dark"] #nav{
-  background:rgba(9,14,22,.62) !important;
+  /* it was rgba(9,14,22,.62): the last near-black surface left once the top band went. Same glass as the cards, a
+     little stronger because a bar floating over moving content has to hold its own labels apart from it. */
+  background:linear-gradient(180deg,rgba(255,255,255,.115),rgba(255,255,255,.065)) !important;
   border-top:1px solid rgba(255,255,255,.1) !important;
   -webkit-backdrop-filter:blur(20px) saturate(150%); backdrop-filter:blur(20px) saturate(150%);
 }
@@ -785,37 +812,51 @@ html[data-theme="dark"] .simtools button{background:rgba(255,255,255,.09) !impor
 html[data-theme="dark"] .simtabs button{color:#b9c8dd !important}
 html[data-theme="dark"] .simtabs button.on{color:#fff !important;border-bottom-color:hsl(var(--h) 70% 62%) !important}
 
-/* ---------- the header owns its band, and nothing sits under the status bar ----------
-   He has asked for this in every program: nothing drawn under the status bar, nothing cut at the bottom. The subjects
-   screen showed the cost of getting it wrong - the stat row scrolled up under the clock and its three labels were left
-   with no numbers under them, while the section title rode over the top edge of the first card. So the header is a
-   band of its own: it holds the safe-area inset at the top, it sticks, and the list scrolls UNDER it rather than into
-   it. Every screen with a header gets the same treatment, because the rule is the rule. */
-.hd{
-  position:sticky; top:0; z-index:6;
-  padding-top:calc(env(safe-area-inset-top,0px) + 8px);
-  padding-bottom:8px;
-  background:linear-gradient(180deg, rgba(6,9,15,.99) 0%, rgba(6,9,15,.97) 82%, rgba(6,9,15,.72) 100%);
-  -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px);
+/* ---------- no black sheets ----------
+   He asked for any sheet or surface painted black to be hidden, not only the bar at the top. These are the rest of
+   them: the update card that sits over the top of every screen, the bottom sheet, the camera sheet and the toast.
+   Each was an almost opaque near-black fill (rgba(20,28,38,.94) and friends), so each read as a hole cut in the page
+   rather than as a pane lying on it. They now use the same glass as every card - a translucent pane, a hairline edge
+   and a real blur behind - which keeps them legible over whatever they cover without being black. The editor is here
+   for the same reason: its ground measured #091016, the darkest surface left in the app once the header band went.
+   The two scrims (behind a sheet and behind the camera) stay dark on purpose: a scrim's job is to push the page back,
+   and a lighter scrim over a dark page is what makes the sheet on top of it unreadable. */
+html[data-theme="dark"] .banner,
+html[data-theme="dark"] .sheet,
+html[data-theme="dark"] .modal-in,
+html[data-theme="dark"] .toast,
+html[data-theme="dark"] .edwrap{
+  background:linear-gradient(180deg,rgba(255,255,255,.105),rgba(255,255,255,.055)) !important;
+  border:1px solid rgba(255,255,255,.16) !important;
+  -webkit-backdrop-filter:blur(22px) saturate(140%); backdrop-filter:blur(22px) saturate(140%);
+  box-shadow:0 18px 40px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.18) !important;
 }
-html[data-theme="light"] .hd{
-  background:linear-gradient(180deg, rgba(233,237,245,.96) 0%, rgba(233,237,245,.8) 70%, rgba(233,237,245,0) 100%);
-}
-/* the section title is a band, not a label riding the first card */
-.sect-h{
-  padding:10px 0 8px; margin-bottom:6px;
-  background:linear-gradient(180deg, rgba(6,9,15,.98), rgba(6,9,15,.94) 78%, rgba(6,9,15,.62));
-  -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px);
-}
-html[data-theme="light"] .sect-h{
-  background:linear-gradient(180deg, rgba(233,237,245,.9), rgba(233,237,245,.55) 75%, rgba(233,237,245,0));
-}
+html[data-theme="dark"] .edwrap{border-radius:16px !important;box-shadow:inset 0 1px 0 rgba(255,255,255,.14) !important}
+/* the screen-share stage was #0b1118, a black box under the picture. It only shows as the letterbox around a stream,
+   but it is a surface, and it is the one a student looks at while someone shares. */
+html[data-theme="dark"] .stage,
+html[data-theme="dark"] .stage video{background:rgba(255,255,255,.07) !important}
+
+/* ---------- the header has no band of its own ----------
+   This used to be a sticky band painted with a near-opaque black gradient so the list could scroll under it. On the
+   phone it read as a black rectangle sitting on top of the page - the one he asked to have hidden - and it was the
+   only surface in the app that was opaque, so it also broke the glass direction on every screen that has a header.
+   The band is gone and so is the sticking: the title scrolls with its own screen. Nothing can collide with the clock
+   any more because the status strip is its own row above the scrolling area, not something the content runs under.
+   The safe-area inset stays exactly where it was, so nothing moves on a phone with a notch. */
+.hd{padding-top:calc(env(safe-area-inset-top,0px) + 8px);padding-bottom:8px}
+/* the section title is a title, not a band: same reason, it painted a second black rectangle mid-screen */
+.sect-h{padding:10px 0 8px; margin-bottom:6px}
 /* the three numbers are a row of their own, never clipped by the header above them */
 .stats{margin:2px 0 10px; padding-bottom:2px}
 .stats .stat{padding:10px 6px 8px}
 
 /* nothing under the home indicator either: the nav sits above the safe area, not in it */
 #nav{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 6px)}
+/* the credit line and the floating bar were occupying the same 61px, so the two lines of the credit showed through
+   the glass and collided with the bar's own labels - doubled text at the bottom of every screen. The credit now
+   clears the bar's box (64px tall, 12px from the bottom) instead of sitting inside it. */
+#credit{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 90px) !important}
 
 /* the switch rows: the two lines of text get their own width and the control sits at the far end, because a control
    drawn on top of its own label is the defect he has already complained about twice tonight */
@@ -824,3 +865,15 @@ html[data-theme="light"] .sect-h{
 .row>.tx b,.row>.tx small{display:block}
 .row>.tx small{line-height:1.45}
 .row>.sw,.row>.seg,.row>button,.row>.chip{flex:0 0 auto}
+
+/* ---------- an icon that points somewhere points with the reading order ----------
+   The play triangle and the send plane are drawn for a left-to-right row. In the Arabic interface the row
+   itself turns round, so a triangle sitting at the start of the row (the right-hand end) and pointing right
+   points out of the text it belongs to - the reversed button he reported. Mirroring the two glyphs that
+   carry a direction fixes it, and nothing else is touched: stop, pause and every round or square glyph has
+   no direction to mirror, and mirroring those is how a shape becomes wrong instead of the row.
+   The two chevrons are not here because app.js picks the one that matches the language: a chevron is chosen
+   once, in the direction the sentence runs, not flipped by CSS afterwards. */
+html[dir="rtl"] .run svg,
+html[dir="rtl"] .runbtn svg,
+html[dir="rtl"] .send svg{transform:scaleX(-1)}

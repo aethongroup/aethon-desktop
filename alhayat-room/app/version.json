@@ -2,12 +2,12 @@
   "version": "1.5.24",
   "date": "2026-12-17",
   "notes": {
-    "ar": "النسخة اللي بتسأل عن التحديث عند الفتح وبعد كذا ساعة، مش كل ٢٠ ثانية - نفس السبعة مواد والدروس.",
-    "en": "The build that checks for updates on launch and then every few hours, not every 20 seconds - same seven subjects and lessons."
+    "ar": "إصلاح الألوان: الشريط الأسود اللي فوق اتشال، والعناوين والكارت والمودال والمحرر بقوا زجاج التطبيق زي باقي الشاشات. الرمادي الباهت رجع رمادي، مش أبيض، بعد ما كان :root بيعرّف --txt-80 بنفسه. وأسهم التشغيل والرجوع بقت مظبوطة في العربي.",
+    "en": "The colour fix: the black band at the top is gone, and the section titles, the update card, the modal and the editor now use the app's glass like the rest of the screen. Muted labels are grey again instead of white, after :root declared --txt-80 as itself. The play and back glyphs are also the right way round in Arabic."
   },
   "versionCode": 10524,
   "versionName": "1.5.24",
-  "webVersion": "1.5.24",
+  "webVersion": "1.5.25",
   "size": 3926630,
   "sha256": "2313ae3c4f9a4304d8c28f62297b8d29a52a1700ad381c63145a7195d744e766",
   "apk": "https://github.com/aethongroup/aethon-desktop/releases/download/alhayat-room-android-v1.5.24/AlHayat-Room-1.5.24.apk"
