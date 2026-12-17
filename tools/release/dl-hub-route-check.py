@@ -311,7 +311,9 @@ def main():
         fresh.append((slug, plat, u))
     # The cache is assumed proof, so each pass re-proves the oldest entries in it: without that the window
     # is a claim nobody re-checks.
-    reprove = max(0, int(os.environ.get("DL_REPROVE", "8") or 0))
+    # 24 a pass at four passes a day covers every held row inside its 24h window; 8 did not, and the
+    # claim "re-proved once inside the window" would have been false for most rows.
+    reprove = max(0, int(os.environ.get("DL_REPROVE", "24") or 0))
     if reprove:
         aged = sorted(((v.get("at") or 0, k) for k, v in cache.items()
                        if isinstance(v, dict) and v.get("ok")), key=lambda x: x[0])[:reprove]
@@ -470,8 +472,14 @@ def main():
                         UNPROVEN.append(f"{slug}/{plat}: {why}")
                     else:
                         PROVEN[why] = PROVEN.get(why, 0) + 1
-                        cache[f"{slug}/{plat}@{u.split('/')[-2]}"] = {
-                            "ok": True, "at": now, "sha256": got, "file": u.rsplit('/', 1)[-1], "from": why}
+                        key = f"{slug}/{plat}@{u.split('/')[-2]}"
+                        prev = cache.get(key) or {}
+                        # first_at and reproofs make the rotation measurable: a row proved more than once
+                        # since it was first cached is a row the window actually re-checked.
+                        cache[key] = {
+                            "ok": True, "at": now, "sha256": got, "file": u.rsplit('/', 1)[-1], "from": why,
+                            "first_at": prev.get("first_at") or now,
+                            "reproofs": int(prev.get("reproofs") or 0) + (1 if prev else 0)}
                         if TRACE:
                             print(f"TRACE   cache entry written, {len(cache)} held", flush=True)
                     if len(cache) % 10 == 0:
@@ -500,6 +508,10 @@ def main():
           f"| cached={cached} proven earlier in a {CACHE_HOURS:.0f}h window and ASSUMED, not re-proved "
           f"(keyed product/platform@tag, dies on age or a tag change)")
     print("INFO the green counts links and click paths; it does NOT count the unread rows as agreement")
+    held = [v for v in cache.values() if isinstance(v, dict) and v.get("ok")]
+    again = [v for v in held if int(v.get("reproofs") or 0) > 0]
+    print(f"INFO cache: {len(again)} of {len(held)} held row(s) have been re-proved since they were first cached "
+          f"(the oldest {reprove} are re-proved each pass); a row at 0 has been assumed only")
     for line in UNPROVEN:
         print(f"INFO unread {line}")
     if UNPROVEN:
