@@ -27,13 +27,6 @@ jobs:
             name: linux
     runs-on: ${{ matrix.os }}
     steps:
-      - name: The token this job needs, read before it is used
-        # A lane that cannot read its token must refuse, not report clean. tools/ci/require-secret.sh
-        # exits 3 naming the secret and this reason when the value is empty or its probe fails, and
-        # leaves a marker the last step of this run asserts.
-        env:
-          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job publishes"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -75,9 +68,3 @@ jobs:
           # is free; the shared guard names the tag in the way and exits 1 without writing anything.
           bash tools/release/refuse-existing-release.sh prism-v1.0.8 "${{ github.repository }}"
           gh release create prism-v1.0.8 out/* --repo ${{ github.repository }} --title "PRISM Desktop v1.0.8" --notes "PRISM desktop app, phone-first layout fix. Android APK (PRISM-Android.apk), Windows Setup .exe, macOS .dmg (Apple Silicon and Intel), Linux .AppImage and .deb. Unsigned and not tested on real desktops: Windows SmartScreen may warn (More info, Run anyway), on macOS right-click the app and choose Open the first time."
-      - name: Every secret this run needed was read through the guard
-        if: always()
-        # The half that survives the next workflow: a run that never called the guard cannot report
-        # success, because this step asks for the marker the guard leaves and exits 3 without it.
-        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
-

@@ -50,13 +50,6 @@ jobs:
       # line of the job. The guard is right to be strict; what was missing was the declaration.
       DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
     steps:
-      - name: The token this job needs, read before it is used
-        # A lane that cannot read its token must refuse, not report clean. tools/ci/require-secret.sh
-        # exits 3 naming the secret and this reason when the value is empty or its probe fails, and
-        # leaves a marker the last step of this run asserts.
-        env:
-          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job publishes"
       - name: Take the build run's own commit, so the tools are the ones that built the APK
         shell: bash
         env:
@@ -71,6 +64,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ env.BUILD_SHA }}
+      - name: The token this job needs, read before it is used
+        # A lane that cannot read its token must refuse, not report clean. tools/ci/require-secret.sh
+        # exits 3 naming the secret and this reason when the value is empty or its probe fails, and
+        # leaves a marker the last step of this run asserts.
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job publishes"
       - uses: actions/checkout@v4
         with:
           # THE HARNESS, FROM THIS RUN'S OWN COMMIT. The composite actions that run this product's gates take

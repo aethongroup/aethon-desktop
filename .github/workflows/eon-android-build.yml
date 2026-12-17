@@ -60,6 +60,9 @@ jobs:
       VCODE: ${{ inputs.version_code || '11109' }}
       PUBLISH: ${{ inputs.publish || 'false' }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
       - name: The token this job needs, read before it is used
         # A lane that cannot read its token must refuse, not report clean. tools/ci/require-secret.sh
         # exits 3 naming the secret and this reason when the value is empty or its probe fails, and
@@ -67,9 +70,6 @@ jobs:
         env:
           RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job publishes"
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
       - uses: actions/checkout@v4
         with:
           # THE HARNESS, FROM THIS RUN'S OWN COMMIT. The composite actions that run this product's gates take

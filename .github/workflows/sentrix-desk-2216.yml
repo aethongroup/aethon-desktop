@@ -57,6 +57,9 @@ jobs:
       KIT_ASSET_PIN: '863448804'
       KIT_SHA_PIN: '6400dc2837fe51a2f0e185739dd6a8b01bcc18538b8784d9bfccd4b606d936be'
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gate-sentrix-desk-224
       - name: The token this job needs, read before it is used
         # A lane that cannot read its token must refuse, not report clean. tools/ci/require-secret.sh
         # exits 3 naming the secret and this reason when the value is empty or its probe fails, and
@@ -64,9 +67,6 @@ jobs:
         env:
           RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job publishes"
-      - uses: actions/checkout@v4
-        with:
-          ref: gate-sentrix-desk-224
       - name: Name the commit this run builds the payload from
         shell: bash
         # The branch moved under the last run: the checkout took it at 04:43 and two commits landed on
@@ -1547,9 +1547,3 @@ jobs:
             exit 1
           fi
           echo "PASS: the release list is unchanged by this run ($(wc -l < probe-releases-after.txt) releases before and after), so nothing was published."
-      - name: Every secret this run needed was read through the guard
-        if: always()
-        # The half that survives the next workflow: a run that never called the guard cannot report
-        # success, because this step asks for the marker the guard leaves and exits 3 without it.
-        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
-

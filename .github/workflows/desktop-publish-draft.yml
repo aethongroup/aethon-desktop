@@ -112,6 +112,12 @@ jobs:
     # feed readback, which waits up to 300 s per platform.
     timeout-minutes: 25
     steps:
+      - uses: actions/checkout@v4
+        with:
+          # The harness from the commit this workflow came from, never from the product's tree: a check
+          # must not be read from the thing it is checking.
+          ref: ${{ github.sha }}
+
       - name: The token this job needs, read before it is used
         # A lane that cannot read its token must refuse, not report clean. tools/ci/require-secret.sh
         # exits 3 naming the secret and this reason when the value is empty or its probe fails, and
@@ -119,12 +125,6 @@ jobs:
         env:
           RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job publishes"
-      - uses: actions/checkout@v4
-        with:
-          # The harness from the commit this workflow came from, never from the product's tree: a check
-          # must not be read from the thing it is checking.
-          ref: ${{ github.sha }}
-
       - name: The recorded digest set is well formed and the proof runs on it
         shell: bash
         env:

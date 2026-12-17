@@ -44,13 +44,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: The token this job needs, read before it is used
-        # A lane that cannot read its token must refuse, not report clean. tools/ci/require-secret.sh
-        # exits 3 naming the secret and this reason when the value is empty or its probe fails, and
-        # leaves a marker the last step of this run asserts.
-        env:
-          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job publishes"
       - name: Check out the site whose pins move
         # aethongroup/site-datum, not datumhq. Measured 2026-12-13 23:19: the Pages project datumhq has
         # source: null, so Cloudflare names no repo, and the only link from the live host to a repo is the
@@ -72,6 +65,13 @@ jobs:
           token: ${{ secrets.RELEASE_TOKEN }}
           path: datumhq
           fetch-depth: 0
+      - name: The token this job needs, read before it is used
+        # A lane that cannot read its token must refuse, not report clean. tools/ci/require-secret.sh
+        # exits 3 naming the secret and this reason when the value is empty or its probe fails, and
+        # leaves a marker the last step of this run asserts.
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job publishes"
       - name: Check out the site that serves datumhq.pages.dev
         # Two hosts read a pin table and there is one writer, so this run writes both. aethongroup/datumhq
         # feeds the datum-dl door (downloads-page.yml runs its tools/deploy.sh against that project);

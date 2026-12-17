@@ -43,6 +43,7 @@ jobs:
     # 30-minute wait plus the artifact download and the dispatch itself.
     timeout-minutes: 60
     steps:
+      - uses: actions/checkout@v4
       - name: The token this job needs, read before it is used
         # A lane that cannot read its token must refuse, not report clean. tools/ci/require-secret.sh
         # exits 3 naming the secret and this reason when the value is empty or its probe fails, and
@@ -50,7 +51,6 @@ jobs:
         env:
           RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job publishes"
-      - uses: actions/checkout@v4
       - name: The device gate judges this APK before anything public is created
         shell: bash
         env:

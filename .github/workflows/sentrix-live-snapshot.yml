@@ -47,6 +47,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - uses: actions/checkout@v4
+        with:
+          # On a workflow_run the deploy's own commit is the tree this record belongs to; github.sha is the
+          # default branch's head, which may have moved on.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          token: ${{ secrets.RELEASE_TOKEN }}
       - name: The token this job needs, read before it is used
         # A lane that cannot read its token must refuse, not report clean. tools/ci/require-secret.sh
         # exits 3 naming the secret and this reason when the value is empty or its probe fails, and
@@ -54,12 +60,6 @@ jobs:
         env:
           RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job publishes"
-      - uses: actions/checkout@v4
-        with:
-          # On a workflow_run the deploy's own commit is the tree this record belongs to; github.sha is the
-          # default branch's head, which may have moved on.
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-          token: ${{ secrets.RELEASE_TOKEN }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'

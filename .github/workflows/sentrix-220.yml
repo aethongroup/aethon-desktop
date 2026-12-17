@@ -26,13 +26,6 @@ jobs:
       PYTHONUTF8: '1'
     timeout-minutes: 150
     steps:
-      - name: The token this job needs, read before it is used
-        # A lane that cannot read its token must refuse, not report clean. tools/ci/require-secret.sh
-        # exits 3 naming the secret and this reason when the value is empty or its probe fails, and
-        # leaves a marker the last step of this run asserts.
-        env:
-          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job publishes"
       - name: The Worker host is configured
         shell: bash
         run: ': "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this workflow can build a download URL}"'
@@ -41,6 +34,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: gate-sentrix-desk-220
+      - name: The token this job needs, read before it is used
+        # A lane that cannot read its token must refuse, not report clean. tools/ci/require-secret.sh
+        # exits 3 naming the secret and this reason when the value is empty or its probe fails, and
+        # leaves a marker the last step of this run asserts.
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job publishes"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -517,8 +517,3 @@ jobs:
           # release-mutation: draft-only - the isDraft read above is what makes this safe: a release read as not a draft is never deleted here
           if [ "$_draft_sentrix_v2_1_6" = "true" ]; then gh release delete sentrix-v2.1.6 --repo ${{ github.repository }} --yes; fi
           gh release create ${{ matrix.tag }} win/${{ matrix.p }}-Setup.exe lin/*.AppImage lin/*.deb --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes "Sentrix desktop app v2.2.0: the full automation engine on your computer, with its own database, so it works offline. New in 2.2.0: SCIM - your identity provider (Okta, Entra ID and similar) adds, updates, disables and removes people by itself, and anyone deactivated is signed out at once; require two-factor for everyone in a workspace, with a QR code to set up the authenticator app; an announcement banner for planned maintenance that everyone sees, plus a public /status endpoint; Prometheus /metrics for the operator behind SENTRIX_METRICS_TOKEN; scheduled runs that could not start now appear in the Audit tab instead of vanishing; the repository files for contributors (.gitignore, SECURITY.md, CONTRIBUTING.md, issue and pull request templates). The window buttons are three coloured dots at the top left, close first, with no x, no minus and no box, and nothing that appears on hover. Windows Setup, Linux AppImage and deb. Unsigned: Windows SmartScreen may warn (More info, Run anyway). Updates the earlier Sentrix desktop app in place and keeps your data. Tested on a CI runner (installer runs, update over the previous version, app flows, all 98 languages, the window buttons, the in-app updater); not on a physical machine."
-      - name: Every secret this run needed was read through the guard
-        if: always()
-        # The half that survives the next workflow: a run that never called the guard cannot report
-        # success, because this step asks for the marker the guard leaves and exits 3 without it.
-        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN

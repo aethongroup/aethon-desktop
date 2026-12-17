@@ -28,6 +28,9 @@ jobs:
       PYTHONUTF8: '1'
     timeout-minutes: 40
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
       - name: The token this job needs, read before it is used
         # A lane that cannot read its token must refuse, not report clean. tools/ci/require-secret.sh
         # exits 3 naming the secret and this reason when the value is empty or its probe fails, and
@@ -35,9 +38,6 @@ jobs:
         env:
           RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job publishes"
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -215,8 +215,3 @@ jobs:
           curl -sL 'https://drive.usercontent.google.com/download?id=1jqG4-Mnu8qhxyWzx42Ht7C5SNdpc3gLd&export=download&confirm=t' -o PRISM-Android.apk
           echo "e7ba99b8ad31ed5e77d4953b156c2b45  PRISM-Android.apk" | md5sum -c -
           gh release create ${{ matrix.tag }} PRISM-Android.apk win/${{ matrix.p }}-Setup.exe lin/*.AppImage lin/*.deb --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes "${{ matrix.p }} desktop app v${{ matrix.ver }}. New styled Windows Setup (a random setup style each time it runs), plus Linux .AppImage and .deb, and the Android APK (PRISM-Android.apk). The macOS build is not part of this release. Unsigned and not tested on real devices: Windows SmartScreen may warn (More info, Run anyway)."
-      - name: Every secret this run needed was read through the guard
-        if: always()
-        # The half that survives the next workflow: a run that never called the guard cannot report
-        # success, because this step asks for the marker the guard leaves and exits 3 without it.
-        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN

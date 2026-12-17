@@ -55,6 +55,11 @@ jobs:
       group: release-body-alhayat-room
       cancel-in-progress: false
     steps:
+      - name: This repository, at the commit this run names
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
       - name: The token this job needs, read before it is used
         # A lane that cannot read its token must refuse, not report clean. tools/ci/require-secret.sh
         # exits 3 naming the secret and this reason when the value is empty or its probe fails, and
@@ -62,11 +67,6 @@ jobs:
         env:
           RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job publishes"
-      - name: This repository, at the commit this run names
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
-
       - name: The page this package carries, composed from the shell this tree builds
         # The package used to carry whatever assets/app.html was committed, and that file was a snapshot of the
         # shell stamped by hand: every package for three releases declared room shell 1.5.16 while the host served
