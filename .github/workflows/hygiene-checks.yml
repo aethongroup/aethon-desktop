@@ -195,6 +195,12 @@ jobs:
         run: python3 tools/ci/lint-duplicate-workflow-keys.py --self-test
       - name: No workflow carries a duplicate key
         run: python3 tools/ci/lint-duplicate-workflow-keys.py
+      - name: The secret guard still refuses an empty value, and still fails an assertion it never earned
+        run: bash tools/ci/require-secret.sh --self-test
+      - name: The secret-guard lint still catches a workflow that reads a secret without the guard
+        run: python3 tools/ci/lint-secret-guards.py --self-test
+      - name: No workflow reads a secret without the guard, beyond the debt the record names
+        run: python3 tools/ci/lint-secret-guards.py
       - name: Every lane that makes a release public itself is recorded, and no recorded lane has stopped publishing
         # "Converted" is a claim about the publish, not about the run: a lane absent from the record can still
         # fail after a successful build, so this says nothing about whether a lane can go red.
