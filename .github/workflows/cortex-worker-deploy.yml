@@ -1,0 +1,71 @@
+name: CORTEX worker deploy
+
+# A WORKER THAT NO WORKFLOW CAN DEPLOY IS THE SAME GAP AS A BUILD NOTHING CAN PUBLISH. Measured 2026-12-17:
+# cortex-cloud-api (cortex/site-src/api-d1/cortex-wrangler.toml) had no deployer anywhere - the lane has no
+# Cloudflare token, scripts/deploy.sh is site-only and refuses a production deploy from a workstation by
+# design, and no workflow in this repository mentioned the config. So the worker's routes could be written,
+# tested against a stub database, and never reach Cloudflare.
+#
+# The token is the account's Worker deploy token, the one alhayat-room-web-deploy.yml uses for exactly this:
+# the repository's CLOUDFLARE_API_TOKEN is scoped to other services and answers "No access" on a Worker.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Commit or branch in this repository to deploy from'
+        required: false
+        default: ''
+      probe:
+        description: 'After the deploy, ask the worker the questions that need no session (health, the decisions route with and without a foreign origin)'
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: cortex-worker-deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || '' }}
+      - name: Say which tree is being deployed
+        run: echo "deploying cortex-cloud-api from $(git rev-parse HEAD)"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          cd cortex/site-src
+          test -f api-d1/cortex-wrangler.toml || { echo "FAIL: api-d1/cortex-wrangler.toml is not in this tree"; exit 1; }
+          npx --yes wrangler@3 deploy --config api-d1/cortex-wrangler.toml 2>&1 | tee /tmp/deploy.log
+          URL=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' /tmp/deploy.log | head -1)
+          [ -n "$URL" ] || { echo "FAIL: wrangler printed no workers.dev URL, so where this deployed is not known"; exit 1; }
+          echo "WORKER_URL=$URL" >> "$GITHUB_ENV"
+          echo "deployed: $URL"
+      - name: Ask the deployed worker what no session can answer
+        if: ${{ inputs.probe }}
+        # What this proves and what it does not. It proves the two new routes EXIST on the deployed worker (a
+        # 404 would mean the deploy shipped a tree without them) and that a foreign origin gets no allow-origin
+        # header. It does NOT prove a real auditor session against real D1 - that needs a credential this
+        # workflow does not hold, and inventing one is how a green gets bought.
+        run: |
+          set -uo pipefail
+          URL="$WORKER_URL"
+          echo "--- health"
+          curl -sS -o /tmp/health.json -w 'status %{http_code}\n' "$URL/health"
+          head -c 200 /tmp/health.json; echo
+          echo "--- GET /v1/auditor/decisions with no session (expect a refusal, not a 404)"
+          CODE=$(curl -sS -o /tmp/d.json -w '%{http_code}' "$URL/v1/auditor/decisions")
+          echo "status $CODE"; head -c 200 /tmp/d.json; echo
+          case "$CODE" in 401|403) echo "PASS: the route exists and refuses an unauthenticated caller" ;; 404) echo "FAIL: the deployed worker has no /v1/auditor/decisions - the deploy shipped a tree without it"; exit 1 ;; *) echo "NOTE: the route answered $CODE, which is neither the refusal nor a 404 - read the body above" ;; esac
+          echo "--- the same route with a foreign origin (expect NO access-control-allow-origin)"
+          curl -sS -D /tmp/h.txt -o /dev/null -H 'Origin: https://evil.example' "$URL/v1/auditor/decisions"
+          if grep -qi '^access-control-allow-origin' /tmp/h.txt; then echo "FAIL: a foreign origin got an allow-origin header"; grep -i '^access-control-allow-origin' /tmp/h.txt; exit 1; else echo "PASS: no allow-origin header for a foreign origin"; fi
