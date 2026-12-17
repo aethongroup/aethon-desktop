@@ -234,10 +234,32 @@ jobs:
       # reads it, so nobody has to diff a stylesheet to find out what is deployed.
       - name: Stamp the build this page is
         working-directory: datum-hub
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          printf '{\n  "version": "%s",\n  "tag": "%s",\n  "commit": "%s",\n  "generated": "%s"\n}\n' \
-            "${{ needs.version.outputs.version }}" "${{ needs.version.outputs.tag }}" "$GITHUB_SHA" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > ui/build.json
+          V="${{ needs.version.outputs.version }}"
+          TAG="${{ needs.version.outputs.tag }}"
+          # A page may only claim a version a person can actually get. This job deploys the web build
+          # before the release job publishes it, so for a while the page names a version that does not
+          # exist yet; when the publish leg fails it names one that never will. The stamp checks first
+          # and says "not published" instead, which the app info panel shows in words.
+          PUBLISHED=no
+          if printf '%s' "$TAG" | grep -qE '^hub-v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            if curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+                 "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/$TAG" >/dev/null 2>&1; then
+              PUBLISHED=yes
+            fi
+          fi
+          NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          if [ "$PUBLISHED" = yes ]; then
+            printf '{\n  "version": "%s",\n  "tag": "%s",\n  "release": "published",\n  "commit": "%s",\n  "generated": "%s"\n}\n' \
+              "$V" "$TAG" "$GITHUB_SHA" "$NOW" > ui/build.json
+          else
+            printf '{\n  "version": "%s",\n  "tag": null,\n  "release": "not published",\n  "commit": "%s",\n  "generated": "%s"\n}\n' \
+              "$V" "$GITHUB_SHA" "$NOW" > ui/build.json
+            echo "NOTE: no published release for '$TAG' yet, so the page will not claim a version nobody can install." >&2
+          fi
           cat ui/build.json
       - name: Publish the web build
         working-directory: datum-hub
