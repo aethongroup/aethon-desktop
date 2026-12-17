@@ -210,3 +210,4 @@
 {"surface":"aethonforge","deployment_id":"b527c64b-0ad2-400e-8b35-2dc5394c53d2","commit":"204f7a74c8e95c499df73431e6c922f0798d12a1","run_id":50081898077,"run_commit":"4235eb086a576cbc7bb193a1d4a12a2320b2f114","stamped_commit":true,"workflow":"forge-site-deploy.yml","at":"2026-12-17T14:58:45.268Z"}
 {"surface":"orion-2t5","deployment_id":"58ad9ea8-a66c-4e28-96a9-2ee5e393c06f","commit":"eedf466dc32231f6326d76dab69ec227b8b7d61c","by":"host-watch","deployed_from":"aethongroup/orion-web","workflow":"heads","at":"2026-12-17T15:28:54.005Z"}
 {"surface":"datum-dl","deployment_id":"aabf0aa6-829b-49d1-84d7-5be31cfb8114","commit":"1a8232a1ed4cdcb8f10490ac30d24935d4d4da9a","run_id":50083580007,"workflow":"downloads-page.yml","at":"2026-12-17T15:31:08.930Z"}
+{"surface":"lucid-aethon","deployment_id":"a324911d-2471-47fd-92de-61863686579c","commit":"149ce28acf0aa89d2c0a3116a1aefaf4a2991cc4","run_id":50092322570,"workflow":"lucid-web-deploy.yml","at":"2026-12-17T15:57:23.799Z"}
