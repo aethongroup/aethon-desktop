@@ -3707,3 +3707,18 @@ The rule: a field's shape is part of its contract. A 64-character hex string is 
 before fetching a string, say what shape it must have and refuse anything else in its own words. And when a
 shared file is copied into a product, the fix belongs in the shared file first - otherwise the copy becomes
 a fork that only one product benefits from.
+
+## A fallback that depends on how a script is declared fails the day someone wraps it
+
+IDENT's local authoring tries the console's own `api` first and falls back to the device when that throws.
+It works, and it works for a reason nobody wrote down: `api` is a top-level function declaration in the
+built page, so the bare lookup resolves. Wrap that script in an IIFE - a change no reviewer would call a
+behaviour change - and every `New` silently becomes local, with no error, on a build whose test suite is
+still green. Found 2026-12-17 by the lane that wrote it, which said the test cannot see it from where it
+stands.
+
+The rule: a fallback's trigger has to be the condition it names, not a declaration accident. If the first
+branch is "the console is reachable", say so with a lookup that survives a change of scope - a property on
+an explicit object, a named export, anything the build cannot quietly relocate - and make the fallback
+announce itself in the log when it fires, so a silent switch to local is visible in a run rather than
+inferred from a screen.
