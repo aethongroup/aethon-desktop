@@ -31,6 +31,17 @@
 //
 // --wait is a bound, not a hope: the loop stops at the deadline and reports what the feed said.
 
+// ITS TWO FAILURES ARE DIFFERENT FACTS, and everywhere that reads this instrument has to know it. Measured
+// 2026-12-17 against the live feed for eon/windows, which resolved 1.12.29:
+//   asked for 1.12.30 -> 4, "NOT-YET ... the feed names 1.12.29 ... the pointer is behind rather than wrong;
+//   that is lateness past the bound, not a failed publish". The manifest is AHEAD of its feed row.
+//   asked for 1.12.28 -> 1, "FAIL ... the feed names 1.12.29 ... the feed answered something this publish
+//   cannot explain". The manifest names an OLDER version than the feed serves - a downgrade.
+//   asked for 1.12.29 -> 0, "PASS". The same version, which is the case on every release with more than one
+//   leg: the second leg publishes minutes after the first, and the feed already resolves what it names.
+// A reader that treats 4 as "wrong" turns lateness into a failure; a reader that treats 1 as "behind" waits
+// for a pointer that will never arrive. tools/release/manifest-after-feed.sh refuses both and says which.
+
 const DEFAULT_BASE = "https://datum-dl.pages.dev/version";
 
 function parseArgs(argv) {

@@ -169,12 +169,13 @@ PY
   local v
   for v in $manifest_versions; do
     if [ "$v" != "$feed_v" ]; then
-      echo "REFUSED: the updater manifest in $assets names version $v and the feed for $product still resolves $feed_v."
-      echo "  A manifest published before its feed row announces a version no client can fetch. This is the"
-      echo "  EON windows case of 2026-12-17: the manifest said 1.12.24 while the feed row still served 1.12.23,"
-      echo "  and the page deploy's document check caught it seven documents later."
-      echo "  Fix: land the feed row for $v first, then publish the manifest. Do not publish the manifest and"
-      echo "  repair the feed afterwards - a release that is cancelled in between leaves the promise standing."
+      echo "REFUSED: the updater manifest in $assets names version $v and the feed for $product resolves $feed_v."
+      echo "  Two readings, and this path cannot tell them apart from a document: either the manifest is AHEAD of"
+      echo "  its feed row - the ordering this gate exists for, the EON windows case of 2026-12-17, where the"
+      echo "  manifest said 1.12.24 while the feed served 1.12.23 - or it names an OLDER version than the feed"
+      echo "  serves, which is a downgrade nobody asked for. Both are refused; the readback path says which."
+      echo "  Fix for the first: land the feed row for $v first, then publish the manifest, because a release"
+      echo "  cancelled in between leaves the promise standing."
       rc=1
     fi
   done
@@ -213,14 +214,14 @@ YML
   : > "$st/eon/EON-Setup-1.12.24.exe.sha256"
   printf '{"products":{"eon":{"version":"1.12.23"}}}' > "$st/feed-old.json"
   out=$(bash "$0" --assets "$st/eon" --product eon --version 1.12.24 --feed-file "$st/feed-old.json" 2>&1); rc=$?
-  if [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'still resolves 1.12.23' && printf '%s' "$out" | grep -q 'names version 1.12.24'; then
+  if [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'resolves 1.12.23' && printf '%s' "$out" | grep -q 'names version 1.12.24'; then
     echo "PASS self-test: a manifest ahead of the feed is refused, and the refusal names both versions"
   else bad=$((bad+1)); echo "SELF-TEST FAIL: the EON case gave rc=$rc and said: $out"; fi
 
   # 2. The same assets against a feed that resolves the manifest's version: not refused.
   printf '{"products":{"eon":{"version":"1.12.24"}}}' > "$st/feed-new.json"
   out=$(bash "$0" --assets "$st/eon" --product eon --version 1.12.24 --feed-file "$st/feed-new.json" 2>&1); rc=$?
-  if [ "$rc" = 0 ]; then echo "PASS self-test: a manifest the feed already resolves passes"
+  if [ "$rc" = 0 ]; then echo "PASS self-test: a manifest naming the version the feed already resolves passes - the second leg of one release"
   else bad=$((bad+1)); echo "SELF-TEST FAIL: a matching feed gave rc=$rc: $out"; fi
 
   # 3. An artifact with no digest beside it is refused even when the feed agrees.
@@ -247,6 +248,20 @@ YML
   out=$(bash "$0" --assets "$st/eon" --product eon --version 1.12.24 --feed-file "$st/feed-other.json" 2>&1); rc=$?
   if [ "$rc" = 3 ]; then echo "PASS self-test: a feed with no row for this product is COULD-NOT-RUN"
   else bad=$((bad+1)); echo "SELF-TEST FAIL: a feed with no row gave rc=$rc: $out"; fi
+
+  # 6b. A DOWNGRADE: the manifest names an older version than the feed serves. Refused, and the sentence
+  # does not pretend to know which direction it is - the readback path knows, this one does not.
+  printf 'version: 1.12.23\nfiles:\n  - url: EON-Setup-1.12.24.exe\n    sha512: abc\n' > "$st/eon/latest.yml"
+  out=$(bash "$0" --assets "$st/eon" --product eon --version 1.12.23 --feed-file "$st/feed-new.json" 2>&1); rc=$?
+  if [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'names version 1.12.23' && printf '%s' "$out" | grep -q 'downgrade nobody asked for'; then
+    echo "PASS self-test: a manifest naming an older version than the feed serves is refused as a possible downgrade"
+  else bad=$((bad+1)); echo "SELF-TEST FAIL: the downgrade case gave rc=$rc: $out"; fi
+  cat > "$st/eon/latest.yml" <<'YML'
+version: 1.12.24
+files:
+  - url: EON-Setup-1.12.24.exe
+    sha512: abc
+YML
 
   # 7-9. THE READBACK PATH. These three are the ones the wiring depends on, so they are proved here rather
   # than in a lane: behind is refused in words, a briefly blind feed is retried and then passes, and a feed
@@ -275,7 +290,7 @@ YML
 
   rm -rf "$st"
   if [ $bad -eq 0 ]; then
-    echo "SELF-TEST PASS: 9 cases - the EON windows case refuses and names both versions, a matching feed passes, a digest-less artifact refuses, no manifest is NOT-APPLICABLE, an unreadable feed and a missing row are COULD-NOT-RUN, and on the readback path behind refuses in words, a blind feed is retried, and a feed still blind after the retries refuses"
+    echo "SELF-TEST PASS: 10 cases - the EON windows case refuses and names both versions, a matching feed passes and a downgrade is refused as a downgrade, a digest-less artifact refuses, no manifest is NOT-APPLICABLE, an unreadable feed and a missing row are COULD-NOT-RUN, and on the readback path behind refuses in words, a blind feed is retried, and a feed still blind after the retries refuses"
     return 0
   fi
   echo "SELF-TEST FAIL: $bad case(s)"; return 1
