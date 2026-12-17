@@ -261,7 +261,7 @@ html[data-theme="light"] .sug .s-ico{background:#F4F2FC;border-color:rgba(20,20,
    full-width rows with a sentence and a chevron each. The second line is a sentence, so it
    is not shown in a chip, and a chip does not point anywhere, so the chevron goes. ---- */
 .suggest{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:520px}
-.sug{flex:0 0 auto;display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:8px 14px;width:auto;min-height:0}
+.sug{flex:0 0 auto;display:inline-flex;flex-direction:row;align-items:center;gap:8px;border-radius:999px;padding:8px 14px;width:auto;min-height:0;white-space:nowrap}
 .sug > span:not(.s-ico){display:none}
 .sug::after{display:none !important}
 /* the glyph was pinned absolutely for the row, where it sat at the start of a full-width card; in a
