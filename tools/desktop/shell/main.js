@@ -401,6 +401,9 @@ function menu() {
 // A hash that does not match installs nothing, and every failure is said out loud: an update path that
 // fails quietly is how an app stops updating and nobody finds out.
 const UPDATE_BASE = String(CONFIG.updateBase || '').trim();
+// How long the update check may take before it is reported as a timeout. The feed is one small JSON row;
+// 20 seconds is generous for that and short enough that a person is not left guessing.
+const CHECK_TIMEOUT_MS = 20000;
 // The two failure messages below name the feed they could not read, and this symbol was never defined -
 // measured 2026-12-15 on room desktop 1.5.16 (run 49606655235), whose log read "UPDATE_FEED is not defined"
 // on the very path that was trying to report a failed update check. One name, defined once.
@@ -421,13 +424,21 @@ function newerVersion(a, b) { // is a newer than b, both x.y.z
   return false;
 }
 
-function fetchJson(url, redirects) {
+/* A STATED DEADLINE, NOT A SILENCE. `deadlineMs` is the total time this call may take, carried through
+   redirects, and a call that exceeds it fails with an error that says how long it waited. Before this,
+   the only limit was an 8-second socket timeout, so a feed that took longer than 8 seconds was
+   indistinguishable from a feed that had nothing to say: measured 2026-12-17, EON 1.12.27's update check
+   against the legacy host (which answered in ~15s) produced no offer, no dialog and not one line in
+   update.log. An updater that treats slow as absent is how a person stays several versions behind
+   without ever being told. */
+function fetchJson(url, redirects, deadlineMs) {
   const hops = redirects || 0;
+  const budget = deadlineMs || 0;
   return new Promise((resolve, reject) => {
-    const req = https.get(url, { timeout: 8000, headers: { 'user-agent': PRODUCT + '/' + app.getVersion() } }, (res) => {
+    const req = https.get(url, { timeout: budget > 0 ? budget : 8000, headers: { 'user-agent': PRODUCT + '/' + app.getVersion() } }, (res) => {
       if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && hops < 3) {
         res.resume();
-        resolve(fetchJson(new URL(res.headers.location, url).toString(), hops + 1));
+        resolve(fetchJson(new URL(res.headers.location, url).toString(), hops + 1, budget));
         return;
       }
       if (res.statusCode !== 200) {
@@ -453,7 +464,20 @@ function fetchJson(url, redirects) {
         try { resolve(JSON.parse(body)); } catch (e) { reject(new Error('the feed did not answer with JSON: ' + e.message)); }
       });
     });
-    req.on('timeout', () => req.destroy(new Error('timed out asking ' + url)));
+    if (budget > 0) {
+      const timer = setTimeout(() => {
+        const err = new Error('no answer within ' + Math.round(budget / 1000) + 's from ' + url);
+        err.timedOut = true;
+        err.seconds = Math.round(budget / 1000);
+        req.destroy(err);
+      }, budget);
+      req.on('close', () => clearTimeout(timer));
+    }
+    req.on('timeout', () => {
+      const err = new Error('timed out asking ' + url);
+      if (budget > 0) { err.timedOut = true; err.seconds = Math.round(budget / 1000); }
+      req.destroy(err);
+    });
     req.on('error', reject);
   });
 }
@@ -553,16 +577,25 @@ async function checkForUpdate(opts) {
     return say({ type: 'info', message: 'This package has no update feed.', detail: 'It was built without one, so it cannot tell you about newer versions.' });
   }
   let entry = null;
+  const checkUrl = UPDATE_BASE + '/version/' + SLUG + '/' + PLATFORM_KEY;
+  // The URL is recorded BEFORE it is asked, so a check that never gets an answer still leaves the
+  // address on disk - that is the line that tells a reader which host the package was asking.
+  ulog('check ' + checkUrl);
   try {
     // One row, not a document to walk: the router answers product, os, version, tag, repo, file, url,
     // sha256. It carries no notes, so the dialog's detail line falls back to its own default sentence.
-    const row = await fetchJson(UPDATE_BASE + '/version/' + SLUG + '/' + PLATFORM_KEY, 0);
+    const row = await fetchJson(checkUrl, 0, CHECK_TIMEOUT_MS);
     entry = (row && row.version ? row : null) || null;
   } catch (e) {
     // The route answers 503 for "the download document could not be read" and for "the release feed could
     // not be read", and those are different instruments failing. The status alone cannot say which, so the
     // body is logged with it - a reader deciding whether the app or the door is broken needs that sentence.
     const body = (e && e.body) || '';
+    // A timeout is written down as a timeout, with the number in it. Nothing else in this function could
+    // say it: a slow host used to look exactly like a host with nothing newer, which is the one answer an
+    // updater must never invent. The next launch asks again - this check runs once per launch by design -
+    // so a slow answer costs one launch, not the update.
+    ulog(e && e.timedOut ? ('check timed out after ' + e.seconds + 's asking ' + checkUrl) : ('check failed: ' + e.message + (body ? ' :: ' + body : '')));
     console.log('[update] ' + e.message + (body ? ' :: ' + body : ''));
     return say({ type: 'warning', message: 'Could not reach the update feed.', detail: e.message + (body ? '\n' + body : '') + '\n' + UPDATE_FEED });
   }
