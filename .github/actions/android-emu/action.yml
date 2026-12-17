@@ -430,7 +430,7 @@ runs:
           # The panel, when a caller asked for one: same dp, fewer pixels, so the renderer draws less and
           # the layout rows measure the same layout. Printed with the reading so no log claims a panel it
           # did not get.
-          PANEL="${{ inputs.panel }}"; if [ -n "$PANEL" ]; then SIZE_PART="${PANEL%@*}"; DPI_PART="${PANEL#*@}"; adb shell wm size "$SIZE_PART" >/dev/null 2>&1; adb shell wm density "$DPI_PART" >/dev/null 2>&1; echo "=== panel asked for: $PANEL (set for this proof: same dp width, fewer pixels to raster)"; echo "=== panel now: $(adb shell wm size 2>/dev/null | tr -d '\r' | tail -1) / $(adb shell wm density 2>/dev/null | tr -d '\r' | tail -1)"; else echo "=== panel: the profile's own (pixel_2, 1080x1920/420dpi)"; fi
+          PANEL="${{ inputs.panel }}"; if [ -n "$PANEL" ]; then SIZE_PART="${PANEL%@*}"; DPI_PART="${PANEL#*@}"; adb shell wm size "$SIZE_PART" >/dev/null 2>&1; adb shell wm density "$DPI_PART" >/dev/null 2>&1; echo "=== panel asked for: $PANEL (set for this proof: same dp width, fewer pixels to raster)"; echo "=== panel now: $(adb shell wm size 2>/dev/null | tr -d '\r' | tail -1) / $(adb shell wm density 2>/dev/null | tr -d '\r' | tail -1)"; echo "PANEL_WIDTH_PX=${SIZE_PART%%x*}" >> "$GITHUB_ENV"; else echo "=== panel: the profile's own (pixel_2, 1080x1920/420dpi)"; fi
           bash tools/release/gate/device-setup.sh
           # The gate window's own logcat, started here and left running: every line this guest logs
           # between now and the emulator being torn down is in the file the next step reads. It is

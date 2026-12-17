@@ -1280,19 +1280,20 @@ echo "--- the fit judge goes red on a chevron that is really hidden"
 # pixels: on 2026-12-17 the panel moved to 720x1280@280 for tile budget and every contrast row came back NOT
 # MEASURED against a floor calibrated at 1080. Empty means the guest could not be read, and contrast.py then
 # falls back to the scale it derives from the labels rather than to a number nobody measured.
-# GUARD, NOT A FIX. On 2026-12-17 the run that first carried this read died at the chevron control with
-# "run.sh: line 1275: VR_JSON: unbound variable", twice, then "$1: unbound variable" - and nothing in the file
-# explains it: the commit was confirmed by the run's own step, the file hashes identically to the remote, line
-# 1275 is the echo below, no use of VR_JSON in this file is unguarded, no trap names it, and no sourced file or
-# composite action defines it. That is still unknown. What this shape does is make the read itself unable to
-# take the gate down: the substitution is guarded, and the variable is defaulted before it is used, so a failing
-# adb cannot become an unbound-variable death in the middle of a proof. If the crash comes back with a
-# different line number, this guard is why it will not be from here - and the hash line at the top of the file
-# will say which bytes ran.
-PANEL_WIDTH_PX=$( { adb shell wm size 2>/dev/null || true; } | tr -d '\r' \
-  | sed -n 's/.*: *\([0-9]\{3,\}\)x[0-9]\{3,\}.*/\1/p' | tail -1 ) || PANEL_WIDTH_PX=""
-: "${PANEL_WIDTH_PX:=}"
-echo "--- panel width for the contrast floor: ${PANEL_WIDTH_PX:-not read from the guest (contrast.py derives it from the labels' scale)}"
+# THE PANEL WIDTH COMES FROM THE ACTION THAT SET THE PANEL, not from a read of the guest here. The action
+# applies `wm size` and writes PANEL_WIDTH_PX into the job environment, so the number the contrast floor is
+# derived from is the number that was actually set, and this file does no adb read of its own.
+#
+# WHY THAT MOVED. The first version read it here, with `adb shell wm size | tr | sed`, and on 2026-12-17 the
+# run carrying it died at this exact spot with "run.sh: line 1275: VR_JSON: unbound variable" twice and then
+# "$1: unbound variable" - and nothing in the file explains it: the hash line at the top of this file proves
+# which bytes ran, line 1275 was the echo below, no use of VR_JSON in this file is unguarded, no trap names it,
+# and no sourced file or composite action defines it. The crash then moved to line 1295 when this file grew by
+# twenty lines, which says the failing command is inside this block and not wherever the line number points.
+# So the block is gone: if the crash goes with it, the read was implicated and the mechanism is still open; if
+# the crash stays, it was never this block and the next suspect is the environment the gate runs in.
+PANEL_WIDTH_PX="${PANEL_WIDTH_PX:-}"
+echo "--- panel width for the contrast floor: ${PANEL_WIDTH_PX:-not set by the action (contrast.py derives it from the labels' scale)}"
 
 CTRL_SIZE=1280x740
 adb shell wm size "$CTRL_SIZE" >/dev/null 2>&1
