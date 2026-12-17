@@ -371,8 +371,13 @@ jobs:
           # Routed through gate-exit.sh like the script's own assertion, and for the same reason: a gate that
           # could not look (ASSERT_PAGES_API_CONTROL unset, exit 3) is NOT VERIFIED and must not red a deploy
           # whose bytes are live, while a gate that measured a failure (exit 1) fails and names the repair.
+          # READ WITH A BUDGET, because this reads an alias that was promoted seconds ago. On 2026-12-17 it
+          # answered no data at 19:03:49 and correct data at 19:05:31, and the red it produced was the
+          # instrument's timing rather than the site's state. The helper keeps the three outcomes apart:
+          # agreeing, disagreed (not retried - an answer will not change), and could-not-measure (retried,
+          # then named with the attempt count).
           set +e
-          ASSERT_PAGES_API_CONTROL="${{ vars.ASSERT_PAGES_API_CONTROL }}" bash tools/release/assert-pages-api.sh "https://prism-axd.pages.dev" /api/health --expect-json > /tmp/prism-api-step.txt 2>&1
+          ASSERT_PAGES_API_CONTROL="${{ vars.ASSERT_PAGES_API_CONTROL }}" bash tools/release/probe-with-budget.sh             --what "PRISM's /api/health" --attempts 3 --pause 20 --             bash tools/release/assert-pages-api.sh "https://prism-axd.pages.dev" /api/health --expect-json > /tmp/prism-api-step.txt 2>&1
           rc=$?
           set -e
           cat /tmp/prism-api-step.txt
