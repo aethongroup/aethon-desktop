@@ -631,5 +631,6 @@
  "PRISM {v} is ready. You have {cur}.": "PRISM {v} جاهز. لديك {cur}.",
  "Saved to {p}": "تم الحفظ في {p}",
  "This combination is not readable: {pairs}. The minimum is 4.5:1. It is shown, but it is not saved, so the last readable setting stays.": "هذه المجموعة غير قابلة للقراءة: {pairs}. الحد الأدنى هو 4.5:1. يتم عرضه، لكن لا يتم حفظه، لذا يبقى آخر إعداد قابل للقراءة.",
- "Transcribing part {n} of {t}… {s}s": "نسخ الجزء {n} من {t}... {s} s"
+ "Transcribing part {n} of {t}… {s}s": "نسخ الجزء {n} من {t}... {s} s",
+ "Words per card": "كلمات في البطاقة"
 }
