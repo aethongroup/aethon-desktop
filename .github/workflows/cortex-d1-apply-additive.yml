@@ -1,0 +1,62 @@
+name: cortex - apply the additive schema to cortex-cloud-db
+# WHY. On 2026-12-17 the live API answered 500 server_error on every route that reads a users table
+# (POST /v1/auth/session and POST /v1/auditor/auth/session, with any input), while /health answered and
+# /v1/audit-share/access reached its own 400 before touching D1. A read-only probe found 13 of the 32
+# cortex_* tables the worker queries present in cortex-cloud-db and 19 missing. Sign-in was dead for every
+# person, so this is a repair.
+#
+# WHAT IT MAY DO. Additive only: CREATE TABLE and CREATE INDEX, all written IF NOT EXISTS, built by
+# tools/ci/cortex-ddl-additive.py from this tree's own schema and migrations. The tool keeps a statement
+# only when its leading verb is CREATE, and this job refuses the whole run if anything else survives. No
+# DROP, no ALTER, no UPDATE, no backfill: the six ALTER ... ADD COLUMN statements in cortex-schema.sql and
+# the one UPDATE backfill in migrations/0003 are skipped by the tool and listed in its output.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the additive DDL and refuse anything that is not a CREATE
+        run: |
+          set -euo pipefail
+          cd cortex/site-src/api-d1
+          python3 ../../../tools/ci/cortex-ddl-additive.py /tmp/ddl.sql \
+            cortex-schema.sql \
+            migrations/0007_mfa_recovery_codes.sql \
+            migrations/0008_login_attempt_protection.sql \
+            migrations/0012_security_response_simulation.sql | tee /tmp/manifest.txt
+          bad=$(awk 'BEGIN{RS=";"} {gsub(/^[ \t\n]+/,""); if (length($0)>0 && toupper(substr($0,1,6))!="CREATE") print substr($0,1,60)}' /tmp/ddl.sql | wc -l)
+          echo "non-CREATE statements in the file: $bad"
+          [ "$bad" = "0" ] || { echo "FAIL: the DDL carries a statement that is not a CREATE, so nothing was applied"; exit 1; }
+          echo "objects: $(grep -c 'CREATE' /tmp/ddl.sql)"
+      - name: Before - the tables this database has
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -uo pipefail
+          npx --yes wrangler@3 d1 execute cortex-cloud-db --remote --command "SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'cortex%' ORDER BY name" --json 2>&1 | grep -oE '"name": "cortex[a-z_]*"' | sed 's/.*: "//;s/"//' | sort > /tmp/before.txt
+          echo "before: $(wc -l < /tmp/before.txt) table(s)"
+      - name: Apply
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -uo pipefail
+          npx --yes wrangler@3 d1 execute cortex-cloud-db --remote --file /tmp/ddl.sql 2>&1 | tail -20
+      - name: After - and what changed
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -uo pipefail
+          npx --yes wrangler@3 d1 execute cortex-cloud-db --remote --command "SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'cortex%' ORDER BY name" --json 2>&1 | grep -oE '"name": "cortex[a-z_]*"' | sed 's/.*: "//;s/"//' | sort > /tmp/after.txt
+          echo "after: $(wc -l < /tmp/after.txt) table(s)"
+          echo "added:"; comm -13 /tmp/before.txt /tmp/after.txt
+          echo "still missing (tables the worker queries that are not there):"
+          grep -ohE 'cortex_[a-z_]+' cortex/site-src/api-d1/cortex-worker.js | sort -u > /tmp/need.txt
+          comm -13 /tmp/after.txt /tmp/need.txt || true
