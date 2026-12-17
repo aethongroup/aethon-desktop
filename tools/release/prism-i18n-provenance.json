@@ -471,6 +471,12 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "am": {
@@ -957,6 +963,12 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "az": {
@@ -1518,6 +1530,18 @@
    "reason": "the route's answer for this string read back as something else, so the cell reads English until a proven translation exists: \"It is not possible to observe the day.\"",
    "route": "roundtrip-drift",
    "source": "fallback"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "be": {
@@ -1941,6 +1965,18 @@
    "reason": "the route's answer for this string read back as something else, so the cell reads English until a proven translation exists: \"I can't look at the publication.\"",
    "route": "roundtrip-drift",
    "source": "fallback"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "bg": {
@@ -2433,6 +2469,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "bn": {
@@ -2906,6 +2960,12 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "bs": {
@@ -3378,6 +3438,12 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "ca": {
@@ -3846,6 +3912,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "ceb": {
@@ -4603,6 +4687,18 @@
    "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
    "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
    "stamped_at": "2026-12-12"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "cs": {
@@ -5062,6 +5158,12 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "cy": {
@@ -5545,6 +5647,18 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "da": {
@@ -6176,6 +6290,12 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "de": {
@@ -6670,6 +6790,18 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "el": {
@@ -7187,6 +7319,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "en": {
@@ -7871,6 +8021,18 @@
    "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
    "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
    "stamped_at": "2026-12-12"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "es": {
@@ -8375,6 +8537,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "et": {
@@ -8839,6 +9019,18 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "eu": {
@@ -9450,6 +9642,24 @@
    "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
    "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
    "stamped_at": "2026-12-12"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "fa": {
@@ -9925,6 +10135,24 @@
    "reason": "the route's answer for this string read back as something else, so the cell reads English until a proven translation exists: \"I can’t wait for the day.\"",
    "route": "roundtrip-drift",
    "source": "fallback"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "fi": {
@@ -10385,6 +10613,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "fr": {
@@ -10861,6 +11107,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "fy": {
@@ -11325,6 +11589,24 @@
    "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
    "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
    "stamped_at": "2026-12-12"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "ga": {
@@ -11819,6 +12101,24 @@
    "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
    "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
    "stamped_at": "2026-12-12"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "gl": {
@@ -12291,6 +12591,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "gu": {
@@ -12757,6 +13075,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "ha": {
@@ -13228,6 +13564,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "haw": {
@@ -13939,6 +14293,24 @@
    "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
    "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
    "stamped_at": "2026-12-12"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "he": {
@@ -14421,6 +14793,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "hi": {
@@ -14886,6 +15276,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "hr": {
@@ -15351,6 +15759,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "ht": {
@@ -15819,6 +16245,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "hu": {
@@ -16286,6 +16730,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "hy": {
@@ -16778,6 +17240,24 @@
    "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
    "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
    "stamped_at": "2026-12-12"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "id": {
@@ -17239,6 +17719,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "ig": {
@@ -17888,6 +18386,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "index": {
@@ -18380,6 +18896,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "it": {
@@ -18843,6 +19377,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "ja": {
@@ -19344,6 +19896,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "ka": {
@@ -19861,6 +20431,24 @@
    "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
    "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
    "stamped_at": "2026-12-12"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "kk": {
@@ -20347,6 +20935,24 @@
    "reason": "the route's answer for this string read back as something else, so the cell reads English until a proven translation exists: \"Then they gave us the\"",
    "route": "roundtrip-drift",
    "source": "fallback"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "km": {
@@ -20851,6 +21457,24 @@
    "reason": "the route's answer for this string read back as something else, so the cell reads English until a proven translation exists: \"No repairs can be found.\"",
    "route": "roundtrip-drift",
    "source": "fallback"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "kn": {
@@ -21327,6 +21951,24 @@
    "back_translation_model": "@cf/meta/m2m100-1.2b",
    "back_translation_at": "2026-12-12",
    "back_translation_note": "back-translation attempted 2026-12-12 and not made: the translation worker did not answer (mixed_script)"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "ko": {
@@ -21808,6 +22450,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "ku": {
@@ -22516,6 +23176,24 @@
    "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
    "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
    "stamped_at": "2026-12-12"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "ky": {
@@ -23225,6 +23903,24 @@
    "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
    "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
    "stamped_at": "2026-12-12"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "la": {
@@ -23880,6 +24576,24 @@
    "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
    "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
    "stamped_at": "2026-12-12"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "lb": {
@@ -24345,6 +25059,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "lo": {
@@ -24874,6 +25606,24 @@
    "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
    "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
    "stamped_at": "2026-12-12"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "lt": {
@@ -25339,6 +26089,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "lv": {
@@ -25805,6 +26573,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "mg": {
@@ -26254,6 +27040,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "mk": {
@@ -26723,6 +27527,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "ml": {
@@ -27209,6 +28031,24 @@
    "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
    "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
    "stamped_at": "2026-12-12"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "mn": {
@@ -27708,6 +28548,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "mr": {
@@ -28174,6 +29032,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "ms": {
@@ -28643,6 +29519,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "mt": {
@@ -29321,6 +30215,30 @@
    "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
    "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
    "stamped_at": "2026-12-12"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "Test": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "my": {
@@ -29852,6 +30770,24 @@
    "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
    "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
    "stamped_at": "2026-12-12"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "ne": {
@@ -30346,6 +31282,24 @@
    "reason": "the route's answer for this string read back as something else, so the cell reads English until a proven translation exists: \"The house was completely empty.\"",
    "route": "roundtrip-drift",
    "source": "fallback"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "nl": {
@@ -30797,6 +31751,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "no": {
@@ -31256,6 +32228,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "ny": {
@@ -31978,6 +32968,24 @@
    "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
    "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
    "stamped_at": "2026-12-12"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "pa": {
@@ -32450,6 +33458,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "pl": {
@@ -32911,6 +33937,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "ps": {
@@ -33395,6 +34439,24 @@
    "reason": "the route's answer for this string read back as something else, so the cell reads English until a proven translation exists: \"Do not be prepared for apps.\"",
    "route": "roundtrip-drift",
    "source": "fallback"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "pt": {
@@ -33867,6 +34929,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "ro": {
@@ -34335,6 +35415,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "ru": {
@@ -34804,6 +35902,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "rw": {
@@ -35489,6 +36605,24 @@
    "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
    "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
    "stamped_at": "2026-12-12"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "sd": {
@@ -35974,6 +37108,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "si": {
@@ -36467,6 +37619,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "sk": {
@@ -36934,6 +38104,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "sl": {
@@ -37399,6 +38587,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "sm": {
@@ -37970,6 +39176,24 @@
    "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
    "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
    "stamped_at": "2026-12-12"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "sn": {
@@ -38630,6 +39854,30 @@
    "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
    "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
    "stamped_at": "2026-12-12"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "Refresh": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "so": {
@@ -39108,6 +40356,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "sq": {
@@ -39567,6 +40833,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "sr": {
@@ -40071,6 +41355,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "sv": {
@@ -40688,6 +41990,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "sw": {
@@ -41151,6 +42471,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "ta": {
@@ -41652,6 +42990,24 @@
    "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
    "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
    "stamped_at": "2026-12-12"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "te": {
@@ -42250,6 +43606,24 @@
    "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
    "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
    "stamped_at": "2026-12-12"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "tg": {
@@ -42832,6 +44206,24 @@
    "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
    "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
    "stamped_at": "2026-12-12"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "th": {
@@ -43301,6 +44693,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "tl": {
@@ -44145,6 +45555,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "tr": {
@@ -44604,6 +46032,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "uk": {
@@ -45073,6 +46519,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "ur": {
@@ -45542,6 +47006,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "uz": {
@@ -46011,6 +47493,24 @@
    "reason": "the route's answer for this string read back as something else, so the cell reads English until a proven translation exists: \"O’Z O’Z O’Z O’Z O’Z O’Z O’Z O’Z\"",
    "route": "roundtrip-drift",
    "source": "fallback"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "vi": {
@@ -46485,6 +47985,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "xh": {
@@ -46956,6 +48474,24 @@
    "reason": "the route's answer for this string read back as something else, so the cell reads English until a proven translation exists: \"You may not be able to install a review.\"",
    "route": "roundtrip-drift",
    "source": "fallback"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "yi": {
@@ -47456,6 +48992,24 @@
    "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
    "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
    "stamped_at": "2026-12-12"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "yo": {
@@ -47946,6 +49500,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "zh-CN": {
@@ -48412,6 +49984,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "zh-TW": {
@@ -48879,6 +50469,24 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "zu": {
@@ -49371,6 +50979,24 @@
    "reason": "the route's answer for this string read back as something else, so the cell reads English until a proven translation exists: \"You can't review the review.\"",
    "route": "roundtrip-drift",
    "source": "fallback"
+  },
+  "Words per card": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
+  },
+  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
+   "source": "fallback",
+   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "stamped_at": "2026-12-17"
   }
  },
  "ar": {
@@ -53171,6 +54797,11 @@
    "route": "translate.googleapis.com",
    "at": "2026-12-13",
    "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Minimize": {
+   "source": "hand",
+   "note": "written by hand in the app's Egyptian register",
+   "stamped_at": "2026-12-17"
   }
  }
 }
