@@ -1,9 +1,9 @@
 {
   "source_repository": "aethongroup/almahdy",
-  "source_commit": "ed8f8549b67fc7f236edf86b808ccc8eee255bf0",
-  "source_commit_date": "2026-12-17T14:40:44+02:00",
-  "source_commit_subject": "A gate that could not look no longer reports a verdict about the page",
-  "copied_at": "2026-12-17T14:40:57+02:00",
+  "source_commit": "e537c47fde1b7a6baef3388a11efac13015a2880",
+  "source_commit_date": "2026-12-17T14:44:29+02:00",
+  "source_commit_subject": "1.0.28: the privacy and terms pages exist, so the links come back",
+  "copied_at": "2026-12-17T14:44:47+02:00",
   "copied_by": "Instinct, the Al-Mahdy lane",
   "excluded": [
     ".git",
