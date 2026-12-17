@@ -149,7 +149,7 @@ const refPath = C.shape === 'properties' ? path.join(C.dir, 'en.properties') : p
 const en = fs.existsSync(refPath) ? loadPack('en') : fail(3, 'no English reference at ' + refPath);
 const codes = fs.readdirSync(C.dir).filter((f) => f.endsWith(C.ext))
   .map((f) => f.slice(0, -C.ext.length))
-  .filter((c) => c !== 'en' && c !== 'index' && !c.includes('.'));
+  .filter((c) => c !== 'en' && c !== 'index' && c !== 'terms' && !c.includes('.'));   /* terms.json is the product's vocabulary, not a pack */
 
 /* ---- the packs, read once: the slice is measured from them, not from a record ----
    The parity record's `packs` field counts how many packs CARRY a key, not how many lack it, so ordering by it
@@ -208,6 +208,22 @@ let refusals = {};
 try { refusals = JSON.parse(fs.readFileSync(REFUSALS, 'utf8')); } catch (e) {}
 refusals[PRODUCT] = refusals[PRODUCT] || {};
 const refusalFor = (code, key) => refusals[PRODUCT][code + '|' + key];
+/* The product's vocabulary lives with its copy, not in the translator: prism/desk-src/app/i18n/terms.json maps an
+   English term to its rendering per locale. A locale with no rendering gets no term list at all - an empty string
+   would read as "this language borrows the word", which is a decision somebody has to make on purpose. */
+let TERMS = {};
+try {
+  const t = JSON.parse(fs.readFileSync(path.join(C.dir, 'terms.json'), 'utf8'));
+  TERMS = (t && t.terms) || {};
+} catch (e) { TERMS = {}; }
+const termsFor = (code) => {
+  const out = {};
+  for (const [en, per] of Object.entries(TERMS)) {
+    const want = per && per[code];
+    if (want && String(want).trim()) out[en] = String(want).trim();
+  }
+  return Object.keys(out).length ? out : null;
+};
 const perKeyRefused = new Map();
 
 /* Round-robin across keys: one bad key must not eat the whole slice. The first version took every cell of the
@@ -278,7 +294,7 @@ for (const { code, key } of queue) {
   }
   let r2rejected = null;
   if (!value || value === source) {
-    const j2 = await post('instruct', { strings: [source], source: 'en', target: code });
+    const j2 = await post('instruct', { strings: [source], source: 'en', target: code, ...(termsFor(code) ? { terms: termsFor(code) } : {}) });
     const r2 = ((j2 && j2.results) || [])[0];
     r2rejected = r2 && r2.rejected ? r2.rejected : null;
     value = r2 && r2.out ? String(r2.out).trim() : '';
