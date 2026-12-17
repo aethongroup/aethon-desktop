@@ -190,6 +190,52 @@ def placement_problems(text):
     return problems
 
 
+def unguarded_pairs(text):
+    """[(job, secret)] for every job that reads a secret with no guard call in that job before the read.
+
+    The file-level count answers "does this workflow contain a guard". This answers the question a lane owner
+    asks: in this job, is the credential checked before it is used? A workflow can be counted as guarded and
+    still have eleven jobs that read the token with nothing in front of them.
+    """
+    out = []
+    for job, body in _jobs(text):
+        steps = _steps(body)
+        for name in SECRETS:
+            ex = re.compile(r'\$\{\{[^}]*secrets\.' + name + r'\b')
+            uses = [i for i, st in enumerate(steps)
+                    if ex.search(_step_text(st)) and 'require-secret.sh' not in _step_text(st)]
+            if not uses:
+                continue
+            guards = [i for i, st in enumerate(steps)
+                      if re.search(r'require-secret\.sh\s+' + name + r'\b', _step_text(st))
+                      and '--assert-guarded' not in _step_text(st)]
+            if guards and min(guards) <= min(uses):
+                continue
+            out.append((job, name))
+    return out
+
+
+def pair_key(name, pair):
+    return '%s:%s:%s' % (name, pair[0], pair[1])
+
+
+def compare_pairs(found, recorded):
+    """New unguarded job/secret pairs fail; a recorded pair that is gone is a stale claim and also fails."""
+    problems, seen = [], set()
+    for name in sorted(found):
+        for pair in found[name].get('pairs', []):
+            key = pair_key(name, pair)
+            seen.add(key)
+            if key in recorded:
+                continue
+            problems.append('UNGUARDED JOB: .github/workflows/%s job=%s reads %s with no guard call in that job '
+                            'before the read. The file may still be counted as guarded; this job is not.'
+                            % (name, pair[0], pair[1]))
+    for key in sorted(set(recorded) - seen):
+        problems.append('STALE PAIR RECORD: %s is recorded and the job no longer reads that secret unguarded - '
+                        'delete the entry.' % key)
+    return problems
+
 def scan(directory):
     """{workflow: {'secrets': [...], 'unguarded': [...]}} for every workflow that reads one of them."""
     out = {}
@@ -206,7 +252,8 @@ def scan(directory):
         if not hit:
             continue
         unguarded = [s for s in hit if not guarded_for(text, s)]
-        out[name] = {'secrets': hit, 'unguarded': unguarded, 'placement': placement_problems(text)}
+        out[name] = {'secrets': hit, 'unguarded': unguarded, 'placement': placement_problems(text),
+                     'pairs': unguarded_pairs(text)}
     return out
 
 
@@ -477,6 +524,8 @@ def main():
             'unguarded': {n: found[n]['unguarded'] for n in unguarded},
             'placement': {placement_key(n, problem): {'why': PLACEMENT_WHY.get(problem[0], '')}
                           for n in sorted(found) for problem in found[n].get('placement', [])},
+            'pairs': {pair_key(n, pair): {'why': ''}
+                      for n in sorted(found) for pair in found[n].get('pairs', [])},
         }
         json.dump(doc, open(RECORD, 'w', encoding='utf-8'), indent=1, sort_keys=True)
         open(RECORD, 'a').write('\n')
@@ -496,8 +545,14 @@ def main():
         placement_recorded = (json.load(open(RECORD, encoding='utf-8')) or {}).get('placement') or {}
     except (OSError, ValueError):
         placement_recorded = {}
+    pairs_recorded = {}
+    try:
+        pairs_recorded = (json.load(open(RECORD, encoding='utf-8')) or {}).get('pairs') or {}
+    except (OSError, ValueError):
+        pairs_recorded = {}
     problems = compare(found, recorded)
     problems += compare_placement(found, placement_recorded)
+    problems += compare_pairs(found, pairs_recorded)
     for line in problems:
         print(line)
     placed = sum(len(found[n].get('placement', [])) for n in found)
@@ -505,6 +560,9 @@ def main():
           % (len(found), len(guarded), len(unguarded), len(recorded)))
     print('secret guard placement: %d guard or assertion step(s) sit where they cannot work, %d recorded'
           % (placed, len(placement_recorded)))
+    paircount = sum(len(found[n].get('pairs', [])) for n in found)
+    print('secret guard jobs: %d job(s) read a secret with no guard in that job, %d recorded'
+          % (paircount, len(pairs_recorded)))
     if problems:
         return 1
     return 0
