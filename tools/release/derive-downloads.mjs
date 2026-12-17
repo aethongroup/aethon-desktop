@@ -4895,10 +4895,41 @@ if (ASSETS_OUT) {
         for (const d of measured) console.log('  ' + d.text);
       }
     }
+    /* A ROUTE THE EDGE WAS ASKED FOR AND ANSWERED WITH A REDIRECT THAT IS NOT THE RELEASE IS NOT A
+       MISSING ROUTE. datum-dl.pages.dev/latest/<product>/<os> answers /dl/<product>/<os> on the first
+       hop and the release on the second, by design - the site repo says so where it writes the route,
+       and it is why a link a person is sent never names the resolver. The ask above reads one hop with
+       redirect:'manual' and requires /releases/download/<tag>/ in that first Location, so on this host
+       it could never see the release: measured 2026-12-17, lucid/web and ident/android were filed as
+       "asked, no build answered" for 274 and 292 generations while a browser on those exact routes got
+       3,501,816 bytes of lucid-v8cd4478-web.zip and 2,533,951 bytes of IDENT-Android-2.2.62.apk, HEAD
+       agreeing at 200. A check that reads one hop certifies one hop. So follow the door the way a
+       browser does and judge the FINAL url, tag and all - the tag comparison is the only part of this
+       check that was ever about the right build, and it stays. */
     if (unanswered.length) {
-      console.log(`FAIL: ${unanswered.length} note(s) carried more than three generations on routes the edge WAS asked for and did not answer with a build - a missing route rather than a slow read:`);
-      for (const d of unanswered) console.log('  ' + d.text + ' (asked, no build answered)');
-      process.exit(1);
+      const stillUnanswered = [];
+      for (const d of unanswered) {
+        const m = /^\/latest\/([^/]+)\/([^/]+)$/.exec(d.route);
+        const row = m ? rowFor(m[1], m[2]) : null;
+        const wantTag = row && row.tag;
+        let finalUrl = '';
+        try {
+          const res = await fetch(`https://datum-dl.pages.dev${d.route}`, { redirect: 'follow' });
+          finalUrl = res.url || '';
+        } catch (e) { finalUrl = ''; }
+        const mm = /\/releases\/download\/([^/]+)\//.exec(finalUrl);
+        if (mm && wantTag && mm[1] === wantTag) {
+          if (row && row.disagreement) delete row.disagreement;
+          console.log(`  RESOLVED ${d.route}: followed through to ${mm[1]}, which is the tag the row carries - the door takes two hops and both of them answer`);
+          continue;
+        }
+        stillUnanswered.push({ ...d, text: `${d.text} (followed to ${finalUrl || 'no answer'}; the row carries ${wantTag || 'no tag'})` });
+      }
+      if (stillUnanswered.length) {
+        console.log(`FAIL: ${stillUnanswered.length} note(s) carried more than three generations on routes the edge WAS asked for and did not answer with a build - a missing route rather than a slow read:`);
+        for (const d of stillUnanswered) console.log('  ' + d.text);
+        process.exit(1);
+      }
     }
   }
   // Which routes were ASKED at all. A route with no /latest line in the feed is never read, and the carry
