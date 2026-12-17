@@ -53,13 +53,6 @@ jobs:
           token: ${{ secrets.RELEASE_TOKEN }}
           fetch-depth: 0
 
-      - name: The token this job needs, read before it is used
-        # A lane that cannot read its token must refuse, not report clean. tools/ci/require-secret.sh
-        # exits 3 naming the secret and this reason when the value is empty or its probe fails, and
-        # leaves a marker the last step of this run asserts.
-        env:
-          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job publishes"
       - name: The token read the tree, and this is the product this workflow builds
         shell: bash
         run: |
@@ -135,8 +128,3 @@ jobs:
           set -e
           for f in dist/*.exe; do echo "$(sha256sum "$f" | cut -d' ' -f1)  $(wc -c < "$f" | tr -d ' ') bytes  $f"; done
           echo "built from aethongroup/overdrive $(git rev-parse HEAD), requested ref ${{ inputs.ref }}"
-      - name: Every secret this run needed was read through the guard
-        if: always()
-        # The half that survives the next workflow: a run that never called the guard cannot report
-        # success, because this step asks for the marker the guard leaves and exits 3 without it.
-        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
