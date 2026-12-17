@@ -160,6 +160,28 @@ const cb = Date.now();
 const fails = [];
 const couldNotRun = [];
 
+/* A document the worker did not serve is not a document that disagrees with the feed.
+ *
+ * Measured 2026-12-17 04:01Z: five ALHAYAT platform reads answered 503 and the gate filed them as
+ * "5 of 95 check(s) disagree with the feed". Cloudflare's own numbers for aethon-dl in that hour were
+ * exactly five errors against 2,220 requests, and every one of those five routes answered 200 with the
+ * feed's version minutes later - so the five lines named a one-minute break in the update path as a
+ * disagreement about content. Both are red and they are not the same fault: a disagreement means the
+ * document the updater reads says something the feed does not, and an unserved document means the updater
+ * got nothing to read at all. A 5xx is retried first, because a worker restarting is not a fact about the
+ * feed, and a 404 is left as an answer, because a route that says "this platform is not here" can genuinely
+ * disagree with a feed that publishes it. */
+const UNSERVED_ATTEMPTS = 3;
+const unserved = [];
+
+function routeOutcome(r) {
+  if (!r) return 'unread';
+  const doc = r.body || {};
+  if (r.status >= 500 || (r.status === 200 && doc.error)) return 'unserved';
+  if (r.status === 200) return 'served';
+  return 'refused';
+}
+
 /* --self-test: the two rules, both ways, against the document that was actually served on 2026-12-16 and
    the same document with its URL corrected. No network: the rules are pure and the asset answer is passed in. */
 if (process.argv.includes('--self-test')) {
@@ -192,6 +214,16 @@ if (process.argv.includes('--self-test')) {
   ok(versionInName('1.5.1', served.apk) === false, 'a prefix is not the version: 1.5.1 does not match 1.5.18');
   ok(versionInName('1.5.18', served.apk) === true, 'the version the file really is does match it');
   ok(documentProblems({ version: '1.0.0' }, bytes).length === 0, 'a document that names no file has nothing to agree with');
+
+  ok(routeOutcome({ status: 503, body: null }) === 'unserved',
+    'a 503 is a document the worker did not serve, not a disagreement with the feed');
+  ok(routeOutcome({ status: 200, body: { error: 'incomplete' } }) === 'unserved',
+    'a 200 carrying the worker\'s own error is unserved too');
+  ok(routeOutcome({ status: 200, body: { version: '1.5.19' } }) === 'served', 'a 200 with a document is served');
+  ok(routeOutcome({ status: 404, body: { error: 'not_available' } }) === 'refused',
+    'a 404 is an answer: the route says the platform is not there, and that can disagree with the feed');
+  ok(routeOutcome(null) === 'unread', 'a read that never returned is unread, not unserved');
+  ok(UNSERVED_ATTEMPTS >= 2, 'an unserved document is retried before the run calls it a break');
 
   if (bad) { console.log(`self-test FAILED: ${bad} of ${n}`); process.exit(1); }
   console.log(`self-test: ${n} checks passed`);
@@ -294,8 +326,9 @@ for (const label of EXPECTED) {
   const slug = SLUG[label];
   if (!feedRows[slug]) continue;
   for (const [plat, row] of Object.entries(feedRows[slug].rows)) {
-    let r;
-    try {
+    let r = null, lastErr = '';
+    for (let attempt = 1; attempt <= UNSERVED_ATTEMPTS; attempt++) {
+      try {
       /* refresh=1 as well as the cache-buster: the worker caches the generated document, and this check
          runs seconds after that document was deployed. On 2026-12-16 it read IDENT/web as 5f6635293e70
          from the previous document while the feed it had just read carried 2.2.52 - the check was
@@ -303,13 +336,26 @@ for (const label of EXPECTED) {
          asks the same route the same way. A cached answer is not a measurement: a check that reads a
          worker route without asking it to look again is comparing the present to the past, and the
          difference reads exactly like a defect in the thing being checked. */
-      r = await getJson(`${WORKER}/version/${slug}/${plat}?refresh=1&cb=${cb}`);
-    } catch (e) {
-      couldNotRun.push(`COULD-NOT-RUN: /version/${slug}/${plat} could not be read (${e.message})`);
+        r = await getJson(`${WORKER}/version/${slug}/${plat}?refresh=1&cb=${cb}`);
+        lastErr = '';
+        if (r.status < 500) break;
+      } catch (e) {
+        r = null; lastErr = e.message;
+      }
+      if (attempt < UNSERVED_ATTEMPTS) await new Promise((res) => setTimeout(res, 2000 * attempt));
+    }
+    if (!r) {
+      couldNotRun.push(`COULD-NOT-RUN: /version/${slug}/${plat} could not be read (${lastErr || 'no answer'}) after ${UNSERVED_ATTEMPTS} attempt(s)`);
       continue;
     }
     const doc = r.body || {};
-    const serves = r.status === 200 && !doc.error;
+    const outcome = routeOutcome(r);
+    if (outcome === 'unserved') {
+      unserved.push(`UNSERVED version ${label}/${plat}: the updater's own path answered ${r.status}${doc.error ? ` (${doc.error})` : ''} on ${UNSERVED_ATTEMPTS} attempt(s) while the feed carries ${row.tag} - the updater got no document to read, which is a break in the update path and NOT a disagreement with the feed`);
+      perPlatform[`${slug}/${plat}`] = { serves: false, doc };
+      continue;
+    }
+    const serves = outcome === 'served';
     perPlatform[`${slug}/${plat}`] = { serves, doc };
     if (!serves) {
       fails.push(`FAIL version ${label}/${plat}: the updater's own path answered ${r.status} while the feed carries ${row.tag} - error ${doc.error || 'unknown'}`);
@@ -370,6 +416,12 @@ for (const label of EXPECTED) {
 }
 
 for (const line of couldNotRun) console.log(line);
+for (const line of unserved) console.log(line);
+const asked = Object.values(feedRows).reduce((a, r) => a + r.count, 0) + EXPECTED.length;
+const unservedNames = unserved.map((l) => ((l.match(/^UNSERVED version ([^:]+?)(?::|$)/) || [, '?'])[1] || '?').trim());
+const unservedClause = unserved.length
+  ? ` Separately, ${unserved.length} document(s) were not served at all and are NOT counted as disagreements: ${unservedNames.join(', ')} - each UNSERVED line above names the status it answered and the attempts made.`
+  : '';
 if (fails.length) {
   for (const line of fails) console.log(line);
   /* The summary is last and it carries the count, because the sentence a reader sees is the one the
@@ -377,12 +429,16 @@ if (fails.length) {
      the feed describes reported a failure", which read as a hundred documents failing at once when six
      had. Two people spent that evening hunting a shared helper across a hundred documents. A gate that
      cannot say how bad it is sends its reader to run it by hand. */
-  const asked = Object.values(feedRows).reduce((a, r) => a + r.count, 0) + EXPECTED.length;
   const named = fails.map((l) => ((l.match(/^(?:FAIL page: no row for|FAIL document|FAIL version) ([^:]+?)(?:,|:|$)/) || [, '?'])[1] || '?').trim());
   const unknownNames = couldNotRun.map((l) => ((l.match(/^COULD-NOT-RUN: (?:document |\/version\/)?([^:]+?)(?::|,|$)/) || [, '?'])[1] || '?').trim());
   console.log(`FAIL: ${fails.length} of ${asked} check(s) disagree with the feed - ${named.join(', ')}. Each line above names the version it advertises and the file it names.`
-    + (couldNotRun.length ? ` Separately, ${couldNotRun.length} could not be measured and are NOT counted as disagreements: ${unknownNames.join(', ')} - each COULD-NOT-RUN line above says what came back.` : ''));
+    + (couldNotRun.length ? ` Separately, ${couldNotRun.length} could not be measured and are NOT counted as disagreements: ${unknownNames.join(', ')} - each COULD-NOT-RUN line above says what came back.` : '')
+    + unservedClause);
   process.exit(1);
+}
+if (unserved.length) {
+  console.log(`FAIL: ${unserved.length} of ${asked} check(s) got no document to read - ${unservedNames.join(', ')}. The updater's own path answered with an error on every attempt, so an app on each of those platforms could not check for updates. This is a break in the update path, not a disagreement with the feed, and none of these are counted as one.`);
+  process.exit(4);
 }
 if (couldNotRun.length) process.exit(3);
 console.log(`OK ${shown.length} of ${EXPECTED.length} product rows present, every advertised product's version document answers clean`);
