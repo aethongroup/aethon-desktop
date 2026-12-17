@@ -17,6 +17,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
       - name: Refuse before reading anything if the token is not there
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
