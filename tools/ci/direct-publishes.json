@@ -49,13 +49,6 @@
    ],
    "why": "RECORD WHY THIS LANE MAY PUBLISH ALONE"
   },
-  "ident-android.yml": {
-   "lines": [
-    627,
-    712
-   ],
-   "why": "RECORD WHY THIS LANE MAY PUBLISH ALONE"
-  },
   "ident-desktop-release.yml": {
    "lines": [
     2047
@@ -116,7 +109,6 @@
   "forge-desktop2.yml",
   "forge-mac-1017.yml",
   "forge-web-release.yml",
-  "ident-android.yml",
   "ident-desktop-release.yml",
   "ident-mac-release.yml",
   "nur-publish-from-build.yml",
