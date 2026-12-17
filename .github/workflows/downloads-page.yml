@@ -256,13 +256,6 @@ jobs:
         with:
           ref: ${{ github.sha }}
 
-      - name: The token this job needs, read before it is used
-        # A lane that cannot read its token must refuse, not report clean. tools/ci/require-secret.sh
-        # exits 3 naming the secret and this reason when the value is empty or its probe fails, and
-        # leaves a marker the last step of this run asserts.
-        env:
-          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job publishes"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -1293,6 +1286,15 @@ jobs:
           echo "generation ${GITHUB_SHA} built by run ${GITHUB_RUN_ID}"
           echo "concurrency group edge-deploy: one deploy runs, one waits, a newly queued deploy replaces the waiting one"
 
+      - name: The token this job needs, read before it is used
+        # THIS JOB IS WHERE THE TOKEN IS USED, so the guard belongs here and nowhere else. The marker
+        # it leaves lives in this job's $RUNNER_TEMP: a call in another job cannot be seen by the
+        # assertion at the end of this one, and a call in a job that reads no secret is a read that
+        # exists only to satisfy a check.
+        shell: bash
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "deploying, which needs the token that can write the release"
       - name: Is a newer generation already queued?
         id: queue
         env:
@@ -2338,6 +2340,13 @@ jobs:
   # people to ignore red"). This repository is public, so the work runs here: check datumhq out and
   # run the same tools/deploy.sh a person runs, with the release token this repository already holds,
   # so even the built-but-not-served gate runs in full.
+
+      - name: Every secret this job needed was read through the guard
+        if: always()
+        # The marker the guard leaves is in this job's temp directory and does not cross a job
+        # boundary, so this step sits in the job that called it. In any other job it exits 3 on
+        # every run - a real check measuring a job that cannot satisfy it.
+        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
   edge:
     # A generation is not finished until the edge answers what the feed says.
     #
