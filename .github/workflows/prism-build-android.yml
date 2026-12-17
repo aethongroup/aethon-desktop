@@ -772,6 +772,13 @@ jobs:
   # prism-android v1.0.113 was published and the door served 1.0.112 until it was dispatched by hand.
   # The artefact is invisible until this job runs, and this job only runs when every check in `android`
   # passed. Red run, no downloadable build - that is the whole point of a gate.
+
+      - name: Every secret this job needed was read through the guard
+        if: always()
+        # The marker the guard leaves is in this job's temp directory and does not cross a job
+        # boundary, so this step sits in the job that called it. In any other job it exits 3 on
+        # every run - a real check measuring a job that cannot satisfy it.
+        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
   promote:
     needs: android
     if: ${{ inputs.publish == 'true' }}
@@ -901,8 +908,3 @@ jobs:
         run: |
           set -e
           node tools/release/door-reconcile.mjs --fix --expect prism/android=${{ inputs.tag }}
-      - name: Every secret this run needed was read through the guard
-        if: always()
-        # The half that survives the next workflow: a run that never called the guard cannot report
-        # success, because this step asks for the marker the guard leaves and exits 3 without it.
-        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
