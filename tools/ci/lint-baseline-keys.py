@@ -461,6 +461,15 @@ def report(fails, reviews, lines):
 SELFTEST = [
     # One case per shape the table learned, and each one is a key that FITS the new shape and is still wrong: a
     # shape that cannot produce a failing case is not a shape, it is a hole with a name.
+    #
+    # WHICH CASE CATCHES A REMOVED GUARD, because it is not the same one for all three, and the next person will
+    # copy whichever pattern looks like the others. Measured by removing each guard in turn:
+    #   key_words ignored            -> the PASSING case goes red (the reason's date becomes the key)
+    #   numeric_key_ok skipped       -> the PASSING case goes red (the asset id reads as a run id)
+    #   the line-field check removed -> the WRONG case goes red
+    # So for the first two the wrong-key case proves the shape is not a blanket exemption and proves nothing about
+    # whether the shape works; the passing case is what proves that. A fourth shape needs BOTH, and the person
+    # adding it should write down which of its two cases actually notices.
     ('key_words: the identity itself carries a run id',
      {'a.txt': dict(parts=[('lines', None)], key_words=2, note='x')},
      {'a.txt': 'tools/ci/run-50065263707.mjs 2 carried over 2026-12-17, not yet given a deadline'}, 1),
