@@ -253,6 +253,10 @@ try {
   // open hangs the whole page run, and every feed rebuild behind it in the concurrency queue - which is
   // how the hub's 1.1.7 release stayed off the update route while the release itself was published.
   // A page that cannot be read in 25 seconds is unmeasured, not current.
+  //
+  // And a note for whoever finds the queue hung next: this deadline cannot unstick a run that is
+  // already inside the read. It stops the next one. The only exit for a step already hung is to
+  // cancel the run, because a check that runs inside the run it is blocking can never release it.
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), 25000);
   let res;
