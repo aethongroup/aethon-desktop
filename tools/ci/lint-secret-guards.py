@@ -139,6 +139,12 @@ def _field(step, name):
     return None
 
 
+def _step_id(step):
+    """A step's id, written either as `- id: x` on the dash line or as a field of its own."""
+    inline = re.match(r'^\s*-\s*id:\s*(\S+)\s*$', step[0]) if step else None
+    return _field(step, 'id') or (inline.group(1) if inline else None)
+
+
 def _self_checkout_dirs(steps):
     """The directories where THIS repository's tree is checked out, in order, as the steps go."""
     dirs = set()
@@ -188,6 +194,23 @@ def placement_problems(text):
                 if not any(re.search(r'require-secret\.sh\s+' + name + r'\b', e) and '--assert-guarded' not in e for e in earlier):
                     problems.append(('ASSERT-IN-JOB-WITHOUT-GUARD', job, name,
                                      'the assertion asks for a marker no step before it in this job left'))
+            # A guard whose condition tests an output of a step that runs LATER is skipped on every run, so it
+            # never leaves the marker the assertion at the end asks for - and the assertion, evaluated when the
+            # output does exist, then fails with "this run never read <SECRET>". Measured 2026-12-17 on run
+            # 50058227422: the page job's RELEASE_TOKEN guard stood at the top of the job with
+            # `if: steps.newer.outputs.deployed == 'yes'`, and the step with id: newer runs a hundred lines
+            # later. It was skipped, the pins step used the token anyway, and step 31 exited 3. Placement by
+            # file position rather than by job is the same defect the sweep fixed in 66 files this morning;
+            # this is its condition-shaped half.
+            cond = _field(step, 'if') or ''
+            earlier_ids = {_step_id(s) for s in steps[:i]}
+            earlier_ids.discard(None)
+            for dep in sorted(set(re.findall(r'steps\.([A-Za-z0-9_-]+)\.outputs', cond))):
+                if dep in earlier_ids:
+                    continue
+                problems.append(('GUARD-CONDITION-UNREACHABLE', job, ','.join(sorted(asserts | calls)) or 'ANY',
+                                 'the condition tests steps.%s.outputs and no step with id: %s runs before this one '
+                                 'in this job, so this step is skipped on every run' % (dep, dep)))
             for name in sorted(calls):
                 reads = [x for x in earlier + later
                          if re.search(r'\$\{\{[^}]*secrets\.' + name + r'\b', x) and 'require-secret.sh' not in x]
@@ -196,7 +219,17 @@ def placement_problems(text):
                                      'no step in this job reads %s, so this read exists only to satisfy the check' % name))
                 wd = _field(step, 'working-directory')
                 target = wd if wd else '.'
-                if not any(d == target or d == '.' and target == '.' for d in dirs):
+                reachable = any(d == target or d == '.' and target == '.' for d in dirs)
+                if not reachable:
+                    # The script may also be named relative to a checkout at a path, which is how a job that
+                    # checks this repository out beside another one runs it: `bash harness/tools/ci/
+                    # require-secret.sh`. That is reachable and was being reported as missing, which is a
+                    # recorded defect that cannot honestly be retired - the pins workflow was fixed this way
+                    # on 2026-12-17 and the lint still called it unreachable.
+                    named = re.search(r'((?:[A-Za-z0-9_.-]+/)+)tools/ci/require-secret\.sh', run)
+                    if named and named.group(1).rstrip('/') in dirs:
+                        reachable = True
+                if not reachable:
                     problems.append(('GUARD-UNREACHABLE', job, name,
                                      'this job has no checkout of this repository at %s, so tools/ci/require-secret.sh '
                                      'is not there and the step exits 127 before it can guard anything' % target))
@@ -280,6 +313,7 @@ PLACEMENT_WHY = {
     'ASSERT-IN-JOB-WITHOUT-GUARD': 'the assertion asks for a marker a different job left, so it exits 3 every run',
     'GUARD-IN-JOB-THAT-READS-NOTHING': 'the job does not read the secret, so the guard is decoration',
     'GUARD-UNREACHABLE': 'the script is not at that path in that job, so the step exits 127',
+    'GUARD-CONDITION-UNREACHABLE': 'the condition tests an output of a step that has not run yet, so the guard is skipped every run and the assertion at the end of the job fails',
 }
 
 
@@ -499,6 +533,60 @@ def self_test():
         case(p2('pathwd.yml') == [], 'this repository at a path, with the working directory set, is clean', str(p2('pathwd.yml')))
         case(p2('pathnowd.yml') == ['GUARD-UNREACHABLE'],
              'this repository at a path without the working directory cannot run the script', str(p2('pathnowd.yml')))
+        # The failing fixture is run 50058227422, 2026-12-17: the page job's RELEASE_TOKEN guard stood at the
+        # top of the job with `if: steps.newer.outputs.deployed == 'yes'`, the step with id: newer runs a
+        # hundred lines later, so the guard was skipped every run, the pins step used the token anyway, and
+        # the closing assertion exited 3 with "this run never read RELEASE_TOKEN".
+        wf('conditionlater.yml', """jobs:
+  page:
+    steps:
+      - uses: actions/checkout@v4
+      - name: The token this job needs, read before it is used
+        if: steps.newer.outputs.deployed == 'yes'
+        env:
+          T: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why x
+      - name: use
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: gh run list
+      - id: newer
+        run: echo "deployed=yes" >> "$GITHUB_OUTPUT"
+      - name: Every secret this job needed was read through the guard
+        if: always() && steps.newer.outputs.deployed == 'yes'
+        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
+""")
+        wf('conditionbefore.yml', """jobs:
+  page:
+    steps:
+      - uses: actions/checkout@v4
+      - id: newer
+        run: echo "deployed=yes" >> "$GITHUB_OUTPUT"
+      - name: The token this job needs, read before it is used
+        if: steps.newer.outputs.deployed == 'yes'
+        env:
+          T: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why x
+      - name: use
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: gh run list
+      - name: Every secret this job needed was read through the guard
+        if: always() && steps.newer.outputs.deployed == 'yes'
+        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
+""")
+        found3 = scan(d)   # these two files were written after the scan above
+        # One problem, not two: the assertion sits after `- id: newer`, so its own condition is reachable, and
+        # that is exactly why the run looked like a guard that ran and a check that failed. Only the guard, which
+        # stands above the step it tests, is unreachable.
+        case([x[0] for x in found3.get('conditionlater.yml', {}).get('placement', [])] ==
+             ['GUARD-CONDITION-UNREACHABLE'],
+             'a guard that tests an output of a step running later is unreachable - run 50058227422, the page '
+             'job that skipped its guard and then failed the check about it',
+             str(found3.get('conditionlater.yml', {}).get('placement')))
+        case([x[0] for x in found3.get('conditionbefore.yml', {}).get('placement', [])] == [],
+             'the same guard placed after the step it tests is clean, so the rule is about reachability and '
+             'not about the condition', str(found3.get('conditionbefore.yml', {}).get('placement')))
         rec = {placement_key(n, pr): {} for n in found2 for pr in found2[n].get('placement', [])}
         case(compare_placement(found2, rec) == [], 'a record that names every placement defect is not a problem',
              str(compare_placement(found2, rec)))
