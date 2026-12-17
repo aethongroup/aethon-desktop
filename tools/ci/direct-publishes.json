@@ -106,5 +106,24 @@
    "why": "RECORD WHY THIS LANE MAY PUBLISH ALONE"
   }
  },
- "note": "Lanes that run gh release edit --draft=false themselves. Every one of these is a lane tools/release/publish-platforms.sh cannot protect; the reason is why it still does, and it is deleted when the lane is converted."
+ "note": "Lanes that run gh release edit --draft=false themselves. Every one of these is a lane tools/release/publish-platforms.sh cannot protect; the reason is why it still does, and it is deleted when the lane is converted.",
+ "placeholder_lanes": [
+  "alhayat-android-publish.yml",
+  "almahdy-android.yml",
+  "desktop-publish-draft.yml",
+  "eon-android-build.yml",
+  "forge-android.yml",
+  "forge-desktop2.yml",
+  "forge-mac-1017.yml",
+  "forge-web-release.yml",
+  "ident-android.yml",
+  "ident-desktop-release.yml",
+  "ident-mac-release.yml",
+  "nur-publish-from-build.yml",
+  "orion-android.yml",
+  "prism-android-1060-gate.yml",
+  "prism-build-android.yml",
+  "prism-desk-1060.yml",
+  "prism-desk-1061.yml"
+ ]
 }
