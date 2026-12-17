@@ -317,7 +317,7 @@ public final class Engine {
         // Audio first: the audio container decides which video container can be joined to it.
         Log.d(TAG, "merge audio: " + t.audioFormat);
         runOne(t.url, t.audioFormat, dir, aBase, t.id + "-a", scale(tick, 0f, 30f));
-        if (t.stop) throw new Exception("stopped");
+        if (t.stop) { cleanupStreams(dir, t.base); throw new Exception("stopped"); }
         File a = find(dir, aBase);
         if (a == null) throw new Exception("the audio stream did not download");
         Log.d(TAG, "audio ok: " + a.getName() + " " + a.length() + " bytes, file says " + Remux.describe(a));
@@ -327,7 +327,7 @@ public final class Engine {
         Log.d(TAG, "merge video: " + vFormat);
         runOne(t.url, vFormat, dir, vBase, t.id + "-v", scale(tick, 30f, 85f));
         File v = find(dir, vBase);
-        if (t.stop) { a.delete(); if (v != null) v.delete(); throw new Exception("stopped"); }
+        if (t.stop) { cleanupStreams(dir, t.base); throw new Exception("stopped"); }
         if (v == null) {
             a.delete();
             throw new Exception("the video stream did not download");
@@ -398,6 +398,31 @@ public final class Engine {
         String n = f.getName();
         int i = n.lastIndexOf('.');
         return i < 0 ? "" : n.substring(i + 1).toLowerCase();
+    }
+
+    /**
+     * Removes the half-streams a stopped merged download left behind.
+     *
+     * A merged download arrives as two streams named "base [a]" and "base [v]". If it is stopped between
+     * them, the stream that already finished is a complete file under a name nobody asked for, and the
+     * library lists it as a download. The streams that finished are not resumable and are not the thing the
+     * person wanted, so they go. The .part files stay: those are what the next attempt continues from.
+     */
+    public static int cleanupStreams(File dir, String base) {
+        if (dir == null || base == null || base.length() == 0) return 0;
+        File[] all = dir.listFiles();
+        if (all == null) return 0;
+        String prefix = base + " [";
+        int n = 0;
+        for (int i = 0; i < all.length; i++) {
+            File f = all[i];
+            if (!f.isFile()) continue;
+            String nm = f.getName();
+            if (!nm.startsWith(prefix)) continue;
+            if (nm.endsWith(".part") || nm.endsWith(".ytdl")) continue;
+            if (f.delete()) n++;
+        }
+        return n;
     }
 
     static File find(File dir, String base) {

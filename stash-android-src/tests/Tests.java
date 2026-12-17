@@ -809,6 +809,26 @@ public class Tests {
                 "a task with no name was called a continuation");
         rdir.delete();
 
+        // A stopped merged download leaves no finished half-streams in the library, and keeps the .part
+        // files the next attempt continues from. The library hides .part but shows "title [a].webm".
+        File mdir = new File(System.getProperty("java.io.tmpdir"), "stash-merge-" + System.nanoTime());
+        mdir.mkdirs();
+        new java.io.FileOutputStream(new File(mdir, "T [a].webm")).write(new byte[10]);
+        new java.io.FileOutputStream(new File(mdir, "T [a].webm.part")).write(new byte[10]);
+        new java.io.FileOutputStream(new File(mdir, "T [v].mp4")).write(new byte[10]);
+        new java.io.FileOutputStream(new File(mdir, "T [v].mp4.part")).write(new byte[10]);
+        new java.io.FileOutputStream(new File(mdir, "T.mp4")).write(new byte[10]);
+        int gone = Engine.cleanupStreams(mdir, "T");
+        ok("merge-stop-clears-finished-streams", gone == 2, "deleted=" + gone);
+        ok("merge-stop-keeps-the-final-file", new File(mdir, "T.mp4").isFile(), "the finished download was deleted");
+        ok("merge-stop-keeps-the-part-to-continue", new File(mdir, "T [a].webm.part").isFile()
+                && new File(mdir, "T [v].mp4.part").isFile(), "a .part the next attempt needs was deleted");
+        ok("merge-stop-leaves-no-half-streams", !new File(mdir, "T [a].webm").exists()
+                && !new File(mdir, "T [v].mp4").exists(), "a finished half-stream survived");
+        File[] leftovers = mdir.listFiles();
+        for (int i = 0; i < leftovers.length; i++) leftovers[i].delete();
+        mdir.delete();
+
         System.out.println("\nRESULT pass=" + pass + " fail=" + fail);
         if (fail > 0) System.exit(1);
     }
