@@ -327,6 +327,10 @@ jobs:
       # The page has to be able to say which build it is. It is stamped next to itself here and the footer
       # reads it, so nobody has to diff a stylesheet to find out what is deployed.
       - name: Stamp the build this page is
+        # The hub tree is checked out under datum-hub/, so the document is written there. Without this
+        # the step writes ui/build.json at this repository's root, which has no ui/ directory, and the
+        # job dies on "No such file or directory" before anything is stamped.
+        working-directory: datum-hub
         # THE TWO HOSTS THIS JOB VERIFIES, SET HERE AND NOT DEFAULTED IN THE SCRIPT. A default in the script
         # turned a missing input into a plausible production host, and the run then verified whatever the
         # default named. Named here, they are visible in the workflow and the script refuses when they are
