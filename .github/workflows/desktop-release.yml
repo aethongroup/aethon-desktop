@@ -262,13 +262,11 @@ jobs:
         with:
           # the product's tree when the caller names one, otherwise the ref this run came from
           ref: ${{ inputs.source_ref != '' && inputs.source_ref || github.sha }}
-      - name: The token this job needs, read before it is used
-        # A lane that cannot read its token must refuse, not report clean. tools/ci/require-secret.sh
-        # exits 3 naming the secret and this reason when the value is empty or its probe fails, and
-        # leaves a marker the last step of this run asserts.
-        env:
-          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job publishes"
+      # NO GUARD HERE, BECAUSE THIS JOB READS NO SECRET. It builds the Linux package and reads the
+      # release with the job token; the release itself is written in finalize. A guard call in a job
+      # that does not need the token is a read that exists only to satisfy a check, which is the check
+      # testing itself - and it leaves its marker in this job's $RUNNER_TEMP, where the assertion in
+      # finalize cannot see it. That mistake put an exit 3 on every desktop release on 2026-12-17.
       - uses: actions/checkout@v4
         with:
           # THE HARNESS, FROM THIS RUN'S OWN COMMIT, NEVER FROM THE PRODUCT'S BRANCH. A check must not be
@@ -1661,6 +1659,14 @@ jobs:
           pattern: source-origin-*
           path: ${{ runner.temp }}/source-origin
           merge-multiple: true
+      - name: The release token, read through the guard before the release is written with it
+        # THE GUARD SITS IN THE JOB THAT USES THE TOKEN, and that is the whole point of it. The marker
+        # it leaves lives in $RUNNER_TEMP/secret-guard, which is one job's temp directory: a guard call
+        # in another job - or in another step of this one - cannot be seen from here. So the call and
+        # the assertion at the end of this job are in the same job by construction, not by convention.
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "creating the release, pushing its tag and making it public, none of which the job token can do"
       - name: Create the release once, and attach every leg
         env:
           # THE RELEASE IS WRITTEN WITH RELEASE_TOKEN. `gh release create` asks whether the release already
@@ -2184,6 +2190,13 @@ jobs:
             fi
             bash tools/release/feed-readback-step.sh "whether the download feed names the version this run published" -- --product "$SLUG" --os "$os" --version "$VERSION" --wait 300
           done
+      - name: Every secret this job needed was read through the guard
+        if: always()
+        # The half that survives the next workflow: a run that never called the guard cannot report
+        # success, because this step asks for the marker the guard leaves in this job's temp directory
+        # and exits 3 without it. It is in this job and not in a later one for that reason alone - the
+        # marker does not cross a job boundary, and an assertion that cannot see it fails every run.
+        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
 
   platforms-note:
     # It edits the release: annotate-platforms.sh writes which platforms the release carries.
@@ -2316,8 +2329,3 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash tools/release/annotate-platforms.sh "$TAG" --repo "$GITHUB_REPOSITORY"
-      - name: Every secret this run needed was read through the guard
-        if: always()
-        # The half that survives the next workflow: a run that never called the guard cannot report
-        # success, because this step asks for the marker the guard leaves and exits 3 without it.
-        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
