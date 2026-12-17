@@ -1,0 +1,20 @@
+# Debt for tools/ci/served-doc-commit.sh, and it only shrinks.
+#
+# One entry per line: the surface, then the reason its document cannot name a commit. A surface listed here is
+# named on every run and does not fail it. A surface NOT listed fails by name, so a new surface cannot join this
+# list by being new. An entry whose surface has since started naming a commit is a stale entry and fails the run,
+# so the change that fixes a surface takes it out of this file in the same commit.
+#
+# Every entry below was measured on 2026-12-17 with the URL in tools/ci/surfaces.json. The fix for most of them is
+# in the surface's own build: write the commit the build came from into the document it serves. The four with no
+# document at all need one written before they can be attributed from the host at all.
+prism-axd      version.json is stamped by the deploy but names no run and no time, so it cannot be told from a committed copy; prism serves no build.json to read instead
+almahdy-store  version.json names build ve3e3373 and no commit
+aethon-eon     version.json names build 630b1123 and no commit
+nur-bpc        version.json names build 1239877a7d191a13 and no commit
+orion-2t5      version.json names build 5ee1bbdc1063 and no commit
+alhayat-789    version.json names versionName 2.7.7 and no commit
+aethongroup    serves HTML at /version.json and /build.json, no JSON document to read
+datum-legal    serves no JSON document at /version.json or /build.json
+omniverse-6av  serves no JSON document, and has no row in the record either
+majlis         serves its own HTML at every path (catch-all route), no JSON document to read

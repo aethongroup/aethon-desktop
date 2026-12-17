@@ -50,6 +50,21 @@ jobs:
           cat /tmp/provenance-selftest.txt
           bash tools/release/gate-exit.sh "the check's own planted cases" "$rc" /tmp/provenance-selftest.txt
 
+      # The credential-free half, and it runs first: whether a surface's own document says which build it is does
+      # not need Cloudflare, so a missing token cannot switch this question off. It reads the document the DEPLOY
+      # writes - a committed one cannot name the commit it will be published in - and carries the surfaces that
+      # cannot answer in tools/ci/served-doc-commit-debt.txt, a list that only shrinks.
+      - name: Every surface's own document names the commit it was built from
+        run: |
+          rc=0
+          bash tools/ci/served-doc-commit.sh --self-test > /tmp/served-doc-selftest.txt 2>&1 || rc=$?
+          cat /tmp/served-doc-selftest.txt
+          bash tools/release/gate-exit.sh "the document check's own planted cases" "$rc" /tmp/served-doc-selftest.txt || exit $?
+          rc=0
+          bash tools/ci/served-doc-commit.sh > /tmp/served-doc.txt 2>&1 || rc=$?
+          cat /tmp/served-doc.txt
+          bash tools/release/gate-exit.sh "every surface's document names the commit it was built from" "$rc" /tmp/served-doc.txt
+
       - name: Read every surface's newest production deployment and its record
         id: check
         # No continue-on-error: it swallowed the adapter's 3. Every step after this one is `if: always()`.
