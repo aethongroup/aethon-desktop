@@ -1086,11 +1086,17 @@ jobs:
           # line's first field, which was "#". `sha256sum -c` tolerates a comment on GNU 8.32 and nobody has
           # measured the BSD shasum a Mac user runs. So the checksum file is a checksum file, exactly what
           # every reader already expects, and the machine is a sibling asset with the same stem.
-          sha256sum *.exe | awk '{h=$1; $1=""; sub(/^[ \t]+/,""); gsub(/ /,"."); print h"  "$0}' > "$PRODUCT-$VERSION-windows.sha256"
-          cat "$PRODUCT-$VERSION-windows.sha256"
+          # EVERY ASSET THIS LEG UPLOADS IS NAMED IN THE SIDECAR, not only the installer. The leg hands the
+          # release three files - the exe, latest.yml (what electron-updater reads) and the build.txt that
+          # says which machine and commit built it - and the sidecar named one. A servability check on
+          # 2026-12-17 failed eon-desktop-v1.12.29 at its fourth step for exactly that: two assets whose
+          # download route would serve a digest nobody could check. The build.txt is written first now,
+          # because a file is hashed after it exists, not before.
           printf '# built on %s at commit %s\n' "${IMAGE_BUILD:-unknown}" "$GITHUB_SHA" \
             > "$PRODUCT-$VERSION-windows.build.txt"
           cat "$PRODUCT-$VERSION-windows.build.txt"
+          sha256sum *.exe latest.yml "$PRODUCT-$VERSION-windows.build.txt" | awk '{h=$1; $1=""; sub(/^[ \t]+/,""); gsub(/ /,"."); print h"  "$0}' > "$PRODUCT-$VERSION-windows.sha256"
+          cat "$PRODUCT-$VERSION-windows.sha256"
           # This leg creates nothing. A release created by whichever leg got there first is the state
           # that gets orphaned: cancel the run and a draft sits there with one platform on it, invisible
           # and wedging the next deploy of this product. The files are staged and handed to finalize,
