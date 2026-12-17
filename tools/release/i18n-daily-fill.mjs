@@ -36,7 +36,10 @@ const LIMIT = Number(opt('limit', '40'));
 /* The route is an argument, not a weld. datum-tr is the translator this fleet calls today and is the default;
    the lang-fill worker, when its credential exists, is a --url away. A fill may only spend a route built for
    fills: a product endpoint is somebody's chat allowance, and this lane already emptied LUCID's once. */
-const BASE = (opt('url', process.env.TR_BASE || 'https://datum-tr.aethongroup.workers.dev')).replace(/\/+$/, '');
+// The route is an argument, or TR_BASE, or the committed host in product-hosts.json - never a default literal
+// here. It defaulted to the live translator, which the defaulted-inputs check refuses: a worker host goes stale
+// when the worker is recreated, and a fill spending the wrong route is the shape this lane already paid for once.
+const BASE = (opt('url', process.env.TR_BASE || readHost('translate-worker'))).replace(/\/+$/, '');
 const PATHS = { m2m: opt('path', '/translate'), instruct: opt('instruct-path', '/translate-instruct') };
 if (/\/api(\/|$)|\/chat|pages\.dev/i.test(BASE)) {
   console.error('REFUSING: ' + BASE + ' serves a user-facing product, so a fill must not spend it. Point --url at a translator.');
