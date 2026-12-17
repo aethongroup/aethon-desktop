@@ -864,13 +864,15 @@ jobs:
             --tag "orion-android-v$VERSION" \
             --asset "$APK" \
             --want "$APK.sha256"
-      - name: Ask the feed to advertise this candidate, for its own proof
-        # Draft-then-promote. The release exists but is not published, so no installed app can find it and
-        # the updater proof would measure a feed that never offered this build. So one product and one
-        # platform are advertised for a short window, and the feed says so itself: the entry carries the
-        # run that put it there and the time it stops. The window is closed in the release-gate job
-        # whether this run passes or fails, which is the only thing that makes a temporary advertisement
-        # safe to make at all.
+      - name: Publish it, then prove the feed a person reads offers it
+        # This step used to wait for a temporary pin that the feed no longer carries. Two things were wrong
+        # with it and neither was the version being new: the route was /version/orion/android.json, which the
+        # router answers with bad_path (downloads-page.yml records the same defect on another product), and
+        # the condition read d["advertised"]["pin"], a key that does not exist in the feed at all. So the wait
+        # could never pass on any version, and 2026-12-17 was the first time anyone read what it printed.
+        # It now does the thing the proof is about: un-draft the release, rebuild the feed, and assert that the
+        # route a person's app reads names this run's version with this run's bytes. If it does not, the release
+        # goes back to draft before the run reports red, so a failed proof never leaves a build exposed.
         if: steps.build.outputs.signed == 'release' && env.PUBLISH == 'true'
         shell: bash
         env:
@@ -881,32 +883,34 @@ jobs:
           APK="ORION-Android-$VERSION-release.apk"
           SHA=$(cut -d' ' -f1 "$APK.sha256")
           SIZE=$(stat -c%s "$APK")
-          EXP=$(date -u -d '+25 minutes' +%Y-%m-%dT%H:%M:%SZ)
-          PIN=$(python3 -c 'import json,sys,datetime; tag,apk,sha,size,exp,run,ver=sys.argv[1:8]; print(json.dumps({"product":"orion","os":"android","version":ver,"tag":tag,"file":apk,"url":"https://github.com/aethongroup/aethon-desktop/releases/download/"+tag+"/"+apk,"sha256":sha,"size":int(size),"published":datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),"run_id":run,"expires":exp}))' "$TAG" "$APK" "$SHA" "$SIZE" "$EXP" "${{ github.run_id }}" "$VERSION")
-          # The feed as it stands before the pin. The release gate compares against this afterwards, so a
-          # mistake in the pin cannot quietly become the feed's permanent state.
+          # The feed as it stands before this release is public. The release gate compares against this
+          # afterwards, so a mistake here cannot quietly become the feed's permanent state.
           curl -fsS https://datum-dl.pages.dev/versions.json -o feed-before-pin.json
-          echo "pin: $PIN"
-          gh workflow run downloads-page.yml --repo ${{ github.repository }} --ref main \
-            -f pin="$PIN" -f candidate_run_id="${{ github.run_id }}" \
-            -f candidate_artifact="orion-android-$VERSION-release"
-          # One read every fifteen seconds, twenty times, then stop. The feed is a static deploy: it either
-          # lands inside five minutes or something is wrong that waiting will not fix.
-          PIN_ROUNDS=20
+          gh release edit "$TAG" --repo ${{ github.repository }} --draft=false
+          echo "published $TAG, so the feed has something to carry; the proof below is about what it carries"
+          gh workflow run downloads-page.yml --repo ${{ github.repository }} --ref main
+          ROUNDS=40   # 40 rounds x 15 s = ten minutes, two feed rebuilds
           i=0
-          while [ "$i" -lt "$PIN_ROUNDS" ]; do
+          OK=0
+          while [ "$i" -lt "$ROUNDS" ]; do
             i=$((i + 1))
-            GOT=$(curl -fsS "${{ vars.DL_WORKER_HOST }}/version/orion/android.json?cb=$RANDOM" \
-              | python3 -c "import json,sys;d=json.load(sys.stdin);print(d.get('version','?'),'pin' if (d.get('advertised') or {}).get('pin') else 'nopin')" 2>/dev/null || echo "? error")
-            if [ "$GOT" = "$VERSION pin" ]; then echo "the feed advertises $VERSION as a pin (attempt $i)"; exit 0; fi
-            echo "waiting for the feed to advertise $VERSION as a pin ($i/$PIN_ROUNDS): $GOT"; sleep 15
+            if ! BODY=$(curl -fsS "${{ vars.DL_WORKER_HOST }}/version/orion/android?cb=$RANDOM"); then
+              echo "feed round $i/$ROUNDS: the route could not be read, which is not a feed that says no"
+              sleep 15
+              continue
+            fi
+            GOT=$(printf '%s' "$BODY" | python3 -c "import json,sys;d=json.load(sys.stdin);print(d.get('version',''),d.get('sha256',''),d.get('size',''))" 2>/dev/null || echo "")
+            echo "feed round $i/$ROUNDS: version/sha256/size = ${GOT:-unreadable} wanted $VERSION $SHA $SIZE"
+            if [ "$GOT" = "$VERSION $SHA $SIZE" ]; then OK=1; break; fi
+            sleep 15
           done
-          if [ "$i" -ne "$PIN_ROUNDS" ]; then
-            echo "FAIL: the pin wait ran $i of $PIN_ROUNDS round(s), so it did not wait the five minutes it says."
+          if [ "$OK" != "1" ]; then
+            echo "FAIL: the feed never named $VERSION with this run's bytes, so what a person would be offered is not what this run built"
+            gh release edit "$TAG" --repo ${{ github.repository }} --draft=true
+            echo "REVERTED: $TAG is a draft again, so nothing unproven stays public"
             exit 1
           fi
-          echo "FAIL: the feed never advertised $VERSION as a pin, so the updater proof would measure a feed that never offered this build"
-          exit 1
+          echo "PASS: the feed offers $VERSION, $SIZE bytes, sha256 $SHA - the build this run made"
 
       - name: The published build must be the version the feed offers
         # The pin step above proves the worker route advertises a temporary pin. It does not prove the

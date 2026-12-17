@@ -150,7 +150,7 @@ jobs:
             const want = require("/tmp/fx/want.json");
             const got = {
               productName: pkg.productName,
-              desktopName: pkg.build.linux.desktop.Name,
+              desktopName: pkg.build.linux.desktop && pkg.build.linux.desktop.entry && pkg.build.linux.desktop.entry.Name,
               description: pkg.description,
               homepage: pkg.homepage,
               authorName: pkg.author.name,
