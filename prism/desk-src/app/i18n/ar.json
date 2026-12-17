@@ -537,7 +537,7 @@
  "Tap a file to add it at the playhead.": "اضغط على ملف لإضافته في رأس التشغيل.",
  "Temperature": "درجة حرارة",
  "Templates": "قوالب",
- "Text": "نص",
+ "Text": "نصوص",
  "Text content": "محتوى النص",
  "text on background": "النص على الخلفية",
  "text on panel": "النص على اللوحة",
@@ -632,5 +632,7 @@
  "Saved to {p}": "تم الحفظ في {p}",
  "This combination is not readable: {pairs}. The minimum is 4.5:1. It is shown, but it is not saved, so the last readable setting stays.": "هذه المجموعة غير قابلة للقراءة: {pairs}. الحد الأدنى هو 4.5:1. يتم عرضه، لكن لا يتم حفظه، لذا يبقى آخر إعداد قابل للقراءة.",
  "Transcribing part {n} of {t}… {s}s": "نسخ الجزء {n} من {t}... {s} s",
- "Words per card": "كلمات في البطاقة"
+ "Words per card": "كلمات في البطاقة",
+ "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": "اللي على الشاشة هو الترجمة نفسها: بطاقات من كلمة لتلات كلمات، وبتتحرق في الفيديو. ملف الـ srt لبرامج ومحرّري الفيديو التانيين، فمكتوب جملة واحدة لكل تسمية.",
+ "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": "المشروع ده فيه {n} مسارات ترجمة، فالتصدير بيكتب ملف srt لكل مسار باسمه. لو الملف فيه اتنين بيتكلموا مع بعض، المشغّل هيعرضهم فوق بعض."
 }
