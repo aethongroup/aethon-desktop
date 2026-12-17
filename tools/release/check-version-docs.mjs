@@ -248,8 +248,20 @@ if (process.argv.includes('--doc')) {
 
 let html = '';
 try {
-  const res = await fetch(`${BASE}/?cb=${cb}`, { headers: { 'user-agent': 'check-version-docs', 'cache-control': 'no-cache' } });
-  html = await res.text();
+  // The one fetch in this file that had no deadline. On 2026-12-17 the deploy job sat in this step for
+  // twelve minutes with no output and the run's updated_at never moved: an edge that holds the request
+  // open hangs the whole page run, and every feed rebuild behind it in the concurrency queue - which is
+  // how the hub's 1.1.7 release stayed off the update route while the release itself was published.
+  // A page that cannot be read in 25 seconds is unmeasured, not current.
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 25000);
+  let res;
+  try {
+    res = await fetch(`${BASE}/?cb=${cb}`, { headers: { 'user-agent': 'check-version-docs', 'cache-control': 'no-cache' }, signal: ctl.signal });
+    html = await res.text();
+  } finally {
+    clearTimeout(t);
+  }
 } catch (e) {
   console.log(`COULD-NOT-RUN: the page could not be read (${e.message})`);
   process.exit(3);
