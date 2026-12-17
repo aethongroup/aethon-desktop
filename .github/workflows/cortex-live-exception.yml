@@ -1,0 +1,68 @@
+name: cortex - what the worker actually throws on sign-in
+# WHY. After the additive schema repair, POST /v1/auth/session, POST /v1/auditor/auth/session and
+# POST /v1/auth/register still answer 500 server_error while GET /health answers 200. Every explanation
+# so far has been a guess. This attaches a tail FIRST, then sends the failing request, then prints only the
+# exception and the top frames - a tail carries request headers and those do not belong in a log.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tail:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Attach the tail, then fail a request on purpose
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -uo pipefail
+          npx --yes wrangler@3 tail cortex-cloud-api --format json > /tmp/tail.jsonl 2>/tmp/tail.err &
+          TAILPID=$!
+          # The tail has to be streaming before the request goes out, or the request is captured and the
+          # throw is missed. wrangler prints a connection line when it is attached; wait for it, then a beat.
+          for i in $(seq 1 40); do
+            if grep -qiE 'Connected to|connecting|Waiting for' /tmp/tail.err 2>/dev/null; then break; fi
+            sleep 1
+          done
+          sleep 8
+          echo "--- sending the failing request"
+          for path in /v1/auth/session /v1/auditor/auth/session; do
+            code=$(curl -s -o /tmp/resp.json -w '%{http_code}' -X POST "https://cortex-cloud-api.aethongroup.workers.dev$path" \
+              -H 'content-type: application/json' \
+              --data '{"email":"nobody-here-20261217@example.com","password":"whatever-long-enough","deviceId":"6f1c2f7e-9f2a-4b6c-8d1e-2a3b4c5d6e7f"}')
+            echo "$path -> $code $(head -c 120 /tmp/resp.json)"
+            sleep 3
+          done
+          sleep 6
+          kill $TAILPID 2>/dev/null || true
+          sleep 1
+          echo "--- tail stderr (last 5 lines)"; tail -5 /tmp/tail.err || true
+          echo "--- exceptions the worker threw"
+          python3 - <<'PY'
+          import json
+          seen = 0
+          for line in open('/tmp/tail.jsonl', encoding='utf-8', errors='replace'):
+              line = line.strip()
+              if not line.startswith('{'):
+                  continue
+              try:
+                  ev = json.loads(line)
+              except Exception:
+                  continue
+              for exc in (ev.get('exceptions') or []):
+                  seen += 1
+                  print('EXCEPTION:', exc.get('name'), '|', str(exc.get('message'))[:400])
+                  st = exc.get('stack') or ''
+                  for frame in st.split('\n')[:6]:
+                      print('   ', frame[:200])
+              for log in (ev.get('logs') or []):
+                  msg = str(log.get('message'))[:300]
+                  if any(k in msg.lower() for k in ('error', 'throw', 'd1', 'sqlite', 'no such', 'undefined')):
+                      print('LOG:', msg)
+              if ev.get('outcome') == 'exception' and not (ev.get('exceptions') or []):
+                  print('OUTCOME exception with no exception payload; event keys:', sorted(ev.keys()))
+          print('exception events:', seen)
+          PY
