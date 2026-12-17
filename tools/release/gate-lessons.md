@@ -3654,3 +3654,26 @@ The rule for anything that draws text outside the DOM: set the direction on the 
 text itself (`ctx.direction`), and restore it afterwards, rather than inheriting from wherever the element
 happens to live. The lane reproduced both states in headless Chrome and read the pixels, which is how a
 claim about a glyph's position stops being an opinion.
+
+## An effect that renders nothing passes every check that only asks whether it rendered
+
+PRISM's curve effect drew nothing at all at 60 on a real frame, and no gate noticed, because every check
+in the path asked whether the effect was applied and none asked what it put on the screen. Measured
+2026-12-17 on a real clip, not a swatch.
+
+The rule: an effect's gate has to read the pixels it produced - a count, a position, a shape - rather than
+the fact that the branch ran. "The code path executed" and "the frame changed" are different facts, and only
+the second one is what a person sees.
+
+## A checksum field is not a URL, and every updater reading that route had the bug
+
+The version route publishes the sha256 as a bare hash. The shared updater fetched that string as though it
+were a URL to a checksum file, the fetch failed, the expected hash came back empty, and every update died at
+"the download did not match its checksum". Measured 2026-12-17 by the lane that pressed the button in the
+real app: the hub's update had never worked, and the same code is in the fleet's updater.cjs, so it is not a
+hub bug.
+
+The rule: a field's shape is part of its contract. A 64-character hex string is a value, not an address;
+before fetching a string, say what shape it must have and refuse anything else in its own words. And when a
+shared file is copied into a product, the fix belongs in the shared file first - otherwise the copy becomes
+a fork that only one product benefits from.
