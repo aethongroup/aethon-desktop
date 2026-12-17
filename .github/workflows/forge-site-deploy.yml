@@ -99,6 +99,28 @@ jobs:
           grep -o '<meta name="build" content="[^"]*"' /tmp/forge-src/public/index.html || echo "(the page declares no build id of its own)"
         id: id
 
+      - name: The version document names this deploy's commit
+        shell: bash
+        # THE STAMP HAS TO RUN IN THE CHECKOUT, NOT IN THE STAGE. tools/stamp-version.mjs refuses a tree that is
+        # not a git work tree - a disk walk would hash untracked files and give the same commit two ids - and
+        # /tmp/stage is a plain copy. So it runs here, in /tmp/forge-src, BEFORE the staging copy below: the
+        # staged bytes then carry the stamp and the existing `diff -r` between the two still passes. Running it
+        # after staging would write into a copy the deploy no longer reads, and the check would then be about a
+        # document nothing publishes.
+        #
+        # Why this exists at all: aethonforge.pages.dev was attributed to 4c96fa19, a commit with no run behind
+        # it, because public/version.json is committed and carries a commit it cannot know. The deploy writes
+        # build.json itself and the stale committed copy shipped beside it. The check refuses a tree whose
+        # documents name a commit other than the one being deployed; the stamp is what makes that true rather
+        # than a refusal nobody can clear.
+        run: |
+          set -euo pipefail
+          SHA="${{ steps.forge.outputs.sha }}"
+          test -n "$SHA" || { echo "COULD-NOT-RUN: the forge commit this deploy is built from was not recorded, so nothing can say which commit the version document should name"; exit 3; }
+          cd /tmp/forge-src
+          node tools/stamp-version.mjs public "$SHA"
+          node tests/check-provenance-docs.mjs "$SHA"
+
       - name: Stage the tree verbatim, with its functions
         shell: bash
         # Pages Functions live at the repository root, not inside public/. Both are staged side by side and
@@ -237,6 +259,17 @@ jobs:
           npx --yes wrangler@3 pages deploy public --project-name aethonforge --branch "${{ inputs.branch }}" \
             --commit-hash "${{ steps.forge.outputs.sha }}" \
             --commit-message "forge $(cat /tmp/forge-src/VERSION) from aethongroup/forge@${{ steps.forge.outputs.sha }}"
+
+      - name: The served version document names the commit that was deployed
+        if: inputs.publish == 'true'
+        shell: bash
+        # The document the deploy wrote is the only provenance a reader can trust, so it is read back from the
+        # host rather than from the tree that made it. A publish that succeeded and a document that says
+        # something else is exactly how the site came to be attributed to a commit that never deployed it.
+        run: |
+          set -euo pipefail
+          if [ "${{ inputs.branch }}" = 'main' ]; then BASE=https://aethonforge.pages.dev; else BASE="https://${{ inputs.branch }}.aethonforge.pages.dev"; fi
+          node /tmp/forge-src/tools/check-served-provenance.mjs --url "$BASE" --commit "${{ steps.forge.outputs.sha }}"
 
       - name: The deployment serves the bytes that were named, and its API answers
         if: inputs.publish == 'true'
