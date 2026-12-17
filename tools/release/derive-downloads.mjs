@@ -4820,6 +4820,15 @@ if (ASSETS_OUT) {
   /* Only notes that still exist are classified: a note this generation resolved is not a note carried
      a long time, and leaving it in the list made the guard below fail on a route it had just cleared. */
   const carriedOutstanding = carriedLong.filter((e) => {
+    /* A route this generation ASKED and that answered with a DIFFERENT build was re-measured: the note on it
+       is fresh, written by the row-source path above with this generation's stamp, and it is not a carried
+       note at all. Leaving it in this list made the guard below read "asked, no build answered" about a route
+       that answered a build - measured 2026-12-17 on run 50094678307, where lucid/web and ident/android had
+       just been re-measured as the router being behind and the generator failed with "2 note(s) carried more
+       than three generations on routes the edge WAS asked for and did not answer with a build". The guard's
+       subject is a note nobody re-measured; a disagreement measured this generation is its own finding and is
+       reported as one. */
+    if (disagreedRoutes.has(e.route)) return false;
     const m = /^\/latest\/([^/]+)\/([^/]+)$/.exec(e.route);
     const r = m && all[m[1]] && all[m[1]].platforms && all[m[1]].platforms[m[2]];
     return Boolean(r && r.disagreement);
