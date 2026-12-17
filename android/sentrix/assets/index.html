@@ -1451,18 +1451,93 @@ window.SX_LOCAL_AUTHORING=(function(){
     return mine.length;
   }
 
+  /* The Runs screen, for the same reason as the Workflows one. On 2.2.62 a workflow ran on the device and the
+     Runs screen said "The server could not answer just now" about it - a sentence that blames a server for a
+     run the server was never needed for, and reads to a person as the app being broken when it had just
+     worked. So a run that happened here is shown here, in its own words, with its steps, and with no server
+     language and no error styling on a run that succeeded. */
+  var RUNBOX='sx-local-runs';
+  var SCOPE='sx-local-scope';
+  function localRuns(engine){
+    var all=(engine&&engine.data&&engine.data.runs)||[];
+    return all.filter(function(r){return r&&Array.isArray(r.steps)&&r.steps.length;});
+  }
+  function renderRuns(doc,view,engine){
+    var old=doc.querySelector('#'+RUNBOX);
+    if(old&&old.remove)old.remove();
+    var oldScope=doc.querySelector('#'+SCOPE);
+    if(oldScope&&oldScope.remove)oldScope.remove();
+    var mine=localRuns(engine);
+    if(!mine.length)return 0;
+    if(!view||!view.insertBefore)return 0;
+    var box=doc.createElement('section');
+    box.id=RUNBOX;
+    box.className='sx-local-box';
+    var head=doc.createElement('div');
+    head.className='sx-local-head';
+    head.textContent='Ran on this device, not synced yet';
+    box.appendChild(head);
+    var say=doc.createElement('p');
+    say.className='mut';
+    say.textContent='These runs happened on this phone. They are not on your account.';
+    box.appendChild(say);
+    for(var i=0;i<mine.length;i++){
+      var r=mine[i];
+      var row=doc.createElement('div');
+      row.className='sx-local-run';
+      var name=doc.createElement('strong');
+      name.textContent=r.name||'(a workflow)';
+      row.appendChild(name);
+      var state=doc.createElement('span');
+      /* The status in words, not a pill that borrows the error colour: a device run that succeeded has no
+         failure to dress up. */
+      state.className='sx-local-state';
+      state.textContent=r.status==='success'?'Ran on this device, no connection needed':('Stopped on this device: '+(r.status||'unknown'));
+      row.appendChild(state);
+      var steps=doc.createElement('pre');
+      steps.className='sx-local-steps';
+      steps.textContent=(r.steps||[]).map(function(st){
+        return (st.node||'?')+'  '+(st.type||'?')+'  '+(st.status||'?')+
+               (st.output===undefined?'':'  '+JSON.stringify(st.output));
+      }).join('\n');
+      row.appendChild(steps);
+      box.appendChild(row);
+    }
+    view.insertBefore(box,view.firstChild||null);
+    /* The console's own list is still the account's, and its failure notice is about the account, not about the
+       runs above it. One plain line scopes it, so nothing is hidden and nothing reads as the whole screen. */
+    var scope=doc.createElement('div');
+    scope.id=SCOPE;
+    scope.className='mut';
+    scope.textContent="Your account's runs";
+    if(box.nextSibling)view.insertBefore(scope,box.nextSibling);else view.appendChild(scope);
+    return mine.length;
+  }
+
   function install(win){
     var doc=win&&win.document;
     if(!doc)return {wired:false,painted:false};
     var engine=win.SX_ENGINE||null;
     var state={wired:false,painted:false,painting:false};
     function list(){return doc.querySelector('#list');}
+    function view(){return doc.querySelector('#view');}
+    function onRuns(){
+      /* The Runs screen has no stable id of its own, but its heading does: the console draws <h2>Runs</h2> at the
+         top of the view. Reading the heading is reading what a person reads. */
+      var v=view();if(!v)return false;
+      var h=v.querySelector?v.querySelector('h2'):null;
+      if(!h)return false;
+      return String(h.textContent||'').trim().toLowerCase()==='runs';
+    }
     function paint(){
       if(state.painting)return;
-      var host=list();
-      if(!host||!host.parentNode)return;
       state.painting=true;
-      try{state.painted=render(doc,host.parentNode,engine,win.sxRunHere)>0;}finally{state.painting=false;}
+      try{
+        var host=list();
+        if(host&&host.parentNode)state.painted=render(doc,host.parentNode,engine,win.sxRunHere)>0;
+        var v=view();
+        if(v&&onRuns())state.painted=renderRuns(doc,v,engine)>0||state.painted;
+      }finally{state.painting=false;}
     }
     /* The console's own functions are lexical globals in the page, so a bare reference finds them and a bare
        reference to a missing one throws - which is how this tells "the console has it" from "it does not". */
@@ -1522,14 +1597,21 @@ window.SX_LOCAL_AUTHORING=(function(){
        Repainting on the observer is what keeps the section from vanishing - and removing the old section first
        is what keeps it from appearing twice. */
     var mo=win.MutationObserver;
-    if(mo&&list()&&list().parentNode){
-      try{new mo(function(){paint();}).observe(list().parentNode,{childList:true});}catch(e){}
+    if(mo){
+      /* Two places to watch: the Workflows list's parent (the local section sits beside it) and the view (the Runs
+         screen is redrawn there on every tab change). Both are repaints by the console, and both are exactly when
+         a local section would otherwise vanish. */
+      var l=list();
+      if(l&&l.parentNode){try{new mo(function(){paint();}).observe(l.parentNode,{childList:true});}catch(e){}}
+      var v=view();
+      if(v){try{new mo(function(){paint();}).observe(v,{childList:true});}catch(e){}}
     }
     return state;
   }
 
-  return {MARK:MARK,BOX:BOX,ROW:ROW,defaultGraph:defaultGraph,createLocal:createLocal,
-          importLocal:importLocal,localRows:localRows,render:render,install:install};
+  return {MARK:MARK,BOX:BOX,ROW:ROW,RUNBOX:RUNBOX,SCOPE:SCOPE,defaultGraph:defaultGraph,
+          createLocal:createLocal,importLocal:importLocal,localRows:localRows,localRuns:localRuns,
+          render:render,renderRuns:renderRuns,install:install};
 })();
 if(window.SX_LOCAL_AUTHORING)window.SX_LOCAL_AUTHORING.install(window);
 </script>

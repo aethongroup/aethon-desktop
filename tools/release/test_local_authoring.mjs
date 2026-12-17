@@ -22,6 +22,16 @@ class El {
   insertBefore(c, ref) { c.parentNode = this; const i = ref ? this.children.indexOf(ref) : 0; this.children.splice(i < 0 ? this.children.length : i, 0, c); this.firstChild = this.children[0] || null; return c; }
   remove() { if (!this.parentNode) return; const p = this.parentNode; p.children = p.children.filter((x) => x !== this); p.firstChild = p.children[0] || null; this.parentNode = null; }
   get text() { return [this.textContent, ...this.children.map((c) => c.text)].join(' ').replace(/\s+/g, ' ').trim(); }
+  querySelector(sel) {
+    const test = sel.startsWith('#') ? (n) => n.id === sel.slice(1) : (n) => n.tagName === sel.toUpperCase();
+    const walk = (n) => { for (const c of n.children) { if (test(c)) return c; const got = walk(c); if (got) return got; } return null; };
+    return walk(this);
+  }
+  querySelectorAll(sel) {
+    const tag = sel.toUpperCase(); const out = [];
+    const walk = (n) => { for (const c of n.children) { if (c.tagName === tag) out.push(c); walk(c); } };
+    walk(this); return out;
+  }
 }
 
 function makeDoc() {
@@ -31,12 +41,14 @@ function makeDoc() {
   const nw = view.appendChild(new El('button')); nw.id = 'new'; nw.textContent = 'New';
   const imp = view.appendChild(new El('button')); imp.id = 'imp'; imp.textContent = 'Import';
   const impf = view.appendChild(new El('input')); impf.id = 'impf';
+  const pane = body.appendChild(new El('section')); pane.id = 'view';
   const find = (sel) => {
-    const want = sel.replace(/^#/, '');
-    const walk = (n) => { if (n.id === want) return n; for (const c of n.children) { const got = walk(c); if (got) return got; } return null; };
-    return walk(body);
+    const walk = (n, test) => { if (test(n)) return n; for (const c of n.children) { const got = walk(c, test); if (got) return got; } return null; };
+    if (sel.startsWith('#')) { const want = sel.slice(1); return walk(body, (n) => n.id === want); }
+    const tag = sel.toUpperCase(); return walk(body, (n) => n.tagName === tag);
   };
-  return { body, view, list, nw, imp, impf, querySelector: find, createElement: (t) => new El(t) };
+  const qsa = (sel) => { const tag = sel.toUpperCase(); const out = []; const walk = (n) => { if (n.tagName === tag) out.push(n); n.children.forEach(walk); }; walk(body); return out; };
+  return { body, view, list, nw, imp, impf, pane, querySelector: find, querySelectorAll: qsa, createElement: (t) => new El(t) };
 }
 
 function makeWindow(doc, { api, promptText = 'Offline probe', alertLog = [], observers = [] } = {}) {
@@ -169,5 +181,37 @@ const want = (name, ok, detail) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name
   want('and says where it ran', row.text.includes('Ran on this device'), row.text);
 }
 
-console.log(`local authoring: ${8 - bad} of 8 cases correct`);
+// 9. A run that happened on the device is shown on the Runs screen, in its own words, with no server mention.
+{
+  const doc = makeDoc();
+  const win = makeWindow(doc);
+  const { engine, mod } = load(win);
+  const h = doc.pane.appendChild(new El('h2')); h.textContent = 'Runs';
+  engine.data.runs = [{ id: 'r1', name: 'Offline text probe', status: 'success', steps: [
+    { node: 'start', type: 'trigger.manual', status: 'success', output: {} },
+    { node: 'say', type: 'text', status: 'success', output: 'Offline text: on this device' }] }];
+  mod.install(win);
+  const box = doc.querySelector('#sx-local-runs');
+  want('a device run is shown on the Runs screen', !!box, 'no section');
+  want('it says where it ran, in the app own words',
+    !!box && box.text.includes('Ran on this device') && box.text.includes('Offline text: on this device'), box ? box.text : '');
+  want('no server language on a device run', !!box && !/server/i.test(box.text), box ? box.text : '');
+  want('the account list is scoped, not hidden',
+    !!doc.querySelector('#sx-local-scope') && doc.querySelector('#sx-local-scope').text.includes("Your account's runs"),
+    'no scope line');
+}
+
+// 10. With no device runs, the Runs screen is left exactly as the console drew it.
+{
+  const doc = makeDoc();
+  const win = makeWindow(doc);
+  const { mod } = load(win);
+  const h = doc.pane.appendChild(new El('h2')); h.textContent = 'Runs';
+  mod.install(win);
+  want('no section when nothing ran on the device',
+    doc.querySelector('#sx-local-runs') === null && doc.querySelector('#sx-local-scope') === null,
+    'a section was painted with no runs');
+}
+
+console.log(`local authoring: ${10 - bad} of 10 cases correct`);
 process.exit(bad === 0 ? 0 : 1);
