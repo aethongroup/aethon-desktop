@@ -53,6 +53,9 @@ concurrency:
 jobs:
   version:
     runs-on: ubuntu-latest
+    # three steps that read a commit and write a stamp. A job with no timeout can sit in progress forever and look exactly like a job that is
+    # working.
+    timeout-minutes: 15
     outputs:
       version: ${{ steps.v.outputs.version }}
       tag: ${{ steps.v.outputs.tag }}
@@ -117,6 +120,9 @@ jobs:
   linux:
     needs: version
     runs-on: ubuntu-latest
+    # a linux build that compiles and packages: ten minutes of real work, three times that before a hang. A job with no timeout can sit in progress forever and look exactly like a job that is
+    # working.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: The hub source, from the repository that owns it
@@ -154,6 +160,9 @@ jobs:
   windows:
     needs: version
     runs-on: windows-latest
+    # an installer build on windows, which is the slowest of the five and still not an hour. A job with no timeout can sit in progress forever and look exactly like a job that is
+    # working.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: The hub source, from the repository that owns it
@@ -299,6 +308,9 @@ jobs:
     # 10:54:39Z.
     needs: [version, release]
     runs-on: ubuntu-latest
+    # a build and one upload. A job with no timeout can sit in progress forever and look exactly like a job that is
+    # working.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: The hub source, from the repository that owns it
@@ -452,6 +464,9 @@ jobs:
   release:
     needs: [version, linux, windows, android]
     runs-on: ubuntu-latest
+    # it uploads every platform asset and then waits on the feed rebuild. A job with no timeout can sit in progress forever and look exactly like a job that is
+    # working.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: The hub source, from the repository that owns it
