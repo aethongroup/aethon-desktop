@@ -181,6 +181,7 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           ID: ${{ steps.id.outputs.id }}
           SRC_SHA: ${{ steps.forge.outputs.sha }}
+          CUT_SHA: ${{ github.sha }}
           ASSETS: ${{ steps.pack.outputs.assets }}
           UPLOAD_SET: ${{ steps.pack.outputs.upload_set }}
         run: |
@@ -188,7 +189,13 @@ jobs:
           TAG="forge-web-v$ID"
           # Draft, then upload, then publish: a public release must never exist while an asset is still being
           # written (forge-mac-v1.0.39 was public for 26 seconds with its dmgs half-written).
-          gh release create "$TAG" --draft --target "${SRC_SHA}" --repo "${{ github.repository }}" \
+          # The target is THIS repository's commit, not the forge commit that was packed. Measured on run
+          # 50120851086 (2026-12-17): --target "${SRC_SHA}" answered HTTP 422 "Release.target_commitish is
+          # invalid", because a commit of aethongroup/forge is not a commit of this repository, so the first
+          # real dispatch of this workflow could not publish at all. The forge commit still names the pack in
+          # the title, the notes and the manifest; it just cannot be the tag's target here.
+          test -n "$CUT_SHA" || { echo "FAIL: this run has no commit of this repository to attach the tag to"; exit 1; }
+          gh release create "$TAG" --draft --target "${CUT_SHA}" --repo "${{ github.repository }}" \
             --title "FORGE web $ID" \
             --notes "FORGE web, packed from aethongroup/forge at ${SRC_SHA:0:7} and named by the id its own bytes derive. The tarball and the zip both hold public/ as it stands, the json names the build and the commit it came from, and SHA256SUMS.txt lists every asset in this release except itself - written in the same step that uploaded them."
           gh release upload "$TAG" /tmp/out/* --repo "${{ github.repository }}"
