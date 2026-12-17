@@ -78,10 +78,25 @@ except Exception:
 CORE_DISTANCE = 32.0
 # Pixels within this many pixels of the box edge, or of a non-core pixel, are the fringe.
 FRINGE_PX = 2
-# A glyph core smaller than this is not a glyph. Measured 2026-12-14 on the frames of run 49296987896 at
-# 844x390: the five dock labels carry between 264 and 888 px of box, and their extreme decile is 26 to 89 px.
-# Twelve sits well below that and well above the handful of stray pixels a flat box produces.
-MIN_CORE_PX = 12
+# A GLYPH CORE SMALLER THAN THIS IS NOT A GLYPH, and the number is a proportion of the panel rather than a
+# constant, because the glyph is. Twelve device pixels at 1080 is about 1.1% of the width, and the same rule
+# at 720 gives eight. Measured 2026-12-14 on the frames of run 49296987896 at 844x390: the five dock labels
+# carry between 264 and 888 px of box, and their extreme decile is 26 to 89 px, so the rule sits well below
+# the glyph and well above the handful of stray pixels a flat box produces.
+#
+# A PROOF'S THRESHOLDS ARE CALIBRATED TO THE MACHINE IT WAS WRITTEN ON, AND CHANGING THE MACHINE IS A CHANGE TO
+# THE PROOF. On 2026-12-17 the panel moved from pixel_2's 1080x1920@420 to 720x1280@280 so the renderer had
+# room to draw (chromium's tile budget is not guest RAM, measured 2026-12-12), and every contrast row came
+# back NOT MEASURED - "the extreme held only 4 px, fewer than the 12 a glyph core needs" - because the floor
+# was still twelve device pixels while the glyph core legitimately held four to ten. The labels were drawn.
+MIN_CORE_FRACTION = 0.011
+# pixel_2's own width in dp, used only when the caller does not name the panel it measured.
+PROFILE_WIDTH_DP = 411
+
+
+def min_core_px(panel_width_px):
+    """The floor for a panel that wide: enough device pixels at the glyph core to read a colour off it."""
+    return max(3, int(round(MIN_CORE_FRACTION * float(panel_width_px))))
 
 
 def parse_color(s):
@@ -160,7 +175,7 @@ def core_mask(lit_px, bare_px, x0, y0, x1, y1, fg):
     return mask
 
 
-def plausible_core(mask, x0, y0, x1, y1):
+def plausible_core(mask, x0, y0, x1, y1, floor=12):
     """Whether a mask is a glyph at all. Returns (ok, why) - the guards that stop the relative mask from
     becoming the next thing that measures something else and keeps its name.
 
@@ -173,9 +188,9 @@ def plausible_core(mask, x0, y0, x1, y1):
     ys = [p[1] for p in mask]
     bw, bh = max(xs) - min(xs) + 1, max(ys) - min(ys) + 1
     box = float((x1 - x0) * (y1 - y0))
-    if len(mask) < MIN_CORE_PX:
-        return False, ('the extreme held only %d px, fewer than the %d a glyph core needs'
-                       % (len(mask), MIN_CORE_PX))
+    if len(mask) < floor:
+        return False, ('the extreme held only %d px, fewer than the %d a glyph core needs on this panel'
+                       % (len(mask), floor))
     if (bw * bh) >= 0.9 * box:
         return False, ('the extreme covered %d of %d px of the box, which is the whole box and not a glyph'
                        % (bw * bh, int(box)))
@@ -211,6 +226,9 @@ def record_reason(reason, env_reason):
 
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument('--panel-width', type=int, default=0,
+                    help='the device pixel width of the panel this run measured, so the glyph-core floor is '
+                         'a proportion of it rather than a number calibrated on another panel')
     ap.add_argument('--labels', required=True)
     ap.add_argument('--bare', required=True, nargs='+',
                     help='the frame with the labels hidden: the wallpaper behind the text, one file per frame')
@@ -318,6 +336,10 @@ def main():
             print('NOT MEASURED: the fit reading at %s did not parse (%s), so no label was measured'
                   % (a.labels, e))
         return 3
+    # THE FLOOR FOR THIS PANEL. The caller names the panel it measured; when it does not, the scale it read
+    # off the labels stands in for it (the profile's own 411dp wide), so a run that says nothing keeps the
+    # number this file was calibrated on instead of silently getting a different rule.
+    CORE_FLOOR = min_core_px(a.panel_width if a.panel_width else PROFILE_WIDTH_DP * (a.scale or 1))
     if not a.scale:
         try:
             a.scale = float(d.get('dpr') or 1)
@@ -423,7 +445,7 @@ def main():
                 core = core_mask(lpx, bpx, x0, y0, x1, y1,
                                  fg_at((x0 + x1) // 2, (y0 + y1) // 2)[0])
                 interior = erode(core, FRINGE_PX) or core
-                good, why = plausible_core(interior, x0, y0, x1, y1)
+                good, why = plausible_core(interior, x0, y0, x1, y1, CORE_FLOOR)
                 if not good:
                     stat_why = why
                     interior = set()
@@ -855,6 +877,36 @@ def self_test():
         ok += 1; print('ok   --record with no reason is a could-not-run, not a regression')
     else:
         print('FAIL --record with no reason returned %r, and a refusal is not a verdict on the label' % (rc,))
+    # THE FLOOR SCALES WITH THE PANEL, and it must not be so low that a box with nothing drawn in it passes.
+    total += 4
+    if min_core_px(1080) == 12 and min_core_px(720) == 8:
+        ok += 1; print('ok   the glyph-core floor is a proportion of the panel: 12 at 1080, 8 at 720')
+    else:
+        print('FAIL the floor is %r at 1080 and %r at 720, and it is meant to be 12 and 8'
+              % (min_core_px(1080), min_core_px(720)))
+    # A label that is not drawn: an empty mask is not a glyph at any floor.
+    good, why = plausible_core(set(), 0, 0, 40, 20, min_core_px(720))
+    if not good and 'no pixel in the box' in why:
+        ok += 1; print('ok   a box with nothing drawn in it is NOT MEASURED at the 720 floor')
+    else:
+        print('FAIL an empty mask came back %r (%s) at the 720 floor' % (good, why))
+    # The floor in both directions: one pixel under it is not a glyph, and exactly the floor is.
+    below = {(i, 0) for i in range(min_core_px(720) - 1)}
+    at = {(i, 0) for i in range(min_core_px(720))}
+    g1, w1 = plausible_core(below, 0, 0, 40, 20, min_core_px(720))
+    g2, w2 = plausible_core(at, 0, 0, 40, 20, min_core_px(720))
+    if (not g1) and g2:
+        ok += 1; print('ok   one pixel under the floor is not a glyph and exactly the floor is')
+    else:
+        print('FAIL the floor does not bite: %r (%s) below, %r (%s) at it' % (g1, w1, g2, w2))
+    # A box filled edge to edge is not a glyph either, whatever the floor: that is the guard that stops a
+    # lowered floor from turning "the whole box is one colour" into a reading of a label.
+    full = {(x, y) for x in range(40) for y in range(20)}
+    g3, w3 = plausible_core(full, 0, 0, 40, 20, min_core_px(720))
+    if (not g3) and 'the whole box' in w3:
+        ok += 1; print('ok   a box painted edge to edge is refused at the 720 floor as it was at 1080')
+    else:
+        print('FAIL a filled box came back %r (%s)' % (g3, w3))
     print('contrast self-test: %d of %d' % (ok, total))
     return 0 if ok == total else 1
 

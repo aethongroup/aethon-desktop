@@ -615,7 +615,8 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
   CRC=0
   CONTRAST_OUT=$(python3 "$G/contrast.py" --labels "ev/fit-$1-$2.json" --bare "${BARES[@]}" \
     --lit "${LITS[@]}" --flat "${FLATS[@]}" --image "${RUNNER_IMAGE:-}" \
-    --baseline "$G/contrast-baseline.json" --where "$1/$2" --guest "${GUEST:-}" --backdrop "${BACKDROP:-fill}" $RM $RC 2>&1) || CRC=$?
+    --baseline "$G/contrast-baseline.json" --where "$1/$2" --guest "${GUEST:-}" --backdrop "${BACKDROP:-fill}" \
+    --panel-width "${PANEL_WIDTH_PX:-0}" $RM $RC 2>&1) || CRC=$?
   printf '%s\n' "$CONTRAST_OUT" | sed 's/^/  /'
 
   # Hand the canvas back to the page, so the next theme's wallpaper check reads the real wall rather than the
@@ -1264,6 +1265,15 @@ echo "--- the fit judge goes red on a chevron that is really hidden"
 # there, and the control called that a broken judge. A planted control has to plant its
 # premise too: run at a size where the grid really scrolls, refuse to report unless the probe
 # says it scrolls, and only then hide the chevron and require the judge to go red.
+# THE PANEL THIS RUN IS DRAWING ON, read from the guest rather than assumed. contrast.py's glyph-core floor is
+# a proportion of it, because a panel that gives the renderer fewer pixels to draw also gives each glyph fewer
+# pixels: on 2026-12-17 the panel moved to 720x1280@280 for tile budget and every contrast row came back NOT
+# MEASURED against a floor calibrated at 1080. Empty means the guest could not be read, and contrast.py then
+# falls back to the scale it derives from the labels rather than to a number nobody measured.
+PANEL_WIDTH_PX=$(adb shell wm size 2>/dev/null | tr -d '\r' | tail -1 \
+  | sed -n 's/.*: *\([0-9]\{3,\}\)x[0-9]\{3,\}.*/\1/p' | tail -1 || true)
+echo "--- panel width for the contrast floor: ${PANEL_WIDTH_PX:-not read from the guest (contrast.py derives it from the labels' scale)}"
+
 CTRL_SIZE=1280x740
 adb shell wm size "$CTRL_SIZE" >/dev/null 2>&1
 adb shell wm density 160 >/dev/null 2>&1
