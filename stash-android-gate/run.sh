@@ -1309,7 +1309,14 @@ else
   # app. Whether the app can download from a service is the only question that matters for a downloader,
   # so the gate takes the link from the run and names the host it used in its evidence, and the default
   # stays the direct MP4 so an ordinary dispatch still measures the pipeline.
-  URL_UNDER_TEST="${STASH_VIDEO_URL:-https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_5MB.mp4}"
+  # The video under test comes from the override, or from tools/release/product-hosts.json, or the gate stops.
+  # It defaulted to a live host here, which the defaulted-inputs check refuses: a missing input that becomes a
+  # production URL is a run whose subject nobody chose.
+  URL_UNDER_TEST="${STASH_VIDEO_URL:-}"
+  if [ -z "$URL_UNDER_TEST" ]; then
+    URL_UNDER_TEST="$(bash "$(dirname "$0")/../tools/release/host-from-config.sh" stash-test-video)" \
+      || { echo "COULD-NOT-RUN: STASH_VIDEO_URL is not set and the test video could not be read from product-hosts.json"; exit 3; }
+  fi
   URL_HOST=$(printf '%s' "$URL_UNDER_TEST" | sed -n 's#^[a-z]*://\([^/]*\)/.*#\1#p')
   note "the URL this run downloads is on ${URL_HOST:-an unreadable host}: $URL_UNDER_TEST"
   printf '%s\n' "$URL_UNDER_TEST" > ev/url-under-test.txt
