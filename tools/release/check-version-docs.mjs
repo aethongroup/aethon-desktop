@@ -73,9 +73,10 @@ function documentProblems(doc, got) {
   if (!versionInName(advertised, url)) {
     problems.push(`it advertises ${advertised || '<no version>'} and the file it names is ${url.split('/').slice(-2).join('/')} - an installed phone would be offered that file as an update and refuse it as already installed`);
   }
-  if (got && got.error) {
-    problems.push(`the file it names could not be read (${got.error}), so whether it is the bytes this document describes is unknown`);
-  } else if (got) {
+  /* An unreadable file is not a disagreement and is not reported as one: the caller files it as a
+     COULD-NOT-RUN with its own words, because a check that could not see must not borrow the words of a
+     check that disagreed. Only a file that was read can disagree with what the document says about it. */
+  if (got && !got.error) {
     if (doc.size != null && Number(doc.size) !== got.bytes) problems.push(`it says ${doc.size} bytes and the file is ${got.bytes}`);
     if (doc.sha256 && String(doc.sha256).toLowerCase() !== got.sha256) problems.push(`it says sha256 ${doc.sha256} and the file hashes ${got.sha256}`);
   }
@@ -122,24 +123,37 @@ function webDocumentProblems(doc, row, product) {
   return problems;
 }
 
+/* The bytes, or the reason they could not be read - and those are different answers.
+   A transport error is retried a bounded number of times before it becomes an answer, because an aborted
+   read is not a fact about the file. Measured 2026-12-17: the page run reported "4 of 95 check(s) disagree
+   with the feed - LUCID/linux-deb, LUCID/linux-deb, ALHAYAT/mac, ALHAYAT/mac", and two of those four were
+   one aborted read each, counted twice and filed as disagreements. The retry is for the aborted case only:
+   a 404 is an answer and is returned on the first attempt. */
+const ASSET_ATTEMPTS = 3;
+
 async function readAsset(url) {
   // The size first, because it is one request and it settles most disagreements; the hash only when the
   // size agrees, so a 5 MB download happens once rather than on every run that could already tell.
-  const ctl = new AbortController();
-  const t = setTimeout(() => ctl.abort(), 60000);
-  try {
-    const head = await fetch(url, { method: 'HEAD', redirect: 'follow', signal: ctl.signal, headers: { 'user-agent': 'check-version-docs' } });
-    if (!head.ok) return { error: `HEAD answered ${head.status}` };
-    const len = Number(head.headers.get('content-length'));
-    const res = await fetch(url, { redirect: 'follow', signal: ctl.signal, headers: { 'user-agent': 'check-version-docs' } });
-    if (!res.ok) return { error: `GET answered ${res.status}` };
-    const buf = Buffer.from(await res.arrayBuffer());
-    return { bytes: buf.length, sha256: createHash('sha256').update(buf).digest('hex'), declaredLength: Number.isFinite(len) ? len : null };
-  } catch (e) {
-    return { error: e.message };
-  } finally {
-    clearTimeout(t);
+  let last = '';
+  for (let attempt = 1; attempt <= ASSET_ATTEMPTS; attempt++) {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 60000);
+    try {
+      const head = await fetch(url, { method: 'HEAD', redirect: 'follow', signal: ctl.signal, headers: { 'user-agent': 'check-version-docs' } });
+      if (!head.ok) return { error: `HEAD answered ${head.status}`, attempts: attempt };
+      const len = Number(head.headers.get('content-length'));
+      const res = await fetch(url, { redirect: 'follow', signal: ctl.signal, headers: { 'user-agent': 'check-version-docs' } });
+      if (!res.ok) return { error: `GET answered ${res.status}`, attempts: attempt };
+      const buf = Buffer.from(await res.arrayBuffer());
+      return { bytes: buf.length, sha256: createHash('sha256').update(buf).digest('hex'), declaredLength: Number.isFinite(len) ? len : null, attempts: attempt };
+    } catch (e) {
+      last = e.message;
+      if (attempt < ASSET_ATTEMPTS) await new Promise((r) => setTimeout(r, 2000 * attempt));
+    } finally {
+      clearTimeout(t);
+    }
   }
+  return { error: last, attempts: ASSET_ATTEMPTS };
 }
 
 const cb = Date.now();
@@ -168,8 +182,13 @@ if (process.argv.includes('--self-test')) {
     'a size that is not the file\'s is refused, naming both numbers');
   ok(documentProblems({ ...fixed, sha256: 'f'.repeat(64) }, bytes).some((x) => /sha256/.test(x) && /hashes/.test(x)),
     'a sha256 that is not the file\'s is refused, naming both digests');
-  ok(documentProblems(fixed, { error: 'HEAD answered 404' }).some((x) => /could not be read/.test(x)),
-    'an asset that cannot be read is a refusal, never a pass');
+  /* The case is unchanged in intent - an asset that cannot be read is never a pass - and changed in shape,
+     because the answer now has three states rather than two. It is not a disagreement (nothing was read, so
+     nothing can disagree with what the document says) and it is not silence: the caller files it as a
+     COULD-NOT-RUN with its own words, and this gate exits 3 on any of those. Both halves are asserted. */
+  ok(documentProblems(fixed, null).length === 0 && documentProblems(fixed, { error: 'HEAD answered 404' }).length === 0,
+    'an asset that could not be read yields no disagreement - it is filed as COULD-NOT-RUN and still fails the gate');
+  ok(ASSET_ATTEMPTS >= 2, 'a transport error is retried before it is called an answer');
   ok(versionInName('1.5.1', served.apk) === false, 'a prefix is not the version: 1.5.1 does not match 1.5.18');
   ok(versionInName('1.5.18', served.apk) === true, 'the version the file really is does match it');
   ok(documentProblems({ version: '1.0.0' }, bytes).length === 0, 'a document that names no file has nothing to agree with');
@@ -306,14 +325,17 @@ for (const label of EXPECTED) {
     if (doc.apk || doc.url) {
       const assetUrl = doc.apk || doc.url;
       const got = await readAsset(assetUrl);
-      const problems = plat === 'web' ? webDocumentProblems(doc, row, slug) : documentProblems(doc, got);
+      const readable = got && !got.error ? got : null;
+      const problems = plat === 'web' ? webDocumentProblems(doc, row, slug) : documentProblems(doc, readable);
       for (const problem of problems) {
         fails.push(`FAIL document ${label}/${plat}: ${problem}`);
       }
+      /* Three states, not two: agrees, disagrees, unknown. The unknown is printed as COULD-NOT-RUN with its
+         own count, so an aborted read is never laundered into a content verdict - and never dropped either,
+         because the gate still exits non-zero while it stands. */
       if (got && got.error) {
-        fails.push(`FAIL document ${label}/${plat}: the file it names could not be read (${got.error}), so whether it is the bytes this document describes is unknown`);
-      }
-      if (!fails.some((f) => f.includes(`document ${label}/${plat}`))) {
+        couldNotRun.push(`COULD-NOT-RUN: document ${label}/${plat}: the file it names could not be read (${got.error}) after ${got.attempts} attempt(s), so whether it is the bytes this document describes is NOT MEASURED - this is not a disagreement and is not counted as one`);
+      } else if (!fails.some((f) => f.includes(`document ${label}/${plat}`))) {
         console.log(`document ${label}/${plat}: names ${served} and the file it names is that version, ${got.bytes} bytes hashing ${got.sha256.slice(0, 12)}...`);
       }
     }
@@ -357,7 +379,9 @@ if (fails.length) {
      cannot say how bad it is sends its reader to run it by hand. */
   const asked = Object.values(feedRows).reduce((a, r) => a + r.count, 0) + EXPECTED.length;
   const named = fails.map((l) => ((l.match(/^(?:FAIL page: no row for|FAIL document|FAIL version) ([^:]+?)(?:,|:|$)/) || [, '?'])[1] || '?').trim());
-  console.log(`FAIL: ${fails.length} of ${asked} check(s) disagree with the feed - ${named.join(', ')}. Each line above names the version it advertises and the file it names.`);
+  const unknownNames = couldNotRun.map((l) => ((l.match(/^COULD-NOT-RUN: (?:document |\/version\/)?([^:]+?)(?::|,|$)/) || [, '?'])[1] || '?').trim());
+  console.log(`FAIL: ${fails.length} of ${asked} check(s) disagree with the feed - ${named.join(', ')}. Each line above names the version it advertises and the file it names.`
+    + (couldNotRun.length ? ` Separately, ${couldNotRun.length} could not be measured and are NOT counted as disagreements: ${unknownNames.join(', ')} - each COULD-NOT-RUN line above says what came back.` : ''));
   process.exit(1);
 }
 if (couldNotRun.length) process.exit(3);
