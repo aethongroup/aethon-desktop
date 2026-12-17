@@ -178,6 +178,12 @@ jobs:
         run: python3 tools/ci/lint-body-writers.py
       - name: The body-writer lint itself has been seen to fail on a planted writer
         run: python3 tools/ci/lint-body-writers.py --self-test
+      - name: The direct-publish lint still catches a lane that publishes a release itself, and a record that has gone stale
+        run: python3 tools/ci/lint-direct-publishes.py --self-test
+      - name: Every lane that makes a release public itself is recorded, and no recorded lane has stopped publishing
+        # "Converted" is a claim about the publish, not about the run: a lane absent from the record can still
+        # fail after a successful build, so this says nothing about whether a lane can go red.
+        run: python3 tools/ci/lint-direct-publishes.py
       - name: A catch that handles a failed child names the exit status, and says something when it printed nothing
         # Measured 2026-12-14: the opening screen mark check printed "failed: " and nothing else for a whole
         # deploy run, because it read e.stdout and the child wrote to stderr. The rule is
