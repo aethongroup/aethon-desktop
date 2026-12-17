@@ -158,7 +158,12 @@ export function stripComments(text, rel) {
 /* The audit itself, pure: a directory, the id it must carry, and the exclusions. Every id-looking token in
  * a served file that is not the current id is a finding. Binary files are skipped and counted, because a
  * token inside a PNG is not a carrier and reporting one would be noise that gets the check switched off. */
-export function audit(dir, currentId, excluded = []) {
+/* declaredMeta is the meta name products.json says carries the id for this product. Two rules come with it,
+ * and both were missing until 17 December: a DECLARED carrier that is not in the page is a failure, because a
+ * page that stopped carrying its id is not a clean page; and a build-ish meta NOBODY declared is named out
+ * loud, because LUCID's page carried <meta name="lucid-build"> and <meta name="build"> side by side, the
+ * declaration named one of them, and only the other was being read. */
+export function audit(dir, currentId, excluded = [], declaredMeta = '') {
   const files = servedFiles(dir, excluded);
   const findings = [];
   const bare = !currentId.startsWith('v');
@@ -186,7 +191,27 @@ export function audit(dir, currentId, excluded = []) {
       }
     });
   }
-  return { files: files.length, binary, findings, unclassified };
+  /* The page's own carriers, by name rather than by id shape: what the declaration promises, and what the
+   * page carries that nobody promised. Read from index.html, the one file products.json requires of every
+   * web tree and the one a person opens. */
+  const undeclared = [];
+  let declaredSeen = false;
+  if (declaredMeta) {
+    const page = 'index.html';
+    if (files.includes(page)) {
+      const t = stripComments(readFileSync(join(dir, page), 'utf8'), page);
+      const metaRe = /<meta\s+name=["']([^"']+)["']\s+content=["']([^"']+)["']/gi;
+      for (const m of t.matchAll(metaRe)) {
+        const name = m[1];
+        if (name === declaredMeta) { declaredSeen = true; continue; }
+        if (/build/i.test(name)) undeclared.push({ name, token: m[2] });
+      }
+    }
+    if (!declaredSeen) {
+      findings.push({ file: page, line: 0, token: null, missing: declaredMeta });
+    }
+  }
+  return { files: files.length, binary, findings, unclassified, undeclared, declaredSeen };
 }
 
 function derive(product, dir) {
@@ -230,8 +255,25 @@ function selfTest() {
     'app.js': `// built ${STALE}\nvar build="${CUR}";\n`,
   });
 
+  /* The two rules that came from LUCID's page carrying two build metas: the declared carrier must be there,
+   * and a build-ish meta nobody declared is named rather than silently trusted. */
+  const noDeclared = tree('no-declared', {
+    'index.html': `<meta name="build" content="${CUR}">\n`,
+    'sw.js': `const C = "${CUR}";\n`,
+  });
+  const undeclaredAgrees = tree('undeclared-agrees', {
+    'index.html': `<meta name="lucid-build" content="${CUR}">\n<meta name="build" content="${CUR}">\n`,
+    'sw.js': `const C = "${CUR}";\n`,
+  });
+
   const ex = ['version.json', 'manifest-files.json', 'i18n/*.js', '_*'];
-  const a = audit(clean, CUR, ex);
+  const a = audit(clean, CUR, ex, 'lucid-build');
+  ok(a.declaredSeen === true, 'the declared carrier is found in the page', `declaredSeen=${a.declaredSeen}`);
+  ok(a.undeclared.length === 1 && a.undeclared[0].name === 'build', 'a build-ish meta nobody declared is named, and it is not counted as a failure', JSON.stringify(a.undeclared));
+  const nd = audit(noDeclared, CUR, ex, 'lucid-build');
+  ok(nd.findings.length === 1 && nd.findings[0].missing === 'lucid-build', 'a page that lost its declared carrier is a finding even when every id it does carry is current', JSON.stringify(nd.findings));
+  const ua = audit(undeclaredAgrees, CUR, ex, 'lucid-build');
+  ok(ua.findings.length === 0 && ua.undeclared.length === 1, 'an undeclared carrier that agrees is named and does not red the tree', JSON.stringify({ findings: ua.findings, undeclared: ua.undeclared }));
   ok(a.findings.length === 0, 'a tree whose carriers are current is clean', JSON.stringify(a.findings));
   ok(a.binary === 1, 'a binary file is skipped and counted, not read for ids', `binary=${a.binary}`);
 
@@ -388,20 +430,21 @@ for (const [product, entry] of Object.entries(spec)) {
     results.push({ product, state: 'not-measured', why });
     continue;
   }
-  const r = audit(dir, derived.id, build.excluded || []);
-  results.push({ product, state: r.findings.length ? 'stale' : 'clean', id: derived.id, files: r.files, binary: r.binary, unclassified: r.unclassified, findings: r.findings });
+  const r = audit(dir, derived.id, build.excluded || [], build.meta || '');
+  results.push({ product, state: r.findings.length ? 'stale' : 'clean', id: derived.id, files: r.files, binary: r.binary, unclassified: r.unclassified, findings: r.findings, undeclared: r.undeclared, declaredMeta: build.meta || '', declaredSeen: r.declaredSeen });
 }
 
 if (asJson) { console.log(JSON.stringify({ results }, null, 2)); }
 else {
   for (const r of results) {
-    if (r.state === 'clean') console.log(`OK      ${r.product}: ${r.files} served file(s), every id is ${r.id}${r.binary ? ` (${r.binary} binary skipped)` : ''}${r.unclassified ? ` (${r.unclassified} bare-hex token(s) outside a carrier position, counted and not judged)` : ''}`);
+    if (r.state === 'clean') console.log(`OK      ${r.product}: ${r.files} served file(s), every id is ${r.id}${r.binary ? ` (${r.binary} binary skipped)` : ''}${r.unclassified ? ` (${r.unclassified} bare-hex token(s) outside a carrier position, counted and not judged)` : ''}${r.declaredMeta ? ` (declared carrier <meta name="${r.declaredMeta}"> present)` : ''}`);
+    if (r.state === 'clean' && r.undeclared && r.undeclared.length) for (const u of r.undeclared) console.log(`UNDECLARED  ${r.product}: index.html carries <meta name="${u.name}" content="${u.token}">, which products.json does not declare - it agrees today and is checked as a carrier, but a carrier nobody declared is one a rename can leave behind`);
     else if (r.state === 'excluded') console.log(`EXCLUDED  ${r.product}: ${r.why}`);
     else if (r.state === 'stale-exclusion') console.log(`STALE EXCLUSION  ${r.product}: ${r.why}`);
     else if (r.state === 'not-measured') console.log(`NOT MEASURED  ${r.product}: ${r.why}`);
     else {
-      console.log(`STALE   ${r.product}: ${r.findings.length} carrier(s) name an id that is not ${r.id}`);
-      for (const f of r.findings) console.log(`          ${f.file}:${f.line} ${f.token}`);
+      console.log(`STALE   ${r.product}: ${r.findings.length} carrier(s) do not carry ${r.id}`);
+      for (const f of r.findings) console.log(f.missing ? `          ${f.file} carries no <meta name="${f.missing}">, which products.json declares as this product's carrier` : `          ${f.file}:${f.line} ${f.token}`);
     }
   }
 }
