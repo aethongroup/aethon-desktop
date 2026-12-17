@@ -4,7 +4,13 @@ export { CortexRealtimeRoom };
 // Deploy with cortex-wrangler.toml after applying cortex-schema.sql.
 const JSON_HEADERS = { 'Content-Type':'application/json; charset=utf-8', 'X-Content-Type-Options':'nosniff', 'Cache-Control':'no-store', 'Referrer-Policy':'no-referrer', 'Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'" };
 const EMAIL_RE = /^[^\s@]{1,100}@[^\s@]{1,150}\.[^\s@]{2,}$/;
-const MAX_BODY = 100_000, SESSION_MS = 7 * 24 * 60 * 60 * 1000, ITERATIONS = 210_000;
+// PBKDF2 iterations. 100,000 is the Cloudflare Workers ceiling, not a preference: the hosted runtime refuses
+// more with `NotSupportedError: Pbkdf2 failed: iteration counts above 100000 are not supported`, and workerd and
+// `wrangler dev` do not enforce it, so no local test can see the limit. Measured 2026-12-17: this Worker asked for
+// 210,000 and every route that hashes a password answered 500 for every caller. The trade-off, the controls that
+// are now load-bearing instead, and what would move this off 100,000 are in api-d1/PASSWORD-HASHING.md, and
+// scripts/test-password-iterations.mjs fails if this number is raised without doing that work.
+const MAX_BODY = 100_000, SESSION_MS = 7 * 24 * 60 * 60 * 1000, ITERATIONS = 100_000;
 const rate = new Map();
 const LOGIN_FAILURE_LIMIT=8, LOGIN_FAILURE_WINDOW_MS=15*60*1000;
 const response = (data,status=200,origin=null) => new Response(JSON.stringify(data), {status,headers:{...JSON_HEADERS,...(origin?{'Access-Control-Allow-Origin':origin,'Vary':'Origin'}:{})}});

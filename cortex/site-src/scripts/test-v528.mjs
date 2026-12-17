@@ -7,7 +7,12 @@ assert.equal(clean('  Cortex <Admin>  '), 'Cortex Admin');
 assert.equal(clean('a\u0000b'), 'ab');
 assert.equal(EMAIL_RE.test('dev@example.com'), true);
 assert.equal(EMAIL_RE.test('bad-email'), false);
-assert.equal(ITERATIONS, 210000);
+// v5.28 pinned this at 210,000. On 2026-12-17 that value was found to be above the Cloudflare Workers PBKDF2
+// ceiling: the hosted runtime refuses more than 100,000, workerd and wrangler dev do not enforce it, so every
+// local test passed while every sign-in route answered 500 in production. The rule is now the cap rather than a
+// literal, and scripts/test-password-iterations.mjs owns the reasoning and the trade-off note.
+assert.ok(ITERATIONS <= 100_000, `ITERATIONS must stay at or below the Workers PBKDF2 cap of 100000, is ${ITERATIONS}`);
+assert.ok(ITERATIONS >= 50_000, `ITERATIONS fell below a sane floor, is ${ITERATIONS}`);
 const salt = Buffer.alloc(16, 7).toString('base64url');
 const a = await passwordHash('correct horse battery staple', salt, 1000);
 const b = await passwordHash('correct horse battery staple', salt, 1000);

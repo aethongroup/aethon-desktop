@@ -1421,3 +1421,34 @@ Fixed 2026-12-17, by writing the note from the job: the size and hash now live i
 is still a person's, and the tool leaves every byte outside the markers untouched, so the job cannot rewrite a
 decision. The old numbers and what they cost stay above, because the reason the block exists is that this note
 read as authoritative for ten days while describing a file six megabytes smaller than the one on disk.
+## CORTEX sign-in answered 500 for every caller, and every probe said healthy (2026-12-17)
+
+`POST /v1/auth/session`, `POST /v1/auditor/auth/session` and `POST /v1/auth/register` on
+https://cortex-cloud-api.aethongroup.workers.dev answered 500 `server_error` for every input, while `GET /health`
+answered 200 and every protected route answered 401 to an unauthenticated caller - which is also what a healthy
+Worker answers, so nothing looked wrong from outside. CORTEX sign-in was broken for every person who tried it.
+
+The cause was a limit that exists only in the hosted runtime: the Worker asked for 210,000 PBKDF2 iterations and
+Cloudflare's runtime refuses above 100,000 with `NotSupportedError: Pbkdf2 failed: iteration counts above 100000
+are not supported`. workerd and `wrangler dev` enforce no such cap, so every test in this repository passed. Every
+route that hashes a password failed; every route that does not, worked.
+
+Two confident numbers were wrong before the cause was found. A probe reported 19 of the 32 `cortex_*` tables
+missing: the job printed its table list through `tail -c 1200`, the JSON was truncated, and the comparison invented
+sixteen tables that had existed all along. The DDL was applied on the strength of that number, and after the apply
+all 32 tables were present and the 500s continued - which is what ruled the schema out.
+
+Fixed 2026-12-17: `ITERATIONS` is 100,000, the runtime ceiling, recorded as an accepted trade-off in
+`cortex/site-src/api-d1/PASSWORD-HASHING.md` with the controls that carry the risk instead (the durable
+`cortex_login_attempts` throttle, MFA where enabled) and what would move the work factor back up (a separate
+hashing service, or a WASM KDF). `scripts/test-password-iterations.mjs` fails if the number is raised, and
+`GET /health?deep=1` performs a real derivation, so a refused KDF answers 503 instead of a healthy-looking 200.
+
+Still open, and both need a D1 read to settle:
+
+- Whether `cortex_users` holds any rows. A hash written at 210,000 iterations cannot be verified on Workers at any
+  iteration count, so such a row needs a reset path rather than a rehash. Registration hashed at 210,000 too, so the
+  table should be empty; it has not been counted.
+- The apply skipped every `ALTER TABLE ... ADD COLUMN`, so `cortex_users` has no `mfa_enabled`, `mfa_secret_enc` or
+  `mfa_enabled_at` and `cortex_auditor_users` has none of its four MFA columns. Sign-in does not need them; MFA
+  enrolment does, and it will fail until those statements are applied.
