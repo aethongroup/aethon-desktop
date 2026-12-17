@@ -17,9 +17,16 @@
 /* ---------- 1. The ground is a solid surface, not a wash ---------- */
 
 /* The violet radial wash under the app belongs to direction 10. On a solid-surface direction it reads as
-   a light leak behind the capsules, so it goes. */
-body{background:var(--bg) !important}
+   a light leak behind the capsules, so it goes - and it takes specificity to remove, because the light
+   theme states its own three glows on `html[data-theme="light"] body` and a plain `body` rule loses to it
+   even with !important. `html[data-theme] body` is the selector that actually wins. */
+html body,
+html[data-theme] body{background:var(--bg) !important;background-image:none !important}
 .main::before,.main::after,.app::before,.app::after{display:none !important}
+/* The composer bar carried a fade into the page, which is a glass gesture: on a solid direction the bar
+   is the same surface as the page. */
+.composer-wrap{background:none !important}
+.topbar{background:var(--bg) !important;-webkit-backdrop-filter:none !important;backdrop-filter:none !important}
 
 /* No glass anywhere: the composer, the tool menu and the call card were the three translucent surfaces. */
 .composer,.tools-menu,.voice-card,.ota-card,.sheet-head{
