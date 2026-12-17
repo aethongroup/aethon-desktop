@@ -59,7 +59,11 @@ jobs:
   reopen:
     name: ${{ inputs.label }} ${{ inputs.older_tag }} -> ${{ inputs.newer_tag }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # 90, not 45. On run 49996071982 the CORTEX leg ran 45m03s, finished its measurement and wrote
+    # its verdict, and was then cut by the 45-minute ceiling: GitHub reports that as `cancelled`, so a
+    # complete measurement was recorded as a run nobody can point at as closing evidence. The inner
+    # gate already has its own 30-minute ceiling, so this is 30 of boot plus the check plus margin.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
