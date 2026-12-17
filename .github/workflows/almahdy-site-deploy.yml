@@ -137,17 +137,21 @@ jobs:
       # The bytes may not move under a version that did not - the same rule the other five site deploys
       # share (tools/release/web-bytes-guard.sh). almahdy joins as a caller, not as a copy, with one
       # difference that is the product's own: its id is content-addressed by buildstamp.py inside the
-      # payload, so the id is the one the tree's own document carries rather than one re-derived here.
-      # Measured on 2026-12-17 this refuses: the tree says v0291d5f, the site already serves v2d6bb4b, both
-      # labelled 1.0.26 - so the label has to move before these bytes can be served.
+      # payload, so the id is passed in rather than re-derived here.
+      #
+      # The tree it reads is /tmp/dist, the one build.py and buildstamp.py stamped two steps above, because
+      # that is the tree the deploy publishes. Reading the committed document in almahdy-store-src instead
+      # compares a stamp of a different tree: run 50049271026 printed "vd041bb8/1.0.27" from it while the
+      # deploy published v9c2c3da, so the two numbers the guard printed were not the two it meant to
+      # compare - and a stale stamp can refuse a correct deploy as easily as it can pass a wrong one.
       - name: The bytes do not move under a version that did not
         shell: bash
         run: |
           set -uo pipefail
           bash tools/release/web-bytes-guard.sh almahdy \
-            --tree almahdy-store-src \
-            --tree-version almahdy-store-src/version.json \
-            --tree-build "$(python3 -c "import json;print(json.load(open('almahdy-store-src/version.json'))['id'])")"
+            --tree /tmp/dist \
+            --tree-version /tmp/dist/version.json \
+            --tree-build "$(python3 -c "import json;print(json.load(open('/tmp/dist/version.json'))['id'])")"
 
       - name: The product's own gated deploy
         # From the product's own directory: deploy.sh calls gate/ and buildstamp.py by relative path.
