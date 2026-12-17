@@ -87,18 +87,6 @@
     "stash/android"
   ],
   "web_everywhere": true,
-  "web_exempt": {
-    "almahdy": "Android only: the router's own product table declares no desk, mac or web family, so there is no browser build to publish.",
-    "alhayat": "An Android APK and a shared desktop tag (Linux, Windows, macOS). No web family is declared and no alhayat-web-* release has ever been published.",
-    "cortex": "web: null in the router's product table, and the generation read no cortex-web-* release.",
-    "cortex-full": "A published Android build that is not the default, reachable and unadvertised. No web family.",
-    "ferry": "Phone-to-phone transfer, published as an APK and a Linux AppImage only - the table's own comment says \"no web\".",
-    "nur": "Android plus a shared desktop tag. No web family is declared.",
-    "orion": "An Android system and an ISO. The table is explicit that ORION builds no desktop app either; it builds no browser app.",
-    "orion-sim": "The Windows Simulator, hidden and reachable only by its own route. No web family.",
-    "redline": "Its own repository, with desk, mac and android families only. No web family.",
-    "stash": "Android only - the table says so in as many words, and its 1.0.0 and 1.0.1 assets were deleted from their tags.",
-    "alhayat-room": "The room's web app is served from alhayat-room.aethongroup.workers.dev by alhayat-room-web-deploy.yml, which deploys the tree from source and stamps the page from app/version.json. No alhayat-room-web-* release has ever been published, so there is no immutable tag or sha256 to point a web row at. The APK is a Trusted Web Activity that opens that page, so the browser install is the live app and not a file to download."
-  },
-  "_web_gap": "IDENT is deliberately NOT exempt: the router declares ident-web-v and sentrix-web-v, and no release under either family has been published (the generation of 2026-12-13 read none). So the promise is real for IDENT and unmet, and the assertion stays red naming it until a web build exists. Exempting it would be deleting the assertion to get green."
+  "_web_gap": "IDENT is deliberately NOT exempt: the router declares ident-web-v and sentrix-web-v, and no release under either family has been published (the generation of 2026-12-13 read none). So the promise is real for IDENT and unmet, and the assertion stays red naming it until a web build exists. Exempting it would be deleting the assertion to get green.",
+  "_web_exempt_removed": "web_exempt was removed on 2026-12-17: the assertion reads products[<product>].unavailable.web out of the feed instead, so the fact lives in the one place the router serves rather than in a name list beside it."
 }

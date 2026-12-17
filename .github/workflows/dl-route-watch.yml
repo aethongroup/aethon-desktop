@@ -39,6 +39,11 @@ on:
     branches: [main]
     paths:
       - 'tools/release/datum-dl-worker/**'
+      # The required-row assertion runs in this walk, so a change to it or to the list it reads has to be able
+      # to prove itself here. Added 2026-12-17 with the change that made it read the router's own web
+      # declaration instead of a name list kept beside it.
+      - 'tools/release/assert-required-rows.mjs'
+      - 'tools/release/dl-required-rows.json'
       - 'tools/release/derive-downloads.mjs'
       - '.github/workflows/dl-route-watch.yml'
   workflow_dispatch:
