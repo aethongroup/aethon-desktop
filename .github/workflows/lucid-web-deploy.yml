@@ -252,6 +252,39 @@ jobs:
         # This asserts the policy and the two places that apply it.
         run: node tests/lucid-build-retry-policy.mjs
 
+      - name: The tree carries the id its own bytes derive, or it is refused here
+        # THE REPOSITORY IS THE TRUTH, AND THIS IS THE STEP THAT MAKES IT SO. Until now this deploy stamped the
+        # tree in the runner and served it, so between a deploy and anybody committing the stamp the repository
+        # was behind what the site served - and the fleet's own check caught it as "lucid fails
+        # tree-carries-its-id, sw.js v8cd4478 vs derived vd452053", which is that gap seen from the other side.
+        #
+        # cortex and ident already refuse this shape: a tree that was changed and never restamped cannot
+        # deploy. This brings LUCID up to the same rule rather than adding a commit-back to all three, because
+        # a commit-back makes the deploy the truth and the repository catch up, which is the wrong direction
+        # for a check whose whole job is to compare them.
+        #
+        # build-id.py blanks the carriers out of the hash, so the derived id does not depend on the values this
+        # compares - otherwise the check would be asking the tree to agree with itself.
+        run: |
+          set -euo pipefail
+          B=$(python3 tools/release/build-id.py lucid --from-tree lucid-web)
+          C=$(grep -o 'const C = "[^"]*"' lucid-web/sw.js | head -1 | sed 's/.*"\(.*\)"/\1/')
+          M=$(grep -o '<meta name="build" content="[^"]*"' lucid-web/index.html | head -1 | sed 's/.*"\(.*\)"/\1/')
+          V=$(python3 -c "import json;print(json.load(open('lucid-web/version.json')).get('build') or '')")
+          echo "tree derives $B; sw.js $C; page meta $M; version.json $V"
+          bad=0
+          [ "$C" = "$B" ] || { echo "FAIL: lucid-web/sw.js carries '$C' and the tree's own bytes derive $B."; bad=1; }
+          [ "$M" = "$B" ] || { echo "FAIL: lucid-web/index.html carries '$M' and the tree's own bytes derive $B."; bad=1; }
+          [ "$V" = "$B" ] || { echo "FAIL: lucid-web/version.json carries '$V' and the tree's own bytes derive $B."; bad=1; }
+          if [ "$bad" != 0 ]; then
+            echo "WHAT TO DO: this is not a code change. Run"
+            echo "    node tools/release/lucid-stamp.mjs --dir lucid-web --build $B"
+            echo "  then commit the three carriers with the change that moved the id, and let the deploy run"
+            echo "  again. The site is untouched by this run; nothing was stamped and nothing was served."
+            exit 1
+          fi
+          echo "the tree carries the id its own bytes derive: $B"
+
       - name: The build id is a hash of the tree, and every stamp is written from it
         # One derivation, in build-id.py --from-tree. The tree's own `const C` is overwritten rather
         # than read, because a number kept beside the page is a number that can disagree with it: that
