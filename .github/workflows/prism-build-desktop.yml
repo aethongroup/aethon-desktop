@@ -598,7 +598,11 @@ jobs:
           for pair in "linux:AppImage|deb" "win:exe" "mac:dmg"; do
             C=${pair%%:*}; PAT=${pair#*:}
             if gh release view "$RELTAG" --repo ${{ github.repository }} --json assets --jq '.assets[].name' | grep -qE "\.(${PAT})$"; then
-              node tools/release/desk-identity.mjs --product prism --container "$C" \
+              # Absolute, because this step has cd'd into /tmp/back by now and a relative path looked for
+              # the script inside the directory the artifacts were staged in - "Cannot find module
+              # '/tmp/back/tools/release/desk-identity.mjs'". The line below already used $GITHUB_WORKSPACE
+              # for the same reason; this one did not.
+              node "$GITHUB_WORKSPACE/tools/release/desk-identity.mjs" --product prism --container "$C" \
                 --build "${{ needs.prepare.outputs.build }}" \
                 --version "${{ (inputs.version || needs.resolve.outputs.version) }}" \
                 --commit "$GITHUB_SHA" \
