@@ -120,7 +120,13 @@ jobs:
           # the host - and an APK from this workflow carries a real classroom page rather than none.
           ASSETS=alhayat-room-android-src/app/src/main/assets
           test -f "$ASSETS/app.html" || { echo "FAIL: no app.html in the tree at $ASSETS"; exit 1; }
-          URL="${AH_CLASSROOM_URL:-https://alhayat-789.pages.dev/}"
+          # The override, or the committed host, or the run stops. No default in this file: a missing input
+          # that became the live classroom was a production host the run could not see itself using.
+          URL="${AH_CLASSROOM_URL:-}"
+          if [ -z "$URL" ]; then
+            URL="$(bash tools/release/host-from-config.sh alhayat-room-classroom)" \
+              || { echo "COULD-NOT-RUN: AH_CLASSROOM_URL is not set and the classroom host could not be read from product-hosts.json"; exit 3; }
+          fi
           curl -fsSL --max-time 120 "$URL" -o "$ASSETS/classroom.html" \
             || { echo "COULD-NOT-RUN: the classroom page could not be fetched from $URL in this environment, so this build has no classroom in it and nothing here is a verdict on the app"; exit 3; }
           STAMP=$(grep -o 'alhayat-web-[0-9][0-9.]*' "$ASSETS/classroom.html" | sort -u | tail -1)
