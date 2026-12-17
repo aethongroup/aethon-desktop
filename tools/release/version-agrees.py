@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""Refuse a dispatch whose version is not the version the tree carries.
+
+Why this exists (17 Dec): nur-android-src/app/build.gradle said 10006 / "1.0.6" while the published
+APK was 10013 / "1.0.13". Nothing was broken - the workflow stamps the tree from the dispatch input
+with sed, in the runner's workspace, and never commits it - but the tree had become a record that
+drifts while everything reads green, and the next person to trust it would build 1.0.6 as if that
+were the product's number. The same evening, a read-back dispatch asked ORION for 0.5.5 because
+someone typed the next number instead of reading the tree, which says 0.5.4. That lane's own guard
+caught it; most lanes have no such guard.
+
+So: one check, one shape, in front of every lane that keeps its version in a file.
+
+  version-agrees.py --tree PATH --version V --version-code C     compare, and refuse on a difference
+  version-agrees.py --tree PATH --version V --version-code C --set   write the tree, for the commit
+                                                                     that cuts the release
+  version-agrees.py --self-test                                  prove all of the above, planted reds
+                                                                     included
+
+Exit 0 the tree and the dispatch agree (or the write-back landed), 1 they disagree (the refusal, and
+it names both numbers), 3 the tree could not be read (could-not-run: a file that is not there, or
+one with no version in it, is not a product whose version matches anything).
+
+WHY THE WRITE-BACK IS THE OTHER HALF. A guard that refuses a dispatch the tree disagrees with is only
+half a fix if the tree is never moved: it turns every release into a two-step where somebody must
+remember to bump a file first, and remembering is the thing that failed. So the commit that cuts a
+release runs --set, and the tree carries the number the release ships from that commit onward. Then
+the guard is not an obstacle to a release, it is the check that the release was cut properly.
+"""
+import argparse
+import re
+import sys
+import tempfile
+from pathlib import Path
+
+NAME_RE = re.compile(r'versionName\s+"([^"]*)"')
+CODE_RE = re.compile(r'versionCode\s+(\d+)')
+
+
+def read_tree(path):
+    """The version a tree file declares, or a refusal that says which half is missing."""
+    p = Path(path)
+    if not p.is_file():
+        return None, None, "there is no file at %s, so no version was read" % path
+    try:
+        text = p.read_text(encoding="utf-8", errors="replace")
+    except OSError as e:
+        return None, None, "%s could not be read (%s)" % (path, e)
+    m = NAME_RE.search(text)
+    c = CODE_RE.search(text)
+    if not m or not c:
+        missing = []
+        if not m:
+            missing.append("versionName")
+        if not c:
+            missing.append("versionCode")
+        return None, None, "%s declares no %s, so it cannot be compared with a dispatch" % (path, " and no ".join(missing))
+    return m.group(1), c.group(1), None
+
+
+def compare(tree, version, code):
+    name, tcode, err = read_tree(tree)
+    if err:
+        print("COULD-NOT-RUN: %s" % err)
+        return 3
+    bad = []
+    if name != version:
+        bad.append('versionName: the dispatch asks for %s and the tree says "%s"' % (version, name))
+    if tcode != str(code):
+        bad.append("versionCode: the dispatch asks for %s and the tree says %s" % (code, tcode))
+    if bad:
+        print("FAIL: %s and the dispatch disagree." % tree)
+        for b in bad:
+            print("      %s" % b)
+        print("      A release ships what the tree carries, so a dispatch that disagrees with it is a build")
+        print("      that is not this product's next version. Bump the tree in the commit that cuts the")
+        print("      release (--set), or dispatch the number the tree already carries.")
+        return 1
+    print("PASS: %s carries versionName \"%s\" versionCode %s, and the dispatch asks for exactly that" % (tree, name, tcode))
+    return 0
+
+
+def set_tree(tree, version, code):
+    p = Path(tree)
+    name, tcode, err = read_tree(tree)
+    if err:
+        print("COULD-NOT-RUN: %s" % err)
+        return 3
+    if name == version and tcode == str(code):
+        print("UNCHANGED: %s already carries versionName \"%s\" versionCode %s" % (tree, version, code))
+        return 1
+    text = p.read_text(encoding="utf-8")
+    text = NAME_RE.sub('versionName "%s"' % version, text, count=1)
+    text = CODE_RE.sub("versionCode %s" % code, text, count=1)
+    p.write_text(text, encoding="utf-8")
+    after_name, after_code, err = read_tree(tree)
+    if err or after_name != version or after_code != str(code):
+        print("FAIL: wrote %s but it now reads versionName \"%s\" versionCode %s" % (tree, after_name, after_code))
+        return 1
+    print('WROTE: %s now carries versionName "%s" versionCode %s (was "%s" %s)' % (tree, version, code, name, tcode))
+    return 0
+
+
+def self_test():
+    ok = total = 0
+
+    def case(name, want, fn):
+        nonlocal ok, total
+        total += 1
+        got = fn()
+        if got == want:
+            ok += 1
+            print("PASS self-test: %s (exit %s)" % (name, got))
+        else:
+            print("FAIL self-test: %s: exit %s, wanted %s" % (name, got, want))
+
+    d = Path(tempfile.mkdtemp())
+    good = d / "good.gradle"
+    good.write_text('android {\n    defaultConfig {\n        versionCode 10014\n        versionName "1.0.14"\n    }\n}\n')
+    other = d / "other.gradle"
+    other.write_text('android {\n    defaultConfig {\n        versionCode 504\n        versionName "0.5.4"\n    }\n}\n')
+    nameless = d / "nameless.gradle"
+    nameless.write_text('android {\n    defaultConfig {\n        versionCode 7\n    }\n}\n')
+
+    case("the tree and the dispatch agree", 0, lambda: compare(str(good), "1.0.14", "10014"))
+    case("a name one patch ahead is refused", 1, lambda: compare(str(other), "0.5.5", "504"))
+    case("a code one ahead is refused", 1, lambda: compare(str(other), "0.5.4", "505"))
+    # The planted red that matters: a guard that compares only the name would pass this one, and the
+    # tree would ship a build whose code is not the code the release names.
+    case("the name agrees and the code does not: still refused", 1, lambda: compare(str(other), "0.5.4", "999"))
+    case("a file that is not there is could-not-run, not a disagreement", 3, lambda: compare(str(d / "nope.gradle"), "1.0.0", "1"))
+    case("a file with no versionName is could-not-run", 3, lambda: compare(str(nameless), "1.0.0", "1"))
+
+    def write_then_agree():
+        if set_tree(str(other), "0.5.5", "505") != 0:
+            return 99
+        return compare(str(other), "0.5.5", "505")
+
+    case("the write-back moves the tree and the guard then passes", 0, write_then_agree)
+    case("a write-back with nothing to change says so", 1, lambda: set_tree(str(other), "0.5.5", "505"))
+    case("the write-back refuses a tree it cannot read", 3, lambda: set_tree(str(d / "nope.gradle"), "1.0.0", "1"))
+
+    print("self-test: %d/%d" % (ok, total))
+    return 0 if ok == total and total else 1
+
+
+def main():
+    ap = argparse.ArgumentParser(add_help=True)
+    ap.add_argument("--tree")
+    ap.add_argument("--version")
+    ap.add_argument("--version-code")
+    ap.add_argument("--set", action="store_true")
+    ap.add_argument("--self-test", action="store_true")
+    a = ap.parse_args()
+    if a.self_test:
+        return self_test()
+    if not a.tree or not a.version or not a.version_code:
+        print("COULD-NOT-RUN: --tree, --version and --version-code are all required, so nothing was compared")
+        return 3
+    if a.set:
+        return set_tree(a.tree, a.version, a.version_code)
+    return compare(a.tree, a.version, a.version_code)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
