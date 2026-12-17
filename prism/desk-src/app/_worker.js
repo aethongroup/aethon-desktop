@@ -81,7 +81,9 @@ async function captions(request, env) {
      * "The transcriber failed on this audio" about their own recording. Measured 2026-12-17 on the live
      * site: a spent allocation came back as 502 captions_failed carrying "4006: you have used up your
      * daily free allocation of 10,000 neurons". The app already has an honest sentence for this, and it
-     * is the one for captions_unavailable: temporary, and nothing about their audio. */
+     * is the one for captions_unavailable: temporary, and nothing about their audio. It has a name of its own
+     * now - captions_quota - because the app has a more precise sentence for it: the free allocation resets
+     * at midnight UTC, not shortly. */
     const message = String((e && e.message) || e);
     const m = message.match(/\b(4006|3040|429)\b/);
     const code = Number((e && (e.code || e.status)) || (m ? m[1] : 0)) || 0;
@@ -90,7 +92,7 @@ async function captions(request, env) {
     if (temporary) {
       return json({
         ok: false,
-        error: 'captions_unavailable',
+        error: 'captions_quota',
         reason: 'the transcriber is out of allocation right now',
         message: message.slice(0, 300),
         ms: Date.now() - started

@@ -636,4 +636,5 @@
 "Words per card": "Words per card",
 "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
 "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
-"Refresh": "Refresh"}
+"Refresh": "Refresh",
+"Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed."}
