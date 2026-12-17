@@ -157,7 +157,10 @@ def check(name, spec, known, strict):
         if not f.endswith(ext):
             continue
         code = f[:-len(ext)]
-        if code in ('index', 'notice', 'provenance', 'en'):
+        # terms.json is a product's vocabulary - English term to its rendering per locale - not a pack. It sits
+        # beside the packs because that is where the copy lives, and reading it as a pack reported its two keys
+        # ("note", "terms") as strings in a pack and not in the source.
+        if code in ('index', 'notice', 'provenance', 'en', 'terms'):
             continue
         path = os.path.join(packs_dir, f)
         # A generated file is not a hand-maintained pack. lucid-web/i18n/folder-seeds.js is written by
