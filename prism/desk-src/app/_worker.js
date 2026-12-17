@@ -8,14 +8,25 @@
  * /api/captions exists because typing captions by hand is not a feature anyone would call CapCut
  * class. The page posts an audio track here, this Worker hands the bytes to Workers AI inside the
  * request scope, and the timed segments come back to build a caption track from. The audio is never
- * written anywhere: no R2, no KV, no queue, and nothing about the bytes or the transcript is logged.
+ * written anywhere: no R2, no queue, and nothing about the bytes or the transcript is logged.
  * The binding carries the account's own authority, so there is no token to hold.
+ *
+ * The one thing written down is a count. Workers AI allows the account 10,000 neurons a day and
+ * resets at 00:00 UTC, so a day's captions can be refused for a reason the reader cannot see or fix.
+ * /api/spend reports the day's minutes and neurons so the budget can be a subtraction rather than an
+ * inference. Four integers and the name of the last error: no audio, no transcript, nothing about a
+ * person. The KV binding is optional - without it every booking is a no-op and the endpoint says so,
+ * because a counter that cannot be written must not break the thing it counts.
  */
 const SERVICE = 'prism';
 const CAPTION_MODEL = '@cf/openai/whisper-large-v3-turbo';
 /* A 3-minute 32 kbps mono track is well under a megabyte; this cap is here so a bad client cannot
  * hand the model a 200 MB upload and turn a caption request into an outage. */
 const MAX_AUDIO_BYTES = 12 * 1024 * 1024;
+/* Published rate for this model, and the number tools/release/ai-spend.mjs uses. */
+const NEURONS_PER_AUDIO_MINUTE = 46.63;
+/* The client sends 16 kHz mono 16-bit PCM, so a byte count is a duration without parsing a WAV. */
+const BYTES_PER_AUDIO_MINUTE = 32000 * 60;
 
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -35,6 +46,47 @@ function toBase64(bytes) {
     s += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
   }
   return btoa(s);
+}
+
+/* One line per caption run, before it starts and again when it ends, so a run that kills the worker
+ * still leaves a mark. A ledger that records only completed work undercounts exactly the failures
+ * that are the most expensive. No binding, no bookkeeping, and one warning per isolate so the absence
+ * is visible in the logs rather than silent. */
+let warnedNoSpend = false;
+async function bookSpend(env, row) {
+  if (!env || !env.SPEND || typeof env.SPEND.get !== 'function') {
+    if (!warnedNoSpend) {
+      warnedNoSpend = true;
+      console.warn('[prism] no SPEND binding on this deployment: caption spend is not recorded, and /api/spend says so');
+    }
+    return;
+  }
+  const day = new Date().toISOString().slice(0, 10);
+  const key = 'spend:' + day;
+  let cur = { day, runs: 0, started: 0, failed: 0, minutes: 0, neurons: 0 };
+  try { const raw = await env.SPEND.get(key); if (raw) cur = Object.assign(cur, JSON.parse(raw)); } catch (e) {}
+  cur.started += Number(row.started) || 0;
+  cur.runs += Number(row.runs) || 0;
+  cur.failed += Number(row.failed) || 0;
+  cur.minutes = Math.round((cur.minutes + (Number(row.minutes) || 0)) * 100) / 100;
+  cur.neurons = Math.round((cur.neurons + (Number(row.neurons) || 0)) * 100) / 100;
+  if (row.error) cur.last_error = String(row.error).slice(0, 60);
+  try { await env.SPEND.put(key, JSON.stringify(cur)); } catch (e) {
+    if (!warnedNoSpend) { warnedNoSpend = true; console.warn('[prism] SPEND write failed: ' + String((e && e.message) || e)); }
+  }
+}
+
+async function spendToday(env) {
+  if (!env || !env.SPEND || typeof env.SPEND.get !== 'function') {
+    return { ok: true, available: false, reason: 'no SPEND binding on this deployment, so no caption spend has been recorded' };
+  }
+  const day = new Date().toISOString().slice(0, 10);
+  try {
+    const raw = await env.SPEND.get('spend:' + day);
+    return { ok: true, available: true, spend: raw ? JSON.parse(raw) : { day, runs: 0, started: 0, failed: 0, minutes: 0, neurons: 0 } };
+  } catch (e) {
+    return { ok: false, available: false, reason: String((e && e.message) || e).slice(0, 120) };
+  }
 }
 
 async function captions(request, env) {
@@ -58,8 +110,11 @@ async function captions(request, env) {
     return json({ ok: false, error: 'audio_too_large', limit: MAX_AUDIO_BYTES }, 413);
   }
   const started = Date.now();
+  const minutes = bytes.length / BYTES_PER_AUDIO_MINUTE;
+  await bookSpend(env, { started: 1, minutes, neurons: minutes * NEURONS_PER_AUDIO_MINUTE });
   try {
     const out = await env.AI.run(CAPTION_MODEL, { audio: toBase64(bytes) });
+    await bookSpend(env, { runs: 1 });
     const segments = Array.isArray(out && out.segments)
       ? out.segments.map((s) => ({
           start: Number(s.start) || 0,
@@ -76,6 +131,7 @@ async function captions(request, env) {
       segments
     });
   } catch (e) {
+    await bookSpend(env, { runs: 1, failed: 1, error: (e && e.message) || String(e) });
     /* A refusal is not a failure of the audio. Workers AI answers 4006 when the account has spent its
      * neurons and 3040 when capacity is briefly full; mapping those to captions_failed told a person
      * "The transcriber failed on this audio" about their own recording. Measured 2026-12-17 on the live
@@ -110,6 +166,9 @@ async function captions(request, env) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === '/api/spend') {
+      return json(await spendToday(env));
+    }
     if (url.pathname === '/api/health') {
       let build = '';
       try {
