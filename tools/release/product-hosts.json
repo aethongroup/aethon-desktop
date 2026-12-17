@@ -1,8 +1,12 @@
 {
-  "note": "Hosts a build or a check needs, in one place, so that no script carries a default that turns a missing input into a plausible production host. Read with tools/release/host-from-config.sh <key>, which exits 3 naming the key when it is absent. A value here that goes stale (a deployment-suffixed host) fails in one place instead of quietly in each reader.",
+  "note": "Hosts a build or a check needs, in one place, so that no script carries a default that turns a missing input into a plausible production host. Read with tools/release/host-from-config.sh <key>, which exits 3 naming the key when it is absent. A value here that goes stale (a deployment-suffixed host) fails in one place instead of quietly in each reader. datum-hub's two hosts deliberately stay in datum-hub.yml's step env rather than moving here: the workflow env is already a committed place, moving it now would be churn on a file three lanes are pushing to, and one file of hosts is only better than two once this one has more than a handful. Revisit when it does.",
   "hosts": {
     "alhayat-room-classroom": "https://alhayat-789.pages.dev/",
     "hub-feed": "https://datum-dl.pages.dev/version/hub",
-    "hub-build": "https://datum-hub-4o8.pages.dev/build.json"
+    "hub-build": "https://datum-hub-4o8.pages.dev/build.json",
+    "stash-test-video": "https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_5MB.mp4",
+    "cortex-stub-control": "https://cortex-datum.pages.dev/api/health",
+    "translate-worker": "https://datum-tr.aethongroup.workers.dev",
+    "majlis-rooms": "majlis-rooms.aethongroup.workers.dev"
   }
 }
