@@ -99,31 +99,6 @@ jobs:
           grep -o '<meta name="build" content="[^"]*"' /tmp/forge-src/public/index.html || echo "(the page declares no build id of its own)"
         id: id
 
-      - name: The version document names this deploy's commit
-        shell: bash
-        # THE STAMP HAS TO RUN IN THE CHECKOUT, NOT IN THE STAGE. tools/stamp-version.mjs refuses a tree that is
-        # not a git work tree - a disk walk would hash untracked files and give the same commit two ids - and
-        # /tmp/stage is a plain copy. So it runs here, in /tmp/forge-src, BEFORE the staging copy below: the
-        # staged bytes then carry the stamp and the existing `diff -r` between the two still passes. Running it
-        # after staging would write into a copy the deploy no longer reads, and the check would then be about a
-        # document nothing publishes.
-        #
-        # Why this exists at all: aethonforge.pages.dev was attributed to 4c96fa19, a commit with no run behind
-        # it, because public/version.json is committed and carries a commit it cannot know. The deploy writes
-        # build.json itself and the stale committed copy shipped beside it. The check refuses a tree whose
-        # documents name a commit other than the one being deployed; the stamp is what makes that true rather
-        # than a refusal nobody can clear.
-        run: |
-          set -euo pipefail
-          SHA="${{ steps.forge.outputs.sha }}"
-          test -n "$SHA" || { echo "COULD-NOT-RUN: the forge commit this deploy is built from was not recorded, so nothing can say which commit the version document should name"; exit 3; }
-          cd /tmp/forge-src
-          # BUILD_ID_PY: the derivation lives in THIS repository, not in forge, and a copy in forge would be a
-          # second derivation that could drift from the one build.json is written with. The stamp refuses a tree
-          # that is not a git work tree, so it runs here in the checkout and before the staging copy below.
-          BUILD_ID_PY="$GITHUB_WORKSPACE/tools/release/build-id.py" node tools/stamp-version.mjs public "$SHA"
-          node tests/check-provenance-docs.mjs "$SHA"
-
       - name: Stage the tree verbatim, with its functions
         shell: bash
         # Pages Functions live at the repository root, not inside public/. Both are staged side by side and
@@ -246,6 +221,27 @@ jobs:
         run: |
           set -uo pipefail
           bash tools/release/web-bytes-guard.sh forge --tree /tmp/forge-src/public --site https://aethonforge.pages.dev
+
+      - name: The version document names this deploy's commit
+        shell: bash
+        # IT RUNS AFTER THE BYTES GUARD AND BEFORE THE PUBLISH, and that order is the whole design:
+        # - the stamp writes source_commit into public/version.json, which moves bytes under a version that did
+        #   not move, and web-bytes-guard above exists to refuse exactly that. So the guard reads the tree as it
+        #   was committed, and the stamp comes after it.
+        # - the stamp has to run in a git work tree (it refuses a plain copy, because a disk walk would hash
+        #   untracked files and give the same commit two ids), so it runs in /tmp/forge-src and not in /tmp/stage.
+        # - /tmp/stage is what wrangler uploads, so the stamped document is carried across explicitly, and the
+        #   diff proves nothing else differs from the tree the guard just read.
+        run: |
+          set -euo pipefail
+          SHA="${{ steps.forge.outputs.sha }}"
+          test -n "$SHA" || { echo "COULD-NOT-RUN: the forge commit this deploy is built from was not recorded, so nothing can say which commit the version document should name"; exit 3; }
+          cd /tmp/forge-src
+          BUILD_ID_PY="$GITHUB_WORKSPACE/tools/release/build-id.py" node tools/stamp-version.mjs public "$SHA"
+          node tests/check-provenance-docs.mjs "$SHA"
+          cp /tmp/forge-src/public/version.json /tmp/stage/public/version.json
+          diff -r /tmp/forge-src/public /tmp/stage/public
+          echo "the staged tree carries the stamped version document and differs from the tree in nothing else"
 
       - name: Publish
         if: inputs.publish == 'true'
