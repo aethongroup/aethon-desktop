@@ -3629,3 +3629,15 @@ The check is one line and it belongs before the push, not after: read the `--sta
 made and confirm every file the message names is in it. `git add` the new files by name. A commit message
 that describes what moved is the point; a message that describes what was meant is worse than no message,
 because the next reader stops looking.
+
+## A tree state is quoted from a command that just ran, never from what the last call believed
+
+`git reset --hard` and `git checkout --` discard uncommitted work silently, and the agent that ran them
+in one call and reported in the next has no way to notice. Measured on 2026-12-17: a checker fix was
+written, tested in both directions, and then wiped by a `reset --hard` in a later call - and the report
+that followed said the fix "is in the tree", because that is what the previous call had left in mind. It
+was not, and the sentence was false for two reports.
+
+The rule is the same one the rest of this file keeps arriving at: the thing that reports is not the thing
+that knows. Before any sentence about what the tree carries, run `git status --short` and `git log -1` in
+the same command that writes the sentence. A commit hash is evidence; "it is in the tree" is a memory.
