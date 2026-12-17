@@ -110,7 +110,10 @@
       "surface": "datum-legal",
       "project": "datum-legal",
       "repo": "aethongroup/site-datum",
-      "workflow": ""
+      "workflow": "",
+      "cnr_owner": "aethongroup/site-datum (deploys this surface; this repository can only read it through the clock)",
+      "cnr_until": "2026-12-31",
+      "_cnr_note": "Measured 2026-12-17: the clock records this surface from the host, and the run that deployed it lives in aethongroup/site-datum, which this repository's listener cannot read. So its line can carry no run id, and the check must say that rather than imply a missing run. Owner and date are here because a surface nobody can read needs both, or the run is red."
     },
     {
       "surface": "alhayat-room",
@@ -128,7 +131,9 @@
       "repo": "aethongroup/aethon-desktop",
       "workflow": "",
       "doc": "",
-      "_note": "Not a Pages project and not deployed by a workflow: majlis-rooms.aethongroup.workers.dev is a Worker whose web build is uploaded by hand, so there is no run to trace even in principle. Declared here on 2026-12-17 because it was live and serving - rooms, members, messages - and absent from this file, which meant nothing watched it and nothing would ever have said so. It serves no document: every path, /version.json and /build.json included, answers 200 with the app's own HTML from a catch-all route, so a reader that looks at a status code alone would call that a readable document. Until it serves a JSON version document naming its build and the commit it was built from, the only place its build can be read is the Cloudflare Workers deployment list, and that read needs a token with Workers read on this account."
+      "_note": "Not a Pages project and not deployed by a workflow: majlis-rooms.aethongroup.workers.dev is a Worker whose web build is uploaded by hand, so there is no run to trace even in principle. Declared here on 2026-12-17 because it was live and serving - rooms, members, messages - and absent from this file, which meant nothing watched it and nothing would ever have said so. It serves no document: every path, /version.json and /build.json included, answers 200 with the app's own HTML from a catch-all route, so a reader that looks at a status code alone would call that a readable document. Until it serves a JSON version document naming its build and the commit it was built from, the only place its build can be read is the Cloudflare Workers deployment list, and that read needs a token with Workers read on this account.",
+      "doc_required": "https://majlis-rooms.aethongroup.workers.dev/version/web.json",
+      "_doc_required_note": "The document this Worker must serve before it can be attributed from the host: build, commit and the time it was written, the same shape alhayat-room serves at /version/web.json. It serves none today - every path answers the app's HTML from a catch-all route - so this is the requirement, not a fact, and tools/ci/served-doc-commit.sh carries it until the Worker serves it."
     }
   ],
   "_note_projects": "The project name is NOT the pages.dev host name: the account lists prism, alhayat, nur and orion, whose hosts are prism-axd, alhayat-789, nur-bpc and orion-2t5. Measured from /accounts/<acct>/pages/projects on 2026-12-15 with --projects; a name that is not a project answers 404 exactly like a token that cannot read one.",

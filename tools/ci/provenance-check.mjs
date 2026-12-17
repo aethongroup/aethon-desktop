@@ -643,6 +643,28 @@ function selfTest() {
   return { cfg, ctx, expect };
 }
 
+/* A SURFACE NOBODY CAN READ NEEDS AN OWNER AND A DATE. Measured 2026-12-17: this check was red on every run of
+   the day - exit 3 for one unreadable surface - and nobody read it, which is worse than no check at all, because
+   a colour everyone has learned to ignore teaches them to ignore the next real red too. So a could-not-run surface
+   must say in tools/ci/surfaces.json who owns it (cnr_owner) and when it stops being acceptable (cnr_until); past
+   that date the run fails. An unreadable surface can be carried, but it cannot become furniture. */
+function cnrUnowned(cnrVerdicts, declared) {
+  const out = [];
+  for (const v of cnrVerdicts) {
+    const s = (declared || []).find((x) => x.surface === v.surface) || {};
+    const owner = String(s.cnr_owner || '').trim();
+    const until = String(s.cnr_until || '').trim();
+    if (!owner || !/^\d{4}-\d{2}-\d{2}$/.test(until)) {
+      out.push(`${v.surface}: could not be read and declares no cnr_owner and cnr_until in tools/ci/surfaces.json`);
+      continue;
+    }
+    if (Date.parse(until + 'T23:59:59Z') < Date.now()) {
+      out.push(`${v.surface}: cnr_until ${until} has passed and it is still unreadable (owner: ${owner})`);
+    }
+  }
+  return out;
+}
+
 async function main() {
   if (has('self-test')) {
     const { cfg, ctx, expect } = selfTest();
@@ -695,6 +717,18 @@ async function main() {
     const fellBack = await readRecord(fallbackCtx, 'o/r', 'rec.jsonl');
     if (fellBack.ref !== 'main' || !(fellBack.rows || []).length) { bad++; console.log('FAIL an unresolvable ref did not fall back to main'); }
     if (!String(await recordProvenance(fallbackCtx, 'o/r', 'rec.jsonl', fellBack)).includes('@main')) { bad++; console.log('FAIL the fallback is not named as main in the identity line'); }
+    /* The ownership rule, driven directly: a could-not-run surface with no owner is unowned, one with an owner
+       and a future date is carried, and one whose date has passed is unowned again - which is the whole point of
+       the date. */
+    const cnrCases = [
+      ['no owner and no date', [{ surface: 's1' }], 1],
+      ['an owner and a future date', [{ surface: 's1', cnr_owner: 'o/r', cnr_until: '2099-01-01' }], 0],
+      ['an owner and a date that has passed', [{ surface: 's1', cnr_owner: 'o/r', cnr_until: '2026-01-01' }], 1],
+    ];
+    for (const [name, declared, want] of cnrCases) {
+      const got = cnrUnowned([{ surface: 's1', verdict: 'could-not-run', line: 'x' }], declared).length;
+      if (got !== want) { bad++; console.log(`FAIL a could-not-run surface with ${name} read as ${got} unowned, wanted ${want}`); }
+    }
     console.log(bad ? `FAIL: ${bad} planted case(s) did not come back as expected` : 'ok: every planted case came back as expected');
     process.exit(bad ? 1 : 0);
   }
@@ -748,6 +782,12 @@ async function main() {
   const blind = verdicts.filter((v) => /not readable from this account/.test(v.line)).map((v) => v.surface);
   console.log(`host reads used the Cloudflare token for account ${ctx.account}: ${blind.length ? `${blind.length} declared surface(s) live on another account and are not measured here - ${blind.join(', ')}` : 'every declared surface is on that account'}`);
   if (red.length) process.exit(1);
+  const unowned = cnrUnowned(cnr, list);
+  if (unowned.length) {
+    for (const u of unowned) console.log(`FAIL: ${u}`);
+    console.log('\na surface that cannot be read needs an owner and a date, or this run is red: an unreadable surface nobody owns is one nobody fixes, and a check that stays red without saying whose it is trains everyone to ignore the colour');
+    process.exit(1);
+  }
   if (cnr.length) process.exit(3);
   process.exit(0);
 }
