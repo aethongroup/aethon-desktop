@@ -136,10 +136,18 @@ if (MODE === 'sync') {
     writeFileSync(to, expected.get(f));
   }
   // Stable provenance: a re-sync with the same source must not change the desk ID.
+  /* version.json is a build output and is not committed (2026-12-15), so on a clean checkout it carries no
+     commit and this field came out empty. An empty provenance field is read as "no source" rather than
+     "not recorded", which is the same class of defect as a count that prints zero when it could not read:
+     the tree's own HEAD is the commit these bytes came from, so it is the fallback. */
+  let sourceCommit = siteVersion.source_commit || '';
+  if (!sourceCommit) {
+    try { sourceCommit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim(); } catch { sourceCommit = ''; }
+  }
   writeFileSync(STAMP, JSON.stringify({
     what: 'the CORTEX site build this desk copy was synced from',
     site_build: siteBuild,
-    source_commit: siteVersion.source_commit || '',
+    source_commit: sourceCommit,
     files: files.length,
   }, null, 2) + '\n');
   execFileSync(process.execPath, [join(TOOLS, 'stamp-build.mjs'), '--src', DESK,
