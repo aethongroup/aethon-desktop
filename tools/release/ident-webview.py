@@ -201,16 +201,19 @@ PRESS_JS = """
   //   3. its own text STARTS with the label and carries only a short tail - a tab with a count, such as
   //      "Templates 12". Rule 1 missed every tab on the 20:14 run because of tails like that, and the
   //      accessible tree reported the same tabs with zero area, so bounds were not an alternative.
+  // Every click is guarded: a handler that raises is the app refusing in its own words, and a harness that dies
+  // on it reports a crash instead of an answer.
+  const hit = (e, rule) => { e.scrollIntoView({block:'center'});
+    try { e.click(); } catch (err) { return {ok: true, rule: rule, tag: e.tagName, text: label(e),
+      threw: ((err && err.name) || 'Error') + ': ' + ((err && err.message) || String(err))}; }
+    return {ok: true, rule: rule, tag: e.tagName, text: label(e)}; };
   const exact = els.filter(e => vis(e) && label(e) === want);
-  if (exact.length) { const e = smaller(exact); e.scrollIntoView({block:'center'}); e.click();
-    return {ok: true, rule: 'exact text', tag: e.tagName, text: label(e)}; }
+  if (exact.length) { return hit(smaller(exact), 'exact text'); }
   const aria = els.filter(e => vis(e) && (norm(e.getAttribute('aria-label')) === want || norm(e.title) === want));
-  if (aria.length) { const e = smaller(aria); e.scrollIntoView({block:'center'}); e.click();
-    return {ok: true, rule: 'accessible name', tag: e.tagName, text: norm(e.getAttribute('aria-label') || e.title)}; }
+  if (aria.length) { return hit(smaller(aria), 'accessible name'); }
   const lead = els.filter(e => { const t = label(e);
     return vis(e) && t.startsWith(want) && (t.length - want.length) <= 6; });
-  if (lead.length) { const e = smaller(lead); e.scrollIntoView({block:'center'}); e.click();
-    return {ok: true, rule: 'text with a short tail', tag: e.tagName, text: label(e)}; }
+  if (lead.length) { return hit(smaller(lead), 'text with a short tail'); }
   // A refusal says what the page did offer, read the same way that failed, so the next run is not another
   // guess about which of the two readings is right.
   // Short per entry, because one of the controls on this page is a language <select> whose label is every
@@ -255,7 +258,15 @@ PRESS_IN_CARD_JS = """
     if (!head.includes(norm(wantCard))) continue;
     const btn = [...card.querySelectorAll('button, a, [role="button"]')]
       .filter(e => vis(e) && norm(e.textContent || e.getAttribute('aria-label')) === norm(wantBtn))[0];
-    if (btn) { btn.scrollIntoView({block: 'center'}); btn.click(); return {ok: true, card: wantCard, text: wantBtn}; }
+    if (btn) {
+      // THE CLICK CAN THROW, AND THAT IS AN ANSWER ABOUT THE APP. A handler that raises offline surfaces here
+      // as an exception from the evaluate, which used to end the run as a harness failure; it is the app saying
+      // it cannot do this with no network, so it is caught and reported with the error's own words.
+      btn.scrollIntoView({block: 'center'});
+      try { btn.click(); } catch (err) { return {ok: true, card: wantCard, text: wantBtn,
+        threw: ((err && err.name) || 'Error') + ': ' + ((err && err.message) || String(err))}; }
+      return {ok: true, card: wantCard, text: wantBtn};
+    }
     const inside = [...card.querySelectorAll('button, a, [role="button"]')].filter(vis)
       .map(e => norm(e.textContent || e.getAttribute('aria-label'))).filter(Boolean);
     return {ok: false, reason: 'the card named ' + JSON.stringify(wantCard) + ' carries no control named '

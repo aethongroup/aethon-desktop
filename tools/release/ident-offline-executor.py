@@ -357,8 +357,12 @@ def main():
         with open(os.path.join(outdir, "traceback.txt"), "w") as f:
             f.write(tb)
         p = Proof(None, outdir)
+        # The last lines of the traceback go in the row, not only in the artifact. An artifact is a download
+        # from somewhere the answer is not read; the 02:53 run failed on a page error and the summary said only
+        # "TypeError", which is the same defect as a refusal that does not say what the page offered.
+        tail = " <- ".join(l.strip() for l in tb.strip().splitlines()[-6:])
         p.rows.append(("harness", "COULD-NOT-RUN",
-                       "the driver raised: %s (full traceback in traceback.txt)" % tb.strip().splitlines()[-1][:200],
+                       "the driver raised: %s" % tail[:1200],
                        "", "", []))
         p.write_report("(the run ended before the device was described)")
         return 1
@@ -480,6 +484,8 @@ def _main():
         print("  press %-28r -> %s" % (label, r))
         if isinstance(r, dict) and r.get("ok"):
             p.press_log.append((label, r.get("rule", "unstated")))
+            if r.get("threw"):
+                p.notes.append("the %r handler raised: %s" % (label, r["threw"]))
         if not (isinstance(r, dict) and r.get("ok")):
             # A refusal has to say what the page did show, or the next run is another guess. The 18:26 run
             # named the missing label and nothing else; the page's own text is one call away and is what
@@ -538,6 +544,10 @@ def _main():
         print("  press in card ('Approval gate', 'Run here') -> %s" % r)
         if isinstance(r, dict) and r.get("ok"):
             p.press_log.append(("Approval gate / Run here", "card control"))
+            if r.get("threw"):
+                # The app's own handler raised while the trigger was being fired. That is the app answering, so
+                # it goes in the report as the answer rather than ending the run as a harness crash.
+                p.notes.append("the Run here handler raised: %s" % r["threw"])
         else:
             frames.fail("the Approval gate card carries no Run here control, so the manual trigger was never "
                         "fired. %s" % ((r or {}).get("reason", "no reason given")), outdir)
