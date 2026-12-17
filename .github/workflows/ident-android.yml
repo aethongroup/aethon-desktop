@@ -876,6 +876,13 @@ jobs:
   # cut by a workflow does not start the `release: published` chain that would regenerate it, so the
   # publish job asks for it here and refuses to go green until the door agrees. Measured 2026-12-10:
   # prism-android v1.0.113 was published and the door served 1.0.112 until it was dispatched by hand; the same job covers IDENT, whose Android app asks the door for /version directly.
+
+      - name: Every secret this job needed was read through the guard
+        if: always()
+        # The marker the guard leaves is in this job's temp directory and does not cross a job
+        # boundary, so this step sits in the job that called it. In any other job it exits 3 on
+        # every run - a real check measuring a job that cannot satisfy it.
+        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
   close-the-door:
     needs: build
     runs-on: ubuntu-latest
@@ -937,8 +944,3 @@ jobs:
             echo "the door has not caught up yet, re-reading in 60s (bound ends in $(( END - NOW ))s)"
             sleep 60
           done
-      - name: Every secret this run needed was read through the guard
-        if: always()
-        # The half that survives the next workflow: a run that never called the guard cannot report
-        # success, because this step asks for the marker the guard leaves and exits 3 without it.
-        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
