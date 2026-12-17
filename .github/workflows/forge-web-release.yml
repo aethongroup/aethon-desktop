@@ -191,5 +191,14 @@ jobs:
           # digests have to describe the published set, not the set in this runner's /tmp.
           gh release download "$TAG" --repo "${{ github.repository }}" --pattern 'SHA256SUMS.txt' --dir /tmp/back --clobber
           ( cd /tmp/back && sha256sum -c SHA256SUMS.txt ) || { echo "FAIL: the manifest published on $TAG does not verify against the files it names."; exit 1; }
-          gh release edit "$TAG" --draft=false --repo "${{ github.repository }}"
+          # The draft becomes public in one place, and this is not it. The gate reads the platforms the tag's
+          # family builds for from tools/release/products.json - forge-web builds web - and what the release
+          # actually carries, and publishes only when every one is there.
+          prc=0
+          bash tools/release/publish-platforms.sh "$TAG" --repo "${{ github.repository }}" || prc=$?
+          case "$prc" in
+            0) echo "published $TAG through the platform gate" ;;
+            3) echo "::error::FAIL: $TAG stays a draft - a platform its family builds for is missing and the release does not say so. The gate named it above."; exit 3 ;;
+            *) echo "::error::FAIL: publish-platforms refused to publish $TAG (exit $prc), so it stays a draft"; exit "$prc" ;;
+          esac
           echo "published $TAG: $GOT asset(s), every one of them in its own SHA256SUMS.txt"
