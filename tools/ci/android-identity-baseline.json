@@ -1,0 +1,35 @@
+{
+  "why": "Android legs in publishing workflows that ship a package with no identity of its own. The hub was the sixth of these and the one that shipped an anonymous APK on 2026-12-17 while LUCID, EON, NUR, PRISM and both AL-HAYAT lanes each read assets/build-identity.json back out of the package and exit 1 when it is missing. This list may only shrink: guarding a leg means removing its row in the same commit, and a new leg appears here only by failing tools/ci/lint-android-identity.py first. Measured from the workflows themselves by tools/ci/android-identity.py, not from memory.",
+  "measured_at": "2026-12-17",
+  "unchecked": [
+    {
+      "workflow": "cortex-android-build.yml",
+      "job": "android"
+    },
+    {
+      "workflow": "ferry-android-release.yml",
+      "job": "release"
+    },
+    {
+      "workflow": "ident-android.yml",
+      "job": "build"
+    },
+    {
+      "workflow": "nur-android.yml",
+      "job": "android",
+      "why": "names assets/build-identity.json for tools/release/verify-release-exact.sh but no step in the workflow fails when it is missing"
+    },
+    {
+      "workflow": "orion-android.yml",
+      "job": "android"
+    },
+    {
+      "workflow": "redline-android-lang.yml",
+      "job": "lang"
+    },
+    {
+      "workflow": "redline-android-release.yml",
+      "job": "release"
+    }
+  ]
+}
