@@ -3816,3 +3816,24 @@ The secret-guard converter wrote `- name:` onto the end of a `run:` line in nur-
 accepted it because the line was a plain scalar, and GitHub answered with a run that had no job at all -
 which reads as a queue, not as a broken file. The fix validates with the same strict loader that refuses
 duplicate keys, refuses a mid-line `- name:`, and requires the step count to move by exactly two.
+
+## Two derivations of one fact agree only by coincidence
+
+2026-12-17 produced this in four different places in one day, and each one cost an hour:
+
+- **The version document.** The hub page authored its own and the release lane authored another, so the page
+  said 1.1.11 / not published while the route said 1.1.10 and the release said 1.1.11. The page stopped
+  authoring: it carries forward the document the release lane published, and refuses when it cannot read it.
+- **The build id.** ORION's served page carried a build id that agreed perfectly with the version file beside
+  it - and both were stale together, because neither was compared to the bytes of a named commit.
+- **The deploy label.** almahdy's deploy derived `almahdy-<source_commit[:12]>` while the vendored tree was
+  stamped with whatever label its builder chose. One tree, two labels, two ids, and the bytes guard refused
+  the next deploy at the same version. The label now comes from the committed document, because the commit
+  can know it.
+- **The feed row.** The row carried the asset's version and the app's version and a `compare: unparsed` field
+  that compared the row against the previous feed, so a row that named two disagreeing numbers read as clean.
+
+The rule: one fact, one owner. A second copy is not a convenience, it is a future disagreement with a delay
+on it. When two values must agree, make one of them the source and make the other read it - and when they
+must be *checked* against each other, check them against the thing that was actually made (the bytes, the
+committed tree, the published document), never against each other's claim about themselves.
