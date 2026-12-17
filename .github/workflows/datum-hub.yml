@@ -77,6 +77,8 @@ jobs:
           echo "tag=hub-v$V" >> "$GITHUB_OUTPUT"
       - id: pin
         name: The hub source commit this build checks out
+        env:
+          GH_TOKEN: ${{ github.token }}   # release-guard-ok: reads datum-hub's main sha; writes no release
         # The hub lives in aethongroup/datum-hub and nowhere else. This file names the commit the
         # build takes, so the four legs and the stamp all come from one recorded tree rather than
         # from a copy inside this repository that could drift from it - and did, in both directions,
@@ -95,6 +97,22 @@ jobs:
           fi
           echo "datum_hub_sha=$P" >> "$GITHUB_OUTPUT"
           echo "the hub source for this build is aethongroup/datum-hub@$P"
+          # THE PIN AND THE HUB MUST AGREE BEFORE ANYTHING IS BUILT. On 2026-12-17 the pin was moved
+          # to e134059 for forty seconds - a commit that was the revert of the change it was meant to
+          # ship, because a stale .git/rebase-apply made `git am` refuse and the script committed what
+          # was staged instead. It was caught by a person comparing the file to the API in the same
+          # call. That comparison belongs here, where it is checked on every run and nobody has to
+          # remember it: a release that would ship a hub the pin does not name is not a release.
+          MAIN=$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+                   https://api.github.com/repos/aethongroup/datum-hub/commits/main | python3 -c 'import json,sys; print(json.load(sys.stdin)["sha"])') \
+            || { echo "FAIL: could not read datum-hub main to compare with the pin '$P'" >&2; exit 1; }
+          if [ "$MAIN" != "$P" ]; then
+            echo "FAIL: tools/release/datum-hub.pin names $P but datum-hub main is $MAIN." >&2
+            echo "      A release ships the pin, so a pin that is not the hub is a build that is not the fix." >&2
+            echo "      Bump the pin in the same change, or land the hub commit the pin names." >&2
+            exit 1
+          fi
+          echo "pin and datum-hub main agree: $MAIN"
 
   linux:
     needs: version
