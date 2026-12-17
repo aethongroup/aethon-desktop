@@ -1,0 +1,81 @@
+name: LUCID composer frames from the installed app
+# Two frames of the composer from the shipped APK on a phone-sized emulator: empty, and with text.
+# The placement was proved in headless Chrome at 390 and 1440; this is the same question asked of
+# the installed app, which is the part that had never been done.
+#
+# The APK is named by tag and pinned by sha256, so the frames are of the bytes that were published,
+# not of whatever the tag happens to hold now.
+#
+# It records, it does not judge: the frames and the dumps are the evidence.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag holding the APK'
+        required: true
+        type: string
+      asset:
+        description: 'Asset name in that release'
+        required: true
+        type: string
+      want_sha256:
+        description: 'sha256 the downloaded APK must have'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lucid-composer-frame-${{ inputs.tag }}
+  cancel-in-progress: true
+
+jobs:
+  frames:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          # The harness, from this run's own commit: the emulator action refuses to run a checker it
+          # cannot vouch for, and stops with "this workspace has no harness/tools" without it.
+          ref: ${{ github.sha }}
+          path: harness
+
+      - name: Take the published APK, and refuse anything that is not the file this run was told to test
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          gh release download "${{ inputs.tag }}" --repo "$GITHUB_REPOSITORY" \
+            --pattern "${{ inputs.asset }}" --dir "$RUNNER_TEMP/apk"
+          APK="$RUNNER_TEMP/apk/${{ inputs.asset }}"
+          GOT=$(sha256sum "$APK" | cut -d' ' -f1)
+          [ "$GOT" = "${{ inputs.want_sha256 }}" ] \
+            || { echo "FAIL: the asset is $GOT, this run was told to photograph ${{ inputs.want_sha256 }}"; exit 1; }
+          echo "APK $APK sha256 $GOT"
+
+      - name: Two frames of the composer, from the installed app
+        uses: ./.github/actions/android-emu
+        with:
+          target: default
+          script: |
+            set +e
+            mkdir -p /tmp/frames
+            bash tools/device/lucid-composer-frame.sh "$RUNNER_TEMP/apk/${{ inputs.asset }}" /tmp/frames > /tmp/frames/step.log 2>&1
+            rc=$?
+            cat /tmp/frames/step.log
+            # The adapter, so a gate that could not look reads as 3 and not as a pass: the same
+            # translation every other gate in this repo goes through.
+            bash tools/release/gate-exit.sh "the composer frames" "$rc" /tmp/frames/step.log || exit $?
+
+      - name: Keep the frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lucid-composer-frames-${{ inputs.tag }}
+          path: /tmp/frames
+          if-no-files-found: warn

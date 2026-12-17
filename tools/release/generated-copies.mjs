@@ -1,0 +1,154 @@
+#!/usr/bin/env node
+/* Every generated copy in this tree must equal what its generator produces.
+ *
+ * Four generated copies fell behind their source in one day: the web tree's id, the desk's console page,
+ * the phone page and the CORTEX pair. Each was found by a person noticing, which is not a check. This is
+ * the one command that asks all of them, and it names the file and the two digests when a copy is stale -
+ * a sentence like "the tree is out of date" only tells the next person that something is wrong.
+ *
+ * It also fixes them. Until 2026-12-14 it could report "2 stale" and had no way to make them not stale:
+ * every check called its generator with --check and nothing here knew the command without it. A gate that
+ * can only complain is a gate people learn to work around, and the person it stops is whoever is mid-change
+ * and cannot commit. So each check carries the command that regenerates it, --update runs those commands
+ * for the checks that failed, and every failure with no command says which command a person should run.
+ *
+ * Usage: node tools/release/generated-copies.mjs [--quiet] [--update]
+ * Exit:  0 every copy matches its generator, 1 a copy does not, 3 a check could not run.
+ */
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+
+const sha = (p) => crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+const quiet = process.argv.includes('--quiet');
+const update = process.argv.includes('--update');
+
+/* Each check is the generator's own comparison, run rather than reimplemented: a second opinion about
+ * what a copy should contain is the drift this file exists to prevent.
+ *
+ * fix: the command that regenerates the copy, in the order the checks are listed - the console bundle
+ * first, because the two pages are derived from it and a page built from a stale bundle is still stale. */
+const CHECKS = [
+  {
+    name: 'console bundle',
+    /* dist/ is not committed, so a fresh checkout has no bundle for the page checks to read. This one
+       always builds; it never reports stale, it only has to have run. */
+    run: () => execFileSync('node', ['ident-console/build.mjs'], { encoding: 'utf8', stdio: 'pipe' }),
+    fix: ['node', ['ident-console/build.mjs']],
+  },
+  {
+    name: 'desk console page',
+    run: () => execFileSync('node', ['tools/release/console-page-sync.mjs', '--check'], { encoding: 'utf8', stdio: 'pipe' }),
+    fix: ['node', ['tools/release/console-page-sync.mjs', '--write']],
+  },
+  {
+    name: 'web tree (page, catalogue, 96 language packs)',
+    run: () => execFileSync('node', ['ident-web/build.mjs', '--check'], { encoding: 'utf8', stdio: 'pipe' }),
+    fix: ['node', ['ident-web/build.mjs']],
+  },
+  {
+    name: 'phone page and its packs',
+    run: () => execFileSync('node', ['tools/release/build-phone-page.mjs', '--check'], { encoding: 'utf8', stdio: 'pipe' }),
+    fix: ['node', ['tools/release/build-phone-page.mjs']],
+  },
+  {
+    name: 'desk catalogue beside the page',
+    /* Not a generator's own check: the catalogue is one file that three trees carry a copy of, so the
+       comparison is a digest against the file the engine source generates it into. */
+    run: () => {
+      const from = 'android/sentrix/assets/catalog.js', to = 'sentrix-desk-src/src/ui/catalog.js';
+      const a = sha(from), b = sha(to);
+      if (a !== b) {
+        const e = new Error(`FAIL: ${to} is not the catalogue the tree carries.\n  source : ${from} ${fs.statSync(from).size} bytes, sha256 ${a}\n  copy   : ${to} ${fs.statSync(to).size} bytes, sha256 ${b}\n  Fix: cp ${from} ${to}`);
+        e.couldNotRun = false;
+        throw e;
+      }
+      return `PASS: ${to} is the catalogue the tree carries (sha256 ${a})\n`;
+    },
+    fix: () => fs.copyFileSync('android/sentrix/assets/catalog.js', 'sentrix-desk-src/src/ui/catalog.js'),
+  },
+];
+
+/* dist/ is not committed, so a fresh checkout has no bundle for the desk-page check to read. Run the
+   generator rather than reporting a missing file as "could not measure" on a clean machine. */
+if (!fs.existsSync('ident-console/dist/worker.mjs')) {
+  execFileSync('node', ['ident-console/build.mjs'], { stdio: 'pipe' });
+  console.log('built ident-console/dist/worker.mjs (it is not committed)');
+}
+
+function sweep() {
+  let bad = 0, couldNotRun = 0;
+  const failed = [];
+  const details = [];
+  for (const c of CHECKS) {
+    try {
+      const out = c.run();
+      if (!quiet) process.stdout.write(out.endsWith('\n') ? out : out + '\n');
+      if (!quiet) console.log(`ok    ${c.name}`);
+    } catch (e) {
+      const out = String((e.stdout || '') + (e.stderr || '')).trim();
+      const notRun = e.status === 3 || /COULD-NOT-MEASURE/.test(out);
+      if (notRun) { couldNotRun++; console.log(`COULD-NOT-RUN ${c.name}\n${out}`); }
+      else {
+        bad++; failed.push(c);
+        /* The generator's own refusal line, kept so the summary at the end can name the copy and both
+           digests again: the last lines of a failed step are what a reader sees first, and "2 stale" on
+           its own says neither which copies nor how far off they are. */
+        const lines = (out || e.message).split('\n').map((l) => l.trim()).filter(Boolean);
+        const first = lines.find((l) => l.startsWith('FAIL')) || lines[0] || '';
+        /* Both digests, always: the copy's and what the generator builds now. They are usually on their
+           own lines under the refusal, so they are carried rather than assumed to be inside it. */
+        const dig = lines.filter((l) => l.includes('sha256')).slice(0, 2).join(' | ');
+        details.push(`${c.name}: ${first}${dig && !first.includes('sha256') ? '\n      ' + dig : ''}`);
+        console.log(`FAIL  ${c.name}\n${out || e.message}`);
+      }
+    }
+  }
+  return { bad, couldNotRun, failed, details };
+}
+
+function applyFixes(checks) {
+  let ran = 0, skipped = [];
+  for (const c of checks) {
+    if (!c.fix) { skipped.push(c.name); continue; }
+    if (typeof c.fix === 'function') {
+      c.fix();
+      console.log(`fixed ${c.name}: copied the file it is a copy of`);
+    } else {
+      const [cmd, args] = c.fix;
+      execFileSync(cmd, args, { stdio: 'pipe' });
+      console.log(`fixed ${c.name}: ${cmd} ${args.join(' ')}`);
+    }
+    ran++;
+  }
+  return { ran, skipped };
+}
+
+let { bad, couldNotRun, failed, details } = sweep();
+
+if (update && failed.length) {
+  const { skipped } = applyFixes(failed);
+  if (skipped.length) {
+    console.log(`no regeneration command for: ${skipped.join(', ')}`);
+  }
+  /* Two passes at most: a page built from a bundle that was itself stale is the case the order above
+     fixes, and if a second pass still fails, the generator is the thing to look at, not the copy. */
+  ({ bad, couldNotRun, failed, details } = sweep());
+  if (failed.length) {
+    const { skipped: again } = applyFixes(failed);
+    ({ bad, couldNotRun, failed, details } = sweep());
+    if (again.length) console.log(`still no regeneration command for: ${again.join(', ')}`);
+  }
+}
+
+console.log(`generated copies: ${CHECKS.length} checked, ${bad} stale, ${couldNotRun} could not run`);
+if (couldNotRun) process.exit(3);
+if (bad && !update) {
+  /* Said again, last, because a failed job is read from the bottom: a bare count next to any other line
+     about a file reads like a path problem, and the copies with both digests are the whole answer. */
+  console.log(`STALE COPIES (${bad}): each one is not what its own generator builds now`);
+  for (const d of details) console.log(`  ${d}`);
+  console.log('run this again with --update to regenerate the copies whose generator is recorded here.');
+}
+process.exit(bad ? 1 : 0);

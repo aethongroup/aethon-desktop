@@ -27,6 +27,40 @@ const only = process.argv.slice(2).reduce((acc, a, i, arr) => (a === '--only' ? 
    byte change the filler's own guard call never saw, so the tree is stale by the time the commit exists.
    Lanes here cannot use a git hook - core.hooksPath is /dev/null in these sandboxes - so the durable
    places are this mode run by hand and the build-id invariant in CI. */
+
+/* The invariant's own words are the only input this file has, so the matchers are the whole guard. They are
+   tested against real lines and against the line they must NOT match: a matcher that matches the thing it was
+   written to exclude is the defect this suite exists to catch, and it turned up in a rename checker this week
+   in exactly this shape. */
+function parseInvariant(text) {
+  const lines = String(text || '').split('\n');
+  return {
+    measured: lines.filter((l) => /^\w+: [\w.-]+, carried by /.test(l)),
+    stale: lines.filter((l) => /^\w+: FAIL - /.test(l)),
+    unmeasured: lines.filter((l) => /^\w+: COULD-NOT-MEASURE/.test(l)),
+  };
+}
+function selfTest() {
+  let bad = 0;
+  const st_case = (name, ok, why) => { if (ok) console.log(`PASS self-test case: ${name}`); else { bad++; console.log(`SELF-TEST FAIL ${name}: ${why}`); } };
+  const clean = 'lucid: va0c9f06, carried by lucid-web/sw.js - agrees\n';
+  const stale = 'lucid: FAIL - lucid-web/sw.js carries va0c9f06, but the tree\'s own bytes derive vc2fbf0f.\n';
+  const skipped = 'eon: COULD-NOT-MEASURE - the web tree web/public is not in this checkout.\n';
+  const a = parseInvariant(clean);
+  st_case('an agreeing line is measured and not stale', a.measured.length === 1 && a.stale.length === 0, `measured ${a.measured.length}, stale ${a.stale.length}`);
+  const b = parseInvariant(stale);
+  st_case('a stale line is stale and not measured', b.stale.length === 1 && b.measured.length === 0, `measured ${b.measured.length}, stale ${b.stale.length}`);
+  const c = parseInvariant(skipped);
+  st_case('a skipped tree is unmeasured, neither stale nor measured', c.unmeasured.length === 1 && c.stale.length === 0 && c.measured.length === 0, `unmeasured ${c.unmeasured.length}`);
+  const d = parseInvariant(clean + stale + skipped);
+  st_case('a mixed report finds the one stale tree and counts the others', d.stale.length === 1 && d.measured.length === 1 && d.unmeasured.length === 1, `stale ${d.stale.length}, measured ${d.measured.length}, unmeasured ${d.unmeasured.length}`);
+  st_case('empty input reads as nothing, not as clean', (() => { const e = parseInvariant(''); return e.measured.length === 0 && e.stale.length === 0 && e.unmeasured.length === 0; })(), 'empty text produced a line');
+  if (bad) { console.log(`SELF-TEST FAIL: ${bad} case(s) did not hold`); return 1; }
+  console.log('self-test passed: 5 cases - agree, stale, skipped, mixed, and empty; the stale matcher does not fire on an agreeing line and the measured matcher does not fire on a stale one');
+  return 0;
+}
+if (process.argv.includes('--self-test')) process.exit(selfTest());
+
 const check = process.argv.includes('--check');
 const before = run(['tools/release/tree-carries-its-id.mjs']);
 if (before.ok) {
@@ -34,10 +68,7 @@ if (before.ok) {
   process.exit(0);
 }
 if (check) {
-  const lines = before.out.trim().split('\n');
-  const measured = lines.filter((l) => /^\w+: [\w.-]+, carried by /.test(l));
-  const stale = lines.filter((l) => /^\w+: FAIL - /.test(l));
-  const unmeasured = lines.filter((l) => /^\w+: COULD-NOT-MEASURE/.test(l));
+  const { measured, stale, unmeasured } = parseInvariant(before.out);
   console.log(`trees measured: ${measured.length} agree, ${stale.length} stale, ${unmeasured.length} not in this checkout (read ${measured.length + stale.length} of ${measured.length + stale.length + unmeasured.length})`);
   for (const l of stale) console.log(l);
   for (const l of unmeasured) console.log(l);
@@ -51,8 +82,14 @@ if (check) {
   process.exit(0);
 }
 // A stale tree is named by the invariant itself; restamp each one it reports and check again.
-const stale = [...before.out.matchAll(/^(\w+): FAIL - .*derive (\w+)\.$/gm)].map((m) => m[1]);
-const dirs = { prism: 'prism/desk-src/app', lucid: 'lucid-web', cortex: 'cortex/desk-src/app' };
+/* parseInvariant returns the lines; the restamp loop needs the tree names, and the first version of this
+   refactor passed whole lines here, so the guard could no longer find a directory for any stale tree. */
+const stale = parseInvariant(before.out).stale.map((l) => l.split(':')[0]);
+// cortex's content-addressed web tree is the site, not the desk: the invariant names it as
+// "cortex: <id>, carried by cortex/site-src/public/sw.js", and pointing this at the desk tree left the
+// site stale with nothing able to restamp it (found 2026-12-14, when a CORTEX pack fill could not be
+// committed because the guard tried the wrong directory).
+const dirs = { prism: 'prism/desk-src/app', lucid: 'lucid-web', cortex: 'cortex/site-src/public' };
 // The number has an authority or it does not: prism and lucid read theirs from the desk source, and
 // cortex has no desk package.json, so its web tree is the only place the number lives. The stamper now
 // refuses to guess, so each restamp here says which it is.
@@ -73,8 +110,15 @@ for (const name of stale) {
 }
 const after = run(['tools/release/tree-carries-its-id.mjs']);
 console.log(after.out.trim().split('\n').slice(-1)[0]);
-if (!after.ok) {
+/* An unmeasured tree is not a stale tree. In a checkout that does not hold every product - the sparse
+   checkout a lane works in, for instance - the invariant exits 3 because it could not measure eon or
+   ident, and treating that as a failure made this guard unable to succeed at all. A tree that is still
+   stale is the only thing that blocks a commit. */
+const stillStale = parseInvariant(after.out).stale;
+if (stillStale.length) {
+  for (const l of stillStale) console.log(l);
   console.log('FAIL: a product tree still does not carry the id its own bytes derive. Do not commit.');
   process.exit(1);
 }
+if (!after.ok) console.log('the trees in this checkout are restamped; the ones it does not hold are the CI job\'s to prove');
 console.log('the trees are restamped; commit the stamp with the write.');

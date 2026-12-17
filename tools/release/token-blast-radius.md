@@ -1,0 +1,33 @@
+# Token blast radius
+
+Every credential that can act beyond the repository it is used from, what it can reach, and what should
+replace it. Started 2026-12-16 when `ORION_OS_DISPATCH_TOKEN` was added to `aethongroup/orion-web`: a
+secret that crosses repositories is a blast radius, and one that is not written down is a blast radius
+nobody can shrink.
+
+Rule for this file: a credential is named by what it can *do*, not by where it is stored. "Reads one
+private repo" and "can push to five" are different entries even when they are the same kind of token.
+
+| secret | lives in | reaches | should become |
+| --- | --- | --- | --- |
+| `ORION_OS_DISPATCH_TOKEN` | **never created, and not going to be** | nothing: it does not exist. It was proposed so `aethongroup/orion-web` could dispatch `aethongroup/orion-os`'s `shell-deployed` workflow, because a workflow's own `GITHUB_TOKEN` is scoped to the repository running it and cannot cross repositories - which is why every orion-web deploy printed "could not dispatch" and the ORION image pin drifted | nothing to replace. The cross-repository dispatch is dropped: orion-os checks its own host on a short schedule (every twenty minutes) and its guard refuses to pin a build the host has already replaced, so the pin is kept current by being checked rather than by being told. No credential is needed for that, and none is held for it |
+| `GH_DL_TOKEN` | repo secret, `aethongroup/aethon-desktop`; installed into the Worker's `GH_TOKEN` on both `aethon-dl` and `datum-dl` | whatever GitHub reads the Worker makes: `matching-refs`, `releases/tags` and the GraphQL release list, on `aethon-desktop` and `redline-downloads`. Measured 2026-12-16: a token in this slot that could read `redline-downloads` and not `aethon-desktop` left every `/sha256` route answering 503 `feed_unreadable` | a fine-grained PAT with **Contents: read on those two repositories only** - it never writes, and the Worker refuses every other repo by an allow-list in `worker.js` |
+| `GitHub PAT (AETHON CI agent)` | vault item, read into a sandbox only when a lane needs to push | `aethon-desktop` and `redline-downloads` contents (it pushed to `aethon-desktop` today), and `admin: true` on `orion-web` as measured 2026-12-16. It cannot write Actions secrets: `GET /repos/aethongroup/orion-web/actions/secrets` answers 403 "Resource not accessible by personal access token" | split by job: a push token for the repositories a lane pushes to, and nothing with `admin` on a repository that only needs a dispatch |
+
+## What this file is not
+
+It is not the vault inventory - the vault says what exists and who may read it. This says what each
+cross-repo credential can *do*, because that is the question asked when one leaks, rotates or dies.
+
+## Open items
+
+- `ORION_OS_DISPATCH_TOKEN` does not exist in `aethongroup/orion-web` and is not going to. Decided
+  2026-12-16 07:17 EET after the agent that would have created it found it could not: the fine-grained
+  token available to that lane holds `admin: true` on the repository but not the Secrets permission, so
+  `GET /actions/secrets` answers 403, and the two routes left were widening a push-capable token to write
+  secrets or asking the user for a paste mid-task. Neither is worth it for a pin, so the drift moved to
+  the polling side instead: orion-os runs a short schedule of its own and its guard refuses to pin a
+  build the host has already replaced. A missing credential with a stated reason is cheaper than a
+  present one with a blast radius.
+- One copy, one place: when a credential is added here, its value is not stored in a second repository or
+  a second secret. A second consumer gets its own fine-grained token, never a copy of the first.

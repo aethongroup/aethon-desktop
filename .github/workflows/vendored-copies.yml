@@ -1,0 +1,52 @@
+name: Every vendored copy is the reference
+
+# One reference implementation of "ask on the control" (tools/ui/two-press.js), copied verbatim into each
+# product that needs it. Three products grew that idea separately and three implementations is not the
+# problem - three behaviours is, and a copy that drifts from the reference is how the third behaviour comes
+# back. A drift check that only runs when someone remembers is a document, not a check, so it runs here on
+# every push that can move either side.
+#
+# The check exits 3 when it cannot tell (the reference missing, the manifest missing, no copies listed) and
+# this job fails on 3 as well as on 1: a run that compared nothing is not a pass.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/vendored-copies.yml'
+      - tools/ui/two-press.js
+      - tools/ui/vendored.json
+      - tools/ui/check-vendored.mjs
+      - cortex/site-src/public/vendor/**
+      - prism/desk-src/app/vendor/**
+
+permissions:
+  contents: read
+
+concurrency:
+  # One run per workflow per ref, and a new push supersedes its predecessor: this checks and reports and
+  # publishes nothing (tools/ci/concurrency-rule.md, rules 1 and 2).
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  vendored:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The reference behaves, before anything is compared with it
+        run: node tools/ui/two-press.test.mjs
+      - name: Every vendored copy is the reference
+        run: |
+          set +e
+          node tools/ui/check-vendored.mjs > /tmp/check-vendored.log 2>&1
+          rc=$?
+          cat /tmp/check-vendored.log
+          # Through the adapter rather than a case block of its own: the mapping from 0/1/3/4 to a step
+          # conclusion lives in one place, and a second copy of it here drifts the first time the contract
+          # moves. 3 keeps the check's own sentence as the annotation, which is why the log is kept.
+          bash tools/release/gate-exit.sh "every vendored copy is the reference" "$rc" /tmp/check-vendored.log

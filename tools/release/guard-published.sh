@@ -99,11 +99,11 @@ code=$(curl -sSL --retry 4 --retry-all-errors --retry-delay 5 -o "$W/dl/$NAME" -
 case "$(http_verdict "$code")" in
   download) ;;
   could-not-run)
-    echo "COULD-NOT-RUN: could not fetch $URL - the host answered $code after four retries."
+    echo "::error::COULD-NOT-RUN: could not fetch $URL - the host answered $code after four retries."
     echo "  That is the network or the origin, not a verdict about $LABEL."
     exit 3 ;;
   *)
-    echo "FAIL: $URL answered HTTP $code; $NAME is not published where the record says it is"
+    echo "::error::FAIL: $URL answered HTTP $code; $NAME is not published where the record says it is"
     exit 1 ;;
 esac
 echo "sha256 $(sha256sum "$W/dl/$NAME" | cut -d' ' -f1)"
@@ -130,16 +130,16 @@ case "$NAME" in
       echo "PASS: the published $NAME is byte for byte the installer the build produced ($GOT)"
       exit 0
     fi
-    echo "FAIL: the published $NAME is not the installer the build produced - built $WANT, published $GOT"
+    echo "::error::FAIL: the published $NAME is not the installer the build produced - built $WANT, published $GOT"
     exit 1
     ;;
   *.deb)
     ( cd "$W" && ar x "dl/$NAME" && mkdir -p deb && tar xf data.tar.* -C deb )
     RES=$(find "$W/deb" -maxdepth 6 -type d -name resources 2>/dev/null | head -1 || true)
     ;;
-  *) echo "FAIL: do not know how to unpack $NAME"; exit 1 ;;
+  *) echo "::error::FAIL: do not know how to unpack $NAME"; exit 1 ;;
 esac
-[ -n "$RES" ] && [ -d "$RES" ] || { echo "FAIL: no resources directory in $NAME"; exit 1; }
+[ -n "$RES" ] && [ -d "$RES" ] || { echo "::error::FAIL: no resources directory in $NAME"; exit 1; }
 echo "resources: $RES"
 
 if [ -f "$RES/app.asar" ]; then
@@ -148,12 +148,12 @@ if [ -f "$RES/app.asar" ]; then
   # an extractor that could not be downloaded is COULD-NOT-RUN, not a package that fails its guard.
   if ! npx --yes @electron/asar@3 extract "$RES/app.asar" "$W/app" >"$W/asar.log" 2>&1; then
     if grep -qiE '429|EAI_AGAIN|ETIMEDOUT|ECONNRESET|ECONNREFUSED|network|registry' "$W/asar.log"; then
-      echo "COULD-NOT-RUN: could not fetch @electron/asar to unpack app.asar:"
+      echo "::error::COULD-NOT-RUN: could not fetch @electron/asar to unpack app.asar:"
       tail -5 "$W/asar.log" | sed 's/^/  /'
       echo "  That is the npm registry, not a verdict about $LABEL."
       exit 3
     fi
-    echo "FAIL: app.asar could not be unpacked by @electron/asar:"
+    echo "::error::FAIL: app.asar could not be unpacked by @electron/asar:"
     tail -10 "$W/asar.log" | sed 's/^/  /'
     exit 1
   fi
@@ -162,7 +162,7 @@ else
   echo "unpacked (resources/app)"
   MAIN="$RES/app/main.js"; ROOT="$RES/app"
 fi
-[ -f "$MAIN" ] || { echo "FAIL: no main.js in $NAME"; find "$RES" -maxdepth 2 | head -20; exit 1; }
+[ -f "$MAIN" ] || { echo "::error::FAIL: no main.js in $NAME"; find "$RES" -maxdepth 2 | head -20; exit 1; }
 
-node "$HERE/requires-guard.mjs" --main "$MAIN" --root "$ROOT" || { echo "FAIL: $LABEL loads a file that is not in the package"; exit 1; }
+node "$HERE/requires-guard.mjs" --main "$MAIN" --root "$ROOT" || { echo "::error::FAIL: $LABEL loads a file that is not in the package"; exit 1; }
 echo "PASS: $LABEL carries every file its main.js loads"

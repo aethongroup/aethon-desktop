@@ -1,0 +1,289 @@
+# Publish a desktop release that ALREADY exists as a draft, without rebuilding it.
+#
+# The desktop release workflow publishes the release its own run built: finalize collects the artifacts of
+# the run that created it, so a draft whose build run is gone cannot be finished from there at all
+# (a re-run of the failed job replays the old workflow commit, and platforms: none finalizes nothing).
+# That is why this is a separate, deliberately narrow dispatch rather than a flag on the release path.
+#
+# It proves the draft is the one a person recorded, then runs the ordinary notes and installer checks
+# against that draft's own assets, then - only when promote is true and every check above passed -
+# makes it public and asks the download feed to rebuild.
+#
+# WHAT IT REFUSES (tools/release/verify-existing-draft.sh, one line each, before anything is written):
+#   - no release carries the tag, or two do (a duplicate draft is a different release);
+#   - the release is already public (nothing here may touch a published release);
+#   - the tag is not a lightweight ref to the recorded commit, or is not a ref at all;
+#   - the draft's asset names differ from the recorded set, in either direction;
+#   - any asset's digest differs from the recorded one.
+# Then it hashes the draft's own downloaded bytes against that same list, so the proof does not rest on
+# what the host says about itself.
+#
+# IT NEEDS NO AUTHORITY THE RELEASE PATH DOES NOT ALREADY HAVE: reading the draft, downloading its assets
+# and `gh release edit --draft=false` are the same operations finalize performs with secrets.RELEASE_TOKEN,
+# and it writes no tag, no asset and no release other than making this one public.
+name: Desktop publish an existing draft
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The draft's tag (orion-desktop-v0.5.7)
+        required: true
+        type: string
+      source_commit:
+        description: The 40-hex commit the tag must name - the commit the draft was built from
+        required: true
+        type: string
+      digests:
+        description: 'The recorded asset set, one "<sha256>  <asset name>" per line, exactly as recorded when the draft was built'
+        required: true
+        type: string
+      product:
+        description: Product name as it appears in the window and the artifacts (ORION)
+        required: true
+        type: string
+      slug:
+        description: Lower-case package name (orion)
+        required: true
+        type: string
+      version:
+        description: Version the release publishes under (0.5.7)
+        required: true
+        type: string
+      site:
+        description: The live shell the packages wrap (https://orion-2t5.pages.dev). Empty for a product whose page ships inside its package.
+        required: false
+        default: ''
+        type: string
+      expected_shell:
+        description: Shell the caller requires the site to be serving. Empty means the site is the only source of truth.
+        required: false
+        default: ''
+        type: string
+      shell_kind:
+        description: 'Which identity the packages record, for the site comparison: empty keeps the product''s existing rule, content-id compares the page meta build.'
+        required: false
+        default: ''
+        type: string
+      allow_missing:
+        description: 'The one platform this release may be finished without: empty, or mac. Anything else is refused.'
+        required: false
+        default: ''
+        type: string
+      others_phrase:
+        description: 'For allow_missing=mac: the platforms this release does carry, in the feed sentence''s words.'
+        required: false
+        default: ''
+        type: string
+      promote:
+        description: 'Make the draft public once every check above passed. Default false: the run proves the draft and stops.'
+        required: false
+        default: 'false'
+        type: string
+
+permissions:
+  contents: write
+  actions: write   # to dispatch the download feed rebuild after the release is public
+
+# A publish: two runs on one tag would race the same release, so they never cancel each other.
+concurrency:
+  group: desktop-publish-draft-${{ inputs.tag }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ inputs.tag }}
+  SOURCE_COMMIT: ${{ inputs.source_commit }}
+  DIGESTS: ${{ inputs.digests }}
+  PRODUCT: ${{ inputs.product }}
+  SLUG: ${{ inputs.slug }}
+  VERSION: ${{ inputs.version }}
+  SITE: ${{ inputs.site }}
+  EXPECTED_SHELL: ${{ inputs.expected_shell }}
+  SHELL_KIND: ${{ inputs.shell_kind }}
+  ALLOW_MISSING: ${{ inputs.allow_missing }}
+  OTHERS_PHRASE: ${{ inputs.others_phrase }}
+  PROMOTE: ${{ inputs.promote }}
+
+jobs:
+  publish-draft:
+    name: Publish the draft that was recorded
+    runs-on: ubuntu-latest
+    # Two downloads of the draft's own assets (the digest proof, then the installer readback) plus the
+    # feed readback, which waits up to 300 s per platform.
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The harness from the commit this workflow came from, never from the product's tree: a check
+          # must not be read from the thing it is checking.
+          ref: ${{ github.sha }}
+
+      - name: The recorded digest set is well formed and the proof runs on it
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          [ -n "${GH_TOKEN:-}" ] || { echo "::error::REFUSING TO PUBLISH: secrets.RELEASE_TOKEN is empty in this repository, so a draft cannot even be read here. Set it and re-run."; exit 1; }
+          printf '%s\n' "$DIGESTS" > "$RUNNER_TEMP/digests.txt"
+          n=$(grep -cE '^[0-9a-f]{64}  [^ ]' "$RUNNER_TEMP/digests.txt" || true)
+          [ "$n" -gt 0 ] || { echo "FAIL: the digests input holds no '<sha256>  <name>' line, so there is no recorded asset set to prove $TAG against"; exit 1; }
+          echo "recorded: $n asset(s) for $TAG"
+          # The proof's own faults, planted and watched, before it is believed on the real draft.
+          bash tools/release/verify-existing-draft.sh --self-test
+          bash tools/release/verify-existing-draft.sh verify "$TAG" "$SOURCE_COMMIT" "$RUNNER_TEMP/digests.txt"
+
+      - name: The draft's own bytes are the recorded ones
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/draft"
+          # The draft's assets, as anyone downloading this release would get them - not the run's artifacts.
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/draft" \
+            || { echo "FAIL: $TAG's assets could not be downloaded, so the bytes that would be published were not hashed"; exit 1; }
+          ls -l "$RUNNER_TEMP/draft"
+          bash tools/release/verify-existing-draft.sh files "$RUNNER_TEMP/draft" "$RUNNER_TEMP/digests.txt"
+
+      - name: Every platform this release owes is on it
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          case "${ALLOW_MISSING:-}" in
+            ''|mac) ;;
+            *) echo "FAIL: allow_missing is '$ALLOW_MISSING'; the only platform a release note can describe as missing is mac"; exit 1 ;;
+          esac
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' > "$RUNNER_TEMP/assets.txt"
+          cat "$RUNNER_TEMP/assets.txt"
+          miss=0
+          pats=( '\.exe$' '\.AppImage$' '\.deb$' '-linux\.sha256$' '-windows\.sha256$' 'latest\.yml$' )
+          macpats=( '\.dmg$' '-mac\.sha256$' )
+          if [ "$ALLOW_MISSING" = "mac" ]; then
+            for pat in "${macpats[@]}"; do
+              if grep -qE -- "$pat" "$RUNNER_TEMP/assets.txt"; then
+                echo "FAIL: allow_missing says macOS did not publish, but $TAG carries an asset matching $pat"; miss=1
+              fi
+            done
+          else
+            pats+=( "${macpats[@]}" )
+          fi
+          for pat in "${pats[@]}"; do
+            grep -qE -- "$pat" "$RUNNER_TEMP/assets.txt" || { echo "FAIL: the release carries no asset matching $pat"; miss=1; }
+          done
+          if [ "$ALLOW_MISSING" != "mac" ]; then
+            k=$(grep -cE -- '\.dmg$' "$RUNNER_TEMP/assets.txt" || true)
+            [ "$k" -ge 2 ] || { echo "FAIL: $k dmg(s) on the release; the build makes arm64 and x64"; miss=1; }
+          fi
+          [ "$miss" -eq 0 ] || { echo "FAIL: $TAG is missing a platform's assets, so it stays a draft"; exit 1; }
+          echo "every platform's assets are on $TAG"
+
+      - name: The note, and every installer it names
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          # The ordinary check: it reads the shell the body names, downloads the draft's own installers and
+          # opens each one, so the note is held to the bytes that would be published rather than to the
+          # build that produced them.
+          bash gate-common/release-notes.sh check "$TAG"
+          body_shell=$(bash gate-common/release-notes.sh body-shell "$TAG")
+          [ -n "$body_shell" ] || { echo "FAIL: $TAG's body names no shell, so which shell this release carries was not measured - it stays a draft"; exit 1; }
+          echo "BODY_SHELL=$body_shell" >> "$GITHUB_ENV"
+          echo "the note names shell $body_shell"
+
+      - name: The page the note names serves the same shell
+        shell: bash
+        run: |
+          set -euo pipefail
+          # No `exit 0` anywhere in this step: the one branch that measures nothing says so in the repo's own
+          # verdict words, so a green here cannot be read as a comparison that happened.
+          if [ -z "${SITE:-}" ]; then
+            echo "NOT MEASURED (not applicable): this product declares it carries its own page, so there is no served shell to compare the note against - and the installers were read back against the body above"
+          elif [ "${SITE#committed:}" != "$SITE" ]; then
+            echo "NOT MEASURED (not applicable): the site input is $SITE, a committed page rather than a host, so there is no served shell to compare the note against"
+          else
+            site_shell=$(bash gate-common/release-notes.sh site-shell "$VERSION" "$SITE" "${SHELL_KIND:-}") || {
+              echo "FAIL: the shell $SITE serves at $VERSION could not be measured, so the body was not checked against it - $TAG stays a draft"
+              exit 1; }
+            if [ -n "${EXPECTED_SHELL:-}" ] && [ "$EXPECTED_SHELL" != "$site_shell" ]; then
+              echo "FAIL: this dispatch requires $SITE to serve $EXPECTED_SHELL, and it serves $site_shell - $TAG stays a draft"
+              exit 1
+            fi
+            if [ "$BODY_SHELL" != "$site_shell" ]; then
+              echo "FAIL: the note names shell $BODY_SHELL, and $SITE serves $site_shell at $VERSION."
+              echo "      A release whose shell the site does not serve hands people a page that does not match"
+              echo "      the app it came in. $TAG stays a draft."
+              exit 1
+            fi
+            echo "PASS: the note names shell $BODY_SHELL and $SITE serves $site_shell at $VERSION - the app and the page agree"
+          fi
+
+      - name: Make the draft public, only when promote is true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          [ -n "${GH_TOKEN:-}" ] || { echo "::error::REFUSING TO PUBLISH: secrets.RELEASE_TOKEN is empty, so the promotion would fall back to the workflow token, which cannot write a release."; exit 1; }
+          if [ "${PROMOTE:-false}" != "true" ]; then
+            echo "NOT PUBLISHING: promote is '${PROMOTE:-false}', so $TAG stays a draft. Every check above passed; this run proved the draft and stopped."
+            exit 0
+          fi
+          # The draft is re-proved here, in the same step as the write, so nothing that changed between the
+          # first proof and now can be published under the recorded digests.
+          bash tools/release/verify-existing-draft.sh verify "$TAG" "$SOURCE_COMMIT" "$RUNNER_TEMP/digests.txt"
+          echo "PUBLISHING: promote is 'true' and the draft is the recorded one, so $TAG is being made public now"
+          # verify-existing-draft.sh above proves the files that ARE on the draft are the recorded ones. It says
+          # nothing about whether they are all there - a digest check is exactness, not a platform set - and this
+          # lane takes any tag a person names, so before this it could make any family's incomplete draft public.
+          # The gate reads the family from the tag it was already given, so a tag whose family nobody declared is
+          # refused here rather than published: if a family needs promoting, it needs declaring.
+          prc=0
+          bash tools/release/publish-platforms.sh "$TAG" --repo "$GITHUB_REPOSITORY" || prc=$?
+          case "$prc" in
+            0) echo "promoted $TAG: the recorded draft is public, and its platform set is complete" ;;
+            3) echo "::error::FAIL: $TAG stays a draft - a platform its family builds for is missing and the release does not say so. The gate named it above."; exit 3 ;;
+            *) echo "::error::FAIL: publish-platforms refused to promote $TAG (exit $prc), so it stays a draft"; exit "$prc" ;;
+          esac
+
+      - name: The release reads back public with the assets it had
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ "${PROMOTE:-false}" != "true" ]; then
+            echo "promote is '${PROMOTE:-false}': nothing was published, so there is no public state to read back"
+            exit 0
+          fi
+          view=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,publishedAt,assets)
+          printf '%s\n' "$view" | jq -r '"draft=\(.isDraft) published=\(.publishedAt) assets=\(.assets|length)"'
+          printf '%s\n' "$view" | bash tools/release/jqbody.sh '.isDraft == false and (.publishedAt != null)' >/dev/null \
+            || { echo "FAIL: $TAG still reads as a draft after the promotion, so it is not public"; exit 1; }
+          want=$(grep -cE '^[0-9a-f]{64}  [^ ]' "$RUNNER_TEMP/digests.txt")
+          got=$(printf '%s\n' "$view" | jq -r '.assets|length')
+          [ "$got" = "$want" ] || { echo "FAIL: $TAG is public with $got asset(s) and the recorded set is $want - the published release is not the one that was proved"; exit 1; }
+          echo "read back: $TAG is public with $got asset(s), the recorded set"
+
+      - name: Ask the download feed to rebuild
+        if: inputs.promote == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}   # release-guard-ok: dispatches the feed rebuild and writes no release; the release itself was made public by the step above with RELEASE_TOKEN
+          FEED_TAG: ${{ env.TAG }}
+          FEED_BASE: https://datum-dl.pages.dev
+        run: |
+          set -euo pipefail
+          bash tools/release/ask-feed-rebuild.sh --self-test
+          bash tools/release/ask-feed-rebuild.sh
+          for os in windows linux mac; do
+            if [ "$os" = mac ] && [ -n "${ALLOW_MISSING:-}" ]; then
+              echo "note: allow_missing is ${ALLOW_MISSING}, so the feed is not expected to carry a new macOS row"
+              continue
+            fi
+            bash tools/release/feed-readback-step.sh "whether the download feed names the version this run published" -- --product "$SLUG" --os "$os" --version "$VERSION" --wait 300
+          done

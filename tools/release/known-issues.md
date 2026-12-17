@@ -4,6 +4,77 @@ Product defects that are not release blockers. Each one names what was observed,
 still unknown, so a later cut can pick it up without re-deriving it.
 
 
+## 1,034 translated values sit where their app cannot read them (measured 2026-12-15)
+
+`tools/release/i18n_misplaced_sweep.mjs` counts a value that is in a pack file and unreachable by the reader, in
+four shapes: shadowed (a duplicate key, so the last one wins and the earlier translation is gone), non-string (an
+object or array where the reader expects a string), orphan (a key the English reference does not carry, so no code
+path ever asks for it), and stray (a non-English literal outside the dictionary object). The tool had never
+finished a run - it threw `refKeysSet is not defined` on the first product - so this is the first measurement of
+the class, and the numbers are the tool's first real output.
+
+Measured on the tree at `55ee3321`:
+
+| product | packs | rows | shadowed | non-string | orphan | stray | reference |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| CORTEX desk | 104 | 488 | 56 | 0 | 432 | 0 | 1,156 keys, 114 of them in packs and not in the reference |
+| CORTEX site | 104 | 488 | 56 | 0 | 432 | 0 | the same 1,156 |
+| PRISM | 97 | 57 | 0 | 0 | 57 | 0 | 633 keys, 1 in the packs and not in it |
+| LUCID | 105 | 1 | 0 | 0 | 0 | 1 | its English pack carries 0 keys while the packs carry 332 |
+| EON | 97 | 0 | 0 | 0 | 0 | 0 | no English pack, so no reference |
+
+The two CORTEX rows are one key space counted twice: `cortex/desk-src/app/i18n` (.js) and
+`cortex/site-src/public/i18n` (.json) carry the same locales and the same keys. Its 488 rows are 432 orphan rows
+over 95 distinct keys in 80 locales, plus 56 shadowed rows from a single key - "The new version is not available
+yet..." - written twice in each of 56 packs.
+
+Checked against the files, not only against the tool: the sample orphan key is absent from `en.json` (`has(key)`
+is false), and the sample shadowed key appears twice in `af.json`.
+
+Reproduce:
+
+    node tools/release/i18n_misplaced_sweep.mjs --json /tmp/misplaced.json
+
+Deliberately not a gate. A run that reds with 1,034 rows on its first day teaches everyone to skip it, so no
+workflow calls it yet. Wire it into `i18n-source-gate.yml` when the count is small enough that one new finding is
+visible; until then this table is the count, and this file is where it moves.
+
+Not known yet: which of the 95 orphan keys a person would keep (an orphan can as easily be a key the code should
+be asking for as one to delete), and whether LUCID's empty English pack is a defect in the pack or in how the
+sweep finds it.
+
+## 134 release jobs write their release with the repository's default token (measured 2026-12-15)
+
+`tools/ci/org-gate-scripts.py` rule `release-write-on-default-token` fires on a job that runs `gh release
+create` with `GH_TOKEN` set to `secrets.GITHUB_TOKEN` or `github.token`. Measured on the org tree at
+`478b716f3`: **134 jobs in 131 workflow files across five repositories** - aethon-desktop 102 jobs in 99
+files, prism 28 in 28, overdrive 2 in 2, almahdy 1 in 1, lucid-island 1 in 1. All 134 are frozen in
+`tools/ci/org-gate-scripts-baseline.json`, so the scan reports them as known rather than as new; the baseline
+only shrinks, and this class is deliberately not being paid down tonight.
+
+Reproduce:
+
+    python3 tools/ci/org-gate-scripts.py --baseline tools/ci/org-gate-scripts-baseline.json
+
+Why this is a supply-chain question and not a lint style. The default token is minted per job from the
+workflow's `permissions:` block, so the authority to publish is exactly "any workflow in this repository that
+declares `contents: write`". It is the same identity for every workflow, so an asset it publishes cannot be
+attributed to one workflow, one app or one approval, and a workflow that only builds can hold the same
+authority as the one that publishes. `RELEASE_TOKEN` is a separate credential held as a secret: publishing
+requires that secret, it can be rotated or revoked without touching every workflow, and a build job that never
+needs it never holds it. LUCID, IDENT and REDLINE already publish this way.
+
+Two ways out for a job on the list, and only two:
+
+- publish with `RELEASE_TOKEN` (the shape `lucid-build-android.yml` and the redline publish steps use), or
+- if the job writes no release at all, say so where the local lint reads it - `# release-guard-ok: <reason>` on
+  the `GH_TOKEN` line or within the three above it, which `tools/ci/lint-release-guard.py` honours.
+
+Not known yet: how many of the 134 are dispatch-only jobs rather than publishers, how many publish to a public
+downloads repository rather than a private build-proof release, and whether prism, overdrive, almahdy and
+lucid-island hold a `RELEASE_TOKEN` secret at all (only aethon-desktop's use of it is measured). Order worth
+taking first: aethon-desktop's 99 files, then prism's 28, because those two are 97% of the class.
+
 ## Code search returns zero for strings that are in main (measured 2026-12-13)
 
 `sx-app-lang` appears three times in `android/sentrix/assets/app.js` on main - read through the contents API,
@@ -1282,3 +1353,43 @@ The shape that works: 063 carries the page without its final newline, the chunks
 are deleted rather than emptied, and 110 keeps the closing backtick. Then the resolved bytes are identical,
 which is what the page-digest guard proves - and it proves it in one line, so the next person does not have
 to count newlines to find out whether a port is right.
+
+## A scheduled run can conclude success with its deploy job skipped (measured 2026-12-16)
+
+`dl-worker-deploy.yml` ran on its 03:41 schedule as run 49712092884 and GitHub reports it `success`. Its
+`deploy` job is `skipped`, so the step that puts a GitHub token on the Worker and reads a route back to prove
+it took never ran. The Worker was answering `matching-refs eon-desktop-v answered 401` for every digest and
+HTTP 503 for every `/version` route it resolves upstream at the time, and it still was after that green run.
+A green schedule that refreshed nothing is worse than a red one: it looks like the lane is watched.
+
+The conclusion of a run speaks only for the jobs that ran. Anywhere a job carries an `if:` that can skip it,
+the run's colour says nothing about that job, and a scheduled deploy in that shape needs to say so in words
+("the deploy job was skipped, so nothing was refreshed") rather than inherit the run's green. The same class
+as a dispatch step that exits zero: the outcome that matters is the one the job prints, not the one the run
+reports.
+
+Still unknown: whether the 401 is the revoked classic PAT in the Worker secret, the way it was in
+`secrets.RELEASE_TOKEN` on runs 49702554379 and 49706170749. That is the router lane's to settle; the
+download lane's part is only that the schedule that should have re-put the token did not run its deploy.
+
+## A self-test that exits the process it was imported into is not a check (measured 2026-12-16)
+
+`derive-downloads.mjs --self-test` has been run by `downloads-page.yml` and `workflow-hygiene.yml` and has
+printed six release-window cases and exited, without executing a single case of its own. The cause is one
+line: `release-window.mjs` ran its self-test at import time and called `process.exit`, and
+`derive-downloads.mjs` imports `stopBefore` from it, so the importer's own block below never ran. Every rule
+planted in `derive-downloads.mjs` - the EON regression replay, the changed-asset case, the edge rules, the
+router parity table - was unexercised while both workflows stayed green.
+
+The fix is the shape to keep: the window cases return their failures, the importer owns the exit, the module
+still runs standalone from its own entry point, and the run's first line names which file is running so the
+next break shows in the log. A case added after this was checked by putting the defect back: with the reader
+restored to its old two-answer form the run exits 1 and names the case, which is the only proof a fixture is
+worth anything.
+
+The defect that made the missing case matter: the link check read a body inside a try and then decided
+`verdict` from the status, which was already 200 before the body was read. A read that threw at 11,861,593 of
+103,615,031 bytes left the digest empty and the count partial and the row still went `ok`; the empty digest
+skipped the digest check, and the partial count was compared against the row's size, which quarantined a
+correct row on run 49707645941. Three answers, never two: ended with a digest, failed mid-read, or ended
+short of its own `content-length`. The last two are transient and then could-not-measure.

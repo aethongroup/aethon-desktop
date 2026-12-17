@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# Builds the deploy zip from this tree. Nothing is hand-assembled outside it.
+set -euo pipefail
+cd "$(dirname "$0")"
+node check/routes.mjs
+rm -rf deploy/public
+cp -r app deploy/public
+# The build stamp: the served page names itself and the version it is, taken from version.json
+# so the version is typed once. An installed app says which served page it wraps; the shared
+# desktop release refuses to package a page it cannot identify.
+node -e '
+const fs = require("fs");
+const ahDoc = JSON.parse(fs.readFileSync("app/version.json", "utf8"));
+// `version` is what an APK can prove: it names the file the pointer serves, so it only moves when that
+// file does. `webVersion` is the page stamp and moves with the web payload. They were one field until
+// 2026-12-16, and one field cannot be both - the pointer was left advertising a version no asset carried.
+const v = ahDoc.webVersion || ahDoc.version;
+const p = "deploy/public/index.html";
+let s = fs.readFileSync(p, "utf8");
+if (s.indexOf("name=\"build\"") !== -1) throw new Error("build stamp found in app/index.html - it must come from version.json only");
+if (s.indexOf("</head>") === -1) throw new Error("no </head> in index.html to carry the build stamp");
+s = s.replace("</head>", `<meta name="build" content="alhayat-room-web-${v}">` + "\n" + "</head>");
+fs.writeFileSync(p, s);
+console.log("build stamp: alhayat-room-web-" + v);
+'
+# The service worker names the same build, from the same file. A cache name typed by hand is how the
+# room once shipped a new page behind a worker that still said alhayat-1.5.11: the browser had no
+# reason to install it, and the cache-first handler kept serving the old shell.
+node -e '
+const fs = require("fs");
+const ahDoc = JSON.parse(fs.readFileSync("app/version.json", "utf8"));
+// `version` is what an APK can prove: it names the file the pointer serves, so it only moves when that
+// file does. `webVersion` is the page stamp and moves with the web payload. They were one field until
+// 2026-12-16, and one field cannot be both - the pointer was left advertising a version no asset carried.
+const v = ahDoc.webVersion || ahDoc.version;
+const src = fs.readFileSync("app/sw.js", "utf8");
+const m = src.match(/const VERSION = "([^"]*)";/);
+if (!m) throw new Error("app/sw.js carries no VERSION line for the build to fill");
+if (m[1] !== "__BUILD__") throw new Error("app/sw.js names VERSION=" + m[1] + " by hand while the page is " + v + ": the cache name must come from app/version.json, or a deploy leaves the browser no reason to install a new worker");
+const out = "deploy/public/sw.js";
+const s = fs.readFileSync(out, "utf8");
+const line = "const VERSION = \"__BUILD__\";";
+if (s.indexOf(line) === -1) throw new Error("the copied sw.js lost its placeholder before the build could fill it");
+fs.writeFileSync(out, s.replace(line, "const VERSION = \"" + v + "\";"));
+console.log("service worker cache: alhayat-" + v);
+'
+# The page reads its own version from a marker the build writes into the head, the same marker the
+# Android bundler writes into the packaged page. One mechanism, so a served page and a packaged page
+# cannot disagree about what they are, and nothing is typed twice: before this the build filled a
+# constant into app.js, and the page compared it with !==, so a feed and a page that merely differed
+# showed a banner nobody could clear.
+node -e '
+const fs = require("fs");
+const ahDoc = JSON.parse(fs.readFileSync("app/version.json", "utf8"));
+// `version` is what an APK can prove: it names the file the pointer serves, so it only moves when that
+// file does. `webVersion` is the page stamp and moves with the web payload. They were one field until
+// 2026-12-16, and one field cannot be both - the pointer was left advertising a version no asset carried.
+const v = ahDoc.webVersion || ahDoc.version;
+if (!/^\d+\.\d+\.\d+$/.test(v)) throw new Error("version.json names " + JSON.stringify(v) + ", which is not a x.y.z version");
+const src = fs.readFileSync("app/app.js", "utf8");
+const lit = src.match(/const APP_VERSION = "[^"]*";/);
+if (lit) throw new Error("app/app.js names APP_VERSION by hand (" + lit[0] + "): it must come from the alhayat-web marker the build writes");
+if (src.indexOf("alhayat-web-(\\d+\\.\\d+\\.\\d+)") === -1) throw new Error("app/app.js no longer reads the alhayat-web marker, so the page cannot know its own version");
+const p = "deploy/public/index.html";
+let h = fs.readFileSync(p, "utf8");
+if (h.indexOf("alhayat-web-") !== -1) throw new Error("the source index.html already carries an alhayat-web marker - it must come from version.json only");
+if (h.indexOf("<head>") === -1) throw new Error("no <head> in index.html to carry the version marker");
+h = h.replace("<head>", "<head>\n<!-- alhayat-web-" + v + " -->");
+fs.writeFileSync(p, h);
+console.log("page version marker: alhayat-web-" + v);
+'
+# The web payload's own version document, at /version/web.json.
+#
+# /version.json is the Android pointer: apk, sha256, size, versionCode. A guard that reads it as the web
+# payload's version compares the Android build against the web tree and invents collisions instead of
+# finding them. So the web build names itself, from the same version.json the rest of the build reads,
+# with the two markers the deploy is already proved by: the page's build meta and the service worker's
+# cache name. Nothing here is typed twice, and a deploy that lands can be told from the last one by
+# reading one document.
+# The id, derived from app/ - the committed tree this deploy is cut from - and not from deploy/public, which
+# is generated and gitignored: build-id.py refuses a directory it cannot read through git rather than hashing
+# whatever is on disk ("a disk walk would hash untracked files and give the same commit two ids").
+#
+# Until this existed the document named its build from the version ("alhayat-room-web-1.5.19"), which agrees
+# with the tree whenever the versions agree - including when the bytes moved - so the bytes guard could not see
+# a rebuild with the same commit, and the comparison it shipped with had to be an interim that compared
+# commits. A tree whose id cannot be derived stops the build rather than writing a document naming no build.
+WEB_ID=$(python3 ../tools/release/build-id.py alhayat-room --from-tree app 2>/dev/null | tail -1)
+[ -n "$WEB_ID" ] || {
+  echo "COULD-NOT-RUN: the content id of this tree could not be derived, so the document this deploy serves would name no build and the bytes guard could not compare it"
+  exit 3
+}
+WEB_ID="$WEB_ID" node -e '
+const fs = require("fs");
+const ahDoc = JSON.parse(fs.readFileSync("app/version.json", "utf8"));
+// `version` is what an APK can prove: it names the file the pointer serves, so it only moves when that
+// file does. `webVersion` is the page stamp and moves with the web payload. They were one field until
+// 2026-12-16, and one field cannot be both - the pointer was left advertising a version no asset carried.
+const v = ahDoc.webVersion || ahDoc.version;
+if (!/^\d+\.\d+\.\d+$/.test(v)) throw new Error("version.json names " + JSON.stringify(v) + ", which is not a x.y.z version");
+const sha = (process.env.GITHUB_SHA || "").trim();
+let commit = sha.slice(0, 40);
+if (!commit) {
+  try { commit = require("child_process").execSync("git rev-parse HEAD", { cwd: __dirname }).toString().trim(); } catch (e) { commit = ""; }
+}
+const doc = {
+  product: "alhayat-room",
+  os: "web",
+  version: v,
+  build: process.env.WEB_ID,
+  page: "alhayat-web-" + v,
+  serviceWorker: "alhayat-" + v,
+  commit: commit,
+  generated: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
+  source: "build"
+};
+fs.mkdirSync("deploy/public/version", { recursive: true });
+fs.writeFileSync("deploy/public/version/web.json", JSON.stringify(doc, null, 1) + "\n");
+console.log("web version document: /version/web.json " + doc.build + (doc.commit ? " at " + doc.commit.slice(0, 8) : ""));
+'
+node check/build-stamp.mjs deploy/public
+cp server/room-server.js deploy/room-server.js
+cp SHELLS.md deploy/SHELLS.md
+(cd deploy && zip -qr ../alhayat-room-deploy.zip . -x 'node_modules/*')
+echo "built alhayat-room-deploy.zip"

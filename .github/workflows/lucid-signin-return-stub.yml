@@ -1,0 +1,132 @@
+name: Sign-in return leg (stub provider)
+# The app's half of the sign-in return leg, proved with no credential: a local stub stands where
+# DATUM's OAuth endpoints stand, the shipped shared handler and the shipped Capacitor component do
+# the exchange, and the shared account control is read for the email of that test session.
+#
+# What this proves: the callback reaches the handler, the state check passes, the PKCE verifier the
+# handler sends matches the challenge the stub issued, the token is stored, and the control renders
+# the email for it.
+# What it does NOT prove, and prints in its own output: the provider exchange, a real account, and
+# any real credential. Nothing here contacts a provider or touches production auth.
+#
+# The probe is an isolated build: its own applicationId (com.aethon.lucidprobe), a throwaway copy
+# of the Android project, and nothing published.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'The release tag this proof is for. Names the evidence artifact <tag>-signin-return-evidence, which is what the control gate reads before it publishes.'
+        required: false
+        default: ''
+        type: string
+      plant:
+        description: 'fail plants a deliberate failure, so a release chain that requires this proof can be seen refusing one. Nothing else changes.'
+        required: false
+        default: 'none'
+        type: string
+  # Called by lucid-control-gate.yml, which cannot publish without this job's success. A proof that lives
+  # in a run somebody remembers is not a gate; this is the same harness, made a step a release passes through.
+  workflow_call:
+    inputs:
+      tag:
+        description: 'The release tag this proof is for; names the evidence artifact.'
+        required: false
+        default: ''
+        type: string
+      plant:
+        description: 'fail plants a deliberate failure so the caller can be seen refusing it.'
+        required: false
+        default: 'none'
+        type: string
+  pull_request:
+    paths:
+      - 'tools/device/signin_stub/**'
+      - 'tools/android/signin-return/**'
+      - '.github/workflows/lucid-signin-return-stub.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: signin-return-stub-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  stub:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: A planted failure, when the caller asks for one
+        # The only way to know a release chain really requires this proof is to watch it refuse one. This
+        # step makes the job fail on purpose, says so in its own line, and changes nothing else: the same
+        # harness would run below, and it does not get the chance.
+        if: ${{ inputs.plant == 'fail' }}
+        run: |
+          echo "PLANTED: this run was told to fail (plant=fail), so nothing below it ran and no proof was produced."
+          echo "         If a release published anyway, the requirement is not wired."
+          exit 1
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          # The harness, from this run's own commit: the emulator action refuses a checker it
+          # cannot vouch for.
+          ref: ${{ github.sha }}
+          path: harness
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      # Before any device trusts it: a stub that accepts anything would make this gate green for
+      # nothing, so its refusals are planted and asserted first.
+      - name: The stub can say no
+        run: python3 tools/device/signin_stub/selftest.py
+
+      # The gate's own proof, before any device is asked anything: the same states planted in
+      # fabricated evidence must come back as different verdicts. Run 49515072010 printed "the
+      # planted fault was caught" for a fault that was never exercised, because a missing step read
+      # as a satisfied check. This is where that cannot happen again silently.
+      - name: The verdict can tell a working return leg from a broken one
+        run: python3 tools/device/signin_stub/verdict.py --self-test
+
+      # And every refusal in the probe script, fired on purpose, with the reason it claims - a refusal
+      # nobody has seen fire is a hope. Fake adb, no device, no emulator; the stub is on loopback.
+      - name: Every refusal in the probe fires for its own reason
+        shell: bash
+        run: |
+          # Through the adapter, like every other gate: 0 pass, 1 fail, 3 could not measure. The
+          # self-test's own verdict is 0 or 1, but the instrument it grades can be absent, and that
+          # is a 3 - the one place this step can honestly say it could not look.
+          rc=0
+          bash tools/device/signin_stub/run-selftest.sh > "$RUNNER_TEMP/probe-selftest.log" 2>&1 || rc=$?
+          cat "$RUNNER_TEMP/probe-selftest.log"
+          bash tools/release/gate-exit.sh "the probe's refusals, each fired for its own reason" "$rc" "$RUNNER_TEMP/probe-selftest.log"
+
+      - name: Install the Capacitor packages the probe links against
+        run: cd lucid-android-src && npm ci --no-audit --no-fund
+
+      - name: Build the probe APK
+        run: bash tools/device/signin_stub/harness.sh "$RUNNER_TEMP/probe.apk"
+
+      - name: Drive the return leg on an emulator
+        uses: ./.github/actions/android-emu
+        with:
+          target: default
+          # One line: the emulator action runs this through /usr/bin/sh, and a multi-line block with
+          # functions and quoting came back as "Unterminated quoted string" in run 49512582921.
+          script: "bash tools/device/signin_stub/drive.sh \"$RUNNER_TEMP/probe.apk\""
+
+      - name: Keep the evidence, whatever happened
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.tag != '' && format('{0}-signin-return-evidence', inputs.tag) || 'signin-return-stub-evidence' }}
+          path: /tmp/evidence
+          if-no-files-found: warn

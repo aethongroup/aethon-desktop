@@ -1,0 +1,18 @@
+{
+  "name": "direction-3-glass",
+  "_comment": "Direction 3, '03 Glass', as it ships. The light values are measured from the sheet he answered (STASH-directions-dark-ar-f6b860f9.png, panel 03 - the sheet's filename says dark and every panel on it is light). The night values are derived from the same accent by his day-and-night rule of 2026-12-12 23:12: hsl(220, .42, .09) and friends. tools/look-check.py holds the release to this file.",
+  "accent": "#FF2563EB",
+  "onAccent": "#FFFFFFFF",
+  "text": "#FFF2F4F8",
+  "text_light": "#FF0F1113",
+  "bgTop": "#FF0D1421",
+  "bgTop_light": "#FFF8FBFF",
+  "bgBottom": "#FF060B13",
+  "bgBottom_light": "#FFE9F2FE",
+  "sheetBg": "#E60F1624",
+  "sheetBg_light": "#FFFAFCFF",
+  "rowTint": "#142563EB",
+  "rowTint_light": "#FFECF4FF",
+  "stroke": "#332563EB",
+  "stroke_light": "#1F2563EB"
+}

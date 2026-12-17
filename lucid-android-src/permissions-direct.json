@@ -1,0 +1,12 @@
+{
+  "product": "LUCID (direct flavour)",
+  "note": "The overlay Gradle merges into the main manifest for LUCID's direct flavour only - the build a person downloads from us, whose updater hands a verified APK to the system installer. It holds exactly one permission, and it is the only place that permission is declared: the store flavour is main without this overlay, so a store build cannot carry it. The gate in lucid-build-android.yml checks the finished APK for exactly this. The rest of the app's permissions are decided once, in permissions.json against the main manifest.",
+  "namespace": "com.aethon.lucid",
+  "declared": [
+    {
+      "permission": "android.permission.REQUEST_INSTALL_PACKAGES",
+      "why": "the direct build installs the update it downloaded itself: it verifies the APK and opens the system installer, which Android 8 and newer refuse from an app that does not declare this. Without it canRequestPackageInstalls() is always false and the person's tap on Install does nothing"
+    }
+  ],
+  "merged": []
+}

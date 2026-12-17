@@ -1,0 +1,209 @@
+#!/usr/bin/env bash
+# The one place that decides whether a release may become public.
+#
+# Why this exists. FERRY 0.1.14 went public at 13:54:50Z from its Android lane, before any desktop leg had
+# put a file on the release. From that moment its assets were immutable, its own body said "cannot be
+# published as it stands", and the macOS dmgs that finally built hours later could not be added by any
+# re-run - the release had to be finished by hand. That is two writers of one fact, "is this release
+# complete", each believing the other was the authority. The Android lane published because its APK was
+# on the release; the desktop lane publishes only when every platform is. Both were right about their own
+# leg and wrong about the release.
+#
+# So the fact moves into data and one reader: tools/release/products.json names, per tag family (everything
+# before -v), the platforms that family's build matrix covers, and the suffixes each platform's files carry.
+# This script reads that line, reads the release's own assets, and then decides:
+#
+#   0  every expected platform is on the tag, and the release is published
+#   3  WAITING: a platform is missing and the release does not say so yet. Nothing was published. The
+#      caller runs tools/release/annotate-platforms.sh and re-runs this, or waits for the missing leg.
+#   1  FAIL: no declaration for this family, the release could not be read, or the publish did not take.
+#
+# A release MAY go public while a platform is missing - that is how an Android update ships the day the
+# mac runner is refused - but only when the release's own platform-set block names exactly the platforms
+# that are missing. A page that says what it carries is honest; a page that says nothing while a platform
+# is absent is the state that cost a night.
+#
+# A FILE IS ONLY THERE IF IT HAS BYTES. The asset list answers with a name and a size, and for a while this
+# script asked only the name: an upload that attached a zero-byte FERRY-x64.dmg satisfied "mac is present",
+# the release went public, and the page offered a download nobody could complete. A name is a claim and the
+# size is the evidence, so a platform is present only when the file its suffix names carries more than zero
+# bytes; an asset that is there and empty is reported by name and size, not counted as present.
+#
+# Usage: publish-platforms.sh <tag> [--repo owner/repo] [--verify-only] [--latest]
+set -euo pipefail
+
+if [ "${1:-}" = "--self-test" ]; then
+  exec bash "$(cd "$(dirname "$0")" && pwd)/../ci/publish-platforms-selftest.sh"
+fi
+
+TAG="${1:-}"; shift || true
+[ -n "$TAG" ] || { echo "FAIL: usage: publish-platforms.sh <tag> [--repo owner/repo] [--verify-only]"; exit 1; }
+REPO="${GITHUB_REPOSITORY:-aethongroup/aethon-desktop}"
+VERIFY=false
+LATEST=false
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --repo) REPO="${2:?--repo needs owner/repo}"; shift 2 ;;
+    --verify-only) VERIFY=true; shift ;;
+    # --latest is how the caller asks for the release to become the repository's latest, which is a property
+    # of the publish and not a second publish. LUCID's gate used to run its own `gh release edit --draft=false
+    # --latest` for it, and that is how a lane that publishes directly stays on the direct-publish list; the
+    # flag is here so the publish stays in one place and the caller keeps its latest pointer.
+    --latest) LATEST=true; shift ;;
+    *) echo "FAIL: unknown argument '$1'"; exit 1 ;;
+  esac
+done
+
+HERE=$(cd "$(dirname "$0")" && pwd)
+DATA="$HERE/products.json"
+command -v gh >/dev/null 2>&1 || { echo "COULD-NOT-RUN: gh is not on PATH, so nothing about $TAG was measured"; exit 3; }
+command -v jq >/dev/null 2>&1 || { echo "COULD-NOT-RUN: jq is not on PATH, so nothing about $TAG was measured"; exit 3; }
+command -v python3 >/dev/null 2>&1 || { echo "COULD-NOT-RUN: python3 is not on PATH, so the platform set could not be read"; exit 3; }
+[ -f "$DATA" ] || { echo "FAIL: $DATA is not there, and it is where the expected platform set lives. Nothing was published."; exit 1; }
+
+# A tag family is everything before -v: ferry-v0.1.14 -> ferry, almahdy-android-v1.0.24 -> almahdy-android.
+# The same key products.json already uses for identity, so a product has one name for both questions.
+FAMILY="${TAG%%-v*}"
+if [ "$FAMILY" = "$TAG" ]; then
+  echo "FAIL: $TAG has no -v in it, so its family cannot be read and no platform set applies to it. Nothing was published."
+  exit 1
+fi
+
+# Resolve the release by id: the tag endpoint answers 404 for a draft, and a draft is exactly what this
+# script exists to publish.
+ERR=$(mktemp)
+RELID=$(gh release view "$TAG" --repo "$REPO" --json databaseId --jq '.databaseId' 2>"$ERR") || {
+  echo "FAIL: no release tagged $TAG in $REPO, so there is nothing to publish ($(tail -1 "$ERR"))"; rm -f "$ERR"; exit 1; }
+rm -f "$ERR"
+[ -n "$RELID" ] || { echo "FAIL: $REPO answered for $TAG without a release id, so nothing about it was measured"; exit 1; }
+RELEASE=$(gh api "repos/$REPO/releases/$RELID")
+printf '%s' "$RELEASE" > /tmp/publish-platforms-release.json
+
+# The expected set, and what the release actually carries, from one reader over the same data file.
+SET=$(python3 - "$DATA" /tmp/publish-platforms-release.json "$FAMILY" <<'PY'
+import json, sys
+data = json.load(open(sys.argv[1], encoding='utf-8'))
+rel = json.load(open(sys.argv[2], encoding='utf-8'))
+family = sys.argv[3]
+entry = data.get('release_platforms', {}).get(family)
+if entry is None:
+    print('UNDECLARED')
+    sys.exit(0)
+# A family names its platforms, and may also name the suffixes its own files carry. Two families really do
+# name their files differently - FERRY writes -mac.sha256 and a latest.yml, LUCID writes <name>.dmg.sha256 and
+# has no latest.yml - so the shared platform_assets list is the fallback, not the rule. A family that says
+# nothing about suffixes gets the shared ones, which is every family declared before 2026-12-16.
+if isinstance(entry, dict):
+    expected = entry.get('platforms') or []
+    own = {k: v for k, v in (entry.get('assets') or {}).items() if not k.startswith('_')}
+else:
+    expected = entry
+    own = {}
+if not expected:
+    print('UNDECLARED')
+    sys.exit(0)
+patterns = {k: v for k, v in data['platform_assets'].items() if not k.startswith('_')}
+patterns.update(own)
+# A name is a claim; the size is the evidence. An asset with the right name and no bytes is the shape that
+# publishes a page nobody can download, so it counts as absent and is named with its size.
+sized = [(a.get('name', ''), int(a.get('size') or 0)) for a in rel.get('assets', [])]
+present, missing, why = [], [], {}
+for p in expected:
+    absent = [s for s in patterns.get(p, []) if not any(n.endswith(s) and sz > 0 for n, sz in sized)]
+    if absent:
+        missing.append(p)
+        said = []
+        for s in absent:
+            hit = [n for n, sz in sized if n.endswith(s)]
+            said.append('%s (attached with 0 bytes: %s)' % (s.lstrip('.'), ', '.join(hit)) if hit else s.lstrip('.'))
+        why[p] = ', '.join(said)
+    else:
+        present.append(p)
+print('EXPECTED ' + ' '.join(expected))
+print('PRESENT ' + ' '.join(present))
+print('MISSING ' + ' '.join(missing))
+for p in missing:
+    print('WHY %s %s' % (p, why[p]))
+PY
+)
+case "$SET" in
+  UNDECLARED*)
+    echo "FAIL: no release platform set is declared for the family '$FAMILY' in tools/release/products.json."
+    echo "      Add one line there naming the platforms this family's build matrix covers - it is data, not"
+    echo "      logic, and this script will not guess it. Nothing was published."
+    exit 1 ;;
+esac
+EXPECTED=$(printf '%s\n' "$SET" | sed -n 's/^EXPECTED //p')
+MISSING=$(printf '%s\n' "$SET" | sed -n 's/^MISSING //p')
+echo "publish-platforms: $TAG belongs to family '$FAMILY', which builds: $EXPECTED"
+if [ -n "$MISSING" ]; then
+  echo "publish-platforms: on the release so far, missing: $MISSING"
+  printf '%s\n' "$SET" | sed -n 's/^WHY /  /p'
+else
+  echo "publish-platforms: every platform in that set is on the release"
+fi
+
+DRAFT=$(printf '%s' "$RELEASE" | jq -r '.draft')
+if [ "$DRAFT" = "false" ]; then
+  echo "publish-platforms: $TAG is already public; nothing to publish"
+  exit 0
+fi
+
+if [ -n "$MISSING" ]; then
+  # A release may go public with a platform absent only when its own block says so. The block is written by
+  # annotate-platforms.sh from the same data, so this compares the page against the assets rather than
+  # trusting either the caller or the previous step.
+  BLOCK_MISSING=$(printf '%s' "$RELEASE" | python3 -c '
+import json, re, sys
+rel = json.load(sys.stdin)
+body = rel.get("body") or ""
+m = re.search(r"<!-- platform-set:start -->(.*?)<!-- platform-set:end -->", body, re.S)
+if not m:
+    print("NOBLOCK"); sys.exit(0)
+print(" ".join(sorted(re.findall(r"^- \*\*([a-z]+): MISSING\*\*", m.group(1), re.M))))')
+  WANT=$(printf '%s' "$MISSING" | tr ' ' '\n' | sed '/^$/d' | sort | tr '\n' ' ' | sed 's/ $//')
+  # The two views, side by side, so nobody has to open the page and the asset list to see the disagreement.
+  echo "  the platform set on the release says missing: ${BLOCK_MISSING}"
+  echo "  the release's own assets say missing:          $MISSING"
+  if [ "$BLOCK_MISSING" = "NOBLOCK" ]; then
+    echo "WAITING: $TAG is missing $MISSING and its body carries no platform set at all. Nothing was published."
+    echo "  Run: tools/release/annotate-platforms.sh $TAG --repo $REPO"
+    echo "  A page that carries a platform set may be public with a leg absent; one that says nothing may not."
+    exit 3
+  fi
+  if [ "$BLOCK_MISSING" != "$WANT" ]; then
+    echo "WAITING: $TAG's platform set is stale: it says missing: $BLOCK_MISSING, and the assets say missing: $MISSING."
+    echo "  Publishing on a stale block would put a page on the release that describes a different release."
+    echo "  Run: tools/release/annotate-platforms.sh $TAG --repo $REPO, then this again - the block is"
+    echo "  regenerated from the assets by that call, so it is never inherited from an earlier run."
+    exit 3
+  fi
+  echo "publish-platforms: $TAG is missing $MISSING and its own block says so, which is the one condition"
+  echo "  under which an incomplete release may be public. Publishing with that stated."
+fi
+
+if [ "$VERIFY" = "true" ]; then
+  echo "publish-platforms: --verify-only, so nothing was written. This run would have published $TAG."
+  exit 0
+fi
+
+if [ "$LATEST" = "true" ]; then
+  gh release edit "$TAG" --repo "$REPO" --draft=false --latest
+else
+  gh release edit "$TAG" --repo "$REPO" --draft=false
+fi
+STATE=$(gh release view "$TAG" --repo "$REPO" --json isDraft --jq '.isDraft')
+[ "$STATE" = "false" ] || { echo "FAIL: asked $REPO to publish $TAG and it still answers isDraft=$STATE"; exit 1; }
+echo "publish-platforms: published $TAG (isDraft=false)"
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+  {
+    echo ""
+    echo "### publish-platforms: $TAG is public"
+    echo ""
+    echo "Family \`$FAMILY\` builds: $EXPECTED."
+    if [ -n "$MISSING" ]; then
+      echo ""
+      echo "**Published while missing: $MISSING.** The release's own platform-set block names them, which is the only way an incomplete release is allowed to go public."
+    fi
+  } >> "$GITHUB_STEP_SUMMARY"
+fi

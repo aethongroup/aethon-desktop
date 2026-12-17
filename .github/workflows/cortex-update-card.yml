@@ -1,0 +1,78 @@
+name: CORTEX update card
+# The card in About is a renderer; every word it shows comes from cortex/desk-src/updater.cjs. Nothing ran that
+# function, so "the card exists and reads the feed" was a claim. This runs it against the live route and asserts
+# the four answers a person can see, plus the two facts about where it asks.
+#
+# Added 2026-12-14, and it went red on its first run for a real reason: updater.cjs references `app` at module
+# scope (line 143) where nothing defines it, so the module throws when main.js requires it, installUpdater never
+# runs and the update:check handler is never registered. The gate says that in its own words rather than failing
+# as a mystery. A daily run is deliberate: the card's answer depends on the feed, and the feed moves without
+# anybody touching this repository.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'cortex/desk-src/updater.cjs'
+      - 'cortex/desk-src/main.js'
+      - 'prism/desk-src/main.js'
+      - 'tools/desktop/shell/main.js'
+      - 'tools/release/check-update-card.mjs'
+      - 'tools/release/check-shell-modules-load.mjs'
+      - '.github/workflows/cortex-update-card.yml'
+  schedule:
+    # 05:20 UTC, before the fleet's morning work, so a feed that has gone quiet is known early.
+    - cron: '20 5 * * *'
+
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  answers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+      # Through gate-exit.sh: both scripts can say could-not-measure (exit 3), and a runner reads any non-zero
+      # as a red that blames the product. The adapter is the one place that turns 0/1/3/4 into a conclusion.
+      - name: The card reads the feed and answers correctly today
+        run: |
+          rc=0
+          node tools/release/check-update-card.mjs > /tmp/card.txt 2>&1 || rc=$?
+          cat /tmp/card.txt
+          bash tools/release/gate-exit.sh "the CORTEX update card" "$rc" /tmp/card.txt || exit $?
+      - name: The About card prints the page stamp the package carries
+        # Not "the card opens" - the card prints the package's own stamp, proved with two packages whose
+        # renderer/version.json disagree while the shell version is the same. A card that printed a constant
+        # would pass any weaker test, and the whole point of the line is to show a 1.5.17 wrapper wrapping a
+        # 1.5.18 page without anyone opening two files.
+        run: |
+          rc=0
+          node tools/desktop/shell/check-about-stamp.mjs > /tmp/about-stamp.txt 2>&1 || rc=$?
+          cat /tmp/about-stamp.txt
+          bash tools/release/gate-exit.sh "the About card's page stamp" "$rc" /tmp/about-stamp.txt || exit $?
+
+      - name: Every module a shell requires at startup loads without a global
+        # The class, not the one module: a require inside whenReady with no try/catch takes the rest of the
+        # callback with it, and the app still opens because the window is created first. Proved red by stashing
+        # the updater fix: it names cortex/desk-src/updater.cjs and the line.
+        run: |
+          rc=0
+          node tools/release/check-shell-modules-load.mjs > /tmp/shell-load.txt 2>&1 || rc=$?
+          cat /tmp/shell-load.txt
+          bash tools/release/gate-exit.sh "the shell modules' load" "$rc" /tmp/shell-load.txt || exit $?

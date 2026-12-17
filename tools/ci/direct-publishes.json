@@ -1,0 +1,72 @@
+{
+ "converted_is_two_promises": "Converted means the PUBLISH is safe, not that the RUN is safe. A lane that is absent from this list can still fail after a successful build - ferry-android-release.yml refuses an upload that would replace a published asset and exits 1 from its own upload step - so absence here is never evidence that a lane cannot go red.",
+ "lanes": {
+  "alhayat-android-publish.yml": {
+   "lines": [
+    659
+   ],
+   "why": "RECORD WHY THIS LANE MAY PUBLISH ALONE"
+  },
+  "almahdy-android.yml": {
+   "lines": [
+    1338
+   ],
+   "why": "RECORD WHY THIS LANE MAY PUBLISH ALONE"
+  },
+  "eon-android-build.yml": {
+   "lines": [
+    903
+   ],
+   "why": "RECORD WHY THIS LANE MAY PUBLISH ALONE"
+  },
+  "nur-publish-from-build.yml": {
+   "lines": [
+    176
+   ],
+   "why": "RECORD WHY THIS LANE MAY PUBLISH ALONE"
+  },
+  "orion-android.yml": {
+   "lines": [
+    946,
+    1569
+   ],
+   "why": "RECORD WHY THIS LANE MAY PUBLISH ALONE"
+  },
+  "prism-android-1060-gate.yml": {
+   "lines": [
+    117
+   ],
+   "why": "RECORD WHY THIS LANE MAY PUBLISH ALONE"
+  },
+  "prism-build-android.yml": {
+   "lines": [
+    805
+   ],
+   "why": "RECORD WHY THIS LANE MAY PUBLISH ALONE"
+  },
+  "prism-desk-1060.yml": {
+   "lines": [
+    791
+   ],
+   "why": "RECORD WHY THIS LANE MAY PUBLISH ALONE"
+  },
+  "prism-desk-1061.yml": {
+   "lines": [
+    804
+   ],
+   "why": "RECORD WHY THIS LANE MAY PUBLISH ALONE"
+  }
+ },
+ "note": "Lanes that run gh release edit --draft=false themselves. Every one of these is a lane tools/release/publish-platforms.sh cannot protect; the reason is why it still does, and it is deleted when the lane is converted.",
+ "placeholder_lanes": [
+  "alhayat-android-publish.yml",
+  "almahdy-android.yml",
+  "eon-android-build.yml",
+  "nur-publish-from-build.yml",
+  "orion-android.yml",
+  "prism-android-1060-gate.yml",
+  "prism-build-android.yml",
+  "prism-desk-1060.yml",
+  "prism-desk-1061.yml"
+ ]
+}

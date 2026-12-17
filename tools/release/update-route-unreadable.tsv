@@ -1,0 +1,11 @@
+# Artifacts whose update route this file could not read, so nothing was asserted about them.
+# One row per artifact family: the name fragment matched against the artifact, then why it could not be
+# read, then the date it was measured. The list is meant to shrink, and it did: PRISM-Android and
+# STASH-Android left on 2026-12-14 when the GitHub releases shape was added (both name
+# https://api.github.com/repos/aethongroup/aethon-desktop/releases and both answer with their own tag
+# family), and ALHAYAT-Android left the same day once its route was asserted the way that product works:
+# its APK names no feed on purpose, its page hands the app https://alhayat-789.pages.dev/version.json,
+# and that document answers 2.7.5 with an APK and a sha256, so the check runs with --route and the row
+# is not a gap. A row whose artifact becomes readable fails the run until it is removed.
+REDLINE-AppImage	its app.asar carries no version route and no download host, only documentation links, so nothing in it names where an update would come from	2026-12-14
+IDENT-Setup	NSIS installer, its payload is compressed and p7zip 16.02 here extracts only the resources, so the asar holding the updater code is unreachable	2026-12-14

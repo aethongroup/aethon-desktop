@@ -1,0 +1,24 @@
+{
+  "product": "ORION",
+  "note": "The one place this app's Android permissions are decided. 'declared' is what orion-android-src/app/src/main/AndroidManifest.xml carries, and its permission block is generated from this file by tools/android/permissions-agree.mjs in write mode. Every entry needs a reason a person could read in a store listing: what the app does with the permission, not the permission restated.",
+  "namespace": "com.aethon.orion",
+  "declared": [
+    {
+      "permission": "android.permission.INTERNET",
+      "why": "the app runs its workspace from the phone's own asset host and asks its update feed which build is current"
+    },
+    {
+      "permission": "android.permission.REQUEST_INSTALL_PACKAGES",
+      "why": "the app installs the update it downloaded, after the file's digest has been checked against the feed"
+    },
+    {
+      "permission": "android.permission.CAMERA",
+      "why": "the workspace opens a camera stream from the page when a person uses the camera inside the app"
+    },
+    {
+      "permission": "android.permission.RECORD_AUDIO",
+      "why": "the workspace opens a microphone stream from the page when a person speaks to the app instead of typing"
+    }
+  ],
+  "merged": []
+}

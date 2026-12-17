@@ -1,11 +1,11 @@
 {
- "ca::Text": "Same word in Catalan, so the pack is right. Ruled to keep it (fleet, via main, 2026-12-14).",
- "cs::Text": "Same word in Czech. Ruled to keep it (fleet, via main, 2026-12-14).",
- "ro::Text": "Same word in Romanian. Ruled to keep it (fleet, via main, 2026-12-14).",
- "sk::Text": "Same word in Slovak. Ruled to keep it (fleet, via main, 2026-12-14).",
- "sv::Text": "Same word in Swedish; Texten would be the definite form and is wrong for a label. Ruled to keep it (fleet, via main, 2026-12-14).",
- "fr::Section": "Section is the French word for a section of a page; rubrique is a category. Ruled to keep it (fleet, via main, 2026-12-14).",
- "ro::Card": "Card is the standard Romanian word for a card block, not an anglicism standing in for a missing one. Ruled to keep it (fleet, via main, 2026-12-14).",
- "ms::Padding": "Ruled to keep it (user, via main, 2026-12-14): Malay interfaces keep padding as a loanword and jarak dalam reads as physical distance between things, which is not what this is.",
+ "ca::Text": "Same word in Catalan, so the pack is right. Ruled to keep it (Instinct, main agent, 2026-12-14).",
+ "cs::Text": "Same word in Czech. Ruled to keep it (Instinct, main agent, 2026-12-14).",
+ "ro::Text": "Same word in Romanian. Ruled to keep it (Instinct, main agent, 2026-12-14).",
+ "sk::Text": "Same word in Slovak. Ruled to keep it (Instinct, main agent, 2026-12-14).",
+ "sv::Text": "Same word in Swedish; Texten would be the definite form and is wrong for a label. Ruled to keep it (Instinct, main agent, 2026-12-14).",
+ "fr::Section": "Section is the French word for a section of a page; rubrique is a category. Ruled to keep it (Instinct, main agent, 2026-12-14).",
+ "ro::Card": "Card is the standard Romanian word for a card block, not an anglicism standing in for a missing one. Ruled to keep it (Instinct, main agent, 2026-12-14).",
+ "ms::Padding": "Ruled to keep it (Instinct, main agent, 2026-12-14): Malay interfaces keep padding as a loanword and jarak dalam reads as physical distance between things, which is not what this is.",
  "_note": "FORGE echo pairs where the English string is the right value: the pack needs no change and the echo check must not flag them again. Keyed <locale>::<key>, the shape tools/release/i18n-identical-allowlist.json already uses, so a gate loads it rather than reading a comment beside it. The four rulings that did change a value are in the fill map, not here."
 }

@@ -51,7 +51,10 @@ const chromeBin = ['google-chrome', 'chromium', 'chromium-browser'].find((b) => 
 });
 if (!chromeBin) { cant('no chrome on this box, so the card cannot be measured'); server.close(); process.exit(3); }
 
-const port = 9393;
+/* The debugging port is overridable so the "the browser never came up" ending can be driven on purpose:
+   UPD_CARD_CDP_PORT=9 points it at a port nothing listens on. A harness whose failure path has never been
+   walked is a harness whose failure path is unknown. */
+const port = Number(process.env.UPD_CARD_CDP_PORT || 9393);
 const chrome = spawn(chromeBin, ['--headless=new', '--no-sandbox', '--disable-gpu', '--remote-debugging-port=' + port,
   '--user-data-dir=/tmp/cdp-updcard-' + Date.now(), 'about:blank'], { stdio: 'ignore' });
 
@@ -76,7 +79,21 @@ const BRIDGE = `(() => {
 
 let ws = null;
 try {
-  for (let i = 0; i < 80; i++) { try { await get('http://127.0.0.1:' + port + '/json/version'); break; } catch (e) { await sleep(200); } }
+  let cdpUp = false;
+  for (let i = 0; i < 80; i++) { try { await get('http://127.0.0.1:' + port + '/json/version'); cdpUp = true; break; } catch (e) { await sleep(200); } }
+  /* A BROWSER THAT NEVER CAME UP IS NOT A SHAPE THAT FAILED, and it is not a pass either. On 2026-12-16 this
+     step went red with "COULD-NOT-MEASURE the page could not be driven: connect ECONNREFUSED 127.0.0.1:9393"
+     in the same colour as a wrong card, so a reader could not tell a machine fault from a product fault. It
+     is its own ending now: NOT RUN, exit 78, which tools/release/gate-exit.sh turns into a pass with a NOT RUN
+     annotation - the same code the device gate uses when a guest will not bring the app to the front. Nothing
+     was measured, so nothing here may read as a measurement. */
+  if (!cdpUp) {
+    console.log('  NOT RUN: the browser never answered on 127.0.0.1:' + port + ' after 16s, so no shape of the card was measured.');
+    console.log('  NOT RUN: this is the machine refusing to run the measurement. It is not a wrong card and it is not a pass.');
+    try { chrome.kill('SIGKILL'); } catch (e) {}
+    server.close();
+    process.exit(78);
+  }
   const page = JSON.parse(await get('http://127.0.0.1:' + port + '/json/list')).find((t) => t.type === 'page');
   if (!page) throw new Error('chrome opened no page to drive');
   ws = new WebSocket(page.webSocketDebuggerUrl);

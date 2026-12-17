@@ -1,0 +1,268 @@
+{
+ "locale": "eo",
+ "why": "One term per interface noun for this language, so a label is decided once instead of translated again on every pass. Decided by the language lane (Instinct) on 2026-12-14; the status on each entry says how many independent paths produced the term, because agreement is not correctness - two engines that both echo the English agree perfectly.",
+ "nouns": {
+  "Showers": {
+   "english": "Showers",
+   "term": "Duŝejoj",
+   "agreement": "1 of 3 paths",
+   "from": {
+    "fleet": [
+     "Duŝejoj"
+    ],
+    "worker_m2m": "",
+    "google": "Pluvoj"
+   },
+   "status": "proposed, one path only - needs a reader"
+  },
+  "Storm": {
+   "english": "Storm",
+   "term": "Ŝtormo",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Ŝtormo"
+    ],
+    "worker_m2m": "",
+    "google": "Ŝtormo"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Fog": {
+   "english": "Fog",
+   "term": "Neĝo",
+   "agreement": "1 of 3 paths",
+   "from": {
+    "fleet": [
+     "Neĝo"
+    ],
+    "worker_m2m": "",
+    "google": "Nebulo"
+   },
+   "status": "proposed, one path only - needs a reader"
+  },
+  "Rain": {
+   "english": "Rain",
+   "term": "Pluvo",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Pluvo"
+    ],
+    "worker_m2m": "",
+    "google": "Pluvo"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Snow": {
+   "english": "Snow",
+   "term": "Neĝo",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Neĝo"
+    ],
+    "worker_m2m": "",
+    "google": "Neĝo"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Admin": {
+   "english": "Admin",
+   "term": "Administranto",
+   "agreement": "1 of 3 paths",
+   "from": {
+    "fleet": [
+     "Administranto"
+    ],
+    "worker_m2m": "",
+    "google": "Admin"
+   },
+   "status": "proposed, one path only - needs a reader"
+  },
+  "Internet": {
+   "english": "Internet",
+   "term": "Interreto",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Interreto"
+    ],
+    "worker_m2m": "",
+    "google": "Interreto"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "OFFLINE": {
+   "english": "OFFLINE",
+   "term": "SENLINE",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "SENLINE",
+     "EKSTERRETE"
+    ],
+    "worker_m2m": "",
+    "google": "SENLINE"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Pin": {
+   "english": "Pin",
+   "term": "Pinglo",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Fiksi",
+     "Pinglo"
+    ],
+    "worker_m2m": "",
+    "google": "Pinglo"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "App": {
+   "english": "App",
+   "term": "Aplikaĵo",
+   "agreement": "1 of 3 paths",
+   "from": {
+    "fleet": [
+     "Aplikaĵo"
+    ],
+    "worker_m2m": "",
+    "google": "App"
+   },
+   "status": "proposed, one path only - needs a reader"
+  },
+  "Nebula": {
+   "english": "Nebula",
+   "term": "Nebulozo",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Nebulozo"
+    ],
+    "worker_m2m": "",
+    "google": "Nebulozo"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Galaxy": {
+   "english": "Galaxy",
+   "term": "Galaksio",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Galaksio"
+    ],
+    "worker_m2m": "",
+    "google": "Galaksio"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Cloud Identity & Sync": {
+   "english": "Cloud Identity & Sync",
+   "term": "Nuba Identeco kaj Sinkronigo",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Nuba Identeco kaj Sinkronigo"
+    ],
+    "worker_m2m": "",
+    "google": "Nuba Identeco kaj Sinkronigo"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Kernel": {
+   "english": "Kernel",
+   "term": "Kerno",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Kerno"
+    ],
+    "worker_m2m": "",
+    "google": "Kerno"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Orbit": {
+   "english": "Orbit",
+   "term": "Orbito",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Orbito"
+    ],
+    "worker_m2m": "",
+    "google": "Orbito"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Gradient": {
+   "english": "Gradient",
+   "term": "Gradiento",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Gradiento"
+    ],
+    "worker_m2m": "",
+    "google": "Gradiento"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Dune": {
+   "english": "Dune",
+   "term": "Duno",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Duno"
+    ],
+    "worker_m2m": "",
+    "google": "Duno"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Zoom": {
+   "english": "Zoom",
+   "term": "Zomi",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Zomi"
+    ],
+    "worker_m2m": "",
+    "google": "Zomi"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Auto": {
+   "english": "Auto",
+   "term": "Aŭtomata",
+   "agreement": "1 of 3 paths",
+   "from": {
+    "fleet": [
+     "Aŭtomata"
+    ],
+    "worker_m2m": "",
+    "google": "Aŭtomate"
+   },
+   "status": "proposed, one path only - needs a reader"
+  },
+  "App Runtime": {
+   "english": "App Runtime",
+   "term": "Aplikaĵa Funkciigo",
+   "agreement": "1 of 3 paths",
+   "from": {
+    "fleet": [
+     "Aplikaĵa Funkciigo"
+    ],
+    "worker_m2m": "",
+    "google": "App Runtime"
+   },
+   "status": "proposed, one path only - needs a reader"
+  }
+ }
+}

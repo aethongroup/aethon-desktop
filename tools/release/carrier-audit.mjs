@@ -81,6 +81,80 @@ function servedFiles(dir, excluded = []) {
   return walk(dir).filter((f) => !hit(f)).sort();
 }
 
+/* COMMENTS ARE NOT CARRIERS. A comment that names an old build id to explain what changed is documentation, and a
+ * gate that forbids it teaches people to write worse comments: the next person deletes the sentence that explains
+ * the bug rather than the check that flagged it. Measured 2026-12-16: LUCID's fix for the page-deletes-its-own-cache
+ * bug added "The worker names its cache exactly the build id (v4365761); this line used to build lucid-v4365761",
+ * and this audit reported two stale carriers, both of them that quoted id at app.js:3592 - the fix was red for
+ * explaining itself. So comments are blanked before the scan, and only comments.
+ *
+ * Every character position is kept (comment bodies become spaces, newlines stay), so a reported line still points
+ * at the line it came from. The JS stripper is string-aware on purpose: a // inside "https://..." is not the start
+ * of a comment, and stripping from there would hide a real carrier later on the same line - a false clean is worse
+ * than the false red this exists to remove. */
+export function stripComments(text, rel) {
+  const ext = (rel.split('.').pop() || '').toLowerCase();
+  const blank = (str, i, j) => str.slice(0, i) + str.slice(i, j).replace(/[^\n]/g, ' ') + str.slice(j);
+  if (ext === 'html' || ext === 'htm') {
+    let out = text;
+    for (;;) {
+      const i = out.indexOf('<!--');
+      if (i === -1) return out;
+      const j = out.indexOf('-->', i + 4);
+      out = blank(out, i, j === -1 ? out.length : j + 3);
+    }
+  }
+  if (ext === 'css') {
+    let out = text;
+    for (;;) {
+      const i = out.indexOf('/*');
+      if (i === -1) return out;
+      const j = out.indexOf('*/', i + 2);
+      out = blank(out, i, j === -1 ? out.length : j + 2);
+    }
+  }
+  if (!['js', 'mjs', 'cjs', 'jsx', 'ts'].includes(ext)) return text;
+  const chars = text.split('');
+  /* The three states a scanner needs to tell a comment from a string from a regex, because this file is full of
+     all three: the first version tracked quotes only, and a regex literal containing an apostrophe (/'/ in a
+     sanitizer) left the scanner "inside a string" for the next thousand lines, so every comment after it went
+     unstripped and the audit still redded. A slash starts a regex unless the previous significant character can
+     end an expression - the standard rule, and the reason `prev` is carried. */
+  const regexAllowed = (prev) => !prev || '(,=:[!&|?{};+-*%~^<>'.includes(prev) || /(return|typeof|case|in|of|delete|void|new)$/.test(prev);
+  let i = 0, quote = '', inRegex = false, regexClass = false, prev = '';
+  while (i < chars.length) {
+    const c = chars[i], n = chars[i + 1];
+    if (quote) {
+      if (c === '\\') { i += 2; continue; }
+      if (c === quote) quote = '';
+      i++; continue;
+    }
+    if (inRegex) {
+      if (c === '\\') { i += 2; continue; }
+      if (c === '[') regexClass = true;
+      else if (c === ']') regexClass = false;
+      else if (c === '/' && !regexClass) { inRegex = false; prev = '/'; i++; continue; }
+      i++; continue;
+    }
+    if (c === '"' || c === "'" || c === '`') { quote = c; prev = c; i++; continue; }
+    if (c === '/' && n === '/') {
+      let j = i;
+      while (j < chars.length && chars[j] !== '\n') { chars[j] = ' '; j++; }
+      i = j; continue;
+    }
+    if (c === '/' && n === '*') {
+      let j = i;
+      while (j < chars.length && !(chars[j] === '*' && chars[j + 1] === '/')) { if (chars[j] !== '\n') chars[j] = ' '; j++; }
+      if (j < chars.length) { chars[j] = ' '; chars[j + 1] = ' '; }
+      i = j + 2; continue;
+    }
+    if (c === '/' && regexAllowed(prev)) { inRegex = true; regexClass = false; prev = ''; i++; continue; }
+    if (!/\s/.test(c)) prev = c;
+    i++;
+  }
+  return chars.join('');
+}
+
 /* The audit itself, pure: a directory, the id it must carry, and the exclusions. Every id-looking token in
  * a served file that is not the current id is a finding. Binary files are skipped and counted, because a
  * token inside a PNG is not a carrier and reporting one would be noise that gets the check switched off. */
@@ -98,7 +172,7 @@ export function audit(dir, currentId, excluded = []) {
     /* An optimisation that only holds for a v-prefixed id: a bare-id tree's file need not contain the letter
      * v at all, and skipping those files is how the first version of this line made EON's carriers invisible. */
     if (!bare && !text.includes('v')) continue;
-    const lines = text.split('\n');
+    const lines = stripComments(text, rel).split('\n');
     lines.forEach((line, i) => {
       for (const m of line.matchAll(ID_TOKEN)) {
         const token = m[1] !== undefined ? m[1] : m[0];
@@ -178,8 +252,39 @@ function selfTest() {
     'the v7188a5f meta beside a current build meta is a finding', JSON.stringify(b.findings));
 
   const c = audit(staleScript, CUR, ex);
-  ok(c.findings.length === 1 && c.findings[0].file === 'app.js',
-    'a stale id in a comment in a served script is a finding', JSON.stringify(c.findings));
+  ok(c.findings.length === 0,
+    'a stale id in a comment is documentation, not a carrier, and does not red', JSON.stringify(c.findings));
+
+  /* The same id in a real carrier inside a script still reds - the rule this change must not lose. */
+  const staleInScriptCarrier = tree('stale-script-carrier', {
+    'index.html': `<meta name="build" content="${CUR}">\n`,
+    'app.js': `// built ${STALE}\nvar build="${STALE}";\n`,
+  });
+  const d = audit(staleInScriptCarrier, CUR, ex);
+  ok(d.findings.length === 1 && d.findings[0].file === 'app.js' && d.findings[0].token === STALE,
+    'the same stale id in a script carrier, beside the comment, is a finding', JSON.stringify(d.findings));
+
+  /* The hazard that made the first version of the stripper wrong: a regex literal holding an apostrophe left the
+     scanner "inside a string" for the rest of the file, so every comment after it went unstripped and the audit
+     redded on a comment again. Pinned here because it is invisible in a small fixture unless someone writes it. */
+  const regexThenComment = tree('regex-then-comment', {
+    'index.html': `<meta name="build" content="${CUR}">\n`,
+    'app.js': `var apostrophe=/'/;\n// built ${STALE}\nvar build="${CUR}";\n`,
+  });
+  const f = audit(regexThenComment, CUR, ex);
+  ok(f.findings.length === 0,
+    'a comment after a regex literal holding a quote is still recognised as a comment', JSON.stringify(f.findings));
+
+  /* And the stripper must not eat a carrier that follows a URL on the same line: stripping from the // in
+     "https://" would hide it, which would be a false clean. */
+  const urlThenCarrier = tree('url-then-carrier', {
+    'index.html': `<meta name="build" content="${CUR}">\n`,
+    'app.js': `var u="https://example.test/x"; var build="${STALE}";\n`,
+  });
+  const e = audit(urlThenCarrier, CUR, ex);
+  ok(e.findings.length === 1 && e.findings[0].token === STALE,
+    'a carrier after a URL on the same line is still read, because a // inside a string is not a comment',
+    JSON.stringify(e.findings));
 
   // The suite proves it tests the refusal: with the findings exit turned into 0, the stale cases must pass.
   const neutered = join(tmp, 'neutered.mjs');
@@ -234,7 +339,20 @@ for (const [product, entry] of Object.entries(spec)) {
   const build = web.build || {};
   if (!build.content_addressed) continue;
   const given = treeArgs[product] ? (isAbsolute(treeArgs[product]) ? treeArgs[product] : join(ROOT, treeArgs[product])) : '';
-  const dir = given || (web.dir ? join(ROOT, web.dir) : '');
+  /* The served directory can be a BUILD OUTPUT rather than a committed tree: alhayat-room's web.dir is
+   * deploy/public, which build.sh writes from app/ and git ignores, so that path either is absent in a fresh
+   * checkout or holds no tracked files in a tree where the build has run - and build-id reads a tree through
+   * git, so it derives no id from either. products.json already names the committed tree that carries the id
+   * in web.build.served, so the candidates are tried in order and the first one that yields an id is audited.
+   * Measured 2026-12-16: the room was reported as a tree in another repository and this audit exited 3 on
+   * every commit - a gate that cannot go green for a product we ship. An explicit --tree is the only
+   * candidate when it is given, so a caller that names a tree still hears about a tree it cannot derive. */
+  const candidates = given
+    ? [given]
+    : [web.dir ? join(ROOT, web.dir) : ''].concat((Array.isArray(build.served) ? build.served : []).map((s) => join(ROOT, s)));
+  let dir = '';
+  let derived = null;
+  let refusal = '';
   /* The exclusion is read BEFORE the tree is looked for: a product excluded for having no derivable id has no
    * tree here either, and testing the tree first is how the first version of this branch reported almahdy as
    * "not covered" and never reached its own declaration. */
@@ -249,14 +367,29 @@ for (const [product, entry] of Object.entries(spec)) {
     results.push({ product, state: 'excluded', why: declared.why });
     continue;
   }
-  if (!dir || !existsSync(dir)) {
-    results.push({ product, state: 'not-measured', why: `its served tree is ${(entry.owner || 'another repo')}${web.dir ? ' (' + web.dir + ' is not in this checkout)' : ''}, so no file here can be audited` });
+  for (const c of candidates) {
+    if (!c || !existsSync(c)) continue;
+    const trial = derive(product, c);
+    if (!trial.err) { dir = c; derived = trial; break; }
+    if (!refusal) refusal = trial.err;
+  }
+  if (!dir) {
+    /* Name where it actually lives. This said "its served tree is another repo" whenever products.json
+     * carried no owner, which is a guess, and on 2026-12-16 it was the wrong one: the room's tree is in this
+     * repository and only its build output was missing. A diagnostic that names the wrong place sends the
+     * next reader looking there. */
+    const owner = entry.owner && entry.owner !== 'aethongroup/aethon-desktop' ? entry.owner : '';
+    const where = web.dir || (Array.isArray(build.served) && build.served[0]) || '(products.json names no tree)';
+    const why = refusal
+      ? refusal
+      : owner
+        ? `its served tree is ${owner} (${where} is not in this checkout), so no file here can be audited`
+        : `its tree ${where} is not in this checkout and products.json declares no owner for it, so no file here can be audited - pass --tree ${product}=<dir>`;
+    results.push({ product, state: 'not-measured', why });
     continue;
   }
-  const d = derive(product, dir);
-  if (d.err) { results.push({ product, state: 'not-measured', why: d.err }); continue; }
-  const r = audit(dir, d.id, build.excluded || []);
-  results.push({ product, state: r.findings.length ? 'stale' : 'clean', id: d.id, files: r.files, binary: r.binary, unclassified: r.unclassified, findings: r.findings });
+  const r = audit(dir, derived.id, build.excluded || []);
+  results.push({ product, state: r.findings.length ? 'stale' : 'clean', id: derived.id, files: r.files, binary: r.binary, unclassified: r.unclassified, findings: r.findings });
 }
 
 if (asJson) { console.log(JSON.stringify({ results }, null, 2)); }

@@ -1,0 +1,63 @@
+name: The static version map and the router agree
+# The generation writes one document per route - downloads/version/<product>/<os> - and Pages serves
+# it with no worker in front of it; the router answers the same path from the same feed. That is one
+# fact with two writers, which is the defect this repository has spent December removing, and it is
+# worst in this place: a static document that quietly stops matching the router keeps answering after
+# the router has moved. A person gets an older build, or is told they are up to date about a release
+# that exists, and no check notices because both sides return 200.
+#
+# So the comparison runs whenever either side is regenerated. It is a separate workflow on purpose:
+# the download lane owns downloads-page.yml and the router's deploy workflow, and a check that must
+# run after both belongs beside them rather than inside either. A run that failed published nothing,
+# so only a green run is followed.
+on:
+  workflow_run:
+    workflows:
+      - Download page and update feeds
+      - Download router deploys on push, and proves itself after
+    types: [completed]
+  # Deliberately no push trigger. This workflow reads two live hosts, not the tree, so a push cannot tell
+  # it anything a regenerated feed or the daily pass does not - and a push trigger on a whole-tree gate is
+  # what the hygiene lint refuses without an entry in the debt file ("A push gets the diff-scoped check;
+  # the whole-tree gate belongs to the release path"). A change to the check itself is proved by the next
+  # generation, by the daily pass, or by a dispatch, which is soon enough for a report-only gate.
+  # Drift can also arrive from a deploy nobody made through a workflow. One pass a day costs about 230
+  # requests, one per route per side, against a worker that serves tens of thousands a day.
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  agree:
+    # A generation that went red published nothing to compare, and comparing the previous pair would
+    # report on a state nobody just changed.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      # Both hosts are public, so this job holds no token and can read nothing else.
+      #
+      # The control runs first and every time. It points both sides at the static host, where a withheld
+      # route is answered 200 by the document itself, and requires the comparison to catch it. A check
+      # nobody has watched fail is a check that agrees with itself, which is the defect this whole file
+      # exists to catch - so the proof that it can disagree is part of the run, not a note about one.
+      - name: The comparison can disagree - it is shown a route it must catch
+        run: node tools/release/check-version-agreement.mjs --control
+      - name: Every route the feed names answers the same on the static document and on the router
+        run: node tools/release/check-version-agreement.mjs
+      # The second question, same run: a declaration in tools/release/availability-reasons.json wins over
+      # the feed, so one that has outlived its truth overrules a build that exists and the page prints a
+      # sentence saying nothing has been published. Nothing compared that table to anything until now.
+      - name: The declaration check can disagree - it is shown a false declaration
+        run: node tools/release/check-availability-declarations.mjs --control
+      - name: Every availability declaration still describes a route the router refuses
+        run: node tools/release/check-availability-declarations.mjs

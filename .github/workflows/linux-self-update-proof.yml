@@ -1,0 +1,225 @@
+name: Linux self-update - a person presses Update and the installed package becomes the newer version
+
+# The Linux leg of the three-fact harness (installs and leaves an uninstaller / launches / an older installed
+# build updates itself and the version changes). windows-self-update-proof.yml is the Windows leg and
+# apk-in-app-update.yml the Android one; this file exists because Linux had no leg at all, so every Linux
+# self-update cell in the matrix was NOBODY rather than measured.
+#
+# Inputs are facts about one product, never constants: the .deb to install with its sha256 and version, the
+# package name dpkg knows it by, the executable the postinst links, and the version the update should reach.
+# Nothing here assumes a directory, a binary name or a version number - the last two Windows runs failed on
+# exactly that, and the rule is in tools/release/gate-lessons.md.
+#
+# What "updates itself" means on Linux, stated before the measurement rather than after: a .deb cannot replace
+# itself without a privileged step, so the honest outcome this row can report is one of three, and it says which:
+#   - the app noticed the newer release, downloaded it and installed it (version changed), or
+#   - the app noticed and downloaded it and stopped at the privileged step, which is a real limitation of
+#     shipping a .deb and is reported as that, not as a green, or
+#   - the app never noticed anything, which is the defect the Windows leg was written for.
+# The version after the run is read from dpkg, and the app's own update.log is printed either way.
+on:
+  workflow_dispatch:
+    inputs:
+      from_url:
+        description: 'Published .deb to install first (its release download url)'
+        required: true
+      from_sha256:
+        description: 'sha256 of those bytes'
+        required: true
+      from_version:
+        description: 'The version that package carries'
+        required: true
+      to_version:
+        description: 'The version the update should reach'
+        required: true
+      package:
+        description: 'The dpkg package name, e.g. lucid-desktop'
+        required: true
+      binary:
+        description: 'The installed executable the postinst links, e.g. lucid-desktop'
+        required: true
+      label:
+        description: 'Product label, for the artifact name'
+        required: true
+      wait_seconds:
+        description: 'How long to let the app check its feed and act'
+        required: false
+        default: '180'
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: linux-self-update-${{ inputs.label }}-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: The bytes a person downloads, held to their digest
+        shell: bash
+        env:
+          FROM_URL: ${{ inputs.from_url }}
+          FROM_SHA: ${{ inputs.from_sha256 }}
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o older.deb "$FROM_URL"
+          got=$(sha256sum older.deb | cut -d' ' -f1)
+          echo "older package $(stat -c%s older.deb) bytes sha256 $got"
+          case "$got" in "$FROM_SHA"*) echo "PASS: the digest is the one this run was asked for" ;; *) echo "FAIL: the package is $got, not $FROM_SHA"; exit 1 ;; esac
+
+      - name: A display and the tools this row needs
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb x11-utils xdotool
+          echo "xvfb, xwininfo and xdotool installed"
+
+      - name: Install the older package the way a person does
+        shell: bash
+        env:
+          PKG: ${{ inputs.package }}
+          BIN: ${{ inputs.binary }}
+          WANT: ${{ inputs.from_version }}
+        run: |
+          set -uo pipefail
+          # A .deb's uninstaller is dpkg itself, so the first fact is the package being registered as installed
+          # and its own postinst having left a launcher on PATH. Both are read, not assumed.
+          sudo apt-get install -y -qq ./older.deb || { echo "FAIL: the older package did not install"; dpkg -i older.deb 2>&1 | tail -5; exit 1; }
+          STATUS=$(dpkg-query -W -f='${Status}' "$PKG" 2>/dev/null)
+          VER=$(dpkg-query -W -f='${Version}' "$PKG" 2>/dev/null)
+          echo "dpkg says: status=[$STATUS] version=[$VER]"
+          case "$STATUS" in
+            *"install ok installed"*) echo "PASS: column 1 - the package is installed and dpkg is the uninstaller that would remove it" ;;
+            *) echo "FAIL: the package is not registered as installed ($STATUS)"; exit 1 ;;
+          esac
+          case "$VER" in
+            *"$WANT"*) echo "PASS: the installed version is $WANT, as this run asked" ;;
+            *) echo "FAIL: dpkg says $VER and this run asked for $WANT"; exit 1 ;;
+          esac
+          # The launcher is asked of the package, not taken from the input: on the first run of this file
+          # (49519806484) the input said lucid-desktop, the postinst linked something else, and the row failed
+          # a package that had installed perfectly. dpkg -L is the package's own list of what it put down.
+          # pipefail, not a guess: with `set -o pipefail` an empty match made this pipeline return 1 and
+          # killed the step before the row could print its own verdict. On run 49521364142 the package
+          # installed, dpkg reported 1.10.51, and the log ended with "Process completed with exit code 1"
+          # and no FAIL line - a row that never reached its own sentence. The `|| true` is the difference
+          # between "the package lists nothing on PATH" (a fact the row then reports) and a run that dies
+          # holding it.
+          LINKED=$(dpkg -L "$PKG" 2>/dev/null | grep -E '^/usr/bin/' | head -1 || true)
+          # A desktop app does not have to put a command on PATH, and demanding one failed a package that had
+          # installed and would launch: LUCID 1.10.51 installs /opt/LUCID/lucid-desktop and a menu entry at
+          # /usr/share/applications/lucid-desktop.desktop whose Exec names it, and lists nothing under
+          # /usr/bin. So the question is not "is there a file in /usr/bin" but "how does a person start this",
+          # and the package answers that itself, in its desktop entry. /usr/bin is still read first, because a
+          # command on PATH is the easier thing to launch from.
+          ENTRY=$(dpkg -L "$PKG" 2>/dev/null | grep -E '\.desktop$' | head -1 || true)
+          EXEC_BIN=""
+          if [ -n "$ENTRY" ] && [ -r "$ENTRY" ]; then
+            EXEC_BIN=$(sed -n 's/^Exec=//p' "$ENTRY" | head -1 | awk '{print $1}' || true)
+          fi
+          if [ -n "$LINKED" ] && [ -x "$LINKED" ]; then
+            echo "PASS: column 1 - the postinst left $LINKED"
+            echo "BIN_PATH=$LINKED" >> "$GITHUB_ENV"
+          elif [ -n "$EXEC_BIN" ] && [ -x "$EXEC_BIN" ]; then
+            echo "PASS: column 1 - a person starts it from ${ENTRY}, whose Exec is ${EXEC_BIN}; the package puts no command on PATH, which is normal for a desktop app and not a defect"
+            echo "BIN_PATH=$EXEC_BIN" >> "$GITHUB_ENV"
+          elif [ -x "/usr/bin/$BIN" ]; then
+            echo "PASS: column 1 - the postinst left /usr/bin/$BIN"
+            echo "BIN_PATH=/usr/bin/$BIN" >> "$GITHUB_ENV"
+          else
+            echo "FAIL: the package lists no executable under /usr/bin, carries no desktop entry naming one (entry '${ENTRY:-none}', exec '${EXEC_BIN:-none}'), and /usr/bin/$BIN does not exist - so there is nothing to launch"
+            dpkg -L "$PKG" 2>/dev/null | head -20 || true
+            exit 1
+          fi
+
+      - name: Launch it, and see a window
+        shell: bash
+        env:
+          BIN: ${{ inputs.binary }}
+        run: |
+          set -uo pipefail
+          Xvfb :99 -screen 0 1280x800x24 >/tmp/xvfb.log 2>&1 &
+          sleep 3
+          export DISPLAY=:99
+          # A first launch of an Electron app on a clean runner writes its user data dir; give it room and keep
+          # the log, so "it did not launch" can say why rather than only that.
+          "${BIN_PATH:-/usr/bin/$BIN}" > /tmp/app.log 2>&1 &
+          APPPID=$!
+          sleep 25
+          if ! kill -0 "$APPPID" 2>/dev/null; then
+            echo "FAIL: the app exited within 25 s of launching"; tail -40 /tmp/app.log; exit 1
+          fi
+          WINS=$(xdotool search --onlyvisible --name . 2>/dev/null | wc -l | tr -d ' ')
+          echo "visible X windows: $WINS"
+          xwininfo -root -tree | head -20
+          [ "$WINS" -gt 0 ] && echo "PASS: column 2 - the installed app launched and put a window on the display" || { echo "FAIL: the process is alive but no window appeared"; tail -40 /tmp/app.log; exit 1; }
+
+      - name: Let it check its feed, and read what it did
+        shell: bash
+        env:
+          PKG: ${{ inputs.package }}
+          WANT: ${{ inputs.to_version }}
+          WAIT: ${{ inputs.wait_seconds }}
+          # The format decides what is possible, so the row needs to know which one it installed.
+          FROM_URL: ${{ inputs.from_url }}
+        run: |
+          set -uo pipefail
+          echo "waiting ${WAIT}s for the app to check its feed and act"
+          sleep "$WAIT"
+          LOG=$(find "$HOME" -name 'update.log' -type f 2>/dev/null | head -1 || true)
+          mkdir -p ev
+          if [ -n "$LOG" ]; then
+            echo "the app's own update.log: $LOG"
+            cp "$LOG" ev/update.log
+            tail -40 "$LOG"
+          else
+            echo "NOT MEASURED: the app wrote no update.log under $HOME, so whether it checked its feed is unknown"
+            echo "no update.log found" > ev/update.log
+          fi
+          VER=$(dpkg-query -W -f='${Version}' "$PKG" 2>/dev/null)
+          echo "version after the wait: [$VER]"
+          echo "$VER" > ev/version-after.txt
+          case "$VER" in
+            *"$WANT"*)
+              echo "PASS: column 3 - the installed package is now $WANT, so the app updated itself on Linux" ;;
+            *)
+              # The format decides what is possible, so ask the format (15 Dec, main's ruling): an AppImage
+              # replaces itself with no privilege, and a .deb cannot replace itself at all without a
+              # privileged step - and a password prompt on every update is exactly what this work exists to
+              # remove. So a .deb that notices a newer release and stays put is not a failed update: it is
+              # the .deb being a .deb. What the app owes the person in that case is the truth - "there is a
+              # newer version, here is where to get it" - and this row cannot say whether it did that,
+              # because it never read what the app showed. Saying so is the honest verdict; calling it a
+              # pass would be the lie, and calling it a product bug would be the harness inventing one.
+              case "$FROM_URL" in
+                *.deb)
+                  if grep -qiE "download|downloaded|handed|install" ev/update.log 2>/dev/null; then
+                    echo "COULD-NOT-RUN: the .deb noticed the newer release and stayed on $VER, which is the format's own limit and not a failed update. Whether the app then told the person that $WANT exists and where to get it was not measured: this leg never read what the app showed. The updating Linux package is the AppImage, and that is the leg that measures updating."
+                  else
+                    echo "FAIL: the installed package is still $VER and the app's log shows no download, so the app did not act on the newer release at all - not even to notice it"
+                  fi
+                  ;;
+                *)
+                  echo "FAIL: the installed package is still $VER after the app noticed $WANT, and this is not a .deb, so nothing about the format explains it"
+                  ;;
+              esac
+              exit 3 ;;
+          esac
+
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-self-update-${{ inputs.label }}
+          path: |
+            ev/
+            /tmp/app.log
+          if-no-files-found: warn
+          retention-days: 14

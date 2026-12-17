@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<hierarchy rotation="0">
+  <node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="com.aethon.lucid" content-desc="" clickable="false" enabled="true" focused="false" bounds="[0,0][1080,1920]">
+    <node index="0" text="" resource-id="" class="android.webkit.WebView" package="com.aethon.lucid" content-desc="" clickable="false" enabled="true" focused="false" bounds="[0,0][1080,1920]">
+      <node index="0" text="LUCID" resource-id="" class="android.view.View" package="com.aethon.lucid" content-desc="" clickable="false" enabled="true" focused="false" bounds="[24,120][240,184]" />
+      <node index="1" text="" resource-id="" class="android.widget.Button" package="com.aethon.lucid" content-desc="Sign in" clickable="true" enabled="true" focused="false" bounds="[816,168][1024,256]" />
+      <node index="2" text="What can I help with?" resource-id="" class="android.view.View" package="com.aethon.lucid" content-desc="" clickable="false" enabled="true" focused="false" bounds="[40,320][1040,400]" />
+    </node>
+  </node>
+</hierarchy>

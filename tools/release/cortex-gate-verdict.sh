@@ -1,0 +1,138 @@
+#!/usr/bin/env bash
+# The publish gate, as one script with two ways in: the build lane runs it as a step, and
+# cortex-gate-verdict.yml runs it by hand against any build run's artifact.
+#
+# It resolves what it was handed, asks the device gate to judge an APK that already exists, proves the run
+# it is waiting on is the run that holds that APK, and reads the verdict. It builds nothing and publishes
+# nothing. It was a step inline in cortex-android-build.yml until 2026-12-14, when it was skipped twice -
+# once by its own bugs, once by a red row above it - so the publish gate went unexercised both times. A check
+# that can only be reached by surviving everything upstream of it keeps being unexercised until the night it
+# blocks a release that mattered.
+#
+# Environment it reads:
+#   BUILD_RUN_ID   the build run whose artifact holds the APK (required)
+#   ARTIFACT       artifact name inside that run (required)
+#   VERSION        version to compare an update against (empty: read from the APK name when one is given)
+#   BASELINE_TAG   tag of the package this one must update (empty: no update half)
+#   GH_TOKEN       token for gh (required)
+#
+# Exit: 0 the gate is green for this APK; 1 the gate judged it and refused; 3 COULD-NOT-RUN - nothing judged
+# it, and nothing may publish.
+set -uo pipefail
+set -euo pipefail
+# Every input this step was handed must resolve to something real before the gate is asked anything.
+# A named baseline whose release carries no APK, an artifact this run never uploaded, a version that
+# came out empty: each of those used to fall through into a gate that ran the halves it could and
+# said nothing about the one it could not. On 2026-12-14 the baseline read came back empty for a tag
+# that does carry its APK and the step dispatched anyway, and its poller threw away the gate run it
+# had just created. So: resolve every input, then refuse on any that did not.
+fail() { echo "COULD-NOT-RUN: $1"; exit 3; }
+
+# Outside Actions there is no GITHUB_REPOSITORY, and the script must still know which repository it is
+# asking about before it dispatches anything into the void.
+REPO="${GITHUB_REPOSITORY:-}"
+if [ -z "$REPO" ]; then
+  REPO=$(gh repo view --json nameWithOwner --jq .nameWithOwner 2>/dev/null || true)
+fi
+[ -n "$REPO" ] || fail "this script cannot tell which repository to ask, and without one the gate would be dispatched nowhere"
+
+[ -n "${BUILD_RUN_ID:-}" ] || fail "this step has no run id to hand the gate, so the gate could not know which APK to fetch"
+if [ -z "${VERSION:-}" ]; then
+  VERSION=$(basename "$APK" | sed -n 's/^CORTEX-Android-\(.*\)-release\.apk$/\1/p' || true)
+fi
+[ -n "${VERSION:-}" ] || fail "the version resolved to nothing: inputs.version was empty and the APK name '$APK' does not carry one, so the gate would compare an update against no version"
+[ -n "${ARTIFACT:-}" ] || fail "the artifact name resolved to nothing, so the gate would fetch no binary"
+# THE LIST IS READ MORE THAN ONCE. Run 49560311090 uploaded cortex-plain-android--release and this step
+# asked for the list a second later: the API answered with only the other artifact, the step refused with
+# "has no artifact named", and the artifact appeared in the run's own artifact list minutes later. The
+# upload was fine and the gate was looking too soon - a COULD-NOT-RUN that blames the build for the API's
+# lag. Ask again for up to a minute before believing the first answer, and say which attempt found it.
+found=no
+for try in 1 2 3 4 5 6 7; do
+  gh api "repos/$REPO/actions/runs/$BUILD_RUN_ID/artifacts" --jq '.artifacts[].name' > /tmp/arts.txt 2>/dev/null \
+    || { [ "$try" = 7 ] && fail "the artifact list for run $BUILD_RUN_ID could not be read after seven attempts, so nothing proves '$ARTIFACT' is the binary this run built"; sleep 10; continue; }
+  if grep -qx "$ARTIFACT" /tmp/arts.txt; then
+    found=yes
+    [ "$try" -gt 1 ] && echo "artifact: '$ARTIFACT' appeared on attempt $try of 7 - the upload had landed and the listing was behind it"
+    break
+  fi
+  [ "$try" = 7 ] && break
+  echo "artifact: '$ARTIFACT' not listed yet (attempt $try of 7, saw: $(tr '\n' ' ' < /tmp/arts.txt)); waiting"
+  sleep 10
+done
+[ "$found" = yes ] || fail "run $BUILD_RUN_ID has no artifact named '$ARTIFACT' after seven attempts over a minute (it has: $(tr '\n' ' ' < /tmp/arts.txt)), so the gate would fetch nothing"
+echo "artifact: '$ARTIFACT' is this run's own, version $VERSION"
+
+# The baseline for the update half: the release this build is meant to update FROM, when the caller named
+# one. Without it the gate runs its permission and layout halves and says so; it never invents a baseline,
+# because a gate that updates from nothing proves nothing about updating.
+#
+# Read through the API, not `gh release view --json assets`. That JSON has no browser_download_url field -
+# it carries url, which is the API URL and not a download - so a jq filter on browser_download_url matched
+# nothing for every asset, and the lookup reported "no apk asset found" for releases that do carry their
+# APK. That is the unexplained empty read of 2026-12-14, settled on 2026-12-15 by reading the field list.
+OLD_URL=""; OLD_SHA=""; ATTEMPTS=0
+if [ -n "${BASELINE_TAG:-}" ]; then
+  for attempt in 1 2; do
+    ATTEMPTS=$attempt
+    OLD_URL=$(gh api "repos/$REPO/releases/tags/$BASELINE_TAG" --jq '.assets[] | select(.name | endswith(".apk")) | .browser_download_url' | head -1 || true)
+    SHA_URL=$(gh api "repos/$REPO/releases/tags/$BASELINE_TAG" --jq '.assets[] | select(.name | endswith(".sha256")) | .browser_download_url' | head -1 || true)
+    if [ -n "$OLD_URL" ] && [ -n "$SHA_URL" ]; then break; fi
+    sleep 3
+  done
+  if [ -n "$SHA_URL" ]; then OLD_SHA=$(curl -sSL "$SHA_URL" | awk '{print $1}' | head -1 || true); fi
+  echo "baseline: $BASELINE_TAG -> apk ${OLD_URL:-none}, sha ${OLD_SHA:-none} (after $ATTEMPTS attempt(s))"
+  [ -n "$OLD_URL" ] || fail "$BASELINE_TAG was named as the baseline to update from and $ATTEMPTS reads found no .apk asset in its release, so the update half would have nothing to update from. A gate that updates from nothing is not evidence about updating."
+  [ -n "$OLD_SHA" ] || fail "$BASELINE_TAG has an APK but no readable .sha256, so the update half could not prove the bytes it updated from were the released bytes"
+else
+  echo "baseline: none named, so the gate will run its permission and layout halves only"
+fi
+
+BEFORE=$(gh run list --workflow=cortex-device-gate.yml --limit 1 --json databaseId --jq '.[0].databaseId' || echo 0)
+# The gate run's identity is the build run it was created for, not the branch it was dispatched
+# from: a workflow_dispatch run carries the head of the ref it was dispatched at, and main moves
+# under this lane while it builds. Matching on headSha threw away gate run 49396527480, which had
+# been created and was queued, and reported COULD-NOT-RUN for a gate that was correct.
+DISPATCH=$(gh workflow run cortex-device-gate.yml \
+  -f run_id="$BUILD_RUN_ID" \
+  -f artifact="$ARTIFACT" \
+  -f mode=both \
+  -f api_level=34 \
+  -f older_apk_url="$OLD_URL" \
+  -f older_apk_sha256="$OLD_SHA" \
+  -f newer_version="$VERSION" 2>&1) || fail "the gate dispatch was refused: $DISPATCH"
+printf '%s\n' "$DISPATCH"
+GATE_ID=$(printf '%s' "$DISPATCH" | grep -oE 'runs/[0-9]+' | head -1 | cut -d/ -f2 || true)
+if [ -z "$GATE_ID" ]; then
+  for i in $(seq 1 30); do
+    sleep 10
+    GATE_ID=$(gh run list --workflow=cortex-device-gate.yml --limit 5 --json databaseId --jq "[.[] | select(.databaseId > ${BEFORE:-0})] | .[0].databaseId // empty" || true)
+    [ -n "$GATE_ID" ] && break
+  done
+fi
+[ -n "$GATE_ID" ] || fail "the gate was dispatched and no run of it appeared within 5 minutes, so nothing judged this APK and nothing may publish"
+# An id is not proof of what the run is doing. The run names, in its own record, the artifact and
+# the build run it was handed; if that does not match this one, the verdict would be about another
+# lane's APK, which is worse than no verdict at all.
+# The run's own name is populated a moment after it is created, so a single read right after the dispatch
+# comes back with the workflow's name and looks like a mismatch. On 2026-12-15 that read refused a gate run
+# that was correct. Read it back until it settles, then judge.
+TITLE=""; NAMED=""
+for i in $(seq 1 6); do
+  TITLE=$(gh run view "$GATE_ID" --json displayTitle --jq '.displayTitle' 2>/dev/null || true)
+  case "$TITLE" in
+    *"$ARTIFACT"*"$BUILD_RUN_ID"*) NAMED=yes; break ;;
+  esac
+  sleep 5
+done
+[ -n "$NAMED" ] || fail "gate run $GATE_ID called itself '${TITLE:-no title}' on 6 reads over 30 s, which does not name $ARTIFACT from run $BUILD_RUN_ID, so it is not a judgement of this APK"
+echo "device gate: run $GATE_ID, and its own name says it holds $ARTIFACT from run $BUILD_RUN_ID"
+for i in $(seq 1 90); do
+  READ=$(gh run view "$GATE_ID" --json status,conclusion --jq '.status + " " + (.conclusion // "")' || echo "unknown ")
+  case "$READ" in
+    "completed success") echo "PASS: the device gate is green for this APK (run $GATE_ID)"; exit 0 ;;
+    completed*) echo "FAIL: the device gate did not pass (run $GATE_ID: $READ). Nothing is published from a build the gate has judged and refused, and a gate that could not run is not a pass either - a person who decides otherwise writes the reason into the release body."; exit 1 ;;
+  esac
+  sleep 20
+done
+echo "COULD-NOT-RUN: the device gate (run $GATE_ID) did not finish within 30 minutes, so this APK was never judged and nothing may publish"; exit 3

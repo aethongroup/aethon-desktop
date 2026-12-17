@@ -22,7 +22,8 @@
 #   --stamp-file named, the file absent or stampless   -> FAIL 1      (the bundle provably did not ship)
 #   stamp present, probe answers as data, stamps agree -> VERIFIED 0
 #   stamp present, probe answers as data, stamps differ-> FAIL 1      (the bundle answering is another generation's)
-#   stamp present, probe does not answer as data       -> NOT VERIFIED 0 (the account, not this deploy: it stays green)
+#   stamp present, probe does not answer as data       -> CANNOT MEASURE 3 (the account's silence, not this deploy's
+#                                                         failure - but 3 is not a green: main's ruling, 13 December)
 #   --expect-functions no, probe answers 200           -> VERIFIED 0
 #   --expect-functions no, probe answers anything else -> FAIL 1      (a static project's pages are the thing that must answer)
 #
@@ -42,6 +43,15 @@ set -uo pipefail
 # The two 200 cases need a server, so they run against a throwaway python one on loopback; if python3 is
 # not here they are reported CANNOT MEASURE and this exits 3 rather than passing them unrun.
 if [ "${1:-}" = "--self-test" ]; then
+  # The alias fixtures below are the only cases that wait, so the suite waits a second per read rather than
+  # ten: three reads and a second apart still exercises the loop, the break and the refusal's arithmetic.
+  # One read and one second for both polls. The suite asserts outcomes, not durations, and the stamp poll's
+  # default (eight reads fifteen seconds apart) made the one case whose probe never answers take two minutes
+  # on its own - long enough that the suite outlived the patience of whoever ran it.
+  # The alias cases now run the shared reader, so its poll is what the suite has to shorten: three reads a
+  # second apart still exercises the loop, the break and the refusal's arithmetic, and the production cadence
+  # (six reads ten seconds apart) would spend two minutes on the one fixture that never answers.
+  export READBACK_STEP=1 READBACK_ATTEMPTS=1 LIVE_VERSION_STEP=1 LIVE_VERSION_ATTEMPTS=3
   T=$(mktemp -d); FAILS=0
   printf '✨ Uploading Functions bundle\n✨ Deployment complete! at https://abc12345.proj.pages.dev\n' > "$T/up.txt"
   printf '✨ Deployment complete! at https://abc12345.proj.pages.dev\n' > "$T/noup.txt"
@@ -67,14 +77,28 @@ if [ "${1:-}" = "--self-test" ]; then
     PORT=8792
     python3 - "$PORT" <<'PYS' &
 import http.server, json, sys
+LATE={'n':0}
 class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
-        if self.path.startswith('/api/stamp'):
-            b=json.dumps({"generated":"2026-12-13T00:07:58Z"}).encode(); t='application/json; charset=utf-8'; c=200
-        elif self.path.startswith('/api/'):
-            b=json.dumps({"ok":True}).encode(); t='application/json; charset=utf-8'; c=200
-        elif self.path.startswith('/missing'):
+        p=self.path
+        # The probe asks the alias when one is named, so a fixture prefix has to answer both its own
+        # /version.json and the probe paths under it - a fixture that only answered /version.json read as a
+        # deploy whose endpoint had gone silent, which is a different case from the one it exists to prove.
+        if '/missing' in p:
             b=b'<!doctype html><title>Not found</title>'; t='text/html; charset=utf-8'; c=404
+        elif p.endswith('/version.json') and p.startswith('/late/'):
+            # Serves the previous build once, then this run's: the alias that moves after the deploy lands.
+            LATE['n'] += 1
+            b=json.dumps({"version":"1.0.37","build":"v522f655" if LATE['n'] > 1 else "vOLD1234"}).encode(); t='application/json; charset=utf-8'; c=200
+        elif p.endswith('/version.json') and p.startswith('/stale/'):
+            # Never moves: the alias that is serving another generation and stays there.
+            b=json.dumps({"version":"1.0.37","build":"vOLD1234"}).encode(); t='application/json; charset=utf-8'; c=200
+        elif p.endswith('/version.json'):
+            b=json.dumps({"version":"1.0.37","build":"v522f655"}).encode(); t='application/json; charset=utf-8'; c=200
+        elif '/api/stamp' in p:
+            b=json.dumps({"generated":"2026-12-13T00:07:58Z"}).encode(); t='application/json; charset=utf-8'; c=200
+        elif '/api/' in p:
+            b=json.dumps({"ok":True}).encode(); t='application/json; charset=utf-8'; c=200
         else:
             b=b'<!doctype html><title>page</title>'; t='text/html; charset=utf-8'; c=200
         self.send_response(c); self.send_header('content-type',t)
@@ -116,16 +140,42 @@ PYS
       case_fail "a declared no-artifact deploy does not print that it did not measure the bundle"
     fi
     st_case 3 "a no-artifact declaration with no reason is refused" -- --address "$U" --output "$T/up.txt" --probe /api/stamp --no-artifact ""
+    # The alias, which exists because Functions do not run on a per-deployment host: on 2026-12-15 the probe
+    # asked one, got 404 text/html, and the CORTEX deploy left by 3 over a deployment that had landed. The
+    # probe asks the alias now and the stamp still comes from the deployment's own record - so the alias has
+    # to be proved to be serving THIS run's build, and the three cases are that it does, that it serves
+    # another, and that it cannot say.
+    st_case 0 "an alias serving this run's build is VERIFIED" -- --address "$U" --alias "$U" --expect-version 1.0.37 --expect-build v522f655 --output "$T/up.txt" --probe /api/stamp --stamp-file "$T/build-same.json"
+    st_case 1 "an alias serving another build fails" -- --address "$U" --alias "$U" --expect-version 1.0.37 --expect-build vDEADBEE --output "$T/up.txt" --probe /api/stamp --stamp-file "$T/build-same.json"
+    st_case 3 "an alias that answers no build is COULD NOT MEASURE" -- --address "$U" --alias "$U/missing" --expect-version 1.0.37 --expect-build v522f655 --output "$T/up.txt" --probe /api/stamp --stamp-file "$T/build-same.json"
+    # The alias moving after the deploy, which is the case that went red on a working deploy on 2026-12-16.
+    # The fixture answers the previous build on the first read and this run's on the second, so a read-back
+    # that asks once fails here and a read-back that waits passes - the point of the case.
+    st_case 0 "an alias that serves the previous build once and this run's on the second read is VERIFIED" -- --address "$U" --alias "$U/late" --expect-version 1.0.37 --expect-build v522f655 --output "$T/up.txt" --probe /api/stamp --stamp-file "$T/build-same.json"
+    LATE_OUT=$(bash "$0" --address "$U" --alias "$U/late" --expect-version 1.0.37 --expect-build v522f655 --output "$T/up.txt" --probe /api/stamp --stamp-file "$T/build-same.json" 2>&1 || true)
+    if printf '%s' "$LATE_OUT" | grep -q 'the site serves version 1.0.37 build v522f655, which is what was deployed'; then
+      case_pass "a moving alias is VERIFIED in the shared reader's words"
+    else
+      case_fail "a moving alias is not VERIFIED in the shared reader's words"
+    fi
+    # The refusal, and the sentence that has to carry the evidence: both builds and how long it waited.
+    st_case 1 "an alias that never moves fails" -- --address "$U" --alias "$U/stale" --expect-version 1.0.37 --expect-build v522f655 --output "$T/up.txt" --probe /api/stamp --stamp-file "$T/build-same.json"
+    STALE_OUT=$(bash "$0" --address "$U" --alias "$U/stale" --expect-version 1.0.37 --expect-build v522f655 --output "$T/up.txt" --probe /api/stamp --stamp-file "$T/build-same.json" 2>&1 || true)
+    if printf '%s' "$STALE_OUT" | grep -q 'DISAGREES: the site serves version 1.0.37 build vOLD1234, and this deploy was version 1.0.37 build v522f655, and it still served that after'; then
+      case_pass "the alias refusal names both values and the wait, in the shared words"
+    else
+      case_fail "the alias refusal does not name both values and the wait: $STALE_OUT"
+    fi
     kill $SRV 2>/dev/null; wait $SRV 2>/dev/null
   else
     echo "CANNOT MEASURE: python3 is not here, so the four cases that need an answer were not run"; FAILS=$((FAILS+1))
   fi
   rm -rf "$T"
-  if [ "$FAILS" = "0" ]; then echo "selftest passed: 12 cases, none of them needing the network"; exit 0; fi
+  if [ "$FAILS" = "0" ]; then echo "selftest passed: 18 cases, none of them needing the network"; exit 0; fi
   echo "SELF-TEST FAIL: $FAILS case(s)"; exit 1
 fi
 
-ADDR=""; OUT=""; EXPECT="yes"; PROBES=(); STAMPFILE=""; NOARTIFACT=""
+ADDR=""; OUT=""; EXPECT="yes"; PROBES=(); STAMPFILE=""; NOARTIFACT=""; ALIAS=""; EXPECT_BUILD=""; EXPECT_VERSION=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --address) ADDR=${2:-}; shift 2 ;;
@@ -134,6 +184,9 @@ while [ $# -gt 0 ]; do
     --expect-functions) EXPECT=${2:-yes}; shift 2 ;;
     --stamp-file) STAMPFILE=${2:-}; shift 2 ;;
     --no-artifact) NOARTIFACT=${2:-}; shift 2 ;;
+    --alias) ALIAS=${2:-}; shift 2 ;;
+    --expect-build) EXPECT_BUILD=${2:-}; shift 2 ;;
+    --expect-version) EXPECT_VERSION=${2:-}; shift 2 ;;
     *) echo "CANNOT MEASURE: unknown argument $1"; exit 3 ;;
   esac
 done
@@ -188,8 +241,10 @@ if [ -n "$NOARTIFACT" ]; then
 fi
 
 MISSED=0
-for p in "${PROBES[@]}"; do
-  URL="$ADDR$p"
+for p in "${PROBES[@]}"; do  # Functions do not run on a per-deployment host: probing there measures a path that cannot
+  # answer. When --alias is named, the probe asks production, and the stamp below still comes from the
+  # deployment's own record.
+  URL="${ALIAS:-$ADDR}$p"
   RES=$(curl -s -o /dev/null -w '%{http_code} %{content_type}' -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' --max-time 25 "$URL" 2>/dev/null || true)
   CODE=${RES%% *}
   TYPE=${RES#* }
@@ -218,6 +273,30 @@ for p in "${PROBES[@]}"; do
     esac
   fi
 done
+# The build id production is serving, when the caller named both an alias and the id it expects there.
+# The probe proves Functions answer; this proves they answer for THIS build, which is the difference
+# between "the alias is healthy" and "the alias is serving what this run published".
+if [ -n "$ALIAS" ] && [ -n "$EXPECT_BUILD" ]; then
+  # The rule is tools/release/assert-live-version.sh's now, not a second copy of it here. The alias has to
+  # serve THIS run's version and build, and that reader polls because the alias moves after the deployment
+  # exists rather than with it - measured on 2026-12-16, when one read a second after "Deployment complete"
+  # found the previous build and the next minute found this one. Its bound is six reads ten seconds apart,
+  # and both of its refusals name the wait and both values, so a reader of any product's log is reading one
+  # rule rather than this file's version of it.
+  #
+  # The version is the caller's to supply: CORTEX writes its version.json from the tree it built, so it
+  # passes --expect-version from that document. Without one, the reader cannot compare a version and says
+  # so - which is why this is a refusal to guess rather than a silent pass on the build alone.
+  ARC=0
+  bash "$(dirname "$0")/assert-live-version.sh" "$ALIAS" "$EXPECT_VERSION" "$EXPECT_BUILD" || ARC=$?
+  case "$ARC" in
+    0) ;;
+    1) echo "FAIL: the alias $ALIAS is not serving this run - the shared reader's sentence above names both values"; exit 1 ;;
+    3) echo "CANNOT MEASURE: the alias $ALIAS could not be read, so whether production is serving this run's $EXPECT_BUILD was not measured - the shared reader's sentence above says what came back"; exit 3 ;;
+    *) echo "CANNOT MEASURE: the shared version reader exited $ARC, which is neither a verdict nor a measurement"; exit 3 ;;
+  esac
+fi
+
 # The stamp: the probe above answers from this deployment's own _worker.js, and the body it returns
 # carries the generation stamp that worker resolved. build.json is written by the same generation, so
 # the two agreeing means this run's tree and this run's bundle are both live at the deployment address.
@@ -284,7 +363,7 @@ if [ -n "$WANT" ]; then
 fi
 if [ "$MISSED" = "0" ]; then
   if [ "$EXPECT" = "yes" ]; then
-    echo "VERIFIED: every probe above answered 200 as JSON on the deployment this run made, not on the alias."
+    echo "VERIFIED: every probe above answered 200 as JSON on ${ALIAS:-the deployment this run made}${ALIAS:+ (the alias, where Functions run)}, and the stamp is this run's own."
   else
     echo "VERIFIED: every probe above answered 200 on the deployment this run made, not on the alias. This project carries no Functions by design, so its own pages are the answer."
   fi

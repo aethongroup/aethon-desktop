@@ -1,0 +1,218 @@
+name: Android offline frame (what the screen shows with no network)
+# One APK, one device, two photographs: the app online, and the app with the radio off and a cold
+# relaunch. The second one is the question - is the product on the phone, or is it a page that needs
+# a server it cannot reach.
+#
+# It records, it does not judge. The window record is captured unfiltered and the page's own text is
+# read through accessibility, so "blank" and "the browser's error page" are different rows and neither
+# is inferred from the other.
+on:
+  workflow_dispatch:
+    inputs:
+      release_repo:
+        description: owner/repo holding the release (defaults to this repository)
+        required: false
+        default: ''
+        type: string
+      release_tag:
+        description: Release tag holding the APK
+        required: false
+        default: ''
+        type: string
+      release_asset:
+        description: Asset name (empty takes the first .apk in the tag)
+        required: false
+        default: ''
+        type: string
+      apk_url:
+        description: Plain URL holding the APK, instead of a release. Give expected_sha256 with it - a URL is not a pin.
+        required: false
+        default: ''
+        type: string
+      expected_sha256:
+        description: sha256 the downloaded APK must have. Empty skips the check; a mismatch stops the run.
+        required: false
+        default: ''
+        type: string
+      pkg:
+        description: Package id (empty reads it from the APK)
+        required: false
+        default: ''
+        type: string
+      label:
+        description: Short name for the file names, e.g. almahdy
+        required: false
+        default: app
+        type: string
+      wait_online:
+        description: Seconds to let the app run online before the capture
+        required: false
+        default: '40'
+        type: string
+      wait_offline:
+        description: Seconds to let the app run offline before the capture
+        required: false
+        default: '40'
+        type: string
+      tap_login:
+        description: 'Press the page''s own button with the radio still off, and record what comes back'
+        required: false
+        default: 'false'
+        type: choice
+        options: ['false', 'true']
+      tap_name:
+        description: Name typed into the first field before the press (ASCII - adb input cannot type Arabic)
+        required: false
+        default: 'test'
+        type: string
+      tap_pass:
+        description: Passcode typed into the second field before the press
+        required: false
+        default: '0000'
+        type: string
+      device_profile:
+        description: AVD device profile
+        required: false
+        default: pixel_6
+        type: string
+      target:
+        description: Emulator system image
+        required: false
+        default: google_apis
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  # Per run, and nothing cancels anything: two frames of two products are two independent measurements,
+  # and a shared group with cancel-in-progress killed the IDENT run when the next dispatch landed
+  # (49299263913, cancelled 13:42 by run 49299999766). A cancelled measurement is a gap that reads like
+  # a failure.
+  group: frame-${{ github.workflow }}-${{ github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  frame:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: harness
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "measuring $GITHUB_SHA, which is what the run record says"
+
+      - name: Take the APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          REPO="${{ inputs.release_repo }}"; [ -n "$REPO" ] || REPO="${{ github.repository }}"
+          TAG="${{ inputs.release_tag }}"
+          URL="${{ inputs.apk_url }}"
+          NAMED=0
+          [ -n "$TAG" ] && NAMED=$((NAMED+1))
+          [ -n "$URL" ] && NAMED=$((NAMED+1))
+          if [ "$NAMED" -ne 1 ]; then
+            echo "FAIL: name exactly one of release_tag or apk_url; $NAMED were given"
+            exit 1
+          fi
+          mkdir -p apk
+          if [ -n "$URL" ]; then
+            if [ -z "${{ inputs.expected_sha256 }}" ]; then
+              echo "FAIL: apk_url was given with no expected_sha256, so these bytes could be anything; a URL is not a pin"
+              exit 1
+            fi
+            code=$(curl -sSL -o apk/candidate.apk -w '%{http_code}' "$URL") || code=000
+            echo "fetched $URL -> HTTP $code, $(stat -c%s apk/candidate.apk 2>/dev/null || echo 0) bytes"
+            [ "$code" = "200" ] || { echo "FAIL: the URL answered HTTP $code, not 200"; exit 1; }
+          else
+            PATTERN="${{ inputs.release_asset }}"; [ -n "$PATTERN" ] || PATTERN='*.apk'
+            gh release download "$TAG" --repo "$REPO" --pattern "$PATTERN" --dir apk --clobber
+            echo "downloaded $PATTERN from $TAG in $REPO"
+          fi
+          APK=$(find apk -name '*.apk' | head -1)
+          test -n "$APK" || { echo "FAIL: nothing was downloaded to install"; exit 1; }
+          GOT=$(sha256sum "$APK" | cut -d' ' -f1)
+          echo "--- $(basename "$APK") $(stat -c%s "$APK") bytes sha256 $GOT"
+          if [ -n "${{ inputs.expected_sha256 }}" ]; then
+            [ "$GOT" = "${{ inputs.expected_sha256 }}" ] || { echo "FAIL: the download is not the verified file (expected ${{ inputs.expected_sha256 }}, got $GOT)"; exit 1; }
+            echo "PASS: the downloaded bytes are the verified bytes"
+          fi
+          cp "$APK" "$GITHUB_WORKSPACE/$(basename "$APK")"
+          echo "APK_PATH=$GITHUB_WORKSPACE/$(basename "$APK")" >> "$GITHUB_ENV"
+          echo "APK_SHA256=$GOT" >> "$GITHUB_ENV"
+
+      - name: Read its identity out of the APK
+        run: |
+          set -e
+          mkdir -p ev
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail -1)
+          "$BT/aapt" dump badging "$APK_PATH" > ev/badging.txt 2>/dev/null || true
+          BADGE_PKG=$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" ev/badging.txt | head -1)
+          BADGE_ACT=$(sed -n "s/^launchable-activity: name='\([^']*\)'.*/\1/p" ev/badging.txt | head -1)
+          echo "--- aapt says package=$BADGE_PKG launch=$BADGE_ACT"
+          if [ -n "${{ inputs.pkg }}" ] && [ "${{ inputs.pkg }}" != "$BADGE_PKG" ]; then
+            echo "FAIL: the APK declares package $BADGE_PKG, not ${{ inputs.pkg }} - this is not the file that was verified"
+            exit 1
+          fi
+          PKG="${{ inputs.pkg }}"; [ -n "$PKG" ] || PKG="$BADGE_PKG"
+          test -n "$PKG" || { echo "FAIL: no package id in the APK and none given"; exit 1; }
+          ACT="$BADGE_ACT"
+          [ -n "$ACT" ] && case "$ACT" in */*) : ;; *) ACT="$PKG/$ACT" ;; esac
+          echo "--- package $PKG, launch ${ACT:-<none: monkey will be used>}"
+          echo "PKG=$PKG" >> "$GITHUB_ENV"
+          echo "ACT=$ACT" >> "$GITHUB_ENV"
+          grep -E "^package:|^sdkVersion:|^targetSdkVersion:" ev/badging.txt | head -5 || true
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Two passes, online and with the radio off
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          APK: ${{ env.APK_PATH }}
+          PKG: ${{ env.PKG }}
+          ACT: ${{ env.ACT }}
+          LABEL: ${{ inputs.label }}
+          WAIT_ONLINE: ${{ inputs.wait_online }}
+          WAIT_OFFLINE: ${{ inputs.wait_offline }}
+          EVIDENCE_DIR: ev
+          TAP_LOGIN: ${{ inputs.tap_login == 'true' && '1' || '0' }}
+          TAP_NAME: ${{ inputs.tap_name }}
+          TAP_PASS: ${{ inputs.tap_pass }}
+        with:
+          api-level: 34
+          target: ${{ inputs.target }}
+          arch: x86_64
+          profile: ${{ inputs.device_profile }}
+          cores: 4
+          disable-animations: true
+          emulator-options: -no-window -no-snapshot -noaudio -memory 3072 -no-boot-anim -no-metrics -camera-back none -camera-front none
+          script: |
+            sudo apt-get update -qq >/dev/null 2>&1 || true
+            sudo apt-get install -y -qq imagemagick >/dev/null 2>&1 || true
+            bash tools/device/offline-frame.sh > ev/frame.log 2>&1; rc=$?; cat ev/frame.log; bash tools/release/gate-exit.sh "the offline frame: what the screen shows with no network" "$rc" ev/frame.log
+
+      - name: Keep the frames and the dumps
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: offline-frame-${{ inputs.label }}-${{ github.run_id }}
+          path: ev/
+          if-no-files-found: error

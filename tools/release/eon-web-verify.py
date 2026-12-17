@@ -13,10 +13,18 @@ Two jobs, one reader:
            sha256; /auth/ answers 200 and loads the canonical handler; /datum-oauth.v1.js answers 404.
            Run after a deploy, so "deployed" means the host serves these bytes and the stale handler
            is gone, not that wrangler exited 0.
+
+           It refuses to compare at all when the manifest's own build is not the build the host serves
+           (exit 3, naming both): a manifest for another build reports every file that build changed as
+           a defect, which is a false red about the site and a true one about the manifest. It also
+           skips the paths the manifest lists under "unserved" - Pages reads those as configuration and
+           never serves them, so asking for them and calling the 404 a mismatch is the check disbelieving
+           its own record.
 """
 import hashlib
 import json
 import os
+import subprocess
 import sys
 import time
 import urllib.error
@@ -55,23 +63,31 @@ def load():
 
 
 def check_tree(manifest):
-    bad = []
-    for f in manifest['files']:
-        path = os.path.join(TREE, f['path'])
-        if not os.path.exists(path):
-            bad.append((f['path'], 'missing from the tree'))
-            continue
-        data = open(path, 'rb').read()
-        if len(data) != f['bytes']:
-            bad.append((f['path'], 'is %d bytes, the manifest says %d' % (len(data), f['bytes'])))
-        elif hashlib.sha256(data).hexdigest() != f['sha256']:
-            bad.append((f['path'], 'sha256 differs from the manifest'))
-    return bad
+    """The mirror owns the rules for what this tree may contain, so ask it instead of keeping a second,
+    weaker copy of them here.
+
+    That second copy is why the drift went unseen: this reader only looked at the files the manifest
+    named, so a hand-added file was never a finding, and the eight files it did look at had been
+    failing since the tree was kept by hand. It did exit 1 on them - the gap was that no workflow and
+    no pre-push row ran it, so the red existed only when a person typed the command. The mirror check
+    is wired into workflow-hygiene.yml, and this reader now asks it rather than deciding again.
+    """
+    tool = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'eon-web-mirror.py')
+    rc = subprocess.call([sys.executable, tool, '--check'])
+    return [] if rc == 0 else [('eon-web/', 'is not the pinned commit; the mirror named each file above')]
 
 
 def check_site(manifest):
     bad = []
+    # The manifest already says which files Pages reads as configuration and never serves. Asking the host
+    # for them and reporting its 404 as a mismatch is the check disbelieving its own record: measured
+    # 2026-12-16, _headers and _routes.json were both reported as "not served" failures.
+    unserved = {u['path']: u.get('why', 'listed as unserved') for u in manifest.get('unserved') or []}
+    for path, why in sorted(unserved.items()):
+        print('skipped: %s - %s' % (path, why))
     for f in manifest['files']:
+        if f['path'] in unserved:
+            continue
         url = SITE + '/' + f['path']
         try:
             _status, body = get(url)
@@ -116,9 +132,45 @@ def check_site(manifest):
     return bad
 
 
+def live_build():
+    """The build the host says it is serving, or why it could not be read. A comparison against a manifest
+    that describes a different build is not a comparison: on 2026-12-16 the manifest described 0d347d9d while
+    the host served ff415f86 at the same version, and this reader reported four sha256 mismatches that were
+    the two builds being different, not four defects."""
+    try:
+        _status, body = get(SITE + '/version.json')
+        doc = json.loads(body.decode('utf-8', 'replace'))
+    except Exception as exc:
+        return None, 'the host answered no readable version.json: %s' % exc
+    build = str(doc.get('build') or doc.get('fingerprint') or '')
+    if not build:
+        return None, 'the host version.json names no build: %s' % json.dumps(doc)[:120]
+    return build, None
+
+
 def main(argv):
     mode = '--site' if '--site' in argv else '--tree'
     manifest = load()
+    if mode == '--site':
+        pinned = str((manifest.get('source') or {}).get('build') or '')
+        live, why = live_build()
+        if live is None:
+            print('COULD-NOT-RUN: %s, so whether this manifest describes the live site cannot be answered' % why)
+            return 3
+        if not pinned:
+            print('COULD-NOT-RUN: the manifest names no build, so there is no way to tell whether it '
+                  'describes the build the host serves (%s)' % live)
+            return 3
+        if pinned != live:
+            print('STALE MANIFEST: it describes build %s (version %s, source %s@%s) and the host serves build %s. '
+                  'Nothing was compared: the file list belongs to another build, and comparing it would report '
+                  'every file that build changed as a defect.' % (
+                      pinned, (manifest.get('source') or {}).get('version'),
+                      (manifest.get('source') or {}).get('repo'),
+                      str((manifest.get('source') or {}).get('commit') or '')[:7], live))
+            print('regenerate it from the build being deployed: tools/release/eon-web-mirror.py '
+                  '--source <clone of aethongroup/eon> --commit <sha>')
+            return 3
     bad = check_site(manifest) if mode == '--site' else check_tree(manifest)
     what = 'the host' if mode == '--site' else 'the tree'
     if bad:

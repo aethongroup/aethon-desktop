@@ -51,7 +51,7 @@ verify() { # tag repo asset dir sidecar
   # fallback: reading a draft is the whole point, because that is the state the gate publishes from.
   local rel
   rel=$(gh api "repos/$repo/releases/tags/$tag" 2>/dev/null || true)
-  if ! printf '%s' "$rel" | jq -e '.assets' >/dev/null 2>&1; then
+  if ! printf '%s' "$rel" | bash "$(dirname "$0")/jqbody.sh" '.assets' >/dev/null 2>&1; then
     local all
     all=$(gh api --paginate "repos/$repo/releases?per_page=100" 2>&1) || couldnot "the release list could not be read ($(printf '%s' "$all" | head -1)), so $tag was not measured"
     rel=$(printf '%s' "$all" | jq -c --arg t "$tag" '[.[]|select(.tag_name==$t)]|first // empty' 2>/dev/null)

@@ -1,0 +1,32 @@
+{
+  "product": "FORGE",
+  "note": "The one place FORGE's Android permissions are decided. 'declared' is what forge-android-src/AndroidManifest.xml carries, and its permission block is generated from this file by tools/android/permissions-agree.mjs in write mode. FORGE links this manifest with aapt2 rather than merging library manifests, so the APK carries exactly this list and there is nothing merged. 2026-12-15: REQUEST_INSTALL_PACKAGES was added here, in the manifest, and in .github/android-permissions/forge.txt, all in one change, because AethonUpdate.java had been downloading an update, verifying its sha256 and firing ACTION_VIEW with application/vnd.android.package-archive with no permission behind it. 2026-12-15, later the same day: CAMERA, RECORD_AUDIO, ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION and WRITE_EXTERNAL_STORAGE were REMOVED from here, from the manifest and from forge.txt, and their row mappings were removed from MainActivity.java. The page's device-access card no longer offers camera, microphone, notification or location rows - nothing in Forge opens a camera, records audio, shows a notification or reads the device's position - so those four permissions had no feature behind them, and WRITE_EXTERNAL_STORAGE had no Java use at all. A permission with no feature costs the person trust at install time and tells a store listing a story that is not true. What is left is INTERNET and the updater's REQUEST_INSTALL_PACKAGES. If a feature comes back - voice input, scanning a code, a real notification - it adds its permission here, in the same change, with the reason in store-listing words. 2026-12-15, third change: CAMERA, RECORD_AUDIO and the two location permissions came BACK, because the code does call them - MainActivity's WebView permission handler requests each one at the moment the page asks for it, which is a real call site and the right shape for a capability. forge-android.yml no longer keeps its own copy of this list: it reads this file, so the manifest, the record and the workflow cannot disagree about what the app uses. What stays removed is WRITE_EXTERNAL_STORAGE: the export path writes to getExternalFilesDir (the app's own sandbox, no permission) below API 29 and to MediaStore above it, so nothing in the app ever needed it.",
+  "namespace": "dev.aethongroup.forge",
+  "declared": [
+    {
+      "permission": "android.permission.INTERNET",
+      "why": "loads the FORGE page the app runs from and reaches the services that page uses, so the app is a working builder rather than a blank screen"
+    },
+    {
+      "permission": "android.permission.REQUEST_INSTALL_PACKAGES",
+      "why": "installs the update the app downloaded itself: the page's update button downloads the new APK, the app checks its sha256 and opens the system installer, which Android 8 and newer refuse from an app that does not declare this"
+    },
+    {
+      "permission": "android.permission.CAMERA",
+      "why": "the page can ask the camera to work with (getUserMedia / <input capture>): MainActivity.onPermissionRequest maps RESOURCE_VIDEO_CAPTURE to this permission and asks the person at the moment of use. Undeclared, Android auto-denies the request and the page's camera silently never opens"
+    },
+    {
+      "permission": "android.permission.RECORD_AUDIO",
+      "why": "the same handler maps RESOURCE_AUDIO_CAPTURE to this one, again at the moment of use"
+    },
+    {
+      "permission": "android.permission.ACCESS_FINE_LOCATION",
+      "why": "onGeolocationPermissionsShowPrompt answers the page's geolocation prompt by requesting this at the moment of use; undeclared, the prompt can never be granted"
+    },
+    {
+      "permission": "android.permission.ACCESS_COARSE_LOCATION",
+      "why": "the same prompt asks for this beside the fine location, which is what Android requires for a location request to be answered at all"
+    }
+  ],
+  "merged": []
+}

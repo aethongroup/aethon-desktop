@@ -1,0 +1,67 @@
+# Every empty catch block in the app, with the reason it is allowed to be empty.
+#
+# tools/catch-audit.py fails the build when an empty catch appears that is not listed here, and
+# when an entry stops matching anything. The key is the file plus the code the catch wraps,
+# not a line number, so it survives edits above it and dies when the guarded call changes.
+#
+# Reasons fall into four kinds: cleanup of something that is already gone (release, close,
+# dismiss, unregister), a platform call that is allowed to be refused (foreground, focus,
+# notification, window blur), a fallback where the next line does the real work, and one
+# deliberate entry in Diag, which exists so a log call cannot break the JVM test run.
+#
+# file | guarded code | why it may be empty
+com/aethon/stash/AudioService.java | public void seekTo(int ms) { try { if (mp != null && prepared) mp.seekTo(ms); } | a seek on a player that is not prepared yet is a no-op; the next tick seeks
+com/aethon/stash/AudioService.java | started, whatever the intent asks for. try { startForeground(NOTE_ID, build()); } | a foreground notification can be refused while playback continues
+com/aethon/stash/AudioService.java | () { try { if (am != null && focus != null) am.abandonAudioFocusRequest(focus); } | abandoning focus twice is harmless
+com/aethon/stash/AudioService.java | void pause() { try { if (mp != null && prepared && mp.isPlaying()) mp.pause(); } | pause on a player that was released under us is a no-op
+com/aethon/stash/AudioService.java | ver(noisy, new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY)); noisyOn = true; } | the noisy receiver may already be registered
+com/aethon/stash/AudioService.java | egisterNoisy() { if (!noisyOn) return; try { unregisterReceiver(noisy); } | unregistering a receiver that was never registered is harmless
+com/aethon/stash/AudioService.java | er() { prepared = false; if (mp != null) { try { mp.stop(); } | stop() on a player that never started throws; release() follows on the next line
+com/aethon/stash/AudioService.java | try { mp.stop(); } catch (Throwable t) { } try { mp.release(); } | release() is the cleanup that matters, stop() before it is best effort
+com/aethon/stash/AudioService.java | layer(); abandonFocus(); path = ""; try { stopForeground(true); } | stopForeground twice is harmless
+com/aethon/stash/AudioService.java | (); try { if (session != null) { session.setActive(false); session.release(); } } | releasing the media session twice is harmless
+com/aethon/stash/AudioService.java | MediaMetadata.METADATA_KEY_DURATION, duration()) .build()); } | lock screen metadata is decoration; playback continues without it
+com/aethon/stash/AudioService.java | NG : PlaybackState.STATE_PAUSED, position(), 1f) .build()); } | lock screen playback state is decoration; playback continues without it
+com/aethon/stash/AudioService.java | NOTIFICATION_SERVICE); if (nm != null) nm.notify(NOTE_ID, build()); } | the notification is refreshed best effort while the service is already foreground
+com/aethon/stash/BatchSheet.java | tatic void clearStale() { if (open != null) { try { open.dismiss(); } | dismissing a sheet that is already gone
+com/aethon/stash/Diag.java | void w(String what, Throwable t) { try { android.util.Log.w("STASH", what, t); } | the JVM test run has no android.util.Log; a log call must never be what breaks a test
+com/aethon/stash/DownloadService.java | ) { try { if (cm != null && netCb != null) cm.unregisterNetworkCallback(netCb); } | unregistering a network callback that was never registered
+com/aethon/stash/DownloadService.java | mand(Intent intent, int flags, int startId) { try { startForeground(7, note()); } | foreground is declared again on every start; a refusal here is retried by the platform
+com/aethon/stash/DownloadService.java | ED) alive = true; if (!alive) { try { stopForeground(true); } | stopForeground while the service is already stopping
+com/aethon/stash/DownloadService.java | ervice(NOTIFICATION_SERVICE); if (nm != null) nm.notify(7, note()); } | the notification is cosmetic; the download state lives in Store
+com/aethon/stash/Engine.java | void cancel(String id) { try { YoutubeDL.getInstance().destroyProcessById(id); } | the engine process may already be gone; cancel is best effort by definition
+com/aethon/stash/Feed.java | if (tag != null && tag.startsWith(tagPrefix)) return true; } } | a release row that cannot be read is skipped, and no matching row means no update
+com/aethon/stash/Feed.java | if (url != null && url.startsWith("https://")) return url; } } | an asset url that cannot be read is skipped, same as the row above
+com/aethon/stash/FileProviderLite.java | if (cp.equals(r) || cp.startsWith(r + "/")) return true; } } | fail closed: a path that cannot be canonicalised is never served
+com/aethon/stash/FormatSheet.java | dropping a sheet left by the previous screen"); try { openSheet.dismiss(); } | dismissing a sheet left behind by the previous screen
+com/aethon/stash/FormatSheet.java | "STASH", "sheet: closing the one already open"); try { openSheet.dismiss(); } | closing the sheet that is already open
+com/aethon/stash/L10n.java | k; if (a != null && a.length > 0) { try { v = String.format(v, a); } | a message with a bad placeholder shows unformatted instead of taking the screen down
+com/aethon/stash/MainActivity.java | SION.SDK_INT >= 31) { try { getWindow().setBackgroundBlurRadius(UI.dp(24)); } | window blur on API 31+ is decoration
+com/aethon/stash/MainActivity.java | sions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 12); } } | the notification permission may be refused; the queue works without it
+com/aethon/stash/MainActivity.java | iled: " + t); } finally { try { if (in != null) in.close(); } | the copy failure is logged on the line above
+com/aethon/stash/MainActivity.java | .close(); } catch (Throwable t) { } try { if (out != null) out.close(); } | closing an input stream that is already closed
+com/aethon/stash/MainActivity.java | if (idx >= 0 && !c.isNull(idx)) return c.getString(idx); } } | a missing display name falls back to the generated one
+com/aethon/stash/MainActivity.java | } catch (Throwable t) { } finally { try { if (c != null) c.close(); } | the cursor is closed in the finally on the next line
+com/aethon/stash/MainActivity.java | if (imm != null) imm.hideSoftInputFromWindow(root.getWindowToken(), 0); } | hiding a keyboard that is not showing
+com/aethon/stash/MainActivity.java | if (imm != null) imm.hideSoftInputFromWindow(root.getWindowToken(), 0); } | hiding a keyboard that is not showing
+com/aethon/stash/MainActivity.java | ckage("com.whatsapp"); if (i != null) { startActivity(i); return; } } | WhatsApp may not be installed, and the screen says so
+com/aethon/stash/MainActivity.java | { public void run() { try { Engine.init(MainActivity.this); } | Engine.init records its own failure in Engine.error, which the home screen reads
+com/aethon/stash/MainActivity.java | public void run() { try { root.removeView(s); } | removing a view that is already gone
+com/aethon/stash/Remux.java | " + aEnd + "us"); } finally { try { if (mux != null) mux.release(); } | releasing the muxer after a merge that failed
+com/aethon/stash/Remux.java | (mux != null) mux.release(); } catch (Throwable t) { } try { vx.release(); } | releasing an extractor that failed to open
+com/aethon/stash/Remux.java | try { vx.release(); } catch (Throwable t) { } try { ax.release(); } | releasing the second extractor, same as above
+com/aethon/stash/Remux.java | return "unreadable (" + t + ")"; } finally { try { r.release(); } | describe() returns unreadable on the line above
+com/aethon/stash/SettingsScreen.java | ackageName())); a.startActivity(i); return; } | falls through to the plain settings intent on the next line
+com/aethon/stash/SettingsScreen.java | ttings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)); return; } | the all-files screen is not on every device; there is nowhere else to send them
+com/aethon/stash/ShareSheet.java | STASH", "share sheet: dropping the one left behind"); try { open.dismiss(); } | dismissing a share sheet that is already gone
+com/aethon/stash/Smule.java | ok = true; } finally { try { if (fos != null) fos.close(); } | closing a stream after a successful save
+com/aethon/stash/Smule.java | l) fos.close(); } catch (Exception e) { } try { if (in != null) in.close(); } | closing a stream that is already closed
+com/aethon/stash/StatusScanner.java | ok = true; } finally { try { if (out != null) out.close(); } | closing a stream after a successful copy
+com/aethon/stash/StatusScanner.java | l) out.close(); } catch (Exception e) { } try { if (in != null) in.close(); } | closing a stream that is already closed
+com/aethon/stash/Theme.java | w String(out.toByteArray(), "UTF-8"); } finally { try { in.close(); } | closing an asset stream after reading it
+com/aethon/stash/Updater.java | "): " + t); } finally { try { if (fos != null) fos.close(); } | the close after a download whose failure was already reported
+com/aethon/stash/Updater.java | os.close(); } catch (Throwable t) { } try { if (in != null) in.close(); } | closing a stream that is already closed
+com/aethon/stash/Updater.java | { public void run() { try { dlg.dismiss(); } | dismissing a dialog the person may have closed already
+com/aethon/stash/Updater.java | t(Activity a, String s) { try { Toast.makeText(a, s, Toast.LENGTH_LONG).show(); } | a toast that cannot be shown is not worth failing an update over
+com/aethon/stash/Updater.java | if (ours && fs[i].lastModified() < cutoff) fs[i].delete(); } } | deleting our own stale update files; one in use stays until the next pass
+com/aethon/stash/Verify.java | return null; } finally { try { if (in != null) in.close(); } | closing a stream after the hash was read

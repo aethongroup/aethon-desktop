@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>DATUM opening — the lockup</title>
+<link rel="stylesheet" href="datum-opening.css">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#16171b;color:#cfd3da;font-family:"DejaVu Sans","Noto Kufi Arabic",system-ui;width:1280px}
+h2{font-size:11px;letter-spacing:.34em;text-transform:uppercase;color:#8b93a1;padding:26px 40px 10px;font-weight:600}
+.row{display:flex;gap:0;padding:0 40px 0}
+.pane{position:relative;inset:auto;flex:1;height:420px;display:flex;align-items:center;justify-content:center}
+.pane .datum-open,.cell .datum-open{position:absolute;inset:0;background:transparent;color:inherit}
+.datum-open__lockup{animation:none!important}
+.tag{position:absolute;top:10px;left:14px;font-size:10px;letter-spacing:.24em;text-transform:uppercase;color:#ffffff55;z-index:3}
+.sizes{display:flex;align-items:flex-end;gap:46px;padding:16px 40px 34px;background:#0a0d14;color:#eef2fb}
+.sz{position:relative;display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.sz .cap{font-size:10px;letter-spacing:.2em;color:#ffffff55}
+.sz .datum-open{position:relative;inset:auto;background:none;display:block}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:0 40px 40px}
+.cell{position:relative;height:260px}
+.cell .datum-open{position:absolute;inset:0}
+.cell .tag{color:#ffffff66}
+</style></head><body>
+<h2>the lockup, both languages — the mark stands in for the A in Latin; in Arabic it leads the name</h2>
+<div class="row">
+  <div class="pane" style="background:#0a0d14;color:#eef2fb"><span class="tag">en · dark ground</span>
+    <div class="datum-open" lang="en" style="--datum-open-size:64px"></div></div>
+  <div class="pane" style="background:#f7f5f0;color:#14120f"><span class="tag">ar · light ground</span>
+    <div class="datum-open" lang="ar" style="--datum-open-size:64px"></div></div>
+</div>
+<h2>the smallest phone we ship to — the word still reads as a word</h2>
+<div class="sizes">
+  <div class="sz"><div class="datum-open" lang="en" style="--datum-open-size:16px"></div><span class="cap">16 px</span></div>
+  <div class="sz"><div class="datum-open" lang="en" style="--datum-open-size:22px"></div><span class="cap">22 px</span></div>
+  <div class="sz"><div class="datum-open" lang="en" style="--datum-open-size:32px"></div><span class="cap">32 px</span></div>
+  <div class="sz"><div class="datum-open" lang="en" style="--datum-open-size:48px"></div><span class="cap">48 px</span></div>
+  <div class="sz"><div class="datum-open" lang="ar" style="--datum-open-size:22px"></div><span class="cap">ar 22 px</span></div>
+</div>
+<h2>every ground the programs use — one component, colour inherited, nothing redrawn per app</h2>
+<div class="grid">
+  <div class="cell" style="background:#0a0d14;color:#eef2fb"><span class="tag">near black</span><div class="datum-open" lang="en" style="--datum-open-size:34px"></div></div>
+  <div class="cell" style="background:#101827;color:#dbe6ff"><span class="tag">navy</span><div class="datum-open" lang="en" style="--datum-open-size:34px"></div></div>
+  <div class="cell" style="background:#f7f5f0;color:#14120f"><span class="tag">cream</span><div class="datum-open" lang="en" style="--datum-open-size:34px"></div></div>
+  <div class="cell" style="background:#1c2a24;color:#d9f2e4"><span class="tag">green black</span><div class="datum-open" lang="en" style="--datum-open-size:34px"></div></div>
+  <div class="cell" style="background:#2a3aa8;color:#ffffff"><span class="tag">brand blue</span><div class="datum-open" lang="en" style="--datum-open-size:34px"></div></div>
+  <div class="cell" style="background:#8a8f99;color:#ffffff"><span class="tag">mid grey — the one that breaks it</span><div class="datum-open" lang="en" style="--datum-open-size:34px"></div></div>
+</div>
+<script src="datum-opening.js"></script>
+<script>
+document.querySelectorAll('.datum-open').forEach(function(el){ new DatumOpening(el); });
+</script>
+</body></html>

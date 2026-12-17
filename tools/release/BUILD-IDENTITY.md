@@ -47,6 +47,69 @@ is holding. Change the placeholder and this flag in ONE commit, or the two disag
   (APK, installer, payload) carries the id of the page it packages and the commit it was built from,
   and a tag must name that same commit (`gh release create --target ${{ github.sha }}`).
 
+## A file the stamp generates whole is out of the id; a file it edits at a field keeps the field blanked
+
+Decided 2026-12-14, after definition 4 broke the fixed point on two products. Corrected the same day,
+because the first version of the rule said "any file the stamp writes is excluded from the id entirely"
+and that version was wrong.
+
+What it would have broken: the stamp writes INTO sw.js (the cache name) and index.html (the meta tag) as
+well as writing version.json whole - `stamp-build.mjs` prints "stamped cortex/site-src/public/index.html
+with build ve2f85b8". Read literally, the rule took the service worker and the page out of the id, so a
+change to the page's own markup would not have moved it. That is the hole definition 4 was written to
+close, reopened by the rule meant to seal it. A rule about the id cannot be read as "whatever the stamper
+touched", because the stamper touches the page.
+
+Why the id broke in the first place: definition 4 hashes every tracked, served file, so version.json is in
+the id. It was blanked in its `build` value only - the field the stamper wrote on the day that was
+written. `lucid-stamp.mjs` then rewrote the file end to end (product, version, build, web) and dropped
+`source_commit`, `server` and `id_def`, so the id depended on a document the id is written into: LUCID's
+tree, stamped v15cb1dd, re-derived as v98269f3, and PRISM failed the same test one product over.
+
+The rule, in two halves:
+
+- A file the stamp GENERATES WHOLE - version.json, manifest-files.json - is out of the hash entirely.
+  Nothing in it is evidence about the bytes: it is built from the id and the version and rewritten end to
+  end. Blanking the field the stamper happens to write today means the next field it adds reopens the
+  hole, and the hole is invisible until someone stamps twice and compares.
+- A file the stamp EDITS AT A FIELD - sw.js's cache name, index.html's meta tag - stays in the id with
+  that field blanked. That is not a guess about what the stamper writes next: the field is declared in
+  products.json beside the regex that reads it, so the derivation and the stamp cannot disagree about
+  where the id lives. A product that moves its carrier moves the declaration with it, which is one edit
+  in one file rather than a rule the code keeps in step by hand.
+
+Which half a file falls in is decided by whether the stamp owns the whole document, not by which tool
+writes it. Ids issued before this correction are not comparable with ids issued after it: every tree that
+carries version.json moved when the file left the hash, and the restamp that followed is the record of
+which trees moved and to what.
+
+## What the derivation assumes about everything it does not hash
+
+Two assumptions, written down because both broke in one afternoon (2026-12-14) and neither was visible in
+the id itself.
+
+**The toolchain.** The id hashes committed bytes; a build turns those bytes into `app.js`. If two machines can
+turn the same commit into different bytes, the id is not a fact about the commit, however carefully it is
+derived. What pins it is the lockfile: `npm ci` from `cortex/site-src/package-lock.json`, locally and in the
+deploy, so both derive the same id from the same commit. Measured that day: a clean clone with `node_modules`
+removed and `npm ci` run derived the id the commit carried. A dependency that is not locked is the defect, not
+the id.
+
+**The generated files.** If a file is generated and served, the build that writes the manifest has to be the
+thing that generates it. Until that day only the stamper emitted the locale packs, so a stamped tree carried
+268 files and a freshly built one carried 164, and every deploy refused: "the tree is not the build of its own
+source". `build.mjs` emits the packs now.
+
+## The manifest is out of the id on purpose
+
+`manifest-files.json` is generated whole, so it is out of the hash, like `version.json`. That is what lets it
+be a directory walk - it describes every file the site serves, generated ones included, which is what a
+package holds itself against - without the id depending on that list. Proved the only way that proves it:
+the manifest's contents changed from 164 files to 268 and the id did not move (`vb078b4e` both times).
+
+Do not pull it back into the id. That one edit would bring back both defects at once: the id would depend on a
+document the stamp writes, and on whichever files the machine that wrote it happened to have.
+
 ## The trap
 
 A rebase can revert the placeholder. If main moved while you were working, re-run
@@ -176,3 +239,28 @@ declared artifact prefix; a committed file the build rewrites is a second tree).
 
 This is the stamp-twice test applied to the whole output rather than to the id. The id test proves the id is
 a function of the bytes; this one proves the bytes are the ones the repository holds.
+
+## Every byte that ships is in the id, and the git index says which bytes those are
+
+Definition 4 (2026-12-14). The id was derived under a list a person maintained per product, and the lists were
+wrong in the direction that matters: LUCID's 106 `i18n/<code>.js` packs are committed files in the served tree,
+the live site serves them (`/i18n/az-AZ.js` answered 200 with 20,871 bytes), and the list skipped them - so a hand
+edit to a pack changed what shipped and left the id where it was. Two different artifacts could wear one id.
+
+The rule now has no list: **the id covers every byte that ships.** A generated file is covered through the source
+it is generated from; a committed file is its own source. The git index is what tells you which one a file is, so
+the index decides, not a person. A file is left out of the id only when git does not track it.
+
+Two consequences a product has to answer for, and the second is the one that gets forgotten:
+
+- A generated file must be **ignored** beside the served tree, not merely absent from git. An untracked file that
+  nothing ignores sits in the tree undeclared: it ships, it is outside the id, and a deploy that refuses to
+  publish files no commit carries will refuse the tree. PRISM's `.gitignore` for its packs lives outside the web
+  tree because a `.gitignore` inside a served tree is itself a served file and moves the id. CORTEX learned the
+  same lesson the hard way on 2026-12-14 with 104 packs.
+- The source a generated file comes from must be **tracked and complete**. A pack generated from a `.json` that
+  is missing a language ships a language with nothing behind it, and no id will tell you. Measured for CORTEX on
+  2026-12-14: 104 languages offered in `i18n/index.json`, 104 pack `.json`, no orphans either way, none empty.
+
+`tools/ci/lint-served-tree-declarations.mjs` is the check: every file in a served tree must be tracked or
+ignored, and an undeclared file is named with what to do about it.

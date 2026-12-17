@@ -1,0 +1,84 @@
+name: Al-Hayat code editor - real IME composition (emulator only)
+# The editor paints its own text so an Arabic run keeps its punctuation where an Arabic reader expects it,
+# and the caret lives in the rendered text. That makes real input-method composition the thing worth
+# testing - a composed word landing intact, a caret that stays where the composer put it, and an undo that
+# steps back sensibly. adb's `input text` injects key events and produces NO composition, so it cannot
+# stand in for a keyboard and this workflow never uses it.
+#
+# What it does: builds the bidi tree, serves its app/ on the runner, opens it in Chrome on an emulator with
+# Gboard installed and selected, taps the on-screen keys to compose, records the screen, and reads the
+# editor's own state out of the page. A build that cannot get genuine composition reports COULD-NOT-RUN with
+# the reason - it never reports a pass.
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_tag:
+        description: 'Release tag carrying the bidi source tar'
+        required: true
+        default: 'ci-handoff-alhayat'
+      bundle_name:
+        description: 'Asset name of the bidi source tar'
+        required: true
+        default: 'alhayat-room-bidi-src.tar.gz'
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  ime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Fetch the bidi tree
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          TAG: ${{ inputs.bundle_tag }}
+          NAME: ${{ inputs.bundle_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p src && gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$NAME" --dir src \
+            || { echo "COULD-NOT-RUN: $TAG has no readable asset $NAME"; exit 3; }
+          tar xzf "src/$NAME" -C src
+          ls src/alhayat-room
+          test -f src/alhayat-room/app/app.js || { echo "COULD-NOT-RUN: the bundle carries no app/app.js"; exit 3; }
+          grep -q 'contenteditable\|contentEditable' src/alhayat-room/app/app.js \
+            && echo "the editor paints its own text (a contenteditable surface)" \
+            || echo "note: app.js carries no contenteditable - reading the editor surface may need a different selector"
+      - name: Serve the app on a port the emulator can reach
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd src/alhayat-room/app
+          ( python3 -m http.server 8080 --bind 0.0.0.0 >/tmp/http.log 2>&1 & )
+          sleep 2
+          curl -sS -o /dev/null -w "the app answers %{http_code} on the runner\n" http://127.0.0.1:8080/
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Compose with a real keyboard, and record it
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          APP_URL: http://10.0.2.2:8080/
+        with:
+          api-level: 33
+          target: google_apis_playstore
+          arch: x86_64
+          profile: pixel_2
+          cores: 4
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -memory 6144 -no-boot-anim -no-metrics
+          script: bash tools/release/alhayat-bidi-ime.sh
+      - name: The recording and the stills
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alhayat-bidi-ime
+          path: ev/
+          if-no-files-found: warn

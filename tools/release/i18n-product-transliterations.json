@@ -1,0 +1,12 @@
+{
+  "_note": "Known spellings of a product name in another script. The names gate only looks at a cell when the English key names the product, so a name that appears only inside a translated value - transliterated into Arabic or Cyrillic while the English text never mentions it - is invisible to it. This list closes that hole for the spellings we know, and its silence means only 'none of the known spellings appear', which is a claim a list can make honestly. Adding a spelling is one line here, and the diff is readable.",
+  "_how_to_add": "Add the spelling under the product it belongs to, with where it was seen. If the spelling is also an ordinary word in a language we ship, say so in that entry's note: a transliteration that collides with a common word will fire on legitimate text, and that is a decision for a person, not a matcher.",
+  "entries": [
+    { "product": "LUCID", "spelling": "لوسيد", "script": "Arabic", "seen": "reported by main 2026-12-14 as the spelling Arabic uses for the product" },
+    { "product": "PRISM", "spelling": "بريزم", "script": "Arabic", "seen": "PRISM/ar pack before it was fixed at d6afad7b4" },
+    { "product": "IDENT", "spelling": "أيدنت", "script": "Arabic", "seen": "reported by main 2026-12-14 as the spelling Arabic uses for the product" },
+    { "product": "DATUM", "spelling": "داتوم", "script": "Arabic", "seen": "PRISM/ar pack before it was fixed at d6afad7b4" },
+    { "product": "CORTEX", "spelling": "ЦОРТЕКС", "script": "Cyrillic", "seen": "CORTEX desk sr before it was fixed at 409d3812d" },
+    { "product": "LUCID", "spelling": "קאָד קאַנוואַס", "script": "Hebrew", "seen": "LUCID yi for the feature name Code Canvas, fixed at 409d3812d; listed under LUCID because that is the product whose interface it is", "note": "a feature name rather than a product name" }
+  ]
+}

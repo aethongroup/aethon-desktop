@@ -1,0 +1,33 @@
+name: Patch derive-downloads, one-shot
+# Why this exists: tools/release/derive-downloads.mjs cannot be edited through the web editor - it is
+# 350 KB, past the 256 KB a single write carries - and it is the file that stops every downloads-page
+# run at GitHub's 1,000-result ceiling. So the patch travels as two small files the runner reads and
+# applies, and this workflow is deleted once the commit is on main.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: patch-derive-graphql
+  cancel-in-progress: false
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Apply the patch and print what it wrote
+        run: node tools/release/patch-derive-graphql.mjs
+      - name: Push it to a branch, never to main
+        run: |
+          set -euo pipefail
+          git config user.name "instinct-agent"
+          git config user.email "instinct-agent@users.noreply.github.com"
+          git add tools/release/derive-downloads.mjs
+          if git diff --cached --quiet; then echo "nothing to commit: the patch changed no bytes"; exit 0; fi
+          git checkout -b derive-graphql-cursor
+          git commit -m "derive-downloads: read the release list by cursor, past GitHub's 1,000-result ceiling"
+          git push -f origin HEAD:refs/heads/derive-graphql-cursor
+          echo "branch derive-graphql-cursor carries the patch; open a pull request from it"

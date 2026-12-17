@@ -1,0 +1,78 @@
+{
+ "what": "Strings that walk a person through the phone's own settings. They are not prose with a label in them: they are a path through menus whose names the phone itself translates. A machine translation of the whole line renames menus that do not exist on that phone, so the person cannot follow it, and the route refuses the line when the label is kept (untranslated_fragment) - both ends are wrong, which is why these are hand work.",
+ "handling": "Translate the prose, keep every menu name exactly as the phone shows it in that language. That needs a reader of the language, so it is not a fill. The labels to keep are listed per string so nobody has to re-derive them.",
+ "labels_to_keep": [
+  "Settings",
+  "Apps",
+  "CORTEX",
+  "Notifications",
+  "Notification access",
+  "App info",
+  "Allow",
+  "Allow restricted settings",
+  "On",
+  "three dots (top right)",
+  "Layout",
+  "Only my picked apps"
+ ],
+ "strings": [
+  {
+   "english": "Notification access",
+   "keep": [
+    "Notification access"
+   ],
+   "note": "a menu name on its own; it is the phone's own label, so it may already be right in a locale that localises the settings app and wrong where the phone shows English"
+  },
+  {
+   "english": "Turn on CORTEX in the Notification access screen, then come back.",
+   "keep": [
+    "CORTEX",
+    "Notification access"
+   ],
+   "note": "one sentence around one label"
+  },
+  {
+   "english": "Turn on CORTEX in Notification access. If it is greyed out, open App info first: the three dots, then Allow restricted settings. Until then the panel stays empty.",
+   "keep": [
+    "CORTEX",
+    "Notification access",
+    "App info",
+    "Allow restricted settings"
+   ],
+   "note": "two sentences, three labels"
+  },
+  {
+   "english": "1. Settings > Apps > CORTEX > the three dots (top right) > Allow restricted settings.",
+   "keep": [
+    "Settings",
+    "Apps",
+    "CORTEX",
+    "Allow restricted settings"
+   ],
+   "note": "a numbered path; the arrows and the numbering are part of the path"
+  },
+  {
+   "english": "2. Settings > Notifications > Notification access > CORTEX > On, then Allow.",
+   "keep": [
+    "Settings",
+    "Notifications",
+    "Notification access",
+    "CORTEX",
+    "On",
+    "Allow"
+   ],
+   "note": "a numbered path; 'On' is a switch label"
+  },
+  {
+   "english": "Home is set to show every app, so installing marks it as yours. Settings > Layout > Only my picked apps shows just the ones you install.",
+   "keep": [
+    "Settings",
+    "Layout",
+    "Only my picked apps"
+   ],
+   "note": "two sentences around one path"
+  }
+ ],
+ "measured": "2026-12-15, from cortex/site-src/public/i18n/en.json: 6 strings, short in 49 to 67 of 105 packs each.",
+ "owner": "a person who reads the language, per locale. Not the route."
+}

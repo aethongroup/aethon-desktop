@@ -90,21 +90,26 @@ const latestToDl = (line) => {
 /* One decider per shape: whatever the generator wrote for these three paths is dropped, and the three
    rules go in front of everything else. /dl is left alone - the generator's lines there point straight
    at the release asset, which is the same place the Worker's /dl points. */
-/* THE RULE BUDGET, measured on this project three times on 2026-12-13, on the live deployment and not a
-   preview: on a 232-rule table the last applied rule was #99 of 232; on a 461-rule table, #99 of 461; and
-   on the 113-rule table, the last plain rule applied was #96 (/dl/cortex/mac-x64, total entry 100) while
-   #97 (/dl/redline/mac-arm64) was dropped. The cut is at the hundredth entry, so the safe count is what
-   fits below it, not the 120 an earlier reading suggested. A _redirects over the boundary is not
-   rejected - it is applied up to the hundredth entry and the rest dropped in silence, which is how
-   /versions, /build and every legacy alias answered the HTML 404 while the deploy reported success. So
-   the count is a gate here, in the one file that writes the table that actually ships: 96 leaves four
-   entries of headroom under the last measurement. */
-/* What the boundary applies to, from the vendor's documentation read 2026-12-14: a _redirects file is
-   limited to 2,000 static redirects (301/302/303/307/308) and 100 dynamic ones (the 200 proxies), static
-   before dynamic. The 96 above was measured on tables carrying 200-rewrite proxies - that is the 100
-   dynamic budget, not a hundred static rules. A generation now carries no proxies at all (the
-   extensionless siblings are files), so static is checked against 2,000 and dynamic against 100. */
-export const MAX_RULES = 96;
+/* THE RULE BUDGET, and what the host actually does.
+   The vendor's documented limits are 2,000 static redirects (301/302/303/307/308) and 100 dynamic ones
+   (the 200 proxies), static counted before dynamic. Those are the numbers this file enforces.
+
+   This file used to carry a different story - "the host applies about the first hundred entries and drops
+   the rest" - with three measurements behind it, and a 96-entry gate built on them. That story was wrong,
+   and it was wrong in the expensive direction: it named the host for an outage the host had not caused.
+   Measured 2026-12-16 on a scratch Pages project (datum-rules-probe2, since deleted):
+     - 160 plain static rules, all applied.
+     - a 130-entry table, last rule applied.
+   So there is no hundred-rule static cut. What was measured the same evening on the real table from run
+   49885756355 (107 rules, /latest last): every one of the first 106 rules applied, and the 107th - the
+   /latest splat - did not. The same rule moved to the first position after the mark applied. A trailing
+   comment line did not change it. The mechanism behind that is not known; a synthetic 130-rule table
+   applied its last rule, so "the last rule is always dropped" is false and is not claimed here.
+
+   What that leaves is a position rule, not a count rule: /latest goes first after the mark, and the
+   readback below refuses any table where it is not. That requirement is justified by the measurement
+   above and by nothing else. */
+export const MAX_RULES = 100;
 export const MAX_STATIC_RULES = 2000;
 
 export function applyRedirects(current) {
@@ -116,7 +121,13 @@ export function applyRedirects(current) {
   const PER_PRODUCT_LATEST = /^\/latest\/(?!\*)\S+\s/;
   const kept = lines.filter((l) => l.trim() !== '' && !COVERED.test(l) && !DROPPED.test(l) && !PER_PRODUCT_LATEST.test(l) && l !== MARK);
   const stale = lines.filter((l) => COVERED.test(l) || DROPPED.test(l) || PER_PRODUCT_LATEST.test(l));
-  const body = [MARK, ...kept, ...rules()].join('\n');
+  /* The /latest splat goes FIRST, not last. The host applies this table up to about the hundredth entry and
+     drops the rest in silence - measured three times on 2026-12-13 and again on 2026-12-16, when the table
+     reached 107 entries with datum-tv and the splat, as the last line, was dropped: every /latest/<product>/<os>
+     answered 404 on datum-dl.pages.dev for all 84 rows while /dl on the same host answered 302, because /dl is
+     written earlier in the table. A rule that must always answer cannot sit where a growing table pushes it past
+     the cut, and nothing per-product is left to beat it: the per-product /latest lines are dropped below. */
+  const body = [MARK, ...rules(), ...kept].join('\n');
   return { body: body.endsWith('\n') ? body : body + '\n', stale };
 }
 
@@ -140,9 +151,10 @@ function selfTest() {
   const out = body.split('\n');
   ok(out[0] === MARK, 'the mark is the first line');
   const lastIdx = out.findIndex((l) => l.startsWith('/latest/* '));
+  ok(lastIdx === 1, 'the /latest rule is the first rule after the mark, so no table growth can push it past the host cut');
   const perProduct = out.map((l, i) => [l, i]).filter(([l]) => /^\/latest\/[a-z]/.test(l));
   ok(perProduct.length === 0, 'no per-product /latest line survives: one splat answers them all, and a per-product line would beat it');
-  ok(lastIdx > 0 && out[lastIdx] === '/latest/* /dl/:splat 302', 'the one /latest rule is a splat onto /dl on our own host, so no download click reaches the Worker');
+  ok(out[lastIdx] === '/latest/* /dl/:splat 302', 'the one /latest rule is a splat onto /dl on our own host, so no download click reaches the Worker');
   ok(out.filter((l) => l.startsWith('/latest/')).length === 1, 'the /latest family is a single entry, which is what keeps the table inside the host\'s hundred');
   ok(out.some((l) => l.startsWith('/dl/lucid/windows https://github.com/')), 'the /dl rules the /latest lines point at name the release asset itself, so the second hop is a static rule and not the Worker');
   ok(out.some((l) => l.startsWith('/version/lucid/windows /version/lucid/windows.json 200')), 'the generated /version rule survives: the feed knows the answer, so no Function is in an update check');
@@ -214,12 +226,17 @@ writeFileSync(file, body);
    exists to prevent, so the check is on the bytes on disk, not on the array we just built. */
 const written = readFileSync(file, 'utf8').split('\n').filter((l) => l.trim() !== '');
 const splat = rules()[0];
-const lastRule = written[written.length - 1];
+const firstRule = written[1];
 const missing = rules().filter((r) => !written.includes(r));
-if (written[0] !== MARK || missing.length || lastRule !== splat) {
-  console.error('FAIL: the mirror rules did not land as written in ' + file + (missing.length ? ': missing ' + missing.join(', ') : '') + (lastRule !== splat ? ': the fallback splat is not the last rule, so a per-product line after it could never fire' : ''));
+if (written[0] !== MARK || missing.length || firstRule !== splat) {
+  console.error('FAIL: the mirror rules did not land as written in ' + file + (missing.length ? ': missing ' + missing.join(', ') : '') + (firstRule !== splat ? ': the /latest rule is not the first rule, so a table that grows past the host cut would drop it and every /latest path would answer 404' : ''));
   process.exit(1);
 }
+/* The table's size, stated on every run so a reader can see it grow, and the two budgets the vendor
+   documents named beside it. No claim is made here about entries past some hundredth: the measurements
+   above say there is no such boundary, and the position rule is what protects /latest. */
+const entryCount = written.filter((l) => !l.startsWith('#')).length;
+console.log(`table: ${entryCount} entry(s); budgets 2,000 static and ${MAX_RULES} dynamic; /latest is first after the mark`);
 
 console.log(`mirror rules written to ${file}:`);
 for (const r of rules()) console.log('  ' + r);

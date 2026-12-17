@@ -15,7 +15,10 @@ import path from 'path';
 import vm from 'vm';
 import { sourceCountDefects } from './i18n_plural_forms.mjs';
 
-const ROOT = '/tmp/m15';
+/* The repository, not a scratch copy of it. This read '/tmp/m15' - somebody's working directory on the day it
+   was written - so the gate either crashed or, on a machine that had that path, measured a tree nobody ships.
+   A gate that reads a stale copy is worse than one that cannot run: it answers about bytes that are not here. */
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '../..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const ALIAS = { jw: 'jv', fil: 'tl', nb: 'no' };
 const base = (c) => { const b = String(c).split('-')[0]; return ALIAS[b] || b; };
@@ -44,24 +47,52 @@ function declared(file) {
   try { const r = JSON.parse(read(file)); return new Set(((r.declared_english_fallback || {}).locales || []).map((x) => base(x.code))); } catch (e) { return new Set(); }
 }
 
-const prismIdx = JSON.parse(read('prism/desk-src/app/i18n/index.json'));
-const lucidCtx = { window: {} }; vm.createContext(lucidCtx); vm.runInContext(read('lucid-web/i18n.js'), lucidCtx);
-const eonCtx = { window: {} }; vm.createContext(eonCtx); vm.runInContext(read('eon-web/i18n/index.js'), eonCtx);
+/* Each product's packs are read when its own row is built. A product whose packs are not here then becomes a
+   NOT MEASURED row carrying the reason, instead of an exception thrown while the module loads - which is what
+   FORGE site did: it read forge-site/i18n at the top of the file, so the census died before printing a single
+   row and every other product's numbers went with it. A census that cannot name one product must still name the
+   others. */
+const PRODUCTS = [];
+const notMeasured = [];
+function measure(name, build, originFile) {
+  try {
+    const [codes, packs] = build();
+    PRODUCTS.push([name, codes, packs, originFile]);
+  } catch (e) {
+    notMeasured.push([name, 'its packs could not be read here: ' + String((e && e.message) || e).slice(0, 100)]);
+  }
+}
 
-const PRODUCTS = [
-  ['PRISM', (prismIdx.languages || []), jsonPacks('prism/desk-src/app/i18n', ['index.json']), 'tools/release/prism-i18n-origin.json'],
-  ['LUCID', (lucidCtx.window.LUCID_LANGS || []).map((x) => x[0]), jsPacks('lucid-web/i18n', 'LUCIDTR', ['folder-seeds.js', 'en.js']), 'lucid-web/i18n/origin.json'],
-  ['EON', (eonCtx.window.EONLANGS || []).map((x) => x[0]), jsPacks('eon-web/i18n', 'EONTR', ['index.js', 'provenance.js']), 'eon-web/i18n-origin.json'],
-  ['FORGE site', fs.readdirSync(path.join(ROOT, 'forge-site/i18n')).filter((f) => f.endsWith('.json')).map((f) => f.replace('.json', '')), jsonPacks('forge-site/i18n'), 'forge-site/i18n-origin.json'],
-  ['CORTEX desk', fs.readdirSync(path.join(ROOT, 'cortex/desk-src/app/i18n')).filter((f) => f.endsWith('.json') && !['index.json', 'notice.json', 'origin.json'].includes(f)).map((f) => f.replace('.json', '')), jsonPacks('cortex/desk-src/app/i18n', ['index.json', 'notice.json', 'origin.json']), 'cortex/desk-src/app/i18n-origin.json'],
-];
+measure('PRISM', () => {
+  const idx = JSON.parse(read('prism/desk-src/app/i18n/index.json'));
+  return [(idx.languages || []), jsonPacks('prism/desk-src/app/i18n', ['index.json'])];
+}, 'tools/release/prism-i18n-origin.json');
+
+measure('LUCID', () => {
+  const ctx = { window: {} }; vm.createContext(ctx); vm.runInContext(read('lucid-web/i18n.js'), ctx);
+  return [(ctx.window.LUCID_LANGS || []).map((x) => x[0]), jsPacks('lucid-web/i18n', 'LUCIDTR', ['folder-seeds.js', 'en.js'])];
+}, 'lucid-web/i18n/origin.json');
+
+measure('EON', () => {
+  const ctx = { window: {} }; vm.createContext(ctx); vm.runInContext(read('eon-web/i18n/index.js'), ctx);
+  return [(ctx.window.EONLANGS || []).map((x) => x[0]), jsPacks('eon-web/i18n', 'EONTR', ['index.js', 'provenance.js'])];
+}, 'tools/release/eon-web-i18n-origin.json');
+
+measure('CORTEX desk', () => [
+  fs.readdirSync(path.join(ROOT, 'cortex/desk-src/app/i18n')).filter((f) => f.endsWith('.json') && !['index.json', 'notice.json', 'origin.json'].includes(f)).map((f) => f.replace('.json', '')),
+  jsonPacks('cortex/desk-src/app/i18n', ['index.json', 'notice.json', 'origin.json']),
+], 'cortex/desk-src/app/i18n-origin.json');
 
 /* A product whose packs are not in this tree is a row, not an absence. Leaving ORION out of this list made the
    census report five products' worth of coverage with nothing saying a sixth existed: a reader concludes the
    fleet is covered, which is a green about a tree this census never read. It answers NOT MEASURED, never 0,
    and carries the same reason tools/i18n/source-gate.py gives for the same product. */
 const NOT_MEASURED = [
-  ['ORION', 'packs live in aethongroup/orion-web, not in this tree']
+  ['ORION', 'packs live in aethongroup/orion-web, not in this tree'],
+  /* FORGE site sat in the measured list and read forge-site/i18n at module load, so the whole census threw
+     before printing a row. Its packs are not in this tree either; the same rule that keeps ORION a row keeps
+     FORGE a row, rather than a crash that hides every other product's numbers. */
+  ['FORGE site', 'packs live in aethongroup/forge-site; there is no forge-site/i18n in this tree'],
 ];
 
 /* PRISM's ar and en live in the page's inline dictionaries, not in a file pack, so they are produced
@@ -111,14 +142,15 @@ for (const [name, codes, packs, originFile] of PRODUCTS) {
     + (affected.size ? `  locales affected: ${affected.size}` : '')
     + (ruledN ? `  (+${ruledN} ruled not-a-plural: tools/release/i18n-count-strings-ruled.json)` : ''));
 }
-for (const [name, why] of NOT_MEASURED) console.log(`${name.padEnd(12)} NOT MEASURED: ${why}`);
+for (const [name, why] of [...NOT_MEASURED, ...notMeasured]) console.log(`${name.padEnd(12)} NOT MEASURED: ${why}`);
 {
   const tot = pluralRows.reduce((a, r) => a + r[1], 0);
   console.log(`\ncount strings that cannot carry plural forms: ${tot} across ${pluralRows.filter((r) => r[1]).length} of ${pluralRows.length} product(s) measured here`
     + (tot ? ' (' + pluralRows.filter((r) => r[1]).map(([n, c]) => n + ' ' + c).join(', ') + ')' : ''));
   console.log('  These are source shapes, not translations: a number written into a sentence, or a form set keyed one/other/zero. A locale cannot fix one, and no key count sees it.');
 }
-console.log(`\nproducts: ${PRODUCTS.length + NOT_MEASURED.length}  measured here: ${PRODUCTS.length}  not measured here: ${NOT_MEASURED.length}`
-  + (NOT_MEASURED.length ? ' (' + NOT_MEASURED.map(([n]) => n).join(', ') + ')' : ''));
+const allNot = [...NOT_MEASURED, ...notMeasured];
+console.log(`\nproducts: ${PRODUCTS.length + allNot.length}  measured here: ${PRODUCTS.length}  not measured here: ${allNot.length}`
+  + (allNot.length ? ' (' + allNot.map(([n]) => n).join(', ') + ')' : ''));
 console.log('\nlanguages unreachable in at least one product: ' + [...unionUnreachable].sort().join(' '));
 console.log(`route vocabulary: ${ROUTE.size} language codes (tools/release/translation-route-languages.json)`);

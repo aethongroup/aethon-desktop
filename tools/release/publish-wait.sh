@@ -69,9 +69,9 @@ if [ "${1:-}" = "--self-test" ]; then
   printf '#!/usr/bin/env bash\nexit 0\n' > "$tmpw/bin/gh"
   chmod +x "$tmpw/bin/gh"
   since_iso="$(date -u -d "@$(( $(date -u +%s) - 1 ))" +%Y-%m-%dT%H:%M:%SZ)"
-  t0=$(date -u +%s)
+  t0=$(cut -d' ' -f1 /proc/uptime)
   PATH="$tmpw/bin:$PATH" GITHUB_REPOSITORY=o/n bash "$0" --tag t --need x --checks 8 --interval 1 --since "$since_iso" --job-budget-seconds 3 --reserve-seconds 0 > "$tmpw/out.txt" 2>&1; wrc=$?
-  elapsed=$(( $(date -u +%s) - t0 ))
+  elapsed=$(awk -v a="$t0" -v b="$(cut -d' ' -f1 /proc/uptime)" 'BEGIN{printf "%d", b-a}')
   # 3, not 1: a wait that never saw the asset did not measure anything, and this script's own ending says
   # so - "COULD-NOT-RUN: out of time, not out of checks", with "This is NOT a broken publish" under it. The
   # exit code has to agree with the sentence, or a caller reading 1 publishes nothing and tells a person
@@ -90,6 +90,7 @@ if [ "${1:-}" = "--self-test" ]; then
 case "$1" in
   release) exit 0 ;;
   run) echo "123 completed failure" ;;
+  api) echo "mac concluded cancelled after 0 step(s)" ;;
 esac
 exit 0
 STUB
@@ -97,6 +98,10 @@ STUB
   PATH="$tmpw/bin2:$PATH" GITHUB_REPOSITORY=o/n bash "$0" --tag t --need x --checks 8 --interval 1 --since "$since_iso" --siblings sibling.yml --job-budget-seconds 2400 --reserve-seconds 0 > "$tmpw/out2.txt" 2>&1; wrc2=$?
   [ "$wrc2" = "1" ] || { echo "self-test FAIL: a wait whose sibling concluded failure exited $wrc2, wanted 1 (a real failure, not an unknown)"; st=1; }
   grep -q 'BLOCKED: sibling.yml run 123 concluded failure' "$tmpw/out2.txt" || { echo "self-test FAIL: the sibling's failure was not named: $(tail -1 "$tmpw/out2.txt")"; st=1; }
+  # A run that says failure while its only job says cancelled with no steps is the shape run 49366702963 had,
+  # and the message has to carry both facts or a cancel reads as a failed build.
+  grep -q 'its jobs: mac concluded cancelled after 0 step(s)' "$tmpw/out2.txt" || { echo "self-test FAIL: the sibling's job conclusions were not printed: $(tail -2 "$tmpw/out2.txt")"; st=1; }
+  grep -q 'runner-side cancel, not a failure of the build' "$tmpw/out2.txt" || { echo "self-test FAIL: a job cancelled with no steps was not named as a runner-side cancel"; st=1; }
   rm -rf "$tmpw"
   [ "$st" = "0" ] && echo "self-test: the wait stops itself before the job's own timeout (2400s budget, 120s reserve), an unbounded wait never expires, a 3s budget stops a loop that could have run 8s and exits 3 because nothing failed, and a sibling that concluded failure exits 1"
   exit "$st"
@@ -138,6 +143,19 @@ if [ -z "$since" ]; then
   [ -n "$since" ] || since="1970-01-01T00:00:00Z"
 fi
 start_epoch="$(date -u -d "$since" +%s 2>/dev/null || echo 0)"
+# The clock this loop is bounded by, read once and then advanced by a monotonic source. Comparing two
+# wall-clock readings is what makes a bounded wait unbounded: a step backwards moves the deadline away
+# from the loop, so "out of time, not out of checks" never comes and a job hangs until the runner kills
+# it. /proc/uptime cannot step. start_epoch stays the real epoch, because it is what the deadline is
+# anchored to and what the sentences print; only the advance comes from uptime.
+mono0="$(cut -d' ' -f1 /proc/uptime 2>/dev/null || echo "")"
+now_epoch() { # the start epoch advanced by monotonic seconds
+  if [ -n "$mono0" ]; then
+    awk -v a="$start_epoch" -v b="$mono0" -v c="$(cut -d' ' -f1 /proc/uptime)" 'BEGIN{printf "%d", a + (c - b)}'
+  else
+    date -u +%s
+  fi
+}
 # A bound measured from 1970 is not a bound: when the run's own start could not be read, the wait runs
 # unbounded and says so, rather than failing at once on an arithmetic artefact of an empty read.
 if [ -n "$budget" ] && [ "$start_epoch" -le 0 ]; then
@@ -146,7 +164,7 @@ if [ -n "$budget" ] && [ "$start_epoch" -le 0 ]; then
 fi
 deadline="$(deadline_for "$start_epoch" "$budget" "$reserve")"
 if [ -n "$deadline" ]; then
-  left=$(( deadline - $(date -u +%s) ))
+  left=$(( deadline - $(now_epoch) ))
   if [ "$left" -le 0 ]; then
     echo "FAIL: the job's own budget is already spent (start $since, budget ${budget}s, reserve ${reserve}s), so this wait would be cut off with the job and say nothing."
     echo "      Nothing is published; the release stays a draft. Fix the leg that is slow, or raise timeout-minutes and this budget together."
@@ -187,6 +205,22 @@ for i in $(seq 1 "$checks"); do
         esac
       elif [ "$cc" = "failure" ] || [ "$cc" = "cancelled" ] || [ "$cc" = "timed_out" ]; then
         echo "BLOCKED: $wf run $id concluded $cc, so $tag cannot complete. Nothing is published; the release stays a draft."
+        # The run's conclusion is not the whole story, and on 14 December it was not even the true one for a
+        # reader: run 49366702963 of lucid-build-mac.yml reports conclusion "failure" from the run API while
+        # its only job reports "cancelled" with 0 steps and no retained log. Those two need different next
+        # actions - a failed build is the product, a cancelled job with no steps is a runner that went away -
+        # so each job's own conclusion is printed beside the run's, with how many steps it got through.
+        jobs_line="$(gh api "repos/$repo/actions/runs/$id/jobs" \
+          --jq '[.jobs[] | "\(.name) concluded \(.conclusion // .status) after \(.steps|length) step(s)"] | join("; ")' 2>/dev/null || true)"
+        if [ -n "$jobs_line" ]; then
+          echo "         its jobs: $jobs_line"
+          case "$jobs_line" in
+            *"cancelled after 0 step(s)"*)
+              echo "         read that as a runner-side cancel, not a failure of the build: a job that never ran a step never built anything to be wrong" ;;
+          esac
+        else
+          echo "         its jobs: could not be read, so this is the run's conclusion alone"
+        fi
         echo "         the leg to read: https://github.com/$repo/actions/runs/$id"
         exit 1
       fi
@@ -194,7 +228,7 @@ for i in $(seq 1 "$checks"); do
   fi
 
   if [ -n "$deadline" ]; then
-    now="$(date -u +%s)"
+    now="$(now_epoch)"
     expired="$(wait_expired "$now" "$deadline")"
     [ -n "$expired" ] || { echo "FAIL: the deadline could not be compared (wait_expired printed nothing for deadline '$deadline'), so this wait has no bound and will not stop itself"; exit 1; }
     if [ "$expired" = "1" ]; then
@@ -208,7 +242,7 @@ for i in $(seq 1 "$checks"); do
   else
     nap="$interval"
   fi
-  echo "waiting for:$missing (check $i/$checks${deadline:+, $(( deadline - $(date -u +%s) ))s left in the job})"
+  echo "waiting for:$missing (check $i/$checks${deadline:+, $(( deadline - $(now_epoch) ))s left in the job})"
   sleep "$nap"
 done
 

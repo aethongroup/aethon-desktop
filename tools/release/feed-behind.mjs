@@ -53,7 +53,28 @@ const stable = (v) => {
    difference in the document was that field, and reported "the live feed is still behind the release feed"
    about a live feed that was 51 seconds NEWER. A comparison that reds on the clock is a comparison that can
    never be green twice in a row. */
-const STRIP = new Set(['generated', 'staleAfter', 'checkedAt', 'checkedSha256']);
+/* Every field this comparison excludes, and WHY, one line each. There are two reasons and they are not the
+   same reason:
+     - clock: the field records when a generation ran or when a measurement was taken, so two generations of
+       the same feed differ by construction and the comparison would red forever.
+     - flag: the field's value depends on which command produced the document. The freshness job generates
+       with "--no-check-links --check-sample 1" and the live feed is generated with
+       "--check-links --edge-from-worker", so one side asks the edge for a route and the other does not. Any
+       field whose value depends on that can differ forever without either document being wrong.
+   Measured 2026-12-17: forge/windows carried the same disagreement note on both sides, carried_count 269 on
+   the live feed and 270 on a generation two minutes later, and the freshness job reddened on that difference
+   twice. The note itself stays in the comparison - a note that appears or disappears is a real difference -
+   only the fields that record how many times it has been carried, and when, are excluded. */
+const EXCLUDED = {
+  generated: 'clock',
+  staleAfter: 'clock',
+  checkedAt: 'clock',
+  checkedSha256: 'clock',
+  carried_at: 'clock',
+  carried_count: 'flag',
+  carried_reason: 'flag',
+};
+const STRIP = new Set(Object.keys(EXCLUDED));
 const strip = (v) => {
   if (Array.isArray(v)) return v.map(strip);
   if (v && typeof v === 'object') {
@@ -144,6 +165,20 @@ function selfTest() {
   /* The case that made this job red on 2026-12-13: same content, a later generation's staleAfter. */
   r = behind(doc({ staleAfter: '2026-12-13T04:49:20.880Z' }), doc());
   ok(r.behind === false, 'a different staleAfter alone is not a difference');
+
+  /* The case that made this job red on 2026-12-17: the same carried note on both sides, one generation
+     apart. The counter and its timestamps are excluded; the note is not. */
+  const note = { worker_tag: 'forge-desktop-v1.0.39', feed_tag: 'forge-desktop-v1.0.40', first_seen: '2026-12-13T14:35:33.000Z', seen_count: 1, note: 'The router answers ... and the release list resolves ...' };
+  r = behind(doc({ disagreement: { ...note, carried_forward: true, carried_count: 270, carried_at: '2026-12-17T01:50:01Z', carried_reason: 'Not measured now.' } }),
+             doc({ disagreement: { ...note, carried_forward: true, carried_count: 269, carried_at: '2026-12-17T01:27:07Z', carried_reason: 'Not measured now, and the route was NOT ASKED this generation.' } }));
+  ok(r.behind === false, 'the same carried note one generation apart is not a difference - the counter and its stamps are excluded');
+  /* And the proof that the exclusion did not silence the check: a note that really appears, or really
+     disappears, still reddens. */
+  r = behind(doc({ disagreement: note }), doc());
+  ok(r.behind === true, 'a disagreement note that appears on the live side is still behind');
+  ok(/disagreement/.test(r.why), 'and it names the field it found');
+  r = behind(doc(), doc({ disagreement: note }));
+  ok(r.behind === true, 'a disagreement note that disappeared from the live side is still behind');
 
   // Key order is not content either.
   const reordered = JSON.stringify({ products: JSON.parse(doc()).products, generated: '2026-12-12T06:47:11Z' });

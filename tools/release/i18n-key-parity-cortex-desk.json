@@ -1,0 +1,4703 @@
+{
+ "why": "Known shortfall for cortex/desk-src/app, measured by tools/release/i18n-key-parity.mjs (json shape). One entry per string with the number of packs that do not carry it. The count may only shrink: a key short in more packs than recorded, or a key absent from this file, is red on the push that does it. The same seven keys as the site tree, added to the English reference on 2026-12-16; check-desk-i18n-parity keeps the two dictionaries equal, so they move together.",
+ "measured": "2026-12-16T08:34:56.782Z, i18n-key-parity.mjs --web cortex/desk-src/app over 105 pack(s) against 1174 English key(s): 3869 cell(s) short across 1174 string(s).",
+ "owner": "the language lane",
+ "entries": {
+  "CANNOT TELL": {
+   "packs": 104,
+   "class": "keyset_drift"
+  },
+  "Sites you open in the browser can use the camera. Android asks you each time.": {
+   "packs": 104,
+   "class": "keyset_drift"
+  },
+  "Sites you open in the browser can use the microphone. Android asks you each time.": {
+   "packs": 104,
+   "class": "keyset_drift"
+  },
+  "The browser could not answer the request ({0}), so nothing was granted.": {
+   "packs": 104,
+   "class": "keyset_drift"
+  },
+  "The browser refused it. Allow it in the site settings, then tap Retry.": {
+   "packs": 104,
+   "class": "keyset_drift"
+  },
+  "This app could not be opened. Close it and try again.": {
+   "packs": 104,
+   "class": "keyset_drift"
+  },
+  "This device offers no {0} to the browser, so nothing was granted.": {
+   "packs": 104,
+   "class": "keyset_drift"
+  },
+  "this space": {
+   "packs": 104,
+   "class": "keyset_drift"
+  },
+  "Android 13 and newer keeps the next step greyed out until this is on, because CORTEX was installed from a file": {
+   "packs": 102,
+   "class": "keyset_drift"
+  },
+  "Press again to delete": {
+   "packs": 85,
+   "class": "keyset_drift"
+  },
+  "Android 13 and newer keeps the next step greyed out until this is on, because CORTEX was installed from a file rather than from Play.": {
+   "packs": 72,
+   "class": "keyset_drift"
+  },
+  "Turn on CORTEX in Notification access. If it is greyed out, open App info first: the three dots, then Allow restricted settings. Until then CORTEX shows only its own notifications.": {
+   "packs": 66,
+   "class": "keyset_drift"
+  },
+  "2. Settings > Notifications > Notification access > CORTEX > On, then Allow.": {
+   "packs": 66,
+   "class": "keyset_drift"
+  },
+  "1. Settings > Apps > CORTEX > the three dots (top right) > Allow restricted settings.": {
+   "packs": 65,
+   "class": "keyset_drift"
+  },
+  "This build of CORTEX cannot ask for this permission.": {
+   "packs": 60,
+   "class": "keyset_drift"
+  },
+  "Press again to erase everything on this device": {
+   "packs": 59,
+   "class": "keyset_drift"
+  },
+  "Turn on phone notifications - two screens": {
+   "packs": 54,
+   "class": "keyset_drift"
+  },
+  "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": {
+   "packs": 49,
+   "class": "keyset_drift"
+  },
+  "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": {
+   "packs": 48,
+   "class": "keyset_drift"
+  },
+  "More": {
+   "packs": 4,
+   "class": "keyset_drift"
+  },
+  " is larger than 1 MB.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  " old process records.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  " since ": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "1 hour": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "12-hour": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "24 hours": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "24-hour": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "2D Map": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "2D maps, the 3D world, navigation, places, portals.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "2D maps, the 3D world, places and portals.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "3 days": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "3D World": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "6-digit code or XXXX-XXXX-XXXX-XXXX": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "6-digit code or recovery code": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "7 days": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "; send the secret token separately through a secure channel.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "A gathering place with rooms and announcements.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "A lightweight notes app package.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "A local media player package.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "A name is required": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "A private room for your team.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "A safe on-device calculator.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "A shop front for products. Trading is not enabled in this build.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "A showroom for images and creations.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "A simple to-do list saved on this device.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "A space in CORTEX.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "A teaching space with a stage and seats.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "A weather dashboard package.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "AMOLED Black": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "API": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "API endpoint": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "API endpoint saved.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "APK": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "About CORTEX": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Accent color": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Access duration": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Access log": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Access log failed: ": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Access to all files": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Account": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Account ID": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Account security activity, active access and failed sign-in attempts over the last 7 days. Response controls run in simulation only and never revoke access automatically.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Account, exploration, basic creation, community.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Acknowledged": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Active": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Active devices": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Active in this build": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Active processes": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Active sessions": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Add": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Add a site to the home screen from the Browser": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Add a task...": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Add city": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Add photo": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Add photos": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Add this secret to your authenticator app: ": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Add to dock": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Add to home": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Add your channels": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Additional languages": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Address": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Address not found": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Admin": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Advanced tools, larger spaces, statistics.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Airplane": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Alert on new devices": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Alert on repeated failed sign-ins": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "All": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "All CORTEX data in this build is stored in this browser only.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "All apps": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "All apps on home": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "All channels": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "All files access": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "All severities": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "All statuses": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Allow": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Allow access to all files": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Allow access to manage all files for CORTEX, then come back.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Allow brightness control": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Allow notification access": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Allowed permissions: storage, notifications, network, filesystem": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Already processing": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Android app": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Android may ask you to allow installs from this source the first time.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Anyone will be able to create a world or a service under clear content and safety policies, with reporting and review. Freemium: the basic experience stays free; professional tools are paid later, never basic access.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "App": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "App ID": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "App Runtime": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "App info": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "App manifests, starter projects and validation.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Appearance": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Apply filters": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Approve": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Apps": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Apps layout": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Apps you can install": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Apps you open appear here.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Arctic Blue": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Arena (red and white)": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Asr": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Audit integrity": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Audit verification has not been run.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Auditor access governance": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Auditor label": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Auditor shares load on request.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Auditor token copied.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Aurora (default)": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Aurora Glass": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Authenticator code": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Authenticator or recovery code (if enabled)": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Auto": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Auto (fill screen)": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Available updates": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Avatar": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "BLOCKED": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Back": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Back on the home screen": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Backup created but browser download was unavailable.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Backup failed: ": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Battery": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Battery optimization": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Beijing": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Berlin": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Blocked. Open the site or app settings and allow notifications, then tap Retry.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Blocked. Open the site or app settings, allow it, then tap Retry.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Blue rays": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Bluetooth": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Bookmark": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Bookmarks": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Bookmarks and history": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Both builds are signed with the same key and update independently.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Bottom": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Brightness": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Browse phone storage in Files.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Browser": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Browser status": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Buffering...": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Build a space from a template and get a shareable address.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Build and publish a world from this screen.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Build it in Studio": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Built in": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Built into CORTEX": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Built-in catalog": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Business": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "CORTEX Android 5.15.1": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "CORTEX App Marketplace": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "CORTEX Cloud Identity & Sync": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "CORTEX ECOSYSTEM": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "CORTEX ID": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "CORTEX Market": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "CORTEX Notes": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "CORTEX OS": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "CORTEX Player": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "CORTEX Weather": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "CORTEX applet": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "CORTEX files": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "CORTEX for Android": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "CORTEX for Android comes in two builds.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "CORTEX for Android comes in two builds. The plain one installs from your browser like every other app, and Android may ask you to allow installs from this source the first time.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "CORTEX is a web OS that runs in your browser, not a native operating system.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "CORTEX is an integrated digital environment: one identity, one address space (cortex://), and six connected systems — CORTEX OS, WORLD, NETWORK, IDENTITY, CREATOR and MARKET.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "CORTEX is running as a launcher shell.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "CORTEX picks files from your phone through the Android file picker. You choose each file, and CORTEX keeps a copy in CORTEX files.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "CORTEX protocol": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "CORTEX runtime diagnostics and maintenance": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "CORTEX works offline: the apps you opened and your language stay available without a connection.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "CPU cores": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Cairo": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Calculator": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Camera": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Campus": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Cancel": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Cannot play this stream.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Cards": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Carousel": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Catalog validation failed.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Category": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Change": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Change account password": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Change language": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Change password": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Changing backgrounds": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Check for updates": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Check updates": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Checking for updates…": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Choose CORTEX in the Home app screen, then come back.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Choose how your phone apps are arranged on the home screen.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Choose the style of the home screen and which app opens first.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Circle": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "City neon": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "City night": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Classic": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Classroom": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Clear": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Clear all": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Clear done": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Clear event history": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Clear history": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Clipboard unavailable; select and copy the token manually.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Close": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Close all": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Close tab": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Cloud Identity": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Cloud Identity & Sync": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Cloud account": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Cloud endpoint, sign-in, devices and sync.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Columns": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Commerce world demo: storefronts and market stalls. Trading is not enabled.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Community space": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Configure account-scoped detection rules. Enforce mode is reserved for future response actions; current rules only monitor and alert.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Configured": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Confirm and enable": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Connect to a separately deployed CORTEX-compatible API. No cloud server is bundled with this client.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Connected": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Connection changed": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Connection speed and RTT are browser-provided estimates, not an internet speed test. Queue tasks exist only while this page remains open.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Connection status, request queue and diagnostics.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Connectivity, connection hints and deferred tasks": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Contacts": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Convert length, mass, volume, speed, data and temperature.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Converter": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Copied": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Copy": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Copy address": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Copy result": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Copy token": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Core": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Could not check for updates.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Could not create profile": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Could not create project": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Could not load this link (blocked or offline). Import the file instead.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Could not read that image.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Could not read this folder.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Could not share the link": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Countdown": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Create": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Create a project in Developer Studio first.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Create a share to generate a one-time token.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Create a space": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Create a time-limited, read-only share of a verified signed report. The auditor opens": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Create and manage CORTEX app manifests and starter projects. Project source is not executed by this build.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Create and manage spaces, stores, apps and worlds.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Create another": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Create external anchor": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Create identity": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Create profile": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Create project": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Create publisher profile": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Create read-only access": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Create restore point": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Create your CORTEX identity": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Create your own space": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Created": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Creator": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Creator Pro": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Credentials are not saved. Use HTTPS in production. Local endpoint exceptions are limited to localhost development.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Crimson Arena": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Critical": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Cube": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Current password": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Cyber Yellow": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "DATUM Campus": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "DATUM GLOBAL": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "DEMO": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "DEMO WORLD": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Data": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Deck": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Deep Space": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Deep nebula": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Default home app": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Delete": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Delete all my photos": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Delete local identity": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Delete this photo": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Delete this space and its layout?": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Deleted {0}.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Deleting removes this identity from this device. If you listed it, the directory entry stays.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Demo content": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Demo world: content is a sample, not a live service.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Description": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Desert": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Desert Sand": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Design preview — payments are not enabled and nothing is charged.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Desktop": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Desktop installer": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Desktop mode has movable windows, a Start menu and keyboard shortcuts. Phone mode has full-screen apps and an app switcher. CORTEX is a web OS in your browser, not a native operating system.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Desktop style": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Desktop, windows, browser, files, apps, notifications, settings, sync.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Developer": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Developer Accounts": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Developer Studio": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Developer project": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Device list loads on request.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Device management": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Device storage": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Dhuhr": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Diagnostic change queued.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Diagnostics are local to this browser. A diagnostics backup does not include credentials, arbitrary app data, or a full device image.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Diagnostics backup exported.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Diagnostics refreshed.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Diagonal stripes": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Different on each page": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Digital Souk": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Disable MFA": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Disconnect endpoint": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Disconnected": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Display": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Display name": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Display over other apps": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Do not disturb": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Dock is full": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Dock position": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Done": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Download": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Download for Windows": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Download the APK from the DATUM release page. Android may ask you to allow installs from this source the first time.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Downloaded. Install and restart.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Downloading… {pct}%": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Drag the background to pan. Ctrl + wheel zooms. Hold the orb and flick toward an app.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Drag to look around. Use the arrows or WASD to walk. Step into a portal to open its world.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Drag to look around. Use the arrows or WASD to walk. Step into a portal to travel.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Drawer only": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Dubai": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Dune": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Duplicate task": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "EXTERNAL WEB": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Early build. Everything runs on this device; accounts, cloud sync and payments are not enabled.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Early catalog: apps are built-in modules. Third-party developer publishing and paid apps arrive with CORTEX ECOSYSTEM milestones.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Edit": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Edit in Studio": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Edit profile": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Education world demo: lecture halls and labs will live here.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Effective type": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Email": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Email (optional)": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Ember mesh": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Emerald Gold": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Empty folder.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Enforce (no automatic actions yet)": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "English and Arabic are hand-written. The other languages are machine translated and may contain errors.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Enrollment failed: ": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Enter": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Enter CORTEX": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Enter the 3D World": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Enterprise": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Entry file": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Erase": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Erase all local CORTEX data": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Erase every local world, file, identity and setting?": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Error": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Estimated RTT": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Event Stage": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Event history cleared.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Exit": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Export audit JSON": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Export diagnostics backup": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Export failed: ": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Export manifest": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Export package state": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Exported ": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Exported {0}.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Extended administration, integrations, institutional support.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "External site and app integration, developer interfaces.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "FREE": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Fade": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Failed logins · 7 days": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Failure threshold": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Fajr": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Favorite apps": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Favorites": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "File": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Files": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Files and photos": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Files from this device": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Fill": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Filtered to your search": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Fit": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Flashlight": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Flip through your windows": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Fog": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Folder name": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Forest": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Forward": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Foundation": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Free": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Freemium": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Freemium plans": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Freemium.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "From link": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Front card": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Full Campus": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Fullscreen": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Galaxy": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Gallery": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Game Arena": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Generate signed audit report": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Genesis Plaza": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Geometric": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Global identity and presence arrive with Network.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Go": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Good afternoon": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Good evening": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Good morning": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Gradient": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Gradients": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Graphite": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "HTML source": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "HTTPS API base URL": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "HUB": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Handle (your cortex:// address)": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Handle already taken": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Handle needs 3 to 24 letters or numbers": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Help": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Hex gold": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Hex grid": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Hexagon": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Hidden apps": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "High": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "History": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "History cleared": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Home": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Home is set to show every app, so installing marks it as yours. Settings > Layout > Only my picked apps shows just the ones you install.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Home screen": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Home screen tidied up": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Home scroll": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Horizontal pages": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Hotspot": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Icon shape": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Icon size": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Identities are local in this build; only your own address resolves here.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Identity": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Identity registered": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Identity, accounts, database, permissions, digital addresses, search, main interface.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "If access is greyed out on Android 13 or newer: open the CORTEX app info, tap the three dots, then Allow restricted settings.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Import": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Import bookmarks file": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Import pasted links": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Import playlist": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "In your notes and tasks": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Included with this install": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Initialized": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Install": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Install and restart": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Install as an app": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Install built-in apps onto your Home. Free; everything runs on this device.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Install failed": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Install is offered by the browser when it is ready; on most phones: browser menu, then Add to Home screen.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Install package record": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Installed on this device.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Installed packages": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Installed packages, updates and rollback history.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Installed. The new app has a gold dot on Home.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Interface": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Internet": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Internet browser": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Invalid task": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Isha": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Istanbul": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Johannesburg": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Keep CORTEX running in the background.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Kept the first 200,000 characters only: ": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Kernel": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "LOCAL": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "LOCAL IDENTITY": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "LOCAL IDENTITY - this device": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "LOCAL IDENTITY — this device": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "LOCAL — created on this device": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "LOCAL — no server account yet": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "LOCAL — saved on this device": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Lagoon mesh": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Lagos": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Landscapes": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Lanes": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Language": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Language unavailable": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Language, appearance, layout, permissions and data.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Lap": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Large": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Later": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Launch failed": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Lavender": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Leaf": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Leave CORTEX?": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Left / right": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Length": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Library": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Light": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Light Frost": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Link copied": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "List in the Network directory": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Listing adds your handle to the shared CORTEX directory so other people can find your cortex:// address. The key that controls it stays on this device.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Listing approved and published locally.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Listing…": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Load account policy to begin.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Load policy": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Loading auditor shares…": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Loading devices…": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Loading external anchors…": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Loading security activity…": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Loading security overview…": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Loading sessions…": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Loading the shared directory...": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Loading...": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Local listings: submit, review, install and rate.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Local marketplace prototype. Publishing and reviews are stored on this device; there is no remote marketplace server or code delivery yet.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Local publisher profiles for organizing projects and marketplace ownership. These are not authenticated online accounts.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Local publisher profiles for projects and listings.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Local results come from this device; NETWORK results come from the shared directory.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Local role": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Location": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Lock now": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Lock screen": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "London": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Long-press a phone app and choose Add to home. Then hold it and drag to reorder.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Los Angeles": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Low": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Low poly blue": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Low poly rose": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Low poly violet": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "MFA disable failed: ": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "MFA enabled. Save these 10 one-time recovery codes now. They will not be shown again: ": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "MFA setup failed: ": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Maghrib": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Maintenance": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Maintenance complete. Removed ": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Manage package records, versions and rollback history": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Manifest error": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Market": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Market, communities, education, work, subscription plans, developer system.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Marketplace catalog": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Mass": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Match night pitch": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Maximize": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Medium": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Meeting room": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Memory": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Messages": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Microphone": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Midnight Neon": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Minimize": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Mint Fresh": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Mint mesh": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Monitor only": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Mosaic": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Moscow": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Mountains dusk": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Mountains ice": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Mumbai": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "My apps": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "My choice per page": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "My photos as wallpaper": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "My wallpapers": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "NETWORK": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "NETWORK - listed in the shared directory": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "NETWORK IDENTITY": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "NETWORK IDENTITY - listed in the CORTEX directory": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "NETWORK WORLD": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "NO PERMISSION NEEDED": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "NOT SUPPORTED": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Name": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Name and handle are required": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Name your space": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Nebula": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Needs internet": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Network": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Network Manager": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Network directory": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "New York": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "New application": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "New device detected and registered. Review your active sessions.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "New folder": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "New name": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "New note": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "New password": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "New recovery codes. All previous codes are now invalid; save these codes because they will not be shown again: ": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "New tab": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Next": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Next prayer": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Night mesh": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "No account activity yet.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "No actions yet.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "No active sessions.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "No approved listings yet.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "No apps are open.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "No bookmarks yet. Tap the bookmark button on any page.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "No channels found in this file.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "No channels here.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "No cities. Tap Add city.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "No desktop release for this system.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "No developer projects yet.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "No email": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "No events recorded.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "No events yet.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "No history yet.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "No identity at this address": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "No local results.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "No matching notes.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "No notes yet.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "No notifications.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "No preview for this file type. You can download it.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "No published worlds yet. Create an identity and a space to be the first.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "No publisher profiles yet.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "No ratings": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "No results.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "No submissions yet.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "No world is registered at this address on this device or on the Network.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "No world, app or identity is registered at this address on this device.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Not available yet": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Not configured": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Not enabled": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Not enough storage space to keep this file.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Not enough storage space to keep this note.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Not kept: ": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Note name": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Notes": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Notes are saved on this device only.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Nothing created yet.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Nothing here.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Nothing is read until you pick a file.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Notification access": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Notifications": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "OFF": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "OFFLINE": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "ON": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Ocean": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Off": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Office Hub": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Offline": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "On the Network": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "One environment for worlds, services, identity and creation.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "One handle that works across CORTEX.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "One identity for every world and service. In this build it is saved on this device only.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Online": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Only my picked apps": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Open": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Open CORTEX ID": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Open Creator": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Open Identity": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Open Settings and pick your language": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Open TV": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Open World": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Open an app from the bar below. Use Alt + Left and Right, or tap a side window, to flip.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Open app info": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Open apps": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Open apps from the left dock. They share the screen automatically. Double-click a title to make it the main tile.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Open at start": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Open externally": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Open in 3D": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Open in CORTEX Browser": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Open in browser": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Open settings": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Open to everyone": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Opening app…": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Opens Android settings so you can choose CORTEX as the home app.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Opens Browser.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Opens the camera app.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Opens the phone app.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Opens your messages app.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Or paste links here, one per line": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Orbit": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Orbit: floating cards on an endless canvas. Lanes: windows in horizontal lanes. Deck: a hand of cards. Applies in desktop mode.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Orchid mesh": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Other": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "PREVIEW 3D": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Package": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Package record installed. App source is not downloaded or executed.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Package record removed.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Package removed.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Package state exported.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Page effect": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Pages": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Panels": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Paris": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Partly cloudy": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Password": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Password change failed: ": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Paste text": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Paste the playlist text": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Pasted playlist": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Pause": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Pending changes": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Pending review": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Pending security approvals": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Performance, geographic expansion, many languages, enterprise support, a standalone OS release when the platform matures.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Permissions": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Phone": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Phone app": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Phone apps": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Phone apps appear here when CORTEX runs as the Android app and is set as your home app.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Phone notifications are in": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Phone settings": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Pick an app to deal your first card": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Pick files from this device": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Pick from gallery": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Pick people from your contacts.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Pick photos from your phone gallery. They stay on this device. Tap a photo to adjust it and choose where to use it.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Pill": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Pillar": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Pin": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Pin side by side": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Pin to home screen": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Pinned sites": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Pinned sites appear as icons on your home screen. CORTEX cannot read the pins or bookmarks inside Chrome, Firefox or other browsers. Export your bookmarks from that browser and import the file here, paste links, or add a site by address.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Pinned to your home screen": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Plan": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Plant": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Platform": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Play Protect blocks a browser install of the full build, so install it with adb or Obtainium.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Play your own M3U or JSON playlists.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Play your own playlist and zap with the remote.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Playlist format example": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Playlist link (https://...)": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Policy loaded": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Policy mode": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Prayer times": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Prev": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Preview": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Preview scene. The full 3D version of this world arrives with World milestones.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Privacy": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Processes": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Processes, memory, storage, backups and recovery.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Profile deleted.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Profile updated.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Project": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Project {0} created.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Projects": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Protect sign-in with a time-based code from an authenticator app. Configure the Worker secret MFA_ENCRYPTION_KEY before enabling this feature.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Prune old processes": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Publish": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Publish pending": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Published": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Published by": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Published worlds": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Publisher display name": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Publisher email (optional)": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Publisher profiles": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Publishing to the Network...": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "QUICK BUILDER": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Queue a sample metadata change to validate the integration, then synchronize accepted changes.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Queue full": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Queue processed": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Queue test change": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Queued tasks": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Quick Builder: pick a template and get a shareable cortex:// address. Saved on this device in this build.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Quick notes saved on this device.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Rain": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Rate 5 ★": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Rating saved on this device.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Ratings": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Read me": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Read your phone notifications in the CORTEX notification panel.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Read-only browser of device storage. Opening, copying and editing files comes in a later build.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Read-only in this build: visiting inside shared 3D spaces comes with World milestones.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Ready to launch.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Recent account activity": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Recent actions": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Recent developer events": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Recent errors": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Recent network events": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Recent package actions": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Recent searches": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Recent security activity": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Recent worlds": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Recently used": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Record audio and voice.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Recovery": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Recovery code rotation failed: ": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Refresh": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Refresh MFA status": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Refresh devices": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Refresh security center": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Refresh sessions": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Refresh shares": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Regenerate recovery codes": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Register this browser installation, refresh its last-seen time, and revoke devices on your account.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Register this device": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Registered worlds": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Reject": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Reload": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Remaining recovery codes: ": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Remove": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Remove failed": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Remove from dock": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Remove from home": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Removed from home": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Rename": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Reset": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Reset to default wallpaper": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Resolved": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Resources": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Responding": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Response simulations": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Response simulations load on request.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Restart": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Restore": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Restore point created.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Restore point failed: ": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Restore points": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Retro": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Retry": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Retry queued tasks": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Retry unavailable": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Return to hub": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Review signed-in sessions and revoke access from a specific session.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Reviewer": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Revoke failed: ": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Ring": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Riyadh": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Roadmap": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Rollback": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Rollback failed": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Rolled back to": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Rows per page": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Royal Gold": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Run developer HTML in an isolated sandbox and manage sessions.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Run developer HTML in an isolated, opaque-origin iframe. Scripts are restricted by CSP; host access is limited to the CORTEX bridge.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Run in sandbox": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Runtime session": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Runtime sessions": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Runtime stopped.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "STUDIO": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Sakura": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Same as you": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Samples": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Sao Paulo": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Save": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Save endpoint": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Save failed: ": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Save layout": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Save policy": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Saved": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Saved on this device": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Saved on this device; network publish will retry on the next edit.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Saved on this device; the network was unreachable. It will retry on the next edit.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Science Lab": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Screen": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Scroll your apps up and down, or swipe sideways between pages.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Search": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Search apps, windows, worlds, or type a cortex:// address": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Search apps, worlds, files, notes and tasks.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Search apps, worlds, files, or type a cortex:// address": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Search channels": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Search everything on this device": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Search files": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Search notes": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Search the web for": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Search this device and the Network": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Searching the Network...": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Seats": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Security": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Security Center": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Security Policy": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Security activity loads on request.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Security alerts": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Security alerts load on request.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Security approvals load on request.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Security overview loads on request.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Session": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Session list loads on request.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Set CORTEX as the default home app": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Set up authenticator": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Settings": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Severity": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Shade": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Share": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Share created. Copy this token now; it will not be shown again.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Share creation failed: ": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Shared": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Shared cortex:// directory live; external integration and developer interfaces planned.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Shortcuts: Ctrl+K Start and search, Alt+W close window, Alt+Q next window, double-click a title bar to maximize.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Show alerts from CORTEX on this device.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Show all": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Show app usage and screen time.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Show floating panels above other apps.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Show manifest example": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Show more": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Show on home screen": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Show the lock screen when the app starts.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Show your phone notifications here by allowing notification access.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Showers": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Side bar": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Sign in": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Sign in to manage account security policy.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Sign in to manage security approvals.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Sign in to manage two-factor authentication.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Sign in to view account security.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Sign in to view registered devices.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Sign in to view response simulations.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Sign in to view security activity.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Sign in to view security alerts.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Sign in to view sessions.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Sign in to your DATUM account.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Sign out": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Signed in": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Signed in locally as": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Signed out": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Signed report exported · ": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Signed report failed: ": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Simulate response": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Singapore": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Single-device preview. Multiplayer, portals between worlds and user-built 3D spaces are later milestones.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Site address, e.g. youm7.com": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Site address, for example youm7.com": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Slide": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Slideshow": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Small": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Snow": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Space": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Space created": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Space published": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Space removed": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Speed": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Sports": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Square": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Squircle": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Stage": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Stall": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Start": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Start here": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Start page": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Status": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Status unknown": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Step in": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Stop": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Stop current app": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Stopwatch": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Stopwatch with laps and a countdown timer.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Storage": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Storage used": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Store": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Stored in this browser on this device. Clearing this site's data erases these files; use Download to keep a copy.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Stored in this browser. Sign in from the Cloud app to sync this device with your own CORTEX server.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Stored locally in this browser. CORTEX CLOUD sync is a later milestone.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Stored on this device": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Storefront": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Storm": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Stream failed. Press next.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Studio (drag and drop) and Developer Studio (SDK/API) are planned milestones, not built yet.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Studio is an early top-down editor; Developer Studio (SDK/API) is a planned milestone.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Style": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Submission failed": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Submission queued for local review.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Submission rejected.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Submission review queue": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Submit developer project": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Submit for review": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Submit rating": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Subsystem health": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Sunrise": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Sunrise mesh": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Sunset": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Sunset waves": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Sure?": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Swap": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Swipe up to unlock": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Switch profile": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Switch to": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Switched to": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Sydney": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Sync now": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Sync outbox": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Synced to the network": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Synthwave": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "System Control": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "System Control Center": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "System app info": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "System apps — always available": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "System shortcut": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "TV": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "TV hero panel": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "TV plays your own playlist (M3U, M3U8 or JSON). CORTEX does not provide any channels. Import a file, paste a link, or paste the playlist text.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Take photos and scan with the camera.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Tap a tool, then tap the grid to place it. It shows up in the 3D scene of your space. Saved on this device.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Tap the box to finish this sample task": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Task abandoned": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Task cancelled": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Task completed": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Task not confirmed": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Task queued": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Task retry": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Tasks": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Tasks are saved on this device only.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Team management, brand identity, advanced tools.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Temperature": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Templates": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Templates and the Freemium plans preview.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Terms": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "That link could not be loaded as an image. Download the picture and use Add photos instead.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "That share did not contain a link": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "The Network is unreachable right now. Local worlds keep working.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "The Next Digital Civilization.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "The browser file picker asks each time you pick a file or photo. No permanent permission is needed.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "The cortex:// network is live: worlds people publish appear in the shared directory. Yours publish automatically once you create an identity.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "The directory did not answer. Your identity stays local and you can try again.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "The download did not match its checksum.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "The first public square of CORTEX. A starting point for explorers.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "The free tier will always include basic access. Paid plans buy extra tools and resources, never basic access.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "The full build adds the notification centre, which reads your notifications and shows them in the CORTEX panel. Because of that permission, Google Play Protect blocks a browser install of the full build: install it from a computer with adb install, or with Obtainium pointed at its release. Both builds are signed with the same key and update independently.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "The full build adds the notification centre.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "The look of the panel that appears when you change the volume. It follows the home screen style.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "The plain build installs from your browser like any other app.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "The same CORTEX on your phone as an installed app. Signed release build, checked on an emulator; it installs over older CORTEX Android builds because the package id and signing key stay the same.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "The start page of the cortex:// network.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "The update could not be installed.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Theme default": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "These apps were removed from the home screen. They are still in the app list and in search.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "These ship with CORTEX and stay on the device. They cannot be removed.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "This build shows only its own notifications.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "This device": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "This early build runs fully on your device. Cloud sync is not connected yet.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "This early build runs on your device; published spaces also appear in the shared Network directory.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "This file is larger than 1 MB, which is the most that can be stored here.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "This file is longer than 200,000 characters. Only the first 200,000 were kept.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "This file was created by CORTEX as a sample. You can edit it, rename it, or delete it.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "This handle is not registered on the Network yet.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "This handle is registered on the network; your identity stays local.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "This identity lives only in this browser. A shared account with single sign-on across CORTEX services comes with the Identity server milestone.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "This is an early web build (PWA). It runs fully on your device: no server accounts, no cloud sync, no payments. Anything marked DEMO or LOCAL is not a live network service.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "This is an early web build (PWA). It runs on your device; spaces you publish also sync to the early Network directory. No payments. Anything marked DEMO or LOCAL is not a live network service.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "This language file could not be loaded. Staying on English.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "This page is outside CORTEX. For your safety it opens in your browser, not inside the app.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "This page is outside CORTEX. It opens in a separate, sandboxed browser window.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "This page is outside CORTEX. Some sites refuse to open inside a frame; if the page below stays blank, open it externally.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "This release manages trusted built-in package metadata only. It does not download or execute third-party code, and update checks use the bundled catalog.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "This screen is yours. Everything you open stays on this device.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Tidy up": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Tidy up home": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Time": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Time in five cities, live.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Time is up": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Timer": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "To browse your phone storage, CORTEX needs the Android All files access permission. You grant it in Android settings, and you can remove it there at any time.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Tokyo": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Top": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Tracked apps": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Turn on CORTEX in the Notification access screen, then come back.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Two-factor authentication (TOTP)": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Two-factor authentication disabled.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Two-factor authentication is disabled.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Two-factor authentication is enabled": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Type at least two letters to search apps, worlds, files, notes and tasks.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Unable to load MFA status: ": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Unable to load approvals: ": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Unable to load devices: ": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Unable to load policy: ": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Unable to load response simulations: ": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Unable to load security alerts: ": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Unable to load security events: ": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Unable to load security overview: ": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Unable to load sessions: ": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Unable to load shares: ": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Unavailable": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Uninstall": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Uninstall record": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Unknown": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Unlock": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Unpin": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Unpublish": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Up / down": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Update & Package Manager": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Update CORTEX": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Update Manager": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Update failed": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Update now": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Update to": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Updates": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Usage access": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Use CORTEX as your phone home screen.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Use a full https link to an image.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Use as home wallpaper": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Use in Creator": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Use link": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Use on page": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Use your current password and choose a new password of at least 12 characters. Other active sessions will be revoked.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Use your location for maps and weather.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Verification failed: ": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Verify audit chain": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Verify the cryptographic chain for new audit events and export your account-scoped audit records.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Verifying and anchoring current audit head…": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Verifying and signing audit report…": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Verifying audit chain…": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Verifying chain and creating signed read-only share…": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Version": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Version {v} is available.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Vertical": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Victory rays": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "View anchors": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "View in 3D": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Volume": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Volume and brightness control the phone only inside the CORTEX Android app.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Volume panel": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Walk through shared spaces built by people.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Wallpaper": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Wave": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Waves": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Weather": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Weather needs internet": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Web browser": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Web pages plus the CORTEX Network directory.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Website shortcut": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Welcome to CORTEX": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Welcome to CORTEX. This is a sample note: tap Edit to change it, Pin to keep it on top, or Delete to remove it.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "What CORTEX is, version, credits and the app list.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "What does this app do?": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "What is this space about?": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Windows 10 or 11, 64-bit. The installer is not code-signed yet, so Windows SmartScreen will warn: choose More info, then Run anyway. Mac and Linux builds are not available yet.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Windows tile themselves": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Workshop": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "World": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "World Clock": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Worlds render on this device. The shared directory is live in Browser; multiplayer presence comes later.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Worlds, notifications and market items marked DEMO are samples, not live services.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Write a note...": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Write here": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "You are on the latest version.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Your CORTEX identity": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Your browser can install CORTEX to the home screen.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Your cortex:// identity and profile.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Your files, kept on this device.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Your handle is registered in the early Network directory. Sign-in across devices comes later.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Your handle now resolves on the Network.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Your identity and published spaces are listed in the early Network directory. The key that controls them stays on this device; full sign-in across devices comes later.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Your space is listed in the shared Network directory.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Your space was removed from the shared directory.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Your spaces": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Your work is saved on this device.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Zoom": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "bridge messages": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "completed": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "d ago": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "failed": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "h ago": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "https:// image link": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "https://api.example.com": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "image link": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "installed.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "just now": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "min": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "min ago": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "network visits": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "objects placed": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "open": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "sec": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "sites pinned": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "starting.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "unknown error": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "update(s) found.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "updated.": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "visits": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "visits on this device": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "☁️ CORTEX Cloud Identity & Sync": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "More actions": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "Notifications from CORTEX and your apps appear here.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  }
+ }
+}

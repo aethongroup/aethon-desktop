@@ -1,0 +1,24 @@
+# Which Android products a reopen verdict can be taken for, and what each published APK carries.
+#
+# Every fact below was read out of the PUBLISHED APK on 2026-12-15 with apk-facts.py, not out of a source
+# tree: a receiver in a manifest on main is not a receiver in the bytes people install, and the whole question
+# is about what the installed build does.
+#
+# product   package                 receiver in the published APK                                          self-updater
+# LUCID     com.aethon.lucid        com.aethon.lucid.update.AfterUpdateReceiver                            yes
+# PRISM     dev.aethongroup.prism   dev.aethongroup.prism.AfterUpdateReceiver                              yes
+# CORTEX    com.aethon.omniverse    com.aethon.omniverse.AfterUpdateReceiver                              installer code, but no REQUEST_INSTALL_PACKAGES
+# NUR       com.aethon.nur          NONE in 1.0.8 - built 12-13, the receiver landed 12-14                 yes
+# EON       com.aethon.eon          com.aethon.eon.AfterUpdateReceiver                                    installer code, but no REQUEST_INSTALL_PACKAGES
+# FORGE     dev.aethongroup.forge   NONE in 1.0.42 - built 12-14 12:27, the receiver landed 12-14 20:01     no installer permission either
+# ALMAHDY   com.aethon.almahdy      NONE in 1.0.24 - built 12-14 16:19, the receiver landed 12-14 20:01     yes
+# ALHAYAT   com.datum.alhayat       com.datum.alhayat.RelaunchReceiver, log-only since 4c5caff9           yes
+# IDENT     app.sentrix             declared as "." in 2.2.53, which names no class                       yes
+# ORION     com.aethon.orion        NONE in 0.5.1 - built 12-08; 0.5.2 is a draft nobody can install       yes
+# STASH     com.aethon.stash        NONE in 1.1.0, and none in its source tree either                       yes
+#
+# So the rows are not "the products that can pass": every Android product with a published pair gets a run,
+# and a build that declares no receiver comes back as did-not-come-back with that fact in its own line. The
+# two products whose published APK has no REQUEST_INSTALL_PACKAGES (CORTEX, EON) carry installer code and
+# cannot install a package, so their own updater cannot move them on Android 8+ - a separate finding, reported
+# beside the row rather than folded into it.

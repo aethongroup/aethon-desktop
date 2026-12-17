@@ -1,0 +1,4 @@
+{
+ "_note": "Cells where a product name does not survive and the fix is not this lane's to make. Each entry names who must change it and why the lane cannot: an Arabic pack is hand-written, and a machine edit of one is refused outright rather than reviewed. These are not exceptions to the rule - any new cell still fails - they are work waiting on a person.",
+ "cells": {}
+}

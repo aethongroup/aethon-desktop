@@ -1,0 +1,13 @@
+big3.jpg
+.wrangler/
+node_modules/
+*.log
+root.html
+idx.html
+hand_test.jpg
+wall_test.jpg
+receipt_fixture.png
+fixtures/*.png
+__pycache__/
+*.pyc
+.vault/

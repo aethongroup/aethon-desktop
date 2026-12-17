@@ -54,7 +54,11 @@ let feedCalls = 0;
 let docCalls = 0;
 let docMode = 'ok';       // ok | unreadable | stale
 
-globalThis.fetch = async (input) => {
+/* Every endpoint this stub was not told about, printed at the end as a harness failure. The release list
+   is read by cursor over GraphQL since fff0044, and this stub knew only the REST paths, so every read fell
+   through to the not-stubbed 500 below and the worker recorded it as an upstream failure. */
+const harnessGaps = new Set();
+globalThis.fetch = async (input, init) => {
   calls++;
   const u = new URL(typeof input === 'string' ? input : input.url);
   const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -67,6 +71,26 @@ globalThis.fetch = async (input) => {
     return json(doc);
   }
   if (u.hostname !== 'api.github.com') return json({ message: 'not stubbed: ' + u.href }, 500);
+  if (u.pathname === '/graphql') {
+    feedCalls++;
+    let vars = {};
+    try { vars = (JSON.parse(String((init && init.body) || '{}')).variables) || {}; } catch (e) { vars = {}; }
+    const after = vars.cursor ? Number(String(vars.cursor).replace(/[^0-9]/g, '')) || 0 : 0;
+    const PAGE = 100;
+    const slice = FEED.slice(after, after + PAGE);
+    const next = after + PAGE < FEED.length ? String(after + PAGE) : null;
+    const node = (r) => ({
+      tagName: r.tag_name,
+      isDraft: !!r.draft,
+      isPrerelease: !!r.prerelease,
+      publishedAt: r.published_at || null,
+      createdAt: r.created_at || r.published_at || null,
+      description: r.body || '',
+      url: r.html_url,
+      releaseAssets: { pageInfo: { hasNextPage: false }, nodes: (r.assets || []).map((a) => ({ name: a, digest: 'sha256:' + '0'.repeat(64) })) },
+    });
+    return json({ data: { repository: { releases: { pageInfo: { hasNextPage: !!next, endCursor: next }, nodes: slice.map(node) } } } });
+  }
   if (u.pathname.endsWith('/releases')) {
     feedCalls++;
     const page = Number(u.searchParams.get('page') || '1');
@@ -81,6 +105,9 @@ globalThis.fetch = async (input) => {
     const r = FEED.find((x) => x.tag_name === tag);
     return r ? json(r) : json({ message: 'Not Found' }, 404);
   }
+  /* Only the release host counts as a gap: a harness that deliberately leaves another host unreadable is
+     testing what the worker does without it, which is a case and not a blind spot. */
+  if (u.hostname === 'api.github.com') harnessGaps.add(u.hostname + u.pathname);
   return json({ message: 'not stubbed: ' + u.href }, 500);
 };
 
@@ -160,5 +187,9 @@ r = await call('https://dl.example.invalid/version/cortex/android');
 ok(r.status === 200 && r.body && r.body.version === '5.85.0', 'a document without the row falls back to the walk and still answers (got ' + r.status + ', ' + (r.body && r.body.version) + ')');
 
 fs.unlinkSync(tmp);
+if (harnessGaps.size) {
+  console.log('\nHARNESS GAP: this stub had no answer for ' + harnessGaps.size + ' endpoint(s), so the cases above measured the stub and not the worker:');
+  for (const g of harnessGaps) console.log('  not stubbed: ' + g);
+}
 console.log(failures ? '\n' + failures + ' FAILED' : '\nall aggregate checks passed');
-process.exit(failures ? 1 : 0);
+process.exit(failures || harnessGaps.size ? 1 : 0);

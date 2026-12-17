@@ -1,0 +1,40 @@
+# Secrets in this repository, and what each one can actually do
+
+Written 2026-12-14, after `SITE_READ_TOKEN` was added. This exists because a secret's name is read far
+more often than its value, and a name that promises less than the value can do is trusted by the next
+person who reads only the name.
+
+Nothing here records a value. It records what each secret is used for and how far it reaches, and it
+says plainly where a name and a reach disagree.
+
+## The one gap, named
+
+**`SITE_READ_TOKEN` can write.** The step that uses it only reads: `alhayat-android-publish.yml`'s
+finalize job reads `aethongroup/bench-alhayat` to write and deploy the update pointer before the release
+stops being a draft, and it needs `contents:read` there and nothing else. The value stored under this
+name on 2026-12-14 is the fleet's CI credential, which can write, because a genuinely read-only
+fine-grained token has to be minted from the account owner's own session and cannot be created from an
+agent run. The name was chosen for the step's need, not for the value's power.
+
+Consequence to keep in view: anyone reading `SITE_READ_TOKEN` and concluding "that one cannot push" would
+be wrong. It can. The day a fine-grained read-only token exists for `aethongroup/bench-alhayat`, it
+replaces this value under the same name and no workflow changes.
+
+## The rest, as used
+
+| secret | used by | what it is for |
+| --- | --- | --- |
+| `RELEASE_TOKEN` | the publishers (alhayat, cortex, forge, eon, ferry, ident, lucid, prism, sentrix, redline, almahdy), `console-*` | creates tags and releases, pushes refs, and reads the private site repository. Broad by design: it is the credential that publishes. |
+| `SITE_READ_TOKEN` | `alhayat-android-publish.yml` (finalize) | reads `aethongroup/bench-alhayat` to write the pointer. See the gap above. |
+| `ALMAHDY_REPO_TOKEN` | `almahdy-site-deploy.yml` | reads `aethongroup/almahdy` for the store tree. Its workflow says `scope repo`, and it is not used anywhere else. |
+| `CLOUDFLARE_API_TOKEN`, `CF_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | the site deploys (cortex, lucid, prism, almahdy, alhayat, datumhq) | uploads to Pages and reads deployment records. Account-wide on the Cloudflare account the token can see. |
+| `GH_DL_TOKEN` | the download worker and router workflows | the worker's own access to the release assets it serves. |
+| `EON_READ_TOKEN`, `FORGE_ORG_READ_TOKEN` | `eon-*`, `forge-*` | read access to those repositories where the product tree lives elsewhere. |
+| `FERRY_KEYSTORE_B64`, `FERRY_KS_PASS`, `REDLINE_KEYSTORE_B64`, `REDLINE_KEYSTORE_PASSWORD`, `REDLINE_KEY_ALIAS`, `AH_KEYSTORE_*`, `STASH_KEYSTORE_*` | the signing jobs | the product signing keys. Never printed, never echoed, never passed on a command line. |
+| `LUCID_QA_ACCOUNT`, `ALMAHDY_FIXTURE_NAME`, `ALMAHDY_FIXTURE_PIN` | the QA and fixture gates | a test account and the fixture's own identity, not production credentials. |
+
+## The rule this file is for
+
+When a step needs less than the fleet already has, the name says what the step needs and this file says
+what the value can do. When the two disagree, the disagreement is written here rather than left for
+someone to discover by reading a workflow that looks harmless.

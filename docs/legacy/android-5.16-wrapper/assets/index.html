@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http:; media-src 'self' data: blob: https: http:; font-src 'self' data:; connect-src 'self' https: http: blob: data:; frame-src https: http:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070b16">
+<title>AETHON OMNIVERSE</title>
+<meta name="description" content="AETHON OMNIVERSE — an integrated digital environment: OMNI OS, WORLD, NETWORK, IDENTITY, CREATOR, MARKET.">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="preload" as="image" href="/icon-192.png?v=29">
+<style>
+html,body{margin:0;background:#070b16}
+#boot{position:fixed;inset:0;z-index:100;background:#070b16;display:flex;align-items:center;justify-content:center;perspective:900px;overflow:hidden;transition:opacity .45s}
+#boot.done{opacity:0;pointer-events:none}
+#boot .s3d{position:relative;width:132px;height:132px;transform-style:preserve-3d;animation:s3in 1.4s cubic-bezier(.4,.1,.25,1) both,s3fl 2.4s ease-in-out 1.5s infinite alternate}
+#boot .s3d img{position:absolute;inset:0;width:100%;height:100%;border-radius:30px;display:block;backface-visibility:visible}
+#boot .s3d img:nth-child(1){transform:translateZ(-14px);filter:brightness(.35)}
+#boot .s3d img:nth-child(2){transform:translateZ(-7px);filter:brightness(.6)}
+#boot .s3d img:nth-child(3){transform:translateZ(0);box-shadow:0 0 60px rgba(91,140,255,.45)}
+#boot .s3g{position:absolute;left:50%;top:calc(50% + 100px);width:120px;height:18px;margin-left:-60px;border-radius:50%;background:radial-gradient(closest-side,rgba(91,140,255,.35),transparent);animation:s3sh 1.5s ease-out both}
+@keyframes s3in{0%{opacity:0;transform:translateZ(-380px) rotateY(-540deg) rotateX(18deg) scale(.6)}18%{opacity:1}100%{opacity:1;transform:translateZ(0) rotateY(0) rotateX(0) scale(1)}}
+@keyframes s3fl{0%{transform:translateY(-4px) rotateY(-10deg) rotateX(3deg)}100%{transform:translateY(6px) rotateY(10deg) rotateX(-3deg)}}
+@keyframes s3sh{0%{opacity:0;transform:scale(.4)}100%{opacity:1;transform:scale(1)}}
+</style>
+<link rel="stylesheet" href="/app.css?v=29">
+</head>
+<body>
+<div id="boot" aria-label="AETHON OMNIVERSE"><div class="s3g"></div><div class="s3d"><img src="/icon-192.png?v=29" alt=""><img src="/icon-192.png?v=29" alt=""><img src="/icon-192.png?v=29" alt=""></div></div>
+<div id="root" hidden>
+  <div id="topbar">
+    <button id="tb-home" class="tb-btn" title="OMNI HOME">◮</button>
+    <div id="tb-title">OMNIVERSE</div>
+    <div id="tb-clock"></div>
+    <span id="tb-offline" class="badge local" hidden>OFFLINE</span>
+    <button id="tb-notif" class="tb-btn" title="Notifications">🔔<i id="notif-dot" hidden></i></button>
+    <button id="tb-switch" class="tb-btn" title="Open apps">▢</button>
+    <button id="tb-full" class="tb-btn" title="Fullscreen">⛶</button>
+    <button id="tb-lang" class="tb-btn" title="Language"><b class="lang-glyph">A<small>文</small></b></button>
+  </div>
+  <div id="screen"></div>
+  <div id="taskbar" hidden></div>
+  <div id="lang-modal" hidden></div>
+  <div id="notif-panel" hidden></div>
+</div>
+<script src="/app.js?v=30" defer></script>
+</body>
+</html>

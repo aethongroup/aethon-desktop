@@ -1,0 +1,38 @@
+{
+  "product": "NUR",
+  "note": "The one place NUR's Android permissions are decided. 'declared' is what nur-android-src/app/src/main/AndroidManifest.xml carries, and its permission block is generated from this file by tools/android/permissions-agree.mjs in write mode. Every entry needs a reason a person could read in a store listing. Not declared, and deliberately: CAMERA and RECORD_AUDIO (the page makes no getUserMedia call and its photo button opens a camera app through ACTION_IMAGE_CAPTURE, which holds its own permission), POST_NOTIFICATIONS (the media session's notification is exempt from it on Android 13+, and a plain foreground-service notification would not be), RECEIVE_BOOT_COMPLETED and SCHEDULE_EXACT_ALARM (nothing of ours starts itself at boot; the sleep timer is a timer in the page while the app is alive). The post-merge list the APK gate reads is .github/android-permissions/nur.txt, a different file because library manifests are merged in at build time.",
+  "namespace": "com.aethon.nur",
+  "declared": [
+    {
+      "permission": "android.permission.INTERNET",
+      "why": "loads the Qur'an page the app runs from and fetches recitation audio and translations while someone reads"
+    },
+    {
+      "permission": "android.permission.REQUEST_INSTALL_PACKAGES",
+      "why": "installs the update the app downloaded itself: Updater.java verifies the file and opens the system installer, which Android 8 and newer refuse from an app that does not declare this"
+    },
+    {
+      "permission": "android.permission.ACCESS_COARSE_LOCATION",
+      "why": "asks for an approximate location only when the prayer screen needs a city and the device's timezone names none, so prayer times match the place the person is in"
+    },
+    {
+      "permission": "android.permission.FOREGROUND_SERVICE",
+      "why": "keeps a recitation playing with the screen locked: the service is started by the person pressing play, exists only while audio plays, and stops when playback stops or the sleep timer fires"
+    },
+    {
+      "permission": "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+      "why": "the type Android 14 and newer require beside FOREGROUND_SERVICE for a service that plays audio in the background; neither works without the other and its runtime prerequisites are none"
+    },
+    {
+      "permission": "android.permission.WAKE_LOCK",
+      "why": "holds the device awake while a recitation plays with the screen off, and releases it when playback stops"
+    }
+  ],
+  "merged": [
+    {
+      "permission": "com.aethon.nur.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+      "why": "androidx.core declares this beside every non-exported runtime receiver it registers, and it is generated into the merged manifest at build time rather than written by NUR",
+      "by": "androidx.core"
+    }
+  ]
+}

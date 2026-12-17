@@ -1,0 +1,44 @@
+/* DATUM opening — the lockup that plays once and then holds while the app loads.
+   Geometry is fixed here; colour is inherited, so the same component runs on every
+   app's own ground without being redrawn per app. */
+.datum-open{
+  --dur-settle: 900ms;            /* one settle, then hold */
+  --dur-progress: 1400ms;         /* keeps moving while the app loads */
+  position: fixed; inset: 0; z-index: 2147483000;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--datum-open-ground, #0a0d14);
+  color: var(--datum-open-ink, #eef2fb);
+  font-family: "DejaVu Sans", "Noto Kufi Arabic", system-ui, sans-serif;
+  transition: opacity 320ms ease;
+}
+.datum-open[data-done="1"]{ opacity: 0; pointer-events: none; }
+.datum-open__lockup{ display: flex; flex-direction: column; align-items: center; gap: 18px; }
+/* Latin: the mark stands in for the A, so the word is D [mark] T U M. */
+.datum-open__word{ display: flex; align-items: center; font-size: var(--datum-open-size, 64px);
+  font-weight: 700; letter-spacing: .04em; line-height: 1; }
+.datum-open__word span{ display: block; }
+.datum-open__mark{ width: .92em; height: .92em; margin: 0 .12em; flex: none; opacity: .96; }
+.datum-open__mark svg{ width: 100%; height: 100%; display: block; }
+/* Arabic: a word cannot carry a mark inside it without breaking the join, so the
+   lockup turns vertical - the mark above the name, the same idea read downward. */
+.datum-open[dir="rtl"] .datum-open__word{ flex-direction: column; gap: .12em; letter-spacing: 0; }
+.datum-open[dir="rtl"] .datum-open__mark{ width: .9em; height: .9em; margin: 0; }
+.datum-open__label{ font-size: calc(var(--datum-open-size) * .24); line-height: 1.6; letter-spacing: .24em; text-transform: uppercase; opacity: .78; }
+.datum-open[dir="rtl"] .datum-open__label{ letter-spacing: 0; text-transform: none; font-size: calc(var(--datum-open-size) * .28); opacity: .82; }
+.datum-open__progress{ width: 3.2em; height: 2px; border-radius: 2px; overflow: hidden;
+  background: currentColor; opacity: .18; }
+.datum-open__progress i{ display: block; width: 40%; height: 100%; background: currentColor;
+  animation: datum-open-run var(--dur-progress) ease-in-out infinite; }
+@keyframes datum-open-settle{ from{ opacity: 0; transform: translateY(.14em) } to{ opacity: 1; transform: none } }
+@keyframes datum-open-run{ 0%{ transform: translateX(-110%) } 100%{ transform: translateX(260%) } }
+.datum-open__lockup{ animation: datum-open-settle var(--dur-settle) cubic-bezier(.2,.7,.2,1) both; }
+@media (prefers-reduced-motion: reduce){
+  .datum-open__lockup{ animation: none }
+  .datum-open__progress i{ animation-duration: 3s }
+}
+
+/* Below 18px the mark stops keeping its gaps and the word stops reading as a word.
+   At that size the component shows the mark alone with the label, not a smeared
+   wordmark. The floor is measured, not guessed: see the ladder in the demo sheet. */
+.datum-open--mark-only .datum-open__word span:not(.datum-open__mark){ display: none; }
+.datum-open--mark-only .datum-open__mark{ width: 1.6em; height: 1.6em; margin: 0; }

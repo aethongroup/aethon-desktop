@@ -3,7 +3,7 @@
  *
  * The id was a counter (v276) and is now a hash of the tree (v92be51a). Four places read it out of a
  * page or a service worker, each with its own pattern, and three of them were digits-only:
- *   - deploy-prism.sh read a v92be51a page as "v92" and failed a correct deploy with "the page carries
+ *   - prism-mirror-deploy.sh read a v92be51a page as "v92" and failed a correct deploy with "the page carries
  *     'v92' while /version.json says 'v92be51a'" - after wrangler had already pushed the site;
  *   - prism-web-release.yml read the live page the same way and would have refused the release;
  *   - prism-build-desktop.yml refused any build name that did not end in a digit;

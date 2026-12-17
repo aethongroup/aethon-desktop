@@ -17,7 +17,7 @@ ADB="${1:-${ADB:-adb}}"
 # video row through some other path stops here saying which tool is missing instead of counting zero
 # frames and calling the app broken.
 bash "$(dirname "$0")/../../../tools/ci/require-binaries.sh" --no-install ffmpeg \
-  || { echo "FAIL: ffmpeg and ffprobe are not on this runner, so any row that reads a recording would measure an absence"; exit 1; }
+  || { echo "COULD-NOT-RUN: ffmpeg and ffprobe are not on this runner, so no row that reads a recording was measured. This is a missing tool, not a finding about the app, and it exits 3 so the caller can say so instead of reporting a product failure."; exit 3; }
 
 # The emulator's own state goes on the page before anything is measured on it: RAM, cores, and what
 # it has already killed. One call site here reaches every product's gate, because this script runs

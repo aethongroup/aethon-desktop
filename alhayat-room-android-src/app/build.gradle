@@ -1,0 +1,77 @@
+plugins {
+    id 'com.android.application'
+}
+
+/* There is no push path and no Firebase here. Push existed to wake a phone with a notification for
+   a message that arrived while the app was closed, and his rule is that no program of ours appears
+   in the notifications: the socket is open while the app is open, and closed when it is not. The
+   firebase source set and its dependency went with the class that used them. */
+
+android {
+    namespace 'com.datum.alhayat'
+    compileSdk 33
+
+    defaultConfig {
+        applicationId 'com.alhayat.room'
+        minSdk 21
+        targetSdk 33
+        // The room's server, in one place. Production is the default, so an ordinary build behaves
+        // exactly as it does today; a debug build may have it set by whoever launched it, which is how
+        // the smoke run drives the real app against the room server it starts on the runner. A release
+        // APK never reads it from the launch - see NativeRoot.setBase.
+        buildConfigField "String", "ROOM_BASE", '"https://alhayat-room.aethongroup.workers.dev/room/hayat"'
+        // Stamped by build-apk.sh from the page's own build stamp, passed in as -P properties.
+        // There is no default on purpose: a gradle project that quietly falls back to a version is
+        // how a 2.5 row outlived a 2.6.14 installer. A build that cannot say which version it is
+        // stops here instead of producing something that looks fine.
+        def ahCode = (project.findProperty('ahVersionCode') ?: System.getenv('AH_VERSION_CODE') ?: '').toString().trim()
+        def ahName = (project.findProperty('ahVersionName') ?: System.getenv('AH_VERSION_NAME') ?: '').toString().trim()
+        if (!ahCode || !ahName) {
+            throw new GradleException('refusing to build: ahVersionCode and ahVersionName were not passed. ' +
+                'build-apk.sh derives them from the page stamp and passes them with -P; nothing here defaults.')
+        }
+        versionCode ahCode.toInteger()
+        versionName ahName
+    }
+
+    // The signing identity is for life: Android only installs an update over itself with the same
+    // key. It comes from the environment, never from this file - the password used to sit here in
+    // plain text, which is a credential in a public repository. AH_KEYSTORE_PATH is decoded from
+    // AH_KEYSTORE_B64 by the publish run; a local build points it at its own copy.
+    signingConfigs {
+        release {
+            storeFile file(System.getenv('AH_KEYSTORE_PATH') ?: '../keystore/ah.keystore')
+            storePassword (System.getenv('AH_KEYSTORE_PASSWORD') ?: '')
+            keyAlias (System.getenv('AH_KEY_ALIAS') ?: 'alhayat')
+            keyPassword (System.getenv('AH_KEY_PASSWORD') ?: System.getenv('AH_KEYSTORE_PASSWORD') ?: '')
+        }
+    }
+
+    /* BuildConfig.ROOM_BASE is read by the native path, and AGP 8 does not generate BuildConfig unless
+       something asks for it. */
+    buildFeatures {
+        buildConfig true
+    }
+
+    buildTypes {
+        release {
+            signingConfig signingConfigs.release
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    /* the page is one file and the icons are cut by ../../icons/wire_center.py; both are copied
+       into assets and res by build-apk.sh before Gradle runs, so nothing here is generated */
+    androidResources {
+        noCompress 'html'
+    }
+
+}
+
+dependencies {
+}

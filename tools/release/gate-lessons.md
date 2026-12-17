@@ -3,6 +3,118 @@
 Rules learned from a gate that passed or failed for the wrong reason. Each one is here because a run
 produced a confident number that meant something other than what it looked like.
 
+## A step that could not do its work says COULD-NOT-RUN and stops. Nothing downstream judges the product on what was never read.
+
+This is the headline rule, and the argument for it is one day. On 2026-12-14, four separate mechanisms produced
+a verdict about something that had not been measured:
+
+- A run was cancelled 34 seconds in by another lane's dispatch of the same workflow (the concurrency group was
+  keyed on the branch). Its result sat in a list beside runs that did measure. Fixed by keying the group on what
+  the run is about.
+- The APK smoke test printed "adb: device offline" twice during setup, swallowed both with `|| true` - one was
+  the keyguard dismissal - and then reported "no 'Create this EON' control after 40s, so the app did not reach
+  its first-run gallery". Every word about the app, from a device that had said it was not there. The same APK
+  on a device whose setup was checked reached its gallery.
+- The contrast row measured a block whose five "painted" frames carried no label at all, and the label box row
+  reported 4.15-4.61 for it - the wallpaper's contrast with itself - under a name that means "can a person read
+  this".
+- A cut TLS connection on one file of 967 was reported as "1 file(s) the manifest names did not arrive as
+  published", the same words used for a site serving wrong bytes, and it took the whole build down.
+
+Four mechanisms, one shape: the run could not do its work, and something downstream still said something about
+the product. Each is fixed at its own site, but the rule is the same one, and it is cheaper to apply the rule
+than to keep rediscovering it:
+
+  the step that could not do its work exits 3 with a sentence naming what was not measured and why, and nothing
+  downstream judges the product on what was never read.
+
+The part that takes judgement is telling "could not" from "did, and the answer is bad", because both arrive as a
+red. The test: could the thing you are checking have answered differently if it were healthy? A 404 is a fact
+about the site - the site does not serve a file its own manifest names, and it would have answered 200 if it
+did. A dropped connection is a fact about the connection - the site may be perfectly correct. A hash that
+disagrees is a fact about the bytes; a timeout is a fact about the network. So: retry once, and then a transport
+failure is exit 3 while a 404 or a hash mismatch stays exit 1. That split, in `orion-android-src/gate/
+fetch-web.py`, is the pattern to copy.
+
+Keep the evidence with the verdict. On the fetch case the live site matched 951 of 967 files on the same day the
+connection was cut - the site was healthy and the connection was not, and before the split those two were
+indistinguishable in the verdict.
+
+## A job queued with no runner assigned has not started, so it is COULD-NOT-RUN - and it is waited out, never cancelled and re-dispatched.
+
+2026-12-14, the desktop legs. Three products reported "the mac leg was cancelled and nobody knows why", and it
+took four checks to separate two facts that were being read as one.
+
+What a cancelled queue entry looks like: `runner_name` empty, `steps` 0, no annotation, and 0 billable ms on
+that runner OS. That job never started. It is not a build that failed and not a runner that gave up - there was
+no runner. The check run's own annotation names whoever asked: "The run was canceled by @<account>." When that
+account is ours, the cancel came from us - a lane, a script, a console button - and the search is over before it
+starts.
+
+Two of ours were doing it:
+
+- A lane cancelling its own queued legs before re-dispatching. `gh run cancel` on a job that has used zero
+  minutes buys nothing, and the re-dispatch goes to the back of the same queue.
+- A release workflow sitting in a `cancel-in-progress` group keyed on the ref. It cancelled a queued release run
+  three seconds after the next dispatch arrived. `cancel-in-progress: false` does not save you: the newest
+  pending run still replaces the older pending one. A group unique to the run is the only way to express "wait,
+  never cancel", and a workflow that only ever runs by dispatch needs no shared group at all.
+
+Underneath both was a queue that had not moved: no `macos-15-intel` job in the repository had started since
+13:20Z, four were queued and none was running. That is GitHub's capacity, and no workflow change fixes it. What
+a workflow can do is stop destroying its place in line.
+
+The rule: a job queued with no runner assigned is COULD-NOT-RUN for anything that waits on it. Wait it out. Do
+not cancel it, do not re-dispatch it, and do not let a release sit in a group that can cancel it.
+
+Two checks before blaming the pool, because both look the same from a run list: is anything on that label
+actually running (0 running rules out your own concurrency limit), and are the repositories public with standard
+runners? Per GitHub's billing docs, "Standard GitHub-hosted runners in public repositories" are free and do not
+reduce included compute usage, macOS included - so minutes and a spending limit cannot be the explanation, and
+nobody should spend the night chasing money that is not the problem.
+
+## A file a script generated must be read back and parsed, never trusted because the write succeeded.
+
+2026-12-14, four workflows in one commit. The concurrency blocks were generated by a Python f-string, and
+`${{ github.workflow }}` inside an f-string collapses to `${ github.workflow }` - one brace pair, not two. In a
+YAML workflow that is a literal string, not an expression: every run of the workflow would have shared one
+concurrency group, and with `cancel-in-progress: false` the newest pending run would have replaced the older
+pending one. That is the exact bug the commit existed to remove, reintroduced by the tool that removed it, and
+the write reported success both times.
+
+What caught it was parsing each file and printing the parsed value: `yaml.safe_load(...)['concurrency']` showed
+`${ github.workflow }` where `${{ github.workflow }}` was intended. Nothing about the edit looked wrong; only
+the read-back disagreed.
+
+The rule: when a script writes a file whose syntax has meaning - YAML, JSON, a workflow expression, a Makefile,
+a config a program will parse - the tool reads it back with a real parser and prints the parsed value, and the
+value is what gets verified. "The write returned 0" is a fact about the disk, not about the meaning. A
+generated file that is only ever grepped for the string the generator intended will pass its own check and fail
+in production.
+
+## "The read returned nothing" and "the read returned a dump without the thing" are different facts.
+
+2026-12-14, ORION's navigation-bar row: "the window manager gave no readable NavigationBar window". Both of the
+things that sentence could mean fit it exactly - the window manager was not asked successfully, or it answered
+and its answer did not name a navigation bar - and the row treated them as one. The parser was never broken: run
+against the dump that same run kept in its artifact, the gate's own awk prints `true` from line 157
+(`Window #6 Window{7cd86c9 u0 NavigationBar0}:`) and line 204 (`isVisible=true`). What came back was an empty
+read, and nothing in the log said so.
+
+The two are different verdicts. An empty read is COULD-NOT-RUN - nothing was measured, and the thing may be
+perfectly fine. A full answer that does not contain the thing is a fact about the thing. Collapsing them means
+every flaky read gets filed as a defect in the product, and every genuine absence gets filed as a flaky read,
+and the log cannot tell you which happened.
+
+So a read that can fail carries its own status, and the caller never infers one from emptiness: the helper
+returns "I could not read" or "I read this", and only the second one can say the thing is missing. The bars row
+now reads three times, names a dump of twenty lines or fewer as a read that did not happen, and prints the lines
+that do mention the bar when a full dump names no bar window.
+
+The same shape as the display capture that could not see the splash: the frame was real, the screen it was
+supposed to contain was not there yet, and the gate called that "no splash". A read that could not happen is not
+evidence of absence, however confidently it is written down.
+
 ## `!cancelled()` is not "run this only if the thing before it worked"
 
 `if: inputs.publish == 'true' && !cancelled()` reads like "and do not start if I cancelled the run". It
@@ -55,6 +167,18 @@ build it had just made. A gate that compares a thing with its own output cannot 
 the one in the repository. The test is in `tools/release/second-tree.sh`: build twice from a clean copy,
 compare the two builds with each other, then compare the build with the committed tree, and let only
 declared artifact paths differ. Full rule in `BUILD-IDENTITY.md`.
+
+## A check must be triggered by a change to anything it reads
+
+`build-id-invariant.yml` listed `lucid-web/**`, `prism/desk-src/app/**` and `cortex/site-src/public/**` as
+its paths - three narrow slices of the five web trees it actually derives ids from. On 2026-12-14 the IDENT
+lane pushed a stale id to `ident-web` twice and the check never ran on either push; it ran later, when
+something unrelated moved, and by then it was red for a reason that had nothing to do with the push that
+caused it. The red sat there for twenty-five minutes because nobody was told to look.
+
+The rule: a check's triggers are the set of files it reads. A path list narrower than the trees under test
+turns a check into a report on the last thing that happened to run, which is worse than no check - it reads
+as coverage.
 
 ## A refusal is not a measurement
 
@@ -424,6 +548,59 @@ reported as a refusal in its own words.
 
 The general form: after reading a value you intend to judge, assert it is there before judging with it.
 An empty read is a COULD-NOT-MEASURE, never a zero and never a pass.
+
+### jq -e says yes to nothing
+
+The empty read has a mechanical form that hid in plain sight for months. `jq -e` exits 0 when it is given no
+input at all: it produced no output, so nothing failed. So every check that pipes a fetched body, a command
+substitution or a file into `jq -e` and reads the exit status as a verdict PASSES when the fetch returned
+nothing, when the variable was empty and when the file was never written. Measured on 2026-12-16 against a
+host that does not resolve:
+
+    printf '' | jq -e '[.. | strings] | index("lucid-desktop-v9.9.9") != null'   # exit 0
+
+which made `ask-feed-rebuild.sh` print "the feed carries lucid-desktop-v9.9.9 after 0s" for a feed it had
+never read, and made its own COULD-NOT-RUN branch unreachable. A missing file is safe (jq exits 2); an
+EMPTY one is not. The guard lives once, in `tools/release/jqbody.sh`, rather than as a `[ -n ... ]` at each
+call site: the next person copies the pipe, not the guard.
+
+### A count of unmeasured things has to name them
+
+`check-download-links.py` printed "76 of 78 door(s) answered; 2 could not be measured" and stopped. That is
+a progress bar pretending to be a finding: it took a reader noticing the number, and then a second pass, to
+learn that the log could not say which two doors they were. Any check that reports a count of things it
+could not measure must print each one with the identifier a person can act on and the reason it gave -
+`UNMEASURED lucid/linux -- timed out after 8s` - because the count is the shape of the gap and the names
+are the lead. The same rule applies to a count of things that DID fail: the first ten named, never only the
+total.
+
+### Two records of one fact need something that compares them
+
+The feed document and the site's pin table are two records of the same fact - what a product's current
+release is - and the deploy is the only thing that compares them. On 2026-12-16 LUCID 1.10.65 went public on
+every platform, the feed named it on all four rows, and the downloads-site deploy stopped:
+
+    STOP: install/versions.json differs from HEAD.
+      lucid/mac: this build lucid-desktop-v1.10.65, HEAD lucid-desktop-v1.10.64
+    The feed moved and this build followed it. A pin decides what the store tells a person to install, so it
+    goes into a commit before it goes to a site.
+
+That refusal is exactly right - a pin nobody committed must not reach a store - and for three hours it read as
+a broken site, because the run was red and the only sentence saying "this is a commit owed" was forty lines
+into a deploy log. A correct refusal still has to say what it is asking for, in the run's own verdict, not
+only in the evidence above it.
+
+The general rule: when two records describe one fact, name the thing that compares them, and make its refusal
+name the commit or the action that would settle it. A comparator that can only say "they differ" leaves every
+reader to work out which side is wrong.
+
+### "Did not answer" and "never answered" are different failures with different owners
+
+The door check keeps two buckets, and collapsing them into one "2 failures" is how the wrong person gets
+sent. A door that answers an error is a dead link on our own page: our artifact, our fix, and it fails the
+run. A door the network never answered is a measurement that did not happen: nobody knows whether that link
+works, the fix is another run, and it exits 3. The numbers are the same; the owners are not. Keep the
+buckets, and say in the red which one it is.
 
 ## Older releases cannot be proven this way
 
@@ -1856,8 +2033,15 @@ nobody can account for.
 The recovery is one line and needs no new token:
 
     python3 - <<'PY'
-    import os
-    tok = open(os.path.expanduser('~/.vault/github-pat-aethon-ci-agent-b4ca71/password')).read().strip()
+    import os, sys
+    f = os.path.expanduser('~/.vault/github-pat-aethon-ci-agent-b4ca71/password')
+    # Test the size before trusting the file. A missing file, an empty file and a file in the other
+    # sandbox all read the same from here (see "A reported path is not a credential" below), and only
+    # one of the three is worth asking about.
+    if not os.path.exists(f) or os.path.getsize(f) == 0:
+        sys.exit('COULD-NOT-RUN: %s is missing or empty, so there is no token to wire. That is not a '
+                 'revoked token and it is not a reason to mint a new one.' % f)
+    tok = open(f).read().strip()
     p = os.path.expanduser('~/.git-credentials')
     open(p, 'w').write('https://aethon-ci-agent:%s@github.com\n' % tok)
     os.chmod(p, 0o600)
@@ -1866,6 +2050,37 @@ The recovery is one line and needs no new token:
 The vault entry holds the classic CI token (repo, workflow) and survives the restart; the store helper file does
 not. Check the file's size before believing a credential error: zero bytes is a restart, not a revocation. And
 if the vault entry is the thing that is missing, that is when to ask - not when the push fails.
+
+## A reported path is not a credential (measured 2026-12-16 04:00:49 EET)
+
+`tools vault write-file` returned, with exit 0 and a clean JSON body:
+
+    {"key":"password","kind":"login","name":"GitHub PAT (AETHON CI agent)",
+     "path":"/home/sandbox/.vault/github-pat-aethon-ci-agent-b4ca71/password"}
+
+and the file was not at that path in the sandbox the call ran in. `ls -l` on it: no such file. `ls -la
+/home/sandbox/.vault`: no such directory. Six seconds later it was there in the other sandbox, 40 bytes,
+mode 0600, mtime 04:00:49 - the second of the call - and a push with it succeeded.
+
+Nothing was broken. The write lands in the sandbox that has /downloads and the repo, and the `tools` CLI
+runs in the sandbox that does not. Both have HOME=/home/sandbox, which is what makes the wrong check look
+conclusive: `ls`, `find /`, and `find / -name password -newermt '-3 minutes'` all answer "not there"
+truthfully and say nothing about the box that has it. `tools workspace put --path` on the same path failed
+too, and its own message was the answer - "a file already in the workspace box needs no copy". A lane lost
+a task to this and reported a broken vault and a lost credential, when the credential had been there the
+whole time and worked.
+
+The rule:
+
+- **A reported path is not a credential.** After `vault write-file`, `test -s` the path in the same call,
+  in the sandbox that will consume it, before anything uses it.
+- **Absence is a question about which box you are standing in before it is a question about the vault.**
+  Name the box in the check, not just the path.
+- **Never conclude a credential is gone, or mint a new one, from a file you did not find.** A missing file,
+  an empty file and a file in the other sandbox read the same from the wrong side of the fence, and the
+  three have three different answers.
+- **A caller that takes a path must also test the size**, because a zero-byte credential surfaces three
+  layers down as "invalid username or token" - the lesson immediately above this one.
 
 ## Check the shape of the file, not the shape of your change
 
@@ -2318,3 +2533,1147 @@ was written into a proof workflow for a repository whose secret list is CLOUDFLA
 CLOUDFLARE_API_TOKEN, so the job would have printed its "secret is missing" line and stopped even with billing
 settled. Check that the secret NAMES exist (`GET /repos/{owner}/{repo}/actions/secrets` returns names, never
 values) before treating a missing secret as a workflow defect.
+
+## A module that runs on import is a gate that acts as a side effect of being used (measured 2026-12-14)
+
+`tools/release/console-page-digest.mjs` reads its page out of a built bundle. A second tool needed the same
+reader, so it imported it - and the import executed the digest tool's command line, which read `--check` as a
+filename and exited 3. The library was fine; using it as a library was what failed, and the failure looked like
+a broken check rather than a broken module.
+
+The guard is one line (`import.meta.url === new URL('file://' + process.argv[1]).href`), and the reason to
+prefer it over copying the reader into the second tool is the same reason this file exists: two copies of a rule
+disagree eventually. So the rule is: a tool another tool imports must do nothing until it is asked. Same class
+as a gate that mutates the tree - behaviour nobody requested, arriving as a side effect.
+
+## Four generated copies fell behind their source in one day, so the copies are now one command (2026-12-14)
+
+The web tree's id (v7617be7 beside bytes that derived v01ca4b6), the desk's console page (400443 bytes beside a
+console that built 403920), the phone page, and CORTEX's pair. Each was found by a person noticing, which is not
+a check, and two of them shipped or nearly shipped.
+
+`node tools/release/generated-copies.mjs` asks every one of them by running each generator's own comparison -
+never a second opinion about what a copy should contain - and prints the file and both digests when a copy is
+stale. It exits 3, not 0, when a check could not run, so a missing generator cannot read as a clean tree.
+
+## A fixture written before its directory existed, and the green that meant "the instrument never ran" (2026-12-14)
+
+The transliteration guard's self-test wrote its fixture list, then created the fixture directory. The list
+went into a path that did not exist yet, the guard reported `COULD-NOT-RUN: no transliteration list`, and the
+case that was supposed to catch a planted transliteration read that refusal as a pass. Fixing the order made
+the case fail, which is what it should have done from the first run: the fixture had never been read.
+
+The rule: a negative control has to prove it saw the thing it is meant to refuse. Exit 3 exists so a check
+that read nothing cannot look like a check that found nothing - which means a case asserting "this was
+refused" must also assert that the instrument got far enough to have something to refuse. Print the count of
+what was read beside the count of what was found, and make the self-test fail when the count is zero.
+
+## A pre-push rule's scope field takes directory prefixes, not file paths (2026-12-14)
+
+The same guard was wired as a rule with its data file in the scope field: `... |lucid-web/ tools/release/i18n-product-transliterations.json`.
+The scope is parsed by splitting on `|` and accepting the trailing segment only when every token ends in `/`,
+so a file path there made the whole command line - pipes included - the command to run. The rule failed while
+the tool it called was passing, and the failure printed nothing about the scope.
+
+The rule: scope a pre-push rule to the directories its inputs live in. A file path belongs inside the command,
+not in the scope field. If a rule fails while its tool passes, read the runner's parsing before believing
+either result.
+
+
+## Changing what the page looks like without asking what else reads the page
+
+Twice on 2026-12-14, both found by running rather than by reading, both the same mistake in different clothes.
+
+The first replaced `requestAnimationFrame` to stop an animated wall, which took the page target away from the
+fit probe that ran next: the gate stopped before its first contrast row. The second filled the wall canvas
+with a neutral colour at the top of the theme block, and the theme check - which reads the wall's own mean
+luma - correctly refused: a dark page over #808080 is not a dark wallpaper.
+
+The rule: before changing what the page shows, list what reads the page. A capture, a probe, a theme check
+and the next theme's check are four readers, and the fill is only for one of them. Put the change where its
+reader is, and undo it before the next reader looks.
+
+The corollary is worth keeping too: an instrument that fails loudly on a change it should not have seen is an
+instrument working. The theme check was right both times; the fault was the order.
+
+## A proof that repairs what it measures proves nothing
+
+2026-12-14, the LUCID desktop install proof (run 49286512923). The Linux leg installed the .deb, the package's
+own after-install script set `chrome-sandbox` to `root:root 4755` and said so in the log - and the next step
+ran `sudo chown root:root` and `sudo chmod 4755` by hand anyway, in a step whose own comment said it existed so
+the next cut could be compared against a package that had the fix applied by hand. Every run therefore ended at
+4755 whether or not the package did it, and those two lines sat in the log looking like the reason it worked.
+
+The green was not wrong about the app. It was wrong about what it was testing: the parent rule - the Linux leg
+must pass without the by-hand sandbox step - could never be demonstrated while the step was in the file.
+
+The rule: a check asserts the state the artifact produced, and never repairs it first. If the artifact is wrong,
+the check fails by name and says what it found. This is the same mistake as the entry above seen from the other
+end - one instrument changed the thing under test, this one fixed the thing under test - and the tell is the
+same in both: a line in the log that explains the result better than the result does.
+
+## Three outcomes, three sentences
+
+When a row can only say "unexplained", the reader learns nothing and the next person re-diagnoses it. On
+2026-12-14 the APK install proof reported an unexplainable window shape 40 times out of 40 because the fields
+it looked for sat further down the dumpsys record than the eight lines it read. The three facts it should
+have been able to tell apart: the app never drew a window; the app drew one and something sits over it; this
+image does not expose the field. If it is the third, the screenshot is the primary evidence rather than a
+supporting artifact, because dumpsys will never answer it on that image.
+
+
+## A grep counts strings; only a read counts defects
+
+2026-12-14, the confirm()/alert() sweep across every product. The first inventory was a grep for
+`confirm(`, `alert(` and `prompt(` over each product's tree, and it produced a clean, plausible table of
+counts. One row was wrong in the most expensive way: nur-web came back with one hit, and that hit was
+`bip.prompt()` - the BeforeInstallPrompt API, the call that shows the install prompt. A sweep driven by those
+counts would have replaced it and broken the install flow on the one product that had no defect at all, and
+the report afterwards would have said the sweep found and fixed something there.
+
+The same shape appeared three more times in the same sweep: `installEvent.prompt()`, `dp.prompt()` and
+`eonDP.prompt()` are all the install API; `window.confirm(` is a real dialog while `obj.confirm(` may be a
+method named after one; and a page that is deployed as-is (PRISM's app/, byte for byte, no build step) has no
+second copy to check while a product with three copies of one file (EON) has three places the fix must land
+and a product with a bundle built by a script (cortex, kelmo) has a source and an artifact that can drift.
+
+So a textual hit is a suspect, not a finding, and the inventory that matters sorts each product into one of
+three cases before any edit: copies byte-identical (one edit, every platform), copies that have drifted but
+both have a build path (edit the source, rebuild, prove the artifact), or an artifact with no build path at
+all (the phone cannot be verified today, and hand-patching it produces code nobody can rebuild - a worse state
+than the dead button, because at least a dead button is honest about being broken).
+
+The rule for the next sweep: count to find the candidates, then read every call site before changing it, and
+report the ones whose intent is not obvious instead of guessing. A number produced by a grep is a map of where
+to look, never a measurement of what is there.
+
+## A commit message is a claim; the tree is the fact
+
+2026-12-14, PRISM. The commit said, in its own message, that a new check had been added and what it proved. It
+had not. `git commit -a` stages what is already tracked and silently skips what is new, so the check existed in
+the working directory and in the message, and nowhere in the tree. The push was green, because a push does not
+read the commit message.
+
+This is the same family as the $EVIDENCE_DIR no-op and the fixture list written before its directory existed:
+the thing that was supposed to exist did not, and nothing said so. A green push is evidence that bytes moved,
+not that the bytes you meant moved.
+
+The habit that caught it, and the one to keep: after a push, read your own tree, not your own push -
+`git show --stat <commit>` or `git ls-tree -r <commit> --name-only | grep <the new file>`. A file that is new
+must be `git add`ed explicitly; `-a` will never carry it. If a commit message names a file, that commit should
+be able to show it.
+
+
+## Count the matches before you read any of them
+
+Three times on 2026-12-14, one shape. A grep whose output was cut - by `head`, by a range, by an awk field -
+was read as an absence of the thing searched for, and each time the absence was reported as a defect in the
+instrument. The worst was the fill: `grep 'canvas filled' | head -12` returned twelve lines from the icon
+generator, each containing the word "canvas", and the fill's own confirmation line was never printed to me.
+I told the shell agent the bridge had returned neither of its two answers. It had returned the right answer
+eight times.
+
+The rule: count first, read second. `grep -c` before `grep | head`, and never treat a truncated result as a
+negative one. A grep that matched nothing and a grep whose output was cut look identical at the bottom of a
+terminal, and only the count separates them.
+
+The corollary is the one that costs trust: "the instrument did not answer" is a claim about the instrument,
+so it needs the same evidence as any other finding - the exact command, its match count, and what it
+printed - before it goes to anyone.
+
+
+## A self-test that returns before the code under test is not a test of that code
+
+2026-12-14: contrast.py's `main()` ended at its comment block. An edit had put the parser's tail and the whole
+measurement body after `return 0 if ok == total else 1` inside `self_test()`, so main built an ArgumentParser,
+added nine arguments, returned None, and `sys.exit(None)` is exit 0. The gate printed nothing, measured
+nothing, reported success, and the wrapper copied the committed baseline into the artifact and announced it as
+that run's recording. Two runs were read as fresh measurements and both were a file committed hours earlier.
+
+`--self-test` passed the whole time, because its cases run before the return. A green self-test next to a
+broken entry point is the most expensive kind of green, because it is the evidence someone points at.
+
+So a change to a tool is proved by invoking the tool the way its callers do, not by its self-test alone. The
+cheapest such proof is one line: `--help` must print usage. Here it printed nothing for an hour, and nobody
+looked, because the self-test was green.
+
+
+## A harness that disagrees with itself is not evidence, and saying so is the work
+
+2026-12-14: a local headless render of the page moved a label crop's mean luminance from 225 to 34 with a
+proposed scrim, and minutes later the same harness rendered three variants - none, 0.34, 0.62 - with identical
+mean luminance. Both results cannot be true. The three frames were thrown away rather than reported, and the
+one pair that could be trusted was enough to decide the question.
+
+The rule: when a harness gives two answers that cannot both hold, the harness is the finding. Say that, name
+the numbers that disagree, and decide only on what survived. A frame presented as evidence after the harness
+has contradicted itself is worse than no frame, because the person deciding cannot see which of the two they
+are looking at.
+
+
+## A run that cancels itself: two causes, and only one of them is benign
+
+2026-12-14, three cancellations in one afternoon. The API says the same thing about all of them -
+`conclusion: cancelled`, `cancelled_at: null`, no actor, `run_attempt: 1` - so the conclusion alone cannot
+tell a supersede from a run somebody stopped. What tells them apart is a timestamp comparison nobody had made:
+
+  deploy 49319518413  created 15:16:35  cancelled 15:18:35   next push run created 15:18:34  -> superseded
+  deploy 49319942472  created 15:18:34  cancelled 15:24:51   next push run created 15:24:49  -> superseded
+  gate   49279108053  created 11:47:39  cancelled 13:37:24   next run in its group created 13:43:52  -> NOT superseded
+
+The two deploys are GitHub's own concurrency behaviour: with `cancel-in-progress: false` a group keeps one
+running run and one queued run, and a newer arrival cancels the older *queued* one. The deploy workflow's
+concurrency comment says "Never cancelled", which is true of a running deploy and false of a queued one. That
+is a comment to correct, not a behaviour to change - losing a queued deploy whose successor carries the same
+tree is what keeps the queue short.
+
+The third is not that. 49279108053 was a `workflow_dispatch` run that had been executing for 49 minutes when
+it stopped, six minutes before anything else entered its group, with no `cancelled_at` and no reason recorded.
+The only paths in this repository that can cancel a run with write access are `tools/ci/cancel-run.mjs` (which
+refuses the release-critical runs by its own rule) and the console's "Cancel this run" button, which POSTs
+`/api/runs/<id>/cancel`. So the provenance of that one is "a holder of write access, not the workflow, and the
+API keeps no record of which".
+
+The rule: compare the cancellation's `updated_at` with the `created_at` of the next run in the same group
+before calling anything a supersede, and write down which of the two it was. "Cancelled, cause unknown" is the
+state that later gets read as a flake when it was not - and for a run that can publish, an unexplained stop is
+a hole in the provenance of everything built after it.
+
+## A tolerance is a property of a machine image, not of a number
+
+2026-12-14, the ORION dock contrast row. The tolerance had been 2.9 for dark, derived from how much the
+reading moved between runs on a moving wallpaper. Then the backdrop became a deterministic fill and two
+recording runs (49312033233, 49321493423) agreed to the hundredth on every dark label at both viewports, on
+both rows: drift 0.00. The 2.9 was measuring a backdrop that no longer existed.
+
+The question that decides the new figure is not "how much does it move" once the answer is zero. It is "what is
+the smallest real change worth firing on". 1.5 fires on a 1.5-point ink change, four times the observed drift,
+and leaves room for the one variable still unmeasured: the runner image. The two runs above did not share a
+runner instance - they were different VMs - they shared an image (20261129.15.1, swiftshader_indirect software
+GL, so the pixels do not depend on a host GPU). An image rollover can move a label through its font stack
+alone.
+
+So the figure is written down with the image it belongs to, and the judge refuses to compare across images:
+
+  COULD-NOT-RUN: this baseline was recorded on runner image 'ubuntu24 20261129.15.1' and this run is on
+  'ubuntu24 20261210.2'. ... Record a new baseline on this image and say why in the commit.
+
+A rollover then costs one honest re-baseline instead of a red nobody can explain, and the row never reports a
+font change as a design regression. Proved on the run's own frames, all three ways: an unrecorded image is a
+note and the row still judges; a different image is exit 3 with both versions named; the same image judges at
+1.50.
+
+The same rule applies to the guest, which this row already refused to compare across: anything a reading is
+tied to belongs in the baseline beside the reading, and a difference in it is a could-not-run, not drift.
+
+## A cancelled run is a run that did not measure, so the group has to name what the run is about
+
+2026-12-14: run 49333132072 (an EON APK) was cancelled 34 seconds in by run 49333234904 (a PRISM APK)
+dispatched 29 seconds later on the same commit. Both were correct on their own. The group was
+`${{ github.workflow }}-${{ github.ref }}` with `cancel-in-progress: true`, so any lane's dispatch on main
+killed any other lane's in-flight run of that workflow. The cost is not the wasted minutes: a cancelled run
+is a run that did not measure, sitting in a list next to runs that did, and it will be read as one of them.
+
+Three things follow, and the first was mine being wrong before it was the code's:
+
+1. The key has to name what the run is about. Ref and sha would not have prevented it - the two runs were on
+   the same commit and differed only in which APK they measured. For `apk-smoke-test.yml` the key is now the
+   workflow, the commit, and the APK (release_tag, else candidate_run_id, else candidate_asset_id, else
+   apk_url). A re-dispatch of the same APK on the same commit still supersedes its own earlier attempt.
+2. Superseding is only wanted where the newer run genuinely replaces the older one. For a push-triggered
+   build, a newer commit's build does replace the older one, and cancelling it is what keeps the runner pool
+   from filling up (that is why these groups were added on 2026-12-12). For a workflow_dispatch, the newer
+   run is usually a different question, not a replacement - so the 97 dispatch-only workflows in this tree
+   now key on the commit instead of the branch, and the 54 push/schedule-triggered ones were deliberately
+   left keyed on the ref.
+3. Whatever a reader or a consumer does with the result: cancelled means nothing was measured. Not a pass,
+   not a failure. Anything that waits on a verdict must read cancelled as not measured and re-dispatch.
+
+Second pass, same day: a dispatch-only workflow keyed on the commit still let two dispatches of the same
+commit cancel each other, which is the smoke case exactly - the commit was the same and only the target
+differed. 30 dispatch-only workflows had cancel-in-progress: true and an input naming the target (apk_url,
+release_tag, tag, asset, run_id, version, product, target, image) that was not in the key; 29 took it, and
+the thirtieth already had its tag there. Each key now ends with the target inputs the workflow declares, so
+two dispatches of the same commit about different APKs are two different measurements and neither cancels
+the other.
+
+What is still available after both passes, said plainly: two dispatches of the same commit for the same
+target still supersede each other. That is deliberate - it is the re-dispatch case, where the second attempt
+replaces the first - and it is why cancel-in-progress stays on.
+## A permission in the binary manifest is invisible to an ASCII grep, and that is a false red
+
+2026-12-14, checking that LUCID 1.10.41's shipped APK really declares REQUEST_INSTALL_PACKAGES. Two readings
+of the same 10,304-byte AndroidManifest.xml inside the APK:
+
+  b'REQUEST_INSTALL_PACKAGES' in manifest            -> False
+  b'REQUEST_INSTALL_PACKAGES'.encode('utf-16-le')    -> True
+
+The permission is there. It is invisible to grep, to `strings` without -e, and to any reader that assumes
+the file is text, because Android's binary XML keeps its strings in a pool that is UTF-16LE unless the pool's
+header sets the UTF-8 flag - and the ASCII name then appears as every other byte being zero. A check written
+as `grep -q REQUEST_INSTALL_PACKAGES` on that file reports the permission absent when it is declared, and a
+false red on a permission check teaches everyone to stop reading permission checks.
+
+What reads it correctly, both already in this repository:
+
+  python3 tools/release/perm-audit.py <apk>        # decodes the pool, both encodings (lines 38 and 43)
+  unzip -p <apk> AndroidManifest.xml | strings -el | grep -q NAME    # the shell equivalent, used by
+                                                                     # tools/release/cortex-open-proof.sh
+
+Measured on LUCID-1.10.41-release.apk: perm-audit.py lists 8 declared permissions including
+android.permission.REQUEST_INSTALL_PACKAGES, which is the reading the ASCII grep could not produce.
+
+The rule for the sweep: no manifest check greps the file. Read the pool - perm-audit.py for a product APK,
+aapt2 dump xmltree where a build-tools tree exists, `strings -el` at worst - and when a permission check goes
+red, prove the reader can see a permission that IS declared before believing that one is not.
+
+## A reader is proved by the case it has never met, not by the cases it passes
+
+2026-12-14. The LUCID lane proved that an Android binary manifest keeps its strings in a pool that is UTF-16LE
+unless the header sets the UTF-8 flag, and that an ASCII grep therefore reports a declared permission absent.
+The rule that came out of it: no manifest check greps the file, read the pool instead, and the named reader was
+tools/release/perm-audit.py, which decodes both encodings.
+
+Then a fixture that had to prove the reader sees a permission that IS declared - a minimal binary manifest
+built in both encodings - found that this reader's UTF-8 branch skipped one byte before reading the string
+length, so every string in a UTF-8 pool decoded from the wrong offset. It had never shown, because nothing in
+the tree had ever handed that reader a UTF-8 pool: all four real manifests in the repository are UTF-16LE,
+flags 0x0. The reader we had just told the sweep to trust was right about every file anyone had given it and
+wrong about the encoding the lesson exists for.
+
+The rule generalises past manifests: a branch that exists for an encoding, a size, a platform or an edition,
+and that nothing in the tree exercises, is untested no matter how many real files go through the other one.
+Agreement on the files you have is not correctness; it is a coincidence that has not been contradicted yet.
+So when a reader gains a branch, the fixture has to be a file that takes that branch - and for a check that
+answers "is X present", the fixture has to contain X, because a fixture that only proves refusal cannot prove
+the check can see.
+
+
+## A run that did not measure, reporting about the thing it did not measure
+
+2026-12-14, the APK smoke test. Run 49278901288 printed "adb: device offline" twice while setting the device up,
+swallowed both with `|| true` - one of them was the keyguard dismissal - launched the app anyway, captured
+16,656 logcat lines, and then reported "no 'Create this EON' control after 40s, so the app did not reach its
+first-run gallery". Every word of that is about the app; the run had a device that had told it, twice, that it
+was not there.
+
+The same APK on a device whose setup was checked (run 49336248011) reached its gallery and the job passed. So
+the red was the harness, and it was indistinguishable from a product failure to everyone who read it.
+
+This is the cancelled-run failure from the other side. A cancelled run did not measure and says so; a run whose
+setup failed did not measure and says something else. Both need the same treatment: the step that could not be
+done stops the run with a sentence naming what was not measured, and nothing downstream judges the product on
+what was never read. A setup call that fails is not setup, and a harness that reports about the app after its
+own instrument failed is worse than one that reports nothing.
+
+## A page that cannot parse cannot work, so it must never be at a URL
+
+2026-12-14, ORION's shell. A CSS rule was inserted inside a JavaScript string in the page's inline script. The
+whole script stopped parsing, so the shell never built: the page served, and it drew a wallpaper and a clock
+and nothing else. It was live at a preview URL for over an hour. What found it was a video that came back black
+and a person looking at the frames.
+
+Nothing in the pipeline could have caught it. Every gate that read that page read it as text - the markup was
+well formed, the tags were balanced, the file was the file that was meant to ship. A page is not text: it is
+markup plus code, and the code has its own parse.
+
+The check is two seconds and needs no browser: extract every inline script from the page and ask node to parse
+it (node --check). It names the page line. tools/release/check-inline-scripts.mjs does that, refuses a page
+whose script does not parse, reports a page with no inline script as NOT-APPLICABLE rather than as a pass, and
+skips the <script> blocks that are data rather than code (JSON, importmap, templates).
+
+Where it belongs: at the deploy, for every web surface, next to the "API answers with the shell" check. Both
+are the deploy refusing to publish something that is structurally not what it claims to be - one is the wrong
+body, the other is a body that cannot run.
+
+The general rule this is the clearest case of: a deploy gate must parse what it publishes, in the language the
+browser will parse it in. Reading the artifact as text is not reading it.
+
+## A tap at a coordinate is not evidence that a control is reachable
+
+2026-12-14, FERRY's lane. Their gate tapped a button at the coordinate the page handed it, and the button was
+below the fold - a person could not have pressed it without scrolling. The tap worked anyway, because adb taps
+where the page says rather than where a human could, so the row was green about a control nobody could reach.
+It would have stayed green forever; it surfaced only because the page was trimmed and the row moved further
+down.
+
+The rule: before pressing, prove the control is inside the viewport without scrolling, or scroll and prove it
+arrived there. If neither, fail naming the control and the fold. A coordinate that exists is not a control that
+can be touched, and a tap that lands is not a control that a person could have tapped.
+
+This belongs with "a cancelled run did not measure": both are a green that does not mean what it looks like.
+One reports success from a run that did not happen; the other reports success from an action no person could
+take. Anything a harness does with the device's cooperation - tap, swipe, type, screenshot - has to be shown to
+be something the person in front of the screen could do, or it is a fact about the harness.
+
+## The first "FAIL:" in a job log is the script's own source, and a run's workflow name is not its product
+
+Two shortcuts in reading a run, both of which produced a confident wrong answer on 2026-12-14, both from
+reading a stream and believing what turned up in it.
+
+**The failure line.** GitHub prints a step's script before running it, so a log contains the source text of
+every check - `test -f tools/release/icon-png-check.py || { echo "FAIL: ..."; exit 1; }` is printed whether or
+not the file exists. Grepping for the first line that contains "FAIL:" finds the source, not the firing, and it
+reads exactly like evidence. It was reported to a product's lane as the cause of eleven failures; the lane read
+the runs and found the script present and executing on both branches. Re-measured properly, run 49257324762
+job `release / finalize` ends:
+
+    every platform's assets are on ferry-v0.1.9
+    FAIL: ferry-v0.1.9's body names no shell build, so it cannot be checked against its assets
+    ##[error]Process completed with exit code 1.
+
+The rule: a failure line is the last real output before the step's error line, not the first line that looks
+like a failure. The step's own `##[error]` usually carries only "Process completed with exit code 1" - the
+sentence that explains it is the last line the step printed before that.
+
+**The workflow name.** `desktop-release.yml` is a reusable workflow that five products call, and its runs land
+on main with no product identity in the run's name. A run list read by workflow name attributes one product's
+failure to another - in that same window, desktop-release.yml runs that were EON's were being counted as
+FERRY's.
+
+The rule: a run is identified by what it says about itself - the version string, the product name in the
+release note, the tag it created, the artifact names - and never by which workflow file it ran under. Where a
+workflow is shared, the name shortcut is not merely imprecise, it is wrong.
+
+Both rules are the same rule as the rest of this file: ask what kind of thing you are reading before you
+believe it. A line in a log is not a verdict, and a workflow name is not a product.
+
+## An apostrophe inside `${VAR:?word}` is a quote, and it breaks the step it explains
+
+A refusal message is written to be read by a person, so it reads like a sentence: "DL_WORKER_HOST is not
+set on this repository, so the release lane's address is unknown". Inside `${VAR:?word}` that apostrophe
+is not protected the way it is inside plain double quotes - bash reads it as opening a quote - so the
+step stops parsing and the run fails with "unexpected EOF while looking for matching quote" before the
+message is ever printed. Measured both ways on 2026-12-14: the same line with "lane's" fails `bash -n`
+at that line, and with "the address of the release lane" it parses.
+
+The rule: a refusal message inside a parameter expansion carries no apostrophes. Write "the address of
+the release lane", not "the release lane's address". If the apostrophe is the point, keep the word out of
+the expansion and echo it instead.
+
+And the check that catches it before a push: every `run:` block in every workflow, extracted and put
+through `bash -n`. A step whose shell does not parse is invisible until something executes it, and in the
+meantime it is a red on main for every lane. Two cautions when reading such a sweep - a step that declares
+`shell: python` or `shell: pwsh` is not bash and a bash check on it is a false positive of the extractor,
+not a defect; and the hygiene gate already makes this distinction, so a sweep's job is to find what the
+gate would find, not to out-argue it.
+
+## `X=$(cmd); RC=$?` never runs the second half when `cmd` fails
+
+Under `set -e` a command substitution that fails ends the step at the assignment, so the line that reads
+its status never runs, the fallback below it never runs, and the message the command printed is thrown
+away with the shell. The step then dies carrying only the runner's generic `##[error]Process completed with
+exit code 1` - or, where a trap exists, the script's own source line, which reads like a verdict and is not
+one.
+
+Measured 2026-12-14, EON's 1.12.24 desktop cut, run 49344531531, job `release / finalize`:
+
+    tag: the ref read found no ref at 17:31:19Z (it answered: {"message":"Not Found"...})
+    FAIL: this step stopped at line 89 (exit 1): PUSH_OUT=$(git push ... "refs/tags/$TAG" 2>&1)
+    ##[error]Process completed with exit code 1.
+
+The tag push failed, the API fallback two lines below it - written for exactly this case, with its own
+comment explaining which path refused and why - never ran, and the push's own refusal message was never
+read by anyone. The guard that was supposed to report the two paths reported neither.
+
+The rule: consume the status on the same line.
+
+    RC=0
+    OUT=$(cmd 2>&1) || RC=$?
+
+`|| RC=$?` keeps `set -e` from firing and keeps `OUT` intact, so the fallback runs and the log carries the
+reason. This is the same family as `grep -c` exiting 1 on a zero count: a status that is thrown away is a
+sentence nobody will read, and the step that died without one costs the next person an hour.
+
+## A version may not be advertised before the thing it names can be installed
+
+Measured twice on 2026-12-14, and the second time is what makes it a rule rather than a fixture.
+
+PRISM's site deploy carries a gate that refuses to publish a page advertising a version with no published
+Android release behind it: a version becomes a claim the moment /version.json names it and every download button
+on the page is about it, and a claim with nothing installable is a page that lies to the person reading it. On
+run 49395804726 the gate fired at 21:23:27Z with "a payload is published carrying version 1.0.130, but there is
+no prism-android-v1.0.130 with an APK". `prism-android-v1.0.130` was created at 21:25:35Z and published at
+21:37:04Z - fourteen minutes after the refusal. The gate was right when it spoke, the APK lane was right when it
+reported at 23:37 local, and the only thing wrong was the order: the payload went out before the installer
+existed.
+
+Two things follow, and they are both about reading a refusal.
+
+- A refusal is a statement about the moment it was written. Before treating it as a defect in the gate, check
+  whether the fact it named has since become true. Two lanes reporting "there is no release" and "the release is
+  published, links answer 206" are not in conflict if one is fourteen minutes older than the other.
+- The order itself is the finding. A product's payload and its installer are one release; publishing the payload
+  first means the site advertises a version nobody can install, and publishing it second means the site lags its
+  payload. The gate's job is to make the first impossible, and it does - by refusing, not by publishing and
+  apologising.
+
+Same family as rule 48: prove first, publish second. Here the proof is not of the bytes but of the fact that
+what the page will claim can be downloaded.
+
+## A readback of a generated document must read the document's own timestamp
+
+The fourteen-minute case above has a second half, and it is the half that repeats.
+
+A document that is generated - the feed's /version/<product>/<os>.json, a site's version.json, a page stamp -
+carries the time it was generated, because it is written by something and not by the act of being read. A
+readback that compares such a document against a write it is checking is therefore comparing two different
+moments. If the document is older than the write, the answer is "not yet", never "missing".
+
+Measured twice on 2026-12-14, in two different places, both times invisible because the readback looked
+authoritative:
+
+- PRISM's payload and its APK: the site deploy's gate read "no prism-android-v1.0.130 with an APK" at 21:23:27Z;
+  the release was created at 21:25:35Z and published at 21:37:04Z.
+- PRISM's own route: deploy-prism.sh read /version/prism/web at 21:55:16Z, got 1.0.129, and exited 4 with "the
+  deploy published vc29e58d and the release behind it did not publish" - while the release had published and
+  the feed, whose own generated timestamp is 22:18:58Z, had not regenerated yet. The site was live and correct
+  the whole time; the verdict was wrong.
+
+What the rule asks of the code:
+
+- Read the document's own generated timestamp and compare it with the write. `generated` in the feed row,
+  `published_at` on the release, the build stamp on the page: whichever the document carries.
+- If the document predates the write, wait a bounded time and read again - the way the alias is already waited
+  for at 4/6 - and let the log carry the document's timestamp, so a reader can see how stale the read was.
+- Only when the document is newer than the write and still disagrees is it a failure. "The thing is missing" and
+  "the document that lists things has not been rewritten" are different facts and they must not share a verdict,
+  the same way a gap and a drift must not share a sentence.
+
+The tell to look for in a review: a check that reads a generated file and has no notion of when that file was
+made. It will be right most of the time and wrong exactly when something has just changed, which is the only
+moment anyone reads it.
+
+## A gate that reads focus must run on an image whose HOME is a real launcher
+
+The identity block now in the shared emulator action recorded this on 2026-12-15, run 49413679022
+(Android harness smoke, `system-images;android-33;google_apis;x86_64`):
+
+    launcher=com.google.android.sdksetup/.DefaultActivity
+    fingerprint=google/sdk_gphone64_x86_64/emu64x:13/TE1A.240213.009/12342917:userdebug/dev-keys
+
+That is the SDK setup stub, not a home screen. A stub draws no home, so there is nothing to hand focus
+back to: an app can be resumed, drawn and visible while something else holds focus, and it never becomes
+"the window on screen" in the terms a focus-reading gate asks about. That is the mechanism behind IDENT's
+three failed runs and the mac-image confusion, and it is why the AOSP image - which resolves a real
+Launcher3 - passed every attempt it ran while google_apis guests failed to boot or failed the focus row.
+
+The consequence, plainly: a gate that reads focus must run on an image whose HOME resolves to a real
+launcher, and on google_apis it is measuring the setup stub. A caller that declares `expected-launcher`
+now fails by name on the stub instead of reporting the app as not on screen - which is the right
+outcome, and the reason the check stays as it is.
+
+The tell in a review: a focus row reported on a guest whose launcher nobody recorded. Read `launcher=`
+out of the identity artifact before believing a focus verdict, and compare it across the two images
+before comparing the products.
+
+## A script: block in a shared action is one line per shell, and a group across lines is a dead step
+
+The third instance of this trap in one file, and the first that cost a whole night's gates. The
+reactivecircus runner executes every line of an action's `script: |` block as its own `sh -c`. A brace
+group spread over five lines therefore runs its opener alone:
+
+    /usr/bin/sh: 1: Syntax error: end of file unexpected (expecting "}")
+
+On 2026-12-15 that killed seven device-gate runs (LUCID sign-in gate 49407699440, 49408551250,
+49409326911, 49411745100, 49412574233; LUCID phone control gate 49407581593; Android harness smoke
+49407037749) two seconds after a clean boot, before any gate script ran, and none of them produced an
+artifact to show for it. Comments warning about the trap were already in the file twice and did not
+prevent it.
+
+What would have caught it in seconds, and is worth running after any edit to such a block: take every
+line of the block and syntax-check it on its own, the way the runner will.
+
+    sed -n '/script: |/,/^    - name:/p' .github/actions/android-emu/action.yml \
+      | sed '1d;$d' | sed 's/^          //' | grep -v 'script: |' \
+      | while IFS= read -r l; do sh -n -c "$l" 2>/dev/null || echo "DOES NOT PARSE: $l"; done
+
+Before the fix that printed 8 lines, the first being the brace opener with the message above; after,
+it printed none of 84. A block that records what a machine is must never be able to fail the run it is
+recording, and a line that cannot parse is the cheapest possible form of that failure to catch.
+
+## A row's height belongs to the renderer that laid it out
+
+The 12 px that separated two honest measurements of the same launcher, settled on 2026-12-15: the
+Android gate read 352 px of grid content and the Chrome harness read 364, both on page v564
+(`ef13c88fdd91`, the 1,523,141-byte index.html prod serves), both with 32 tiles. The difference is
+one label: "System Monitor" lays out 64 px tall in the Android WebView, one line, and 76 px in
+Chrome, two. The WebView's 352 is exactly 5 rows x 64 + 4 gaps x 8; Chrome's 364 is that same 352
+plus the 12 the extra line costs.
+
+Neither harness was wrong, and neither was measuring a different page. What made the disagreement
+expensive was that neither reading said which renderer laid the row out, so the two numbers read as
+a contradiction about the app.
+
+The same night produced a second disagreement from the same omission, and it is the wider lesson: the
+ORION lane reported a convergence defect - the same settings giving an 8 px gap one way and 39 px
+another - and then withdrew it, because it had compared a live state carrying 32 pinned apps against
+sweep rows measured with the 5 default pins. Measured properly, four paths (pins-then-skin,
+skin-then-pins, skin only, pins only) each give one stable result, and the 8 against 39 is the pin set
+and not the path: the launcher snaps its box down to the last whole row that fits, and only when the
+content overflows, so 32 tiles snap to 210 and 5 tiles keep 241.
+
+So a verdict of this kind belongs to four facts, not one: the renderer, the pinned app set, the dock
+size and the dock skin. Two disagreements in one night, each of them from an unstated one of the four.
+
+What this asks of a gate:
+
+- A rule that asserts a launcher height, a row height, a fold count, a column count or a reachability
+  boundary is asserting what those four decide. Name all four in the reading itself, or the next
+  harness that measures the same page somewhere else will disagree and neither number will be
+  checkable.
+- A reading that omits one of the four is refused as COULD-NOT-RUN, not judged: fit.py does this now,
+  and fit-test.sh plants each omission in turn and requires the refusal to name the missing fact.
+- The fit reading already carries the user agent; since this it also carries the rects on both sides
+  of the scroll and how far the content moved, so a boundary verdict can be recomputed by a reader
+  instead of trusted.
+- When two harnesses disagree by an amount about the size of a text line, look at text metrics before
+  looking for a code difference. The reflex to find a defect in one of them costs a night, and the
+  night ends with both being right.
+
+## A check that encodes an assumption about a field's format will eventually refuse a correct thing
+
+Three of them in one morning, 2026-12-15, all the same shape: the check compared two values as though they were
+the same kind of value, and the day the field changed kind the check went red on something correct.
+
+- **The `-rN` route check** read a suffix as a counter.
+- **The IDENT desktop probe** asked `/version/IDENT/linux` because it took the product segment from the workflow's
+  matrix label - a display string - instead of from the artifact's own bytes, which name `sentrix`. The worker
+  refused it with `bad_path` and a correct release went red on a route nothing requests.
+- **`check-cache-version.mjs`** read the trailing digits of a content id as a counter: `v147e584` became `584`,
+  compared against live `8733`, and "a deploy must move forward" refused a legitimate deploy.
+
+What each fix has in common, and what to ask of a new check:
+
+- **Ask what kind of value this is before comparing it.** A bare counter has an order; a content hash does not.
+  A display label is not an id. If the answer can be either, the check has to say which it is comparing, and
+  compare only when both sides are the same kind.
+- **Refusing a correct thing and passing a wrong thing are the same defect**, and the refusing direction is the
+  one that gets fixed by loosening, which is how a gate stops existing. Fix the comparison, not the tolerance.
+- **Take the value from the artifact that will be judged, not from the caller's label for it.** The IDENT probe
+  now reads the product out of the bytes and falls back to `--product` only when the bytes name no id, and it
+  prints which of the two it used - so the next wrong answer names its own cause.
+- **A comparison whose failure message cannot tell "wrong" from "unreadable" is not finished.** `mainjs-guard`
+  said "no working update path and no registry entry" when the registry file was simply absent; it now says the
+  registry was not read and names the path.
+
+## A stub can hide the branch it was meant to exercise
+
+Proving a fix for eon-android-build's "the release carries the APK but not its sidecar" branch, the harness came back
+green in both directions and was wrong: the stub answered every `--json assets` query with the same list, ignoring the
+`-q` selector, so the query for the sidecar returned the APK and the new branch never ran. The test passed because the
+code it was testing had not executed - the same shape as the defect, reproduced inside the instrument.
+
+What to do about it:
+
+- **A stub must answer the question it was asked, not the question you had in mind.** If the caller passes a selector,
+  the stub applies it, or the case it is meant to exercise is dead.
+- **Prove the branch was reached, not that the output looked right.** The third attempt only became trustworthy when
+  each case printed which branch it took - "identical bytes ... nothing to upload" against "carries the APK but not its
+  sidecar" - rather than a shared exit code.
+- **Plant the fault the branch exists for.** The sidecar-absent fixture is what made the first two attempts visibly
+  wrong; without it, a stub that always answered "both present" would have passed forever.
+
+## A debt count can jump without a workflow being written, and the jump is the lint working
+
+Hygiene went red on 2026-12-15 with fifteen workflows that run a gate without the adapter and were not in
+`tools/ci/gates-without-adapter.txt`. Nothing had been removed from that file: `git log -S` finds none of the fifteen
+ever in it. The lint had not gone blind either. Both had one cause, and it was a fix, not a defect.
+
+The lint derives the gate set from the scripts - any script under `tools/` that can exit 3 is a gate - so a workflow
+becomes an offender when a step names a gate script, not when the workflow is edited to do something worse. Two batches
+of work on the same day put gate scripts into fifteen steps that had previously run something else:
+
+- `85eeed037` replaced eleven hand-written `gh release delete <tag> --cleanup-tag -y ... || true` copies in the numbered
+  PRISM workflows with a call to `tools/release/refuse-existing-release.sh`, which can exit 3 because a guard that
+  cannot read the release must not guess.
+- The clobber fixes (`e75af2f50`, `3cb531a91`, `568c99df6`, `52e78d2ef`, `25d924a0d`) replaced hand-written
+  `gh release upload --clobber` steps with `tools/release/publish-release-asset.sh`, same reason.
+
+Both replaced a copy that could not say "could not measure" with a shared tool that can. That is the fix; the fifteen
+new debt rows are the bill for it, and the count went 111 -> 126 with no gate converted.
+
+What to do about it:
+
+- **Check the file's history before believing it lost entries.** `git log -S"<name>" -- tools/ci/gates-without-adapter.txt`
+  answers "was it ever declared" in one command, and "the debt file was trimmed" is a serious accusation to make without it.
+- **A count that jumps when a shared tool gains an exit 3 is the ratchet doing its job.** Declare the new rows and say
+  in the commit which commits enrolled them, so the next reader does not spend the evening looking for a deleted line.
+- **Declaring is not converting.** These fifteen steps run the publisher or the guard as their action, and the adapter
+  turns exit 3 into a passing step. For a publish step that is the wrong translation unless something after it reads the
+  published state back - which is why the eon publish step sits before its provenance step. The category is worth naming
+  rather than converting in a sweep.
+
+## A release built from a live page must be built in one run
+
+ORION desktop, 2026-12-15. The 0.5.7 draft carried `ORION-0.5.7-amd64.deb` built from shell `80f2ba51706d` and
+`ORION-0.5.7-arm64.dmg` built from `86dd0db56ee8`. The mac leg was built hours after the others, and ORION fetches
+https://orion-2t5.pages.dev at build time (`orion-android-src/gate/fetch-web.py`), so each leg wrapped whatever that
+site was serving when it ran. Both legs were built at the same commit, `30e013db`: the tag was not the disagreement,
+and moving it would have hidden one.
+
+The rule: a product that fetches its page at build time has every leg of a release built in ONE run, minutes apart.
+Finishing a single leg later is only safe for a product whose shell the tree pins - a committed page, or a payload tag
+the caller names - and never for one that reads the live site. If a leg has to be rebuilt, rebuild all of them, and
+clear the old assets first, because any survivor carries the old shell and the platform check will count it present.
+
+The guard that caught it is the stamp comparison in the finalize job, and it did its job: one release, one shell. A
+dispatch that finishes one platform at a tag ref is exactly the shape that produces two shells, which is why the
+refusal named the two stamps rather than the tag.
+
+## A constant where a fact belongs is a harness that says no to a working product
+
+Three times on 2026-12-15, and each one read exactly like a product defect:
+
+- `lucid-android` picked its artifact with find-and-head and then wrote `FLAVOUR=direct` as a literal, so 1.10.52
+  shipped the store flavour whose own dex says it does not update itself. The guard read a claim, not the artifact.
+- `windows-self-update-proof.yml` compared the starting build against the literal `1.12.23` - EON's first build with
+  an updater - inside a workflow twelve products use. On LUCID it refused 1.10.49 as "predates the updater" when
+  LUCID has carried one for dozens of builds, which is why LUCID's Windows self-update cell had never been asked.
+- `verse-continuity.sh` and the story row read their evidence from a log buffer the harness itself clears
+  (`adb logcat -c`), so a page that had painted 111 cards reported "the page never said it painted".
+
+The rule: a shared harness may take a product's fact as an INPUT, never carry one product's value as a constant, and
+never read its evidence from a buffer something else empties. When a harness refuses a build, print which fact it
+compared and where that fact came from; a refusal that cannot say where its number came from is the same defect one
+level up.
+
+## A guard that cannot fail and a guard that cannot run look identical from outside
+
+Both read as green, and neither is a check. Measured on 2026-12-15 in three shapes in one morning: a rule with
+no fixture that must fail it, a deploy that went green without deploying, and a step whose `case $? in` was
+dead code because the runner's shell is `bash -e` and the command it read exited non-zero first.
+
+The last one is the cheapest to make and the hardest to see, so it gets its own rule. Every GitHub step here
+runs as `bash -e {0}`. A `set -uo pipefail` inside the step does not turn `-e` off, and `$?` read after a
+command that can fail is dead code: the step has already ended. The two safe forms are
+
+    rc=0; cmd || rc=$?          # the command is in a || list, so -e does not fire
+    set +e; cmd; rc=$?          # -e is off for the region, and must be turned back on
+
+and a fix is proved by running the step's own lines under `bash -e` with the command stubbed to fail, before
+and after: before, the step ends at the command and nothing after it prints; after, the lines print and the
+code arrives where it was meant to go.
+
+When a guard is added, the thing to prove is that it can act, not that it exists.
+
+Debt recorded the same day, read one site at a time rather than batched, because a mechanical fix that reads a
+code from the wrong command is worse than the defect it was chasing:
+
+- Class A (a failure could become something else - a branch, a case, an adapter translation, a "nothing to do"
+  path): fixed in downloads-page.yml (the regenerate branch and the two ask() reads), gate-verdict.yml,
+  hygiene-checks.yml, desk-behind-site.yml (three reads), lucid-spend-report.yml, dl-pages-functions-probe.yml,
+  cortex-desk-583-linux.yml, cortex-desk-linux.yml, feed-on-release.yml, console-provenance-record.yml, and the
+  fourteen prism-desk-10xx files as one shape.
+- Class B (the verdict is right and the evidence is lost - the step exits at the read, so the tail or the log
+  below never prints): still open, four sites, each a red step with a blind log rather than a false green -
+  cortex-desk-511.yml:392, cortex-desk-512.yml:400, desktop-opening-screen.yml:170, dl-pages-routes-probe.yml:75.
+- Class C (read and dismissed, recorded so nobody re-files them): lucid-build-linux.yml:421 and
+  lucid-build-win.yml:534 read `$?` after an `if` condition, which is exempt from `-e` and correct;
+  lucid-build-linux.yml:211 and lucid-build-win.yml:253 read it inside a `trap` handler, which receives the code
+  rather than reading it; downloads-page.yml:2062-2075 sit inside a `case` body, not after a fresh command. A
+  scan that looks only at the preceding line calls all five of those defects, which is why the count fell from
+  41 to 11 once each one was read.
+
+One commit in that sweep undercounts its own change, recorded here because the message is wrong and the
+commit is already on main: 0eb8552f4 says "desk-behind-site: the three gate reads and the fleet run reach the
+adapter, instead of dying first" and actually touches four files - desk-behind-site.yml, lucid-spend-report.yml,
+dl-pages-functions-probe.yml and cortex-desk-583-linux.yml, all the same class-A shape, 12 insertions and 9
+deletions between them. The cause was mechanical: four files were staged and one `git commit` took the index.
+Rewriting it would have meant a force-push over a commit already published, so the message stays wrong and the
+record is corrected here instead. A wrong message that is documented is a footnote; one that is left silently
+is a trap for whoever runs `git log --stat` and trusts the subject.
+
+## An input-dispatch timeout with the main thread in `nSyncAndDrawFrame` is an emulator render stall, not an app ANR.
+
+Measured 2026-12-15. Run 49507790406 reported an ANR on the exact CORTEX candidate: 5,004 ms waiting for
+`FocusEvent(hasFocus=true)`, with the Android ANR dialog in the screenshot. It looked like a real regression and
+held a publish. The trace said something else:
+
+```
+Subject: Input dispatching timed out (... Waited 5004ms for FocusEvent(hasFocus=true))
+"main" prio=5 tid=1 Native
+  at android.graphics.HardwareRenderer.nSyncAndDrawFrame(Native method)
+  at android.view.ThreadedRenderer.draw -> ViewRootImpl.performDraw -> performTraversals -> doTraversal
+  at android.view.Choreographer.doFrame
+```
+
+The main thread was in the draw path, waiting on the render thread inside libhwui, while a focus event was
+dispatched. That is a frame that took five seconds on a guest with a software renderer. It is not a lock, not a
+JS deadlock, and not something the app chooses.
+
+The test that settles it is interleaved, not a retry for green: three fresh installs of the candidate and three
+of the hash-verified shipped build on one guest, alternating. Run 49509749499 did that - six launches, six PASS,
+no ANR on either side - which says the comparison shows neither a candidate regression nor a shipped defect,
+and that the earlier ANR was the guest.
+
+  An "Input dispatching timed out waiting for FocusEvent" whose trace shows the main thread in
+  `HardwareRenderer.nSyncAndDrawFrame` on a cold API 34 guest is an emulator render stall, not an app ANR.
+  Prove it with interleaved baseline launches before treating it as a regression.
+
+Evidence kept with the verdict: `ev-perms/anr/files/anr_2026-12-15-09-29-39-645` in run 49507790406, and the six
+PASS lines in 49509749499.
+## One string family the instruct reader cannot prove, and how it is written instead (measured 2026-12-15)
+
+The round-trip prover asks two routes to translate a value back to English. On a sentence that reads like a
+permission dialog the instruct route answers about permissions instead of translating: for the zh-TW value of
+"This build of CORTEX cannot ask for this permission." it returned `translated: 0`, `out: null`,
+`raw: "Insufficient Permissions"`, `back: "權限不足"`, while the m2m route returned the correct English in the
+same call. `verdictTwo` treats a missing instruct answer as unproven whatever m2m says, so every cell in this
+family was held. Retrying the instruct reader does not rescue it: the retry was run on zh-TW, ja, ko, ur and
+zh-CN and came back with the same canned sentence each time. Do not spend another pass on retries.
+
+Size at the time of writing: 24 cells held on that one string in CORTEX's site packs alone, in the first 24
+priority locales, and the family is every string shaped like a dialog or a permission prompt.
+
+The way out is the pattern the repo already uses for a route that cannot answer, applied with its label intact:
+prove a sample with both readers, and if the sample holds, write the rest on the m2m reader's word alone. Those
+values are recorded in `tools/release/i18n-single-reader-written.jsonl`, one line each, in words: the m2m route
+translated it back and kept the source's sense, the instruct reader did not answer, and the cell was NOT proven
+by two readers. The file is append-only because four processes rewriting one JSON object lost an entry on the
+day it was introduced. Count the lines before quoting a total.
+
+## A lock on the write is not a lock on the record (measured 2026-12-15)
+
+Two processes appending to one JSON record lost half the entries. The first fix was a lock around the write,
+and it still lost them: both processes had already read the same copy, so the second one wrote back a stale
+view of a record it thought it owned. The test that proved it is two processes doing forty read-modify-write
+rounds through the helper: twenty survived.
+
+tools/release/record-write.mjs now offers the two shapes that do work, and a record must pick one:
+- appendRecord(): a log, one JSON object per line. No read-modify-write, so concurrent writers cannot lose
+  each other's lines. This is the default for anything several lanes write.
+- updateRecordLocked(): one object that has to stay one object. The lock covers the read, the mutation and the
+  write, then renames a temp file into place. A stale .lock from a crash fails loudly after the bounded wait
+  instead of hanging or clobbering.
+
+The i18n records now in that shape: i18n-single-reader-written.jsonl (append), served-i18n-known.json
+(updateRecordLocked, via the gate's --record-keyset), and the ai-spend ledger (append, already). The parity
+debt records are rewritten only by a deliberate rebuild, so they are a git conflict rather than a silent loss -
+but the same rule applies to anything new.
+
+## The CORTEX build answers about its cwd and its lockfile before it answers about the tree (measured 2026-12-15)
+
+Two attempts at regenerating `cortex/site-src/public/manifest-files.json` after the i18n series landed died
+before reaching the tree, and neither failure named the thing that was wrong:
+
+- Run from the repository root, the build dies with a `Cannot find module` that reads like a file missing from
+  the repo. It is a wrong working directory: the build is `cortex/site-src/build.mjs`, and it resolves its own
+  imports and its `../` reads relative to `cortex/site-src`. Run it from `cortex/site-src`.
+- Its dependencies are declared in `cortex/site-src/package.json` as well as the root one, and the build refuses
+  to stamp while `package-lock.json` is dirty - a lockfile a previous attempt left modified is enough to stop the
+  stamp with a message about the stamp rather than about the lockfile.
+
+Both were paid for once. Neither is a gate defect; both are the shape of the build, and the reason the manifest
+is the site lane's document and not something another lane regenerates: an id this lane cannot derive is an id
+it must not write. The manifest it produced was vf70cfba, the same id the stamper had written into version.json
+from the committed bytes, which is the cross-check that the two documents describe one tree.
+
+## A check that cannot be answered on a platform is not the same as a broken instrument (measured 2026-12-16)
+
+ALMAHDY's API 33 leg spent a morning red on twelve could-not-measure rows, and they were two different things
+wearing one word. The distinction is the only thing that decides what to do next, so it is written here:
+
+- **Declared, with the platform's own figure.** The answer exists somewhere; it does not exist here, and the
+  reason is a property of the platform. That emulator rasterizes every frame on the CPU and sampled at 1286 ms
+  per frame against an 800 ms bound, so no launch timing taken on it means anything - the box is 1.6x outside the
+  bound before the app does anything. Such a row is DECLARED with the figure it measured and does not decide the
+  job. The same bound stays a real check on a real device, which is where the answer lives.
+- **Broken instrument, stays red.** The answer exists and the tool that should produce it cannot: a strip whose
+  own reading never settles, a log whose count comes back unreadable, a probe whose clock goes backwards. These
+  stay red until the instrument is fixed. Nothing about the app is known from them, and moving them off the
+  verdict would be the same defect as a gate whose default is pass.
+
+The test is one question: does the answer exist anywhere? If yes and not here, declare it with its figure and
+move it to where it can be answered. If no, fix the instrument.
+
+### The calibration that follows from it
+
+A measurement can also be off because the *path* is off, and that is neither of the above: the answer exists,
+the tool works, and it is comparing against the wrong number. On 2026-12-16 ALMAHDY's recording row reported "no
+launch surface in 27 frames" while the frames were 15,000-colour pages dominated by (3, 4, 7) - and the app's own
+ground is #12161b, which is (18, 22, 27). The screencap path shifted every channel by about 15, and the row's
+tolerance is 12, so the app's own ground failed by three levels.
+
+The repair is a calibration, not a wider tolerance: capture a known colour through the same path in the same run,
+print the measured delta per channel in the row, and compare against the shifted value. A recalibrated constant
+in a script is the same trap as a regex - it describes the world at the moment somebody measured it, and quietly
+absorbs the next error. The delta has to be measured and printed every run, so that when the path changes under
+it the row says so instead of hiding it.
+
+## "Declares the variable" is not "uses the mechanism" (measured 2026-12-16)
+
+AL-HAYAT was read as converted because a grep for the inset variables found them: `--inset-top`,
+`--inset-right`, `--inset-bottom`, declared once from `env(safe-area-inset-*)` at app.html:89-91. It is not
+converted. It applies them as padding inside the box - `.topbar { padding-top: calc(10px + var(--inset-top)) }`,
+`#screen-room { padding-top: var(--inset-top) }` - which is exactly the shape the ORION fix replaced, because a
+box that starts at the edge and pads inward still draws its background under the status bar.
+
+The rule that follows: a grep answers the question it was asked, and the question here is not "is the variable
+there" but "does the box move". The test for the mechanism is a simulated inset that moves the bar and the work
+area by exactly the inset with their gaps unchanged, and a bottom control that rises by exactly the gesture
+inset - the same measurement ORION was proved with. Anything less is a name, and a name is not a mechanism.
+
+## An asset's timestamp is the present, not the history (measured 2026-12-16)
+
+A release's assets carry `created_at`, and it is tempting to read it as the record of what the release held
+and when. It is not. A re-upload replaces the asset: new asset id, new `created_at`, same release. So the
+timestamp dates the copy that is there now, and it cannot be read backwards.
+
+What that cost: `assert-feed-newest` refused the site deploy at 07:33 over two rows, and the run's log named
+them `lucid/linux` and `lucid/linux-deb`. From outside the log I read the assets of lucid-desktop-v1.10.65,
+saw an exe, an AppImage, a deb and no dmg, and concluded the two rows were the mac ones - the release "has no
+mac build". The dmgs in that same listing carry `created_at` 07:49:31Z, which is seventeen minutes AFTER the
+generation that was being judged: they were uploaded later, to the release that already existed. My reading
+was a statement about 09:44Z dressed as a statement about 07:28Z, and a patch was built on it before the log
+corrected it.
+
+The rule: an asset timestamp answers "when did this copy arrive", never "what did this release carry then".
+To judge a past state, use a record taken at that moment - the generation, the run's own log, the feed as it
+was served then. Where no such record exists, the honest answer is that the history is not available from the
+API, not an inference from the newest timestamps. A release's asset history has no reader; do not build one
+out of `created_at`.
+
+## A single sample of a thing that propagates reads a delay as a failure (measured 2026-12-16)
+
+A Cloudflare Pages upload publishes its assets and its Functions bundle at different moments. On run 49748805137
+the log said "Uploading Functions bundle", and one second later `/api/health` answered 404; asked again by hand
+a minute after, the same URL answered 200. The check sampled once, so it reported "the deploy dropped Pages
+Functions" about a deployment that had them.
+
+The rule: when the thing being measured arrives by propagation - a Functions bundle, a DNS record, a cache, a
+rollout - one sample measures the clock, not the thing. Sample until it answers or a bound is reached, and
+print how many samples it took. The count is what separates a measurement from a longer sleep: 200 after one
+sample says the path works, 200 after nine says the path works and is slow, and 404 after fifteen says it does
+not work.
+
+## A harness that reads a generated file reports on the generation step (measured 2026-12-16)
+
+ident-console's language test imports `../dist/worker.mjs`, which `build.mjs` writes. Applied the IDENT lane's
+provider-label patch, ran the test, and it failed on `af` with a diff that looked like a wrong pack: the bundle
+was the previous build, so the test was comparing a stale worker against the new packs. Rebuilding and running
+the same test printed "96 advertised packs answer anonymously and match the source".
+
+The rule: when a harness reads a generated artifact, the red says nothing until the generation step has run in
+the same pass. Run it there, or make the harness build what it reads. This is the single-sample lesson one step
+earlier: both are the instrument being wrong about a product that was fine, and both cost a false red that
+someone has to re-derive by hand.
+
+## --log-failed can return nothing on a run that is visibly red (measured 2026-12-16)
+
+`gh run view <id> --log-failed` printed nothing for run 49753863416 and for run 49753863457, both of which are
+red with a printed RESULT line. The working method, and it works on both: `gh run view <id> --log`, strip ANSI
+colour (`sed 's/\x1b\[[0-9;]*m//g'`), then grep the RESULT or FAIL line.
+
+Why it matters: an empty diagnostic is not evidence that the step printed nothing. The next reader concludes
+"the step failed before it printed anything" and goes looking for a crash that did not happen. If a diagnostic
+returns empty on something you can see is broken, say which method worked, and say explicitly whether the step
+printed nothing or the log was not retrievable - those are different facts and only one of them is about the job.
+
+A real instance of the other case: in the same run 49753863457, the `half-strings (cortex/desk-src/app/i18n)`
+job failed while every other matrix leg passed, and its log carries only the checkout lines - no RESULT, no
+FAIL. That one is "the step printed nothing", and it is still unexplained.
+
+## A credential projection that is two days stale looks exactly like a live one
+
+2026-12-16. Two lanes on the same vault path held different values for the same entry. One had the live token
+(93 characters, 200 on /user); this sandbox held the value from before the rotation (40 characters, mtime
+2026-12-14T21:42, 401 on /user). Nothing in either sandbox could tell the difference until something read it,
+and every read looked identical: the file existed, it was mode 600, and `cat` returned a token-shaped string.
+
+The cheap tell is the length and the mtime, and it costs one command:
+
+    TOK=$(cat ~/.vault/github-pat-aethon-ci-agent-b4ca71/password); echo "len=${#TOK}"; ls -l --time-style=long-iso ~/.vault/github-pat-aethon-ci-agent-b4ca71/password
+
+A token whose length and mtime do not match what the lane that minted it reports is a stale projection, not a
+wrong request shape - and the two failures look the same from a 401. `tools vault list` is not the check: it
+shows which entries are meant to be projected into a sandbox (`sandbox_access`), not whether the copy on disk
+is the current value.
+
+Why this matters beyond one token: the vault entry being present and readable is not evidence that a lane holds
+the live credential, so "read the vault entry" cannot be the whole rule. A credential probe that runs per
+sandbox and never compares across sandboxes will call every stale copy alive.
+
+## A number that disagrees with CI is not evidence of non-determinism (measured 2026-12-16)
+
+Two builds of one IDENT console tree reported different pages: 399,633 bytes / 92c48662 from a clean checkout and
+398,660 / 4b2dad30 from the lane that pushed, and the reflex reading was a non-reproducible build - which would
+have meant the page digest could never be trusted. It was not. Building the same commit twice from a clean
+checkout gave the identical join (3,746,108 bytes / b85dcab030fe) and the identical page both times, and the
+record in the commit named a page the tree did not build at all.
+
+The rule: before a disagreement is evidence about the tool, check that both numbers describe the same step. Here
+one number was the page a tree builds and the other was a record written from a different tree, and the gate that
+should have caught it - console-id-stamp --check - compared the id embedded in the page source against the page
+and never opened the record, so a stale record stayed green until the deploy compared it. That check now reads
+the record and refuses a declared page the tree does not build.
+
+The second rule is the one that made the difference: a digest is only meaningful with the step that produced it
+named. "399,633" was true and "398,660" was true, of different things, and the argument was about which tree each
+one described.
+## A check that reads a file the host does not serve is not a weak check, it is a check of a different thing (measured 2026-12-16)
+
+IDENT's console host answered 404 for /version.json and two lanes spent a morning treating that as a routing
+defect. It was correct: that Worker answers "/" with a page that lives inside its own script as a template
+literal and serves no version.json at all, and its service worker says so in its header and reads the build from
+`<meta name="build">` instead. The version document belongs to the static web tree on its own host
+(ident-web.pages.dev), which is where the readback had to be asked. The 404 was the host answering the question
+truthfully.
+
+The rule: before a readback is called broken, establish that the file it reads is a file the host is supposed to
+serve. A readback of something that was never published cannot distinguish a broken deploy from a correct
+absence, and it will keep reporting the second as the first for as long as nobody asks which it is.
+
+The same morning's second case, same shape at the record: worker.page held a 9 December fetch of the served page
+(270,826 bytes / 829a1317) beside the deploy's own readback in .page (401,955 / 20a8aca7), and the argument over
+which number was right was really an argument over which file each described. One record, one served pair;
+console-id-stamp --check now refuses a record that holds two that disagree, proved by restoring the stale pair
+and watching it go red.
+## A failure line in a log is not evidence the step failed: the runner echoes the script before running it (measured 2026-12-16)
+
+Four gates were read as failing on "the tree on disk is <sha> and this run was created for <other sha>" at 21:24
+on 78bfae698, and a todo was opened to stop the checkout moving under them. None of the four failed on that
+assertion. i18n source failed on a missing pack key, i18n half-strings on the CORTEX leg, Hygiene on the new
+push-gate lint and the build-id debt rule, and surface provenance on its own read - and the guard step's
+conclusion was success in every one of those jobs. The sentence was in the logs because the runner prints the
+whole body of a `run: |` step before executing it, and the `echo` that prints the message is part of that body.
+Two agents read that echo as the finding in one night, and it is convincing: it looks exactly like a failure line
+in a log that is otherwise a list of steps.
+
+The rule: a verdict comes from the step's own conclusion and its exit code, never from a sentence in the log. To
+make the distinction mechanical, a gate's failure message now starts with `::error::` (254 messages in 187
+workflows, tools/ci/lint-tree-guard-annotation.py enforces it). An `::error::` line becomes an annotation, which
+the echoed body cannot produce, so the marker is present exactly when the branch fired. The lint's own fixture
+prints the script and then runs it, and asserts the echo carries no annotation line while the executed guard
+carries one - the claim is measured, not described.
+
+The second rule is the one that saved the day's work: when a parent message's premise does not match the
+artifact, measure the artifact and correct the premise instead of building to it. The four runs' own job and
+step data did not support the todo, and the honest answer was to say so before writing a fix for a failure that
+had not happened.
+## The deploy guard has a fourth exit, and one caller still reads every non-zero as a refusal
+
+`tools/release/refuse-backwards-deploy.mjs` exits 4 (ALREADY COVERED) when the live build is newer AND carries
+the same commit: a sibling run of this commit published after this run generated its tree, so the live site
+already has the change and this run has nothing to publish. `downloads-page.yml` turns that into a green step
+with a notice and `ALREADY_COVERED=1`, and the six steps after it that read a deployment this run did not make
+skip on the flag.
+
+`tools/release/deploy-cortex.sh` calls the same guard with `|| fail`, so exit 4 there still reads as a refusal.
+That is today's behaviour for any non-zero exit, so nothing regresses and nothing is wrong with the guard: it is
+one caller that has not learned the fourth meaning yet. When anyone is next in that file, adopt it the same way
+downloads-page.yml does. Recorded here so it is found in a note rather than in a red.
+
+## A cancelled leg is not a verdict, and a gate that cannot pass is not a gate
+
+Two things from the Al-Hayat Room 1.5.25 desktop cut, both worth carrying.
+
+**A cancelled sibling says nothing about itself.** The three desktop legs run with fail-fast, so when linux and
+windows failed the mac leg was killed before it started. That cancellation was read for a week as "the mac build
+does not exist", and work was planned to add a leg that was already there. The dmg target was in the electron
+builder config, the leg ran, and on 2026-12-17 it built two dmgs - x64 and arm64 - and a `-mac.sha256` on the
+first cut that got far enough to publish. Read a cancelled job as "not measured", never as a failure of the
+thing it would have measured, and check whether a sibling's failure is why it never ran.
+
+**The ORION publish lane's feed wait could never pass on any version.** It polled
+`/version/orion/android.json`, which the router answers with `404 bad_path` - the `.json` suffix is not a route -
+and its condition read `d["advertised"]["pin"]`, a key the feed does not carry at all. Every round parsed a 404
+body, printed `? error`, and twenty rounds failed; the run went red and nobody read the output, because the same
+step had been "green" only on runs where the version was already public. A gate whose failure is never read is
+the same as a sweep that measures nothing: it is trusted and it measures nothing. When a step has been red for
+a while, read what it printed rather than re-running it.
+
+## New bytes take a new version, and nobody has to ask
+
+Three version questions in one night, three different answers, which is two too many. The rule:
+
+**A new build takes a new version, always, and the lane does not stop to ask.** A version number is
+bookkeeping about which bytes are which; it is not a product decision. The gates already know this -
+"the bytes do not move under a version that did not", "a new build under an unchanged version" - and they
+refuse exactly because a number that stays still while the bytes move makes every row, every feed and
+every report unable to say which build is live.
+
+**The one case that stops for a person is a version already promised to one.** A release that has been
+told to somebody, a number on a page being shown, a build a person has been asked to install: there the
+number is a promise, and changing it or moving bytes under it is the user's call. Nothing else is.
+
+Measured on 2026-12-17, in one night: IDENT's web tree derived a new build under an unchanged 2.2.60 and
+the deploy refused it; EON's site and feed both carried 1.12.28 with different build ids, so the row could
+not say which was live; and PRISM's APK gate names the same fault for a re-cut under an unchanged number.
+All three are the same defect, and all three are answered by the same sentence.
+
+## A draft release does not create its tag
+
+Measured twice on 2026-12-17, once on the hub and once on ORION. `gh release create --draft` makes a
+release object and no ref: a draft's tag is created when the release is published, not when it is
+created. So a workflow that triggers on `push: tags:` fires nothing, and a lane that cuts a draft and
+waits for its deploy waits for something that was never going to happen.
+
+What that means in practice: the tag and the release are two different events. The tag is what a deploy
+listens for; the release is where the binaries land. Cutting a version means creating the tag - by pushing
+it, or by creating the ref at the commit - and a draft release beside it if the binaries are not ready.
+Publishing an empty release to make a tag appear is the wrong repair: it is a public release with nothing
+in it, and the download gate refuses it within ninety seconds, correctly.
+
+## A commit that says it carries new files has to show them
+
+`git commit -am` stages modified files only. A file that is new is untracked, so it is not staged, not
+committed, and the message that names it is describing an intention rather than a change.
+
+Measured twice on 2026-12-17. The second time is the one to remember: a commit titled as carrying two new
+updater modules carried only the two edited files, and `main` went out with `main.js` requiring
+`./updater.cjs` and no such file in the tree - a package that would fail at load, committed and pushed,
+with a green `git commit` and a message saying the opposite.
+
+The check is one line and it belongs before the push, not after: read the `--stat` of the commit you just
+made and confirm every file the message names is in it. `git add` the new files by name. A commit message
+that describes what moved is the point; a message that describes what was meant is worse than no message,
+because the next reader stops looking.
+
+## A tree state is quoted from a command that just ran, never from what the last call believed
+
+`git reset --hard` and `git checkout --` discard uncommitted work silently, and the agent that ran them
+in one call and reported in the next has no way to notice. Measured on 2026-12-17: a checker fix was
+written, tested in both directions, and then wiped by a `reset --hard` in a later call - and the report
+that followed said the fix "is in the tree", because that is what the previous call had left in mind. It
+was not, and the sentence was false for two reports.
+
+The rule is the same one the rest of this file keeps arriving at: the thing that reports is not the thing
+that knows. Before any sentence about what the tree carries, run `git status --short` and `git log -1` in
+the same command that writes the sentence. A commit hash is evidence; "it is in the tree" is a memory.
+
+## Two canvases that look like the same canvas are not the same canvas
+
+A canvas in the page inherits the document's direction; a canvas built with `document.createElement` inherits
+nothing and resolves LTR. Measured on 2026-12-17 in PRISM: an Arabic caption was exported with its
+sentence-final stop at the wrong end while the preview right beside it, drawn from the same code with the
+same clip, was correct. Nothing in the two paths looked different - the difference was which document each
+canvas belonged to.
+
+The rule for anything that draws text outside the DOM: set the direction on the drawing context from the
+text itself (`ctx.direction`), and restore it afterwards, rather than inheriting from wherever the element
+happens to live. The lane reproduced both states in headless Chrome and read the pixels, which is how a
+claim about a glyph's position stops being an opinion.
+
+## An effect that renders nothing passes every check that only asks whether it rendered
+
+PRISM's curve effect drew nothing at all at 60 on a real frame, and no gate noticed, because every check
+in the path asked whether the effect was applied and none asked what it put on the screen. Measured
+2026-12-17 on a real clip, not a swatch.
+
+The rule: an effect's gate has to read the pixels it produced - a count, a position, a shape - rather than
+the fact that the branch ran. "The code path executed" and "the frame changed" are different facts, and only
+the second one is what a person sees.
+
+## A checksum field is not a URL, and every updater reading that route had the bug
+
+The version route publishes the sha256 as a bare hash. The shared updater fetched that string as though it
+were a URL to a checksum file, the fetch failed, the expected hash came back empty, and every update died at
+"the download did not match its checksum". Measured 2026-12-17 by the lane that pressed the button in the
+real app: the hub's update had never worked, and the same code is in the fleet's updater.cjs, so it is not a
+hub bug.
+
+The rule: a field's shape is part of its contract. A 64-character hex string is a value, not an address;
+before fetching a string, say what shape it must have and refuse anything else in its own words. And when a
+shared file is copied into a product, the fix belongs in the shared file first - otherwise the copy becomes
+a fork that only one product benefits from.

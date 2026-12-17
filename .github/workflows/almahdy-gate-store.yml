@@ -1,0 +1,297 @@
+name: Al-Mahdy gate store
+# A store of its own for the emulator gate.
+#
+# The gate measures an installed app: it signs in through the page's own form, then judges the back
+# button, the nav bar, a control tap, the camera's tap and chooser, and the app's mode. On 2026-12-15
+# run 49575493246 that produced "COULD-NOT-MEASURE - 9 row(s) this machine cannot resolve, 20 passed,
+# 0 failed" and every one of the nine was the same cause: there is no fixture account, so the page
+# signed nobody in. The store has no sign-up path an outsider may use - /api/state, /api/count and
+# /api/users all answer 401, and /api/fresh is the only bootstrap and it wipes the store it runs on.
+#
+# So the gate gets a store that is its own: a preview Pages project with its own D1 and KV, wiped and
+# reseeded by /api/fresh, whose owner account IS the fixture. That means a gate can never need a
+# person's production PIN, and can never touch the day-job data - not by accident and not by a wrong
+# variable, because it is a different store entirely.
+#
+# What it needs: ALMAHDY_REPO_TOKEN (exists) to read the product, and CLOUDFLARE_API_TOKEN with Pages,
+# D1 and KV write on the account. If any of those is missing the run says which and creates nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      note:
+        description: 'what this refresh is for, recorded in the run log'
+        required: false
+        default: ''
+        type: string
+# The owner's name and PIN are SECRETS, not inputs. A workflow input is written into the run's own
+# metadata, so a PIN typed there is a PIN published; these two are the same secrets the gate itself
+# reads (almahdy-android.yml lines 663-664), so one pair serves both and there is nothing to keep in step.
+permissions:
+  contents: read
+concurrency:
+  group: almahdy-gate-store
+  cancel-in-progress: false
+jobs:
+  store:
+    name: Create or refresh the gate store, and seed its owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PROJECT: almahdy-store-gate
+      CF_ACCOUNT: 958e5017e0e74e6858938ea978382ae9
+      CF_API: https://api.cloudflare.com/client/v4
+    steps:
+      - name: The credentials this needs are present
+        env:
+          # The gate store needs D1 and KV write, which the account token a dozen workflows share does not
+          # have. A second secret carries that permission so nothing else on the account changes behaviour
+          # the day it is added; the shared token is the fallback, and which one was used is printed.
+          CF_GATE: ${{ secrets.CLOUDFLARE_API_TOKEN_GATE }}
+          CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -e
+          if [ -n "$CF_GATE" ]; then
+            echo "using CLOUDFLARE_API_TOKEN_GATE"
+            printf '%s' "$CF_GATE" > "$RUNNER_TEMP/cf"
+            echo "TOK=$RUNNER_TEMP/cf" >> "$GITHUB_ENV"
+          elif [ -n "$CF" ]; then
+            echo "using CLOUDFLARE_API_TOKEN (no gate token is set; it may not carry D1 or KV write)"
+            printf '%s' "$CF" > "$RUNNER_TEMP/cf"
+            echo "TOK=$RUNNER_TEMP/cf" >> "$GITHUB_ENV"
+          else
+            echo "COULD-NOT-RUN: neither CLOUDFLARE_API_TOKEN_GATE nor CLOUDFLARE_API_TOKEN is set, so no project, database or namespace can be created"; exit 3
+          fi
+          umask 077
+
+      - uses: actions/checkout@v4
+
+      # The product is vendored here, not checked out from aethongroup/almahdy. That repository is
+      # private and its Actions are billing-blocked, so reading it from here needed a repository secret
+      # that does not exist and cannot be granted to this token - and a credential that cannot be granted
+      # is a design problem, not a permissions problem. almahdy-store-src/ is the store at a named commit,
+      # PROVENANCE.json says which one, and this job deploys the copy with the token it already has.
+      - name: Say which commit of the product this deploys
+        shell: bash
+        run: |
+          set -e
+          python3 - <<'PY'
+          import json
+          p = json.load(open("almahdy-store-src/PROVENANCE.json"))
+          print("vendored from %s@%s (%s)" % (p["source_repository"], p["source_commit"], p["source_commit_subject"]))
+          PY
+
+      - name: Is the vendored copy still the head of its source
+        # Not a gate on this deploy, and it says so: this job's token cannot read a private repository
+        # another owner controls, so here the answer is usually COULD-NOT-RUN and never a green tick over
+        # an unmeasured question. The lane that holds a credential runs the same script on its sweeps and
+        # reports when the copy falls behind; this step makes that state visible in the run log.
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.ALMAHDY_REPO_TOKEN }}
+        run: node tools/ci/almahdy-vendor-check.mjs
+
+      - name: Build the store the way its own script expects
+        shell: bash
+        # deploy.sh does not build: it publishes a tree that has already been built and stamped, and
+        # until now nothing in this workflow produced one. The copy is assembled in /tmp/dist, built with
+        # the commit it came from as its tag, and stamped by the product's own buildstamp.py, so the id
+        # in version.json is derived from these bytes rather than typed.
+        run: |
+          set -e
+          rm -rf /tmp/dist && mkdir -p /tmp/dist
+          tar -cf - --exclude=.git -C almahdy-store-src . | tar -xf - -C /tmp/dist
+          TAG="almahdy-$(python3 -c 'import json;print(json.load(open("/tmp/dist/PROVENANCE.json"))["source_commit"][:12])')"
+          cd /tmp/dist && python3 build.py "$TAG"
+          python3 buildstamp.py --dir /tmp/dist
+          python3 -c 'import json;d=json.load(open("/tmp/dist/version.json"));print("built tag",d.get("b"),"id",d.get("id"))'
+
+      - name: The project, its database and its namespace - created once, then reused
+        shell: bash
+        run: |
+          set -e
+          TOKEN=$(cat "$TOK")
+          # One call, one body, one status. The first version of this step mixed the body and the status
+          # on one stream and then parsed the whole thing as JSON, so a refusal arrived as
+          # "Extra data: line 13 column 1" instead of as Cloudflare's own sentence. The body goes to a
+          # file and the status is printed, which is the shape every reader of this step can use.
+          call() { # call <METHOD> <PATH> [JSON]
+            local m=$1 path=$2 data=${3-}
+            if [ -n "$data" ]; then
+              curl -sS -X "$m" -o /tmp/body -w '%{http_code}' -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d "$data" "$CF_API$path"
+            else
+              curl -sS -X "$m" -o /tmp/body -w '%{http_code}' -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' "$CF_API$path"
+            fi
+          }
+          # One line, because a multi-line python here ends the YAML block scalar and the workflow stops
+          # parsing - which is how this step's first repair broke the file instead of the step.
+          code_of() { python3 -c 'import json;d=json.load(open("/tmp/body"));e=d.get("errors") or [];print(e[0].get("code","") if e else "")' 2>/dev/null || true; }
+          body_head() { head -c 300 /tmp/body; }
+
+          echo "project:"
+          ST=$(call GET "/accounts/$CF_ACCOUNT/pages/projects/$PROJECT")
+          if [ "$ST" = "200" ]; then
+            echo "  $PROJECT exists"
+          else
+            ST=$(call POST "/accounts/$CF_ACCOUNT/pages/projects" "{\"name\":\"$PROJECT\",\"production_branch\":\"main\"}")
+            case "$ST" in
+              200|201) echo "  $PROJECT created" ;;
+              *) CODE=$(code_of)
+                 if [ "$CODE" = "8000002" ]; then echo "  $PROJECT already exists (Cloudflare code 8000002), which is the same thing as created"
+                 else echo "FAIL: the project could not be created: HTTP $ST, $(body_head)"; exit 1; fi ;;
+            esac
+          fi
+
+          # What the project is already bound to is read before anything is created, because a binding is
+          # the stronger fact: a database that is bound is in use whether or not it carries the project's
+          # own name, and the account has a hard cap of ten D1 databases. On 2026-12-16 that cap was
+          # reached and the create below came back "System limit reached: databases per account (10)" -
+          # a provisioning step that only ever asks for a new database can never get past that, and the
+          # gate would have stayed unbuilt for a reason that had nothing to do with the app.
+          ST=$(call GET "/accounts/$CF_ACCOUNT/pages/projects/$PROJECT")
+          BOUND_D1=$(python3 -c 'import json;d=json.load(open("/tmp/body"));dc=((d.get("result") or {}).get("deployment_configs") or {}).get("production") or {};print((((dc.get("d1_databases") or {}).get("LEDGER")) or {}).get("id",""))' 2>/dev/null || true)
+          BOUND_KV=$(python3 -c 'import json;d=json.load(open("/tmp/body"));dc=((d.get("result") or {}).get("deployment_configs") or {}).get("production") or {};print((((dc.get("kv_namespaces") or {}).get("DB")) or {}).get("namespace_id",""))' 2>/dev/null || true)
+          [ -n "$BOUND_D1" ] && echo "  bound LEDGER: $BOUND_D1"
+          [ -n "$BOUND_KV" ] && echo "  bound DB: $BOUND_KV"
+
+          echo "database:"
+          ST=$(call GET "/accounts/$CF_ACCOUNT/d1/database?name=$PROJECT")
+          DBID=$(python3 -c 'import json;d=json.load(open("/tmp/body"));r=d.get("result") or [];print(r[0]["uuid"] if r else "")' 2>/dev/null || true)
+          if [ -n "$DBID" ]; then
+            echo "  exists $DBID"
+          elif [ -n "$BOUND_D1" ]; then
+            DBID=$BOUND_D1
+            echo "  reusing the database the project is already bound to: $DBID (nothing new was created)"
+          else
+            ST=$(call POST "/accounts/$CF_ACCOUNT/d1/database" "{\"name\":\"$PROJECT\"}")
+            DBID=$(python3 -c 'import json;d=json.load(open("/tmp/body"));print((d.get("result") or {}).get("uuid",""))' 2>/dev/null || true)
+            if [ -z "$DBID" ]; then
+              echo "FAIL: the D1 database could not be created: HTTP $ST, $(body_head)"
+              echo "      If this is 403, the token lacks D1 write on the account; the permission is D1: Edit."
+              exit 1
+            fi
+            echo "  created $DBID"
+          fi
+
+          echo "namespace:"
+          if [ -n "$BOUND_KV" ]; then
+            KV=$BOUND_KV
+            echo "  reusing the namespace the project is already bound to: $KV (nothing new was created)"
+          else
+          ST=$(call GET "/accounts/$CF_ACCOUNT/storage/kv/namespaces?per_page=100")
+          KV=$(python3 -c 'import json;d=json.load(open("/tmp/body"));print(next((n["id"] for n in (d.get("result") or []) if n["title"]=="'"$PROJECT"'"), ""))' 2>/dev/null || true)
+          if [ -n "$KV" ]; then
+            echo "  exists $KV"
+          else
+            ST=$(call POST "/accounts/$CF_ACCOUNT/storage/kv/namespaces" "{\"title\":\"$PROJECT\"}")
+            KV=$(python3 -c 'import json;d=json.load(open("/tmp/body"));print((d.get("result") or {}).get("id",""))' 2>/dev/null || true)
+            if [ -z "$KV" ]; then
+              echo "FAIL: the KV namespace could not be created: HTTP $ST, $(body_head)"
+              echo "      If this is 403, the token lacks Workers KV write on the account; the permission is Workers KV Storage: Edit."
+              exit 1
+            fi
+            echo "  created $KV"
+          fi
+          fi
+
+          echo "bindings:"
+          # A binding that already says what this step would say needs no write, and skipping it keeps the
+          # step working with a token that can read the project but not edit it - which is what the shared
+          # token turned out to be able to do.
+          if [ "$BOUND_D1" = "$DBID" ] && [ "$BOUND_KV" = "$KV" ]; then
+            echo "  already bound: LEDGER -> $DBID, DB -> $KV (no write was needed)"
+            exit 0
+          fi
+          ST=$(call PATCH "/accounts/$CF_ACCOUNT/pages/projects/$PROJECT" "{\"deployment_configs\":{\"production\":{\"d1_databases\":{\"LEDGER\":{\"id\":\"$DBID\"}},\"kv_namespaces\":{\"DB\":{\"namespace_id\":\"$KV\"}}}}}")
+          case "$ST" in
+            200|201) echo "  LEDGER -> $DBID, DB -> $KV" ;;
+            *) echo "FAIL: the bindings could not be set: HTTP $ST, $(body_head)"; exit 1 ;;
+          esac
+
+      - name: The control route, from this repository rather than from a settings page
+        # The vendored tree's own copy of assert-pages-api.sh predates the day the control route moved into
+        # tools/ci/surfaces.json, so it still refuses with "ASSERT_PAGES_API_CONTROL is not set" - measured on
+        # run 49869978833, which stopped there and could not seed the store. The route is declared once, in
+        # tools/ci/surfaces.json; this step hands that same value to the vendored copy through the variable it
+        # already reads, so there is one source of truth and no second literal to go stale.
+        run: |
+          set -euo pipefail
+          ROUTE=$(python3 -c "import json;print((json.load(open('tools/ci/surfaces.json')).get('control') or {}).get('route') or '')")
+          [ -n "$ROUTE" ] || { echo "FAIL: tools/ci/surfaces.json carries no control.route, so the store's own gate has no independent route to compare against"; exit 1; }
+          echo "control route for the vendored gate: $ROUTE"
+          echo "ASSERT_PAGES_API_CONTROL=$ROUTE" >> "$GITHUB_ENV"
+
+      - name: Deploy the product to the gate project
+        # Run from the product's own directory, as its script expects: deploy.sh invokes gate/ and
+        # buildstamp.py by relative path, so a caller standing anywhere else gets "MODULE_NOT_FOUND"
+        # dressed up as "a line in the built tree looks like a half-finished edit".
+        working-directory: almahdy-store-src
+        env:
+          TOK: ${{ env.TOK }}
+        run: |
+          set +e
+          PROJECT=almahdy-store-gate D=/tmp/dist bash deploy.sh --publish 2>&1 | tee /tmp/deploy.log
+          RC=${PIPESTATUS[0]}
+          set -e
+          [ "$RC" = "0" ] && exit 0
+          # deploy.sh's last assertion is that /api/users and /api/state refuse without a session (401).
+          # A store nobody has claimed answers 410 to both: the worker says "wiped" so the app can offer
+          # its first-owner screen, and there is no people-list to protect yet. That is a different fact
+          # from a pass, so it is not taken as one here: this step says so by name, and the assertion is
+          # re-run after the owner is seeded, where 401 is required and 410 is a failure.
+          if [ "$RC" = "2" ] && grep -q "api/users=410 api/state=410" /tmp/deploy.log; then
+            echo "NOTE: the store is unclaimed, so the session assertions saw 410 rather than 401."
+            echo "      Nothing here is a pass: the same assertions are re-run after the seed, below."
+            exit 0
+          fi
+          echo "FAIL: deploy.sh exited $RC"
+          exit "$RC"
+
+      - name: Seed its owner, which is the fixture the gate signs in as
+        env:
+          PIN: ${{ secrets.ALMAHDY_FIXTURE_PIN }}
+          NAME: ${{ secrets.ALMAHDY_FIXTURE_NAME }}
+        run: |
+          set -e
+          [ -n "$PIN" ] || { echo "COULD-NOT-RUN: secrets.ALMAHDY_FIXTURE_PIN is not set, so there is no owner to seed and the gate would still sign nobody in"; exit 3; }
+          [ -n "$NAME" ] || { echo "COULD-NOT-RUN: secrets.ALMAHDY_FIXTURE_NAME is not set, so the owner has no name"; exit 3; }
+          # /api/fresh refuses unless the store is wiped, which is exactly the state a new project is in
+          # and exactly why this store is safe to seed: there is nothing in it to lose.
+          body=$(python3 -c 'import json,os; print(json.dumps({"name":os.environ["NAME"],"pin":os.environ["PIN"]}))')
+          code=$(curl -sS -o /tmp/f.json -w '%{http_code}' -X POST "https://$PROJECT.pages.dev/api/fresh" -H 'Content-Type: application/json' -d "$body")
+          case "$code" in
+            200) echo "the gate store now has its owner '$NAME'; the PIN was not printed and is not in this log" ;;
+            409)
+              # The store has been seeded before: a redeploy of the same project lands here every time.
+              # Refusing outright made the second deploy of a working store look broken, so the question
+              # is not "is it wiped" but "can the account the gate signs in as sign in". One attempt, and
+              # it is the same call the mode proof makes.
+              login=$(python3 -c 'import json,os; print(json.dumps({"name":os.environ["NAME"],"pin":os.environ["PIN"]}))')
+              lcode=$(curl -sS -o /tmp/l.json -w '%{http_code}' -X POST "https://$PROJECT.pages.dev/api/login" \
+                -H 'Content-Type: application/json' -d "$login")
+              tok=$(python3 -c 'import json;print(json.load(open("/tmp/l.json")).get("token",""))' 2>/dev/null || true)
+              if [ "$lcode" = "200" ] && [ -n "$tok" ]; then
+                echo "the gate store already has its owner and that account signs in (HTTP 200 with a token); nothing was seeded because nothing needed to be"
+              else
+                echo "COULD-NOT-RUN: the gate store is not wiped, so /api/fresh refused, and the fixture cannot sign in either (HTTP $lcode) - this store has data but not the owner the gate signs in as"
+                exit 3
+              fi ;;
+            *)   echo "FAIL: /api/fresh answered HTTP $code:"; head -c 300 /tmp/f.json; exit 1 ;;
+          esac
+
+      - name: The session assertions, now that the store has an owner
+        shell: bash
+        # This is where deploy.sh's last assertion actually lands on a gate store: it ran before the owner
+        # existed and said 410, and 410 is not a pass. Now the store has an owner, so both endpoints must
+        # refuse with 401 - and the refusal has to be the session guard, not a store that answers nothing.
+        run: |
+          set -e
+          B="https://almahdy-store-gate.pages.dev"
+          U=$(curl -s -o /dev/null -w '%{http_code}' "$B/api/users")
+          S=$(curl -s -o /dev/null -w '%{http_code}' "$B/api/state")
+          H=$(curl -s -o /dev/null -w '%{http_code}' "$B/api/health")
+          echo "api/health=$H api/users=$U api/state=$S"
+          [ "$H" = "200" ] || { echo "FAIL: /api/health is $H, so the worker is not answering"; exit 1; }
+          [ "$U" = "401" ] || { echo "FAIL: /api/users is $U after the seed (must refuse without a session - it lists people)"; exit 1; }
+          [ "$S" = "401" ] || { echo "FAIL: /api/state is $S after the seed (must refuse without a session)"; exit 1; }
+          echo "the store has an owner and both endpoints refuse without a session"

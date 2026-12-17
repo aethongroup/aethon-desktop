@@ -1,0 +1,314 @@
+name: Al-Hayat pointer and site deploy
+# Write the update pointer an installed phone reads, and deploy the site that serves it.
+#
+# Why this lives here and not in the site's own repository: aethongroup/bench-alhayat is private, and
+# every job in a private repository on this account is refused before it starts - "The job was not
+# started because recent account payments have failed or your spending limit needs to be increased".
+# Measured 2026-12-14 on bench-alhayat, prism, sentrix, forge, almahdy and lucid-island, all the same
+# sentence. So the site's deploy workflow cannot run, and the pointer - which decides whether a phone
+# is ever offered a new build - was left to whoever remembered to run a script. This repository is
+# public and its runners work, so the pointer is written here, in the chain that publishes the release.
+#
+# The pointer is never typed. tools/write-version-json.mjs (in the site's own tree) derives it from
+# the release lane's feed and then fetches the asset it names and hashes it, because a pointer is a
+# promise about a file. This workflow adds the two things the lane cannot know: that the site's tree
+# carries the page stamp the pointer promises, and that the host serves that page afterwards.
+#
+#   workflow_dispatch  a release that was published before this chain existed
+#   workflow_call      called by alhayat-android-publish.yml after the release is public
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'version the pointer must name, e.g. 2.7.6. Empty means whatever the release lane names.'
+        required: false
+        default: ''
+        type: string
+  workflow_call:
+    inputs:
+      version:
+        description: 'version the pointer must name. Empty means whatever the release lane names.'
+        required: false
+        default: ''
+        type: string
+
+# contents: write, for the deployment record below: a line appended to tools/ci/surface-deployments.jsonl
+# and pushed, which is how the provenance check can trace this surface to this run. The deploy itself
+# writes nothing here.
+permissions:
+  contents: write
+
+concurrency:
+  group: alhayat-pointer-site
+  cancel-in-progress: true
+
+jobs:
+  pointer:
+    # Named for what it does, because it now holds contents: write (for the deployment record) and the
+    # job-permissions lint says so plainly: "alhayat-pointer-site.yml:pointer holds contents: write and
+    # its name does not say it writes". The id stays `pointer`: it is what the caller and the run history
+    # refer to. This job deploys the site and writes the pointer, so "deploy" is the honest word.
+    name: deploy the pointer, then record it
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # The site's tree, with the token that can write to it. RELEASE_TOKEN is the fleet's publishing
+      # token and it is used for the same reason here: a cross-repository push needs a credential that
+      # reaches that repository, and checkout's own token reaches only this one.
+      - name: The site's own tree, with the token that can write to it
+        uses: actions/checkout@v4
+        with:
+          repository: aethongroup/bench-alhayat
+          path: site-repo
+          token: ${{ secrets.RELEASE_TOKEN }}
+          fetch-depth: 0
+
+      # The fleet's record of who deployed what. The deploy below makes the deployment; this checkout
+      # is what lets the run write the line that says so, in the repository the provenance check reads
+      # (tools/ci/surfaces.json names aethongroup/aethon-desktop as this surface's owner). One
+      # directory, so it costs a second and cannot drift from the recorder's own code.
+      - name: The record this run will write to, and the recorder that writes it
+        uses: actions/checkout@v4
+        with:
+          repository: aethongroup/aethon-desktop
+          path: record
+          token: ${{ secrets.RELEASE_TOKEN }}
+          fetch-depth: 1
+          sparse-checkout: |
+            tools/ci
+            tools/release
+
+      - name: The token read the tree, and the tree is the site
+        shell: bash
+        run: |
+          set -e
+          cd site-repo
+          # A token that cannot read the private repository does not fail the checkout with anything a
+          # person can act on; it leaves an empty directory. So the tree is asked what it holds.
+          test -s tools/write-version-json.mjs || {
+            echo "FAIL: the site checkout carries no tools/write-version-json.mjs, so RELEASE_TOKEN could not"
+            echo "      read aethongroup/bench-alhayat (it needs the repo scope). Nothing was written."
+            exit 1
+          }
+          test -s site/index.html || { echo "FAIL: the site checkout carries no site/index.html, so there is no page to deploy"; exit 1; }
+          test -s site/version.json || { echo "FAIL: the site checkout carries no site/version.json, so there is no pointer to update"; exit 1; }
+          echo "site tree: $(git rev-parse --short HEAD), page stamp $(sed -n 's/.*alhayat-web-\([0-9][0-9.]*[0-9]\).*/\1/p' site/index.html | head -1)"
+          echo "pointer before this run: $(cat site/version.json)"
+
+      # The lane is refreshed by feed-on-release.yml when a release is published, so it can be a minute
+      # behind the release this run follows. A wait with an end is honest; a read that happens to be
+      # early and reports the previous version is not.
+      - name: The release lane names the version this run must point at
+        shell: bash
+        env:
+          WANT: ${{ inputs.version }}
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
+        run: |
+          set -e
+          # The Worker host is written once, in a repository variable, and nowhere else. A literal host in
+          # a workflow is how the fleet ends up with a shim nobody can move: this file named
+          # datum-dl.pages.dev until the lint that exists for exactly this caught it on its first run.
+          # The host is taken into a shell variable and refused there, because a guard on the expression
+          # itself is not a guard on the value the script uses.
+          : "${DL_WORKER_HOST:?DL_WORKER_HOST is not set on this repository, so the address of the release lane is unknown and the pointer was not derived}"
+          # This workflow checks out the SITE repository, not this one, so there is no tools/ tree in the
+          # workspace to source a helper from - an absolute path to one died with "No such file or directory",
+          # which reads exactly like a missing tool. The normalisation is inline: one scheme, whatever the
+          # variable carries (vars.DL_WORKER_HOST is stored with https:// already).
+          LANE_HOST=${DL_WORKER_HOST#https://}; LANE_HOST=${LANE_HOST#http://}; LANE_HOST=${LANE_HOST%/}
+          ROUTE="https://$LANE_HOST/version/alhayat/android"
+          deadline=$(( $(date +%s) + 600 ))
+          while :; do
+            code=$(curl -sS -o /tmp/lane.json -w '%{http_code}' --max-time 30 "$ROUTE" || echo 000)
+            if [ "$code" = "200" ]; then
+              got=$(python3 -c "import json;print(json.load(open('/tmp/lane.json')).get('version') or '')" 2>/dev/null || echo '')
+              echo "lane: $ROUTE answered 200, version ${got:-<none>}"
+              if [ -n "$got" ]; then
+                if [ -n "$WANT" ] && [ "$got" != "$WANT" ]; then
+                  echo "FAIL: this run must point at $WANT and the release lane names $got. The pointer would"
+                  echo "      name a build nobody asked it to, so nothing was written."
+                  exit 1
+                fi
+                break
+              fi
+            else
+              echo "lane: $ROUTE answered $code"
+            fi
+            if [ "$(date +%s)" -ge "$deadline" ]; then
+              echo "COULD-NOT-MEASURE: the release lane did not name a version within 10 minutes, so the pointer"
+              echo "                   was not written. The lane is the only source this pointer is derived from."
+              exit 3
+            fi
+            sleep 20
+          done
+
+      - name: The pointer is derived from the lane, and the asset it names hashes to its own sha256
+        shell: bash
+        run: |
+          set -e
+          cd site-repo
+          node tools/write-version-json.mjs --file site/version.json
+          echo "pointer: $(cat site/version.json)"
+          # The page stamp the pointer promises must be the page this tree would deploy. A pointer whose
+          # stamp disagrees with the host's page makes the installed app say "a build that includes them
+          # is being built now" forever, which is a sentence about our bookkeeping shown to a student.
+          STAMP=$(python3 -c "import json;print(json.load(open('site/version.json'))['pageStamp'])")
+          PAGE=$(sed -n 's/.*alhayat-web-\([0-9][0-9.]*[0-9]\).*/\1/p' site/index.html | head -1)
+          test "$STAMP" = "$PAGE" || {
+            echo "FAIL: the pointer promises page stamp $STAMP and this tree's page is $PAGE, so the deploy"
+            echo "      would promise a page the host does not serve. Nothing was committed and nothing was deployed."
+            exit 1
+          }
+          echo "page stamp: $STAMP, and the pointer names it"
+
+      - name: The file the site serves is the file the pointer names
+        shell: bash
+        run: |
+          set -e
+          cd site-repo
+          URL=$(python3 -c "import json;print(json.load(open('site/version.json'))['apk'])")
+          SHA=$(python3 -c "import json;print(json.load(open('site/version.json'))['sha256'])")
+          SIZE=$(python3 -c "import json;print(json.load(open('site/version.json'))['size'])")
+          code=$(curl -sSL -o /tmp/pointer.apk -w '%{http_code}' --max-time 300 "$URL" || echo 000)
+          test "$code" = "200" || { echo "FAIL: the asset the pointer names answered $code: $URL"; exit 1; }
+          got=$(sha256sum /tmp/pointer.apk | cut -d' ' -f1)
+          gotn=$(wc -c < /tmp/pointer.apk | tr -d ' ')
+          test "$got" = "$SHA" || { echo "FAIL: $URL hashes to $got and the pointer says $SHA"; exit 1; }
+          test "$gotn" = "$SIZE" || { echo "FAIL: $URL is $gotn bytes and the pointer says $SIZE"; exit 1; }
+          cp /tmp/pointer.apk site/AlHayat.apk
+          echo "the pointer names bytes that exist: $gotn bytes, sha256 $got"
+
+      - name: Commit the pointer and the APK it names
+        shell: bash
+        run: |
+          set -e
+          cd site-repo
+          git config user.name "Al-Hayat pointer"
+          git config user.email "dev@datum.local"
+          if git diff --quiet -- site/; then
+            echo "the pointer and the APK already say this; nothing to commit"
+          else
+            V=$(python3 -c "import json;print(json.load(open('site/version.json'))['versionName'])")
+            git add site/version.json site/AlHayat.apk
+            {
+              echo "pointer: $V - written by the run that published it, in the repository whose runners work"
+              echo
+              echo "site/version.json and site/AlHayat.apk are one artifact: the pointer names this APK's sha256"
+              echo "and size, and both are committed together so a deploy cannot carry one without the other."
+              echo
+              echo "The derivation is tools/write-version-json.mjs, run against the release lane; the page stamp"
+              echo "in the pointer was checked against the page in this tree before the commit. [skip ci]"
+            } > /tmp/pointer-msg.txt
+            git commit -q -F /tmp/pointer-msg.txt
+            git push origin HEAD:main
+            echo "committed $(git rev-parse --short HEAD)"
+          fi
+
+      - name: Deploy the site through its own refusals
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -e
+          test -n "${CLOUDFLARE_API_TOKEN:-}" || { echo "FAIL: no CLOUDFLARE_API_TOKEN in this repository's secrets, so nothing can be uploaded"; exit 1; }
+          test -n "${CLOUDFLARE_ACCOUNT_ID:-}" || { echo "FAIL: no CLOUDFLARE_ACCOUNT_ID in this repository's secrets"; exit 1; }
+          cd site-repo
+          # The tree's own script: tree clean, disk set = committed set, the build reproduces the
+          # committed page, the worker names this build's cache, then it reads every served file back
+          # byte for byte. It exits non-zero on any of those, and this job inherits that.
+          sh tools/deploy-site.sh
+
+      - name: What the host serves now, read from the host
+        shell: bash
+        run: |
+          set -e
+          cd site-repo
+          python3 - <<'PY'
+          import hashlib, json, subprocess, sys, time
+
+          HOST = 'https://alhayat-789.pages.dev'
+          KEYS = ['versionCode', 'versionName', 'apk', 'sha256', 'size', 'pageStamp']
+          # A deploy is not on the edge the moment the upload returns. Measured 2026-12-15: run
+          # 49589062816 read production 0.36s after the upload and got the whole previous pointer
+          # (2.7.6/20706), then the host served 2.7.7 a minute later. So this waits for the host to
+          # catch up and fails only if it never does - a stopwatch is not a disagreement.
+          WINDOW, EVERY = 90, 10
+
+          tree = json.load(open('site/version.json'))
+          page = hashlib.sha256(open('site/index.html', 'rb').read()).hexdigest()
+
+          # curl, not urllib: the edge answers python-urllib's default user agent with 403, and a
+          # fetcher that is refused must not read as a stale host. This is the same fetch the step
+          # used before the retry existed, and the one measured to work against this project.
+          def get(path):
+              r = subprocess.run(['curl', '-fsSL', '--max-time', '30', HOST + path],
+                                 capture_output=True)
+              if r.returncode != 0:
+                  raise RuntimeError('curl exit %d: %s' % (r.returncode,
+                                                             r.stderr.decode('utf-8', 'replace').strip()))
+              return r.stdout
+
+          last = 'nothing was read'
+          for attempt in range(WINDOW // EVERY + 1):
+              try:
+                  live_page = hashlib.sha256(get('/')).hexdigest()
+                  live = json.loads(get('/version.json'))
+                  bad = [k for k in KEYS if str(live.get(k)) != str(tree.get(k))]
+                  if live_page == page and not bad:
+                      print('page: host %s, tree %s' % (live_page, page))
+                      print('POINTER LIVE: %s (%s), %s bytes, sha256 %s..., page stamp %s' % (
+                          live.get('versionName'), live.get('versionCode'), live.get('size'),
+                          str(live.get('sha256'))[:16], live.get('pageStamp')))
+                      sys.exit(0)
+                  last = ('page host %s / tree %s; pointer on the host: %s; disagrees on %s'
+                          % (live_page, page, json.dumps(live, separators=(',', ':')),
+                             ', '.join(bad) if bad else 'nothing'))
+              except Exception as e:
+                  last = 'the host could not be read: %r' % (e,)
+              if attempt < WINDOW // EVERY:
+                  time.sleep(EVERY)
+          print('FAIL: the host never served what this tree holds, %ds after the deploy.' % WINDOW)
+          print('  ' + last)
+          sys.exit(1)
+          PY
+
+      # The line that makes this deployment traceable. It is written AFTER the host has been read back
+      # above, so it cannot claim a deployment that did not land, and it carries this run's id and this
+      # site tree's commit. Without it the provenance check finds the host serving a deployment no
+      # workflow recorded - which is what it found for this surface on 2026-12-15:
+      #   FAIL: alhayat-789: the host is serving deployment b7488a01-... (069c1df6c808), which is not in
+      #   aethongroup/aethon-desktop/tools/ci/surface-deployments.jsonl
+      # The recorder refuses rather than guesses: if the host's newest production deployment is not this
+      # tree's commit, it says COULD-NOT-RUN and writes nothing.
+      - name: Record it, so provenance can trace this surface to this run
+        working-directory: record
+        env:
+          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -e
+          rc=0
+          node tools/ci/record-deployment.mjs --surface alhayat-789 --project alhayat --from-host \
+            --commit "$(git -C ../site-repo rev-parse HEAD)" --run-id "$GITHUB_RUN_ID" \
+            --workflow alhayat-pointer-site.yml > /tmp/record.txt 2>&1 || rc=$?
+          cat /tmp/record.txt
+          # Through the adapter, like every other gate in this repository: the recorder answers 0 (a line
+          # was written), 1 (it refused) or 3 (it could not see - the host names a different commit, or
+          # the newest deployment is not this run's). Raw, a 3 would have arrived as a red step blaming a
+          # deploy that shipped, and the hygiene lint said so within the hour: "alhayat-pointer-site.yml
+          # (runs tools/ci/record-deployment.mjs in \"Record it, so provenance can trace this surface to
+          # this run\", 1 step(s) in all)".
+          bash tools/release/gate-exit.sh "the deployment record for alhayat-789" "$rc" /tmp/record.txt
+        id: rec
+
+      - name: Commit the line
+        if: steps.rec.outcome == 'success'
+        working-directory: record
+        run: |
+          set -e
+          bash tools/ci/commit-record.sh alhayat-789

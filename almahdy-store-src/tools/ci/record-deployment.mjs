@@ -1,0 +1,102 @@
+#!/usr/bin/env node
+/*
+ * COPY of aethon-desktop's tools/ci/record-deployment.mjs, kept identical on purpose: the record this writes
+ * is read by aethon-desktop's provenance check, so the writer and the reader must agree on the line's shape.
+ * A copy across a repository boundary is the one duplication this fleet allows; the original is the source of
+ * truth, so a change is made there first and copied here second.
+ */
+/*
+ * Record one deployment in the owner repository's record, so provenance-check can trace it later.
+ *
+ * A deploy workflow calls this AFTER its upload succeeded, and only then - a record line is a claim that a
+ * workflow deployed this deployment id, and provenance-check verifies the run it names. Called before the
+ * upload it would claim something that had not happened yet; called by hand it would claim a run that does not
+ * exist, which is exactly the line the check refuses.
+ *
+ *   node tools/ci/record-deployment.mjs --surface orion-2t5 \
+ *     --deployment-id a75b1246-b67c-475c-b6c0-640e0a64eb70 \
+ *     --commit "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" --workflow orion-web-deploy.yml
+ *
+ * Appends one JSON line to tools/ci/surface-deployments.jsonl. Append-only on purpose: the record is a log, and
+ * two deploys racing must not lose each other's line (measured 2026-12-15: a read-modify-write record lost 20
+ * of 40 entries).
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+
+const argv = process.argv.slice(2);
+const opt = (k, d) => { const i = argv.indexOf('--' + k); return i >= 0 ? argv[i + 1] : d; };
+const has = (k) => argv.includes('--' + k);
+
+const surface = opt('surface', '');
+const deployment = opt('deployment-id', '');
+const commit = opt('commit', process.env.GITHUB_SHA || '');
+const runId = opt('run-id', process.env.GITHUB_RUN_ID || '');
+const workflow = opt('workflow', (process.env.GITHUB_WORKFLOW_REF || '').split('/').slice(-2, -1)[0] || '');
+const file = opt('file', path.join('tools', 'ci', 'surface-deployments.jsonl'));
+/* A local deploy is recorded as what it is. It carries no run id, because there is no run, and the check
+   reports it as could-not-run with the operator's name rather than passing it - the honest middle between
+   refusing a product its only deploy path and letting a hand deploy look like a workflow's. */
+const BY = opt('by', '');
+const OPERATOR = opt('operator', process.env.USER || process.env.LOGNAME || '');
+/* Ask the host which deployment it just took, instead of parsing wrangler's output. The newest production
+   deployment is only accepted as this run's when the host names the commit this run is for: a deploy that
+   failed, or a run that shipped nothing, leaves someone else's deployment at the top of that list, and
+   recording it would be a claim about a deployment this run did not make. */
+const FROM_HOST = has('from-host');
+const project = opt('project', surface);
+const account = process.env.CLOUDFLARE_ACCOUNT_ID || '';
+const cfToken = process.env.CF_API_TOKEN || '';
+
+const missing = [];
+if (BY === 'local' && !OPERATOR) missing.push('--operator (a local deploy must name who made it)');
+if (!surface) missing.push('--surface');
+if (!deployment && !FROM_HOST) missing.push('--deployment-id');
+if (!commit) missing.push('--commit (or GITHUB_SHA)');
+if (!runId && BY !== 'local') missing.push('--run-id (or GITHUB_RUN_ID)');
+if (missing.length) {
+  console.log(`COULD-NOT-RUN: nothing was written, because the line would not be verifiable without ${missing.join(', ')}`);
+  process.exit(3);
+}
+
+let deploymentId = deployment;
+let deploymentCommit = commit;
+if (FROM_HOST) {
+  if (!cfToken || !account) {
+    console.log('COULD-NOT-RUN: --from-host needs CF_API_TOKEN and CLOUDFLARE_ACCOUNT_ID, and this run holds neither');
+    process.exit(3);
+  }
+  const url = `https://api.cloudflare.com/client/v4/accounts/${account}/pages/projects/${project}/deployments?env=production&per_page=1`;
+  const r = await fetch(url, { headers: { Authorization: `Bearer ${cfToken}` } }).then(async (x) => ({ ok: x.ok, status: x.status, body: await x.json().catch(() => null) })).catch((e) => ({ ok: false, status: 0, body: String(e) }));
+  const d = r.ok && r.body && r.body.result && r.body.result[0];
+  if (!d) {
+    console.log(`COULD-NOT-RUN: the host did not name a newest production deployment for ${project} (${r.status}), so nothing was recorded`);
+    process.exit(3);
+  }
+  const meta = (d.deployment_trigger && d.deployment_trigger.metadata) || {};
+  const hostCommit = meta.commit_hash || '';
+  if (!hostCommit) {
+    console.log(`COULD-NOT-RUN: the host records no commit for deployment ${d.id} on ${project}, so nothing here proves it is this run's - pass --deployment-id with the id wrangler printed`);
+    process.exit(3);
+  }
+  const n = Math.min(hostCommit.length, commit.length);
+  if (hostCommit.slice(0, n) !== commit.slice(0, n)) {
+    console.log(`COULD-NOT-RUN: the newest deployment on ${project} is ${d.id} on commit ${hostCommit.slice(0, 12)}, and this run is for ${commit.slice(0, 12)} - nothing was recorded, because recording it would claim a deployment this run did not make`);
+    process.exit(3);
+  }
+  deploymentId = d.id;
+  deploymentCommit = hostCommit;
+}
+
+const line = JSON.stringify({
+  surface,
+  deployment_id: deploymentId,
+  commit: deploymentCommit,
+  ...(BY === 'local' ? { by: 'local', operator: OPERATOR } : { run_id: Number(runId) }),
+  workflow,
+  at: new Date().toISOString(),
+});
+fs.mkdirSync(path.dirname(file), { recursive: true });
+fs.appendFileSync(file, line + '\n');
+console.log(`recorded ${surface} deployment ${deploymentId} on ${deploymentCommit.slice(0, 12)} (${BY === 'local' ? `local deploy by ${OPERATOR}` : `run ${runId}`}) in ${file}`);
+console.log('commit this file with the deploy, so the record and the tree that was deployed travel together');

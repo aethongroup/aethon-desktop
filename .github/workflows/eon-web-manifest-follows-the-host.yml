@@ -1,0 +1,98 @@
+name: EON web manifest follows the host
+# The mirror in this repository describes aethon-eon.pages.dev, and until now it was kept by hand: on
+# 2026-12-16 it described build 0d347d9d while the host served ff415f86 at the same version, and the site
+# verify reported the files that build changed as four sha256 mismatches. A description kept by hand is a
+# record of the past, so this job keeps it in step with the host's own answer instead.
+#
+# It does not decide what to deploy and it touches nothing that is served: it reads the build the host says
+# it is serving, finds the aethongroup/eon commit whose web/public carries that build, re-runs the mirror at
+# that commit, and commits the tree and the manifest. When the two already agree it prints that and exits.
+on:
+  schedule:
+    - cron: '41 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: eon-web-manifest
+  cancel-in-progress: false
+
+jobs:
+  follow:
+    name: The mirror is the build the host serves
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: The build the host says it is serving
+        id: live
+        shell: bash
+        run: |
+          set -euo pipefail
+          v=$(curl -fsS --retry 3 https://aethon-eon.pages.dev/version.json)
+          printf '%s' "$v" | bash tools/release/jqbody.sh . >/dev/null
+          build=$(echo "$v" | jq -r '.build // .fingerprint // ""')
+          test -n "$build" || { echo "COULD-NOT-RUN: the host version.json names no build: $v"; exit 3; }
+          echo "live build $build"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          pinned=$(jq -r '.source.build // ""' eon-web-manifest.json)
+          echo "manifest build $pinned"
+          if [ "$pinned" = "$build" ]; then echo "in-step=true" >> "$GITHUB_OUTPUT"; else echo "in-step=false" >> "$GITHUB_OUTPUT"; fi
+
+      - name: The commit that carries it
+        if: steps.live.outputs.in-step != 'true'
+        id: src
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          git clone -q --filter=blob:none --depth 80 "https://x-access-token:${GH_TOKEN}@github.com/aethongroup/eon.git" /tmp/eon
+          BUILD="${{ steps.live.outputs.build }}"
+          commit=""
+          for c in $(git -C /tmp/eon log --format=%H -n 80 -- web/public/version.json); do
+            b=$(git -C /tmp/eon show "$c:web/public/version.json" 2>/dev/null | jq -r '.build // ""' 2>/dev/null || true)
+            if [ "$b" = "$BUILD" ]; then commit="$c"; break; fi
+          done
+          if [ -z "$commit" ]; then
+            echo "COULD-NOT-RUN: aethon-eon.pages.dev is serving build $BUILD and no commit in the last 80 that touched aethongroup/eon web/public/version.json carries it, so the site is serving a build this repository cannot account for and nothing was mirrored. That is the shape of a deploy no run explains: find what published it before regenerating anything."
+            exit 3
+          fi
+          echo "source commit $commit"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
+      - name: Re-mirror at that commit
+        if: steps.live.outputs.in-step != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/release/eon-web-mirror.py --source /tmp/eon --commit "${{ steps.src.outputs.commit }}"
+          python3 tools/release/eon-web-verify.py --tree
+
+      - name: Commit the tree and the manifest together
+        if: steps.live.outputs.in-step != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'Abdelrhman Kotb'
+          git config user.email 'abdelrhmankotb@users.noreply.github.com'
+          git add eon-web eon-web-manifest.json
+          if git diff --cached --quiet; then
+            echo "the mirror already matches build ${{ steps.live.outputs.build }}; nothing to commit"
+            exit 0
+          fi
+          git commit -q -m "eon-web: the mirror follows the host to build ${{ steps.live.outputs.build }}
+
+          Written by eon-web-manifest-follows-the-host.yml from the commit whose web/public carries the build
+          aethon-eon.pages.dev says it is serving, so the manifest and the site cannot describe different builds."
+          for i in 1 2 3; do
+            if git push -q origin HEAD:main; then echo "pushed"; exit 0; fi
+            git pull --rebase -q origin main || true
+          done
+          echo "FAIL: the manifest is regenerated and committed locally but the push did not land; the mirror is behind the host until it does"
+          exit 1

@@ -1,0 +1,51 @@
+name: hub pin drift
+
+# tools/release/datum-hub.pin names the hub source this repository builds. A pin is a hand-copied
+# number, so it fails the way hand-copied numbers fail: a fix lands in aethongroup/datum-hub, nobody
+# bumps the pin, and nothing says so - the build succeeds, the release publishes, and the fix is
+# simply not in it. That is the vendored copy again with the edit moved from a tree into a string.
+#
+# This is the alarm for it. It reads the pin, asks datum-hub for its main, and names the commits
+# between them, so the next hub release knows what it is leaving out and can bump the pin in the
+# same change. No secret: both repositories are public.
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: The pin is hub main, or the gap is named
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          PIN=$(tr -d ' \r\n' < tools/release/datum-hub.pin)
+          printf '%s' "$PIN" | grep -Eq '^[0-9a-f]{40}$' || {
+            echo "FAIL: tools/release/datum-hub.pin is not a 40-character commit id ('$PIN')" >&2
+            exit 1
+          }
+          API=https://api.github.com/repos/aethongroup/datum-hub
+          CODE=$(curl -s -o /tmp/cmp.json -w '%{http_code}' --max-time 20 \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "$API/compare/$PIN...main")
+          if [ "$CODE" != "200" ]; then
+            echo "FAIL: could not compare the pin against datum-hub main (HTTP $CODE). This says nothing about whether the pin is current." >&2
+            head -c 400 /tmp/cmp.json >&2 || true
+            exit 1
+          fi
+          AHEAD=$(jq -r '.ahead_by' /tmp/cmp.json)
+          STATE=$(jq -r '.status' /tmp/cmp.json)
+          if [ "$AHEAD" = "0" ]; then
+            echo "PASS: the pin is aethongroup/datum-hub main ($PIN)."
+            exit 0
+          fi
+          echo "FAIL: the pin is $AHEAD commit(s) behind aethongroup/datum-hub main ($STATE). Pin $PIN. A hub release bumps the pin in the same change, or it ships without these:" >&2
+          jq -r '.commits[:10][]|"  "+(.sha[0:9])+" "+(.commit.message|split("\n")[0])' /tmp/cmp.json >&2
+          exit 1

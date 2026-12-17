@@ -35,9 +35,10 @@ self_test() {
 }
 if [ "${1:-}" = "--self-test" ]; then self_test; exit $?; fi
 
-PREFIX=; WANT=; REPO=${GITHUB_REPOSITORY:-}; AAPT=
+PREFIX=; WANT=; REPO=${GITHUB_REPOSITORY:-}; AAPT=; PRINT_FLOOR=0
 while [ $# -gt 0 ]; do
   case $1 in
+    --print-floor) PRINT_FLOOR=1; shift ;;
     --prefix) PREFIX=$2; shift 2 ;;
     --version-code) WANT=$2; shift 2 ;;
     --repo) REPO=$2; shift 2 ;;
@@ -45,7 +46,14 @@ while [ $# -gt 0 ]; do
     *) echo "unknown argument: $1"; exit 2 ;;
   esac
 done
-[ -n "$PREFIX" ] && [ -n "$WANT" ] || { echo "usage: versioncode-floor.sh --prefix <tag-prefix> --version-code N [--repo o/n] [--aapt PATH]"; exit 2; }
+# --print-floor asks a different question - "what is the floor" rather than "does mine clear it" - so it
+# needs no --version-code. Without this line the new mode was unreachable: it exited 2 on its own usage.
+if [ "$PRINT_FLOOR" != "1" ]; then
+  [ -n "$PREFIX" ] && [ -n "$WANT" ] || { echo "usage: versioncode-floor.sh --prefix <tag-prefix> --version-code N [--repo o/n] [--aapt PATH]  |  --print-floor --prefix <tag-prefix> [--repo o/n] [--aapt PATH]"; exit 2; }
+else
+  [ -n "$PREFIX" ] || { echo "usage: versioncode-floor.sh --print-floor --prefix <tag-prefix> [--repo o/n] [--aapt PATH]"; exit 2; }
+  WANT=0
+fi
 case "$WANT" in ''|*[!0-9]*) echo "FAIL: --version-code '$WANT' is not a number, so there is nothing to compare with the floor"; exit 2 ;; esac
 [ -n "$REPO" ] || { echo "FAIL: no --repo given and GITHUB_REPOSITORY is unset"; exit 2; }
 command -v gh >/dev/null 2>&1 || gate_could_not_run "no gh here, so the published floor cannot be read and nothing was measured"
@@ -75,16 +83,17 @@ jq -r 'add | .[] | select(.draft) | .tag_name' "$T/releases.json" > "$T/drafts.t
   || gate_could_not_run "the release list came back in a shape this cannot read, so drafts cannot be excluded: $(tail -1 "$T/reldraft.err")"
 if [ -s "$T/drafts.txt" ]; then
   grep -v -x -F -f "$T/drafts.txt" "$T/tags.txt" > "$T/tags-published.txt" || true
-  echo "drafts excluded from the floor: $(tr '\n' ' ' < "$T/drafts.txt")"
+  if [ "$PRINT_FLOOR" = "1" ]; then echo "drafts excluded from the floor: $(tr '\n' ' ' < "$T/drafts.txt")" >&2; else echo "drafts excluded from the floor: $(tr '\n' ' ' < "$T/drafts.txt")"; fi
 else
   cp "$T/tags.txt" "$T/tags-published.txt"
 fi
 TAG=$(grep -E "^${PREFIX}[0-9]" "$T/tags-published.txt" | sort -V | tail -1 || true)
 if [ -z "$TAG" ]; then
+  if [ "$PRINT_FLOOR" = "1" ]; then printf '0\n'; echo "no published $PREFIX release exists yet, so the floor is 0" >&2; exit "$GATE_PASS"; fi
   echo "PASS: no published $PREFIX release exists yet, so there is no versionCode floor for $WANT to clear - nothing to compare, and this says so rather than passing quietly"
   exit "$GATE_PASS"
 fi
-echo "newest published release: $TAG"
+if [ "$PRINT_FLOOR" = "1" ]; then echo "newest published release: $TAG" >&2; else echo "newest published release: $TAG"; fi
 
 gh release download "$TAG" --repo "$REPO" --pattern '*.apk' --dir "$T" --clobber >"$T/dl.log" 2>&1 \
   || gate_could_not_run "the newest published release $TAG names an APK and gh could not download it: $(tail -1 "$T/dl.log")"
@@ -93,12 +102,23 @@ APK=$(ls "$T"/*.apk 2>/dev/null | head -1 || true)
 if [ -z "$AAPT" ]; then
   AAPT=$(ls "${ANDROID_HOME:-/nonexistent}"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1)
 fi
+# A step that runs before the toolchain is set up still needs this number, and a runner can carry aapt2 on
+# PATH without ANDROID_HOME pointing at build-tools. Ask PATH second rather than reporting "no aapt2".
+if [ -z "$AAPT" ]; then AAPT=$(command -v aapt2 2>/dev/null || true); fi
 [ -n "$AAPT" ] || gate_could_not_run "there is no aapt2 here to read $TAG's versionCode, so the floor is unknown and nothing was measured"
 [ -x "$AAPT" ] || gate_could_not_run "the aapt2 at $AAPT is not executable, so $TAG's versionCode could not be read and nothing was measured"
 FLOOR=$("$AAPT" dump badging "$APK" 2>"$T/aapt.err" | head -1 | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
 case "$FLOOR" in
   '') gate_could_not_run "aapt2 could not read a versionCode out of $TAG's APK: $(tail -1 "$T/aapt.err")" ;;
 esac
+# --print-floor: the number, for a caller that must DERIVE a code rather than judge one. The desktop cut
+# builds a draft APK for a version whose APK is already published, and a draft that cannot install over the
+# app on the phone is not a test - its versionCode has to clear the published one too. It asks here rather
+# than re-deriving 20000 + patch, so the number it uses is the one read out of the published APK.
+if [ "$PRINT_FLOOR" = "1" ]; then
+  printf '%s\n' "$FLOOR"
+  exit "$GATE_PASS"
+fi
 echo "published versionCode: $FLOOR; this run carries $WANT"
 decide "$WANT" "$FLOOR" || gate_fail "versionCode $WANT is not higher than the published $FLOOR on $TAG, so the update would refuse to install over the app on his phone"
 echo "PASS: versionCode $WANT is above the published $FLOOR on $TAG"

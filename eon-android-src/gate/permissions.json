@@ -1,0 +1,37 @@
+{
+  "product": "EON",
+  "note": "The one place a permission is decided for EON's APK. 'declared' is what EON's own AndroidManifest.xml carries, and the manifest's permission block is generated from it by tools/gate/permissions-agree.mjs --write, so a permission cannot be declared in one place and expected in another. 'merged' is what a library adds at build time; it is named here with who adds it, because it appears in the built APK without EON writing a line. Every entry needs a reason: a permission with no feature behind it is a dialog the person cannot act on.",
+  "namespace": "com.aethon.eon",
+  "declared": [
+    {
+      "permission": "android.permission.INTERNET",
+      "why": "the WebView loads the app shell and talks to the DATUM API; without it the app is a blank page"
+    },
+    {
+      "permission": "android.permission.REQUEST_INSTALL_PACKAGES",
+      "why": "the self-updater installs the APK it downloaded: Updater.java opens a PackageInstaller session and falls back to ACTION_VIEW with application/vnd.android.package-archive, and Android 8+ refuses both from an app that does not declare it"
+    }
+  ],
+  "merged": [
+    {
+      "permission": "android.permission.POST_NOTIFICATIONS",
+      "why": "local notifications are the only way EON reaches a person when the app is closed",
+      "by": "@capacitor/local-notifications"
+    },
+    {
+      "permission": "android.permission.RECEIVE_BOOT_COMPLETED",
+      "why": "the notifications plugin re-arms its scheduled notifications after a restart",
+      "by": "@capacitor/local-notifications"
+    },
+    {
+      "permission": "android.permission.WAKE_LOCK",
+      "why": "the notifications plugin holds the device awake while it delivers a scheduled notification",
+      "by": "@capacitor/local-notifications"
+    },
+    {
+      "permission": "android.permission.DUMP",
+      "why": "the AndroidX and WebView stack declares it in its own manifest; EON asks for nothing with it",
+      "by": "androidx.webkit / androidx.core"
+    }
+  ]
+}

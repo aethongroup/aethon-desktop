@@ -1,0 +1,177 @@
+name: Majlis Rooms - sign a build the Rooms lane made, with the product key
+# The Rooms lane builds the release APK (hook off, DEBUG_HOOK rewritten to false) and cannot sign it: the
+# release key is not on its box, and neither it nor this lane can read a keystore out of the secret store. So
+# the bytes travel and the key stays here, where it is a secret.
+#
+# It signs exactly the file it was given - no rebuild, no repack - and then refuses unless the certificate on
+# the signed APK is the one the site's assetlinks will name. A stand-in key would install today and could
+# never update over itself, which is worse than not shipping.
+on:
+  workflow_dispatch:
+    inputs:
+      apk_tag:
+        description: 'Release tag carrying the unsigned APK'
+        required: true
+        type: string
+      apk_name:
+        description: 'Asset name of the unsigned APK'
+        required: true
+        type: string
+      apk_sha256:
+        description: 'sha256 the Rooms lane recorded for that file, checked before anything is signed'
+        required: true
+        type: string
+      expect_cert:
+        description: 'Certificate SHA-256 the signed APK must carry (lowercase hex)'
+        required: true
+        default: '28646094a0e5bfab0a69c45d1c5fe51c59428dfcd7f0e1a4e075760fe187ae9a'
+        type: string
+      publish_tag:
+        description: 'Optional release tag to publish the signed APK on. Empty signs and uploads an artifact only.'
+        required: false
+        default: ''
+        type: string
+      publish_name:
+        description: 'Asset name to publish when publish_tag is set'
+        required: false
+        default: 'majlis-rooms-1.2.0.apk'
+        type: string
+permissions:
+  contents: write
+concurrency:
+  # NOT the inputs. A workflow-level group that reads `inputs` is invalid for any event that has none, and a
+  # push that touches this file therefore produced a run with zero jobs and a failure - measured 2026-12-15:
+  # 49571856164, 49571881921 and 49572003556, one per push, all named by their path, none with a job. The run id
+  # is unique and always available, and this workflow has no push trigger that could need to serialise.
+  group: ${{ github.workflow }}-${{ github.run_id }}
+  cancel-in-progress: false
+jobs:
+  sign:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'build-tools;34.0.0'
+      - name: The file, and the digest the lane recorded for it
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          TAG: ${{ inputs.apk_tag }}
+          NAME: ${{ inputs.apk_name }}
+          WANT: ${{ inputs.apk_sha256 }}
+        run: |
+          set -euo pipefail
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$NAME" --dir in \
+            || { echo "COULD-NOT-RUN: $TAG has no readable asset $NAME"; exit 3; }
+          APK="in/$NAME"
+          GOT=$(sha256sum "$APK" | cut -d' ' -f1)
+          echo "unsigned: $APK $(stat -c%s "$APK") bytes sha256 $GOT"
+          [ "$GOT" = "$WANT" ] || { echo "FAIL: the file is not the one the Rooms lane recorded ($GOT vs $WANT), so what would be signed is not known"; exit 1; }
+          # What must not be in it: the debug entry points. A release build rewrites DEBUG_HOOK to false, and
+          # what that removes is the two intent extras - debug_create_room and debug_open_room - which are the
+          # only way to drive the app from outside. It does NOT remove every log literal: measured 2026-12-15 on
+          # the lane's 1.2.0 release build, debug_create_room and debug_open_room are absent and the string
+          # NOTIFICATION_POSTED survives, so a rule of "no hook strings at all" refused a build that is a
+          # release build and would have refused every one. The intent names are the check; the log tag is not.
+          d=$(mktemp -d); unzip -o -q "$APK" classes.dex -d "$d" || { echo "FAIL: the apk carries no classes.dex"; exit 1; }
+          intents=$(strings "$d/classes.dex" | grep -cE 'debug_create_room|debug_open_room' || true)
+          echo "debug intent extras in the dex: ${intents:-0} (expect 0 in a release build)"
+          [ "${intents:-0}" -eq 0 ] || { echo "FAIL: this is not a release build - the debug intent entry points are compiled in"; exit 1; }
+          strings "$d/classes.dex" | grep -oE 'https://[a-z0-9.-]*workers.dev' | sort -u
+          echo "APK=$PWD/$APK" >> "$GITHUB_ENV"
+      - name: The keystore, or the name of the secret that is missing
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.MAJLIS_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.MAJLIS_KS_PASS }}
+          KEY_ALIAS: ${{ secrets.MAJLIS_KEY_ALIAS }}
+        run: |
+          set -e
+          test -n "$KEYSTORE_B64" || { echo "COULD-NOT-RUN: no MAJLIS_KEYSTORE_B64 in this repository's secrets"; exit 3; }
+          test -n "$KS_PASS" || { echo "COULD-NOT-RUN: no MAJLIS_KS_PASS in this repository's secrets"; exit 3; }
+          test -n "$KEY_ALIAS" || { echo "COULD-NOT-RUN: no MAJLIS_KEY_ALIAS in this repository's secrets"; exit 3; }
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/majlis.jks"
+          test -s "$RUNNER_TEMP/majlis.jks" || { echo "FAIL: the keystore secret did not decode to a file"; exit 1; }
+          printf '%s' "$KS_PASS" > "$RUNNER_TEMP/ks.pass"; chmod 600 "$RUNNER_TEMP/ks.pass"
+          echo "keystore decoded: $(stat -c%s "$RUNNER_TEMP/majlis.jks") bytes"
+      # apksigner is installed by setup-android into $ANDROID_HOME/build-tools/<version> and is NOT put on PATH.
+      # Both steps call it by full path and refuse by name if it is missing; the first two attempts at this
+      # workflow died at "apksigner: command not found" after every gate had already passed.
+      - name: Sign it, with the command the bundle documents
+        shell: bash
+        env:
+          KEY_ALIAS: ${{ secrets.MAJLIS_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          # apksigner takes the passphrases by environment reference, never on the command line, which is the
+          # same rule the Rooms lane's build.sh follows.
+          export MAJLIS_STOREPASS="$(cat "$RUNNER_TEMP/ks.pass")"
+          export MAJLIS_KEYPASS="$MAJLIS_STOREPASS"
+          out="$(dirname "$APK")/$(basename "${APK%.apk}")-signed.apk"
+          AS="$ANDROID_HOME/build-tools/34.0.0/apksigner"
+          [ -x "$AS" ] || { echo "COULD-NOT-RUN: apksigner is not at $AS, so nothing could be signed"; exit 3; }
+          "$AS" sign --ks "$RUNNER_TEMP/majlis.jks" --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:MAJLIS_STOREPASS --key-pass env:MAJLIS_KEYPASS \
+            --out "$out" "$APK" > "$RUNNER_TEMP/sign.log" 2>&1 \
+            || { echo "FAIL: apksigner refused"; cat "$RUNNER_TEMP/sign.log"; exit 1; }
+          rm -f "$RUNNER_TEMP/ks.pass"
+          echo "SIGNED=$out" >> "$GITHUB_ENV"
+          echo "signed: $out $(stat -c%s "$out") bytes sha256 $(sha256sum "$out" | cut -d' ' -f1)"
+      - name: The certificate on the signed file, and it must be the product's
+        shell: bash
+        env:
+          EXPECT: ${{ inputs.expect_cert }}
+        run: |
+          set -euo pipefail
+          AS="$ANDROID_HOME/build-tools/34.0.0/apksigner"
+          [ -x "$AS" ] || { echo "COULD-NOT-RUN: apksigner is not at $AS, so the signature could not be read"; exit 3; }
+          "$AS" verify --verbose --print-certs "$SIGNED" > "$RUNNER_TEMP/verify.txt" 2>&1 || { echo "FAIL: the signed apk does not verify"; cat "$RUNNER_TEMP/verify.txt"; exit 1; }
+          grep -E 'Verifies|v2 scheme|v3 scheme' "$RUNNER_TEMP/verify.txt" || true
+          CERT=$(sed -n 's/.*certificate SHA-256 digest: //p' "$RUNNER_TEMP/verify.txt" | head -1)
+          echo "certificate SHA-256: ${CERT:-unreadable}"
+          printf '%s' "$CERT" | grep -qE '^[0-9a-f]{64}$' || { echo "FAIL: the certificate digest was not read, so nothing says which key signed this"; exit 1; }
+          printf '%s' "$CERT" | grep -q '^7bb75dfa' && { echo "FAIL: signed with the Android debug key, not the product key"; exit 1; }
+          # The reference is the recorded fingerprint, not the typed input. This workflow signs a file the
+          # Rooms lane handed it, so `expect_cert` is the dispatcher's claim and nothing in the tree holds
+          # it: until 2026-12-16 that input was the only comparison, and a dispatch that typed the value
+          # already on the file would pass whatever key it carried. The tool compares against
+          # tools/android/published-signers.txt and fails closed when there is no line - which, for MAJLIS,
+          # is the state today, so this refuses until the lane that owns the keystore records it. The typed
+          # value stays as a second opinion: it is checked too, and it is never the reference.
+          python3 tools/release/signer-identity.py --apk "$SIGNED" --product MAJLIS --expect "$EXPECT"
+          echo "SIGNED_SHA256=$(sha256sum "$SIGNED" | cut -d' ' -f1)" >> "$GITHUB_ENV"
+          echo "SIGNED_BYTES=$(stat -c%s "$SIGNED")" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: majlis-rooms-signed
+          path: ${{ env.SIGNED }}
+      - name: Publish, when a tag was named
+        if: inputs.publish_tag != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          TAG: ${{ inputs.publish_tag }}
+          NAME: ${{ inputs.publish_name }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -qx "$NAME"; then
+              echo "FAIL: $TAG already carries $NAME. A published asset is never replaced - a new build gets a new tag."; exit 1
+            fi
+            gh release upload "$TAG" "$SIGNED" --repo "$GITHUB_REPOSITORY" --clobber=false
+          else
+            gh release create "$TAG" "$SIGNED" --repo "$GITHUB_REPOSITORY" --latest=false \
+              --title "Majlis Rooms $TAG" \
+              --notes "Signed with the product key. Certificate SHA-256: ${{ inputs.expect_cert }}. Signed bytes: $(basename "$SIGNED"), $SIGNED_BYTES bytes, sha256 $SIGNED_SHA256. Published by run ${{ github.run_id }} of ${{ github.workflow }}, dispatched by the instinct-ci lane on aethon-desktop."
+          fi
+          printf '%s\n' "$SIGNED_SHA256  $(basename "$SIGNED")" > "$RUNNER_TEMP/$NAME.sha256"
+          gh release upload "$TAG" "$RUNNER_TEMP/$NAME.sha256" --repo "$GITHUB_REPOSITORY" --clobber=false
+          echo "published $NAME on $TAG"

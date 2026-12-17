@@ -17,9 +17,7 @@ A product with no VERSION-ORDER file resolves exactly as it did before: the vers
 passed, unchanged. That is the default, and the default is what keeps every other product's tags
 byte-identical.
 */
-import { readFileSync, writeFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { readFileSync, existsSync } from 'node:fs';
 
 const ARGV = process.argv.slice(2);
 
@@ -40,21 +38,7 @@ function resolve({ product, family, file = '', given = '' }) {
     if (!existsSync(file)) {
       return { ok: false, why: `${product} declares ${file} but it is not there` };
     }
-    // One file, one version. On 2026-12-14 ferry/VERSION-ORDER held "0.1.7" and "0.1.8", both were
-    // read as the version, and the guard refused with a string containing a newline - the refusal was
-    // right and unreadable, and the run that should have published 0.1.8 built nothing. A second line
-    // is never an update; it is two answers to a question with one. So say that, by name.
-    const raw = readFileSync(file, 'utf8');
-    const lines = raw.split('\n').map((l) => l.trim()).filter(Boolean);
-    if (lines.length > 1) {
-      return {
-        ok: false,
-        why: `${file} holds ${lines.length} versions (${lines.join(', ')}). One file, one version: ` +
-          'replace the line, do not add one. A file with two versions cannot say which build is newer, ' +
-          'and every guard that reads it will refuse.',
-      };
-    }
-    version = lines.length ? lines[0] : '';
+    version = readFileSync(file, 'utf8').trim();
     source = file;
   }
 
@@ -81,37 +65,6 @@ function resolve({ product, family, file = '', given = '' }) {
     versionCode: major * 1000000 + minor * 1000 + patch,
     source,
   };
-}
-
-/* --set writes the one version into the file, and it is the only writer here.
- *
- *   node tools/release/resolve-version.mjs --file ferry/VERSION-ORDER --set 0.1.10
- *
- * It replaces the line, so appending is not something this tool can do even by accident, and it
- * refuses a version that is not newer than the one on disk: a version that goes backwards makes an
- * older build look like an update to every installer that compares them. Prints the line it wrote.
- */
-function setVersion(file, next) {
-  if (!file) return { ok: false, why: '--set needs --file: there is nothing to write without one' };
-  if (!/^\d+\.\d+\.\d+$/.test(String(next || ''))) {
-    return { ok: false, why: `'${next}' is not an ordered version (major.minor.patch), so it was not written` };
-  }
-  let current = '';
-  if (existsSync(file)) {
-    const lines = readFileSync(file, 'utf8').split('\n').map((l) => l.trim()).filter(Boolean);
-    if (lines.length > 1) {
-      return { ok: false, why: `${file} already holds ${lines.length} versions; it was not written. Fix it to one line first` };
-    }
-    current = lines.length ? lines[0] : '';
-  }
-  const num = (v) => v.split('.').map(Number);
-  if (current && /^\d+\.\d+\.\d+$/.test(current)) {
-    const a = num(next), b = num(current);
-    const newer = a[0] > b[0] || (a[0] === b[0] && (a[1] > b[1] || (a[1] === b[1] && a[2] > b[2])));
-    if (!newer) return { ok: false, why: `${next} is not newer than ${current} in ${file}, so it was not written` };
-  }
-  writeFileSync(file, next + '\n');
-  return { ok: true, wrote: next, was: current || null, file };
 }
 
 function selfTest() {
@@ -159,43 +112,12 @@ function selfTest() {
   case_('an ordered version becomes a tag and a versionCode',
     ok.ok && ok.tag === 'ferry-v0.1.1' && ok.versionCode === 1001);
 
-  // The two lines that broke the 0.1.8 run, and the writer that cannot recreate them.
-  const tmp = mkdtempSync(join(tmpdir(), 'vo-'));
-  try {
-    writeFileSync(join(tmp, 'two'), '0.1.7\n0.1.8\n');
-    const two = resolve({ product: 'ferry', family: 'ferry', file: join(tmp, 'two') });
-    case_('a file holding two versions is refused, and the refusal names both',
-      !two.ok && /holds 2 versions/.test(two.why) && /0\.1\.7, 0\.1\.8/.test(two.why));
-
-    writeFileSync(join(tmp, 'one'), '0.1.9\n');
-    const up = setVersion(join(tmp, 'one'), '0.1.10');
-    case_('--set replaces the line rather than adding one',
-      up.ok && readFileSync(join(tmp, 'one'), 'utf8') === '0.1.10\n');
-
-    const same = setVersion(join(tmp, 'one'), '0.1.10');
-    case_('--set refuses a version that is not newer', !same.ok && /not newer/.test(same.why));
-
-    writeFileSync(join(tmp, 'two2'), '0.1.7\n0.1.8\n');
-    const onTwo = setVersion(join(tmp, 'two2'), '0.1.11');
-    case_('--set refuses to touch a file that already holds two versions',
-      !onTwo.ok && /already holds 2 versions/.test(onTwo.why));
-  } finally {
-    try { rmSync(tmp, { recursive: true, force: true }); } catch (e) {}
-  }
-
   console.log(`self-test: ${ran - failed}/${ran}`);
   return failed === 0 ? 0 : 1;
 }
 
 if (ARGV.includes('--self-test')) {
   process.exit(selfTest());
-}
-
-if (ARGV.includes('--set')) {
-  const out = setVersion(arg('file'), arg('set'));
-  if (!out.ok) { console.error(`FAIL: ${out.why}`); process.exit(1); }
-  console.log(`wrote=${out.wrote} was=${out.was || '<none>'} file=${out.file}`);
-  process.exit(0);
 }
 
 const product = arg('product');

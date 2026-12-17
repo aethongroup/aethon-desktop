@@ -64,17 +64,58 @@ require_alive() {
 # takes the screen's own pixels. On this emulator that is a factor of 2.625, so every tap was landing
 # in the wrong place (a finger aimed at the file input at CSS (206,278) landed at device (206,278),
 # which is a different control entirely). Each coordinate ask multiplies by devicePixelRatio.
+# Where the PAGE starts on the SCREEN. A rect the page reports is measured from its own top-left, and the page
+# does not start at the top of the screen: a status bar, a docked bar or a cutout can put it below. FERRY's gate
+# missed a control by 2 device pixels on 14 December for exactly this and it read as "the app opened the wrong
+# picker" for two runs, because a near miss and a wrong control look identical in a screenshot. ALMAHDY's
+# shape, copied here: the APP reports its WebView's place on the screen - only the app can see it - and the gate
+# adds it. A build that does not report it cannot have a tap placed on it.
+weborigin() {
+  if [ -n "${WOX:-}" ] && [ -n "${WOY:-}" ]; then return 0; fi
+  local raw
+  raw=$(adb_t shell logcat -d -v brief 2>/dev/null | grep -o 'probe=weborigin x=-\{0,1\}[0-9]* y=-\{0,1\}[0-9]*' | tail -1)
+  [ -n "$raw" ] || { unproven "the app never reported where its page starts on the screen (no probe=weborigin line), so no tap can be placed - a rect alone does not say which pixel it is"; return 1; }
+  WOX=$(printf '%s' "$raw" | sed 's/.*x=\(-\{0,1\}[0-9]*\).*/\1/')
+  WOY=$(printf '%s' "$raw" | sed 's/.*y=\(-\{0,1\}[0-9]*\).*/\1/')
+  case "$WOX$WOY" in
+    *[!0-9-]*) unproven "the page origin line could not be read ('$raw'), so no tap can be placed"; return 1 ;;
+  esac
+  note "the page starts at device $WOX,$WOY on the screen; every rect below is measured from there"
+  return 0
+}
+
+# What the tap actually reached, in the page's own words. A verdict about a tap needs the page to name the
+# control it landed on: without that, "the tap missed by 2 px" and "the tap hit the wrong control" are the same
+# sentence and neither can be checked. The page is given the device point and divides by its own
+# devicePixelRatio, so the shell never assumes the ratio.
+tapreached() { # <device-x> <device-y> <who>
+  local got
+  got=$(ask "(function(){var d=window.devicePixelRatio||1;var e=document.elementFromPoint($1/d,$2/d);if(!e)return '';var t=(e.innerText||e.value||'').replace(/\\s+/g,' ').trim().slice(0,60);return e.tagName.toLowerCase()+(e.id?'#'+e.id:'')+(t?' ['+t+']':'');})()")
+  [ -n "$got" ] || { unproven "the page did not name what is at device ($1,$2), so nothing can be said about the tap on $3"; return 1; }
+  note "the tap on $3 reached: $got"
+  return 0
+}
+
 tapxy() {
-  local xy="$1" who="$2"
+  local xy="$1" who="$2" cx cy dx dy
   case "$xy" in
     '') unproven "no coordinates for $who, so it could not be tapped"; return 1 ;;
     *[!0-9\ ]*) unproven "no usable coordinates for $who ($xy), so it could not be tapped"; return 1 ;;
     '0 0') unproven "$who was drawn at 0 0 (a hidden element), so there was nothing to tap"; return 1 ;;
   esac
+  weborigin || return 1
   # A tap goes to whatever holds focus. If a system window owns the screen, the tap below would prove
   # nothing about the app, so the run stops here instead of reporting five failures it did not cause.
   device_assert_no_cling || { echo "RESULT: stopped before tapping $who - a system window owns the screen"; exit 1; }
-  adb_t shell input tap $xy
+  # The rect arrives in device pixels measured from the page's own origin, so the point on the screen is
+  # rect + origin. Both terms are measured; neither is assumed.
+  cx=$(printf '%s' "$xy" | awk '{print $1}')
+  cy=$(printf '%s' "$xy" | awk '{print $2}')
+  dx=$(( cx + WOX ))
+  dy=$(( cy + WOY ))
+  adb_t shell input tap "$dx" "$dy"
+  note "tap $who at device $dx,$dy (rect $cx,$cy + page origin $WOX,$WOY)"
+  tapreached "$dx" "$dy" "$who" || return 1
   return 0
 }
 shot() {

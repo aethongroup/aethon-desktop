@@ -1,0 +1,27 @@
+# The first measurement of tools/ci/lint-gate-exit-bypass.py, on 2026-12-15, the day gate-exit stopped
+# turning 3 into a pass. One row per file, with the line and what it does. These are NOT fixed and NOT
+# judged: they are what the lint saw the first time it could see. Each needs the same triage as that
+# afternoon's burst - is this a gate that should speak the three codes, or a construction that predates
+# the rule and was written when 3 was green?
+#
+# Two of them are continue-on-error on a step whose last command is the adapter, which is the shape
+# main outlawed that evening (family-completeness.yml, surface-provenance.yml): the adapter says 3, the
+# runner says green, and a later if: always() step turns the code into a warning. Three more are a raw
+# "printed COULD-NOT-MEASURE, exit 0" in a workflow step. At least one - ensure-release.sh:103 - is
+# probably this lint being wrong: it is a self-test asserting that a child exited 3, which is the
+# opposite of a bypass, and the rule needs narrowing rather than the file changing.
+#
+# This list may only shrink. A row whose file stops carrying a finding fails the lint, because a
+# baseline that can grow back is an escape hatch and this lint exists because that hatch was used.
+
+# Emptied on 2026-12-15, the same evening, by main's decision on the first eleven:
+#   * the two continue-on-error steps lost it - both already have an if: always() step after them, so it
+#     bought nothing except the swallow (family-completeness.yml, surface-provenance.yml);
+#   * four workflow steps that printed COULD-NOT-MEASURE or COULD-NOT-RUN and then exited 0 now exit 3
+#     (dl-route-watch.yml, dl-worker-deploy.yml, lucid-device-gate.yml, and the record writer in
+#     console-provenance-record.yml / ident-console-deploy.yml, where "nothing to do" was borrowing the
+#     could-not-measure code and now says 4 - not applicable - instead);
+#   * four were this lint being wrong about a self-test that asserts a child exited 3: an assertion is not
+#     a bypass, and the rule now says so (ensure-release.sh, deploy-version-has-release.sh,
+#     payload-freshness.sh, verify-release-exact.sh).
+# No rows. A new finding fails the lint, and there is no hatch to put it in.

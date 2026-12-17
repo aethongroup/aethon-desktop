@@ -23,6 +23,25 @@ const outFile = outIdx >= 0 ? argv[outIdx + 1] : null;
    long as each name appears in it unchanged. Asserting the whole string instead flagged 423 faithful
    localisations ("EIN PRODUKT DER DATUM TECHNOLOGY GROUP") as defects, and would have missed nothing -
    a locale that dropped DATUM is what the check is for. */
+/* What this sweep cannot see, measured on 2026-12-15 rather than guessed.
+
+   The token list is coarser than the names it stands for: DATUM and DATUM TECHNOLOGY GROUP are both entries, and a
+   cell whose English key carries the longer name passes as long as its value carries the shorter one. PRISM/ar read
+   "أحد منتجات مجموعة DATUM TECHNOLOGY" for "A PRODUCT OF DATUM TECHNOLOGY GROUP" - the company name with GROUP
+   dropped - and this sweep accepted it because the value carries DATUM. The value was fixed; the check was not.
+
+   A rule that requires the longer name whenever the key carries it was written and measured before being built: it
+   flags 3 cells, and all three are correct. They are PRISM's et, fi and ko - "DATUM TECHNOLOGY GROUPI TOODE",
+   "DATUM TECHNOLOGY GROUPin TUOTE", "DATUM TECHNOLOGY GROUP의 제품" - the name with the language's grammar glued on
+   without a separator, which is the case this rule deliberately accepts and counts (331 of them). With the right
+   boundary relaxed the way the rest of this file relaxes it, the rule flags nothing at all.
+
+   So the coarse token list stays, and the number this sweep prints is a number over the tokens it knows. A clean run
+   here means no cell dropped a token, not that no cell dropped a name.
+
+   Case-insensitivity was measured too, as a candidate widening: it newly sweeps in 1872 cells, almost all of them
+   "cortex://" addresses, because CORTEX then matches the protocol. Case is not the axis; the token list is.
+ */
 const tokenFile = 'tools/release/i18n-invariant-tokens.json';
 const INV = JSON.parse(fs.readFileSync(tokenFile, 'utf8'));
 const tokens = [...(INV.tokens || []), ...(INV.product_names || [])].slice().sort((a, b) => b.length - a.length);

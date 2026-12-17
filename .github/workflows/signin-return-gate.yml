@@ -1,0 +1,75 @@
+name: Sign-in return gate
+# One question, answered on a device rather than on paper: in a packaged Capacitor app, does the shared
+# sign-in return hand the callback to the page's handler, with the navigation blocked?
+#
+# Fixture only: a host that resolves nowhere (fixture.invalid), a synthetic code and state, a fixture page
+# that stands where the handler stands, and no request to any provider. It proves callback delivery. It
+# does not prove a real account session, and it does not touch one.
+#
+# The build is isolated: a throwaway copy of the Android project with its own applicationId
+# (com.aethon.signinprobe) and a probe activity. Nothing here is published, and the product APK carries
+# no test entry point - which the EON build's own readback asserts.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'tools/android/signin-return/**'
+      - 'tools/device/signin_return_harness.sh'
+      - 'tools/device/signin_return_run.sh'
+      - 'tools/device/fixtures/signin-probe/**'
+      - '.github/workflows/signin-return-gate.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: signin-return-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT. The emulator action copies harness/tools over tools/ and
+          # refuses to run a checker it cannot vouch for; without this checkout it stops with "this workspace
+          # has no harness/tools" before anything is measured. Run 49499277582 died exactly there.
+          ref: ${{ github.sha }}
+          path: harness
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install the Capacitor packages the Gradle build links against
+        run: cd eon-android-src && npm ci --no-audit --no-fund
+
+      - name: Build the harness APK
+        run: bash tools/device/signin_return_harness.sh "$RUNNER_TEMP/harness.apk"
+
+      - name: The harness is not the shipped app
+        run: |
+          set -e
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          "$AAPT" dump badging "$RUNNER_TEMP/harness.apk" > /tmp/harness-badging.txt
+          grep -q "package: name='com.aethon.signinprobe'" /tmp/harness-badging.txt \
+            || { echo "FAIL: the harness APK does not carry its own applicationId: $(head -1 /tmp/harness-badging.txt)"; exit 1; }
+          unzip -p "$RUNNER_TEMP/harness.apk" assets/capacitor.config.json | grep -q '"appId": *"com.aethon.signinprobe"' \
+            || { echo "FAIL: the harness config still names the product app"; exit 1; }
+          echo "harness: com.aethon.signinprobe, its own app, not the product"
+
+      - name: Drive the callback on an emulator
+        uses: ./.github/actions/android-emu
+        with:
+          target: default
+          script: bash tools/device/signin_return_run.sh "$RUNNER_TEMP/harness.apk"

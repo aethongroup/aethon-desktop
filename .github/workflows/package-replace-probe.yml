@@ -1,0 +1,141 @@
+name: Package-replacement receiver probe (diagnostic, emulator only)
+# Receiver-only. Answers one question about an installed app: when its package is replaced with
+# `adb install -r`, does Android deliver ACTION_MY_PACKAGE_REPLACED to the new build, and what happens to the
+# launch its receiver asks for? It does NOT reproduce the in-app update (no Update button, no PackageInstaller
+# session, so no installer success callback); apk-in-app-update.yml stays the proof of that path. Both builds
+# are published, release-signed APKs held to their sha256; nothing is built, signed, published or changed.
+on:
+  workflow_dispatch:
+    inputs:
+      older_apk_url:
+        description: 'URL of the older published build'
+        required: true
+      older_apk_sha256:
+        description: 'sha256 (or a prefix) the older build must have'
+        required: true
+      newer_apk_url:
+        description: 'URL of the newer published build'
+        required: true
+      newer_apk_sha256:
+        description: 'sha256 (or a prefix) the newer build must have'
+        required: true
+      package:
+        description: 'application id'
+        required: true
+      # A build that is not published has no URL to fetch. A candidate - built, signed and proved, with no
+      # tag and no release - is exactly that build, and it is the one worth measuring before a version is
+      # spent on it. Given a run id and an artifact name, the build is taken from the run's own artifact and
+      # still held to the sha256 the caller states: where the bytes came from is not a reason to trust them.
+      older_run_id:
+        description: "optional: take the older build from this run's artifact instead of a URL"
+        required: false
+        default: ''
+        type: string
+      older_artifact:
+        description: 'artifact name in that run'
+        required: false
+        default: ''
+        type: string
+      newer_run_id:
+        description: "optional: take the newer build from this run's artifact instead of a URL"
+        required: false
+        default: ''
+        type: string
+      newer_artifact:
+        description: 'artifact name in that run'
+        required: false
+        default: ''
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  probe:
+    permissions:
+      contents: read
+      actions: read   # to download a candidate build from the run that made it
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Fetch both builds and hold each to its sha256
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OLD_URL: ${{ inputs.older_apk_url }}
+          OLD_SHA: ${{ inputs.older_apk_sha256 }}
+          OLD_RUN: ${{ inputs.older_run_id }}
+          OLD_ART: ${{ inputs.older_artifact }}
+          NEW_URL: ${{ inputs.newer_apk_url }}
+          NEW_SHA: ${{ inputs.newer_apk_sha256 }}
+          NEW_RUN: ${{ inputs.newer_run_id }}
+          NEW_ART: ${{ inputs.newer_artifact }}
+        run: |
+          set -euo pipefail
+          for which in OLD NEW; do
+            url_var="${which}_URL"; sha_var="${which}_SHA"; run_var="${which}_RUN"; art_var="${which}_ART"
+            f=$(echo "$which" | tr A-Z a-z).apk
+            if [ -n "${!run_var:-}" ]; then
+              [ -n "${!art_var:-}" ] || { echo "FAIL: $which names run ${!run_var} and no artifact"; exit 1; }
+              rm -rf "dl-$which"
+              gh run download "${!run_var}" --repo "$GITHUB_REPOSITORY" -n "${!art_var}" -D "dl-$which" \
+                || { echo "FAIL: $which: run ${!run_var} has no readable artifact ${!art_var}"; exit 1; }
+              src=$(find "dl-$which" -name '*.apk' -print -quit)
+              [ -n "$src" ] || { echo "FAIL: $which: artifact ${!art_var} in run ${!run_var} carries no .apk"; exit 1; }
+              cp "$src" "$f"
+              echo "$which build taken from run ${!run_var} artifact ${!art_var}: $src"
+            else
+              code=$(curl -sSL -o "$f" -w '%{http_code}' "${!url_var}" || true)
+              [ "$code" = "200" ] || { echo "FAIL: $which build answered HTTP $code"; exit 1; }
+            fi
+            got=$(sha256sum "$f" | cut -d' ' -f1)
+            case "$got" in "${!sha_var}"*) echo "PASS: $which build $(stat -c%s "$f") bytes sha256 $got" ;; *) echo "FAIL: $which build is $got, not ${!sha_var}"; exit 1 ;; esac
+          done
+      - name: Enable KVM for the device
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Replace the package and read what the system logged
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          PKG: ${{ inputs.package }}
+          OLDER_APK: old.apk
+          NEWER_APK: new.apk
+        with:
+          api-level: 33
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          cores: 4
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -memory 6144 -no-boot-anim -no-metrics
+          # Through the adapter, like every other gate in this repo: the probe's contract is 0 measured,
+          # 1 red, 3 could-not-run, and a runner that knows only "non-zero is red" turns a probe that could
+          # not see into a red against the app. Run 49511929123 is the case this row exists for, so a run
+          # that cannot read the log must say so and pass, with the probe's own sentence as the annotation.
+          # ONE LINE, because the action gives each line of this input to its own /usr/bin/sh -c: on
+          # 2026-12-15 (run 49515559425) the four-line version lost rc between lines and the adapter got an
+          # empty code, so the run failed on the adapter rather than on anything it measured.
+          script: "mkdir -p ev; bash tools/release/package-replace-probe.sh > /tmp/probe-console.txt 2>&1; rc=$?; cat /tmp/probe-console.txt; bash tools/release/gate-exit.sh 'the package-replacement probe: what the system logged for this app' \"$rc\" ev/probe.txt"
+      - name: What the probe wrote
+        if: always()
+        shell: bash
+        # The conclusion was carried by the step above, through the adapter. This step only puts the evidence
+        # in the log, so an empty or unreadable file is named as such and is not a second verdict: exiting 3
+        # here would be the same red the adapter exists to prevent, one step later.
+        run: |
+          if [ ! -s ev/probe.txt ]; then echo "NOT MEASURED: the emulator step wrote no ev/probe.txt, so the evidence this run collected is not in the log (the adapter's own line above carries the conclusion)"; exit 0; fi
+          cat ev/probe.txt
+      - name: Save the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-replace-evidence
+          path: ev/
+          if-no-files-found: warn
+          retention-days: 14

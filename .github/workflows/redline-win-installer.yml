@@ -1,0 +1,130 @@
+name: REDLINE Windows installer
+# Build the Windows installer for REDLINE (the hardware monitor and optimizer) from its own repository.
+#
+# What this replaces, and why: aethongroup/overdrive is private, and every job in a private repository on
+# this account is refused before its first step - "The job was not started because recent account payments
+# have failed or your spending limit needs to be increased". Measured 2026-12-14 on overdrive, bench-alhayat,
+# prism, sentrix, forge, almahdy and lucid-island. So overdrive/.github/workflows/build.yml, whose `win` job
+# is the only thing that produces a Windows installer for this product, cannot run at all - which means the
+# product cannot be built, not that it is slow. That was invisible until the inventory counted it.
+#
+# The private workflows stay exactly where they are: they are the product's, they cost nothing while they
+# do not run, and they come back the day the account's billing is sorted. Nothing here deletes or edits them.
+#
+# This is the build job and its two gates, ported rather than rewritten. The recipe is the product's own:
+# npm ci, npm test, the installer's own location check for the elevated helper task, npm run dist:win, and
+# the i18n release gate read out of the packaged app.asar. What changed is only where it runs and how the
+# bytes leave the runner: the private copy handed its files to a release through tools/release/exchange.sh
+# because its artifact storage was full, and this repository uploads an artifact instead, which is the
+# ordinary way and needs no release object.
+#
+# Not yet ported, and named so it is not mistaken for done: the installer proof set in the private
+# repository - win-installer-helper, win-installer-knownfolder, win-installer-rate, win-installer-ab,
+# win-installer-bisect, win-installer-crash, win-upgrade-check, win-versions (about 900 lines). They prove
+# an installer behaves on a machine rather than that it was produced. Until they are here, this workflow
+# proves the installer is built and that its packaged dictionaries are complete - nothing more.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'commit or branch of aethongroup/overdrive to build (default main)'
+        required: false
+        default: 'main'
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: redline-win-${{ inputs.ref }}
+  cancel-in-progress: true
+
+jobs:
+  win:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - name: The product's own tree, with the token that can read it
+        uses: actions/checkout@v4
+        with:
+          repository: aethongroup/overdrive
+          ref: ${{ inputs.ref }}
+          path: product
+          token: ${{ secrets.RELEASE_TOKEN }}
+          fetch-depth: 0
+
+      - name: The token read the tree, and this is the product this workflow builds
+        shell: bash
+        run: |
+          set -e
+          cd product
+          # A token that cannot read a private repository leaves an empty directory rather than failing
+          # the checkout with anything a person can act on, so the tree is asked what it holds.
+          test -s package.json || { echo "FAIL: the checkout carries no package.json, so RELEASE_TOKEN could not read aethongroup/overdrive (it needs the repo scope)"; exit 1; }
+          test -s build/helper-task.ps1 || { echo "FAIL: the checkout carries no build/helper-task.ps1, which the installer's location check runs against"; exit 1; }
+          echo "building aethongroup/overdrive at $(git rev-parse HEAD) ($(git log -1 --format=%s))"
+          python3 -c "import json;d=json.load(open('package.json'));print('package:',d.get('name'),d.get('version'))"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: product/package-lock.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install, and the product's own tests
+        shell: bash
+        working-directory: product
+        run: |
+          set -e
+          npm ci
+          npm test
+
+      # The privileged helper task starts the app's exe elevated, so the installer refuses any location a
+      # standard user could change. These cases run the real check from build/helper-task.ps1 against fake
+      # ACLs, including a folder whose own ACL looks safe but whose parent is writable.
+      - name: The installer's own location check for the elevated helper task
+        shell: pwsh
+        working-directory: product
+        run: pwsh -NoProfile -File test/win/location-check.test.ps1
+
+      - name: Build the Windows installer
+        shell: bash
+        working-directory: product
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          ALLOW_NO_PRESENTMON: ${{ vars.ALLOW_NO_PRESENTMON }}
+        run: |
+          set -e
+          npm run dist:win
+          ls -la dist/*.exe || { echo "FAIL: the build produced no installer in dist/"; exit 1; }
+
+      # The dictionary inside the Windows package, read out of the archive rather than out of the tree.
+      - name: Every language the desktop asks for is in the Windows package
+        shell: bash
+        working-directory: product
+        run: |
+          set -e
+          test -f dist/win-unpacked/resources/app.asar || { echo "FAIL: the build produced no app.asar to read the packaged dictionary out of"; exit 1; }
+          python3 tools/i18n/release-gate.py --surface desktop --asar dist/win-unpacked/resources/app.asar
+
+      - name: The installer, and what it was built from
+        uses: actions/upload-artifact@v4
+        with:
+          name: redline-win-installer
+          path: |
+            product/dist/*.exe
+            product/dist/*.exe.blockmap
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: What this run produced, in the log rather than only in the artifact
+        shell: bash
+        working-directory: product
+        run: |
+          set -e
+          for f in dist/*.exe; do echo "$(sha256sum "$f" | cut -d' ' -f1)  $(wc -c < "$f" | tr -d ' ') bytes  $f"; done
+          echo "built from aethongroup/overdrive $(git rev-parse HEAD), requested ref ${{ inputs.ref }}"

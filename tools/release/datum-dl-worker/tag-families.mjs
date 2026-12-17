@@ -21,6 +21,19 @@
 // only from its own GitHub release.
 export const UNROUTED_TAG_FAMILIES = [
   {
+    /* Not a product family at all: a tag named after the workflow run that produced it. ci-build-49137802861
+       and ci-build-49137312990 carry REDLINE 0.8.43's installers, which are published properly under
+       aethongroup/redline-downloads v0.8.43 and routed from there - so these two are duplicates of a release
+       that already answers, sitting in a repository no family reads. Nothing should serve a tag named after a
+       run id. Measured 2026-12-15: two such releases, both uploaded 2026-12-13 between 17:00 and 17:05, and
+       the real v0.8.43 published at 17:07:04 the same evening. When the publishing lane stops creating them,
+       this entry leaves. */
+    match: /^ci-build-\d+$/,
+    why: 'CI build artifacts named after a workflow run: they carry REDLINE 0.8.43\'s installers, which are '
+      + 'published and routed from aethongroup/redline-downloads v0.8.43, so these tags are duplicates rather '
+      + 'than a product with no listing. Nothing should serve a tag named after a run id.'
+  },
+  {
     match: /^ferry-v/,
     why: 'FERRY is built and released; whether it is listed on the company site is his decision and has not '
       + 'been given. Written for ferry-v29ed374 carrying FERRY-v29ed374-linux-x86_64.AppImage and '

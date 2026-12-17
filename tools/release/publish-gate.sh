@@ -29,8 +29,8 @@ TAG="${1:-}"; VERSION="${2:-}"; ALLOW="${3:-}"
 # VERIFY_ONLY=true: run every check and write nothing. For proving the gate against a release that is already
 # public: it reports what the note check wanted instead of writing it.
 VERIFY="${VERIFY_ONLY:-false}"
-case "$VERIFY" in true|false) ;; *) echo "FAIL: VERIFY_ONLY is '$VERIFY', not true or false"; exit 1;; esac
-test -n "$TAG" -a -n "$VERSION" || { echo "FAIL: usage: publish-gate.sh <tag> <version> [allow_missing]"; exit 1; }
+case "$VERIFY" in true|false) ;; *) echo "::error::FAIL: VERIFY_ONLY is '$VERIFY', not true or false"; exit 1;; esac
+test -n "$TAG" -a -n "$VERSION" || { echo "::error::FAIL: usage: publish-gate.sh <tag> <version> [allow_missing]"; exit 1; }
 REPO="${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is required}"
 # No default endpoint. A helper that falls back to production measures production when the caller meant a
 # fixture, and a missing value is a caller's mistake, not a licence to read the live feed.
@@ -46,16 +46,33 @@ cd "$WORK"
 
 case "$ALLOW" in
   ''|mac) ;;
-  *) echo "FAIL: allow_missing is '$ALLOW'; the only platform this release note can describe as missing is mac, so nothing else may be declared missing"; exit 1 ;;
+  *) echo "::error::FAIL: allow_missing is '$ALLOW'; the only platform this release note can describe as missing is mac, so nothing else may be declared missing"; exit 1 ;;
 esac
 
 # Read, then decide. A failed read is about the token or the network, not about the release: it is not "no
 # such release" and not "not a draft".
-gh release view "$TAG" --repo "$REPO" --json assets,isDraft > rel.json 2> rel.err \
-  || { echo "FAIL: could not read $TAG: $(cat rel.err). That is a failed read, not proof that the release is absent."; exit 1; }
+gh release view "$TAG" --repo "$REPO" --json assets,isDraft,tagName > rel.json 2> rel.err \
+  || { echo "::error::FAIL: could not read $TAG: $(cat rel.err). That is a failed read, not proof that the release is absent."; exit 1; }
 ISDRAFT=$(jq -r '.isDraft' rel.json)
-case "$ISDRAFT" in true|false) ;; *) echo "FAIL: reading isDraft of $TAG returned '$ISDRAFT', not true or false"; exit 1;; esac
+case "$ISDRAFT" in true|false) ;; *) echo "::error::FAIL: reading isDraft of $TAG returned '$ISDRAFT', not true or false"; exit 1;; esac
 echo "draft-status read: $TAG isDraft=$ISDRAFT"
+# The tag this release carries, read with the rest. A draft whose tag_name is a placeholder is a release
+# associated with no ref, and publishing it produces a public release whose every asset URL answers 404:
+# Al-Hayat desktop 2.6.20 on 2026-12-14, where the mac leg never got a runner, finalize refused, the tag ref
+# existed and tag_name stayed "untagged-e4cf8f8bc68bcfc182c5". The asset count was complete the whole time, so
+# every check below passed on a release that could not serve a file.
+TAGNAME=$(jq -r '.tagName // ""' rel.json)
+echo "tag name read: $TAG release carries tag_name='${TAGNAME:-<none>}'"
+case "$TAGNAME" in
+  '') echo "::error::FAIL: the tag name of $TAG could not be read, so whether this release is associated with its tag is unknown. Nothing is published."; exit 1 ;;
+  untagged-*)
+    echo "::error::FAIL: $TAG is a draft whose tag_name is the placeholder '$TAGNAME', so publishing it would give a public release whose assets answer 404 - the release is associated with no ref. Create or finalize the tag $TAG first, then run this gate again. Nothing is published."
+    exit 1 ;;
+esac
+[ "$TAGNAME" = "$TAG" ] || {
+  echo "::error::FAIL: this release's tag_name is '$TAGNAME' and the tag it is meant to carry is '$TAG', so a download link built from the tag would point at a different release. Patch the release's tag_name to $TAG and run this gate again. Nothing is published."
+  exit 1
+}
 jq -r '.assets[].name' rel.json > assets.txt
 echo "endpoint: feed $FEED_BASE | verify_only=$VERIFY"
 echo "on $TAG:"; cat assets.txt
@@ -95,7 +112,7 @@ if [ "$nsample" -gt 0 ]; then
   for pat in "${required[@]}" "${winpats[@]}"; do
     if ! grep -qE -- "$pat" sample.txt; then
       echo "--- names those releases carry:"; sort -u sample.txt
-      echo "FAIL: no release this product has published carries a name matching '$pat'. This gate can never pass: it would leave every release a draft however many legs publish. Nothing is published on a gate that cannot pass."
+      echo "::error::FAIL: no release this product has published carries a name matching '$pat'. This gate can never pass: it would leave every release a draft however many legs publish. Nothing is published on a gate that cannot pass."
       exit 1
     fi
   done
@@ -107,7 +124,7 @@ fi
 if [ "$ALLOW" = "mac" ]; then
   for pat in "${macpats[@]}"; do
     if grep -qE -- "$pat" assets.txt; then
-      echo "FAIL: allow_missing says macOS did not publish, but $TAG carries an asset matching $pat - the note would say macOS is missing while it is there"
+      echo "::error::FAIL: allow_missing says macOS did not publish, but $TAG carries an asset matching $pat - the note would say macOS is missing while it is there"
       exit 1
     fi
   done
@@ -133,18 +150,18 @@ else
   gh release view "$WTAG" --repo "$REPO" --json assets,body,isDraft --jq '.assets[].name' > wassets.txt
   exe="CORTEX-Setup-$VERSION-$WN.exe"
   grep -qxF "$exe" wassets.txt && grep -qxF "$exe.sha256" wassets.txt || {
-    echo "FAIL: $WTAG does not carry exactly $exe and $exe.sha256 (it carries: $(tr '\n' ' ' < wassets.txt))"; exit 1; }
+    echo "::error::FAIL: $WTAG does not carry exactly $exe and $exe.sha256 (it carries: $(tr '\n' ' ' < wassets.txt))"; exit 1; }
   mkdir -p wdl
   WERR=$(mktemp)
   gh release download "$WTAG" --repo "$REPO" --pattern "$exe" --pattern "$exe.sha256" -D wdl --clobber
   want=$(awk '{print $1}' "wdl/$exe.sha256" | head -1)
   got=$(sha256sum "wdl/$exe" | awk '{print $1}')
-  [ -n "$want" ] && [ "$want" = "$got" ] || { echo "FAIL: $exe hashes to $got and its sidecar says ${want:-nothing}"; exit 1; }
+  [ -n "$want" ] && [ "$want" = "$got" ] || { echo "::error::FAIL: $exe hashes to $got and its sidecar says ${want:-nothing}"; exit 1; }
   # Source commit: the commit the tag points at must carry this version and the same web build the
   # release says it packaged. Read from the tag's own commit, not from main.
-  WC=$(gh api "repos/$REPO/git/ref/tags/$WTAG" --jq .object.sha) || { echo "FAIL: cannot read the commit $WTAG points at"; exit 1; }
+  WC=$(gh api "repos/$REPO/git/ref/tags/$WTAG" --jq .object.sha) || { echo "::error::FAIL: cannot read the commit $WTAG points at"; exit 1; }
   WTYPE=$(gh api "repos/$REPO/git/ref/tags/$WTAG" --jq .object.type)
-  [ "$WTYPE" = "commit" ] || { echo "FAIL: $WTAG points at a $WTYPE, not a commit"; exit 1; }
+  [ "$WTYPE" = "commit" ] || { echo "::error::FAIL: $WTAG points at a $WTYPE, not a commit"; exit 1; }
   # Read through the API, not from the local clone. actions/checkout fetches one commit, so
   # `git show <that commit>:cortex/desk-src/package.json` failed in CI and the gate reported a version
   # mismatch for a read it never performed - "carries CORTEX desktop <unreadable>, not 5.87.1" on
@@ -155,19 +172,23 @@ else
   # stderr is kept, because "no such path", "this token cannot see the repo", "rate limited" and "network
   # down" all look the same once it is thrown away, and the operator's next move differs for each.
   CVRAW=$(gh api "repos/$REPO/contents/cortex/desk-src/package.json?ref=$WC" -H "Accept: application/vnd.github.raw" 2>"$WERR") || CVRAW=""
-  [ -n "$CVRAW" ] || { echo "FAIL: could not read cortex/desk-src/package.json at $WC, the commit behind $WTAG: $(head -1 "$WERR" 2>/dev/null || true). That is a failed read, not proof the version is wrong."; exit 1; }
+  [ -n "$CVRAW" ] || { echo "::error::FAIL: could not read cortex/desk-src/package.json at $WC, the commit behind $WTAG: $(head -1 "$WERR" 2>/dev/null || true). That is a failed read, not proof the version is wrong."; exit 1; }
   CV=$(printf '%s' "$CVRAW" | jq -r .version 2>/dev/null) || CV=""
-  [ -n "$CV" ] || { echo "FAIL: $WC carries a cortex/desk-src/package.json with no readable version"; exit 1; }
-  [ "$CV" = "$VERSION" ] || { echo "FAIL: the commit $WC behind $WTAG carries CORTEX desktop $CV, not $VERSION"; exit 1; }
+  [ -n "$CV" ] || { echo "::error::FAIL: $WC carries a cortex/desk-src/package.json with no readable version"; exit 1; }
+  [ "$CV" = "$VERSION" ] || { echo "::error::FAIL: the commit $WC behind $WTAG carries CORTEX desktop $CV, not $VERSION"; exit 1; }
   # Same rule as the version above, for the same reason: the local clone has one commit and this file
   # lives at another. Unreadable is reported as unreadable, with gh's own first line, never as a disagreement.
   CBRAW=$(gh api "repos/$REPO/contents/cortex/site-src/public/version.json?ref=$WC" -H "Accept: application/vnd.github.raw" 2>"$WERR") || CBRAW=""
-  [ -n "$CBRAW" ] || { echo "FAIL: could not read cortex/site-src/public/version.json at $WC, the commit behind $WTAG: $(head -1 "$WERR" 2>/dev/null || true). That is a failed read, not proof the web build disagrees."; exit 1; }
+  [ -n "$CBRAW" ] || { echo "::error::FAIL: could not read cortex/site-src/public/version.json at $WC, the commit behind $WTAG: $(head -1 "$WERR" 2>/dev/null || true). That is a failed read, not proof the web build disagrees."; exit 1; }
   CB=$(printf '%s' "$CBRAW" | jq -r .build 2>/dev/null) || CB=""
-  [ -n "$CB" ] || { echo "FAIL: $WC carries a cortex/site-src/public/version.json with no readable build"; exit 1; }
-  RB=$(gh release view "$WTAG" --repo "$REPO" --json body --jq .body | grep -oE 'packages live web build `[^`]+`' | head -1 | sed -E 's/.*`([^`]+)`.*/\1/')
-  [ -n "$RB" ] || { echo "FAIL: $WTAG's notes do not say which web build the installer packages"; exit 1; }
-  [ "$CB" = "$RB" ] || { echo "FAIL: $WTAG packages web build $RB but its commit's site tree is $CB"; exit 1; }
+  [ -n "$CB" ] || { echo "::error::FAIL: $WC carries a cortex/site-src/public/version.json with no readable build"; exit 1; }
+  # `|| true`, because this script runs under set -e: a notes body that does not carry the sentence makes grep
+  # exit 1, and the pipeline took the whole gate down with it - exit 1, nothing printed, and the check on the
+  # next line that exists to say "these notes do not name the web build" was never reached. Found by the fixture
+  # that finally reaches this line; the sentence is now reported by the check, not by a silent death.
+  RB=$(gh release view "$WTAG" --repo "$REPO" --json body --jq .body | grep -oE 'packages live web build `[^`]+`' | head -1 | sed -E 's/.*`([^`]+)`.*/\1/' || true)
+  [ -n "$RB" ] || { echo "::error::FAIL: $WTAG's notes do not say which web build the installer packages"; exit 1; }
+  [ "$CB" = "$RB" ] || { echo "::error::FAIL: $WTAG packages web build $RB but its commit's site tree is $CB"; exit 1; }
   echo "Windows: $WTAG, commit $WC, $exe matches its sidecar ($got), version $CV, web build $RB"
   [ -z "${GITHUB_OUTPUT:-}" ] || echo "windows_tag=$WTAG" >> "$GITHUB_OUTPUT"
 fi
@@ -183,7 +204,7 @@ if [ "${#missing[@]}" -gt 0 ] || [ -n "$winfail" ]; then
 fi
 if [ "$ALLOW" != "mac" ]; then
   n=$(grep -cE -- '\.dmg$' assets.txt || true)
-  [ "$n" -ge 2 ] || { echo "FAIL: $n dmg(s) on $TAG; the mac build makes arm64 and x64, so one dmg is half a macOS release and the page would offer one architecture as if it were both"; exit 1; }
+  [ "$n" -ge 2 ] || { echo "::error::FAIL: $n dmg(s) on $TAG; the mac build makes arm64 and x64, so one dmg is half a macOS release and the page would offer one architecture as if it were both"; exit 1; }
 fi
 echo "every required platform's assets are on $TAG"
 
@@ -194,14 +215,14 @@ echo "every required platform's assets are on $TAG"
 extra=""
 if [ "$ALLOW" = "mac" ]; then
   sent=$(FEED_BASE="$FEED_BASE" bash "$HERE/../../gate-common/release-notes.sh" missing cortex "$VERSION" mac "Windows and Linux") || {
-    echo "FAIL: the macOS sentence could not be generated from the feed, so no note can say what a macOS user gets instead - nothing is published"; exit 1; }
+    echo "::error::FAIL: the macOS sentence could not be generated from the feed, so no note can say what a macOS user gets instead - nothing is published"; exit 1; }
   echo "generated: $sent"
   # The shared sentence names the products it was written for. Hold it to this release: a note that
   # says Android is on the tag when it is not is a wrong sentence, not a missing one.
   case "$sent" in
     *[Aa]ndroid*)
       grep -qiE -- '\.apk$' assets.txt || {
-        echo "FAIL: the generated sentence names Android, and $TAG carries no Android asset. The sentence is shared with the other products and hard-codes their platform list; CORTEX desktop ships Windows and Linux. Nothing is published with a note that names a platform this release does not have."
+        echo "::error::FAIL: the generated sentence names Android, and $TAG carries no Android asset. The sentence is shared with the other products and hard-codes their platform list; CORTEX desktop ships Windows and Linux. Nothing is published with a note that names a platform this release does not have."
         exit 1; } ;;
   esac
   extra="$sent"
@@ -213,7 +234,7 @@ if [ "$ALLOW" = "mac" ] && [ -n "$MAC_UNRUN_NOTE" ]; then
 fi
 if [ -n "$extra" ]; then
   body=$(gh release view "$TAG" --repo "$REPO" --json body --jq .body)
-  [ -n "$body" ] || { echo "FAIL: $TAG carries no body to add the sentence to, and a note written here would be the only thing it says"; exit 1; }
+  [ -n "$body" ] || { echo "::error::FAIL: $TAG carries no body to add the sentence to, and a note written here would be the only thing it says"; exit 1; }
   case "$body" in
     *"$extra"*) echo "note check: the note already carries the expected sentence" ;;
     *) if [ "$VERIFY" = true ]; then
@@ -229,6 +250,39 @@ if [ "$VERIFY" = true ]; then
   echo "verify_only: every check passed; $TAG is already public and nothing was written"; exit 0
 fi
 gh release edit "$TAG" --repo "$REPO" --draft=false
+# Now that it is public, read one asset's own download URL back. A draft's download URL 404s by design, so this
+# cannot be asked before the flip - what the checks above can prove is that the release is associated with its
+# tag, which is what made 2.6.20's assets 404. This proves the other half: that the URL a person clicks answers.
+# One asset, not all: the payload readback is where every asset is hashed.
+FIRST=$(head -1 assets.txt)
+if [ -n "$FIRST" ]; then
+  DL="https://github.com/$REPO/releases/download/$TAG/$FIRST"
+  # Three outcomes, not two. A definite refusal means the release is public and broken, so it is pulled back to
+  # draft - a dead link visible to anyone holding it is worse than a release that is not published yet. A
+  # non-answer is not a verdict on the release: a timeout or a 5xx says nothing about whether the file is there,
+  # and hiding a public release on the strength of a blip is the same mistake as publishing on one. The
+  # classification lives in assert-asset-url.sh so it can be proved without a release; this step decides only
+  # what a definite failure means for the release's public state.
+  set +e
+  bash "$HERE/assert-asset-url.sh" "$DL" > /tmp/asset-readback.txt 2>&1
+  AR=$?
+  set -e
+  cat /tmp/asset-readback.txt
+  case "$AR" in
+    0) ;;
+    1)
+      echo "::error::FAIL: $TAG is public and its asset $FIRST does not exist at $DL. The release was associated with its tag and still hands out a dead link, so it is being pulled back to draft."
+      if gh release edit "$TAG" --repo "$REPO" --draft=true > /dev/null 2>&1; then
+        echo "the release is a draft again: nothing a person can reach is broken. Fix the asset or the tag association and run this gate again."
+      else
+        echo "WARNING: pulling $TAG back to draft FAILED. It is public with a dead asset link and needs a person now."
+      fi
+      exit 1 ;;
+    *)
+      echo "::error::COULD-NOT-RUN: $TAG is public and whether its asset $FIRST is there was not measured, so its public state is unknown. The release was left exactly as it is - a non-answer is not a reason to hide a public release, and it is not a reason to call one broken either. Read $DL by hand."
+      exit 3 ;;
+  esac
+fi
 if [ "$ALLOW" = "mac" ]; then
   echo "$TAG is published with Windows and Linux; the macOS build did not publish and the note says what a Mac user gets instead"
 else

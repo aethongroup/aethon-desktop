@@ -15,6 +15,19 @@ and an id that hashed itself would depend on itself. Two consequences, both want
 else in the repo cannot move it, and one byte changed inside the web tree always does. A commit cannot
 serve as the id for a tree that stamps the id into itself - the commit carrying the stamp does not
 exist while the deploy runs - which is why the id is the bytes and not the history.
+
+WHICH FLAG IS THE BUILD ID. --from-tree <served dir> is. It walks every git-tracked file under that directory
+with no exclusion list (definition 4), so it answers "what bytes does this tree serve".
+--from-roots <repo root> also prints a build line, and on the same tree it prints a different id: it still
+applies the product's `excluded` list from products.json, which definition 4 stopped using. Measured on
+aethongroup/forge at 93352dc, same tool, same pin:
+  --from-tree public  ->  v13bb264   244 files, _headers and _redirects included
+  --from-roots .      ->  v90b66e5   241 files, version.json, _headers and _redirects dropped
+Both are hashes of the same bytes; the difference is the file set, and _headers/_redirects change what Pages
+serves. So: read --from-roots for its server and deploy lines, which have no other source, and take the build
+id from --from-tree - which is also the mode release-payload.yml's guard compares against. Until product_ids()
+stops passing spec["excluded"], the build line from --from-roots is a definition-2-era number wearing the same
+name as the real one.
 """
 import hashlib, json, os, re, subprocess, sys, urllib.request
 
@@ -30,7 +43,17 @@ import hashlib, json, os, re, subprocess, sys, urllib.request
 # label moved and no release was cut" was the only thing that could happen. With the version in the id a
 # bump changes the id, changes the tag, and forces a new release; the circularity that excluded version.json
 # stays solved because the id is derived from the hash and the version, not written into the file first.
-ID_DEF = 3
+ID_DEF = 4
+# Definition 4 stops asking a person which files count. Up to definition 3 each product declared what its id
+# skipped, and those lists were written by hand: cortex skipped i18n/*.js and manifest-files.json, LUCID skipped
+# _* and manifest-files.json - and LUCID's 106 i18n/<code>.js packs are committed files that the live site serves
+# (https://lucid-aethon.pages.dev/i18n/az-AZ.js answered 200 with 20,871 bytes on 2026-12-14), so a hand edit to
+# a pack changed what shipped and left vd4c737c where it was. Two different artifacts could wear one id, which is
+# the one direction that matters. The rule now is mechanical and needs no list: the id covers every byte that
+# ships, a generated file is covered through the source it is generated from, and the git index is what tells you
+# which one a file is - so a file is left out of the id only if git does not track it. Every id issued before
+# this one was derived under a list a person maintained; they are not comparable with these and none of them
+# claimed to cover every shipped byte.
 
 # Every product's id-bearing field, straight from products.json: {file, regex}. Read once, here, so the
 # derivation and the stamp cannot disagree about where a product keeps its build id.
@@ -121,12 +144,40 @@ def _version_sources(webdir, product):
         here = os.path.dirname(os.path.abspath(__file__))
         products = json.load(open(os.path.join(here, "products.json"), encoding="utf-8"))
         body = products.get(product) if product else None
-        desk = ((body or {}).get("desktop") or {}).get("dir") or ""
+        desktop = (body or {}).get("desktop") or {}
+        stamp_app = desktop.get("stamp_app")
+        source = os.path.abspath(FILE_LIST_FROM or webdir).replace(os.sep, "/")
+        if stamp_app and source.endswith("/" + stamp_app):
+            # The desktop app tree (including staged output) derives from the desktop package,
+            # never from the generated version.json copied from the site.
+            return [os.path.join(os.path.dirname(source), "package.json")]
+        desk = desktop.get("dir") or ""
         if desk:
             out.append(os.path.join(os.path.dirname(os.path.abspath(webdir)), desk, "package.json"))
     except Exception:
         pass
-    out.append(os.path.join(webdir, "version.json"))
+    # version.json is a build output and, since 2026-12-15, not committed - so on a fresh checkout it is
+    # absent and a definition-4 id had nothing to read the version from. The tree's own package.json is the
+    # source build.mjs stamps FROM ("build stamp: version 5.161.0 is package.json's"), it is committed, and
+    # it is beside public/. It is used only when version.json is missing, so no product whose tree still
+    # carries a version.json can have its id moved by this.
+    # version.json is a build output and, since 2026-12-15, not committed. Two things follow: on a fresh
+    # checkout it is absent, and on a tree a build has already touched it exists but may carry no version
+    # ("version": is written by the payload pack, not by the stamp). Both were seen on 2026-12-15, the second
+    # in CI, where it made this refuse a tree that had a perfectly good package.json beside it.
+    #
+    # So the order is: the desk package (if the product declares one), then version.json, then the tree's own
+    # package.json - the file build.mjs stamps FROM. version.json stays ahead of package.json so no product
+    # whose tree carries a real version can have its id moved by this; it is only the empty one that loses.
+    vj = os.path.join(webdir, "version.json")
+    out.append(vj)
+    for d in (os.path.abspath(FILE_LIST_FROM) if FILE_LIST_FROM else None,
+              os.path.dirname(os.path.abspath(FILE_LIST_FROM)) if FILE_LIST_FROM else None,
+              os.path.dirname(os.path.abspath(webdir))):
+        if d:
+            cand = os.path.join(d, "package.json")
+            if os.path.exists(cand):
+                out.append(cand)
     return out
 
 
@@ -144,10 +195,10 @@ def tree_id(webdir, definition=None, product=None):
     spec = _spec_for(product) if product else product_spec
     if spec.get("fingerprint"):
         return _fingerprint_id(webdir, spec)
-    excl = list(spec.get("excluded") or [])
-    if (definition or spec.get("id_def") or ID_DEF) < 2:
-        excl = [pat for pat in excl if pat != "_*"]
-    files = _walk_roots([webdir], ".", excl)
+    # No exclusion list. A file in the served tree is left out of the id only when git does not track it, which
+    # _walk_roots already enforces - the product's "excluded" entry is still read by nothing here on purpose, so
+    # a lane cannot put a shipped file back outside the id by adding a pattern to products.json.
+    files = _walk_roots([webdir], ".", [])
     if not files:
         sys.exit("FAIL: the web tree %s holds no files, so it has no id" % webdir)
     base = _hash_files(files, spec)
@@ -161,16 +212,32 @@ def tree_id(webdir, definition=None, product=None):
         ver = ""
         for cand in _version_sources(webdir, product):
             try:
-                if cand.endswith("package.json"):
-                    ver = str((json.load(open(cand, encoding="utf-8")) or {}).get("version") or "").strip()
-                else:
-                    ver = str((json.load(open(cand, encoding="utf-8")) or {}).get("version") or "").strip()
+                doc = json.load(open(cand, encoding="utf-8")) or {}
+                # A version document can carry two numbers. "version" is the app's - for the room it is the
+                # APK's versionName, moved by the Android publish - and "webVersion" is the label the page
+                # itself carries. The id names the PAGE, so the label mixed in here is webVersion whenever the
+                # document has one; a document with only "version" is read as before, which is every other
+                # product today.
+                #
+                # Measured 2026-12-16: the 1.5.20 APK publish wrote the pointer into alhayat-room/app/version.json
+                # and moved its "version" from 1.5.18 to 1.5.20, and that alone took the room's web tree from
+                # vaa9248f to v9e0a206 while the site served vaa9248f under the same 1.5.20 label. The deploy
+                # refused on the collision and the feed sat on main while no phone was offered the release. The
+                # pointer is data the site serves; the page's bytes had not moved, so its id must not move either.
+                ver = str(doc.get("webVersion") or doc.get("version") or "").strip()
             except Exception:
                 ver = ""
             if ver:
                 break
         if not ver:
-            sys.exit("FAIL: no readable version beside %s (desk package or version.json), so its definition-%d id cannot be derived" % (webdir, d))
+            # The candidates, not only the verdict. On 2026-12-15 this refused in CI while the same call
+            # succeeded by hand, and the message named neither path it had looked in, so the next hour went
+            # into guessing which of the two was different. A refusal that lists what it tried is evidence;
+            # one that says only what it did not find is another run.
+            tried = ", ".join("%s (%s)" % (c, "no such file" if not os.path.exists(c) else "no version field")
+                              for c in _version_sources(webdir, product))
+            sys.exit("FAIL: no readable version beside %s (desk package or version.json), so its definition-%d id "
+                     "cannot be derived. Looked in: %s" % (webdir, d, tried))
         mixed = hashlib.sha256((base + "\0" + ver).encode("utf-8")).hexdigest()
         return "v" + mixed[:7]
     return base
@@ -196,6 +263,10 @@ def _fingerprint_id(webdir, spec):
     """
     fp = spec["fingerprint"]
     skip = set(fp.get("skip") or [])
+    # eon keeps a per-product blank rule, and the generic id-shape pass does not replace it: the literal it
+    # blanks is var VER='...', which is a version string, not a v-plus-seven-hex id. Blanking by shape cannot
+    # see it, so deleting this would make eon's id depend on the version literal it writes into its own tree.
+    # Every other product's list is empty, which is exactly the state the shape rule exists to make safe.
     blanks = fp.get("blank") or []
     files = _walk_roots([webdir], ".", [], None)
     if not files:
@@ -374,24 +445,166 @@ def _excluded(rel, patterns):
     return False
 
 
+# The shape of a build id, and the one place every hashed file is normalised through it. A product's id is
+# "v" and seven hex digits; any token of that shape in any hashed file is a stamp, wherever it sits and
+# whatever the product declared. Enumerating fields per product is what lets a carrier arrive unnoticed:
+# measured 2026-12-15, eon was the only product with a blank rule and every other product's list was empty,
+# so the next product to write its id into a new file would have made the derivation depend on its own stamp
+# and gone red with nothing to fix. Blanking the shape instead of the field cannot have that gap.
+#
+# The trade, deliberate: this also blanks a literal of that shape that is NOT a stamp. ident-web/build.mjs
+# carries v0000000, a constant, and blanking it makes the id blind to that one literal changing. Measured
+# 2026-12-15, it moved IDENT's id from vb064e65 to vc171b8c the moment this rule arrived, and that is the
+# cost accepted: an id blind to one constant is cheaper than a rule an undeclared carrier can defeat, and
+# --audit-normalisation below names every token this blanks, so the blind spot is printed rather than silent.
+ID_TOKEN = re.compile(rb'(?<![\w.-])v[0-9a-f]{7}(?![\w.-])')
+
+
+def _normalise(rel, data, spec):
+    """One hashed file's bytes with every id-bearing token blanked. The hash and the audit both call this,
+    so what the audit reports is what the derivation actually does."""
+    data = ID_TOKEN.sub(b"vID", data)
+    for _spec in BUILD_FIELDS:
+        if os.path.basename(_spec["file"]) != os.path.basename(rel):
+            continue
+        _re = re.compile(_spec["regex"].encode("utf-8"))
+        def _blank(m):
+            whole = m.group(0)
+            return whole[:m.start(1) - m.start(0)] + b"vID" + whole[m.end(1) - m.start(0):]
+        data = _re.sub(_blank, data)
+    if os.path.basename(rel) == "version.json":
+        # Blanked whole, not just its id. version.json is a document the stamp WRITES - it is built from
+        # the desk package's version and the tree's own id, and the stamper rewrites it end to end (product,
+        # version, build, web). Hashing its body made the id depend on a document the id is written into,
+        # and on 2026-12-14 that broke the fixed point for LUCID: stamping a tree with its own id changed
+        # the shape of this file (source_commit, server and id_def dropped, web added) and re-deriving gave
+        # v98269f3 for a tree stamped v15cb1dd. tests/build-id-invariant.mjs named it in three cases.
+        # The version this file carries is already in the id from the desk package beside the tree, and
+        # every other byte of the tree is hashed on its own account, so nothing ships that this misses.
+        data = b"vID"
+    elif os.path.basename(rel) == "manifest-files.json":
+        # Out whole, like version.json, and for the same reason: the stamp generates the document end to end.
+        # Field-blanking it (its build value, then its 64-hex hashes) still left its STRUCTURE in the id - the
+        # list of files and how many - and that list is a walk of the disk, so it described the machine rather
+        # than the commit. Measured 2026-12-14: the committed CORTEX tree derived v1bf74d5 on the machine that
+        # stamped it (268 files, the 104 generated i18n packs included) and v8c7048a in a fresh clone (164,
+        # the tracked files only), and every deploy refused at guard-build-stamp. Nothing goes unchecked by
+        # this: the manifest is a claim about the tree, and tools/live-web/check-manifest-hashes.mjs is what
+        # checks that claim against the bytes, which a hash of the manifest could never do.
+        data = b"vID"
+    if os.path.basename(rel) == "index.html":
+        meta = (spec.get("meta") or "build").replace("-", r"\-")
+        data = re.sub((r'(<meta name="(?:build|' + meta + r')" content=")[^"]*(")').encode(), rb"\1vID\2", data)
+        data = re.sub(rb'((?:src|href)="(?!https?:)[^"?]+\.(?:js|css))\?v=[0-9a-z]+', rb"\1?v=vID", data)
+    return data
+
 def _hash_files(files, spec):
     h = hashlib.sha256()
     for rel, path in sorted(files):
-        data = open(path, "rb").read()
-        for _spec in BUILD_FIELDS:
-            if os.path.basename(_spec["file"]) != os.path.basename(rel):
-                continue
-            _re = re.compile(_spec["regex"].encode("utf-8"))
-            def _blank(m):
-                whole = m.group(0)
-                return whole[:m.start(1) - m.start(0)] + b"vID" + whole[m.end(1) - m.start(0):]
-            data = _re.sub(_blank, data)
-        if os.path.basename(rel) == "index.html":
-            meta = (spec.get("meta") or "build").replace("-", r"\-")
-            data = re.sub((r'(<meta name="(?:build|' + meta + r')" content=")[^"]*(")').encode(), rb"\1vID\2", data)
-            data = re.sub(rb'((?:src|href)="(?!https?:)[^"?]+\.(?:js|css))\?v=[0-9a-z]+', rb"\1?v=vID", data)
+        data = _normalise(rel, open(path, "rb").read(), spec)
         h.update(rel.encode("utf-8") + b"\0" + hashlib.sha256(data).hexdigest().encode("ascii") + b"\0")
     return "v" + h.hexdigest()[:7]
+
+
+def audit_normalisation(webdir, product):
+    """Every id-shaped token in a hashed tree that the normalisation does NOT blank.
+
+    The carrier comparison cannot see this: it asks whether a tree carries the id its bytes derive, and a
+    token that survives normalisation is part of the derivation, so the two agree while the id depends on a
+    stamp. This walks the same files the id is derived from, runs the same _normalise, and reports what is
+    left. Exit 0 when nothing is left, 1 when a token survives, 3 when the tree holds no files.
+    """
+    spec = _spec_for(product) if product else product_spec
+    files = _walk_roots([webdir], ".", [])
+    if not files:
+        print("NOT MEASURED: %s holds no tracked files, so there is nothing to audit" % webdir)
+        return 3
+    left = []
+    for rel, path in sorted(files):
+        normalised = _normalise(rel, open(path, "rb").read(), spec)
+        found = sorted({t.decode("ascii") for t in ID_TOKEN.findall(normalised)})
+        if found:
+            left.append((rel, found[:5]))
+    if left:
+        print("FAIL: %d file(s) in %s carry an id-shaped token the normalisation does not blank, so the id depends on a stamp:" % (len(left), webdir))
+        for rel, toks in left[:20]:
+            print("  %s  %s" % (rel, ", ".join(toks)))
+        return 1
+    print("ok: every id-shaped token in %s is blanked before it is hashed (%d files)" % (webdir, len(files)))
+    return 0
+
+
+def audit_fleet(root):
+    """The audit over every product that claims a content-addressed id, from products.json.
+
+    Driven by the declaration rather than by a list in the workflow: a product that flips content_addressed
+    is audited the next time this runs, and a tree whose owner repository is not checked out is reported as
+    not measured instead of passing quietly.
+    """
+    import json as _json
+    prods = _json.load(open(os.path.join(root, "tools", "release", "products.json")))
+    rc = 0
+    measured = not_here = 0
+    for name in sorted(prods):
+        if name.startswith("_"):
+            continue
+        web = (prods[name] or {}).get("web") or {}
+        build = web.get("build") or {}
+        if not build.get("content_addressed"):
+            continue
+        for rel in build.get("served") or []:
+            d = os.path.join(root, rel)
+            if not os.path.isdir(d):
+                print("NOT MEASURED: %s served root %s is not in this checkout" % (name, rel))
+                not_here += 1
+                continue
+            print("-- %s (%s)" % (name, rel))
+            r = audit_normalisation(d, name)
+            measured += 1
+            if r == 1:
+                rc = 1
+    print("audit: %d tree(s) measured, %d not in this checkout" % (measured, not_here))
+    return rc
+
+
+def _audit_self_test():
+    """Two cases, and the first is a planted failure the audit must refuse.
+
+    The audit reads the same walk and the same normaliser as the id, so the only way it can fail on a real
+    tree is if the normalisation stops covering a token - which is exactly the edit a future lane makes and
+    nobody notices. The failure case narrows ID_TOKEN for the length of one call, which is the smallest
+    change that reproduces that edit without adding a knob the product could be run with.
+    """
+    import tempfile, subprocess
+    fails = 0
+    def ok(m):
+        print("PASS self-test: " + m)
+    def bad(m):
+        nonlocal fails
+        fails += 1
+        print("SELF-TEST FAIL: " + m)
+    def tree(body):
+        d = tempfile.mkdtemp()
+        os.makedirs(os.path.join(d, "tree"))
+        open(os.path.join(d, "tree", "page.html"), "w").write(body)
+        subprocess.run(["git", "-C", os.path.join(d, "tree"), "init", "-q"], check=False)
+        subprocess.run(["git", "-C", os.path.join(d, "tree"), "add", "-A"], check=False)
+        return d, os.path.join(d, "tree")
+    d, t = tree('<meta name="build" content="vabc1234">\n')
+    rc = audit_normalisation(t, None)
+    ok("a stamped page passes: the token is blanked before it is hashed") if rc == 0 else bad("a stamped page wanted 0, got %d" % rc)
+    real = globals()["_normalise"]
+    narrow = re.compile(rb'(?<![\w.-])v[0-9a-f]{9}(?![\w.-])')
+    def stops_covering(rel, data, spec):
+        # the edit this guards against: the normaliser stops blanking a shape the audit still looks for
+        return narrow.sub(b"vID", data)
+    globals()["_normalise"] = stops_covering
+    try:
+        rc = audit_normalisation(t, None)
+    finally:
+        globals()["_normalise"] = real
+    ok("the audit refuses a tree when the rule stops covering the id shape") if rc == 1 else bad("wanted 1, got %d" % rc)
+    return 0 if not fails else 1
 
 
 def deploy_id(build, server):
@@ -482,6 +695,12 @@ if len(sys.argv) == 3 and sys.argv[2] == "--current-def":
 if len(sys.argv) == 4 and sys.argv[2] == "--server-of":
     print(server_id(sys.argv[3], sys.argv[1]))
     sys.exit(0)
+if len(sys.argv) == 4 and sys.argv[2] == "--audit-normalisation":
+    sys.exit(audit_normalisation(sys.argv[3], sys.argv[1]))
+if len(sys.argv) == 3 and sys.argv[1] == "--audit-fleet":
+    sys.exit(audit_fleet(sys.argv[2]))
+if len(sys.argv) == 2 and sys.argv[1] == "--audit-self-test":
+    sys.exit(_audit_self_test())
 if len(sys.argv) == 4 and sys.argv[2] == "--pair-of":
     # The pair as a release guard should key on it, so no two callers can spell it differently.
     print("build=%s server=%s" % (tree_id(sys.argv[3], None, sys.argv[1]), server_id(sys.argv[3], sys.argv[1])))

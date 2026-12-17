@@ -1,0 +1,95 @@
+name: Surface provenance
+
+# Is the thing the host is serving a thing a workflow deployed?
+#
+# Why this reads the host instead of watching pushes, measured 2026-12-15: a workflow that pushes with its own
+# GITHUB_TOKEN creates no workflow run (GitHub suppresses runs for GITHUB_TOKEN-caused events), so a guard on
+# the push event can never see the ship's own stamp commit - the ORION stamp 6d6a3a9 has zero runs for exactly
+# that reason, and its deploy a75b1246 came from run 49516884395. Cloudflare's "source: null" does not help
+# either: `wrangler pages deploy` is a direct upload and records no git source at all, so a workstation upload
+# and a CI upload look identical from there. The only place the answer exists is the host's own deployment
+# list, compared against the owner repository's record of what its workflow deployed.
+#
+# Exit codes are the fleet's. tools/ci/provenance-check.mjs returns 0 all traced, 1 a deployment that is not in
+# the record or whose run does not verify, 3 nothing failed but at least one surface could not be read. A
+# surface that cannot be read is never counted as a pass, and it does not fail this job either: it is named in
+# the warning and in the job summary, because a surface with no record yet is a debt to be written down, not an
+# alarm to be raised at night.
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'provenance (default) or projects, which lists what the account actually serves'
+        required: false
+        default: 'provenance'
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: surface-provenance
+  cancel-in-progress: false
+
+jobs:
+  provenance:
+    name: Every surface's live deployment traces to a workflow run
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The check's own verdicts are proved before it is trusted to judge a surface
+        run: |
+          rc=0
+          node tools/ci/provenance-check.mjs --self-test > /tmp/provenance-selftest.txt 2>&1 || rc=$?
+          cat /tmp/provenance-selftest.txt
+          bash tools/release/gate-exit.sh "the check's own planted cases" "$rc" /tmp/provenance-selftest.txt
+
+      - name: Read every surface's newest production deployment and its record
+        id: check
+        # No continue-on-error: it swallowed the adapter's 3. Every step after this one is `if: always()`.
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          rc=0
+          # No pipeline: the default shell has no pipefail, so `node ... | tee` returns tee's status and the
+          # check's own code is lost (measured 2026-12-15 in family-completeness, twice).
+          if [ "${{ inputs.mode }}" = "projects" ]; then
+            node tools/ci/provenance-check.mjs --projects > /tmp/provenance.txt 2>&1 || rc=$?
+          else
+            node tools/ci/provenance-check.mjs > /tmp/provenance.txt 2>&1 || rc=$?
+          fi
+          cat /tmp/provenance.txt
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          bash tools/release/gate-exit.sh "every surface's live deployment traces to a workflow run" "$rc" /tmp/provenance.txt
+
+      - name: Say what the run found, in the place a person reads
+        if: always()
+        run: |
+          rc="${{ steps.check.outputs.rc }}"
+          {
+            echo "### Surface provenance"
+            echo ''
+            echo '```'
+            cat /tmp/provenance.txt 2>/dev/null || echo 'the check produced no output'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          case "$rc" in
+            0) echo "every surface traced to a workflow run" ;;
+            1) echo "FAIL: at least one surface is serving a deployment no workflow recorded - see the lines above, each names the deployment id, the surface and the commit the record does have" ;;
+            3) echo "::warning::could-not-run for at least one surface: nothing failed, but those surfaces are not proved either - each is named above" ;;
+            *) echo "FAIL: the check did not finish (rc=$rc), so no surface was measured"; exit 1 ;;
+          esac
+
+      - name: A deployment outside the workflow fails this job
+        if: always() && steps.check.outputs.rc == '1'
+        run: |
+          echo "FAIL: a surface is serving a deployment that its repository does not record, so something deployed outside the workflow"
+          exit 1

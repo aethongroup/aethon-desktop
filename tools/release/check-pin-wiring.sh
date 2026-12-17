@@ -33,19 +33,57 @@ pin_for() {
 }
 
 BUILD_RE='build|package|assemble|sign'
-PUB_RE='publish|upload|hand back|keep both|release'
+# A publish step is one that puts the bytes in front of people. The bare word "upload" is not enough:
+# nur-android has a step called "The emulator row's last line, written before the big upload" which
+# copies logcat lines to a small file and publishes nothing, and matching it made this guard report the
+# check as sitting after a publish when it sits before the only publish in the job. Measured 2026-12-14.
+PUB_RE='publish|release|hand back|keep both|upload the apk|upload the assets|upload the bytes|action-gh-release'
 
 for f in .github/workflows/*.yml; do
   base=$(basename "$f" .yml)
   grep -qE 'KEYSTORE_BASE64|KEYSTORE_B64|KEYSTORE_PASSWORD' "$f" || continue
   case " $ALLOW " in *" $base "*) say "skip: $base (allowed: it answers a different question)"; continue;; esac
 
-  n_script=$(grep -c 'check-signer.sh' "$f")
+  # Two scripts do this job: check-signer.sh for the APKs built here, and apk-release-audit.sh for REDLINE,
+  # which reads the manifest and the certificate out of the file. A guard that only knew the first called
+  # REDLINE unpinned while it was auditing every build.
+  # Comments do not count: redline names the audit script in a comment three lines above the call, and
+  # counting that made the file look like it had two checks.
+  n_script=$(grep -vE '^[[:space:]]*#' "$f" | grep -cE 'check-signer\.sh|apk-release-audit\.sh')
   [ "$n_script" -le 1 ] || { bad "$base has $n_script check-signer blocks, expected at most 1"; continue; }
   if [ "$n_script" -eq 1 ]; then
-    line=$(grep -n 'check-signer.sh' "$f" | head -1 | cut -d: -f1)
-    pin=$(grep -oE "inputs\.expect_sha \|\| '[0-9a-f]{64}'" "$f" | head -1 | grep -oE '[0-9a-f]{64}')
+    line=$(grep -nE 'check-signer\.sh|apk-release-audit\.sh' "$f" | grep -vE ':[[:space:]]*#' | head -1 | cut -d: -f1)
+    # Any input name, not just expect_sha: a product may call its pin expected_cert, and the recorded
+    # value after the `||` is what makes a dispatch unable to run without one.
+    pin=$(grep -oE "inputs\.[A-Za-z0-9_]+ \|\| '[0-9a-f]{64}'" "$f" | head -1 | grep -oE '[0-9a-f]{64}')
     how="check-signer.sh"
+    # A product may keep its accepted certificate in a file beside its source instead of in the
+    # workflow - alhayat does, and alhayat-android-src/publish/accepted-signer.txt is the only place
+    # that value lives. Reading the file is not a weaker check: it is the same 64-hex, and this guard
+    # proves the file exists and carries one, so a missing or emptied file fails here rather than
+    # passing as "a check with no pin". Measured 2026-12-14, when the guard called alhayat unpinned.
+    if [ -z "$pin" ]; then
+      signer_file=$(grep -oE '[A-Za-z0-9_./-]*accepted-signer\.txt' "$f" | head -1)
+      if [ -n "$signer_file" ] && [ -f "$signer_file" ]; then
+        # The file writes it the way apksigner prints it - uppercase, colon separated - so it is
+        # normalised to the lowercase 64-hex every other pin in this guard is compared as.
+        pin=$(grep -oE '([0-9A-F]{2}:){31}[0-9A-F]{2}|[0-9a-fA-F]{64}' "$signer_file" | tail -1 | tr 'A-F' 'a-f' | tr -d ':')
+        how="check-signer.sh against $signer_file"
+      fi
+    fi
+    # And a product may keep its accepted certificate in the shared record instead of a file beside its
+    # source. CORTEX does: tools/android/published-signers.txt holds one line per product, and the step reads
+    # it with the product's own key. The guard called that "never compares", which was the guard not knowing
+    # where the pin lives - measured 2026-12-15 on cortex-android-build, whose check reads the file and
+    # compares, refuses a dispatch that passes another value, and goes through gate-exit.
+    if [ -z "$pin" ]; then
+      sig_key=$(grep -oE 'toupper\(\$1\)=="[A-Za-z0-9_-]+"' "$f" | head -1 | sed 's/.*"\(.*\)"/\1/')
+      if [ -n "$sig_key" ] && [ -f tools/android/published-signers.txt ]; then
+        pin=$(awk -v k="$sig_key" '/^[[:space:]]*#/{next} NF>=2 && toupper($1)==k {print tolower($2); exit}' tools/android/published-signers.txt)
+        pin=$(printf '%s' "$pin" | grep -oE '^[0-9a-f]{64}$' || true)
+        [ -n "$pin" ] && how="check-signer.sh against tools/android/published-signers.txt ($sig_key)"
+      fi
+    fi
   else
     line=$(grep -nE "^[^#]*[0-9a-f]{64}" "$f" | grep -viE "sha256sum|Get-FileHash" | head -1 | cut -d: -f1)
     pin=$(sed -n "${line}p" "$f" | grep -oE "[0-9a-f]{64}" | head -1)
@@ -64,14 +102,18 @@ for f in .github/workflows/*.yml; do
   # step is never a build: its name says "signed by ... recorded key", which would otherwise match.
   mine=$(printf '%s\n' "$steps" | awk -F'\t' -v L="$line" '$1 < L {m=$1} END {print m+0}')
   build_last=$(printf '%s\n' "$steps" | awk -F'\t' -v M="$mine" -v re="$BUILD_RE"       'tolower($2) ~ re && tolower($2) !~ /recorded key/ && $1 < M {b=$1} END {print b+0}')
-  pub_first=$(printf '%s\n' "$steps" | awk -F'\t' -v M="$mine" -v re="$PUB_RE" 'tolower($2) ~ re && $1 > M {print $1; exit}')
+  # The first publish step AFTER THE BUILD, not after the check: with `$1 > M` this value was always
+  # greater than the check's line, so the refusal below could never fire - a refusal nobody had ever seen
+  # fire, guarding the numbers on the site. Found while writing its case: the case could not fail the
+  # script, because the script could not fail.
+  pub_first=$(printf '%s\n' "$steps" | awk -F'\t' -v B="$build_last" -v re="$PUB_RE" 'tolower($2) ~ re && $1 > B {print $1; exit}')
   bname=$(printf '%s\n' "$steps" | awk -F'\t' -v B="$build_last" '$1==B {print $2}')
   pname=$(printf '%s\n' "$steps" | awk -F'\t' -v P="${pub_first:-0}" '$1==P {print $2}')
   [ "$build_last" -gt 0 ] || { bad "$base: the check has no build step above it, so there is nothing for it to read"; continue; }
   if [ -n "${pub_first:-}" ] && [ "$pub_first" -lt "$mine" ]; then
     bad "$base: the check sits after a publish step, so it would publish before it checked (check at $mine, publish at $pub_first)"
   fi
-  [ "$FAIL" -eq "$before_fail" ] && ok "$base: $how pins ${pin:0:12}... after build '$bname'${pname:+, before publish '$pname'}"
+  [ "$FAIL" -eq "$before_fail" ] && ok "$base: $how pins ${pin:0:12}... after build '$bname'${pname:+, before publish $pname}"
 done
 
 if [ "$FAIL" -ne 0 ]; then say "the pin wiring is not what it claims"; exit 1; fi

@@ -39,7 +39,7 @@ after its web release and would otherwise read as staleness every time.
 Duplicate names are compared on the digest GitHub reports for each asset, and on
 size when an asset reports no digest; the report says which basis a row used.
 """
-import hashlib, json, os, re, sys, tempfile, time, urllib.request, collections
+import hashlib, json, os, re, sys, tempfile, time, urllib.request, urllib.parse, urllib.error, collections
 from datetime import datetime, timezone
 
 FEED = "https://datum-dl.pages.dev/versions.json"
@@ -167,12 +167,33 @@ def releases():
     return out
 
 
-def platform(name):
+INTEL_MARK = ("intel", "x64", "x86_64", "amd64")
+
+
+def platform(name, siblings=()):
+    """The platform a published file belongs to, or None when its name cannot say.
+
+    A mac release carries two dmgs and only one of them usually says which it is. Until 2026-12-16 this
+    read "arm"/"aarch" and called every other dmg mac-intel, so AL-HAYAT ROOM's pair -
+    AlHayatRoom-1.5.23.dmg beside AlHayatRoom-1.5.23-intel.dmg - became two mac-intel entries. The mac
+    row then had no newest release to compare against, so a feed with no mac row produced no finding at
+    all: the absent row left nothing behind for a rows-only check to read. Measured on that product's
+    1.5.23 pair. Two dmgs in one release are one pair: the one that says intel is intel, and a bare one
+    beside it is the other build. Two bare dmgs name nothing, and None is the honest answer - the caller
+    reports it instead of guessing a platform nobody typed.
+    """
     n = name.lower()
     if n.endswith(".apk"):
         return "android"
     if n.endswith(".dmg"):
-        return "mac" if ("arm" in n or "aarch" in n) else "mac-intel"
+        if "arm" in n or "aarch" in n:
+            return "mac"
+        if any(m in n for m in INTEL_MARK):
+            return "mac-intel"
+        others = [str(x) for x in siblings if str(x).lower().endswith(".dmg") and x != name]
+        if others and all(any(m in o.lower() for m in INTEL_MARK) for o in others):
+            return "mac"
+        return None if others else "mac-intel"
     if n.endswith(".exe"):
         return "windows"
     if n.endswith(".deb"):
@@ -413,6 +434,12 @@ RF_MAX_AGE_MIN = int(os.environ.get("RF_MAX_AGE_MIN", "180"))
 # rewritten every generation. Since 2026-12-14 the served file is only ever a full read (a windowed
 # generation writes duplicate-names.window.json instead), so this is the bound that applies in practice.
 RF_MAX_AGE_FULL_MIN = int(os.environ.get("RF_MAX_AGE_FULL_MIN", "1560"))
+# Which age bound applies is a question about the lane, not about the file: the hourly run exists to be
+# current, so it refuses at 180 minutes; the daily run is a wider sweep and may tolerate a day, so it uses
+# 1560. Written per lane on 2026-12-16 after the script and the hourly wake's prompt disagreed about it -
+# one said 180, the other 1560, and both were "the limit" depending on who read it.
+RF_MAX_CARRIED = int(os.environ.get("RF_MAX_CARRIED", "10"))
+BUILD = os.environ.get("RF_BUILD", "https://datum-dl.pages.dev/build.json")
 
 
 def _stamp(value):
@@ -444,12 +471,65 @@ def source_stamp_guard(dupfeed):
         state = {}
     last = _stamp(str(state.get("last_generated") or ""))
     full_read = dupfeed.get("full_read") is not False
+    daily = bool(os.environ.get("RF_LIST_READ"))
+    # The limit follows the SOURCE's cadence, not the lane's mood. A full read is written once a day by
+    # the 03:37Z schedule, so a full-read source is inside its cadence until the next one is due - 1,560
+    # minutes, whichever lane is reading it. The 180-minute bound belongs to a windowed source, which was
+    # rewritten every generation. Measured 2026-12-16: the served file is a full read taken at 04:16:23Z
+    # by schedule run 49716782202, and every generation since carried it forward, so a 180-minute limit
+    # would have redded this lane for 23 hours of every day on a source that is doing exactly what it
+    # says. What bounds staleness inside the day is carried_forward, below.
     limit = RF_MAX_AGE_FULL_MIN if full_read else RF_MAX_AGE_MIN
     kind = "full read" if full_read else "windowed"
+    lane = "daily cross-check" if daily else "hourly run"
+
+    # --- the feed's own stamp, and how much of this report was carried rather than read -----------
+    # The first version of this rule refused whenever build.json was newer than duplicate-names.json.
+    # That was wrong, and the code says so plainly: writeFeedPair() in duplicate-names.mjs only ever
+    # writes a FULL read to the served path, and a windowed generation writes duplicate-names.window.json
+    # and carries the last full read into the tree. The served file is therefore a DAILY full read by
+    # design (03:37Z schedule), and "the feed is newer" is its normal state for the rest of the day.
+    # Measured 2026-12-16: schedule run 49716782202 at 04:15:41Z produced the 04:16:23Z stamp, and every
+    # generation since carried it forward. A rule that reds 23 hours a day is a rule nobody reads.
+    #
+    # What actually says how stale this report is, in its own words, is carried_forward: the names this
+    # generation did not read and carried instead. That is the number to bound, and it is state against
+    # state rather than a clock.
+    feed_stamp = None
+    try:
+        with urllib.request.urlopen(urllib.request.Request(BUILD, headers={"User-Agent": "route-freshness"}),
+                                    timeout=20) as r:
+            feed_stamp = str((json.loads(r.read().decode() or "{}") or {}).get("generated") or "") or None
+    except Exception as e:
+        print(f"FEED STAMP UNREADABLE: build.json could not be read ({e}), so how far the feed has moved "
+              f"past this source was not measured this run")
+    if feed_stamp:
+        tf = _stamp(feed_stamp)
+        gap = ((tf - t).total_seconds() / 60.0) if (tf is not None and t is not None) else None
+        print(f"FEED: build.json generated {feed_stamp} | source read at {gen}"
+              + (f" | the feed has moved {gap:.0f} min past the source" if gap is not None else ""))
+    carried = (dupfeed.get("carried_forward") or {})
+    carried_total = sum(int(carried.get(k) or 0) for k in ("payload", "installer"))
+    print(f"CARRY: {carried_total} name(s) carried forward unread this generation "
+          f"(payload {carried.get('payload', 0)}, installer {carried.get('installer', 0)}, "
+          f"partially read {carried.get('partiallyRead', 0)})")
+    if carried_total > RF_MAX_CARRIED:
+        print(f"FAIL: {carried_total} name(s) were carried forward unread, past the reviewed "
+              f"{RF_MAX_CARRIED} - the full read that answers the duplicate question is not keeping up "
+              f"with the feed, so the counts below describe a set that excludes them")
+        return 1
     if age > limit:
-        print(f"STALE SOURCE: {age:.0f} min old, past the {limit} min limit for a {kind} source - this run is not a green")
-        return 3
-    print(f"SOURCE AGE: within the {limit} min limit for a {kind} source")
+        # A STALE SOURCE IS A RED, NOT A COULD-NOT-RUN. Measured 2026-12-15/16: the source was frozen at
+        # 2026-12-15T05:22:51.934Z because the deploy that publishes it had failed, this branch answered exit 3
+        # for hours, and a could-not-run is the one verdict nobody acts on - the lane went quiet instead of
+        # saying its input had died. The line names the file, the stamp it is frozen at and its age, so a reader
+        # knows which input to chase without reading this code.
+        print(f"FAIL: the duplicate report is stale - duplicate-names.json is frozen at generated {gen}, "
+              f"{age:.0f} min old, past the {limit} min limit for a {kind} source. The check is measuring nothing "
+              f"until that file is regenerated; the generator is tools/release/duplicate-names.mjs and it is "
+              f"published by the downloads-page deploy.")
+        return 1
+    print(f"SOURCE AGE: {age:.0f} min, within the {limit} min limit for a {kind} source on the {lane}")
     if last is not None and t < last:
         print(f"SOURCE WENT BACKWARDS: {state.get('last_generated')} -> {gen} - the deploy is older than "
               f"one already seen, so every number below describes an older state; not a green")
@@ -473,34 +553,98 @@ def source_stamp_guard(dupfeed):
     return None
 
 
+def _stamp(value):
+    """An ISO-8601 Z timestamp as a datetime, or None when it cannot be read.
+
+    Both shapes in use are accepted: published times carry whole seconds, the feed's own generation
+    carries milliseconds.
+    """
+    if not isinstance(value, str) or not value:
+        return None
+    for fmt in ("%Y-%m-%dT%H:%M:%SZ", "%Y-%m-%dT%H:%M:%S.%fZ"):
+        try:
+            return datetime.strptime(value, fmt).replace(tzinfo=timezone.utc)
+        except Exception:
+            continue
+    return None
+
+
 def per_product_coverage(feed, dupfeed):
-    """A hole that moves between products is still a hole.
+    """A hole that moves between products is still a hole - but a platform that did not exist yet is not.
 
     On 2026-12-13 the duplicate report's per-product rows moved around between generations while the
     total stayed short: cortex 1 -> 5, ferry 6 -> 0, eon 7 -> 1, and almahdy / cortex-full / stash had
     no row at all in either generation. A product missing from this report has its duplicate names
-    unchecked, so a run over it is not green however healthy the rest looks. Every product the feed
-    lists with at least one platform must appear in the report, with at least 80% of its feed platform
-    count. The threshold leaves a single platform row of slack, because one missing row is a read
-    boundary and a product with no rows is a blind spot.
+    unchecked, so a run over it is not green however healthy the rest looks.
+
+    The report is a DAILY full read and the feed moves hourly, so counting rows against the feed's
+    current platform count reds on the source's own cadence: on 2026-12-16 alhayat-room published its
+    first mac and mac-intel builds at 08:26 against a report read at 04:16, and the count rule called
+    that a blind spot when the read had covered every platform that existed when it ran. The question
+    that separates a hole from a lag is whether the read could have seen the row, so a platform whose
+    feed row was published after the report's own generated stamp is printed as explained and left out
+    of the expectation. What remains: a product with no row at all, or two or more of its expected
+    platforms missing, is a blind spot and stops the run. One missing expected platform is printed and
+    not graded - one row is a read boundary.
     """
     if not dupfeed or not isinstance(feed, dict):
         return None
-    have = {}
+    read_at = _stamp(dupfeed.get("generated"))
+    have, rows = {}, {}
     for r in (dupfeed.get("newest") or []):
-        prod = r.get("product") if isinstance(r, dict) else None
-        if prod:
-            have[prod] = have.get(prod, 0) + 1
-    holes = []
-    for prod, body in (feed.get("products") or {}).items():
-        plats = len(((body or {}).get("platforms") or {}))
-        if plats == 0:
+        if not isinstance(r, dict):
             continue
-        n = have.get(prod, 0)
-        if n == 0:
-            holes.append(f"{prod} has no row at all (the feed lists {plats} platform(s))")
-        elif n < plats * 0.8:
-            holes.append(f"{prod} has {n} row(s) against {plats} platform(s) in the feed")
+        prod = r.get("product")
+        if not prod:
+            continue
+        rows[prod] = rows.get(prod, 0) + 1
+        plat = r.get("platform")
+        if plat:
+            have.setdefault(prod, set()).add(plat)
+    holes, explained = [], []
+    for prod, body in (feed.get("products") or {}).items():
+        plats = ((body or {}).get("platforms") or {})
+        if not plats:
+            continue
+        expected = set()
+        for plat, row in plats.items():
+            pub = _stamp((row or {}).get("published")) if isinstance(row, dict) else None
+            if pub is not None and read_at is not None and pub > read_at:
+                explained.append((prod, row.get("published")))
+                continue
+            expected.add(plat)
+        if not expected:
+            continue
+        if not rows.get(prod):
+            holes.append("%s has no row at all (the feed lists %d platform(s) that existed when the report ran)"
+                         % (prod, len(expected)))
+            continue
+        got = have.get(prod) or set()
+        if not got:
+            # Rows without a platform field: fall back to the count rule against the expected set.
+            if rows.get(prod, 0) < len(expected) * 0.8:
+                holes.append("%s has %d row(s) against %d platform(s) that existed when the report ran"
+                             % (prod, rows.get(prod, 0), len(expected)))
+            continue
+        missing = sorted(expected - got)
+        if len(missing) >= 2:
+            holes.append("%s read no row for %s (of %d platform(s) that existed when the report ran)"
+                         % (prod, ", ".join(missing), len(expected)))
+        elif missing:
+            explained.append(("%s/%s" % (prod, missing[0]), "one read boundary"))
+    if explained:
+        # Named by product, not row by row: the point is which products the daily read has not caught up
+        # with, and a line that lists every platform is a line nobody reads.
+        per = {}
+        for name, pub in explained:
+            prod = name.split("/")[0]
+            n, newest = per.get(prod, (0, ""))
+            per[prod] = (n + 1, max(newest, pub) if isinstance(pub, str) else newest)
+        parts = ["%s %d row(s)%s" % (prod, n, " (newest %s)" % newest if newest else "")
+                 for prod, (n, newest) in sorted(per.items())]
+        print("DUPLICATE REPORT IS OLDER THAN THE FEED HERE, NOT BLIND: " + ", ".join(parts) +
+              " moved after the report's %s read - the next full read covers them, so this is not a hole"
+              % dupfeed.get("generated"))
     if holes:
         print("DUPLICATE REPORT COVERS LESS THAN THE FEED: " + "; ".join(holes) +
               " - duplicates in those products went unchecked this run, so this is not a green")
@@ -544,6 +688,127 @@ def dupfeed_entries(doc):
         return ([e for e in assets if isinstance(e, dict) and e.get("class") == "payload"],
                 [e for e in assets if isinstance(e, dict) and e.get("class") != "payload"])
     return [], []
+
+
+def fold_sidecars(entries, label):
+    """A manifest and its .sha256 sidecar are one thing with two names.
+
+    Every payload release writes payload.json, payload.stamp.txt and <product>-payload-manifest.json,
+    each with a .sha256 beside it, and each release's copy differs - so the duplicate question was being
+    asked twice per pair and the payload class grew by a name every time a payload published. That is a
+    check nobody reads in a week. Folding the sidecar onto the name it belongs to asks the question once.
+
+    The sidecar is not dropped, which is what keeps this from being a loosening: the entry keeps the
+    sidecar's name and releases with it, so the pair has to arrive as a pair. A .sha256 whose base is not
+    in the same class stays its own entry and is named as an orphan, because a checksum with nothing to
+    describe is a fact about the publisher and not a file to fold away.
+
+    What this still does NOT measure: whether the sidecar's contents state the base's digest. That needs
+    a read of each sidecar from GitHub, and this check makes no GitHub reads. Named here so the gap is a
+    known one rather than an assumption.
+    """
+    names = {n for n, _ in entries if n}
+    sidecar_of = {}
+    orphans = []
+    for name, digests in entries:
+        if name and name.endswith(".sha256"):
+            base = name[:-7]
+            if base in names:
+                sidecar_of[base] = (name, digests)
+            else:
+                orphans.append(name)
+    folded = []
+    for name, digests in entries:
+        if name and name.endswith(".sha256") and name[:-7] in names:
+            continue
+        folded.append((name, digests, sidecar_of.get(name)))
+    pairs = len(sidecar_of)
+    if pairs or orphans:
+        print(f"SIDECAR PAIRS {label}: {pairs} pair(s) folded onto their manifest"
+              + (f" | {len(orphans)} .sha256 with no base in this class: " + ", ".join(sorted(orphans)) if orphans else ""))
+    pairs_out = [(n, sidecar_of[n][0]) for n, _d, sc in folded if sc]
+    return [(n, d) for n, d, _s in folded], pairs_out
+
+
+# A content-addressed web build: <product>-v<id>-web.zip and its .tar.gz sibling. The id is a hash of the
+# tree, so every web release is a name nobody has seen before and no baseline can ever catch up. The
+# family is what is stable: one entry per product, and the questions worth asking are whether the family
+# still has exactly one id per release and whether its newest member's digest is the one the release states.
+WEB_FAMILY = re.compile(r"^(?P<product>[a-z0-9]+)-v(?P<id>[0-9a-f]{3,})-web\.(?:zip|tar\.gz)$", re.I)
+
+
+def fold_web_families(entries, releases_of, label):
+    """One entry per product's web family, with the members' ids kept inside it.
+
+    Returns (folded entries, reds). A red is a family carrying two different ids in the SAME release:
+    that is the ambiguity this class was created for - one product, one release, two builds claiming to
+    be it - and it is invisible when each id is counted as its own name. Two ids across two releases is
+    the normal shape (each release has its own tree) and is not a red.
+    """
+    families, plain, reds = {}, [], []
+    for name, digests in entries:
+        m = WEB_FAMILY.match(name or "")
+        if not m:
+            plain.append((name, digests))
+            continue
+        key = m.group("product").lower() + "-web"
+        fam = families.setdefault(key, {"ids": set(), "names": [], "by_release": {}})
+        fam["ids"].add(m.group("id").lower())
+        fam["names"].append(name)
+        for rel in releases_of(name) or []:
+            fam["by_release"].setdefault(rel, set()).add(m.group("id").lower())
+    folded = list(plain)
+    for key, fam in sorted(families.items()):
+        for rel, ids in sorted(fam["by_release"].items()):
+            if len(ids) > 1:
+                reds.append(f"{key} carries {len(ids)} different build ids in release {rel}: {', '.join(sorted(ids))}")
+        folded.append((key, sorted(fam["ids"])))
+    if families:
+        print(f"WEB FAMILIES {label}: {len(families)} family entr(ies) folded from {sum(len(f['names']) for f in families.values())} "
+              f"content-addressed name(s): " + ", ".join(f"{k}({len(f['ids'])} id)" for k, f in sorted(families.items())))
+    return folded, reds
+
+
+def sidecar_verdict(base_name, base_digest, sidecar_name, text):
+    """What a .sha256 file says, against the digest recorded for the file it describes.
+
+    Returns (state, stated), state being "ok", "disagree" or "unreadable". This is the assertion the fold
+    could not make on its own: a pair that is present and disagrees is worse than a missing pair, because
+    the missing one is obvious and the disagreeing one is a silent lie about a digest.
+    """
+    if text is None:
+        return "unreadable", None
+    m = re.search(r"\b([0-9a-fA-F]{64})\b", text or "")
+    if not m:
+        return "unreadable", None
+    stated = m.group(1).lower()
+    want = (str(base_digest or "").split("sha256:")[-1] or "").lower()
+    if not want:
+        return "unreadable", stated
+    return ("ok" if stated == want else "disagree"), stated
+
+
+def read_sidecar(sidecar_name, tag):
+    """The sidecar's own bytes, through the Worker's /gh door, which costs no GitHub quota.
+
+    duplicate-names.json does not say which repository a tag lives in, so the two the feed reads are
+    tried in turn and a 404 from the first is the answer "not in this repo", not a failure. None means it
+    could not be read at all, and the caller reports that as could-not-measure rather than as a pass.
+    """
+    for repo in ("aethongroup/aethon-desktop", "aethongroup/redline-downloads"):
+        url = ("https://aethon-dl.aethongroup.workers.dev/gh/%s/%s/%s"
+               % (repo, urllib.parse.quote(tag), urllib.parse.quote(sidecar_name)))
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "route-freshness"}),
+                                        timeout=25) as r:
+                return r.read().decode("utf-8", "replace")
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                continue
+            return None
+        except Exception:
+            return None
+    return None
 
 
 def classify_name(name, tags):
@@ -602,10 +867,11 @@ def compute_newest(products, rels):
             continue
         if not any(is_route_asset(a.get("name", "")) for a in r.get("assets", [])):
             continue
+        names = [a.get("name", "") for a in r.get("assets", [])]
         for a in r.get("assets", []):
             if not is_route_asset(a.get("name", "")):
                 continue
-            pl = platform(a["name"])
+            pl = platform(a["name"], names)
             fam = family(products, r["tag_name"], a["name"])
             if not pl or not fam:
                 continue
@@ -644,14 +910,90 @@ def age_of(stamp):
     return "%d days" % int(secs / 86400)
 
 
+def self_test_coverage():
+    """The coverage check must red on a real blind spot and stay quiet on the feed moving under a daily read.
+
+    Four planted states, each a shape this check has actually met:
+      1. a product that gained platforms after the report was read  -> quiet (the alhayat-room case)
+      2. a product new since the read                              -> quiet
+      3. the same product with its platforms missing although they
+         existed when the report ran                               -> red (a blind spot)
+      4. a product with no row at all that existed at the read     -> red
+    """
+    read = "2026-12-16T04:16:23.572Z"
+
+    def feed(plats):
+        return {"products": {"room": {"platforms": {p: {"published": pub, "tag": "room-%s" % p}
+                                                      for p, pub in plats.items()}}}}
+
+    def report(pairs):
+        return {"generated": read,
+                "newest": [{"product": "room", "platform": p, "tag": "room-%s" % p} for p in pairs]}
+
+    old = {"linux": "2026-12-15T19:42:11Z", "linux-deb": "2026-12-15T19:42:11Z",
+           "windows": "2026-12-15T19:42:11Z", "android": "2026-12-15T20:01:00Z"}
+    new = {"mac": "2026-12-16T08:26:49Z", "mac-intel": "2026-12-16T08:26:49Z"}
+    cases = [
+        ("gained platforms after the read", feed({**old, **new}), report(list(old)), None),
+        ("new since the read", feed({p: "2026-12-16T08:26:49Z" for p in new}), report([]), None),
+        ("blind on platforms that existed", feed({**old, **new}), report(["linux", "windows"]), 3),
+        ("no row at all", feed(old), report([]), 3),
+    ]
+    bad = 0
+    for label, f, d, want in cases:
+        got = per_product_coverage(f, d)
+        ok = got == want
+        bad += 0 if ok else 1
+        print("SELF-TEST coverage: %-34s -> %s (want %s) %s"
+              % (label, "quiet" if got is None else "red %d" % got,
+                 "quiet" if want is None else "red %d" % want, "PASS" if ok else "FAIL"))
+    return 2 if bad else 0
+
+
+def self_test_absent_row():
+    """A row that does not exist must still be a finding, and the release that proves it must be seen.
+
+    The fixture is AL-HAYAT ROOM 1.5.23, the case this was written for: one release carrying
+    AlHayatRoom-1.5.23.dmg and AlHayatRoom-1.5.23-intel.dmg, against a feed whose product map has no mac
+    row at all. Both dmgs used to classify as mac-intel, so the newest map held one key, the feed's
+    missing mac row had nothing to be compared with, and the run was green over a platform that had a
+    published build and no row to serve it. A check that only reads the rows that exist cannot see a row
+    that is absent - the gap leaves no trace in what it reads.
+    """
+    pair = ["AlHayatRoom-1.5.23.dmg", "AlHayatRoom-1.5.23-intel.dmg"]
+    cases = [
+        ("the pair names both mac builds", [platform(n, pair) for n in pair], ["mac", "mac-intel"]),
+        ("two bare dmgs name nothing rather than guess", [platform(n, ["a.dmg", "b.dmg"]) for n in ["a.dmg", "b.dmg"]], [None, None]),
+        ("an arm-named dmg is mac", [platform("x-arm64.dmg", ["x-arm64.dmg", "x-intel.dmg"])], ["mac"]),
+    ]
+    bad = 0
+    for label, got, want in cases:
+        ok = got == want
+        bad += 0 if ok else 1
+        print("SELF-TEST absent row: %-46s -> %s (want %s) %s" % (label, got, want, "PASS" if ok else "FAIL"))
+    rels = [{"tag_name": "alhayat-room-desktop-v1.5.23", "draft": False, "prerelease": False,
+             "published_at": "2026-12-16T08:26:49Z", "assets": [{"name": n} for n in pair]}]
+    feed = {"products": {"alhayat-room": {"platforms": {"windows": {"published": "2026-12-15T20:00:00Z",
+                                                                   "tag": "w", "file": "a.exe"}}}}}
+    newest = compute_newest(list(feed["products"]), rels)
+    have = {(p, pl) for p, pd in feed["products"].items() for pl in pd["platforms"]}
+    missing = sorted(k for k in newest if k not in have)
+    ok = missing == [("alhayat-room", "mac"), ("alhayat-room", "mac-intel")]
+    bad += 0 if ok else 1
+    print("SELF-TEST absent row: %-46s -> %s %s" % ("a published mac pair with no mac row is named", missing, "PASS" if ok else "FAIL"))
+    return 2 if bad else 0
+
+
 def main():
     if SELF_TEST:
         a = self_test()
         b = self_test_exclusion()
         c = self_test_identity()
+        d = self_test_coverage()
+        e = self_test_absent_row()
         if c:
             return c
-        return 0 if (a == 0 and b == 0) else 2
+        return 0 if (a == 0 and b == 0 and d == 0 and e == 0) else 2
     try:
         # A fixed URL is served from the edge cache for a while, and a cached feed reads as a route behind
         # a release that is already live: on 2026-12-10 the plain URL still answered the 07:45:30 object
@@ -720,13 +1062,16 @@ def main():
     # eight such rows (forge x4, lucid, nur, redline, ferry) while its own release list still carried
     # them, so this compares the two files the generator ships: one is derived from releases, the other
     # is the map the page is built from.
+    # This used to run only when duplicate-names.json carried a newest list, so a run that read the
+    # release lists itself (RF_LIST_READ=1, or the file missing) reported no missing row however many
+    # there were. The newest map is built either way, so the comparison is made either way: a check that
+    # only inspects the rows that exist cannot see a row that does not.
     missing_rows = []
-    if dupfeed is not None and isinstance(dupfeed.get("newest"), list):
-        have = {(p, pl) for p, pd in (feed.get("products") or {}).items()
-                for pl in ((pd or {}).get("platforms") or {})}
-        for (prod, pl), b in sorted(newest.items()):
-            if (prod, pl) not in have:
-                missing_rows.append((prod, pl, b[1] if len(b) > 1 else "", b[0] if b else ""))
+    have = {(p, pl) for p, pd in (feed.get("products") or {}).items()
+            for pl in ((pd or {}).get("platforms") or {})}
+    for (prod, pl), b in sorted(newest.items()):
+        if (prod, pl) not in have:
+            missing_rows.append((prod, pl, b[1] if len(b) > 1 else "", b[0] if b else ""))
     if missing_rows:
         print(f"MISSING ROW: {len(missing_rows)} published release(s) have no row in the feed's product map"
               f" (feed generated {feed.get('generated')}, {age_of(feed.get('generated') or '')} old)")
@@ -829,8 +1174,78 @@ def main():
         payload_names = [(n, g) for n, g in dupes if classify_name(n, [x.get("tag") for x in g]) == "payload"]
         other_names = [(n, g) for n, g in dupes if classify_name(n, [x.get("tag") for x in g]) != "payload"]
         source = "release lists"
-    basis_label = ("duplicate-names.json payload/installer" if file_only
-                   else "release lists classify_name")
+    # Sidecars folded before the count, so a manifest and its .sha256 are one entry. The basis label says
+    # so, because a count taken on a different basis is not comparable with one taken before the fold -
+    # reviewed_baseline() refuses a baseline whose basis moved, which is what makes this a re-baseline
+    # rather than a quiet drop of twenty names.
+    payload_names, payload_pairs = fold_sidecars(payload_names, "payload")
+    other_names, other_pairs = fold_sidecars(other_names, "installer/other")
+    # Which releases carry each name, for the family check below: from the file's own entries when the
+    # file is the source, from the release list when the lists are.
+    if dupfeed is not None:
+        _rels = {str(e.get("name") or ""): [str(r) for r in (e.get("releases") or [])]
+                 for e in (fpay + foth) if isinstance(e, dict) and e.get("name")}
+        _digs = {str(e.get("name") or ""): [str(d) for d in (e.get("digests") or [])]
+                 for e in (fpay + foth) if isinstance(e, dict) and e.get("name")}
+        releases_of = lambda n: _rels.get(n, [])
+    else:
+        _by_name = dict(dupes)
+        releases_of = lambda n: [str(x.get("tag") or "") for x in (_by_name.get(n) or [])]
+    payload_names, web_reds_p = fold_web_families(payload_names, releases_of, "payload")
+    other_names, web_reds_o = fold_web_families(other_names, releases_of, "installer/other")
+    web_reds = web_reds_p + web_reds_o
+
+    # --- what the sidecars say, in the run that can afford the reads -------------------------------
+    # The fold proves the pair is there; this proves the sidecar tells the truth about its manifest. It
+    # costs one read per pair through the Worker's /gh door, so it rides the daily run rather than the
+    # hourly one: RF_LIST_READ=1 (the daily cross-check) or RF_SIDECAR_READS=1 turns it on.
+    sidecar_unreadable = 0
+    if os.environ.get("RF_LIST_READ") or os.environ.get("RF_SIDECAR_READS"):
+        pairs = payload_pairs + other_pairs
+        disagree, unreadable_names = [], []
+        for base, side in pairs:
+            rels_b = _rels.get(base) or []
+            digs_b = _digs.get(base) or []
+            if not rels_b:
+                sidecar_unreadable += 1
+                unreadable_names.append(base + " (no release recorded)")
+                continue
+            # The sidecar is looked for in each release the name is recorded in, newest first, and the
+            # digest it is held against is that release's own. A name can be duplicated across releases
+            # where only some of them carry the sidecar - measured 2026-12-16: FORGE's and PRISM's three
+            # desktop sidecars 404 in forge-desktop-v1.0.42 and prism-desktop-v1.0.103 while the same
+            # names are served by later releases - so reading only the newest would call a pair
+            # unreadable when the pair is fine one release over.
+            state, stated, tag, want = "unreadable", None, (rels_b[0] if rels_b else "?"), ""
+            for i, t in enumerate(rels_b[:3]):
+                w = digs_b[i] if i < len(digs_b) else ""
+                text = read_sidecar(side, t)
+                st, sd = sidecar_verdict(base, w, side, text)
+                if st != "unreadable":
+                    state, stated, tag, want = st, sd, t, w
+                    break
+                state, stated, tag, want = st, sd, t, w
+            if state == "disagree":
+                disagree.append((side, tag, stated, want))
+            elif state == "unreadable":
+                sidecar_unreadable += 1
+                unreadable_names.append("%s in %s" % (side, tag))
+        print("SIDECAR CONTENTS: %d pair(s) read | %d disagree | %d unreadable"
+              % (len(pairs) - sidecar_unreadable, len(disagree), sidecar_unreadable))
+        if unreadable_names:
+            print("  not read: " + ", ".join(sorted(unreadable_names)))
+        for side, tag, stated, want in disagree:
+            print("RED: %s in %s states %s, but %s is recorded as %s - a pair that is present and disagrees "
+                  "is a silent lie about a digest, which is worse than a missing pair"
+                  % (side, tag, stated, side[:-7], want))
+        if disagree:
+            return 1
+        if pairs and sidecar_unreadable == len(pairs):
+            print("COULD-NOT-RUN: no sidecar could be read, so whether any of them states its manifest's "
+                  "digest was not measured")
+            return 3
+    basis_label = (("duplicate-names.json payload/installer, sidecars and web families folded" if file_only
+                    else "release lists classify_name, sidecars and web families folded"))
     rev = reviewed_baseline(REVIEWED_BASELINE, basis_label)
     classes = {"basis": basis_label, "payload": len(payload_names), "other": len(other_names),
                "payload_names": sorted(n for n, _ in payload_names),
@@ -838,6 +1253,12 @@ def main():
                "total": len(payload_names) + len(other_names),
                "measured_from_feed": (dupfeed or {}).get("generated") or feed.get("generated") or "unknown",
                "source": source, **classes_extra}
+    if web_reds:
+        # A family with two ids in one release is the ambiguity the payload class exists for, and it is
+        # not a growth: it is wrong now, whatever the count says.
+        for line in web_reds:
+            print("RED: " + line)
+        return 1
     dp = classes["payload"] - rev["payload"] if rev else 0
     do = classes["other"] - rev["other"] if rev else 0
     payload_grew = bool(rev) and dp > 0

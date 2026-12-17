@@ -1,0 +1,265 @@
+{
+ "locale": "az",
+ "why": "One term per interface noun for this language, so a label is decided once instead of translated again on every pass. Decided by the language lane (Instinct) on 2026-12-14; the status on each entry says how many independent paths produced the term, because agreement is not correctness - two engines that both echo the English agree perfectly.",
+ "nouns": {
+  "Showers": {
+   "english": "Showers",
+   "term": "duşlar",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "duşlar"
+    ],
+    "worker_m2m": "duşlar",
+    "google": "Yağışlar"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Storm": {
+   "english": "Storm",
+   "term": "fırtınası",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "fırtınası"
+    ],
+    "worker_m2m": "fırtınası",
+    "google": "Fırtına"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Fog": {
+   "english": "Fog",
+   "term": "Qırmızı",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Qırmızı"
+    ],
+    "worker_m2m": "Qırmızı",
+    "google": "Duman"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Rain": {
+   "english": "Rain",
+   "term": "Yağış",
+   "agreement": "3 of 3 paths",
+   "from": {
+    "fleet": [
+     "Yağış"
+    ],
+    "worker_m2m": "Yağış",
+    "google": "Yağış"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Snow": {
+   "english": "Snow",
+   "term": "Səyahət",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Səyahət"
+    ],
+    "worker_m2m": "Səyahət",
+    "google": "qar"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Admin": {
+   "english": "Admin",
+   "term": "Adəmə",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Adəmə"
+    ],
+    "worker_m2m": "Adəmə",
+    "google": "Admin"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Internet": {
+   "english": "Internet",
+   "term": "İnternet",
+   "agreement": "3 of 3 paths",
+   "from": {
+    "fleet": [
+     "İnternet"
+    ],
+    "worker_m2m": "İnternet",
+    "google": "İnternet"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "OFFLINE": {
+   "english": "OFFLINE",
+   "term": "Offline xəbər",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Offline xəbər",
+     "OFLAYN"
+    ],
+    "worker_m2m": "Offline xəbər",
+    "google": "OFFLINE"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Pin": {
+   "english": "Pin",
+   "term": "Pin ilə",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Bərkit",
+     "Pin ilə"
+    ],
+    "worker_m2m": "Pin ilə",
+    "google": "Pin"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "App": {
+   "english": "App",
+   "term": "Tətbiq",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Tətbiq"
+    ],
+    "worker_m2m": "App ilə",
+    "google": "Tətbiq"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Nebula": {
+   "english": "Nebula",
+   "term": "Dumanlıq",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Dumanlıq"
+    ],
+    "worker_m2m": "",
+    "google": "Dumanlıq"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Galaxy": {
+   "english": "Galaxy",
+   "term": "Qalaktika",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Qalaktika"
+    ],
+    "worker_m2m": "Galaksiya",
+    "google": "Qalaktika"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Cloud Identity & Sync": {
+   "english": "Cloud Identity & Sync",
+   "term": "Cloud Identity & Sync",
+   "agreement": "1 of 2 paths",
+   "from": {
+    "fleet": [],
+    "worker_m2m": "",
+    "google": "Cloud Identity & Sync"
+   },
+   "status": "proposed, one path only - needs a reader"
+  },
+  "Kernel": {
+   "english": "Kernel",
+   "term": "Kernel",
+   "agreement": "1 of 2 paths",
+   "from": {
+    "fleet": [],
+    "worker_m2m": "",
+    "google": "Kernel"
+   },
+   "status": "proposed, one path only - needs a reader"
+  },
+  "Orbit": {
+   "english": "Orbit",
+   "term": "Orbitlər",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Orbita",
+     "Orbitlər"
+    ],
+    "worker_m2m": "Orbitlər",
+    "google": "Orbit"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Gradient": {
+   "english": "Gradient",
+   "term": "Qradient",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Qradient"
+    ],
+    "worker_m2m": "Gradientlər",
+    "google": "Qradient"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Dune": {
+   "english": "Dune",
+   "term": "Dünən",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Dünən"
+    ],
+    "worker_m2m": "Dünən",
+    "google": "Dune"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Zoom": {
+   "english": "Zoom",
+   "term": "Zoya",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Zoya"
+    ],
+    "worker_m2m": "Zoya",
+    "google": "Zoom"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Auto": {
+   "english": "Auto",
+   "term": "Avtomatik",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Avtomatik"
+    ],
+    "worker_m2m": "avtomobili",
+    "google": "Avtomatik"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "App Runtime": {
+   "english": "App Runtime",
+   "term": "Proqramın icra müddəti",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Proqramın icra müddəti"
+    ],
+    "worker_m2m": "İstirahət vaxtı",
+    "google": "Proqramın icra müddəti"
+   },
+   "status": "proposed, two paths agree"
+  }
+ }
+}

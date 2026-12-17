@@ -1,0 +1,23 @@
+# Debt for tools/release/no-has-selector.mjs, and it only shrinks.
+#
+# A finding listed here is named on every run and does not fail it; a finding that is NOT here fails
+# the run, by name. An entry whose finding is gone is an error, so this file cannot rot: the commit
+# that fixes a finding takes its line out.
+#
+# One entry per line: the file, a space, and the selector line as the check prints it (whitespace
+# collapsed, cut at 80 characters).
+#
+# Why the rule exists: a WebView older than Chrome 105 does not fail to match a :has() selector, it
+# refuses to parse it - "Failed to execute 'querySelector': '#root:has(.window:not(.min))' is not a
+# valid selector" - and a stylesheet drops a rule it cannot parse. CORTEX proved it on a device on
+# 2026-12-15; EON's eleven were moved onto a class the same day (commit aa491301). A rule inside
+# @supports selector(:has(*)) is not debt and is not listed: it cannot apply where the condition will
+# not parse, so it degrades to the plain rule beside it.
+#
+# 2026-12-15, found by this check on its first run over the tree: the LUCID lane's last unguarded one.
+# LUCID's other five are already inside @supports guards. The LUCID lane was asked to fix this line
+# today, and its fix takes this row out.
+#
+# Empty on 2026-12-15, and it emptied the way it is meant to: LUCID's lane wrote the page's inline rules as
+# body[data-otacard-up] in the same commit that took out its other six, the check read clean across all 24
+# files with no debt file at all, and the row came out rather than staying as a debt that had been paid.

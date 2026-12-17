@@ -6,16 +6,28 @@
    usage: node tools/release/mirror-live.mjs --base https://cortex-datum.pages.dev --into cortex/desk-src/app
    exits 1 and names the files when anything is missing, stale, or extra. */
 import { createHash } from 'node:crypto';
-import { mkdirSync, writeFileSync, readdirSync, statSync, readFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, readdirSync, statSync, readFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 const arg = (name, def) => { const i = process.argv.indexOf('--' + name); return i > -1 ? process.argv[i + 1] : def; };
 const BASE = arg('base', 'https://cortex-datum.pages.dev').replace(/\/$/, '');
 const INTO = arg('into', 'cortex/desk-src/app');
+/* --from-dir <dir>: take the web from a directory instead of the live site, the manifest from <dir>/manifest-files.json
+   and every file from <dir>. The Windows leg uses it on the site tree built from the COMMIT being packaged, so the
+   package is a function of the commit and not of whatever deploy happens to be live (on 2026-12-14 another lane's
+   deploy put a different tree live, and a package that mirrors the live site turned that into a red build here). */
+const FROM = arg('from-dir', null);
 /* Files the package carries that the site does not serve. A decision, written down, so an extra file
    is never an accident and never a silent deletion. */
 const ALLOW_EXTRA = new Set((arg('allow-extra', 'aethon-auth.js') || '').split(',').map((s) => s.trim()).filter(Boolean));
-const KEEP = new Set(['web-taken.txt', 'manifest-files.json', '_headers']);
+/* Files that are in the package and legitimately absent from the manifest. manifest-files.json cannot
+   describe itself, and it cannot describe version.json either: version.json carries source_commit, the sha of
+   the commit the build ran at, so its bytes differ on every build and a manifest that hashed it could never
+   converge - the reasoning is written out in cortex/site-src/tools/stamp-manifest.mjs, and the second-tree
+   check compares version.json byte for byte with source_commit exempted. So the allowance is the manifest's
+   own declared scope, not a hole: measured 2026-12-14, CORTEX's Windows leg failed here with
+   "files in the package that the site does not serve (1): version.json" on a site that served it with 200. */
+const KEEP = new Set(['web-taken.txt', 'manifest-files.json', 'version.json', '_headers']);
 /* Served by the site, deliberately not shipped inside the app. Each entry carries its reason so the
    next person reads a decision rather than a gap. auditor-portal.html is the auditor sign-in screen:
    internal tooling, inert without credentials, and not a screen a consumer build should offer. */
@@ -31,6 +43,13 @@ const sha = (buf) => createHash('sha256').update(buf).digest('hex');
 // So: ask, and if the answer is not usable ask once more with a cache-buster. The status, the type
 // and the start of the body go in the log either way, so the next reader can tell which side failed.
 async function readManifest(attempt) {
+  if (FROM) {
+    let json = null;
+    try { json = JSON.parse(readFileSync(join(FROM, 'manifest-files.json'), 'utf8')); } catch (e) { json = null; }
+    const paths = json && json.files ? Object.keys(json.files) : [];
+    console.log('manifest from ' + FROM + ': ' + paths.length + ' files');
+    return { ok: paths.length > 0, status: 'file', json, paths, head: 'no usable ' + join(FROM, 'manifest-files.json') };
+  }
   const url = BASE + '/manifest-files.json' + (attempt > 1 ? '?cb=' + Date.now() : '');
   const res = await fetch(url, { cache: 'no-store' });
   const body = await res.text();
@@ -51,7 +70,7 @@ if (!m.ok) {
 if (!m.ok) { console.log('FAIL the site published no usable file list: status ' + m.status + ', body ' + m.head); process.exit(1); }
 const manifest = m.json;
 const paths = m.paths;
-console.log('live build ' + manifest.build + ', ' + paths.length + ' files');
+console.log('live build ' + manifest.build + ', ' + paths.length + ' files' + (FROM ? ' (source: the committed tree built at this commit, ' + FROM + ', not the live site)' : ''));
 
 /* The mirror writes into a checkout, so a file someone edited there and has not committed is about to
    be replaced by the site's copy without a word. That is the arrow pointing the other way: the source of
@@ -94,9 +113,14 @@ for (const p of paths) {
   let got = null;
   try { got = readFileSync(join(INTO, p)); } catch {}
   if (got && sha(got) === want) { wrote.push(p); continue; }
-  const r = await fetch(BASE + '/' + p, { cache: 'no-store' });
-  if (!r.ok) { missing.push(p + ' (HTTP ' + r.status + ')'); continue; }
-  const buf = Buffer.from(await r.arrayBuffer());
+  let buf;
+  if (FROM) {
+    try { buf = readFileSync(join(FROM, p)); } catch (e) { missing.push(p + ' (not in ' + FROM + ')'); continue; }
+  } else {
+    const r = await fetch(BASE + '/' + p, { cache: 'no-store' });
+    if (!r.ok) { missing.push(p + ' (HTTP ' + r.status + ')'); continue; }
+    buf = Buffer.from(await r.arrayBuffer());
+  }
   if (sha(buf) !== want) { stale.push(p + ' (served ' + sha(buf).slice(0, 12) + ', list says ' + want.slice(0, 12) + ')'); continue; }
   mkdirSync(dirname(join(INTO, p)), { recursive: true });
   writeFileSync(join(INTO, p), buf);
@@ -120,6 +144,17 @@ const walk = (dir, base = '') => readdirSync(dir).flatMap((n) => {
 });
 const inPackage = walk(INTO).map((p) => p.split('\\').join('/'));
 const extra = inPackage.filter((p) => !(p in manifest.files) && !ALLOW_EXTRA.has(p) && !KEEP.has(p) && !EXCLUDE.has(p));
+
+/* An allowance for a file the manifest does not describe is only honest if the site actually serves it.
+   version.json is the one that matters: it is kept out of the manifest on purpose, so the package may carry
+   it, and this asks the host whether it is there rather than assuming the allowance is deserved. */
+if (inPackage.includes('version.json')) {
+  const vres = FROM ? { ok: existsSync(join(FROM, 'version.json')), status: 'missing in ' + FROM } : await fetch(BASE + '/version.json', { cache: 'no-store' });
+  if (!vres.ok) {
+    console.log('FAIL the package carries version.json and the site does not serve it (HTTP ' + vres.status + '), so the allowance it is kept under is not deserved');
+    process.exit(1);
+  }
+}
 
 console.log('packaged ' + wrote.length + ' of ' + paths.length + ' files, ' + inPackage.length + ' in the folder');
 if (ALLOW_EXTRA.size) console.log('allowed extras: ' + [...ALLOW_EXTRA].join(', '));

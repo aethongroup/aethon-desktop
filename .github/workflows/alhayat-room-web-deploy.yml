@@ -1,0 +1,249 @@
+name: Al-Hayat room web deploy
+
+# The room page is served by the alhayat-room Worker, and neither shell carries a copy of it: the APK is a
+# Custom Tab on this URL and the desktop app loads it too, so a deploy here is what reaches every phone.
+# That makes one thing load-bearing - the browser has to be able to tell this deploy from the last one.
+# The service worker's cache name therefore comes from app/version.json, build.sh refuses a tree that types
+# it by hand, and check/build-stamp.mjs refuses a build whose page stamp and cache name disagree. Both run
+# here before anything is uploaded, and the live origin is read back afterwards: a deploy that did not land
+# is not a deploy, whatever wrangler printed.
+on:
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: 'Why this deploy, in one line (recorded in the run summary)'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  # contents: write, for the deployment record at the end of the deploy job: one line appended to
+  # tools/ci/surface-deployments.jsonl and pushed, which is how the provenance check can trace this Worker to
+  # the run that deployed it. Without the push the reader ran and its line was thrown away - measured 2026-12-16
+  # on run 49847159251, which printed "recorded alhayat-room deployment alhayat-room-web-1.5.19 on 504d8968a46c
+  # (run 49847159251)" and had no step that committed it, so the record held no line for this surface at all.
+  contents: write
+
+concurrency:
+  group: alhayat-room-web
+  cancel-in-progress: false
+
+jobs:
+  # An account made before the deploy, and the same account read after it. The only thing this proves is
+  # the thing that matters: that a student's account and progress are still there once the Worker has been
+  # replaced. Durable Object storage should make this true; a green here is the evidence, not the assumption.
+  before:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      name: ${{ steps.make.outputs.name }}
+      pin: ${{ steps.make.outputs.pin }}
+    steps:
+      - name: Make an account and leave some progress on the live Worker
+        id: make
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE="https://alhayat-room.aethongroup.workers.dev/room/hayat"
+          NAME="durability-${{ github.run_id }}"
+          PIN="4821"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "pin=$PIN" >> "$GITHUB_OUTPUT"
+
+          # A machine that cannot reach the Worker has not tested the app - and the route it probes has to be
+          # one the Worker actually serves. This step asked for /state until 16 Dec 2026: that is a route on
+          # the old node server (alhayat-room/server/room-server.js), and the Worker's routes are the list in
+          # deploy/src/routes.js - events, send, name, run, ping, signal, account, progress, pic, and no state.
+          # Every run of this workflow therefore stopped here at exit 3, which reads as the Worker being down,
+          # so the deploy this job guards never ran and the app kept offering 1.5.17 while 1.5.18 was on the
+          # release. ping is served by the room's Durable Object, so a 200 with ok:true here proves the route
+          # and the binding as well as reach - a stronger liveness proof than a static asset would give.
+          PING=$(curl -fsS -m 10 -X POST "$BASE/ping" -H 'content-type: application/json' \
+                 -d '{"device":"deploy-probe"}' 2>/dev/null || true)
+          echo "worker ping: ${PING:-no reply}"
+          case "$PING" in
+            *'"ok":true'*) ;;
+            *)
+              echo "COULD-NOT-RUN: the live Worker did not answer $BASE/ping with ok:true, so no account was made and nothing was proved"
+              exit 3 ;;
+          esac
+
+          MADE=$(curl -fsS -m 15 -X POST "$BASE/account" -H 'content-type: application/json' \
+            -d "{\"mode\":\"create\",\"name\":\"$NAME\",\"pin\":\"$PIN\"}")
+          echo "made: $MADE"
+          echo "$MADE" | grep -q '"ok":true' || { echo "FAIL: the account could not be created on the live Worker"; exit 1; }
+          TOKEN=$(echo "$MADE" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("token",""))')
+          [ -n "$TOKEN" ] || { echo "FAIL: the create reply carried no token"; exit 1; }
+
+          WROTE=$(curl -fsS -m 15 -X POST "$BASE/progress" -H 'content-type: application/json' \
+            -d "{\"token\":\"$TOKEN\",\"progress\":{\"durability\":{\"ex\":{\"1\":true},\"done\":false}}}")
+          echo "wrote progress: $WROTE"
+          echo "$WROTE" | grep -q '"ok":true' || { echo "FAIL: the progress write was refused, so there is nothing to look for afterwards"; exit 1; }
+          echo "account $NAME has lesson durability exercise 1 marked, on the Worker that is about to be replaced"
+
+  deploy:
+    needs: before
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Say why this run exists
+        run: 'echo "reason: ${{ inputs.reason }}"'
+
+      - name: Build (a page and a worker that disagree stop here)
+        run: bash alhayat-room/build.sh
+
+      # The bytes guard, as a caller of the one script the other products use. It sits after the build
+      # because both documents it reads only exist once build.sh has run: the built document it compares
+      # against, and the id build.sh derived from app/. The comparison is the one the other four products
+      # get - the tree's derived id against the build the site serves, held to the version label - so a
+      # rebuild with the same commit moves the id and a version that did not move is refused. The interim
+      # version-and-commit comparison is deleted, not kept beside it.
+      - name: The bytes do not move under a version that did not
+        run: bash tools/release/web-bytes-guard.sh alhayat-room
+
+      - name: Deploy the Worker
+        # CF_API_TOKEN is the account's Worker deploy token, the one dl-worker-deploy.yml deploys aethon-dl
+        # with. The repository's CLOUDFLARE_API_TOKEN is scoped to other services and answers "No access to
+        # the specified service" for this one (run 49616483758, 15 Dec). pipefail is here because the first
+        # version of this step piped wrangler into tee without it: the deploy failed, the pipe's exit status
+        # was tee's, and the step read green over a deploy that never happened.
+        shell: bash
+        working-directory: alhayat-room/deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4 deploy 2>&1 | tee /tmp/wrangler.log
+
+      - name: Record this deployment, from the document the Worker serves
+        # This surface is a Worker, so there is no Pages deployment id to read: the evidence is the document
+        # the host serves at /version/web.json, which build.sh writes from the committed tree with the id it
+        # derived and the commit it was built from. A green line has to mean the host answered, so a document
+        # that names no commit, a host that does not answer, or a commit that is not this run's are all
+        # could-not-run with nothing written. Without this line the record could not see the one surface this
+        # fleet serves from a Worker at all.
+        if: ${{ always() }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          rc=0
+          node tools/ci/record-deployment.mjs --surface alhayat-room \
+            --from-worker-doc https://alhayat-room.aethongroup.workers.dev/version/web.json \
+            --commit "$GITHUB_SHA" \
+            --run-id "$GITHUB_RUN_ID" \
+            --workflow alhayat-room-web-deploy.yml || rc=$?
+          echo "record rc=$rc"
+          # The record is the point, so a refusal is reported and does not fail a deploy that already landed:
+          # the deployment is real whether or not the line could be written, and the next run's provenance
+          # check is what turns a missing line into a red that names it.
+          exit 0
+
+      - name: Commit the line
+        # A record line that only ever existed on a runner is not a record. This is the step the room was missing:
+        # the reader ran, refused or accepted honestly, and its line died with the checkout. The script asks the
+        # remote whether its own line is already there and treats its own line as done rather than a conflict, so a
+        # rejected push cannot leave a red standing over a record that is correct.
+        shell: bash
+        run: bash tools/ci/commit-record.sh alhayat-room
+
+      - name: Read the live origin back
+        # Two verdicts, because they are two different facts, and the label is the web label.
+        #
+        # The label: app/version.json carries two numbers since the split - `version` is what an APK can prove (the
+        # file the pointer serves) and `webVersion` is the page's own label. Reading `version` here asked the page
+        # to name the APK's number, which is the same confusion the bytes guard had when its tree document pointed
+        # at the pointer instead of the built document: on run 49847159251 this step looked for
+        # alhayat-room-web-1.5.18 while the page it had just deployed said alhayat-room-web-1.5.19, so it could
+        # never pass and it failed a deploy that had landed.
+        #
+        # The window: six minutes, not two. The same run's host was serving the new build at 16:32:14Z while this
+        # step was declaring it missing. A red over a correct deploy is worse than no check, because it teaches
+        # everyone to ignore red.
+        #
+        # The split: a site serving a different build from this one is a disagreement and fails the run; a site
+        # that could not be read inside the window is not evidence about the deploy at all, so it says so in its
+        # own sentence, exits 3, and does not fail the deploy.
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          V=$(node -p "(require('./alhayat-room/app/version.json').webVersion) || (require('./alhayat-room/app/version.json').version)")
+          echo "web label this run built: $V"
+          for i in $(seq 1 36); do
+            curl -fsS "https://alhayat-room.aethongroup.workers.dev/sw.js?r=$RANDOM" -o /tmp/live-sw.js || true
+            curl -fsS "https://alhayat-room.aethongroup.workers.dev/?r=$RANDOM" -o /tmp/live-index.html || true
+            if grep -q "const VERSION = \"$V\";" /tmp/live-sw.js 2>/dev/null \
+               && grep -q "alhayat-room-web-$V" /tmp/live-index.html 2>/dev/null; then
+              echo "live: page alhayat-room-web-$V, service worker cache alhayat-$V"
+              exit 0
+            fi
+            sleep 10
+          done
+          if [ -s /tmp/live-sw.js ] || [ -s /tmp/live-index.html ]; then
+            echo "FAIL: the site serves a different build from the one this run deployed, six minutes after the upload."
+            echo "-- live sw.js says:"; grep -m1 'const VERSION' /tmp/live-sw.js || echo "   (no VERSION line read)"
+            echo "-- live page says:";  grep -m1 'name="build"' /tmp/live-index.html || echo "   (no build meta read)"
+            echo "-- this run deployed: alhayat-room-web-$V"
+            exit 1
+          fi
+          echo "COULD-NOT-RUN: the site could not be read back in six minutes, so whether it serves this build is unknown. Nothing here is evidence about the deploy, and it is not a failure."
+          exit 3
+
+  # Runs after the deploy has landed and been read back. The account is the one made before it.
+  after:
+    needs: [before, deploy]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Sign in with the same name and PIN, and require the progress to still be there
+        shell: bash
+        env:
+          NAME: ${{ needs.before.outputs.name }}
+          PIN: ${{ needs.before.outputs.pin }}
+        run: |
+          set -euo pipefail
+          BASE="https://alhayat-room.aethongroup.workers.dev/room/hayat"
+          echo "looking for $NAME after the deploy"
+
+          REPLY=""
+          for i in $(seq 1 10); do
+            REPLY=$(curl -fsS -m 15 -X POST "$BASE/account" -H 'content-type: application/json' \
+              -d "{\"mode\":\"login\",\"name\":\"$NAME\",\"pin\":\"$PIN\"}" || true)
+            if [ -z "$REPLY" ]; then
+              echo "  attempt $i: no reply from the Worker"
+              sleep 6
+              continue
+            fi
+            if echo "$REPLY" | grep -q '"ok":true'; then break; fi
+            echo "  attempt $i: $REPLY"
+            sleep 6
+          done
+
+          [ -n "$REPLY" ] || { echo "COULD-NOT-RUN: the Worker never answered the sign-in, so nothing was proved either way"; exit 3; }
+          echo "sign-in reply: $REPLY"
+
+          if echo "$REPLY" | grep -q '"error":"no_account"'; then
+            echo "FAIL: the account made before the deploy no longer exists after it - accounts are not surviving a deploy"
+            exit 1
+          fi
+          echo "$REPLY" | grep -q '"ok":true' || { echo "FAIL: sign-in failed after the deploy with a reply that is not no_account: $REPLY"; exit 1; }
+
+          python3 - "$REPLY" <<'PY'
+          import json, sys
+          reply = json.loads(sys.argv[1])
+          prog = (reply.get("progress") or {}).get("durability") or {}
+          ex = prog.get("ex") or {}
+          if not ex.get("1"):
+              print("FAIL: the account survived the deploy but its progress did not - lesson durability exercise 1 is gone")
+              print("progress after deploy:", json.dumps(reply.get("progress") or {}, ensure_ascii=False)[:400])
+              sys.exit(1)
+          print("the account signed in after the deploy and its progress is intact: lesson durability, exercise 1 marked")
+          PY

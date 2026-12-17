@@ -22,7 +22,7 @@
 // Until then /gh must not fail alone, so it does not: see fallback().
 
 var REPO_DEFAULT = "aethongroup/aethon-desktop";
-var CACHE_VERSION = "v34";
+var CACHE_VERSION = "v35";
 
 /* The generated download document. The router answers a version question from this document instead of
    enumerating releases and tags on every request: that walk grew with the release feed until one read of
@@ -93,21 +93,54 @@ function versionIsNewer(a, b, pre) {
    Two tags from different families cannot be compared with one prefix, so each is parsed with the
    prefix it actually carries. A tag that does not parse loses to one that does. */
 function newestTagFor(env, repo, prefixes, refresh) {
-  var chain = Promise.resolve(null);
-  prefixes.forEach(function (pre) {
-    chain = chain.then(function (best) {
-      return tagsFor(env, repo, pre, refresh).then(function (t) {
-        if (!t || !t.ok || !t.tags || !t.tags.length) return best;
-        var sorted = t.tags.slice().sort(function (a, b) { return cmpTagsDesc(a, b, pre); });
-        var candidate = sorted[0];
-        if (!candidate) return best;
-        if (!best) return candidate;
-        var bestPre = prefixes.filter(function (x) { return familyMatch(best, x); })[0] || pre;
-        return newerAcross(candidate, pre, best, bestPre) ? candidate : best;
-      }).catch(function () { return best; });
+  /* Held for the same minute the edge holds the answer, because this is the expensive part of a version
+     check: it reads the release list. Measured 2026-12-16 22:37: two reads of /version/prism/android
+     took about eight seconds each and the edge cached neither, so every phone checking for an update was
+     paying a GitHub read. A cached miss is one request a minute per family rather than one per caller. */
+  var newestKey = "https://dl.edge-cache/" + CACHE_VERSION + "/newest/" + repo + "/" + (prefixes || []).join(",");
+  return cachedJson(newestKey, refresh, function () { return computeNewestTag(env, repo, prefixes, refresh); })
+    .then(function (t) { return t || null; });
+}
+
+function computeNewestTag(env, repo, prefixes, refresh) {
+  /* By PUBLICATION TIME, from the release list, which is already ordered by it.
+     This used to sort tag names with cmpTagsDesc, which parses a version out of the name. That is right
+     for a tag that carries one (eon-desktop-v1.2.3) and wrong for a tag that carries a commit-derived
+     build id: PRISM's web tags are prism-web-v1a50dd0 tonight and prism-web-v4961798 from 2026-12-10,
+     and the sort read "1a50dd0" as 1, so it named the ten-day-old release as the newest. Every /version
+     answer for PRISM web then said document_behind against a tag older than the one it was serving - a
+     flag that can never clear, about a release that is not newer at all.
+     A tag name is not an ordering. The release list is (CREATED_AT DESC, one cached read that the walk
+     already makes), so the newest tag is the first release on it whose tag belongs to the family.
+     A list that cannot be read returns null rather than a guess: the caller then answers from the
+     document, which is the row the feed serves, and does not claim anything is behind. */
+  return releases(env, repo, refresh, 1).then(function (list) {
+    /* Sorted here rather than trusting the order the list arrives in. The API asks for CREATED_AT
+       descending and the stub in tests/dl-route-families.mjs answers in fixture order, which is not
+       newest-first - so a "first match" would have been right in production and wrong in the gate, and a
+       gate that is wrong about the thing it checks is worse than no gate. Publication time is the order
+       this function is defined by, so it is the order it applies. */
+    /* releases() hands back a normalised list - {tag, v, url, assets, digests, at} - not the raw GitHub
+       shape. Reading tag_name here found nothing on any entry and the function answered null, which is
+       "nothing is behind" for every row: the tests caught it, and the first version of this fix was
+       reading fields the list does not carry. Both shapes are accepted so a caller holding raw releases
+       cannot break it. */
+    var tagOf = function (r) { return String((r && (r.tag || r.tag_name || r.tagName)) || ""); };
+    var when = function (r) {
+      var raw = r && r.at;
+      var t = typeof raw === "number" && isFinite(raw) ? raw : Date.parse(String((r && (r.published_at || r.created_at)) || ""));
+      return isFinite(t) ? t : 0;
+    };
+    var sorted = (list || []).slice().sort(function (a, b) { return when(b) - when(a); });
+    var found = null;
+    sorted.some(function (r) {
+      var tag = tagOf(r);
+      if (!tag) return false;
+      if ((prefixes || []).some(function (pre) { return familyMatch(tag, pre); })) { found = tag; return true; }
+      return false;
     });
-  });
-  return chain;
+    return found;
+  }).catch(function () { return null; });
 }
 
 /* Is the row the document carries behind the newest tag this route has? Both tags are parsed with the
@@ -179,6 +212,13 @@ function rowFromDocument(doc, key, os, repo) {
     size: row.size,
     sha256: row.sha256,
     published: row.published,
+    /* The build id, when the document carries one. A web row's build is a commit-derived id that the tag
+       and the zip's name carry and that the product's version does not: PRISM's web row is version 1.0.134,
+       build v1a50dd0. The document file has carried .build since the generator started writing web rows,
+       and this function rebuilt the answer field by field and dropped it - so the only way a consumer
+       could learn the build was to parse the tag, which is what PRISM's ship ended up doing. Emitted when
+       present and absent when not, so a document that does not carry it reads exactly as it did before. */
+    ...(row.build === undefined || row.build === null ? {} : { build: row.build }),
     source: "document"
   };
 }
@@ -252,7 +292,16 @@ var PRODUCTS = {
   // family was ever published, so without it the mac route answers "no build published" while a dmg sits
   // on the release.
   eon: { desk: ["eon-desktop-v"], mac: ["eon-mac-v", "eon-desktop-v"], android: ["eon-android-v"], web: ["eon-web-v"] },
-  lucid: { desk: ["lucid-desktop-v"], mac: ["lucid-mac-v"], android: ["lucid-android-v"], web: ["lucid-web-v"] },
+  // LUCID also publishes a desktop tag scoped to one platform: lucid-desktop-linux-v1.10.48 carries the
+  // AppImage and the .deb and no Windows or mac image. It is a third key rather than an entry in desk,
+  // because the standing goal is a Linux build for every product, so a linux-only family will exist per
+  // product rather than once here - and putting it in desk would teach the shared list a tag that answers
+  // nothing for windows or mac.
+  // The windows and mac legs publish their own scoped tags too - lucid-desktop-win-v1.10.49 and
+  // lucid-desktop-mac-v1.10.44 - and neither family was claimed here, so the download lane stopped dead
+  // each time one appeared: an unclaimed tag shape does not just fail to route itself, it takes the page
+  // down for every product. The linux family was added the same way an hour earlier.
+  lucid: { desk: ["lucid-desktop-v"], linux: ["lucid-desktop-linux-v"], win: ["lucid-desktop-win-v"], mac: ["lucid-mac-v", "lucid-desktop-mac-v"], android: ["lucid-android-v"], web: ["lucid-web-v"] },
   // Sentrix is IDENT now, and its Android tags are ident-android-v*. The sentrix-android-v* family
   // stays in the list so an install from before the rename is never orphaned; the newest of the two
   // families wins, so the route follows the rename without a second product.
@@ -281,6 +330,27 @@ var PRODUCTS = {
   // answers the desk and the mac route; its Android build publishes separately because the APK is
   // built by its own gradle project rather than by the desktop workflow.
   alhayat: { desk: ["alhayat-desktop-v"], mac: ["alhayat-desktop-v"], android: ["alhayat-android-v"], web: null },
+  // The hub publishes Linux, Windows and macOS packages on one tag from the shared desktop workflow, so one
+  // prefix answers the desk and the mac route. It is claimed here because a release that exists and cannot be
+  // routed is the worse problem: on 2026-12-16 hub-v1.0.0 carried datum-hub_1.0.0_amd64.deb,
+  // DATUM-1.0.0-Setup.exe and DATUM-1.0.0.AppImage, no family claimed the tag, and the feed quarantined the
+  // row as unrouted so /dl and /latest could not serve a package that was really published.
+  // Whether the hub appears on the site is the user's decision and is not made by adding it here:
+  // derive-downloads carries it as unlisted until he says otherwise.
+  // The Android package rides the same tag: hub-v1.1.0 publishes DATUM-1.1.0.apk beside the desktop
+  // assets, and hub-v1.0.0 does the same with DATUM-1.0.0.apk (read from the release list 2026-12-17).
+  // A family that carries an .apk and is not named here answers "no build published" for android while
+  // the file sits on the release, so the desktop family answers the android route too.
+  hub: { desk: ["hub-v"], mac: ["hub-v"], android: ["hub-v"], web: null },
+  // DATUM TV publishes one Android package per cut on its own tag family; it has no desktop or web payload
+  // yet, so those stay null rather than naming a prefix that would match nothing.
+  "datum-tv": { desk: null, mac: null, android: ["datum-tv-android-v"], web: null },
+  // Al-Hayat Room is the live room at alhayat-room.aethongroup.workers.dev, a different app from alhayat above:
+  // that one is the classroom page at alhayat-789.pages.dev and keeps its own routes, so an install from
+  // before today is never orphaned. The desktop package publishes Linux, Windows and macOS on one tag from the
+  // shared desktop workflow, so the same prefix answers the desk and the mac route; the APK is a Trusted Web
+  // Activity and publishes separately on its own family.
+  "alhayat-room": { desk: ["alhayat-room-desktop-v"], mac: ["alhayat-room-desktop-v"], android: ["alhayat-room-android-v"], web: null },
   // ORION builds an Android system and an ISO. It does not build a Windows app: the Simulator is
   // a separate program that runs ORION's installer on Windows, and it used to be listed here as
   // ORION's desktop family, so /version/orion/windows answered "0.3.4" with a file named
@@ -307,22 +377,6 @@ var PRODUCTS = {
   ferry: { desk: ["ferry-v"], mac: null, android: ["ferry-android-v", "ferry-v"], web: null, hidden: true }
 };
 
-// THE RETIRED TAG PREFIXES, as data. Nothing in this file reads it: no route is built from it, and no
-// prefix in it is added to PRODUCTS above, so /version and /dl answer exactly what they answered
-// before it existed. It exists so the two tables that have to agree about retired names - this router
-// and tools/release/version-parity.mjs - read ONE declaration instead of each carrying its own opinion.
-// Measured cost of the split on 2026-12-14: parity gained omniverse-desktop-v and the router's family
-// list did not, the two tables then disagreed, and the change was reverted. A cut under a retired
-// prefix that no list carries is invisible: it reads as a lag that never heals, forever.
-//
-// shape: { product: { plat: ["retired-prefix", ...] } }
-// cortex was omniverse until the rename; omniverse-desktop-v carries its real desktop releases
-// (v3.1.1, 30 November). ident was sentrix, and its three retired families are still what installs
-// in the wild ask for.
-var RETIRED_PREFIXES = {
-  cortex: { desk: ["omniverse-desktop-v"], mac: ["omniverse-desktop-v"] },
-  ident: { desk: ["sentrix-v"], mac: ["sentrix-mac-v"], android: ["sentrix-android-v"] }
-};
 
 // The product is IDENT, and that is the name every list shows: its releases already say so
 // (sentrix-v2.2.13 carries IDENT-Setup-2.2.13.exe, sentrix-mac-v2.2.16 carries
@@ -350,6 +404,15 @@ var PLATFORMS = ["windows", "linux", "linux-deb", "mac", "mac-intel", "android",
 // live site IS the web version of CORTEX, and a second package would pretend to be something it is
 // not. Same for ORION on Windows: the Simulator is a different product with its own route.
 var NO_BUILD_REASON = {
+  /* ORION Simulator is in the table because ORION OS is active and the simulator may be built; nothing of it
+     has shipped. Measured 2026-12-15: all four /latest/orion-sim/<platform> routes answer 404, the feed
+     carries an orion-sim document with zero platforms, and neither the site root nor the install page
+     mentions it. So it is planned, not shipped - and it stays out of every download surface until it has a
+     build, rather than reading either as a defect or as a mystery to whoever opens this table next. */
+  "orion-sim:desk": "ORION Simulator is planned and not published: no release of it exists, so there is no build to serve yet.",
+  "orion-sim:windows": "ORION Simulator is planned and not published: no release of it exists, so there is no build to serve yet.",
+  "orion-sim:mac": "ORION Simulator is planned and not published: no release of it exists, so there is no build to serve yet.",
+  "orion-sim:android": "ORION Simulator is planned and not published: no release of it exists, so there is no build to serve yet.",
   "cortex:web": "CORTEX's web version is the live site itself, which the desktop package mirrors at build time. There is no separate web package to download, on purpose."
 };
 
@@ -394,6 +457,12 @@ function normOs(os) {
   // row cannot serve both. Until this mapping existed the Worker answered 404 for /dl/<p>/mac-arm64 and
   // mac-x64 while its own asset route served those files perfectly, and the publisher refused 22 rows
   // for it - so the feed could not rebuild and no installed desktop app could see a new release.
+  // Android gets the same treatment the mac builds got, and for the same reason: one row cannot serve
+  // two different files. An x86_64 APK exists for emulators, Chromebooks and the Windows Android layer,
+  // and the generic android route must never hand it to a phone - so the file needs a route of its own
+  // or it has no door at all. Measured 2026-12-15: /latest/stash/android-x86_64 answered 404 while the
+  // file sat on the release, so "served on its explicit route" was only half true.
+  if (v === "android-x86_64" || v === "android-x64" || v === "android-emulator" || v === "android-x86") return "android-x86_64";
   if (v === "mac-arm64" || v === "mac-arm" || v === "macos-arm64" || v === "darwin-arm64") return "mac";
   if (v === "mac-x64" || v === "mac-intel" || v === "macos-x64" || v === "darwin-x64") return "mac-intel";
   return v;
@@ -434,6 +503,19 @@ function prefixesFor(p, os) {
     // is the newer of the two still wins, because the list is date-ordered.
     return (p.mac || []).concat(p.desk || []);
   }
+  if (os === "linux" || os === "linux-deb") {
+    // Same shape as mac above: the per-platform family is a candidate beside the shared desktop one, so
+    // a product that publishes a linux-only desktop tag routes from it while one that does not still
+    // resolves from -desktop-. Date order decides when both exist.
+    return (p.linux || []).concat(p.desk);
+  }
+  if (os === "windows") {
+    // LUCID's windows leg publishes its own scoped tag (lucid-desktop-win-v1.10.49), and before this line
+    // existed windows fell through to p.desk alone: the tag was claimed in PRODUCTS and still unreadable,
+    // because a key nothing consults is not a route. Same shape as linux and mac above - the scoped family
+    // is a candidate beside the shared desktop one, and date order decides when both exist.
+    return (p.win || []).concat(p.desk);
+  }
   if (os === "web") return p.web;
   return p.desk;
 }
@@ -458,6 +540,9 @@ function scoreAsset(name, os) {
   if (os === "linux") return /\.AppImage$/i.test(n) ? 3 : 0;
   if (os === "linux-deb") return /\.deb$/i.test(n) ? 3 : 0;
   if (os === "android") return /\.apk$/i.test(n) ? 3 : 0;
+  // The explicit x86_64 route scores only x86_64 files, so it can never answer with the build a phone
+  // wants - the two routes are separate answers to separate questions, not one answer with a preference.
+  if (os === "android-x86_64") return /\.apk$/i.test(n) && isEmulatorOnlyName(n) ? 3 : 0;
   if (os === "web") return /\.zip$/i.test(n) ? 3 : 0;
   // Mac ships .dmg today and .zip in some releases. Matching the exact format froze a platform on the
   // newest release that still used the old one, so both are candidates and a dmg still outranks a zip.
@@ -485,15 +570,71 @@ function carriesVersion(name) {
   return /\d+\.\d+(\.\d+)*/.test(String(name || ""));
 }
 
+/* A name that says "universal" is a fallback file: it carries more than one ABI so a device the split
+   build cannot serve still has something to install. The door serves the split. On 2026-12-14 it did not:
+   STASH published stash.apk (arm64 only, 55,696,383 bytes) beside stash-universal.apk (both ABIs,
+   99,184,065 bytes), both scored the same for android, the provider listed the universal first, and
+   /latest/stash/android answered with the 99 MB file - so the one link a person opens handed them the
+   fallback and twice the bytes. Upload order decided it, which is the same coin toss this function
+   already refuses for versioned names. */
+function isFallbackName(name) {
+  /* On 2026-12-14 the both-ABI file was renamed from stash-universal.apk to stash-arm.apk, because
+     "universal" was a lie: it carries the two ARM ABIs and an x86_64 device cannot install it. The rule
+     below kept matching only the old word, so the renamed file stopped being recognised as a fallback and
+     the door went back to upload order - measured 2026-12-15, /latest/stash/android still answered with
+     the 99 MB file while stash.apk was 55 MB. A name rule that only knows the old name of a thing is a
+     rule that silently stops working the day the thing is renamed.
+     -arm matches the both-ABI file; arm64 does not, because the word boundary after "arm" is what the
+     expression requires and "arm64" has a digit there. */
+  var n = String(name || "");
+  return /(^|[-_.])universal([-_.]|$)/i.test(n) || /(^|[-_.])arm([-_.]|$)/i.test(n);
+}
+
+/* THE RULE, in one line: for android, the file a phone gets is chosen by what a phone can install, never
+   by the order the provider lists the assets in. A name that carries a version wins a tie; a fallback or
+   an emulator-only file loses one; anything else is decided by those rules and not by upload order. Any
+   new file that lands under a new name must be one of those three, or it becomes the coin toss again.
+   The two failures behind this paragraph were both "a rule that only knew the old name of a thing":
+   stash-universal.apk renamed to stash-arm.apk (2026-12-14) and stash-x86_64.apk arriving beside it
+   (2026-12-15), each of which handed phones a file they could not use.
+
+   A file built for emulators and x86 tablets is not the file a phone wants. Measured 2026-12-15: the
+   moment STASH published stash-x86_64.apk beside stash.apk, /latest/stash/android answered with the
+   x86_64 file - every .apk scores the same for android, nothing carried a version, and the tie fell to
+   whatever order the provider listed them in. A phone that installs that file cannot run it. So an
+   emulator-only name is demoted the same way a fallback is: it is served when it is the only candidate,
+   or on the explicit per-ABI route, never in place of the build the platform actually wants. */
+function isEmulatorOnlyName(name) {
+  return /(^|[-_.])(x86_64|x86|amd64|intel)([-_.]|$)/i.test(String(name || ""));
+}
+
+/* A release row carries its assets as names in some paths and as {name, digest} or {name, size} objects in
+   others - the GraphQL list keeps the digest, a document row keeps the size, the REST list keeps names.
+   The matcher reads a NAME, so it takes one from either shape instead of scoring "[object Object]" as
+   zero. Measured 2026-12-15: two harnesses answered "carries no android asset" about a release that
+   plainly listed CORTEX-Android-5.85.0-release.apk, because the row reached this function as objects. */
+function assetName(a) {
+  return (a && typeof a === "object") ? String(a.name || "") : String(a || "");
+}
+
 function bestAsset(assets, os) {
-  var best = null, bestScore = 0, bestVersioned = false;
+  var best = null, bestScore = 0, bestVersioned = false, bestFallback = false;
   for (var i = 0; i < assets.length; i++) {
-    var s = scoreAsset(assets[i], os);
+    var name = assetName(assets[i]);
+    var s = scoreAsset(name, os);
     if (!s) continue;
-    var v = carriesVersion(assets[i]);
-    /* The version is a tie-break, not a score. Adding it to the score would let a versioned x64 build
-       tie an unversioned arm64 one on mac, and hand the platform choice back to upload order. */
-    if (s > bestScore || (s === bestScore && v && !bestVersioned)) { bestScore = s; best = assets[i]; bestVersioned = v; }
+    var v = carriesVersion(name);
+    var f = isFallbackName(name);
+    // For android, an x86_64 file is a demotion on top of the fallback rule: a phone cannot install it.
+    if (os === "android" && isEmulatorOnlyName(name)) f = true;
+    /* Both name rules are tie-breaks, not scores. Adding either to the score would let a versioned x64
+       build tie an unversioned arm64 one on mac, and hand the platform choice back to upload order. The
+       fallback rule outranks the version rule: a fallback that carries its version is still a fallback. */
+    if (s > bestScore
+        || (s === bestScore && bestFallback && !f)
+        || (s === bestScore && f === bestFallback && v && !bestVersioned)) {
+      bestScore = s; best = assets[i]; bestVersioned = v; bestFallback = f;
+    }
   }
   return best;
 }
@@ -703,23 +844,61 @@ function releases(env, repo, refresh, maxPages) {
     var headers = { accept: "application/vnd.github+json", "user-agent": "datum-dl-latest" };
     if (env && env.GH_TOKEN) headers.authorization = "Bearer " + env.GH_TOKEN;
     var all = [];
-    function page(n) {
-      return fetch("https://api.github.com/repos/" + repo + "/releases?per_page=100&page=" + n, { headers: headers, signal: AbortSignal.timeout(8000) })
+    /* Read by cursor, not by page number. The REST releases list stops at GitHub's 1,000-result
+       ceiling, and this repository has passed it: measured 2026-12-15, this read answered 950
+       releases with no error at all, so the window was already clipping. A product whose newest
+       release had fallen out of it simply had no rows, and the site then said nothing had been
+       published about a product with a published APK. GraphQL pages by cursor with no ceiling and
+       answers the same fields, so what this returns is the whole list. The page cap stays: it is
+       what keeps a single request inside Cloudflare's subrequest budget.
+       What is refused rather than half-read: a release whose asset list is itself truncated at 100. */
+    var pair = String(repo).split("/");
+    var q = "query($owner:String!,$name:String!,$cursor:String){repository(owner:$owner,name:$name){releases(first:100,after:$cursor,orderBy:{field:CREATED_AT,direction:DESC}){pageInfo{hasNextPage endCursor}nodes{tagName isDraft isPrerelease publishedAt createdAt description url releaseAssets(first:100){pageInfo{hasNextPage}nodes{name digest}}}}}}";
+    /* The loop ends when the cursor says there is nothing after this page - not on a count. A count is
+       a window, and a window that silently truncates is the same defect as the 1,000-result ceiling this
+       read replaced, one layer down: measured 2026-12-15, this worker held 952 releases under a ten-page
+       cap while the repository carried more, so a product whose newest release fell outside it had no
+       rows and the site said nothing had been published about it. The number below is a runaway guard,
+       not a window: 6,000 releases, and reaching it stops the read instead of answering from part of it.
+       maxPages is accepted and ignored for that reason - a caller cannot ask for a short list by accident. */
+    var RUNAWAY_PAGES = 60;
+    function page(cursor, n) {
+      return fetch("https://api.github.com/graphql", {
+        method: "POST",
+        headers: Object.assign({ "content-type": "application/json" }, headers),
+        body: JSON.stringify({ query: q, variables: { owner: pair[0], name: pair[1], cursor: cursor || null } }),
+        signal: AbortSignal.timeout(8000)
+      })
         .then(function (res) {
           if (!res.ok) throw new Error("release feed answered " + res.status);
           return res.json();
         })
-        .then(function (batch) {
-          for (var i = 0; i < batch.length; i++) all.push(batch[i]);
-          // Ten pages, not three. A family that has fallen out of the feed costs a matching-refs
-          // lookup and a release lookup of its own, and /dl/versions asks about every product at
-          // once: three pages meant roughly forty-eight upstream calls for one request, against
-          // Cloudflare's fifty-subrequest ceiling, which is why that route answered 500.
-          if (batch.length === 100 && n < (maxPages || 10)) return page(n + 1);
+        .then(function (ans) {
+          if (ans && ans.errors && ans.errors.length) throw new Error("release feed answered " + String((ans.errors[0] && ans.errors[0].message) || "errors"));
+          var conn = ans && ans.data && ans.data.repository && ans.data.repository.releases;
+          if (!conn || !conn.nodes) throw new Error("release feed answered without a releases connection");
+          for (var i = 0; i < conn.nodes.length; i++) {
+            var nd = conn.nodes[i];
+            if (nd.releaseAssets && nd.releaseAssets.pageInfo && nd.releaseAssets.pageInfo.hasNextPage) throw new Error("release " + nd.tagName + " carries more than 100 assets, so its file list would be read in part");
+            all.push({
+              tag_name: nd.tagName,
+              draft: !!nd.isDraft,
+              prerelease: !!nd.isPrerelease,
+              published_at: nd.publishedAt || null,
+              created_at: nd.createdAt || null,
+              body: nd.description || "",
+              html_url: nd.url || ("https://github.com/" + repo + "/releases/tag/" + encodeURIComponent(nd.tagName)),
+              assets: (nd.releaseAssets && nd.releaseAssets.nodes ? nd.releaseAssets.nodes : []).map(function (a) { return { name: a.name, digest: a.digest || null }; })
+            });
+          }
+          if (conn.pageInfo && conn.pageInfo.hasNextPage) {
+            if (n >= RUNAWAY_PAGES) throw new Error("the release list for " + repo + " did not end after " + RUNAWAY_PAGES + " pages (" + (RUNAWAY_PAGES * 100) + " releases), so this read stopped short of the whole list rather than answering from part of it");
+            return page(conn.pageInfo.endCursor, n + 1);
+          }
           return null;
         });
     }
-    return page(1).then(function () {
+    return page(null, 1).then(function () {
       var list = all
         .filter(function (r) { return !r.draft && !r.prerelease; })
         .map(function (r) {
@@ -1107,6 +1286,24 @@ function textOut(body, status) {
   });
 }
 
+// The newest release under any of these prefixes that actually carries a file for this platform.
+// The list is date-ordered newest first, so the first release with a usable asset is the answer, and
+// the asset test is the same bestAsset() resolve() uses - one rule, two entry points, no second
+// opinion about which file a platform's build is.
+function newestWithAsset(list, prefixes, os) {
+  for (var i = 0; i < (list || []).length; i++) {
+    var rel = list[i];
+    var under = false;
+    for (var j = 0; j < prefixes.length; j++) {
+      if (familyMatch(rel.tag, prefixes[j])) { under = true; break; }
+    }
+    if (!under) continue;
+    var asset = bestAsset(rel.assets, os);
+    if (asset) return { rel: rel, prefix: prefixes[0], asset: asset, lookedBack: true };
+  }
+  return null;
+}
+
 // One line that is true for the exact file being downloaded, or a loud JSON 404.
 async function hashLine(env, product, os, refresh) {
   var key = canonical(product);
@@ -1134,6 +1331,18 @@ async function hashLine(env, product, os, refresh) {
     }, 503);
   }
   var r = resolve(c.list, prefixes, os);
+  // The newest release under the prefix is not always the newest release that carries this platform.
+  // Measured 2026-12-16: REDLINE v0.8.44 publishes windows, linux and mac and no APK, so this route
+  // answered 404 no_asset for redline/android - tag null, no statement about which release it had
+  // looked at - while /version/redline/android named v0.8.43 and datum-dl.pages.dev/sha256 served that
+  // release's digest. One product, two answers, and the hash is the one an updater trusts. /version
+  // already walks back to the newest release that carries the platform; this route now does the same,
+  // over the same list and with the same asset test, so the two cannot disagree about which release a
+  // platform's build comes from. A platform with no build in ANY release still answers no_asset.
+  if (!r.rel || !r.asset) {
+    var back = newestWithAsset(c.list, prefixes, os);
+    if (back) r = back;
+  }
   if (!r.rel || !r.asset) return jsonOut({ error: "no_asset", product: product, os: os, tag: r.rel ? r.rel.tag : null }, 404);
   var hs = hashSource(r.rel.assets, r.asset, os, r.rel.digests);
   if (!hs) {
@@ -1168,15 +1377,21 @@ async function hashHex(env, product, os, refresh) {
   return m ? m[1].toLowerCase() : null;
 }
 
-function jsonOut(obj, status) {
+function jsonOut(obj, status, cacheControl) {
   return new Response(JSON.stringify(obj, null, 2), {
     status: status || 200,
     headers: {
       "content-type": "application/json; charset=utf-8",
-      // Every answer this builds is build metadata: which version a product offers, which assets a
-      // release carries. Five minutes of edge cache is what made the router lag a published build, so
-      // the version answer now ages out in one minute. An updater that asks after a publish sees it.
-      "cache-control": "public, max-age=60",
+      /* Build metadata: which version a product offers, which assets a release carries. Five minutes of
+         edge cache is what made the router lag a published build, so it ages out in a minute.
+         s-maxage is the part that makes the EDGE cache it rather than every caller coming through: a
+         plain max-age is a directive to the client, and the free plan's daily request budget is spent on
+         the floor of apps asking the same question. Measured 2026-12-16: aethon-dl took 28,599 of the
+         account's 33,220 Worker requests, at a flat ~1,400 an hour right through the night, which is
+         steady polling and not our CI. A hundred apps asking one question in a minute should cost one
+         request, not a hundred. A caller that must see its own write passes ?refresh=1 and gets no-store,
+         which is stated at each of those call sites rather than guessed here. */
+      "cache-control": cacheControl || "public, max-age=30, s-maxage=60",
       "access-control-allow-origin": "*"
     }
   });
@@ -1224,6 +1439,29 @@ function missingOut(product, os, repo, prefixes, c, r) {
     return jsonOut({ error: "no_asset", product: product, os: os, repo: repo, tag: checked.tag, version: checkedVersion,
       assets: checked.assets,
       message: product + " " + checkedVersion + " carries no " + os + " asset: the newest release of the family (" + checked.tag + ") has none, and this route does not page back through older releases to find one. A release that carries it fills this row." }, 404);
+  }
+  /* Nothing resolved and nothing failed, which used to leave this route answering lookup_failed with
+     an empty failures list and a null feed_error - a sentence that says "we could not ask GitHub" when
+     the truth was one of two other things. Measured 2026-12-15: alhayat-room answered exactly that,
+     the site read it as "no build has been published yet", and a product with a published APK was
+     described to its own users as unpublished.
+     So say which one it is. A family whose tags the matching-refs lookup saw, but whose releases were
+     not in the list this read returned, is a read that did not reach them - and it says so, with the
+     families and the length of the list. A product with no tags at all was already answered above. */
+  var seenFamilies = prefixes.filter(function (pre) { return (c.counts && c.counts[pre]) > 0; });
+  if (seenFamilies.length) {
+    return jsonOut({
+      error: "lookup_failed",
+      product: product,
+      os: os,
+      repo: repo,
+      prefixes: prefixes,
+      families_seen: seenFamilies,
+      list_length: (c.list || []).length,
+      failures: c.failures,
+      feed_error: c.feedError,
+      message: "the tag families " + seenFamilies.join(", ") + " exist in " + repo + ", and no release carrying them was in the " + (c.list || []).length + " release(s) this route read. So this is a read that did not reach them, not a product without a build: retry, or ask again with ?refresh=1."
+    }, 502);
   }
   return jsonOut({ error: "lookup_failed", product: product, os: os, repo: repo, prefixes: prefixes, failures: c.failures, feed_error: c.feedError }, 502);
 }
@@ -1364,7 +1602,7 @@ function describe(product, os, env, origin, refresh, memo, light) {
        when they are not - so that answer comes from the walk, which reads the tags themselves. */
     return newestTagFor(env, repo, prefixes, refresh).then(function (newest) {
       var behind = !!(newest && newest !== row.tag && documentIsBehind(newest, row.tag, prefixes));
-      if (!behind) return jsonOut(row, 200);
+      if (!behind) return jsonOut(row, 200, refresh ? "no-store" : null);
       /* The document is behind the release list. This route answers the document anyway, and names the
          newer tag as OBSERVED rather than serving it.
 
@@ -1387,7 +1625,7 @@ function describe(product, os, env, origin, refresh, memo, light) {
         observed_version: versionOf({ tag: newest }, observedPrefix) || null,
         observed_note: "the release list carries " + newest + ", which this feed does not serve yet. An updater is only told about builds it can download, so this answer is the row the feed serves; the newer tag is named as observed, not served."
       });
-      return jsonOut(out, 200);
+      return jsonOut(out, 200, refresh ? "no-store" : null);
     });
   });
 }
@@ -1528,6 +1766,196 @@ async function artifacts(request, env, runId, file) {
   });
 }
 
+/* ---- the page a person gets ----------------------------------------------------------------
+ *
+ * /dl/<product> is the link that goes into a message: "here, take the app". Until 2026-12-15 it
+ * answered that link the way it answers a client - it sniffed the user agent and redirected to a file.
+ * Measured that day: a browser on Linux asking for /dl/alhayat was handed a 108 MB AppImage with no
+ * page and no question, and a request that named no platform got 400 os_required, which is a JSON
+ * error in the face of a person who tapped a link.
+ *
+ * So: a request that says it will render HTML gets this page, and a request that does not - curl, an
+ * updater, a plain * / * - keeps exactly the behaviour it had. The page never starts a download by
+ * itself. It names every platform the product is built for, states the version each one resolves to,
+ * and puts the build for the device it is being read on at the top as a button a person taps.
+ *
+ * Every fact on it comes from the generated download document, through the same latestFromDocument()
+ * the /latest route reads, and every link points at /latest/<product>/<os> rather than at a file this
+ * page resolved. That is deliberate and it is the whole rule: this page owns markup, layout and copy,
+ * the routes own what a platform resolves to. A page that worked out its own answer could disagree
+ * with the button next to it, and there would be nothing to say which of the two was right.
+ */
+var PAGE_PLATFORMS = [
+  { os: "android", label: "Android", note: "APK" },
+  { os: "windows", label: "Windows", note: "installer" },
+  { os: "linux", label: "Linux", note: "AppImage" },
+  { os: "linux-deb", label: "Linux", note: "Debian package" },
+  { os: "mac", label: "macOS", note: "Apple silicon" },
+  { os: "mac-intel", label: "macOS", note: "Intel" },
+  { os: "web", label: "Web", note: "browser" }
+];
+
+/* The name a person reads. The document carries a label per product, and three of them are the route
+   name in lower case (nur, alhayat, ferry), so those three are named here rather than shown as they
+   are filed. A product added later falls back to the document's label, then to its own name. */
+/* The name and the one-line description come from the generated document, not from this file. They were
+   here for a day - two products whose names a person could not tell apart needed a line each - and a copy
+   of a fact inside the page is a second place for it to go wrong. The feed carries label and description
+   now; this reads them and nothing else. A product with no description gets no line rather than an
+   invented one, and pageLabel falls back to the product's own name so a new product still has a title. */
+function pageLabel(doc, key) {
+  var p = doc && doc.products && doc.products[key];
+  if (p && p.label) return p.label;
+  return String(key).toUpperCase();
+}
+
+function escHtml(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+
+function humanSize(n) {
+  var b = Number(n);
+  if (!Number.isFinite(b) || b <= 0) return "";
+  if (b >= 1048576) return (b / 1048576).toFixed(b >= 10485760 ? 0 : 1) + " MB";
+  return Math.max(1, Math.round(b / 1024)) + " KB";
+}
+
+var PAGE_CSS = [
+  ':root{color-scheme:dark}',
+  '*{box-sizing:border-box}',
+  'body{margin:0;background:#0b0d10;color:#e9edf3;font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-text-size-adjust:100%}',
+  'main{max-width:34rem;margin:0 auto;padding:1.6rem 1.2rem 3rem}',
+  'h1{font-size:1.55rem;line-height:1.2;margin:.4rem 0 .3rem;letter-spacing:-.01em}',
+  '.sub{color:#98a2b0;margin:0 0 1.4rem;font-size:.95rem}',
+  'a.primary{display:block;text-align:center;padding:1rem;border-radius:.8rem;background:#2f6df6;color:#fff;text-decoration:none;font-weight:600;font-size:1.05rem}',
+  'a.primary small{display:block;font-weight:400;font-size:.82rem;opacity:.9;margin-top:.25rem}',
+  'h2{font-size:.78rem;text-transform:uppercase;letter-spacing:.09em;color:#8b95a3;margin:2rem 0 .2rem;font-weight:600}',
+  'ul{list-style:none;padding:0;margin:0}',
+  'li{border-top:1px solid #1c222a}',
+  'li:first-child{border-top:0}',
+  'li>a.row,li>span.row{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;width:100%;padding:.9rem 0;text-decoration:none}',
+  'li>a.row{color:inherit}',
+  'li b{font-weight:600}',
+  'li em{font-style:normal;color:#8b95a3;font-size:.83rem;margin-left:.4rem}',
+  'li .ver{color:#7fb0ff;white-space:nowrap}',
+  'li>span.row .ver{color:#6d7885;font-size:.83rem;text-align:right;white-space:normal;max-width:62%}',
+  '.note{color:#6d7885;font-size:.83rem;margin:.9rem 0 0}',
+  '.what{color:#c3ccd8;margin:-.1rem 0 .6rem;font-size:.98rem}'
+].join("\n");
+
+function pageOut(html, status) {
+  return new Response(html, {
+    status: status || 200,
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      /* A page that names a version ages with the row it was built from, not longer. */
+      "cache-control": "public, max-age=60"
+    }
+  });
+}
+
+function pageShell(title, body) {
+  return "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n" +
+    "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n" +
+    "<title>" + escHtml(title) + "</title>\n<style>\n" + PAGE_CSS + "\n</style>\n</head>\n<body>\n<main>\n" +
+    body + "\n</main>\n</body>\n</html>\n";
+}
+
+/* Why a platform has no button, in the document's own words when it has any. A row the generator
+   withheld carries its reason, and a product with no builds at all carries one reason for the whole
+   product; only when neither exists does this fall back to the router's own sentence. */
+function whyNoBuild(doc, key, os) {
+  var un = unavailableFromDocument(doc, key, os);
+  if (un && un.reason) return un.reason;
+  var p = doc && doc.products && doc.products[key];
+  if (p && p.no_builds && p.no_builds.reason && (!p.platforms || !Object.keys(p.platforms).length)) return p.no_builds.reason;
+  return noBuildMessage(key, os);
+}
+
+/* Who gets the page. The first version of this asked for Accept: text/html, which is what a browser sends
+   and is not what a bare request sends: curl with no headers sends nothing, and a plain request for
+   /dl/alhayat was answered 400 os_required in JSON - measured 2026-12-15 by main, opening the page as a
+   stranger would. A downloads page a person cannot open is worse than no page, because the direct links
+   still work and nobody notices.
+   So the page is the default, and the one thing that still gets JSON is a client that says it wants JSON
+   and does not say it wants HTML - a contract an updater can rely on and a browser never sends. */
+function prefersJson(request) {
+  var a = request.headers.get("accept") || "";
+  return /application\/json/i.test(a) && !/text\/html/i.test(a);
+}
+
+async function productPage(request, env, product, refresh) {
+  var key = canonical(product);
+  var read = await documentRows(env, refresh);
+  if (!read.ok) {
+    return pageOut(pageShell("Downloads", "<h1>Downloads</h1><p class=\"sub\">The download document could not be read (" + escHtml(read.error) + "), so this page cannot say which builds are current. Try again in a minute.</p>"), 503);
+  }
+  if (!PRODUCTS[key]) {
+    var known = Object.keys(PRODUCTS).map(function (n) {
+      return "<li><a href=\"/dl/" + escHtml(n) + "\">" + escHtml(pageLabel(read.doc, n)) + "</a></li>";
+    }).join("");
+    return pageOut(pageShell("No such product", "<h1>No such product</h1><p class=\"sub\">Nothing here is called \"" + escHtml(product) + "\". These are the products this door serves:</p><ul>" + known + "</ul>"), 404);
+  }
+
+  var label = pageLabel(read.doc, key);
+  var rows = PAGE_PLATFORMS.map(function (pp) {
+    var r = latestFromDocument(read, key, pp.os, repoFor(key));
+    return { pp: pp, row: r.status === 200 ? r.row : null, why: r.status === 200 ? "" : whyNoBuild(read.doc, key, pp.os) };
+  });
+
+  /* What the device reading this page is, in this worker's own words. iOS is named rather than sniffed
+     away: no product here has an iOS build, and a page that shows an iPhone the Android button without
+     saying so is a page that lies to the person holding it. */
+  var mine = normOs(sniffOs(request));
+  var primary = null;
+  for (var i = 0; i < rows.length; i++) if (rows[i].pp.os === mine) primary = rows[i];
+
+  var anyBuild = rows.some(function (x) { return !!x.row; });
+  var sub = anyBuild ? "The newest build we publish, per platform. Pick yours below."
+                     : "Nothing of " + label + " is published for download yet.";
+  if (mine === "ios") sub = label + " has no iOS build. The platforms it does build are listed below.";
+  var body = "<h1>" + escHtml(label) + "</h1>";
+  var described = read.doc.products && read.doc.products[key] && read.doc.products[key].description;
+  if (described) body += "<p class=\"what\">" + escHtml(described) + "</p>";
+  body += "<p class=\"sub\">" + escHtml(sub) + "</p>";
+
+  if (primary && primary.row) {
+    var small = [primary.row.version, humanSize(primary.row.size), primary.pp.note].filter(Boolean).join(" · ");
+    body += "<a class=\"primary\" href=\"/latest/" + escHtml(key) + "/" + escHtml(primary.pp.os) + "\">Download for " +
+      escHtml(primary.pp.label) + "<small>" + escHtml(small) + "</small></a>";
+  }
+
+  /* One reason, printed once. A product that builds for one platform and nothing else (STASH, Al-Mahdy)
+     and a product with no release to offer at all (ORION Simulator) both end up with the same sentence on
+     six or seven rows, which reads as six problems instead of one fact. When every platform that has no
+     build shares one reason, that reason is stated once below the list and the rows stay plain. When the
+     reasons differ, each row carries its own. */
+  var distinct = [];
+  rows.forEach(function (x) {
+    if (x.row) return;
+    var w = x.why || "Not offered";
+    if (distinct.indexOf(w) === -1) distinct.push(w);
+  });
+  var sharedWhy = distinct.length === 1 ? distinct[0] : "";
+
+  var items = rows.map(function (x) {
+    var name = "<b>" + escHtml(x.pp.label) + "</b>" + (x.pp.note ? "<em>" + escHtml(x.pp.note) + "</em>" : "");
+    if (!x.row) {
+      return "<li><span class=\"row\"><span>" + name + "</span><span class=\"ver\">" +
+        escHtml(sharedWhy ? "Not offered" : (x.why || "Not offered")) + "</span></span></li>";
+    }
+    var tail = escHtml(x.row.version || "download") + (x === primary ? " · your device" : "");
+    return "<li><a class=\"row\" href=\"/latest/" + escHtml(key) + "/" + escHtml(x.pp.os) + "\"><span>" + name + "</span><span class=\"ver\">" + tail + "</span></a></li>";
+  }).join("");
+
+  body += "<h2>All platforms</h2><ul>" + items + "</ul>";
+  if (sharedWhy) body += "<p class=\"note\">" + escHtml(sharedWhy) + "</p>";
+  if (anyBuild) body += "<p class=\"sub\" style=\"margin-top:2rem\">Every link here is a direct download; nothing starts until you tap it. Files are served from our own download door.</p>";
+  return pageOut(pageShell(label + " downloads", body));
+}
+
 async function handle(request, env) {
     var url = new URL(request.url);
     var refresh = url.searchParams.get("refresh") === "1";
@@ -1612,14 +2040,24 @@ async function handle(request, env) {
       var oneJson = null;
       try { oneJson = await one.clone().json(); } catch (e) { oneJson = null; }
       if (oneJson && oneJson.error === "lookup_failed") {
-        /* Same rule as the aggregate route above: this answer is read by an update check, so an older
-           cached row is a lie rather than a degradation. The byte routes keep their last-good. */
+        /* An update check is the one route where a stale answer is a lie with a cost: told "you are on
+           the newest" from a week-old copy, an app never offers the fix and the person never gets it. So
+           this route refuses rather than serving the last complete answer it holds - the download page
+           and /dl/versions, where a person can read a timestamp and judge for themselves, are the routes
+           that serve last-good stale. The refusal is a state of its own and not a verdict about the
+           product: could_not_check says the read failed, and no_cached_copy says whether a copy existed
+           and was withheld, so a reader is never left guessing which of the two happened.
+           Measured 2026-12-15: three router deploys in thirty minutes answered 500 - from a test stub
+           that had no answer for the endpoint the worker had started calling - and the page read the
+           resulting refusal as "nothing has been published" about a product with a published APK. */
+        var held = await readLastGood("os", product + "/" + os);
         return jsonOut({
           error: "could_not_check",
           product: product,
           os: os,
           repo: repoFor(product),
-          message: "the release feed could not be read, so this is not an answer about what " + product + " has for " + os + ". An update check that guessed here would tell an app it is current when it may not be; retry.",
+          no_cached_copy: !(held && held.version),
+          message: (oneJson.message && String(oneJson.message)) || ("the release feed could not be read, so this is not an answer about what " + product + " has for " + os + ". An update check that guessed here would tell an app it is current when it may not be; retry."),
           detail: oneJson
         }, 503);
       }
@@ -1782,6 +2220,13 @@ async function handle(request, env) {
     var lm = path.match(/^\/latest\/([a-z0-9-]+)\/?([a-z0-9-]*)$/) || url.pathname.match(/^\/dl\/([a-z0-9-]+)\/?([a-z0-9-]*)$/);
     if (lm) {
       var product2 = lm[1].toLowerCase();
+      /* A person asked for a page: /dl/<product> with no platform named and Accept: text/html. Answered
+         before the user agent is sniffed, because sniffing is the behaviour this replaces. Anything that
+         does not say it renders HTML - an updater, curl, a plain * / * - falls through to the routes
+         below, unchanged: same 302, same file, same headers. Nothing in this branch resolves an asset. */
+      if (!lm[2] && /^\/dl\//.test(url.pathname) && !prefersJson(request)) {
+        return await productPage(request, env, product2, refresh);
+      }
       var os2 = normOs(lm[2]) || sniffOs(request);
       if (os2 === "ios") {
         return jsonOut({ error: "not_available", product: product2, os: "ios", message: "No iOS build. Products: " + productNames().join(", ") }, 404);
@@ -2082,6 +2527,38 @@ function countRequest(env, request, res, started) {
 */
 var CDN_CACHE_ROUTES = /^\/(?:dl\/)?(?:version|sha256)\//;
 var CDN_CACHE_DOC = /^\/(?:dl\/)?versions(?:\.json)?$/;
+/* The edge cache that actually exists. A cache-control header on a Worker's response is a promise to a
+   cache that is not in front of it: measured 2026-12-16 22:54, three reads of /version/prism/android two
+   seconds apart carried no cf-cache-status and no age at all, so s-maxage on the response bought nothing
+   and every asker still cost an invocation. The Cache API is the cache in front of this worker, so a
+   /version answer is put there for the same short TTL the header already names. Only 200s are stored, so
+   a route that is between two states is never frozen; and a caller that must see its own write passes
+   ?refresh=1 (which jsonOut already answers no-store) and neither reads nor fills this cache - the same
+   bypass the read-back gates already use, stated at those call sites. */
+var EDGE_CACHE_ROUTE = /^\/version\/[^\/]+(\/[^\/]+)?$/;
+
+function edgeCached(request, ctx, run) {
+  var url = new URL(request.url);
+  if (request.method !== "GET" || !EDGE_CACHE_ROUTE.test(url.pathname)) return run();
+  var refresh = url.searchParams.get("refresh") === "1" || url.searchParams.has("no-cache");
+  var cache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
+  if (!cache) return run();
+  var key = new Request(url.origin + url.pathname, { method: "GET" });
+  var served = refresh ? Promise.resolve(null) : cache.match(key).catch(function () { return null; });
+  return served.then(function (hit) {
+    if (hit) return hit;
+    return Promise.resolve(run()).then(function (res) {
+      if (!refresh && res && res.status === 200 && !/no-store/.test(res.headers.get("cache-control") || "")) {
+        try {
+          var put = cache.put(key, res.clone());
+          if (ctx && ctx.waitUntil) ctx.waitUntil(put); else put.catch(function () {});
+        } catch (e) {}
+      }
+      return res;
+    });
+  });
+}
+
 function cdnCache(path, res, method) {
   try {
     if (!res || (method !== "GET" && method !== "HEAD")) return res;
@@ -2098,9 +2575,9 @@ function cdnCache(path, res, method) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     var started = Date.now();
-    var res = await handle(request, env);
+    var res = await edgeCached(request, ctx, function () { return handle(request, env); });
     try { res = cdnCache(new URL(request.url).pathname, res, request.method); } catch (e) {}
     try { countRequest(env, request, res, started); } catch (e) {}
     return res;
@@ -2110,4 +2587,4 @@ export default {
 
 // Named for the tests: the family boundary is the rule that keeps one product's tags out of
 // another's route, and a rule with no test is a rule that comes back.
-export { familyMatch, routerUrl, githubAssetUrl, boundAsset, unboundUrlIn, staleJson, cdnCache };
+export { familyMatch, routerUrl, githubAssetUrl, boundAsset, unboundUrlIn, staleJson, cdnCache, edgeCached };

@@ -1,0 +1,307 @@
+#!/usr/bin/env node
+/* FEED NEWEST - every row in the feed names the newest published release that can serve it.
+ *
+ * WHAT THIS ASSERTS. For each row in the feed (product/platform), the tag it names must be the newest
+ * PUBLISHED release in that row's recorded tag family that actually carries a file for that platform.
+ *
+ * WHY NOT "the newest release in the family". Measured 2026-12-16: lucid-desktop-v1.10.65 was published
+ * at 07:12:35Z carrying LUCID-1.10.65.AppImage, lucid-desktop_1.10.65_amd64.deb and LUCID.Setup.1.10.65.exe
+ * and no dmg at all, while lucid-desktop-v1.10.64 carries LUCID-1.10.64-arm64.dmg and -x64.dmg. A rule
+ * that only asked "is there a newer tag in the family" redded the two mac rows that were correct where
+ * they were, and the only way to satisfy it would be to advertise a mac download that does not exist -
+ * the worse failure by far: a page offering something it cannot serve, to a person with no computer to
+ * fall back on. Same shape for alhayat-desktop-v2.6.21, ident-v2.2.55 and cortex, none of which carry a
+ * dmg. The mac leg is cut separately from the desktop leg, so a family's newest release very often has
+ * no mac build, and that is not staleness.
+ *
+ * WHY DRAFTS ARE NOT PUBLISHED. The job that runs this holds RELEASE_TOKEN, which can see draft releases;
+ * the feed generator cannot. A draft is not a release anyone can download, so counting one makes this
+ * assertion red about bytes no person can fetch. The draft filter is not a detail - it is the difference
+ * between "the page is behind" and "somebody has not clicked publish yet". Do not remove it to make a red
+ * go away; if a draft is the reason a row cannot advance, the fix is to publish the release.
+ *
+ * WHAT IT DOES NOT ASSERT. A row for a platform that no release in the family can serve is skipped, not
+ * failed: that is a product decision about which platforms it ships, and it is checked elsewhere (the
+ * availability table says so in words on the page).
+ *
+ * USAGE
+ *   node tools/release/feed-newest-assert.mjs
+ *   node tools/release/feed-newest-assert.mjs --feed downloads/versions.json --families tools/release/router-families.json
+ *   node tools/release/feed-newest-assert.mjs --feed f.json --releases-json r.json --families fam.json   (offline: releases JSON keyed by repository; legacy array = default repository only)
+ *   node tools/release/feed-newest-assert.mjs --self-test
+ *
+ * EXIT: 0 every row is the newest it can be; 1 a row names an older release than one that can serve it;
+ *       3 the release list could not be read, so nothing was asserted (could-not-run, never a pass).
+ */
+import { readFileSync, existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
+
+const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
+const REPO = arg('repo', 'aethongroup/aethon-desktop');
+const FEED = resolve(arg('feed', fileURLToPath(new URL('../../downloads/versions.json', import.meta.url))));
+const FAMILIES = resolve(arg('families', fileURLToPath(new URL('./router-families.json', import.meta.url))));
+const RELEASES_JSON = arg('releases-json', '');
+const TOKEN = process.env.GITHUB_TOKEN || process.env.RELEASE_TOKEN || '';
+
+/* One predicate per platform, and each one is "can this file serve that row" rather than "does the name
+   look like it". A mac row is served by a dmg that is not the Intel one; a mac-intel row by the Intel
+   one. A single universal dmg satisfies both, which is correct: it can serve both. */
+const isDmg = (n) => /\.dmg$/i.test(n);
+const isIntelDmg = (n) => isDmg(n) && /(x64|intel|x86_64|amd64)/i.test(n);
+const SERVES = {
+  windows: (n) => /\.(exe|msi)$/i.test(n),
+  linux: (n) => /\.appimage$/i.test(n),
+  'linux-deb': (n) => /\.deb$/i.test(n),
+  mac: (n) => isDmg(n) && !isIntelDmg(n),
+  'mac-intel': (n) => isIntelDmg(n),
+  android: (n) => /\.apk$/i.test(n),
+  web: (n) => /\.zip$/i.test(n)
+};
+
+/* NEWEST IS BY PUBLICATION DATE, because that is the rule the generator itself uses and it is the only
+   rule that survives the tags this repo actually cuts. Half the families are tagged with a version
+   (lucid-desktop-v1.10.65) and half with a content hash (prism-web-v140bd5d, ferry-v29ed374); reading
+   "4961798" as a version makes a 2026-12-10 payload release look newer than the 2026-12-15 one the feed
+   correctly names, and that is a false red about a row that is right. Two releases published in the same
+   second are ordered by tag so the answer is stable rather than list-order. */
+const newerThan = (a, b) => {
+  const pa = String(a.published || ''); const pb = String(b.published || '');
+  if (pa !== pb) return pa > pb;
+  return String(a.tag || '') > String(b.tag || '');
+};
+
+/* The whole judgement, as a function of three documents, so a fixture can drive it in both directions
+   with no network. Returns { failures, skipped } and never throws on a row it cannot judge. */
+export function check(feed, releasesByRepo, families, sources = {}, defaultRepo = REPO) {
+  const failures = [];
+  const late = [];
+  const skipped = [];
+  const unseen = [];
+  /* When the feed itself was generated. A row cannot name a file that did not exist yet, so an asset
+     attached after this stamp is a fact about the ORDER of two jobs, not a stale row - and saying
+     "stale" about it sends someone to re-pin a table that was right when it was written. Measured
+     2026-12-16: the feed generated 09:41:54Z, LUCID 1.10.66's AppImage and .deb attached 09:43:30Z, and
+     the linux rows named 1.10.65 correctly at the moment they were computed. */
+  const generated = Date.parse(feed.generated || '') || null;
+  const byRepo = Array.isArray(releasesByRepo) ? { [defaultRepo]: releasesByRepo } : releasesByRepo;
+  for (const [product, body] of Object.entries(feed.products || {})) {
+    const repo = sources[product]?.repo || defaultRepo;
+    const published = (byRepo[repo] || []).filter((r) => !r.draft && (r.published_at || r.created_at));
+    for (const [platform, row] of Object.entries(body.platforms || {})) {
+      const serves = SERVES[platform];
+      const prefixes = ((families[product] || {})[platform]) || [];
+      if (!serves || !prefixes.length || !row.tag) { skipped.push(`${product}/${platform}`); continue; }
+      /* The comparison is by publication date, so a row without one cannot be judged - and guessing from
+         the tag alone is how a hash-tagged family gets called stale. Counted, not passed. */
+      if (!row.published) { unseen.push(`${product}/${platform} (the row carries no published date)`); continue; }
+      const inFamily = published.filter((r) => prefixes.some((p) => String(r.tag_name || '').startsWith(p)));
+      const candidates = inFamily
+        .filter((r) => (r.assets || []).some((a) => serves(a.name)))
+        .map((r) => {
+          const a = (r.assets || []).find((x) => serves(x.name));
+          return { tag: r.tag_name, published: r.published_at || r.created_at, asset: a.name, attached: a.created_at || null };
+        });
+      /* Two different absences, kept apart. A family that was read and has no file for this platform is a
+         product decision and is skipped. A family that was never in the release list at all is a row this
+         run could not judge, and saying so is the difference between "nothing to see" and "nobody looked". */
+      if (!inFamily.length) { unseen.push(`${product}/${platform}`); continue; }
+      if (!candidates.length) { skipped.push(`${product}/${platform}`); continue; }
+      const newest = candidates.reduce((best, c) => (newerThan(c, best) ? c : best), candidates[0]);
+      if (newerThan(newest, { tag: row.tag, published: row.published || '' })) {
+        const entry = {
+          row: `${product}/${platform}`, names: row.tag, file: row.file || '',
+          newest: newest.tag, newest_file: newest.asset, published: newest.published, attached: newest.attached
+        };
+        const attachedAt = Date.parse(newest.attached || '') || null;
+        if (generated && attachedAt && attachedAt > generated) late.push({ ...entry, generated: feed.generated });
+        else failures.push(entry);
+      }
+    }
+  }
+  return { failures, late, skipped, unseen };
+}
+
+async function readRepoReleases(repo) {
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error(`invalid recorded repository: ${repo}`);
+  const out = [];
+  for (let page = 1; page <= 10; page++) {
+    const res = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=100&page=${page}`, {
+      headers: { accept: 'application/vnd.github+json', ...(TOKEN ? { authorization: `Bearer ${TOKEN}` } : {}) }
+    });
+    if (!res.ok) {
+      const body = await res.text().catch(() => '');
+      const err = new Error(`the release list for ${repo} answered ${res.status}: ${body.slice(0, 300)}`);
+      err.status = res.status;
+      throw err;
+    }
+    const batch = await res.json();
+    out.push(...batch);
+    if (batch.length < 100) break;
+  }
+  return out;
+}
+
+function selfTest() {
+  let n = 0;
+  const ok = (c, what) => { if (!c) { console.error('FAIL: ' + what); process.exit(1); } console.log('  ok ' + what); n++; };
+  const families = { lucid: { mac: ['lucid-desktop-v'], 'mac-intel': ['lucid-desktop-v'], windows: ['lucid-desktop-v'] } };
+  const rel = (tag, published, assets, extra = {}) => ({ tag_name: tag, published_at: published, draft: false, assets: assets.map((name) => ({ name })), ...extra });
+
+  // The 2026-12-16 shape: a newer desktop release with no dmg must not make the mac rows stale.
+  const releases = [
+    rel('lucid-desktop-v1.10.64', '2026-12-15T23:11:52Z', ['LUCID-1.10.64-arm64.dmg', 'LUCID-1.10.64-x64.dmg', 'LUCID-1.10.64.AppImage']),
+    rel('lucid-desktop-v1.10.65', '2026-12-16T07:12:35Z', ['LUCID-1.10.65.AppImage', 'lucid-desktop_1.10.65_amd64.deb', 'LUCID.Setup.1.10.65.exe'])
+  ];
+  const feedOk = { products: { lucid: { platforms: {
+    windows: { tag: 'lucid-desktop-v1.10.65', file: 'LUCID.Setup.1.10.65.exe', published: '2026-12-16T07:12:35Z' },
+    mac: { tag: 'lucid-desktop-v1.10.64', file: 'LUCID-1.10.64-arm64.dmg', published: '2026-12-15T23:11:52Z' },
+    'mac-intel': { tag: 'lucid-desktop-v1.10.64', file: 'LUCID-1.10.64-x64.dmg', published: '2026-12-15T23:11:52Z' }
+  } } } };
+  let r = check(feedOk, releases, families);
+  ok(r.failures.length === 0, 'a mac row on the newest release that carries a dmg passes while a newer release carries none');
+
+  // A row genuinely behind: 1.10.65 carries a dmg, so the mac row must name it.
+  const releasesWithDmg = releases.map((x) => x.tag_name === 'lucid-desktop-v1.10.65'
+    ? rel('lucid-desktop-v1.10.65', '2026-12-16T07:12:35Z', ['LUCID-1.10.65.AppImage', 'LUCID-1.10.65-arm64.dmg', 'LUCID-1.10.65-x64.dmg'])
+    : x);
+  r = check(feedOk, releasesWithDmg, families);
+  ok(r.failures.length === 2 && r.failures.every((f) => f.newest === 'lucid-desktop-v1.10.65'),
+    'a mac row behind a release that DOES carry a dmg fails, naming the newer tag (' + r.failures.length + ')');
+  ok(r.failures.some((f) => f.row === 'lucid/mac' && f.newest_file === 'LUCID-1.10.65-arm64.dmg'),
+    'the failure names the file that proves it');
+
+  // A draft is not published: it must not move the answer.
+  const withDraft = [...releases, rel('lucid-desktop-v1.10.66', '2026-12-16T09:00:00Z', ['LUCID-1.10.66-arm64.dmg', 'LUCID-1.10.66-x64.dmg'], { draft: true })];
+  r = check(feedOk, withDraft, families);
+  ok(r.failures.length === 0, 'a DRAFT release carrying a dmg does not make the mac rows stale');
+
+  // The 2026-12-16 order-of-jobs case: the feed predates the file, so the row is due a regeneration and
+  // is not called stale. Same releases as the failing case above, with the dmg attached after the stamp.
+  const feedStamped = { generated: '2026-12-16T09:41:54.641Z', products: feedOk.products };
+  const lateReleases = releasesWithDmg.map((x) => x.tag_name === 'lucid-desktop-v1.10.65'
+    ? { ...x, assets: x.assets.map((a) => ({ ...a, created_at: /dmg$/.test(a.name) ? '2026-12-16T09:43:30Z' : '2026-12-16T07:33:38Z' })) }
+    : x);
+  r = check(feedStamped, lateReleases, families);
+  ok(r.failures.length === 0 && r.late.length === 2 && r.late.every((f) => f.row.startsWith('lucid/mac')),
+    'a file attached after the feed generation is REGENERATION DUE, not a stale row (' + r.late.length + ')');
+  const lateLine = lateSentence(r.late);
+  ok(/lucid\/mac/.test(lateLine) && /lucid-desktop-v1\.10\.65/.test(lateLine) && /2026-12-16T09:43:30Z/.test(lateLine),
+    'the COULD-NOT-RUN sentence names the row, the release and the time the file attached, not only a count');
+  const earlyReleases = releasesWithDmg.map((x) => x.tag_name === 'lucid-desktop-v1.10.65'
+    ? { ...x, assets: x.assets.map((a) => ({ ...a, created_at: '2026-12-16T07:33:38Z' })) }
+    : x);
+  r = check(feedStamped, earlyReleases, families);
+  ok(r.late.length === 0 && r.failures.length === 2,
+    'the same rows with the file attached BEFORE the generation are still a failure');
+
+  // A platform no release can serve is skipped, not failed.
+  const feedWeb = { products: { lucid: { platforms: { web: { tag: 'lucid-desktop-v1.10.64', file: 'lucid.zip', published: '2026-12-15T23:11:52Z' } } } } };
+  r = check(feedWeb, releases, { lucid: { web: ['lucid-desktop-v'] } });
+  ok(r.failures.length === 0 && r.skipped.length === 1 && r.unseen.length === 0,
+    'a row whose family was read and carries no file for it is skipped, and counted');
+  r = check({ products: { nur: { platforms: { android: { tag: 'nur-android-v1.0.12', file: 'nur.apk', published: '2026-12-15T16:44:37Z' } } } } }, releases, { nur: { android: ['nur-android-v'] } });
+  ok(r.unseen.length === 1 && r.skipped.length === 0, 'a row whose family is not in the release list is NOT judged, and is counted apart');
+
+  // The same version spelled differently is not newer.
+  ok(!newerThan({ tag: 'lucid-desktop-v1.10.65', published: '2026-12-16T07:12:35Z' }, { tag: 'lucid-desktop-v1.10.65', published: '2026-12-16T07:12:35Z' }),
+    'a row on the newest tag is not reported as behind itself');
+  ok(!newerThan({ tag: 'prism-web-v4961798', published: '2026-12-10T08:12:02Z' }, { tag: 'prism-web-v140bd5d', published: '2026-12-15T18:49:17Z' }),
+    'a hash-tagged release from five days ago is not "newer" than the one the feed names');
+  ok(newerThan({ tag: 'lucid-android-v1.10.65', published: '2026-12-16T07:42:26Z' }, { tag: 'lucid-android-v1.10.64', published: '2026-12-15T22:31:36Z' }),
+    'a release published after the row is newer');
+  const redline = { products: { redline: { platforms: { windows: { tag: 'v1.0.0', file: 'setup.exe', published: '2026-12-15T00:00:00Z' } } } } };
+  const rf = { redline: { windows: ['v'] } };
+  const redRepo = 'example/redline-downloads';
+  const sources = { redline: { repo: redRepo } };
+  const base = rel('v1.0.0', '2026-12-15T00:00:00Z', ['setup.exe']);
+  const next = rel('v1.1.0', '2026-12-16T00:00:00Z', ['new.exe']);
+  r = check(redline, { [REPO]: [next], [redRepo]: [base] }, rf, sources);
+  ok(r.failures.length === 0 && r.unseen.length === 0, 'a same-prefix tag from another repository does not make a REDLINE row stale');
+  r = check(redline, { [REPO]: [base], [redRepo]: [base, next] }, rf, sources);
+  ok(r.failures.length === 1 && r.failures[0].newest === next.tag_name, 'a newer serving release in the recorded REDLINE repository does make its row stale');
+  r = check(redline, { [REPO]: [base] }, rf, sources);
+  ok(r.unseen.length === 1 && r.failures.length === 0, 'an unread REDLINE repository leaves the row unjudged even if another repository has its tag');
+  console.log(`\nself-test: ${n} checks passed`);
+}
+
+if (process.argv.includes('--self-test')) { selfTest(); process.exit(0); }
+
+function readInput(path, label) {
+  if (!existsSync(path)) throw new Error(`the ${label} input does not exist at ${path}`);
+  try {
+    return JSON.parse(readFileSync(path, 'utf8'));
+  } catch (e) {
+    throw new Error(`the ${label} input at ${path} could not be read as JSON (${e.message})`);
+  }
+}
+
+/* The line a red reader sees, with its rows in it.
+ *
+ * Run 49812343109, 2026-12-16: the deploy job asserted a feed generated at 13:52:20Z while alhayat-room's
+ * v1.5.18 APK attached at 14:12:07Z, so the row was correct when it was computed and the verdict was
+ * COULD-NOT-RUN. The annotation that reached the run said "1 row(s) ... due a regeneration" and named
+ * nothing else, and the per-row REGENERATION DUE lines above it lived in the deploy log rather than in the
+ * annotation - so the person reading the run had to find the row themselves. A verdict that does not name
+ * its row costs whoever reads it the same investigation the verdict was meant to save. */
+function lateSentence(late) {
+  const rows = late
+    .map((f) => `${f.row} names ${f.names} and ${f.newest} carries ${f.newest_file}, attached ${f.attached} after the feed was generated ${f.generated}`)
+    .join('; ');
+  /* WHO OWES THE REGENERATION, said where the reader is. A publish that attaches a file to a release owes the
+     feed a regeneration, and nothing does it by itself: attaching an asset to an existing release fires no
+     `release: published` event, so the page workflow is not started by the attach. Measured 2026-12-17: the
+     alhayat-room 1.5.25 APK attached at 06:55:11Z against a feed generated 06:35:14Z, and the next page run
+     found it and stopped here - which is this gate working, and also the only place anyone learns that the
+     publish created the debt. Say it in the verdict rather than leaving it to be rediscovered. */
+  return `COULD-NOT-RUN: ${late.length} row(s) name the newest release whose file existed when the feed was generated; a newer file attached afterwards, so this feed is due a regeneration before it can be asserted: ${rows}.`
+    + ' A publish that attaches a file to a release owes the feed a regeneration: attaching to an existing release fires no release-published event, so nothing starts the page workflow by itself, and the page workflow has to be dispatched before this row can be asserted.';
+}
+
+let feed, record, releases;
+try {
+  feed = readInput(FEED, 'feed');
+  record = readInput(FAMILIES, 'tag-family');
+  if (!feed?.products || !Object.values(feed.products).some((p) => Object.keys(p?.platforms || {}).length)) {
+    throw new Error(`the feed input at ${FEED} contains no platform rows`);
+  }
+  if (!record?.families || !Object.keys(record.families).length) throw new Error(`the tag-family input at ${FAMILIES} contains no families`);
+  if (RELEASES_JSON) {
+    releases = readInput(resolve(RELEASES_JSON), 'releases');
+  } else {
+    const repos = new Set(Object.keys(feed.products).map((product) => record.raw?.[product]?.repo || REPO));
+    releases = Object.fromEntries(await Promise.all([...repos].map(async (repo) => [repo, await readRepoReleases(repo)])));
+  }
+} catch (e) {
+  console.error(`COULD-NOT-RUN: ${e.message}. No feed row was compared with a release.`);
+  process.exit(3);
+}
+
+const { failures, late, skipped, unseen } = check(feed, releases, record.families, record.raw);
+console.log(`feed generated ${feed.generated || 'unknown'}; ${failures.length} row(s) behind, ${late.length} row(s) whose file attached after that generation, ${skipped.length} row(s) skipped, ${unseen.length} row(s) not judged`);
+if (late.length) {
+  for (const f of late) {
+    console.error(`REGENERATION DUE ${f.row}: ${f.newest} carries ${f.newest_file}, attached ${f.attached}, after this feed was generated ${f.generated}. The row named ${f.names} correctly when it was computed; the file did not exist yet. Regenerate the feed, then re-run this.`);
+  }
+}
+if (skipped.length) console.log('  skipped (the family was read and carries no file for that platform): ' + skipped.join(', '));
+if (unseen.length) console.error('COULD-NOT-JUDGE: no release in the family of these rows was in the release list that was read: ' + unseen.join(', '));
+if (failures.length) {
+  for (const f of failures) {
+    console.error(`FAIL ${f.row}: the feed names ${f.names} (${f.file}), but ${f.newest} carries ${f.newest_file} and is newer (published ${f.published}).`);
+  }
+  console.error(`FEED NEWEST FAILED: ${failures.length} row(s) name an older release than the newest PUBLISHED release that carries a file for them.`);
+  process.exit(1);
+}
+if (unseen.length) {
+  console.error(`COULD-NOT-RUN: ${unseen.length} row(s) could not be judged because their family was not in the release list that was read, so this run says nothing about them.`);
+  process.exit(3);
+}
+if (late.length) {
+  /* Not a stale row and not a pass. The assertion cannot say the feed is wrong - it was right when it was
+     written - and it will not call a feed that predates the file current. Exit 3 is the honest verdict, and
+     the fix is a regeneration, not a re-pin. */
+  console.error(lateSentence(late));
+  process.exit(3);
+}
+console.log('every row names the newest published release that can serve it');

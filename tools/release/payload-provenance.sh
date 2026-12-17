@@ -42,7 +42,7 @@ die_usage() { echo "usage: payload-provenance.sh record|fetch|guard|stamp ... (s
 record_core() {  # record_core <manifest> <out>; 0 recorded, 3 nothing recorded. Prints its own reason.
   local mf=$1 out=$2 tag ver build site keys digest rb
   [ -r "$mf" ] || { echo "COULD-NOT-RUN: no readable payload manifest at $mf, so nothing about the payload was recorded"; return 3; }
-  jq -e . "$mf" >/dev/null 2>&1 || { echo "COULD-NOT-RUN: $mf is not JSON, so the payload's version and digests could not be read"; return 3; }
+  bash "$(dirname "$0")/jqbody.sh" --file "$mf" . >/dev/null 2>&1 || { echo "COULD-NOT-RUN: $mf is not JSON, so the payload's version and digests could not be read"; return 3; }
   tag=$(jq -r '.payload_tag // empty' "$mf")
   rb=$(jq -r '.rollback // empty' "$mf")
   ver=$(jq -r '.version // empty' "$mf")
@@ -156,7 +156,7 @@ previous_tag() {  # previous_tag <before-tag> <repo>: the newest payload release
   esac
   gh api --paginate "repos/$repo/releases?per_page=100" > /tmp/.pp-rel.json 2>/dev/null \
     || { echo "COULD-NOT-RUN: the release list could not be read, so the previous payload is unknown"; return 3; }
-  jq -e . /tmp/.pp-rel.json >/dev/null 2>&1 || { echo "COULD-NOT-RUN: the release list did not come back as JSON"; return 3; }
+  bash "$(dirname "$0")/jqbody.sh" --file /tmp/.pp-rel.json . >/dev/null 2>&1 || { echo "COULD-NOT-RUN: the release list did not come back as JSON"; return 3; }
   list=$(jq -r --arg p "$prefix" --arg b "$before" '[.[]|select(.tag_name|startswith($p))|select(.tag_name != $b)]|sort_by(.created_at)|reverse|.[0].tag_name // empty' /tmp/.pp-rel.json)
   rm -f /tmp/.pp-rel.json
   printf '%s\n' "$list"

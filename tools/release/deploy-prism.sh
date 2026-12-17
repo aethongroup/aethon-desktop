@@ -21,6 +21,11 @@ bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install gh \
 #      Do not redeploy to fix it; rerun prism-web-release.yml for the build.
 # Needs: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in the environment, gh authenticated for the repo.
 set -euo pipefail
+# A child python that buffers its output makes the log lie about where the run is: run 49853924142 stopped at
+# its outer bound with 1319 bytes in its artifact, and 49870854496 stopped at the same bound with 1319 bytes
+# again after tee was already line-buffered - the same count twice, because the build-id notes were still in
+# python's buffer when the step was killed. Unbuffered, the log is the run's own account of where it was.
+export PYTHONUNBUFFERED=1
 
 # The deploy step, as a function so its two refusals can be watched firing. A refusal nobody has seen
 # fire is a refusal that may not work: this file can refuse because wrangler exited non-zero, and it can
@@ -30,7 +35,16 @@ deploy_step() {
   # The subdomain is resolved and the extractor proved against wrangler's own output shape BEFORE the
   # upload (see the pre-flight below). A deploy whose address cannot be read is a deploy that cannot say
   # what it published, and finding that out after the upload is a report, not a gate.
-  : "${SUBDOMAIN:?the Pages project's subdomain was not resolved, so a deployment's address cannot be read}"
+  : "${SUBDOMAIN:?the Pages subdomain was not resolved, so a deployment address cannot be read}"
+  # THE PAGE'S OWN INLINE SCRIPTS HAVE TO PARSE BEFORE THE UPLOAD. On 2026-12-14 a CSS rule was inserted inside
+  # a JavaScript string in a shell page's inline script; the script stopped parsing, the page served a wallpaper
+  # and a clock, and it sat at a preview URL for over an hour. Every other check here reads the page as text.
+  # A tree with no index.html is not this gate's business - the upload fails on its own - so it only speaks
+  # when there is a page to parse.
+  if [ -f "$OUT/index.html" ]; then
+    node tools/release/check-inline-scripts.mjs --allow-empty "$OUT/index.html" \
+      || { echo "FAIL: the page's own inline scripts do not parse, so the shell it carries cannot run; nothing was uploaded"; return 1; }
+  fi
   WRANGLER_CMD=${WRANGLER_CMD:-npx --yes wrangler@3 pages deploy "$OUT" --project-name "$PROJECT" --branch main --commit-dirty=true}
   # Keep every line wrangler prints, not the last three. On 2026-12-12 a CORTEX deploy published a tree
   # with no Functions bundle and this shape of step reported success: its only evidence was wrangler's
@@ -38,7 +52,24 @@ deploy_step() {
   # complete!") are identical whether the bundle went up or not - a green run and a red one on that day
   # printed exactly the same three. The deployment's own address is printed in the lines the tail threw
   # away, and it is the only place the deployment can be asked before the alias is read.
-  if ! DEPLOY_OUT=$( $WRANGLER_CMD 2>&1 ); then
+  # Bounded, and the bound kills the whole call. This line used to be `DEPLOY_OUT=$( $WRANGLER_CMD 2>&1 )`:
+  # no bound at all, and every line swallowed into a variable, so a stalled upload printed nothing and held
+  # the job until GitHub's ceiling ended it. That is the production upload, which is the one call in this file
+  # that must never be unbounded - the ship's record line is written immediately after it returns, so a hang
+  # here is a live deployment with no line and a red that cannot say why. The output is kept in a file so the
+  # address extraction below still reads it.
+  DEPLOY_STEP_LOG=$(mktemp)
+  set +e
+  bash "$(dirname "$0")/bounded-call.sh" --timeout "${DEPLOY_TIMEOUT:-900}" --log "$DEPLOY_STEP_LOG" -- $WRANGLER_CMD
+  _deploy_step_rc=$?
+  set -e
+  DEPLOY_OUT=$(cat "$DEPLOY_STEP_LOG")
+  if [ "$_deploy_step_rc" = "124" ]; then
+    printf '%s\n' "$DEPLOY_OUT" | tail -20
+    echo "FAIL: the upload had not returned after ${DEPLOY_TIMEOUT:-900}s, so the whole call was killed, children included; nothing is known about what it published"
+    return 1
+  fi
+  if [ "$_deploy_step_rc" != "0" ]; then
     printf '%s\n' "$DEPLOY_OUT" | tail -20
     echo "FAIL: wrangler exited non-zero, so nothing is known about what this deploy published"
     return 1
@@ -53,6 +84,34 @@ deploy_step() {
   # every time and no run reported it. The pattern is built from the subdomain the pre-flight resolved
   # and proved, so it cannot drift from the project it is reading.
   DEPLOYED_AT=$(printf '%s\n' "$DEPLOY_OUT" | grep -oE "https://[a-z0-9]+\.${SUBDOMAIN//./\\.}" | head -1 || true)
+  # THE RECORD IS WRITTEN HERE, BY THIS FILE, IMMEDIATELY AFTER THE UPLOAD RETURNED.
+  #
+  # Measured 2026-12-16: the record used to be written by the workflow after the whole proof chain, so a failure
+  # anywhere in the proof left a live deployment with no line - run 49617547760 promoted prism-axd, failed at the
+  # promote step's own gate, and the site was live while nothing successful accounted for it. The deployment
+  # exists the moment wrangler returns; the proof that follows is what the red is for. One writer, one line per
+  # deployment: the workflow's own record step now only asks whether this line exists.
+  #
+  # --from-host reads the newest production deployment, which is this one because the upload has just returned.
+  # --run-started lets the recorder accept a deployment whose commit is the stamp this run pushed rather than
+  # the commit it checked out, which is the honest shape for a deploying workflow that stamps.
+  if [ "${PRISM_RECORD:-1}" = 1 ]; then
+    echo "== 3a/6 the deployment record, written now rather than at the end of the job"
+    REC_RC=0
+    node tools/ci/record-deployment.mjs --surface prism-axd --project "$PROJECT" --from-host \
+      --commit "${GITHUB_SHA:-}" --run-id "${GITHUB_RUN_ID:-}" \
+      --workflow "${GITHUB_WORKFLOW_FILE:-prism-web-deploy.yml}" \
+      ${RUN_STARTED:+--run-started "$RUN_STARTED"} \
+      > /tmp/prism-record.txt 2>&1 || REC_RC=$?
+    cat /tmp/prism-record.txt
+    if [ "$REC_RC" = 0 ]; then
+      bash tools/ci/commit-record.sh prism-axd || REC_RC=$?
+    fi
+    if [ "$REC_RC" != 0 ]; then
+      echo "FAIL: the deployment is live and its record line could not be written (record exit $REC_RC). That is the state this step exists to prevent: a site nobody can trace to a run."
+      return 1
+    fi
+  fi
   echo "== 3b/6 what the deployment answers at /api/health"
   # The verdict, and the reason a bundle that shipped into a broken account is not a red, lives in
   # deploy-readback.sh so the four deploy paths cannot drift apart. It refuses an empty address itself.
@@ -144,11 +203,19 @@ if [ "${1:-}" = "--self-test" ]; then
   [ "$rc" = "1" ] && st_case "a wrangler that exits non-zero refuses (exit 1)" || st_bad "non-zero wrangler wanted exit 1, got $rc"
   rc=0; ( OUT=/tmp PROJECT=prism SUBDOMAIN=prism-axd.pages.dev WRANGLER_CMD='cat /tmp/st-noaddr.txt' deploy_step ) >/dev/null 2>&1 || rc=$?
   [ "$rc" = "1" ] && st_case "an output with no deployment address refuses (exit 1)" || st_bad "no-address wanted exit 1, got $rc"
-  # abc12345.prism-axd.pages.dev is not a deployment, so the probe gets no answer: a bundle that shipped into an
-  # endpoint that cannot be reached is NOT VERIFIED, exit 0. If this ever exits 1, an outage would red a
-  # good deploy, which is the defect this split exists to prevent.
-  rc=0; ( OUT=/tmp PROJECT=prism SUBDOMAIN=prism-axd.pages.dev WRANGLER_CMD='cat /tmp/st-ok.txt' deploy_step ) >/dev/null 2>&1 || rc=$?
-  [ "$rc" = "0" ] && st_case "a bundle that shipped into an endpoint that does not answer is NOT VERIFIED (exit 0)" || st_bad "not-verified wanted exit 0, got $rc"
+  # abc12345.prism-axd.pages.dev is not a deployment, so the probe gets no answer. This case expected exit 0 -
+  # NOT VERIFIED, "not a red" - and that expectation was overtaken on 2026-12-13 by the ruling recorded in
+  # tools/release/deploy-readback.sh:94: a deploy that cannot be asked whether it answers is exit 3,
+  # could-not-measure, because the alternative (0) is a pass for something nothing measured. The case was not
+  # wrong about the risk - an outage must not red a good deploy - and 3 is not a red: it is the ending that
+  # says so. What was wrong was the code, which now exists.
+  # The pre-flight that landed after this case also needs a token and an API answer, or deploy_step stops at
+  # CANNOT MEASURE before it deploys at all; the token is a fixture and the answer is the same ok fixture the
+  # pre-flight cases below use.
+  rc=0; ( OUT=/tmp PROJECT=prism SUBDOMAIN=prism-axd.pages.dev CLOUDFLARE_API_TOKEN=fixture-token \
+           PAGES_API_CMD='printf %s {"success":true,"result":{"name":"prism","subdomain":"prism-axd.pages.dev"}}' \
+           WRANGLER_CMD='cat /tmp/st-ok.txt' deploy_step ) >/dev/null 2>&1 || rc=$?
+  [ "$rc" = "3" ] && st_case "a bundle that shipped into an endpoint that does not answer is CANNOT MEASURE (exit 3), the ending deploy-readback.sh records" || st_bad "unreachable-endpoint wanted exit 3, got $rc"
   rm -f /tmp/st-noaddr.txt /tmp/st-ok.txt /tmp/prism-deploy.txt
   # ---- the address pre-flight: six endings, each watched -----------------------------------------------
   # Every one of these refuses BEFORE an upload, which is the point of the pre-flight, so each case is a red
@@ -203,6 +270,14 @@ if [ "${1:-}" = "--self-test" ]; then
   # that supplies the environment cannot prove the flow that must supply it. So this case runs the script
   # itself as a child with nothing set and npx stubbed, and requires that it reaches the deploy step and is
   # refused there by the stub - which is as far as it can go without uploading anything.
+  # THE BOUND ITSELF, proved locally: a command that never returns, and a command whose work is in a child
+  # that holds the pipe. The second is the case plain `timeout` misses, and the one that cost five runs.
+  if bash "$(dirname "$0")/bounded-call.sh" --selftest > /tmp/st-bounded.txt 2>&1; then
+    st_case "a bounded call stops at its bound, including a child that holds the pipe"
+  else
+    st_bad "the bounded call did not stop at its bound: $(tail -3 /tmp/st-bounded.txt | tr '\n' ' ')"
+  fi
+  rm -f /tmp/st-bounded.txt
   FT=$(mktemp -d)
   rc=0; PRISM_STOP_AT_DEPLOY=1 bash "$0" > "$FT/flow.txt" 2>&1 || rc=$?
   GOT=$(grep -m1 'flow test: reached the deploy step' "$FT/flow.txt" || true)
@@ -296,6 +371,21 @@ PROJECT=prism
 ACCOUNT="${CLOUDFLARE_ACCOUNT_ID:-958e5017e0e74e6858938ea978382ae9}"
 REPO=aethongroup/aethon-desktop
 
+# A heartbeat, so a stall is visible while it is happening and the log says which step it was on. Six runs in
+# a row stopped at their outer bound with an artifact of 1319 or 1382 bytes that could not name the call - and,
+# worse, with no time in it at all, so a log that ends cannot be told apart from a log whose process was
+# killed. That is a defect in the evidence, not only in the calls: it is why three different theories fitted
+# the same bytes. One line every fifteen seconds costs nothing and makes the artifact answer on its own.
+MARKER_FILE=$(mktemp)
+printf '%s' "preflight" > "$MARKER_FILE"
+# The heartbeat reads the marker from a file: a background subshell keeps the value it forked with, so a
+# variable would report "preflight" for ever and say nothing about where the run actually was.
+_heartbeat() { local t0=$SECONDS; while sleep 15; do printf '   … %ss elapsed, last step reached: %s\n' "$((SECONDS-t0))" "$(cat "$MARKER_FILE" 2>/dev/null)"; done; }
+_heartbeat &
+_heartbeat_pid=$!
+trap 'kill "$_heartbeat_pid" 2>/dev/null || true; rm -f "$MARKER_FILE"; true' EXIT
+
+printf '%s' "1/6 build id" > "$MARKER_FILE"
 echo "== 1/6 the tree's own bytes are $B"
 # The source tree carries the placeholder, not an id: an id in a committed tree is a claim about bytes
 # that were built, sitting in bytes that stopped being those bytes the moment anyone edited the file.
@@ -303,6 +393,7 @@ echo "== 1/6 the tree's own bytes are $B"
 grep -q 'const CACHE="prism-static-vunstamped"' "$APP/sw.js" \
   || { echo "FAIL: the source tree does not carry the placeholder CACHE=\"prism-static-vunstamped\", so it is either stamped (an id describing bytes it may no longer have) or malformed"; grep -o 'prism-static-v[0-9a-z]*' "$APP/sw.js" | head -1; exit 1; }
 
+printf '%s' "2/6 stamp and gates" > "$MARKER_FILE"
 echo "== 2/6 stamp and gates"
 rm -rf "$OUT"
 node tools/release/stamp-build.mjs --src "$APP" --out "$OUT" --version-from prism/desk-src/package.json
@@ -320,7 +411,7 @@ if [ "$(jq -r '.version // empty' "$OUT/version.json")" = "unstamped" ] || [ -z 
   jq --arg v "$PV" '.version=$v' "$OUT/version.json" > "$OUT/version.json.tmp" && mv "$OUT/version.json.tmp" "$OUT/version.json"
   echo "version.json: the tree carries the unstamped placeholder, so this deploy writes the product version $PV into it"
 fi
-jq -e --arg b "$B" --arg v "$PV" '.build==$b and .product=="prism" and .version==$v' "$OUT/version.json" >/dev/null \
+bash "$(dirname "$0")/jqbody.sh" --file "$OUT/version.json" --arg b "$B" --arg v "$PV" '.build==$b and .product=="prism" and .version==$v' >/dev/null \
   || { echo "FAIL: the built version.json does not carry $B"; cat "$OUT/version.json" 2>/dev/null | head -c 200; echo; exit 1; }
 # ---- the advertised version must have something a person can install -------------------------------
 # A site deploy is the moment a version becomes a claim: /version.json names it and every download button on
@@ -330,11 +421,28 @@ jq -e --arg b "$B" --arg v "$PV" '.build==$b and .product=="prism" and .version=
 # the version is in the bytes, before anything is uploaded - so a version with nothing installable behind it
 # stops the deploy instead of becoming the label a visitor reads.
 # Exit 3 is could-not-look and stops too: a label nobody could check is not a measured deploy.
+printf '%s' "2b/6 the published-release check" > "$MARKER_FILE"
 echo "== 2b/6 the version this deploy advertises has a published release behind it"
 set +e
-VHR_OUT=$(bash tools/release/version-has-release.sh --version "$PV" --product prism --repo "${GITHUB_REPOSITORY:-aethongroup/aethon-desktop}" 2>&1); VHR_RC=$?
+# The lookup runs inside a bound that kills its whole process group. The script it calls already bounds its own
+# gh call at 120s, and run 49884071903 still sat here for the full twenty minutes of the step's outer bound with
+# the artifact ending on the heading above - so a bound that signals one process is not enough, the same lesson
+# as the fetch and the upload. Measured 2026-12-16 from the artifact's own tail.
+VHR_LOG=$(mktemp)
+_vhr_group_rc=0
+# Streamed, not captured. The first version of this captured the lookup's output and printed it after the call
+# returned, which meant that when the call was killed at its bound the artifact carried the FAIL line and
+# nothing the lookup had said - the evidence needed to diagnose it was in a temp file nobody uploads. Live
+# output and no second print of it: the duplication that made me capture was my own doing, not a reason to
+# silence the call.
+bash "$(dirname "$0")/bounded-call.sh" --timeout "${VHR_TIMEOUT:-180}" --log "$VHR_LOG" -- \
+  bash tools/release/version-has-release.sh --version "$PV" --product prism --repo "${GITHUB_REPOSITORY:-aethongroup/aethon-desktop}" || _vhr_group_rc=$?
+VHR_RC=$_vhr_group_rc
+if [ "$_vhr_group_rc" = "124" ]; then
+  echo "FAIL: the published-release check had not returned after ${VHR_TIMEOUT:-180}s, so the whole call was killed, children included; whether PRISM $PV has anything installable behind it was not measured and nothing was uploaded" >&2
+  exit 1
+fi
 set -e
-printf '%s\n' "$VHR_OUT"
 case "$VHR_RC" in
   0) ;;
   3) echo "FAIL: whether PRISM $PV has anything installable behind it could not be read, so this deploy was not judged and nothing was uploaded." >&2; exit 1 ;;
@@ -360,7 +468,10 @@ LIVE_BASE="https://${PROJECT}-axd.pages.dev"
 # carries it, and GitHub answers whether this tree's commit is ahead of the published one. Same bytes is a
 # no-op that says so; older or unrelated bytes stops here and names both builds; a rollback has to be said
 # out loud with PRISM_ALLOW_OLDER=rollback, which is the only way past this.
-_livevj="$(curl -fsS "$LIVE_BASE/version.json" || true)"
+# Bounded like every other read of the live host below. An unbounded curl here is a publish step that can
+# wait for ever on a socket, which is the same defect class as an unbounded upload: measured 2026-12-16, a run
+# stopped at its twenty-minute outer bound with less in its log than a full pass through these gates.
+_livevj="$(curl -fsS -m 20 --connect-timeout 10 "$LIVE_BASE/version.json" || true)"
 _liveb="$(printf '%s' "$_livevj" | jq -r '.build // empty' 2>/dev/null || true)"
 # The field was renamed from commit to source_commit, and a build published before the rename carries
 # the old name. Reading only one of them makes the guard refuse every deploy after the rename with
@@ -383,10 +494,20 @@ if [ "$_liveb" = "$B" ]; then
   if [ -n "$_livev" ] && [ "$_livev" != "$PV" ]; then
     echo "the site serves build $B at version $_livev and this tree is $PV: same bytes, different version, so this is a version-file-only deploy and not a no-op"
     SKIP_UPLOAD=0
-  elif gh release view "prism-web-$B" --repo "$REPO" >/dev/null 2>&1; then
-    echo "no-op: the site already publishes $B at version $PV and prism-web-$B is published; nothing was deployed and no row was added"
-    exit 0
   else
+    # A cut lookup must not read as "not published": the two land on opposite sides of this branch, and the
+    # one that answers "not published" skips the upload and writes a row. So the lookup is bounded AND its own
+    # ending is read, and a call that did not answer stops the deploy instead of choosing for it.
+    _rv_rc=0
+    timeout 60 gh release view "prism-web-$B" --repo "$REPO" >/dev/null 2>&1 || _rv_rc=$?
+    if [ "$_rv_rc" = "124" ]; then
+      echo "FAIL: the lookup for prism-web-$B did not answer in 60s, so whether it is published was not measured; this deploy was not judged and nothing was uploaded" >&2
+      exit 1
+    fi
+    if [ "$_rv_rc" = "0" ]; then
+      echo "no-op: the site already publishes $B at version $PV and prism-web-$B is published; nothing was deployed and no row was added"
+      exit 0
+    fi
     echo "the site already serves $B but prism-web-$B was never published; skipping the upload and publishing the row for bytes that are already live"
     SKIP_UPLOAD=1
   fi
@@ -441,7 +562,7 @@ case "$_liveb" in
       fi
       if [ -z "$_order" ] || [ "$_order" = "unknown" ]; then
         _by="the GitHub compare API"
-        _cmp="$(gh api "repos/$REPO/compare/$_livec...$_head" --jq .status 2>/dev/null || echo unknown)"
+        _cmp="$(timeout 60 gh api "repos/$REPO/compare/$_livec...$_head" --jq .status 2>/dev/null || echo unknown)"
         case "$_cmp" in ahead) _order=ahead ;; *) _order="$_cmp" ;; esac
       fi
       fi
@@ -465,8 +586,8 @@ esac
 # read hashes to the same value every time, so a comparison taken straight off a failed fetch can be
 # decided by nothing: two empty reads agree, and the exception below would then be granted on evidence
 # that was never fetched. An empty read here falls through to the full check, which fails the deploy.
-_got_live_index="$(curl -fsS "$LIVE_BASE/" || true)"
-_got_live_sw="$(curl -fsS "$LIVE_BASE/sw.js" || true)"
+_got_live_index="$(curl -fsS -m 20 --connect-timeout 10 "$LIVE_BASE/" || true)"
+_got_live_sw="$(curl -fsS -m 20 --connect-timeout 10 "$LIVE_BASE/sw.js" || true)"
 _live_ok=0
 if [ -n "$_got_live_index" ] && [ -n "$_got_live_sw" ]; then
   _live_index_hash="$(printf '%s' "$_got_live_index" | sha256sum | cut -d' ' -f1)"
@@ -479,7 +600,10 @@ else
 fi
 if [ "$_live_ok" = 1 ]; then
   PZ=$(mktemp -d)
-  if gh release download "prism-web-${B}" --repo "$REPO" -p "prism-${B}-web.zip" -D "$PZ" >/dev/null 2>&1 \
+  _rd_rc=0
+  timeout 180 gh release download "prism-web-${B}" --repo "$REPO" -p "prism-${B}-web.zip" -D "$PZ" >/dev/null 2>&1 || _rd_rc=$?
+  if [ "$_rd_rc" = "124" ]; then echo "note: the download of prism-${B}-web.zip did not finish in 180s, so the version-file-only exception cannot be judged and the unchanged cache gate decides"; fi
+  if [ "$_rd_rc" = "0" ] \
      && unzip -q "$PZ/prism-${B}-web.zip" -d "$PZ/z" 2>/dev/null; then
     DIFFS=$(diff -rq "$PZ/z" "$OUT" 2>&1 | sed "s#$PZ/z#PUBLISHED#g; s#$OUT#BUILT#g" || true)
     if [ "$(printf '%s\n' "$DIFFS" | grep -c .)" = "1" ] && printf '%s\n' "$DIFFS" | grep -q '^Files PUBLISHED/version.json and BUILT/version.json differ$'; then
@@ -507,10 +631,12 @@ rm -f "$SERVED"
 # site shipped every time and no run said so. The subdomain is a fact about the project rather than a
 # guess, so it is read from the Pages API here, and the extractor is proved against a line in wrangler's
 # own shape. A wrong pattern now costs a red with nothing uploaded. The rules live in resolve_address_host.
+printf '%s' "2c/6 the deployment address" > "$MARKER_FILE"
 echo "== 2c/6 the deployment address is known before anything is uploaded"
 SUBDOMAIN=$(resolve_address_host) || exit $?
 echo "   a deployment answers on https://<hash>.$SUBDOMAIN, and the extractor reads that shape"
 
+printf '%s' "3/6 deploy" > "$MARKER_FILE"
 echo "== 3/6 deploy"
 # The self-test's flow case stops here. Reaching this line with nothing supplied is the thing that case
 # exists to prove, and everything below it needs a live account. It is a hook rather than a truncated copy
@@ -519,16 +645,72 @@ if [ "${PRISM_STOP_AT_DEPLOY:-0}" = "1" ]; then
   echo "flow test: reached the deploy step with OUT=$OUT PROJECT=$PROJECT B=$B"
   exit 0
 fi
+# ---- preview mode: publish to a preview branch, and stop before the alias can move ----------------
+# Rule 48 (gate-common/gate-rules.md): prove first, publish second. On 2026-12-14 this script uploaded, waited
+# for the alias, and only then reached its own /api/health proof, which printed COULD-NOT-RUN because
+# ASSERT_PAGES_API_CONTROL is not set - so the site went live one build ahead of the feed and the APK with the
+# run red. A preview deployment is served at its own address and leaves production alone, so the page can be
+# read before anything a visitor sees changes.
+#
+# What a preview cannot prove, and this mode does not pretend it does: a Cloudflare preview has no production
+# bindings, so /api/health answers 500 there (measured 2026-12-11 on Al-Mahdy's preview). The endpoint is read
+# after the promote, by the production deploy, and a readback that cannot run is NOT VERIFIED through
+# gate-exit.sh rather than a red on a good deploy.
+#
+# Nothing here is released: this mode stops before the readback and before prism-web-release.yml is dispatched,
+# because both are claims about production and production has not moved.
+if [ "${PRISM_PREVIEW:-0}" = "1" ]; then
+  echo "== 3/6 deploy, to a preview branch"
+  PREVIEW_BRANCH="preview-${B}"
+  WRANGLER_CMD=${WRANGLER_CMD:-npx --yes wrangler@3 pages deploy "$OUT" --project-name "$PROJECT" --branch "$PREVIEW_BRANCH" --commit-dirty=true}
+  # Bounded, and its output is printed as it arrives. Measured 2026-12-16: every run that actually deployed a
+  # preview spent its job ceiling inside this one call - 30.0, 34.4, 39.9, 40.1 and 34.4 minutes across five
+  # runs, all cancelled, none completed - and because the whole output went into a variable, nothing was
+  # printed while it hung. The step log stayed empty, so the cause could not be read and the queue behind it
+  # looked like churn. Ten minutes, live, and a stall now fails with its last lines printed.
+  PREVIEW_TIMEOUT=${PREVIEW_TIMEOUT:-600}
+  DEPLOY_LOG=$(mktemp)
+  set +e
+  # The bound goes through bounded-call.sh, and the reason is measured rather than theoretical: `timeout N
+  # cmd | sed | tee` signals the first process only, and npx runs wrangler as a child, so a killed npx left a
+  # live child holding the pipe and the step outlived its own bound. That is how five runs spent 30-40
+  # minutes in a call this file believed was bounded at ten. bounded-call.sh puts the call in its own process
+  # group, kills the group, and prints a heartbeat every fifteen seconds with the bytes of output so far, so
+  # a stall is visible while it is happening instead of inferred afterwards.
+  bash "$(dirname "$0")/bounded-call.sh" --timeout "$PREVIEW_TIMEOUT" --log "$DEPLOY_LOG" -- $WRANGLER_CMD
+  _deploy_rc=$?
+  set -e
+  if [ "$_deploy_rc" = "124" ]; then
+    echo "FAIL: the preview deploy had not returned after ${PREVIEW_TIMEOUT}s, so the whole call was killed, children included. The last lines it printed are above and in this tail; nothing is promoted and production is untouched."
+    tail -n 20 "$DEPLOY_LOG" 2>/dev/null | sed 's/^/   /' || true
+    exit 1
+  fi
+  if [ "$_deploy_rc" != "0" ]; then
+    echo "FAIL: wrangler exited non-zero ($_deploy_rc), so nothing is known about what this preview published, and production is untouched"
+    exit 1
+  fi
+  PREVIEW_URL=$(grep -oE "https://[a-z0-9]+\.${SUBDOMAIN//./\\.}" "$DEPLOY_LOG" | head -1 || true)
+  if [ -z "$PREVIEW_URL" ]; then
+    echo "FAIL: wrangler printed no deployment address for the preview, so the preview cannot be read, nothing is promoted and production is untouched"
+    exit 1
+  fi
+  echo "PREVIEW_BRANCH=$PREVIEW_BRANCH"
+  echo "PREVIEW_URL=$PREVIEW_URL"
+  echo "   preview only: the alias is untouched, /api/health is not readable here (no production bindings), and nothing was released"
+  exit 0
+fi
+
 if [ "${SKIP_UPLOAD:-0}" = "1" ]; then
   echo "   skipped: the site already serves these exact bytes"
 else
   deploy_step
 fi
 
+printf '%s' "4/6 the alias" > "$MARKER_FILE"
 echo "== 4/6 wait for the alias to serve these bytes"
 WANT=$(sha256sum "$OUT/index.html" | cut -d' ' -f1)
 for i in $(seq 1 12); do
-  GOT=$(curl -fsS "https://${PROJECT}-axd.pages.dev/" | sha256sum | cut -d' ' -f1)
+  GOT=$(curl -fsS -m 20 --connect-timeout 10 "https://${PROJECT}-axd.pages.dev/" | sha256sum | cut -d' ' -f1)
   if [ "$GOT" = "$WANT" ]; then echo "   alias serves $GOT"; break; fi
   echo "   alias still on $GOT, waiting (attempt $i of 12)"; sleep 5
   [ "$i" = 12 ] && { echo "FAIL: the alias never served $WANT"; exit 1; }
@@ -536,8 +718,24 @@ done
 # A deploy without its Functions bundle answers /api/* with the shell page: a 200 that curl -f accepts.
 # assert-pages-api.sh fails on HTML, on a 404, on a 5xx, and on a non-JSON body, so this line is the proof
 # the bundle shipped, not that the site is up.
-bash tools/release/assert-pages-api.sh "https://${PROJECT}-axd.pages.dev" /api/health --expect-json
+#
+# Its exit code goes through gate-exit.sh, like the readback above, and that is the fix for 2026-12-14:
+# this line used to run bare, so when ASSERT_PAGES_API_CONTROL was not set the assertion printed
+# COULD-NOT-RUN and exited 3, and the runner turned "I could not look" into a red on a deploy whose bytes
+# were already live. A gate that could not measure is not a bad deploy. A gate that measured a failure is,
+# and that one now says what the repair is: the bytes are live, so the fix is the release path for this
+# build and never another deploy of the same tree.
+set +e
+bash tools/release/assert-pages-api.sh "https://${PROJECT}-axd.pages.dev" /api/health --expect-json > /tmp/prism-api-assert.txt 2>&1
+API_RC=$?
+set -e
+cat /tmp/prism-api-assert.txt
+if [ "$API_RC" = "1" ]; then
+  printf 'FAIL: the promoted site answers /api/health as something other than data, so this deploy shipped without its endpoint. The bytes are live - do not redeploy to repair them: rerun prism-web-release.yml for build %s, which republishes the route from this same tree.\n' "$B" | tee -a /tmp/prism-api-assert.txt
+fi
+bash tools/release/gate-exit.sh "PRISM's /api/health after the alias moved" "$API_RC" /tmp/prism-api-assert.txt
 
+printf '%s' "4a/6 the served bytes" > "$MARKER_FILE"
 echo "== 4a/6 what the host actually serves is what was built"
 # check-cache-version.mjs --post compares the SERVED bytes - the page, the worker and one pack - against
 # the bytes on disk, plus the served cache name against the build's. The step above proves the alias
@@ -549,35 +747,31 @@ echo "== 4a/6 what the host actually serves is what was built"
 node tools/release/check-cache-version.mjs --post "$OUT" "https://${PROJECT}-axd.pages.dev" \
   || { echo "FAIL: the host does not serve the bytes this deploy built; the site is live and the download behind it is not published"; exit 4; }
 
-echo "== 4b/6 /version.json answers JSON, and the page agrees with it"
-# A drift check reads /version.json and expects JSON. Without the file the site's fallback serves the
-# page: a 200 with 640 KB of HTML, which looks like a hit and parses as nothing. So this reads the live
-# URL, requires it to parse, and requires the file and the page stamp to be the same number.
-VJ=""; VJB=""
-# The alias can start serving the new index a second or two before /version.json, and one read of the
-# other file failed a deploy whose bytes were already correct. Read until the two agree, and fail only
-# when the retries run out.
-for i in $(seq 1 6); do
-  VJ=$(curl -fsS "https://${PROJECT}-axd.pages.dev/version.json" || true)
-  printf '%s' "$VJ" | jq -e . >/dev/null 2>&1 \
-    || { echo "FAIL: /version.json did not answer JSON: $(printf '%s' "$VJ" | head -c 160)"; exit 1; }
-  VJB=$(printf '%s' "$VJ" | jq -r '.build // empty')
-  [ "$VJB" = "$B" ] && break
-  echo "   /version.json still answers '$VJB', waiting (attempt $i of 6)"
-  sleep 3
-done
-[ "$VJB" = "$B" ] || { echo "FAIL: /version.json answers build '$VJB', not $B"; exit 1; }
-# The stamp is read by tools/release/stamp-id.mjs, the one reader for the id's shape. A digits-only
-# pattern here turned a v92be51a page into "v92" and then reported the page as disagreeing with
-# /version.json about a build that was in fact correct.
-curl -fsS "$LIVE_BASE/" -o /tmp/live-page.html
+printf '%s' "4b/6 version.json" > "$MARKER_FILE"
+echo "== 4b/6 /version.json names this deploy, and the page agrees with it"
+# A drift check reads /version.json and expects JSON. Without the file the site's fallback serves the page: a
+# 200 with 640 KB of HTML, which looks like a hit and parses as nothing.
+#
+# The loop that used to live here - six reads three seconds apart, comparing the build - is
+# tools/release/assert-live-version.sh's now. It polls six reads ten seconds apart, it compares the version as
+# well as the build, and both of its refusals name both values and the wait, so this deploy no longer carries
+# its own version of a rule four products were each writing for themselves.
+VRC=0
+bash "$(dirname "$0")/assert-live-version.sh" "https://${PROJECT}-axd.pages.dev" "$PV" "$B" || VRC=$?
+[ "$VRC" = "0" ] || { echo "FAIL: /version.json does not name this deploy (exit $VRC: 0 verified, 1 disagrees, 3 could not measure); the shared reader's own sentence is above"; exit 1; }
+# What stays PRISM's own: the page stamp. The alias can serve the right document while the page still carries
+# another id, and no version document can answer for the page.
+# The stamp is read by tools/release/stamp-id.mjs, the one reader for the id's shape. A digits-only pattern
+# here turned a v92be51a page into "v92" and then reported the page as disagreeing with /version.json about a
+# build that was in fact correct.
+curl -fsS -m 20 --connect-timeout 10 "$LIVE_BASE/" -o /tmp/live-page.html
 PAGEB=$(node tools/release/stamp-id.mjs --page /tmp/live-page.html) \
   || { echo "FAIL: the live page carries no build id, so there is nothing to compare with /version.json"; exit 1; }
 [ -n "$PAGEB" ] || { echo "FAIL: the live page carries no build id, so there is nothing to compare with /version.json"; exit 1; }
-[ "$VJB" = "$B" ] || { echo "FAIL: /version.json answers build '$VJB', not $B"; exit 1; }
-[ "$PAGEB" = "$VJB" ] || { echo "FAIL: the page carries '$PAGEB' while /version.json says '$VJB'"; exit 1; }
-echo "   /version.json answers JSON build=$VJB, the page carries $PAGEB"
+[ "$PAGEB" = "$B" ] || { echo "FAIL: the page carries '$PAGEB' while this deploy is $B"; exit 1; }
+echo "   /version.json names version $PV build $B, the page carries $PAGEB"
 
+printf '%s' "5/6 the release" > "$MARKER_FILE"
 echo "== 5/6 publish prism-web-${B} and prove the route (CI, not memory)"
 # A deploy and the release behind it are two outcomes, not one. This script used to end with a single
 # exit code for both, and on 10 Dec 2026 that produced the bad half twice in one afternoon: vc3c9c83
@@ -648,15 +842,34 @@ if [ "$CONC" != "success" ]; then
 fi
 echo "   run $ID concluded success"
 
+printf '%s' "6/6 the route" > "$MARKER_FILE"
 echo "== 6/6 route"
-NUM=${B#v}
-GOTV=$(curl -s "https://aethon-dl.aethongroup.workers.dev/version/prism/web?refresh=1" | tee /tmp/webroute.json | jq -r '.version // empty')
-test "$GOTV" = "$NUM" || { echo "FAIL: prism/web answers version '$GOTV', not $NUM"; head -c 300 /tmp/webroute.json; echo; exit 1; }
-echo "PASS: $B deployed and prism/web answers version $GOTV (run $ID)"
+# Two kinds of number live in this document and they must be compared to their own kind. The route's `version`
+# is the product version - 1.0.134 - and its `tag` is the build - prism-web-v1a50dd0. This used to compare the
+# route's version against ${B#v}, which was right while a build id was a counter: prism-web-v4961798 served
+# version 4961798 and the two matched. Content-addressed ids ended that: v1a50dd0 has no numeric form, so the
+# comparison became 1.0.134 against 1a50dd0 and could not pass on any run that published. Measured
+# 2026-12-16, run 49906186049: the site was live on v1a50dd0, the release prism-web-v1a50dd0 was published
+# with its zip, the route served that exact tag, and this line failed the run anyway - which then reported
+# the release as unpublished and told the reader not to redeploy.
+GOTV=$(curl -s -m 20 --connect-timeout 10 "https://aethon-dl.aethongroup.workers.dev/version/prism/web?refresh=1" | tee /tmp/webroute.json | jq -r '.version // empty')
+GOTB=$(jq -r '.build // empty' /tmp/webroute.json 2>/dev/null || true)
+GOTAG=$(jq -r '.tag // empty' /tmp/webroute.json 2>/dev/null || true)
+# The build id is .build when the document carries one and the tag when it does not. Measured 2026-12-16: this
+# document has no .build field at all - its keys are product, os, version, tag, file, url, size, sha256,
+# published, source - so a check that required .build would fail on a document that is right. The tag carries
+# the build id in its name, which is why it is the fallback rather than a second opinion.
+if [ -n "$GOTB" ]; then
+  test "$GOTB" = "$B" || { echo "FAIL: prism/web names build '$GOTB', not $B"; head -c 300 /tmp/webroute.json; echo; exit 1; }
+else
+  test "$GOTAG" = "prism-web-$B" || { echo "FAIL: prism/web serves the tag '$GOTAG', not prism-web-$B, so the route names a different build than the one this deploy published"; head -c 300 /tmp/webroute.json; echo; exit 1; }
+fi
+test "$GOTV" = "$PV" || { echo "FAIL: prism/web answers version '$GOTV', not $PV"; head -c 300 /tmp/webroute.json; echo; exit 1; }
+echo "PASS: $B deployed, prism/web serves ${GOTB:-$GOTAG} at version $GOTV (run $ID)"
 ) || REL=FAIL
 echo "OUTCOME deploy: PASS - $B is live on https://${PROJECT}-axd.pages.dev"
 echo "OUTCOME release: $REL - prism-web-$B"
 if [ "$REL" != "PASS" ]; then
-  echo "FAIL: the deploy published $B and the release behind it did not publish, so the site is live with no download behind it. That is not a failed deploy - do not redeploy to fix it. Rerun prism-web-release.yml for $B."
+  echo "FAIL: the deploy published $B but the release-and-route proof behind it did not pass, so the site is live and this run cannot say it has a download behind it. The FAIL line above says which half: if the release is missing, rerun prism-web-release.yml for $B; if the route serves a different tag or version, the route check is what to read. That is not a failed deploy - do not redeploy to fix it."
   exit 4
 fi

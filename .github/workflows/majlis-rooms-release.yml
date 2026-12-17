@@ -1,0 +1,167 @@
+name: Majlis Rooms release - sign with the product key and publish the asset
+# The Rooms app has only ever been debug-signed, and a debug-signed build can never be delivered: Android
+# refuses an update signed with another key, and the shared Android debug key is not his key. The Rooms lane's
+# own script takes the keystore, a passphrase file and an alias and hands apksigner env: references, so the
+# passphrase never appears in argv. That path is used here unchanged; the only thing this workflow adds is
+# where the three inputs come from.
+#
+# The three secrets do not exist in this repository yet, and a run without them stops by name rather than
+# building something it cannot sign. They are the same shape FERRY and REDLINE already use:
+#   MAJLIS_KEYSTORE_B64   the keystore file, base64
+#   MAJLIS_KS_PASS        the store passphrase (also used as the key passphrase, as the script does)
+#   MAJLIS_KEY_ALIAS      the key alias inside it
+#
+# Nothing here publishes unless the artefact passes the audit, and the audit prints the signing
+# certificate's SHA-256: that digest is the one value ASSETLINKS_SHA256 needs, and it is the reason the deep
+# link is red today.
+on:
+  workflow_dispatch:
+    inputs:
+      host:
+        description: 'The instance the release build opens'
+        required: true
+        default: 'majlis-rooms-live.aethongroup.workers.dev'
+      bundle_tag:
+        description: 'Release tag carrying the source bundle'
+        required: true
+        default: 'ci-handoff-majlis'
+      bundle_name:
+        description: 'Asset name of the source bundle'
+        required: true
+        default: 'majlis-emulator-src.tar-7ab7e8d7.gz'
+      release_tag:
+        description: 'Tag to publish the signed APK on'
+        required: true
+        default: 'majlis-rooms-v1.2.0'
+      asset_name:
+        description: 'Asset name to publish'
+        required: true
+        default: 'majlis-rooms-1.2.0.apk'
+permissions:
+  contents: write
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.release_tag }}
+  cancel-in-progress: false
+jobs:
+  sign:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-34 build-tools;34.0.0'
+      - name: Fetch the source bundle
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          TAG: ${{ inputs.bundle_tag }}
+          NAME: ${{ inputs.bundle_name }}
+        run: |
+          set -euo pipefail
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$NAME" --dir dl \
+            || { echo "COULD-NOT-RUN: $TAG has no readable asset $NAME"; exit 3; }
+          mkdir -p mj && tar xzf "dl/$NAME" -C mj
+          echo "bundle sha256 $(sha256sum "dl/$NAME" | cut -d' ' -f1)"
+      - name: Point build.sh at this machine's JDK and SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          f=$(find mj -name build.sh -path '*android*' | head -1)
+          sed -i "s|^export JAVA_HOME=.*|export JAVA_HOME=${JAVA_HOME}|" "$f"
+          sed -i '2s/^set -e$/set -eo pipefail/' "$f"
+          sed -i "s|^BT=.*|BT=${ANDROID_HOME}/build-tools/34.0.0|" "$f"
+          sed -i "s|^PLATFORM=.*|PLATFORM=${ANDROID_HOME}/platforms/android-34/android.jar|" "$f"
+          grep -nE "^export JAVA_HOME|^BT=|^PLATFORM=" "$f"
+      - name: The keystore, or the name of the secret that is missing
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.MAJLIS_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.MAJLIS_KS_PASS }}
+          KEY_ALIAS: ${{ secrets.MAJLIS_KEY_ALIAS }}
+        run: |
+          set -e
+          test -n "$KEYSTORE_B64" || { echo "COULD-NOT-RUN: no MAJLIS_KEYSTORE_B64 in this repository's secrets, so the release cannot be signed and nothing is built. FERRY and REDLINE carry the same three secrets."; exit 3; }
+          test -n "$KS_PASS" || { echo "COULD-NOT-RUN: no MAJLIS_KS_PASS in this repository's secrets."; exit 3; }
+          test -n "$KEY_ALIAS" || { echo "COULD-NOT-RUN: no MAJLIS_KEY_ALIAS in this repository's secrets, and the alias is not guessed from the product name."; exit 3; }
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/majlis-release.jks"
+          test -s "$RUNNER_TEMP/majlis-release.jks" || { echo "FAIL: the keystore secret did not decode to a file"; exit 1; }
+          echo "keystore decoded: $(stat -c%s "$RUNNER_TEMP/majlis-release.jks") bytes"
+      - name: Build and sign with the product's own script
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.MAJLIS_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.MAJLIS_KS_PASS }}
+          KEY_ALIAS: ${{ secrets.MAJLIS_KEY_ALIAS }}
+          HOST: ${{ inputs.host }}
+        run: |
+          set -euo pipefail
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/majlis-release.jks"
+          printf '%s' "$KS_PASS" > "$RUNNER_TEMP/.majlis-ks-pass"
+          chmod 600 "$RUNNER_TEMP/.majlis-ks-pass"
+          f=$(find mj -name build.sh -path '*android*' | head -1)
+          cd "$(dirname "$f")"
+          ./build.sh "$HOST" --release "$RUNNER_TEMP/majlis-release.jks" "$RUNNER_TEMP/.majlis-ks-pass" "$KEY_ALIAS" \
+            > "$RUNNER_TEMP/build.txt" 2>&1 || { echo "FAIL: build.sh failed; its tail:"; tail -30 "$RUNNER_TEMP/build.txt"; exit 1; }
+          tail -12 "$RUNNER_TEMP/build.txt"
+          APK=$(ls -t build/*release*.apk 2>/dev/null | head -1)
+          [ -n "$APK" ] || { echo "FAIL: build.sh produced no release APK"; exit 1; }
+          echo "APK=$PWD/$APK" >> "$GITHUB_ENV"
+      - name: Audit before anything is published
+        shell: bash
+        env:
+          HOST: ${{ inputs.host }}
+        run: |
+          set -euo pipefail
+          echo "apk $(basename "$APK") $(stat -c%s "$APK") bytes sha256 $(sha256sum "$APK" | cut -d' ' -f1)"
+          CERT=$(apksigner verify --print-certs "$APK" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)
+          echo "signing certificate SHA-256: ${CERT:-unreadable}"
+          printf '%s' "$CERT" | grep -qE '^[0-9a-f]{64}$' \
+            || { echo "FAIL: the signing certificate's digest was not read, so this build cannot be published and its digest cannot fill ASSETLINKS_SHA256"; exit 1; }
+          printf '%s' "$CERT" | grep -q '^7bb75dfa' \
+            && { echo "FAIL: this APK is signed with the Android debug key, not his key - it would never install over an app signed with the real one"; exit 1; }
+          # "Not the debug key" is not "his key". Until 2026-12-16 this step proved only that the digest was
+          # a digest and was not the debug one, so any other keystore would have published and nothing would
+          # have said so. The comparison is against the recorded fingerprint, and it fails closed: there is
+          # no MAJLIS line in tools/android/published-signers.txt yet, so this refuses until the lane that
+          # owns the keystore says the fingerprint. A package with no record is not a package that agrees.
+          python3 tools/release/signer-identity.py --apk "$APK" --product MAJLIS
+          # A release build rewrites DEBUG_HOOK to false, so the hook strings must be ABSENT. The check is the
+          # inverse of the debug run's on purpose: a release build that still carries them is not a release.
+          d=$(mktemp -d); unzip -o -q "$APK" classes.dex -d "$d"
+          hook=$(strings "$d/classes.dex" | grep -c 'NOTIFICATION_POSTED\|debug_create_room' || true)
+          echo "hook strings in the release dex: ${hook:-0} (expect 0)"
+          [ "${hook:-0}" -eq 0 ] || { echo "FAIL: DEBUG_HOOK is still compiled in, so this is not a release build"; exit 1; }
+          origins=$(strings "$d/classes.dex" | grep -oE 'https?://[a-z0-9.:-]*(workers\.dev|:[0-9]+)' | sort -u | tr '\n' ' ')
+          echo "origins in the shipped dex: ${origins:-none}"
+          printf '%s' "$origins" | grep -q "$HOST" || { echo "FAIL: these bytes do not open $HOST"; exit 1; }
+          echo "$CERT" > "$RUNNER_TEMP/cert.txt"
+      - name: Publish the asset, never replacing one that is already there
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          TAG: ${{ inputs.release_tag }}
+          NAME: ${{ inputs.asset_name }}
+        run: |
+          set -euo pipefail
+          # One version names one artifact: an asset that already exists under this tag is never replaced.
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -qx "$NAME"; then
+              echo "FAIL: $TAG already carries $NAME. A published asset is never replaced - a new build gets a new tag."
+              exit 1
+            fi
+            gh release upload "$TAG" "$APK" --repo "$GITHUB_REPOSITORY" --clobber=false
+          else
+            gh release create "$TAG" "$APK" --repo "$GITHUB_REPOSITORY" --latest=false \
+              --title "Majlis Rooms $TAG" \
+              --notes "Signed with the product key. Certificate SHA-256: $(cat "$RUNNER_TEMP/cert.txt"). This digest is what fills ASSETLINKS_SHA256 so the room link opens in the app."
+          fi
+          sha256sum "$APK" | cut -d' ' -f1 > "$RUNNER_TEMP/$NAME.sha256"
+          gh release upload "$TAG" "$RUNNER_TEMP/$NAME.sha256" --repo "$GITHUB_REPOSITORY" --clobber=false
+          echo "published $NAME on $TAG with certificate $(cat "$RUNNER_TEMP/cert.txt")"

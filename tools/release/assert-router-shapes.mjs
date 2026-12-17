@@ -1,0 +1,159 @@
+#!/usr/bin/env node
+/*
+ * Every alias shape the router family answers, asserted on a host, for every row the feed resolves.
+ *
+ * Why this exists: on 2026-12-16 /latest/stash/android and /latest/eon/android answered 404 on
+ * datum-dl.pages.dev while /dl/stash/android answered 302 on the same host and the same product, and
+ * /version/stash/android answered 200. The artifacts, the rows and the feed were all intact; only one
+ * alias shape had stopped answering. A route that quietly stops answering is worse than one that never
+ * existed, because the apps and the published links already point at it - an installed program that reads
+ * /latest sees "no update" while everything behind it is healthy.
+ *
+ * The deploy proved the shape it was about. That is the defect this closes: one change is asserted
+ * against one route, and the other four shapes are assumed.
+ *
+ *   node tools/release/assert-router-shapes.mjs --base https://aethon-dl.aethongroup.workers.dev
+ *   node tools/release/assert-router-shapes.mjs --base https://datum-dl.pages.dev --feed https://datum-dl.pages.dev/versions.json
+ *   node tools/release/assert-router-shapes.mjs --base ... --self-test
+ *
+ * Exit: 0 every shape answers for every row, 1 an anomaly was found (named), 3 nothing could be measured.
+ */
+import { readFileSync } from 'node:fs';
+
+const argv = process.argv.slice(2);
+const opt = (k, d) => { const i = argv.indexOf('--' + k); return i >= 0 ? argv[i + 1] : d; };
+const has = (k) => argv.includes('--' + k);
+
+const BASE = (opt('base', '') || '').replace(/\/$/, '');
+const FEED = opt('feed', 'https://datum-dl.pages.dev/versions.json');
+const ONLY = opt('product', '');
+const SHAPES = ['latest', 'dl', 'version'];
+
+async function head(url) {
+  /* HEAD, because the question is what the route answers, not what the bytes are: a 302 that points at the
+     right asset and a 200 that carries the right row are both answered by the status and the Location. */
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 20000);
+  try {
+    const r = await fetch(url, { method: 'GET', redirect: 'manual', signal: ctl.signal });
+    return { code: r.status, location: r.headers.get('location') || '' };
+  } catch (e) {
+    return { code: 0, location: '', err: String(e && e.message ? e.message : e) };
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+/* What each shape owes, per the router's own contract: /latest and /dl hand back a redirect to the asset,
+   /version hands back the row. A shape that answers something else is an anomaly and is named with the code
+   it answered, so the reader does not have to open the host. */
+function verdict(shape, r) {
+  if (shape === 'version') {
+    if (r.code === 200) return null;
+    return `answered ${r.code || 'nothing'} where the row document should be`;
+  }
+  if (r.code === 301 || r.code === 302) {
+    if (!r.location) return `answered ${r.code} with no Location`;
+    return null;
+  }
+  if (r.code === 404) return 'answered 404 - the alias shape does not exist on this host';
+  return `answered ${r.code || 'nothing'} where a redirect to the asset should be`;
+}
+
+async function rows() {
+  const r = await fetch(FEED, { headers: { 'cache-control': 'no-cache' } }).catch((e) => ({ ok: false, status: 0, err: String(e) }));
+  if (!r.ok) return { err: `the feed did not answer (${r.status || r.err})` };
+  const d = await r.json().catch(() => null);
+  if (!d || !d.products) return { err: 'the feed carried no products' };
+  const out = [];
+  for (const [product, v] of Object.entries(d.products)) {
+    if (ONLY && product !== ONLY) continue;
+    for (const [os, row] of Object.entries(v.platforms || {})) {
+      if (!row || typeof row !== 'object' || !row.tag) continue;
+      out.push({ product, os, tag: row.tag, file: row.file || '', url: row.url || '' });
+    }
+  }
+  return { rows: out, generated: d.generated || '' };
+}
+
+if (has('self-test')) {
+  /* The cases are the three verdicts this tool exists to tell apart, run without a network: a redirect with a
+     Location is fine, a redirect with no Location is not, and a 404 on a shape that should answer is the exact
+     failure measured on 2026-12-16. A check nobody has watched fail is a receipt. */
+  let bad = 0;
+  const cases = [
+    ['latest', { code: 302, location: 'https://x/a.apk' }, null, 'a redirect to the asset passes'],
+    ['latest', { code: 302, location: '' }, 'no Location', 'a redirect with no Location fails'],
+    ['latest', { code: 404, location: '' }, '404', 'a 404 on an alias shape fails'],
+    ['dl', { code: 0, location: '', err: 'timeout' }, 'nothing', 'a request that never answered fails'],
+    ['version', { code: 200, location: '' }, null, 'the row document passes'],
+    ['version', { code: 404, location: '' }, '404', 'a missing row document fails'],
+  ];
+  for (const [shape, r, want, why] of cases) {
+    const got = verdict(shape, r);
+    const ok = want === null ? got === null : got !== null && got.includes(want);
+    if (ok) console.log(`PASS: ${why}`);
+    else { bad += 1; console.log(`FAIL: ${why} (got ${JSON.stringify(got)})`); }
+  }
+  if (bad) { console.log(`assert-router-shapes self-test: FAILED (${bad})`); process.exit(1); }
+  console.log('assert-router-shapes self-test: 6 passed');
+  process.exit(0);
+}
+
+if (!BASE) { console.log('COULD-NOT-RUN: no --base, so there is no host to ask'); process.exit(3); }
+const feed = await rows();
+if (feed.err) { console.log(`COULD-NOT-RUN: ${feed.err}`); process.exit(3); }
+if (!feed.rows.length) { console.log('COULD-NOT-RUN: the feed resolved no build row, so no shape was asserted'); process.exit(3); }
+
+const anomalies = [];
+const perShape = {};
+for (const shape of SHAPES) perShape[shape] = { checked: 0, bad: 0 };
+/* Twelve at a time: 84 rows x 3 shapes is 252 requests, and one at a time takes longer than a deploy step's
+   patience. The host is a CDN answering a redirect; the concurrency is on the reader, not on the router. */
+const CHUNK = 12;
+for (let i = 0; i < feed.rows.length; i += CHUNK) {
+  const batch = feed.rows.slice(i, i + CHUNK);
+  await Promise.all(batch.map(async (row) => {
+    for (const shape of SHAPES) {
+      const r = await head(`${BASE}/${shape}/${row.product}/${row.os}`);
+      perShape[shape].checked += 1;
+      const v = verdict(shape, r);
+      if (v) {
+        perShape[shape].bad += 1;
+        anomalies.push(`${shape}: /${shape}/${row.product}/${row.os} ${v}${row.tag ? ` (the feed resolves ${row.tag})` : ''}`);
+      }
+    }
+  }));
+}
+
+/* The other two shapes are per product, not per platform: /sha256/<product> and /gh/<owner>/<repo>/<tag>/<file>
+   for one real row of each product. They are asked once per product because asking them 84 times measures the
+   same route 84 times. */
+const products = [...new Set(feed.rows.map((r) => r.product))];
+for (const p of products) {
+  /* /sha256/<product>/<os>, not /sha256/<product>: the router names a digest per platform row, and the one-segment
+     form is not a route it answers (measured 2026-12-16: /sha256/lucid 404s on the Worker while /sha256/lucid/web
+     answers). Asserting a shape the router never had would report a loss that never happened. */
+  const shaRow = feed.rows.find((r) => r.product === p);
+  const sha = await head(`${BASE}/sha256/${p}/${shaRow.os}`);
+  if (sha.code !== 200 && sha.code !== 302) anomalies.push(`sha256: /sha256/${p}/${shaRow.os} answered ${sha.code || 'nothing'} where the digest document should be`);
+  const row = feed.rows.find((r) => r.product === p && r.url);
+  if (row) {
+    const gh = await head(`${BASE}/gh/aethongroup/aethon-desktop/${row.tag}/${row.file}`);
+    if (gh.code !== 200 && gh.code !== 302) anomalies.push(`gh: /gh/aethongroup/aethon-desktop/${row.tag}/${row.file} answered ${gh.code || 'nothing'} for ${p}`);
+  }
+}
+
+console.log(`host ${BASE}, feed generated ${feed.generated}, ${feed.rows.length} build row(s), ${products.length} product(s)`);
+for (const shape of SHAPES) {
+  const s = perShape[shape];
+  console.log(`  ${shape.padEnd(8)} ${s.checked - s.bad}/${s.checked} answer${s.bad ? `, ${s.bad} do not` : ''}`);
+}
+if (anomalies.length) {
+  console.log('');
+  for (const a of anomalies.slice(0, 40)) console.log(`FAIL: ${a}`);
+  if (anomalies.length > 40) console.log(`  ... and ${anomalies.length - 40} more`);
+  console.log(`FAIL: ${anomalies.length} alias shape(s) do not answer on ${BASE}`);
+  process.exit(1);
+}
+console.log(`every shape answers for every row on ${BASE}`);

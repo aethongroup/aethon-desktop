@@ -1,0 +1,144 @@
+name: Majlis Rooms notification rows (emulator only)
+# The three rows the notification contract names, measured on a device from source built in the run:
+#   1. the permission sheet at the moment the FIRST pending join request arrives, and not at launch;
+#   2. with it granted, a real system notification for the next request, with no sheet in the way;
+#   3. with it denied, nothing posted, the request still in the app, and no nagging.
+#
+# Two modes. By default the APK is built here from the Rooms source bundle (javac + d8 + aapt2 + apksigner,
+# no Gradle), so what is measured is the tree the bundle carries. With apk_name set, the handed-over APK is
+# launched instead of rebuilt, because the question then is about those exact bytes and not about an
+# equivalent tree: the script reads the certificate and the origin out of the shipped dex and refuses bytes
+# that do not carry the host under measurement. The join requests are real requests through the deployed
+# Worker's own API, made by a fresh student each time.
+#
+# A row this run could not stage is NOT MEASURED with its reason. It builds and measures; it publishes
+# nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_tag:
+        description: 'Release tag carrying majlis-emulator-src.tar.gz'
+        required: true
+        default: 'ci-handoff-majlis'
+      bundle_name:
+        description: 'Asset name of the source bundle'
+        required: true
+        default: 'majlis-emulator-src.tar.gz'
+      host:
+        description: 'The instance the app is built for and measured against'
+        required: true
+        default: 'majlis-rooms.aethongroup.workers.dev'
+      apk_tag:
+        description: 'Release tag carrying the handed-over APK (empty means build from the bundle)'
+        required: false
+        default: ''
+      apk_name:
+        description: 'Asset name of the handed-over APK to launch instead of building'
+        required: false
+        default: ''
+      cleanup:
+        description: '1 asks the run to delete the rooms it creates even on a host that is not the live one, to prove the delete path where a leftover room costs nothing'
+        required: false
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  rows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      # The bundle's build.sh exports JAVA_HOME=$HOME/android/jdk-17... and a runner without it silently
+      # loses javac: the failure then surfaces as a NullPointerException from d8 about a null string,
+      # because javac's own error is swallowed by a pipe in build.sh. So the JDK is set up here by name.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Fetch the source bundle
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          TAG: ${{ inputs.bundle_tag }}
+          NAME: ${{ inputs.bundle_name }}
+        run: |
+          set -euo pipefail
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$NAME" --dir dl \
+            || { echo "COULD-NOT-RUN: $TAG has no readable asset $NAME"; exit 3; }
+          mkdir -p mj && tar xzf "dl/$NAME" -C mj
+          ls mj
+          echo "bundle sha256 $(sha256sum "dl/$NAME" | cut -d' ' -f1)"
+      - name: Build tools the bundle needs
+        shell: bash
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "build-tools;34.0.0" "platforms;android-34" >/dev/null 2>&1 || true
+          echo "ANDROID_HOME=$ANDROID_HOME"; ls "$ANDROID_HOME/build-tools" 2>/dev/null
+      - name: Point build.sh at this machine's JDK and SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          f=$(find mj -name build.sh -path '*android*' | head -1)
+          echo "editing $f"
+          sed -i "s|^export JAVA_HOME=.*|export JAVA_HOME=${JAVA_HOME}|" "$f"
+          # pipefail, so a javac error is not swallowed by the pipe build.sh sends it through and d8 is
+          # never handed an empty class directory.
+          sed -i '2s/^set -e$/set -eo pipefail/' "$f"
+          head -3 "$f"
+          sed -i "s|^BT=.*|BT=${ANDROID_HOME}/build-tools/34.0.0|" "$f"
+          sed -i "s|^PLATFORM=.*|PLATFORM=${ANDROID_HOME}/platforms/android-34/android.jar|" "$f"
+          grep -nE "^export JAVA_HOME|^BT=|^PLATFORM=" "$f"
+      - name: Fetch the handed-over APK
+        if: inputs.apk_name != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          TAG: ${{ inputs.apk_tag }}
+          NAME: ${{ inputs.apk_name }}
+        run: |
+          set -euo pipefail
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$NAME" --dir dl \
+            || { echo "COULD-NOT-RUN: $TAG has no readable asset $NAME"; exit 3; }
+          echo "apk sha256 $(sha256sum "dl/$NAME" | cut -d' ' -f1)"
+          echo "APK_PATH=$PWD/dl/$NAME" >> "$GITHUB_ENV"
+      - name: The parser's planted case
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Runs before the emulator costs a runner: the parser's failure mode is silent - the tap does not happen
+          # and the row is reported NOT MEASURED for a reason that has nothing to do with the app.
+          bash tools/release/majlis-rooms-rows.sh --self-test
+      - name: Enable KVM for the device
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Measure the three rows
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          MJ: ${{ github.workspace }}/mj/majlis-emulator-src
+          HOST: ${{ inputs.host }}
+          APK_IN: ${{ inputs.apk_name != '' && format('{0}/dl/{1}', github.workspace, inputs.apk_name) || '' }}
+          CLEANUP: ${{ inputs.cleanup }}
+        with:
+          api-level: 33
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          cores: 4
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -memory 6144 -no-boot-anim -no-metrics
+          script: bash tools/release/majlis-rooms-rows.sh
+      - name: The evidence the run wrote
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: majlis-rooms-rows
+          path: ev/
+          if-no-files-found: warn

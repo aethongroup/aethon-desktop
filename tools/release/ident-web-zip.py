@@ -17,7 +17,7 @@ two runs of the same tree would make that refusal fire on a correct rebuild.
 
 Prints the zip path and its sha256; exits 1 if the tree is missing a file that must ship.
 """
-import argparse, hashlib, json, os, sys, zipfile
+import argparse, hashlib, json, os, re, sys, zipfile
 
 # What a person installs. Not a walk: a walk would ship whatever the next tool happened to leave behind.
 SHIPS = [
@@ -26,6 +26,8 @@ SHIPS = [
     "sw.js",
     "version.json",
     "config.js",
+    "catalog.js",
+    "i18n/index.json",
     "_worker.js",
     "_headers",
     "icon-192.png",
@@ -51,7 +53,19 @@ def main():
     if not build.startswith("v"):
         sys.exit("FAIL: version.json carries no build id (read %r)" % build)
 
-    missing = [f for f in SHIPS if not os.path.exists(os.path.join(a.tree, f))]
+    index_path = os.path.join(a.tree, "i18n", "index.json")
+    try:
+        with open(index_path, encoding="utf-8") as fh:
+            languages = json.load(fh)["languages"]
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        sys.exit("FAIL: cannot read the shipped language index: %s" % exc)
+    if not isinstance(languages, list) or not languages or any(
+        not isinstance(code, str) or not re.fullmatch(r"[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*", code)
+        for code in languages
+    ) or len(set(languages)) != len(languages):
+        sys.exit("FAIL: i18n/index.json must name a nonempty, unique list of language codes")
+    ships = sorted(SHIPS + ["i18n/" + code + ".json" for code in languages])
+    missing = [f for f in ships if not os.path.isfile(os.path.join(a.tree, f))]
     if missing:
         sys.exit("FAIL: the tree is missing files that must ship: " + ", ".join(missing))
 
@@ -63,7 +77,7 @@ def main():
     else:
         os.makedirs(a.out, exist_ok=True)
         with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-            for f in SHIPS:
+            for f in ships:
                 info = zipfile.ZipInfo(f, date_time=FIXED_TIME)
                 info.compress_type = zipfile.ZIP_DEFLATED
                 info.external_attr = 0o644 << 16

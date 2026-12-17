@@ -6,15 +6,34 @@ set -e
 # used everywhere, so the class cannot come back one call site at a time.
 jqr() { jq -r "$@" | tr -d '\r'; }
 
+# The rename check, as a function so its two refusals can be driven from a fixture instead of only from a
+# real package. A checker that cannot fail must stop the build before its verdict is trusted - the one that
+# lived on gate-lucid-v58-desktop could not fail, because its allow-list was compiled case-insensitively and
+# matched the very string it exists to exclude - and a web tree that still says AETHON must stop it too.
+rename_check() { # <checker.py> <dir>
+  python3 "$1" --selftest >/dev/null || { echo "FAIL: the rename checker cannot fail, so its verdict is not evidence"; return 1; }
+  python3 "$1" "$2" || { echo "FAIL: visible uppercase AETHON in the packaged web"; return 1; }
+}
+
 # --self-test drives the refusals that stand before packaging - the agent fetch, the manifest's identity,
 # and whether jq read anything at all - from a temp tree and a stub curl. Everything after those reads a
 # real payload and a real build (the per-file hash comparisons, the packaged-app probes, the publish
 # gates), so it is not reachable here and is not claimed: this says only what it drove.
+# The one entry point that exists for the self-test. It is not a convenience for people: a real run never
+# passes --rename-check, and one that does without LUCID_SELFTEST=1 is refused rather than served, so the
+# test door cannot become a way to run this script in a shape nobody measured.
+if [ "${1:-}" = "--rename-check" ]; then
+  if [ "${LUCID_SELFTEST:-}" != "1" ]; then
+    echo "FAIL: --rename-check exists for this file's own self-test and is refused outside it; a real build runs with no arguments"
+    exit 1
+  fi
+  rename_check "${2:?checker path}" "${3:?directory}"; exit $?
+fi
 if [ "${1:-}" = "--self-test" ]; then
   SELF=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
   ST=$(mktemp -d) || { echo "COULD-NOT-RUN: no temp dir, so nothing was driven"; exit 3; }
   trap 'rm -rf "$ST"' EXIT
-  CASES_DECLARED=3
+  CASES_DECLARED=6
   cases=0; bad=0
   badrow() { echo "SELF-TEST FAIL: $*"; }
   rundir() { local d="$1"; shift; ( cd "$d" && "$@" ); }
@@ -57,6 +76,22 @@ CURLSTUB
   printf 'not json at all\n' > "$ST/manifest-empty.json"
   row "a manifest jq prints nothing for" 1 "nothing was compared: jq printed nothing for /tmp/manifest.json" \
     rundir "$ST/r2" env PATH="$ST/bin:$PATH" PAYLOAD_TAG=v73 REPO=o/r CURL_FIXTURE="$ST/manifest-empty.json" bash "$SELF"
+
+  # The rename check, driven with a stub checker and a fixture tree: the real checker needs no payload, but
+  # its two refusals are the point, so both are made to fire here.
+  ROOT=$(cd "$(dirname "$SELF")/../.." && pwd)
+  mkdir -p "$ST/r3/www"
+  printf 'Welcome to AETHON cloud\n' > "$ST/r3/www/page.html"
+  cat > "$ST/checker-cannot-fail.py" <<'PYSTUB'
+import sys
+sys.exit(1 if '--selftest' in sys.argv else 0)
+PYSTUB
+  row "the test door is refused outside the self-test" 1 "--rename-check exists for this file's own self-test" \
+    rundir "$ST/r3" bash "$SELF" --rename-check "$ST/checker-cannot-fail.py" www
+  row "a rename checker whose own self-test fails" 1 "the rename checker cannot fail" \
+    rundir "$ST/r3" env LUCID_SELFTEST=1 bash "$SELF" --rename-check "$ST/checker-cannot-fail.py" www
+  row "a web tree that still says AETHON" 1 "visible uppercase AETHON in the packaged web" \
+    rundir "$ST/r3" env LUCID_SELFTEST=1 bash "$SELF" --rename-check "$ROOT/tools/release/visible-check.py" www
 
   if [ "$bad" -ne 0 ]; then echo "SELF-TEST FAILED: $bad of $cases case(s) did not behave"; exit 1; fi
   echo "CASES RUN: $cases"
@@ -194,7 +229,7 @@ echo "$(grep -oE 'const C = "v[0-9a-z]+"' work/www/sw.js | grep -oE 'v[0-9a-z]+'
 node -e "const fs=require('fs');const v=require('./work/package.json').version;fs.writeFileSync('work/www/version.json',JSON.stringify({product:'LUCID',version:v,commit:process.env.GITHUB_SHA||'',built_at:new Date().toISOString()},null,1));console.log('version.json: '+fs.readFileSync('work/www/version.json','utf8').replace(/\\s+/g,' '))"
 WEB=$(cat work/expected-web.txt)
 grep -qF "const C = \"$WEB\"" work/www/sw.js || { echo "FAIL: bundled web is not the expected build"; exit 1; }
-python3 work/visible_check.py work/www || { echo "FAIL: visible uppercase AETHON in the packaged web"; exit 1; }
+rename_check tools/release/visible-check.py work/www || exit 1
 grep -rq DATUM work/www || { echo "FAIL: packaged web does not say DATUM"; exit 1; }
 test -f work/www/lucid-open-360.mp4 && test -f work/www/lucid-open-512.mp4 || { echo "FAIL: the opening films are missing"; exit 1; }
 grep -q '__lucidOtaState' work/www/index.html || { echo "FAIL: the update hook is missing"; exit 1; }

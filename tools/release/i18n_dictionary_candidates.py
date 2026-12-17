@@ -4,14 +4,21 @@
 Not a gate. The rate is measured and the false positives are named, because a list that is
 mostly non-errors stops being read and then it protects nothing.
 
-  python3 tools/release/i18n_dictionary_candidates.py --dicts /tmp/dic it-IT pt-BR
-  python3 tools/release/i18n_dictionary_candidates.py --dicts /tmp/dic --all
+  python3 tools/release/i18n_dictionary_candidates.py --dicts <dir> it-IT pt-BR
+  python3 tools/release/i18n_dictionary_candidates.py --dicts <dir> --all
 
 Needs spylls (pip install spylls) and hunspell .aff/.dic pairs named <lang>_<REGION>.aff or
-<lang>.aff in the directory given by --dicts.
+<lang>.aff in the directory given by --dicts. There is no default: the repository ships no
+dictionary pairs, and the old default of /tmp/dic measured whatever happened to be in that
+directory - nothing, or somebody's experiment - and printed either as a result. Name the
+directory, or the tool refuses and says why.
 """
 import json, os, re, sys, glob
-from spylls.hunspell import Dictionary
+
+try:
+    from spylls.hunspell import Dictionary
+except Exception:  # named at the point of use, below: an import error here would read as a crash, not a reason
+    Dictionary = None
 
 DIR = 'lucid-web/i18n'
 # Words that are not defects: product and brand names, provider names, the English technical vocabulary
@@ -85,7 +92,22 @@ def dict_for(lang, dicdir):
 
 def main():
     argv = sys.argv[1:]
-    dicdir = argv[argv.index('--dicts') + 1] if '--dicts' in argv else '/tmp/dic'
+    dicdir = argv[argv.index('--dicts') + 1] if '--dicts' in argv else ''
+    # Two ways this tool measured nothing and said something: a default directory that is not the
+    # repository (/tmp/dic), and an import that fails before the first word is looked up. Both are
+    # refusals with a reason, not results.
+    if not dicdir:
+        print('COULD-NOT-RUN [dictionary candidates]: no --dicts directory was named, and this repository ships no '
+              'hunspell pairs. The default used to be /tmp/dic, which measures whatever happens to be there. Pass '
+              '--dicts <dir> holding <lang>.aff and <lang>.dic.')
+        return 3
+    if not os.path.isdir(dicdir):
+        print(f'COULD-NOT-RUN [dictionary candidates]: {dicdir} is not a directory, so no word could be looked up.')
+        return 3
+    if Dictionary is None:
+        print('COULD-NOT-RUN [dictionary candidates]: spylls is not installed here (pip install spylls), so no '
+              'word could be looked up.')
+        return 3
     declared = json.load(open('lucid-web/i18n-src.json'))['keys']
     names = load_names() | EXCLUDE
     codes = [a for a in argv if not a.startswith('--') and a not in (dicdir,)]
@@ -125,4 +147,4 @@ def main():
         print(f'no dictionary for {len(no_dict)} pack(s): ' + ' '.join(no_dict))
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())

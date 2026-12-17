@@ -14,7 +14,7 @@ have one, otherwise builds, otherwise whatever key they share. A key that says "
   IN STEP       the APK packages the build the site serves                      exit 0
   AHEAD         the APK carries a build the site does not serve yet (printed)   exit 0
   BEHIND        the APK packages an older build than the site serves            exit 1
-  BEHIND (order unreadable)  the ids differ and the versions do not order them  exit 1
+  BEHIND (order unreadable, version not bumped)  the ids differ and the versions do not order them  exit 1
   COULD-NOT-RUN either side could not be read                                   exit 3
   NO WEB BUILD  the artifact states, in its own identity document, that it has no web build at all   exit 4
                 (web_build: "none"). Nothing to compare, and that is a fact about the product rather
@@ -29,7 +29,7 @@ usage: apk-vs-site.py --apk FILE --site URL|FILE [--product NAME]
          exactly where they must agree.
        apk-vs-site.py --self-test      # the ten planted cases, then the suite proves it can fail
 """
-import argparse, json, os, re, shutil, subprocess, sys, tempfile, zipfile
+import argparse, hashlib, json, os, re, shutil, subprocess, sys, tempfile, zipfile
 
 # Every product names its build in its own place: Nur under assets/www/build-stamp.json as a stamp, the
 # payload products under assets/version.json as a build, LUCID under assets/public/version.json, the
@@ -37,6 +37,26 @@ import argparse, json, os, re, shutil, subprocess, sys, tempfile, zipfile
 # identity document the package carries and uses the one the site can answer.
 PACKAGED_PATTERN = re.compile(r'(^|/)(version|build-stamp|build-identity)\.json$')
 SITE_DOCS = ['version.json', 'build.json']
+# The document a site serves to describe the payload itself, when it offers one at a path. Checked before
+# SITE_DOCS, because an app compared against a site's console is compared against the wrong surface.
+PAYLOAD_DOCS = ['payload/version.json', 'payload/build.json']
+# A page digest is the strongest pair this reader has: it says the APK packages the very bytes the site
+# serves, not a build id that both sides agree to spell the same way. ALMAHDY is why it exists (14 Dec):
+# its identity document carries pageStamp and pageMd5 beside the app's own commit, and the site's build.json
+# carries the SITE tree's commit. Pairing commit against commit compared two different repositories and
+# called a package that matched the served page byte for byte "behind". A page digest cannot be read by
+# key name into that mistake, because a document only has one when it is talking about the page.
+PAGE_MD5_KEYS = ['pageMd5', 'page_md5', 'pageMD5', 'pagemd5']
+
+
+def page_md5_of_doc(doc):
+    if not isinstance(doc, dict):
+        return None
+    for k in PAGE_MD5_KEYS:
+        v = doc.get(k)
+        if usable(v):
+            return v.strip().lower()
+    return None
 ID_KEYS = ['stamp', 'build', 'payload', 'id']
 
 
@@ -62,6 +82,14 @@ def ids_from(doc):
         out['versionName'] = doc['versionName'].strip()
     if usable(doc.get('commit')):
         out['commit'] = doc['commit'].strip()
+    pm = page_md5_of_doc(doc)
+    if pm:
+        out['pageMd5'] = pm
+    # The page a bundling package carries, named as a version rather than a digest: the Al-Hayat Room app writes
+    # pageStamp beside its payload, and the site publishes the web version it serves. Kept out of ID_KEYS on
+    # purpose - it is not one of the ids that can be paired freely, it is the answer to one specific question.
+    if usable(doc.get('pageStamp')):
+        out['pageStamp'] = doc['pageStamp'].strip()
     return out
 
 
@@ -71,8 +99,12 @@ def read_packaged(apk):
     except Exception as e:
         return None, 'the artifact could not be opened (%s)' % e
     found = []
+    # The payload is read wherever the wrapper puts it: assets/ for the Gradle-built apps, and www/ or
+    # assets/public/ for a Capacitor shell. DATUM TV ships its web under www/, so a reader that only knew
+    # assets/ reported it as unreadable and the family stayed NOT MEASURED with a build record sitting in
+    # the APK. The pattern still decides which files are candidates.
     for name in zf.namelist():
-        if not name.startswith('assets/') or not PACKAGED_PATTERN.search(name):
+        if not name.startswith(('assets/', 'www/')) or not PACKAGED_PATTERN.search(name):
             continue
         try:
             doc = json.loads(zf.read(name).decode('utf-8', 'replace'))
@@ -82,7 +114,7 @@ def read_packaged(apk):
         if ids:
             found.append((name, ids))
     if not found:
-        return None, 'it carries no version.json, build-stamp.json or build-identity.json under assets/, so the build inside it cannot be read'
+        return None, 'it carries no version.json, build-stamp.json or build-identity.json under assets/ or www/, so the build inside it cannot be read'
     return found, None
 
 
@@ -132,7 +164,18 @@ def fetch(url):
         return None
 
 
-def read_site(site):
+def doc_url(u):
+    """A site value that names ONE document, rather than a base to hang version.json on.
+
+    IDENT is why (2026-12-14): its console host publishes no version.json and no build.json at all, and the
+    identity of its web platform is a route on the feed, /version/ident/web. A row has to be able to name that
+    document directly - otherwise the only way to watch the product is to point the gate at a route that does
+    not exist, which reads as a product with no identity when it is a reader looking in the wrong place."""
+    rest = u.split('://', 1)[1] if '://' in u else u
+    return '/' in rest and rest.split('/', 1)[1].strip('/') != ''
+
+
+def read_site(site, want_page=False):
     """EVERY identity document the site serves, merged, not the first one that answers.
 
     ORION is why: its build.json carries stamp orion-web-v562 and its version.json carries build
@@ -140,31 +183,77 @@ def read_site(site):
     build - two things of different kinds deciding a question, which is the rule this file exists to keep.
     Merging lets the best pair win: a stamp against a stamp when both sides have one, exactly as the
     docstring above promises. The documents that answered are printed either way, so a site whose two
-    documents disagree is visible rather than averaged away."""
+    documents disagree is visible rather than averaged away.
+
+    Returns (ids, where, page_digest). The page digest comes from a document that carries one, or - only when
+    the caller says the artifact has one to compare against (want_page) - from the bytes of the page the site
+    serves at its root. That fetch is not made otherwise: a digest nothing can be paired with is a request
+    that only makes the run slower and the site's logs longer."""
     if site.startswith('http://') or site.startswith('https://'):
+        if doc_url(site):
+            raw = fetch(site)
+            if not raw:
+                return None, 'the document %s could not be read' % site, None
+            try:
+                parsed = json.loads(raw.decode('utf-8', 'replace'))
+            except Exception:
+                return None, 'the document %s is not JSON' % site, None
+            ids = ids_from(parsed)
+            page = page_md5_of_doc(parsed)
+            if not ids and page is None:
+                return None, 'the document %s names no build id' % site, None
+            return ids, site, page
+        # A site that offers the payload itself answers this first, and then it answers alone. The console
+        # on sentrix.aethongroup.workers.dev is a different surface from the page the APK packages; pairing
+        # the app against the console compares unlike things in one direction only, and the console's own
+        # version id would ride along and make the row read behind for no reason. When the payload document
+        # answers, the row names it as the thing it paired against.
+        for doc in PAYLOAD_DOCS:
+            url = site.rstrip('/') + '/' + doc
+            raw = fetch(url)
+            if not raw:
+                continue
+            try:
+                parsed = json.loads(raw.decode('utf-8', 'replace'))
+            except Exception:
+                continue
+            page = page_md5_of_doc(parsed)
+            if page is None:
+                continue
+            return ids_from(parsed), '%s [%s: the payload the site offers]' % (site.rstrip('/'), doc), page
         merged, docs = {}, []
+        page = None
         for doc in SITE_DOCS:
             url = site.rstrip('/') + '/' + doc
             raw = fetch(url)
             if not raw:
                 continue
             try:
-                ids = ids_from(json.loads(raw.decode('utf-8', 'replace')))
+                parsed = json.loads(raw.decode('utf-8', 'replace'))
             except Exception:
                 continue
+            if page is None:
+                page = page_md5_of_doc(parsed)
+            ids = ids_from(parsed)
             if not ids:
                 continue
             docs.append(doc)
             for k, v in ids.items():
                 merged.setdefault(k, v)
-        if not merged:
-            return None, 'it served neither version.json nor build.json with a build id in it'
-        return merged, '%s [%s]' % (site.rstrip('/'), ' + '.join(docs))
+        if want_page and page is None:
+            raw = fetch(site.rstrip('/') + '/')
+            if raw:
+                page = hashlib.md5(raw).hexdigest()
+                docs.append('the served page')
+        if not merged and page is None:
+            return None, 'it served neither version.json nor build.json with a build id in it', None
+        return merged, '%s [%s]' % (site.rstrip('/'), ' + '.join(docs) or 'the served page'), page
     try:
         with open(site, encoding='utf-8') as f:
-            return ids_from(json.load(f)), site
+            parsed = json.load(f)
+        return ids_from(parsed), site, page_md5_of_doc(parsed)
     except Exception as e:
-        return None, 'the file could not be read (%s)' % e
+        return None, 'the file could not be read (%s)' % e, None
 
 
 def kind(v):
@@ -211,6 +300,18 @@ CASES = [
     # name, apk bytes (zip members), site doc, expected exit, a word the output must carry
     ('in step', {'assets/version.json': '{"product":"x","build":"vAAAA","version":"1.0.0"}'},
      '{"product":"x","build":"vAAAA","version":"1.0.0"}', 0, 'IN STEP'),
+    # THE PAGE QUESTION, both directions (2026-12-16). The Al-Hayat Room package states the page it bundled as
+    # pageStamp, and its site publishes the web version it serves; the site's versionName names the APK it hands
+    # out, which is what this reader used to pair and call IN STEP while the packaged page was a release behind.
+    ('the packaged page is the page the site serves',
+     {'assets/build-identity.json': '{"product":"room","pageStamp":"1.5.16","versionName":"1.5.16","commit":"e8a2be91d59b"}'},
+     '{"version":"1.5.16","versionName":"1.5.16","versionCode":10516}', 0, 'packaged page: 1.5.16'),
+    ('the packaged page matches the page stamp the site publishes',
+     {'assets/build-identity.json': '{"product":"hayat","pageStamp":"2.7.7","versionName":"2.7.7","commit":"e8a2be91d59b"}'},
+     '{"versionName":"2.7.7","pageStamp":"2.7.7","versionCode":20707}', 0, 'packaged page: 2.7.7'),
+    ('the packaged page is one release behind the page the site serves',
+     {'assets/build-identity.json': '{"product":"room","pageStamp":"1.5.16","versionName":"1.5.16","commit":"e8a2be91d59b"}'},
+     '{"version":"1.5.17","versionName":"1.5.16","versionCode":10516}', 1, 'packages page 1.5.16'),
     # The shape CORTEX's package carries from 2026-12-14: the site's version named site_version, and the
     # app's own version beside it. The site still publishes `version`, and the two have to compare - so the
     # case carries no build id at all, because with one the comparison would be made on the build and this
@@ -223,8 +324,9 @@ CASES = [
      '{"product":"x","build":"vCCCC","version":"1.0.2"}', 1, 'BEHIND'),
     ('ahead by version', {'assets/version.json': '{"product":"x","build":"vBBBB","version":"1.0.1"}'},
      '{"product":"x","build":"vAAAA","version":"1.0.0"}', 0, 'AHEAD'),
-    ('same version, different build', {'assets/version.json': '{"product":"x","build":"vAAAA","version":"1.0.0"}'},
-     '{"product":"x","build":"vDDDD","version":"1.0.0"}', 1, 'order unreadable'),
+    ('same version, different build - and the line names the fault as a version that was not bumped',
+     {'assets/version.json': '{"product":"x","build":"vAAAA","version":"1.0.0"}'},
+     '{"product":"x","build":"vDDDD","version":"1.0.0"}', 1, 'order unreadable, version not bumped'),
     ('a stamp against a stamp', {'assets/www/build-stamp.json': '{"stamp":"nur-web-v239","build":"null"}'},
      '{"stamp":"nur-web-v239","build":"82ba5229"}', 0, 'comparing stamp'),
     # ORION's shape: the APK calls its stamp "build", the site answers a fingerprint under "build" and the
@@ -263,6 +365,15 @@ CASES = [
      '{"build":"vAAAA"}', 3, 'not a JSON object'),
     ('a document that names no build at all', {'__doc__': '{"product":"x","container":"mac"}'},
      '{"build":"vAAAA"}', 3, 'names no build'),
+    # ALMAHDY's shape (14 Dec): the artifact names the page it packaged, the site's document names its own
+    # tree's commit, and pairing those two commits called a matching package behind. The page digest decides
+    # it, and the same package against a different served page must still go red.
+    ('the APK packages the page the site is serving',
+     {'assets/build-identity.json': '{"product":"almahdy","commit":"94e655c54faa393dd32583daa6cf90388a344f2f","version":"1.0.24","pageStamp":"t270-shell-list","pageMd5":"1720b29aed179caf250138888677e0f8"}'},
+     '{"commit":"8ba9824b957fa087d76dda8661e130666f61d345","pageMd5":"1720b29aed179caf250138888677e0f8"}', 0, 'byte for byte'),
+    ('the APK packages a page the site is not serving',
+     {'assets/build-identity.json': '{"product":"almahdy","commit":"94e655c54faa393dd32583daa6cf90388a344f2f","version":"1.0.24","pageStamp":"t270-shell-list","pageMd5":"1720b29aed179caf250138888677e0f8"}'},
+     '{"commit":"94e655c54faa393dd32583daa6cf90388a344f2f","pageMd5":"0badc0ffee0ddf00d0badc0ffee0ddf"}', 1, 'page bytes differ, no version to order them'),
 ]
 
 
@@ -306,7 +417,7 @@ def suite(script, tmp):
 # The cases this file has. The suite counts them as it runs them and fails when the two disagree, so this
 # number is checked by the run rather than believed: tools/ci/lint-fixture-coverage.py reads it as the file's
 # claim and refuses a declaration that nothing backs.
-CASES_DECLARED = 18
+CASES_DECLARED = 23
 
 
 def self_test():
@@ -318,6 +429,15 @@ def self_test():
         if ran != CASES_DECLARED:
             print('selftest FAIL: the declaration says %d case(s) and the run executed %d'
                   % (CASES_DECLARED, ran))
+            return 1
+        # A site value that names one document, rather than a base to hang version.json on: IDENT's console
+        # publishes no version.json at all, and its web identity is a route on the feed.
+        docurl = (doc_url('https://aethon-dl.aethongroup.workers.dev/version/ident/web')
+                  and not doc_url('https://nur-bpc.pages.dev')
+                  and not doc_url('https://nur-bpc.pages.dev/'))
+        print(('selftest ok' if docurl else 'selftest FAIL') +
+              ': a site that names one document is told apart from a site base')
+        if not docurl:
             return 1
         for n in passed:
             print('selftest ok: %s' % n)
@@ -407,10 +527,70 @@ def main():
         if cands is None:
             print('COULD-NOT-RUN %s: %s' % (label, why))
             return 3
-    sids, ssrc = read_site(a.site)
+    sids, ssrc, s_page = read_site(a.site, want_page=any(ids.get('pageMd5') for _s, ids in cands))
     if sids is None:
         print('COULD-NOT-RUN %s: %s, so the build the site is serving was not read' % (label, ssrc))
         return 3
+
+    # The page digest, when both sides have one, decides the question on its own and before anything else.
+    # It is the only pair here that compares bytes rather than ids: ALMAHDY's identity document names the
+    # page it packaged (pageStamp + pageMd5) while its site's build.json names the SITE tree's commit, so a
+    # commit against commit paired two different repositories and reported a package that matched the served
+    # page byte for byte as behind (measured 2026-12-14). A digest cannot be paired into that mistake.
+    p_page = next((ids['pageMd5'] for _s, ids in cands if ids.get('pageMd5')), None)
+    if p_page and s_page:
+        if p_page == s_page:
+            print('packaged page: %s  [byte for byte the page the site serves]' % p_page)
+            print('IN STEP: %s packages the page its site is serving (%s), and the bytes agree, so what he '
+                  'installs is what the page shows.' % (label, p_page))
+            return 0
+        print('BEHIND (page bytes differ, no version to order them): %s packages a page whose md5 is %s, and '
+              'the site is serving a page whose md5 is %s. No version orders the two pages, so nothing '
+              'downstream can tell which is newer - and an APK that packages different bytes from the page '
+              'the site serves is the CORTEX 5.16.24 shape whatever the order.' % (label, p_page, s_page))
+        return 1
+
+    # THE PAGE QUESTION WINS WHEN THE ARTIFACT NAMES THE PAGE IT PACKAGED. A package that bundles its web - the
+    # Al-Hayat Room app ships assets/app.html beside assets/content.json - states the page it carries as
+    # pageStamp, and the site publishes the web version it serves. Comparing anything else answers a different
+    # question: until 2026-12-16 this reader paired versionName with versionName for that family and said IN STEP
+    # while the packaged page was 1.5.16 and the site was serving 1.5.17. The person who matters runs the
+    # packaged page, because the whole point of the package is that it opens with the network off; if it is a
+    # release behind, they read something different from someone online, and no other check would notice.
+    # Both sides have to be versions: ALMAHDY's pageStamp is a shell stamp (t270-...), and a shell stamp against a
+    # web version is not a comparison - it is two different questions, so it falls through to the pairs below.
+    p_stamp = next(((src, ids['pageStamp']) for src, ids in cands if ids.get('pageStamp')), None)
+    # The site side of the page question, in the order it can be trusted: the site's own pageStamp when it has one
+    # (AL-HAYAT's pointer carries the stamp of the page inside its APK), otherwise the web version it serves.
+    s_web, s_web_key = None, None
+    for k in ('pageStamp', 'version'):
+        if usable(sids.get(k)) and kind(sids[k]) == 'version':
+            s_web, s_web_key = sids[k], k
+            break
+    if p_stamp and s_web and kind(p_stamp[1]) == 'version':
+        pstamp, pstamp_src = p_stamp[1], p_stamp[0]
+        print('packaged page: %s  [%s]' % (pstamp, pstamp_src))
+        print('site page:     %s  [%s %s]' % (s_web, ssrc, s_web_key))
+        print('comparing the page inside the package against the page the site serves')
+        if pstamp == s_web:
+            print('IN STEP: %s packages the page its site is serving (%s), so what he reads offline is what '
+                  'the page shows.' % (label, pstamp))
+            return 0
+        po = order(pstamp, s_web)
+        if po == 'ahead':
+            print('AHEAD: %s packages page %s and the site still serves page %s. The package carries a page '
+                  'the site does not serve yet - a legitimate ship order, printed so nobody reads it as in '
+                  'step.' % (label, pstamp, s_web))
+            return 0
+        if po == 'behind':
+            print('BEHIND: %s packages page %s and the site serves page %s, so an install that opens with the '
+                  'network off reads a page one release behind the one online.' % (label, pstamp, s_web))
+            return 1
+        print('BEHIND (order unreadable, version not bumped): %s packages page %s and the site serves page %s. '
+              'The two pages differ and no version orders them, so nothing downstream can tell which is '
+              'newer - and a package carrying a different page from the one the site serves is the CORTEX '
+              '5.16.24 shape whatever the order.' % (label, pstamp, s_web))
+        return 1
 
     # Like with like, chosen by SHAPE first and key name second. Every id either side offers is a candidate,
     # and the pair that wins is the one whose two values are the same kind of thing - two stamps, or two
@@ -471,10 +651,10 @@ def main():
               'carries a build the site does not serve yet - a legitimate ship order, printed so nobody '
               'reads it as in step.' % (label, P, pver, S, sver))
         return 0
-    print('BEHIND (order unreadable): %s packages %s and the site serves %s, and both say version %s. '
-          'The ids differ and the versions do not, so which side is newer cannot be read from the '
-          'artifact - and an APK packaging a different build from the one the site serves is the CORTEX '
-          '5.16.24 shape whatever the order.' % (label, P, S, pver or 'unknown'))
+    print('BEHIND (order unreadable, version not bumped): %s packages %s and the site serves %s, and both '
+          'say version %s. A new build shipped under an unchanged version, so nothing downstream can tell '
+          'which is newer - and an APK packaging a different build from the one the site serves is the '
+          'CORTEX 5.16.24 shape whatever the order.' % (label, P, S, pver or 'unknown'))
     return 1
 
 

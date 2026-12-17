@@ -1,0 +1,265 @@
+name: Surface record
+
+# Writes the line that surface-provenance later checks: "this surface's newest deployment on the host is this
+# run's commit". It exists as its own workflow, and its own job, for one reason: a deploy job must not hold
+# contents: write just to record what it did. This job's only purpose is committing that record, so the write
+# credential lives here and nowhere near an upload.
+#
+# Why not a step inside each deploy workflow (the shape first proposed): the record has to be committed, three
+# of the five deploy jobs run with contents: read, and adding a push to them would hand every deploy job a write
+# credential. A workflow_run listener needs no edit to any deploy workflow at all - it wakes when one of them
+# finishes, reads the host, and records the line only if the host's newest deployment carries that run's commit.
+#
+# What it writes, and what it refuses. A refusal is exit 3 with the reason, and nothing is written.
+#   - a run that concluded successfully, whose commit is the host's newest deployment: recorded.
+#   - a run that shipped and then failed: recorded too, carrying the conclusion and the step it failed at,
+#     because silence about a live deployment is what makes that deployment unattributable. surface-provenance
+#     reports such a line as red, naming the run and the step, and the red clears by itself once a newer
+#     deployment from a green run is live. Measured 2026-12-16: prism-axd run 49617547760 promoted the site,
+#     then failed at "Promote: deploy, publish and prove the route" because the API control never reached the
+#     gate. This paragraph used to say the opposite - that a run which did not conclude successfully writes
+#     nothing - which the code below has not done since the shipped-then-failed line was added.
+#   - refused: the host's newest deployment is on a different commit, which means either this run shipped
+#     nothing or something else deployed afterwards - recording either would be a claim about a deployment
+#     this run did not make;
+#   - refused: the host records no commit for that deployment;
+#   - refused: the credential or the account id is missing.
+
+on:
+  workflow_run:
+    # These strings must match each workflow's own `name:` exactly - a workflow_run listener names workflows,
+    # not files, and a name that does not match is a listener that never wakes (silent, and it looks configured).
+    workflows:
+      - LUCID web deploy - the site is the tree, and the tree is the site
+      - PRISM site deploy
+      - CORTEX site deploy
+      - Download page and update feeds
+      - Al-Hayat pointer and site deploy
+    types: [completed]
+  # A clock, for the surfaces this repository's listener can never hear: a workflow_run listener only sees its
+  # own repository's workflows, and datumhq, aethongroup and datum-legal are deployed from aethongroup/site-datum
+  # while nur-bpc is deployed from aethongroup/nur-web. Measured 2026-12-16: those four had no record line at all
+  # and the provenance check reported them as surfaces nobody could trace. The clock reads each host's newest
+  # production deployment and records it with no run id, which is the honest shape: the deployment is real, and
+  # the run that made it lives where this record cannot look.
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'the deploy run to record (workflow_dispatch only)'
+        # Not required any more: a dispatch may be asking for the clock's job instead (watch: true), which
+        # records no run at all. A dispatch without a run id and without watch still fails, in the record job,
+        # where the missing run is the thing it names.
+        required: false
+        type: string
+      surface:
+        description: 'the surface that run deployed (e.g. lucid-aethon)'
+        required: false
+        type: string
+      watch:
+        description: 'run the clock''s job now, reading each cross-repository surface from its host'
+        required: false
+        default: 'false'
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+
+# One group per run, on purpose. A shared group does not queue these: GitHub keeps a single pending run per
+# group and CANCELS the older pending one when another arrives, so with deploys completing every few minutes my
+# dispatches were cancelled twice before they started (measured 2026-12-15: 49529926920 and 49530629322 both
+# cancelled while queued, and the listeners that replaced them ran fine). The write is an append plus a
+# rebase-and-retry push, so two runs overlapping is harmless; a queue that silently drops work is not.
+
+jobs:
+  record:
+    name: Record the deployment this run made, if the host agrees it did
+    # The clock path has no run to record; it has its own job below, which reads the host instead of a run.
+    # A dispatch asking for that job says watch: true, and this one stays out of its way.
+    if: github.event_name != 'schedule' && inputs.watch != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Which run, which surface
+        id: what
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            RUN="${{ inputs.run_id }}"
+            SURFACE="${{ inputs.surface }}"
+          else
+            RUN="${{ github.event.workflow_run.id }}"
+            WF="$(basename "${{ github.event.workflow_run.path }}")"
+            SURFACE="$(jq -r --arg f "$WF" '.surfaces[] | select(.workflow == $f) | .surface' tools/ci/surfaces.json | head -1)"
+          fi
+          test -n "$RUN" || { echo 'FAIL: no run id to record'; exit 1; }
+          test -n "$SURFACE" || { echo 'FAIL: no surface named for this workflow in tools/ci/surfaces.json, so nothing is recorded'; exit 1; }
+          echo "run=$RUN" >> "$GITHUB_OUTPUT"
+          echo "surface=$SURFACE" >> "$GITHUB_OUTPUT"
+          echo "recording run $RUN for surface $SURFACE"
+
+      - name: Record it, from the host's own answer
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          RUN="${{ steps.what.outputs.run }}"
+          SURFACE="${{ steps.what.outputs.surface }}"
+          # The run's own commit and conclusion, from the API rather than from this workflow's event, so a
+          # dispatch and a listener ask the same question the same way.
+          gh api "repos/${{ github.repository }}/actions/runs/$RUN" > /tmp/run.json
+          CONC=$(jq -r '.conclusion // ""' /tmp/run.json)
+          SHA=$(jq -r '.head_sha // ""' /tmp/run.json)
+          echo "run $RUN concluded '$CONC' on ${SHA:0:12}"
+          # A run that shipped and then failed is recorded, with what went wrong: silence is what makes a live
+          # deployment unattributable. A run that never uploaded writes nothing, and the host commit check below
+          # tells the two apart - if the host's newest deployment is not this run's commit, nothing shipped.
+          # started_at is null on some dispatch runs - measured 2026-12-15 on 49592598647, which was created at
+          # 16:41:54Z and deployed at 16:42:31Z - and a null there made the window unanswerable, so the recorder
+          # refused a deployment the run had made. created_at is the earliest bound of the same window and is
+          # always present; a deployment created after the run was created is still inside it.
+          RUN_STARTED="$(jq -r '.started_at // .created_at // ""' /tmp/run.json)"
+          RUN_FINISHED="$(jq -r '.updated_at // ""' /tmp/run.json)"
+          STEP=""
+          if [ "$CONC" != "success" ]; then
+            STEP="$(gh api "repos/${{ github.repository }}/actions/runs/$RUN/jobs" --jq '[.jobs[].steps[]? | select(.conclusion=="failure") | .name] | first // ""' 2>/dev/null || true)"
+            echo "run $RUN concluded '$CONC' with failing step: ${STEP:-none named}; recording only if the host shows it shipped"
+          fi
+          # WHICH COMMIT. head_sha is the commit the run was CREATED for. The ship pushes first, and when its
+          # push loses a race it merges the remote tip in before the upload, so the tree it publishes is a later
+          # commit and the deployment records that one. Comparing the host against head_sha therefore refuses a
+          # deployment that really did ship: on 2026-12-17 it refused two of them (v630 on 849e61d, whose
+          # deployment names 7801647, and v634 on 1224c21, whose deployment names 289462d3). The ship writes its
+          # own line into that repository's tools/ci/surface-deployments.jsonl naming the deployment and the
+          # commit it uploaded, so the line for this run is the fact about what this run published.
+          SHIP_REPO="${{ github.event.workflow_run.repository.full_name }}"
+          SHIPPED=""
+          if [ -n "$SHIP_REPO" ]; then
+            SHIPPED=$(gh api "repos/$SHIP_REPO/contents/tools/ci/surface-deployments.jsonl" -H "Accept: application/vnd.github.raw" 2>/dev/null \
+              | jq -R -s --arg run "$RUN" --arg s "$SURFACE" 'split("\n") | map(select(length>0) | fromjson?) | map(select((.run_id|tostring) == $run and .surface == $s)) | last | .commit // empty' 2>/dev/null || true)
+          fi
+          if [ -n "$SHIPPED" ]; then
+            echo "the record line for run $RUN names $SHIPPED as the commit it uploaded, so that is what gets recorded"
+            SHA="$SHIPPED"
+          else
+            echo "no record line in $SHIP_REPO names run $RUN, so this falls back to the run's head commit $SHA"
+          fi
+          rc=0
+          # No --project here on purpose: the Pages project name comes from tools/ci/surfaces.json inside the
+          # script. Passing "$SURFACE" asked the API for a project called prism-axd, alhayat-789, orion-2t5 or
+          # nur-bpc - none of which exist - so the recorder answered "Project not found" and every surface whose
+          # project differs from its name went unrecorded (measured 2026-12-16 on prism-axd).
+          node tools/ci/record-deployment.mjs --surface "$SURFACE" --from-host \
+            --commit "$SHA" --run-id "$RUN" --workflow "$(basename "${{ github.event.workflow_run.path || '' }}")" \
+            --run-conclusion "$CONC" --failed-step "$STEP" \
+            --run-started "$RUN_STARTED" --run-finished "$RUN_FINISHED" \
+            || rc=$?
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          exit "$rc"
+        id: rec
+        continue-on-error: true
+
+      - name: Commit the line, so the record and the deployment travel together
+        if: steps.rec.outputs.rc == '0'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          # The script owns the decision, including the "unchanged" question: `git diff --quiet` was wrong here
+          # once (run 49528588391 wrote its line, said "nothing to commit", and left the record absent, because
+          # diff ignores an untracked file), and a guard that answers it before the script can is how a step
+          # ends green with nothing recorded.
+          bash tools/ci/commit-record.sh "${{ steps.what.outputs.surface }}"
+
+      - name: Say what happened
+        if: always()
+        run: |
+          rc="${{ steps.rec.outputs.rc }}"
+          case "$rc" in
+            0) echo "recorded and committed" ;;
+            3) echo "::warning::nothing recorded for ${{ steps.what.outputs.surface }}: the reason is in the step above" ;;
+            *) echo "::warning::the recorder did not finish (rc=$rc), so nothing was recorded" ;;
+          esac
+
+  # The clock's job. It records a surface only from what the host says, refuses rather than appends when the host
+  # cannot be read (a missing deployment is not a new deployment), and never writes a line for a surface whose
+  # project this token cannot see - those are named and left alone.
+  watch:
+    name: Record each surface whose deploy this repository cannot hear
+    # The clock, and a dispatch that asks for the clock. GitHub delays scheduled runs by minutes and the
+    # schedule only exists once this file is on the default branch, so the proof of the job must not depend on
+    # waiting for the scheduler: `--field watch=true` runs exactly the same steps.
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.watch == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Read each such surface from the host and record what it says
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -uo pipefail
+          # Only surfaces this repository cannot hear: its own are recorded by the listener above, and the ones
+          # flagged not_on_this_account have no project on the account this token reads, so the host read would
+          # refuse every half hour and say nothing new.
+          # records_itself is a surface whose own repository writes the line, so this clock does not: one fact,
+          # one writer, and the writer is the repository that owns the surface. Measured 2026-12-16: datumhq began
+          # writing its own line from tools/deploy.sh, and a clock that kept writing one beside it would be the
+          # second writer for the same deployment - the state where two records disagree six weeks later.
+          mapfile -t SURFACES < <(jq -r '.surfaces[]
+            | select(.repo != "aethongroup/aethon-desktop")
+            | select(.not_on_this_account != true)
+            | select(.records_itself != true)
+            | .surface' tools/ci/surfaces.json)
+          mapfile -t SELF < <(jq -r '.surfaces[]
+            | select(.records_itself == true)
+            | .surface' tools/ci/surfaces.json)
+          if [ "${#SELF[@]}" -gt 0 ]; then
+            echo "not watched here, because their own repositories record them: ${SELF[*]}"
+          fi
+          test "${#SURFACES[@]}" -gt 0 || { echo 'FAIL: tools/ci/surfaces.json names no surface outside this repository that this clock should watch, so this job has nothing it was written for'; exit 1; }
+          echo "watching ${#SURFACES[@]} surface(s): ${SURFACES[*]}"
+          bad=0
+          for s in "${SURFACES[@]}"; do
+            echo "== $s"
+            rc=0
+            node tools/ci/record-deployment.mjs --surface "$s" --from-host --by host-watch || rc=$?
+            case "$rc" in
+              0)
+                # The recorder owns the "unchanged" answer too: commit-record.sh exits 0 when origin/main already
+                # carries the line, which is the normal result of a clock that finds nothing new.
+                bash tools/ci/commit-record.sh "$s" || bad=1
+                ;;
+              3)
+                echo "::warning::$s: nothing was recorded - the reason is in the step above, and a missing deployment is not a new deployment"
+                ;;
+              *)
+                echo "::warning::$s: the recorder did not finish (rc=$rc), so nothing was recorded"
+                bad=1
+                ;;
+            esac
+          done
+          exit "$bad"
+
+      - name: Say which surfaces the clock could not read
+        if: always()
+        run: |
+          echo "The lines this job writes carry no run_id on purpose: the deploy run lives in the repository that"
+          echo "owns the surface, and provenance-check names that as could-not-run with the repository named,"
+          echo "never as a pass."

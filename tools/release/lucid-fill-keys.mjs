@@ -19,7 +19,8 @@
 import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { resolveRoute } from './i18n_route.mjs';
-import { verdictTwo } from './i18n_roundtrip_prover.mjs';
+import { spend, tokensFromText } from './ai-spend.mjs';
+import { verdict, verdictTwo } from './i18n_roundtrip_prover.mjs';
 import path from 'node:path';
 
 const args = process.argv.slice(2);
@@ -43,6 +44,16 @@ const DRY = has('dry-run');
    instead of being rediscovered. */
 const HELD = [];
 const REPAIR = has('repair-names');
+/* Single-model writes, and the terms they are allowed on. The instruct reader refuses whole families of
+   strings (2026-12-15: a permission dialog made it answer "Insufficient Permissions" instead of translating),
+   and a cell nobody can prove is a cell that stays English in every locale. The repo already answers this
+   the same way in lucid-fill-two-keys.mjs: prove a sample with both readers, and if the sample holds, write
+   the rest on one model's word - recorded as what it is. Two conditions come with it here. The record says
+   it in words, not in a flag, and it counts the values written that way, so the number is known rather than
+   absorbed into a total. Off unless --single-reader is passed. */
+const SINGLE_READER = has('single-reader');
+const SINGLE_RECORD = opt('single-record', 'tools/release/i18n-single-reader-written.jsonl');
+const SINGLE = [];
 const targetFor = (code) => CODE_MAP[code] || code.split('-')[0];
 /* Pack format. LUCID's packs are .js files wrapping a window.LUCIDTR object; PRISM's are plain JSON
    objects keyed by the English source string. --ext json reads and writes that shape instead, and the
@@ -78,6 +89,17 @@ const NAMES = (() => {
   const d = JSON.parse(fs.readFileSync(f, 'utf8'));
   return [...(d.tokens || []), ...(d.product_names || [])].sort((a, b) => b.length - a.length);
 })();
+/* A declared identifier is the same word in every language: tools/release/i18n-stays-english.json names the
+   tokens (OK, PID, C, 3D, AI, ON) and the ruling behind them, so the identical-to-English refusal - which
+   exists to catch a cell nobody translated - must not fire on one. Writing "OK" as "OK" is that ruling
+   applied, not a hole; the identical check exempts identifiers for the same reason. Seeded without a route
+   call, because asking a translator for a token can only return the token (refused) or a wrong word. */
+const IDENTIFIERS = new Set(((() => {
+  try {
+    const d = JSON.parse(fs.readFileSync('tools/release/i18n-stays-english.json', 'utf8'));
+    return ((d.identifiers && d.identifiers.tokens) || []);
+  } catch { return []; }
+})()).map(t => String(t).toLowerCase()));
 /* A value that dropped a name is not a translation of that string: it renamed the product on that
    person's screen. 205 values in 71 LUCID packs came back that way on 2026-12-11 because this script
    had no check for it and the m2m route has no prompt to carry the rule. */
@@ -141,11 +163,25 @@ function parseJsonPack(file) {
   return { src, start: 0, end, map: new Map(Object.entries(obj)), file };
 }
 
+/* One row per model call, priced by the published rate. `product` names the caller so the ledger can say
+   which product spent the allowance, which is the one thing the account-wide dataset cannot. */
+const MODEL_FOR = { m2m: '@cf/meta/m2m100-1.2b', instruct: '@cf/meta/llama-3.3-70b-instruct-fp8-fast' };
+let booked = 0, bookedNeurons = 0, bookedUnknown = 0;
+function bookOne(row) {
+  const out = spend({ product: DIR.includes('/') ? DIR.split('/')[0] : 'lucid-web', route: 'i18n-fill-' + row.route, model: row.model, inTokens: row.inTokens, outTokens: row.outTokens, refused: row.refused, ms: row.ms, note: row.code + ': ' + row.note });
+  booked++;
+  if (out && out.neurons != null) bookedNeurons += Number(out.neurons); else bookedUnknown++;
+}
+
 const files = fs.readdirSync(DIR).filter(f => f.endsWith('.' + EXT)).sort();
 let done = 0, calls = 0;
 for (const f of files) {
   if (LIMIT && calls >= LIMIT) break;
   const code = f.slice(0, -(EXT.length + 1));
+  /* Arabic is hand-written by the owner's rule, and a machine pass over an Arabic pack is refused outright
+     rather than reviewed - ar, ar-SA and ar-EG alike, ar-EG's Egyptian strings most of all. A refusal here
+     is not a gap in the fill: it is the one cell a person writes. */
+  if (code === 'ar' || code.startsWith('ar-')) { console.log('refuse ' + code + ': Arabic is hand-written, never machine'); continue; }
   if (EXT === 'json' && code === 'en') continue;   // the reference pack, not a locale
   if (ONLY.length && !ONLY.includes(code)) continue;
   const p = EXT === 'json' ? parseJsonPack(path.join(DIR, f)) : parsePack(path.join(DIR, f));
@@ -154,25 +190,38 @@ for (const f of files) {
      re-translated, and only a value that comes back with the name intact may replace it. */
   /* In repair mode the keys file is not the target list: the target is every value in the pack that
      dropped an invariant name, whatever key carries it. */
+  /* A cell that still carries the English key is a placeholder, not a translation - the pack has the key so the
+     run that adds keys skips it, and it stays English forever. --fill-english treats those as missing. */
+  const FILL_ENGLISH = args.includes('--fill-english');
   const missing = REPAIR
     ? [...p.map.keys()].filter(k => { const n = lostName(k, p.map.get(k)); return n && !String(p.map.get(k)).toLowerCase().includes(n.toLowerCase()); })
-    : KEYS.filter(k => !p.map.has(k));
+    : KEYS.filter(k => !p.map.has(k) || (FILL_ENGLISH && String(p.map.get(k)) === k));
   if (!missing.length) continue;
   const target = targetFor(code);
+  const identKeys = missing.filter(k => IDENTIFIERS.has(String(k).toLowerCase()));
+  const askKeys = missing.filter(k => !IDENTIFIERS.has(String(k).toLowerCase()));
+  const got = new Map(identKeys.map(k => [k, k]));
   if (DRY) { console.log('would  ' + code.padEnd(6) + 'target ' + target.padEnd(4) + ROUTE + '  ' + missing.length + ' key(s)  ' + missing.join(' | ').slice(0, 60)); continue; }
+  let j = { results: [] };
+  if (askKeys.length) {
   const body = ROUTE === 'm2m'
-    ? { source: 'en', target, strings: missing }
-    : { source: 'en', target, strings: missing, model: 'llama', max_tokens: 512, label_prompt: true, repair: true };
+    ? { source: 'en', target, strings: askKeys }
+    : { source: 'en', target, strings: askKeys, model: 'llama', max_tokens: 512, label_prompt: true, repair: true };
   calls++;
-  let j;
   try {
     const r = await fetch('https://datum-tr.aethongroup.workers.dev/' + (ROUTE === 'm2m' ? 'translate' : 'translate-instruct'), {
       method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json', 'user-agent': UA }, body: JSON.stringify(body)
     });
-    if (!r.ok) { console.log('skip ' + code + ': http ' + r.status); continue; }
+    /* A route that can take a fifth of a shared daily allowance in one pass has to book at the call site.
+       What was asked, what came back, and what the published rate makes of it - never a silent spend. The
+       figure is the RATE, not the meter: reading the meter needs a Workers token this machine does not hold,
+       so the account-wide number and this ledger answer different questions and must not be confused. */
+    const t0 = Date.now();
+    if (!r.ok) { console.log('skip ' + code + ': http ' + r.status); bookOne({ code, route: ROUTE, model: MODEL_FOR[ROUTE], refused: true, note: 'http ' + r.status, ms: Date.now() - t0 }); continue; }
     j = await r.json();
+    bookOne({ code, route: ROUTE, model: (j && j.model) || MODEL_FOR[ROUTE], inTokens: tokensFromText(askKeys.join('\n')), outTokens: tokensFromText(((j && j.results) || []).map((x) => x.out || '').join('\n')), note: 'asked ' + askKeys.length + ', got ' + ((j && j.translated) || 0), ms: Date.now() - t0 });
   } catch (e) { console.log('skip ' + code + ': ' + String(e.message).slice(0, 60)); continue; }
-  const got = new Map();
+  }
   for (const res of (j.results || [])) {
     const out = res && res.out ? String(res.out).trim() : '';
     /* The route says out loud when it refused a cell or when it flagged a short label. Both are held:
@@ -204,14 +253,15 @@ for (const f of files) {
      until 2026-12-12 and wrote 102 cells on the m2m route that nobody had proved; 13 of them said
      something else entirely. A cell the comparison cannot decide (a short label, a string too long for a
      back-check) is unproven, and unproven is held. */
-  if (got.size) {
-    const vals = [...got.values()];
+  if ([...got.keys()].some(k => !IDENTIFIERS.has(String(k).toLowerCase()))) {
+    const vals = [...got].filter(([k]) => !IDENTIFIERS.has(String(k).toLowerCase())).map(([, v]) => v);
     const ins = new Map(), m2m = new Map();
-    const ask = async (route, into) => {
+    const ask = async (route, into, only) => {
+      const list = only || vals;
       try {
         const body = route === 'instruct'
-          ? { source: target, target: 'en', strings: vals, model: 'llama', max_tokens: 512 }
-          : { source: target, target: 'en', strings: vals };
+          ? { source: target, target: 'en', strings: list, model: 'llama', max_tokens: 512 }
+          : { source: target, target: 'en', strings: list };
         const r = await fetch('https://datum-tr.aethongroup.workers.dev/' + (route === 'instruct' ? 'translate-instruct' : 'translate'), {
           method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json', 'user-agent': UA }, body: JSON.stringify(body),
         });
@@ -220,10 +270,32 @@ for (const f of files) {
       } catch (e) { console.log('note   ' + code + ': ' + route + ' reader ' + String(e.message).slice(0, 40)); }
     };
     await ask('instruct', ins);
+    /* The instruct reader sometimes answers with a canned sentence instead of a translation - on
+       2026-12-15 it returned out:null with raw "Insufficient Permissions" for a string that talks about a
+       permission, and the route reported translated: 0 - so the value came back with nothing to compare
+       and the cell was held as instruct-silent. That is a hiccup, not a refusal to answer, so the values
+       the first pass left unanswered are asked once more. A value still unanswered after the retry stays
+       unproven: this retries a bad answer, it does not lower the bar for a cell nobody could read. */
+    const unanswered = vals.filter((v) => { const r = ins.get(v); return !r || !r.out; });
+    if (unanswered.length) { console.log('retry  ' + code.padEnd(6) + unanswered.length + ' value(s) the instruct reader left unanswered'); await ask('instruct', ins, unanswered); }
     await ask('m2m', m2m);
     for (const [k, v] of [...got]) {
+      if (IDENTIFIERS.has(String(k).toLowerCase())) continue;
       const ver = verdictTwo(k, code, { out: v }, { instruct: ins.get(v) || null, m2m: m2m.get(v) || null });
       if (ver.state === 'proven') continue;
+      /* One reader's word. Only the m2m reader, only when it answered and the single-reader check says the
+         back-translation keeps the source's sense, and only when the run was asked for it. The value is
+         written and listed in the record with that sentence, so an auditor can count them. */
+      if (SINGLE_READER) {
+        const m2 = m2m.get(v);
+        const one = m2 && m2.out ? verdict(k, code, { out: v }, { out: m2.out }) : null;
+        if (one && one.state === 'proven') {
+          SINGLE.push({ locale: code, key: k, value: v, back: m2.out,
+            wrote_on: 'one reader\'s word: the m2m route translated the value back to English and it kept the source\'s sense; the instruct reader did not answer this string, so the cell was NOT proven by two readers',
+            why_here: ver.why || ver.state });
+          continue;
+        }
+      }
       got.delete(k);
       HELD.push({ code, key: k, value: v, state: ver.state, why: ver.why || '', back: (ver.backs && ver.backs.instruct) || null });
     }
@@ -262,6 +334,17 @@ if (HELD.length) {
    v27f2779, and the build-id invariant went red in the fleet. This is the early warning - the last word
    belongs to tools/ci/pre-push-consistency.sh, because an edit after the fill is a byte change this
    call never sees. */
+if (SINGLE.length) {
+  /* One line per value, appended. It was one JSON object rewritten on each run, and on 2026-12-15 four
+     processes finished at once and two of them read the file before either wrote, so one written value's
+     entry was lost while the value itself stayed in the pack. An append cannot lose a line to a concurrent
+     writer, and a reader can count the lines. */
+  for (const s of SINGLE) fs.appendFileSync(SINGLE_RECORD, JSON.stringify({ ...s, written_at: new Date().toISOString() }) + '\n');
+  console.log('single-reader: ' + SINGLE.length + ' value(s) written on the m2m reader\'s word alone, appended to ' + SINGLE_RECORD);
+}
+console.log('booked ' + booked + ' call(s), ' + bookedNeurons.toFixed(1) + ' neuron(s) by the published rate'
+  + (bookedUnknown ? ', ' + bookedUnknown + ' with no published rate' : '')
+  + ' - the rate, not the meter: the meter needs a Workers token this machine does not hold');
 const guard = spawnSync('node', ['tools/release/i18n_write_guard.mjs', '--only', 'lucid-web'], { encoding: 'utf8' });
 process.stdout.write(guard.stdout || '');
 if (guard.status !== 0) { console.error('restamp/invariant failed - do not commit this fill'); process.exit(1); }

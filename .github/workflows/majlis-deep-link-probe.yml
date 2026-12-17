@@ -1,0 +1,80 @@
+name: Majlis deep-link probe (emulator only)
+# Two questions, answered on a device, about a build handed to us already signed:
+#   1. when a link to a room is opened, which package ends up on top - the app, or a browser?
+#   2. does the app ask for the notification permission at launch (it must not) and what is the real grant
+#      state afterwards (read from the package record, not from a screenshot)?
+# It installs the APK WITHOUT -g, so the permission state it reads is the state a person would have. It
+# builds, signs and publishes nothing. The trigger the app is supposed to use - the first pending join
+# request - needs the app signed in as a room owner plus a second client, which this probe cannot stage;
+# it says so as NOT MEASURED instead of guessing.
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release tag in this repo that carries the APK (a draft needs RELEASE_TOKEN, which this job uses)'
+        required: true
+      apk_name:
+        description: 'Asset name inside that release'
+        required: true
+      apk_sha256:
+        description: 'sha256 (or a prefix) the APK must have'
+        required: true
+      package:
+        description: 'application id'
+        required: true
+      deep_link:
+        description: 'the URL to open, exactly as a person would receive it'
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Fetch the APK and hold it to its digest
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          TAG: ${{ inputs.release_tag }}
+          NAME: ${{ inputs.apk_name }}
+          SHA: ${{ inputs.apk_sha256 }}
+        run: |
+          set -euo pipefail
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$NAME" --dir dl \
+            || { echo "FAIL: $TAG has no readable asset $NAME"; exit 1; }
+          cp "dl/$NAME" app.apk
+          got=$(sha256sum app.apk | cut -d' ' -f1)
+          case "$got" in "$SHA"*) echo "PASS: the build is $(stat -c%s app.apk) bytes sha256 $got" ;; *) echo "FAIL: the build is $got, not $SHA"; exit 1 ;; esac
+      - name: Enable KVM for the device
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install it, open the link, and read who took it
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          PKG: ${{ inputs.package }}
+          LINK: ${{ inputs.deep_link }}
+        with:
+          api-level: 33
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          cores: 4
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -memory 6144 -no-boot-anim -no-metrics
+          script: bash tools/release/majlis-deep-link-probe.sh
+      - name: The evidence the probe wrote
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: majlis-deep-link
+          path: ev/
+          if-no-files-found: warn

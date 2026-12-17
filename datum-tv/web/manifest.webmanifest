@@ -1,0 +1,11 @@
+{
+  "name": "DATUM TV",
+  "short_name": "DATUM TV",
+  "start_url": "./",
+  "display": "fullscreen",
+  "background_color": "#070a14",
+  "theme_color": "#070a14",
+  "lang": "en",
+  "description": "Live television, radio, films, series and sport in one screen.",
+  "icons": []
+}

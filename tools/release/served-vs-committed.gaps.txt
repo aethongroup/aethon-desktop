@@ -1,0 +1,13 @@
+# Products this check cannot measure, one line each: <product><TAB><where its tree lives> - <why the
+# derivation cannot reach it>. This file exists so "cannot be measured" is never a silent third state:
+# a product that is NOT MEASURED and is not listed here FAILS the check, and a product listed here that
+# becomes measurable is reported as a stale line so the file gets corrected. Both directions are the point.
+#
+# The fix for each of these is a check in that product's own repository, beside its tree, not this one
+# reaching across repos: a check that clones another repository to measure it will be the next thing that
+# lies, and it will lie in the same direction as the thing it is measuring.
+almahdy	https://almahdy-store.pages.dev	its tree lives in aethongroup/almahdy and nothing in this repository mirrors it; its own deploy.sh compares the deployment's id with the tree's id at upload time
+forge	https://aethonforge.pages.dev	its tree lives in aethongroup/forge (public/); only a nightly mirror of the served bytes is here, so a derivation here would measure the mirror, not the tree
+eon	https://aethon-eon.pages.dev	its tree lives in aethongroup/eon (web/public); the site is assembled from that repository, not from this one
+datumhq	https://datumhq.pages.dev	it declares a published pointer (version.json fingerprint) rather than a web tree, so there is no tree here to derive from
+ident	-	no site is declared for it in products.json, so there is nothing to compare against

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The room is served over https and the app refuses plain http everywhere except the loopback addresses
+     an emulator uses to reach a server on its own host. That exception exists for the frames harness, which
+     runs the room's own server locally and drives the real app against it; it is not a route any phone
+     takes, because 10.0.2.2 and localhost are the emulator's own host and nothing else. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">10.0.2.2</domain>
+        <domain includeSubdomains="false">localhost</domain>
+        <domain includeSubdomains="false">127.0.0.1</domain>
+    </domain-config>
+</network-security-config>

@@ -16,7 +16,32 @@ set -euo pipefail
 # CORTEX_SELFTEST=1: a stray environment variable in CI must not be able to point this script at another
 # tree, another host, or another deploy command. Defaults are what every real run uses.
 SITE=${CORTEX_SITE:-cortex/site-src}
+
+# Production is the workflow's to publish, and this script is the workflow's own body - so the refusal is keyed on
+# WHERE it runs, not on what it does. Measured 2026-12-15: this file was callable by hand and would build, stamp and
+# upload from a workstation, which is how the site once came to be served from a tree no workflow had produced.
+# CORTEX_SELFTEST=1 keeps the self-test paths working, because those exercise the refusals themselves.
+# One convention for running the refusals: the flag every other gate in this tree answers to. The script
+# answered only CORTEX_SELFTEST=1, so `--self-test` fell through this guard and came back as the REFUSED text
+# with exit 3 - a gate that refuses to be tested. The variable still works, because the cases below set it
+# around the child they run; the flag is what a person and a runner type.
+if [ "${1:-}" = "--self-test" ]; then CORTEX_SELFTEST=1; fi
+if [ "${GITHUB_ACTIONS:-}" != "true" ] && [ "${CORTEX_SELFTEST:-}" != "1" ]; then
+  cat >&2 <<'REFUSED'
+REFUSED: this repository deploys CORTEX through .github/workflows/cortex-web-deploy.yml, and this script is the
+body of that workflow. A local production deploy needs a decision, not an override: a tree published from a
+workstation is a tree no gate saw and no record can trace, which is exactly what the provenance record exists
+to catch. Push to main and let the workflow deploy it, or dispatch the workflow with workflow_dispatch.
+To exercise this script's own refusals without deploying, run it with --self-test (CORTEX_SELFTEST=1 does the
+same and is what the cases inside this file set for the child they run).
+REFUSED
+  exit 3
+fi
 OUT="$SITE/public"
+# The page that ships has to have inline scripts that parse: a page that cannot parse cannot work, and this is
+# the last moment before it is at a URL. See tools/release/check-inline-scripts.mjs for the ORION case.
+node tools/release/check-inline-scripts.mjs --allow-empty "$OUT/index.html" "$OUT/auth.html" \
+  || { echo "FAIL: the page's own inline scripts do not parse, so the shell it carries cannot run; not deploying"; exit 1; }
 PROJECT=cortex-datum
 BASE=${CORTEX_BASE:-https://${PROJECT}.pages.dev}
 SELFTEST=${CORTEX_SELFTEST:-0}
@@ -44,12 +69,44 @@ selftest() {
   cp -a "cortex/site-src/functions" "$T/cortex/site-src/functions"
   cp -a "cortex/site-src/tools" "$T/cortex/site-src/tools"
   cp -a "cortex/site-src/package.json" "$T/cortex/site-src/package.json"
+  # A throwaway REPOSITORY, not just a throwaway directory: tools/release/build-id.py refuses to derive an id
+  # outside a git work tree, and it is right to - an id from a disk walk would hash untracked files. The
+  # comment above has said "throwaway repo" since this harness was written, but nothing ever ran git init, so
+  # every case that derives or re-derives an id died on "is not in a git work tree". Nothing to do with the
+  # machine it runs on: it could not pass anywhere.
+  git -C "$T" init -q
+  git -C "$T" -c user.name=selftest -c user.email=selftest@example.invalid add -A >/dev/null 2>&1
+  git -C "$T" -c user.name=selftest -c user.email=selftest@example.invalid commit -qm "selftest tree" >/dev/null 2>&1
+  # version.json is a build output and has not been committed since 2026-12-15, so a throwaway tree has none -
+  # and the re-stamp step, which is the step this harness exists to exercise, could never run: it read a file
+  # the tree does not carry and died on FileNotFoundError. The harness now writes the document the build
+  # writes, carrying the id build-id.py derives for this tree, so the stamp guard and the re-stamp agree about
+  # what the tree is before any case moves it.
+  ST_ID=$( cd "$T/cortex/site-src" && python3 ../../tools/release/build-id.py cortex --from-tree public ) \
+    || { echo "SELF-TEST FAIL: build-id.py could not derive an id for the throwaway tree, so no case below could re-stamp it"; return 1; }
+  # The document carries the version as well as the id: the stamp guard reads both, and a version.json without
+  # one stops the run at "carries no x.y.z version" before any case reaches its own refusal.
+  ST_VER=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["version"])' "$T/cortex/site-src/package.json") \
+    || { echo "SELF-TEST FAIL: the throwaway tree's package.json carries no version, so the stamp guard could not be satisfied"; return 1; }
+  # id_def travels with it: the script refuses a version.json without one as "a legacy-shape tree, not a cortex
+  # site build", which is the same refusal the 2026-12-14 publish from the standalone repo earned. The number is
+  # read from the same products.json the gates read, never typed here.
+  ST_IDDEF=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["cortex"]["web"]["build"]["id_def"])' \
+    "$T/tools/release/products.json") \
+    || { echo "SELF-TEST FAIL: products.json names no id_def for cortex, so the tree shape could not be written"; return 1; }
+  printf '{"product": "cortex", "build": "%s", "version": "%s", "id_def": %s, "commit": "selftest", "generated": "2026-01-01T00:00:00.000Z"}\n' \
+    "$ST_ID" "$ST_VER" "$ST_IDDEF" > "$T/cortex/site-src/public/version.json"
   cp -a "$T/cortex/site-src/public" "$T/public.orig"
   cp -a "$T/cortex/site-src/functions" "$T/functions.orig"
   # A host that serves one thing: an old build.json, so the backwards-deploy guard can be satisfied without
   # the account. Every case that reaches step 3 needs it.
-  mkdir -p "$T/host"
+  mkdir -p "$T/host/api"
   printf '%s\n' '{"product":"cortex","commit":"0000000000000000000000000000000000000000","generated":"2020-01-01T00:00:00.000Z"}' > "$T/host/build.json"
+  # The stub host also answers /version.json and /api/health, which the read-back asks for before it can say
+  # anything about a deploy. Without them every case that got as far as the read-back stopped at CANNOT MEASURE
+  # and never reached its own refusal - which is how "no bundle line" reported exit 3 where it wanted 1.
+  printf '%s\n' '{"product":"cortex","build":"__BUILD__","version":"0.0.0"}' > "$T/host/version.json"
+  printf '%s\n' '{"ok":true}' > "$T/host/api/health"
   local PORT; PORT=$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')
   python3 -m http.server "$PORT" --bind 127.0.0.1 --directory "$T/host" >/dev/null 2>&1 &
   echo $! > "$T/host.pid"
@@ -150,6 +207,19 @@ grep -q 'wall-blur\.png' "$OUT/app.css" || fail "app.css does not reference wall
 # compared the host to the same placeholder. A check that reads a placeholder reports a pass.
 bash "$(dirname "$0")/assert-cortex-stamp.sh" "$SITE" || fail "the tree cannot name its own build; nothing was deployed"
 V=$(jq -r .build "$OUT/version.json")
+# The tree must also say WHAT it is. On 2026-12-14 this host was published from a clone of the old
+# standalone aethongroup/cortex repo, whose root public/ is not this deploy's tree: its version.json was
+# {"product":"cortex","build":"2026..."} with no version and no id_def, and the site then served 154
+# manifest files against a source tree of 268. Every guard here read a build id and passed, because a
+# legacy tree has a build id too. This refuses that shape before anything is uploaded.
+bash "$(dirname "$0")/assert-cortex-site-shape.sh" "$SITE"
+SHAPE_RC=$?
+if [ "$SHAPE_RC" = "3" ]; then
+  echo "CANNOT MEASURE: the site tree's version.json could not be read, so this deploy was not judged and nothing was uploaded"
+  exit 3
+elif [ "$SHAPE_RC" != "0" ]; then
+  fail "the tree cannot say what it is (the refusal is above); nothing was deployed"
+fi
 # There is no sw.js check here on purpose. assert-cortex-stamp.sh above reads all four carriers - the page,
 # the cache name, version.json and the manifest - and refuses when they disagree, so a check here could
 # never fire: it would only tell a reader that sw.js disagreement is caught in this file. The self-test's
@@ -198,7 +268,11 @@ echo "== 3/8 deploy the static build with its Functions"
 # deployment's own address is printed in the lines the tail threw away, and it is the only place the
 # deployment can be asked what it carries before anything is trusted about it.
 DEPLOY_LOG=$(mktemp)
-trap 'rm -f "$DEPLOY_LOG"' EXIT
+# Kept, not deleted: the comment above says every line is kept, but the trap removed the only copy at exit,
+# so on 2026-12-16 a run could report "no Functions upload line" and could not show what wrangler did print.
+# The file is copied to a path the workflow uploads, and the temp file still goes at exit.
+KEEP_LOG="${CORTEX_DEPLOY_LOG:-/tmp/cortex-deploy-out.txt}"
+trap 'cp -f "$DEPLOY_LOG" "$KEEP_LOG" 2>/dev/null || true; rm -f "$DEPLOY_LOG"' EXIT
 if [ -n "$DEPLOY_CMD" ]; then
   DEPLOY_OUT=$( eval "$DEPLOY_CMD" 2>&1 ) || DEPLOY_RC=$?
   DEPLOY_RC=${DEPLOY_RC:-0}
@@ -211,6 +285,10 @@ if [ "$DEPLOY_RC" != "0" ]; then
   fail "wrangler exited non-zero, so nothing is known about what this deploy published"
 fi
 printf '%s\n' "$DEPLOY_OUT" > "$DEPLOY_LOG"
+# Copied here rather than only at exit, because the read-back below grades this file and the script may stop
+# before the trap runs: on 2026-12-16 the run reported "no Functions upload line" while the artifact it
+# uploaded held "Uploading Functions bundle". The capture has to exist before anything reads it.
+cp -f "$DEPLOY_LOG" "$KEEP_LOG" 2>/dev/null || true
 printf '%s\n' "$DEPLOY_OUT" | tail -3
 DEPLOYED_AT=$(printf '%s\n' "$DEPLOY_OUT" | grep -oE "https://[a-z0-9]+\.${PROJECT}\.pages\.dev" | head -1 || true)
 [ -n "$DEPLOYED_AT" ] || fail "wrangler printed no deployment address, so the deployment cannot be asked what it carries - and every later step here grades the alias, not this deploy"
@@ -225,15 +303,35 @@ echo "== 3b/8 the deployment this run made says what it published"
 # provably did not ship. The address and the captured output are this script's to supply, and both are
 # checked above rather than left to be discovered inside the read-back.
 RB=0
-bash "$(dirname "$0")/deploy-readback.sh" --address "$DEPLOYED_AT" --output "$DEPLOY_LOG" --probe /api/health --stamp-file "$OUT/build.json" || RB=$?
+# Two probes, two facts. The stamp comes from the deployment's own record, because that is what says THIS
+# run's bundle is being served. The probe asks the alias, because Functions do not run on a per-deployment
+# host: probing there asked a path that can only answer 404, and on 2026-12-15 that read a deploy that had
+# landed correctly as a could-not-measure (run 49586787015). --expect-build is what keeps the alias from
+# being a weaker question than the deployment: production must be serving this run's id, not just answering.
+# The version the read-back holds the alias to is the one this run's own document carries, read from the
+# tree it built rather than typed here: a version passed in from outside is a second fact that can disagree
+# with the file that was uploaded.
+EXPECT_VER=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("version",""))' "$OUT/version.json" 2>/dev/null || true)
+bash "$(dirname "$0")/deploy-readback.sh" --address "$DEPLOYED_AT" --alias "$BASE" --expect-version "$EXPECT_VER" --expect-build "$V" --output "$DEPLOY_LOG" --probe /api/health --stamp-file "$OUT/build.json" || RB=$?
 # Each exit is its own sentence. The first version folded every non-zero into the "did not ship" one, and
 # a harness that could not find the read-back at all (127) was reported as a bundle that provably did not
 # ship - a missing instrument borrowing a verdict's words, which is the defect this whole step exists to
 # stop. 1 is the read-back's only "the bundle did not ship"; 3 is cannot measure; anything else is neither.
 case "$RB" in
   0) ;;
-  1) fail "the deployment at $DEPLOYED_AT did not answer /api/health as data and this deploy's own output carries no Functions upload line (both above), so the bundle provably did not ship" ;;
-  3) fail "the read-back could not measure this deploy - its own sentence is above - so nothing here knows what this deploy published" ;;
+  1) # This sentence used to assert that the deploy's output carried no Functions upload line, without
+     # looking: on 2026-12-16 it said so on a run whose captured output held "Uploading Functions bundle", so
+     # a reader was told the bundle had not shipped when it had. It reads the capture now and says which of
+     # the two it found. Both spellings are accepted because wrangler has already renamed this line once
+     # (4.173.1 prints "Uploading Worker bundle"), and a guard that pins another program's wording expires.
+     BUNDLE_SEEN=$(grep -cE 'Uploading (Functions|Worker) bundle' "$KEEP_LOG" 2>/dev/null || true); BUNDLE_SEEN=${BUNDLE_SEEN:-0}
+     if [ "$BUNDLE_SEEN" = "0" ]; then
+       fail "the read-back refused this deploy and its own captured output ($KEEP_LOG) carries no Functions upload line either - it looked for 'Uploading Functions bundle' or 'Uploading Worker bundle' - so the bundle provably did not ship. The read-back's own sentence is above."
+     else
+       fail "the read-back refused this deploy, but its own captured output ($KEEP_LOG) carries the Functions upload line x$BUNDLE_SEEN, so the bundle did go up and what failed is the read-back's sentence above, not the upload."
+     fi ;;
+  3) echo "COULD-NOT-RUN: the read-back could not measure this deploy - its own sentence is above - so nothing here knows what this deploy published. The deploy itself published: its stamp is this run's own. This is not a verdict on the deploy, and it is still not a green: since 2026-12-15 gate-exit.sh fails a step that exits 3, so a deploy whose read-back could not see stops here and a person decides. Until then this sentence said gate-exit reads 3 as green-with-a-warning, which stopped being true the same day."
+     exit 3 ;;
   *) fail "the read-back exited $RB, which is neither a verdict nor a measurement (its own output is above), so nothing here knows what this deploy published" ;;
 esac
 
@@ -315,7 +413,7 @@ while :; do
   tries=$((tries + 1))
   if [ "$tries" -ge 6 ]; then
     printf '%s\n' "$CONTRACT_OUT"
-    BUNDLE=$(grep -c 'Uploading Functions bundle' "$DEPLOY_LOG" || true)
+    BUNDLE=$(grep -cE 'Uploading (Functions|Worker) bundle' "$KEEP_LOG" 2>/dev/null || true)
     [ -n "$BUNDLE" ] || BUNDLE=0
     WANT_CSS=$(sha256sum "$OUT/app.css" | cut -d' ' -f1)
     GOT_CSS=$(curl -fsS -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$DEPLOYED_AT/app.css" 2>/dev/null | sha256sum | cut -d' ' -f1) || GOT_CSS=""

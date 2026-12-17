@@ -1,0 +1,226 @@
+# -*- coding: utf-8 -*-
+"""Fetch the live Al-Hayat Room page into a directory for the desktop package.
+
+This is the same fetcher as the classroom app's, for a different app on a different host: Al-Hayat Room is the
+live room at alhayat-room.aethongroup.workers.dev, and the older classroom page at alhayat-789.pages.dev keeps
+its own. What the pin protects is the same in both - the package wraps the page whose contracts passed, not
+whatever the host happened to serve while nobody looked.
+
+Usage: python3 fetch-alhayat-room-web.py <site> <dest>
+
+Why this is not four lines of wget: a Pages site answers a request for a missing file with the
+single-page app's own index.html and a 200, so "did it return 200" quietly packs HTML under the name
+of every asset. The page itself is therefore checked against the sha256 of the build that was tested
+on the deploy gate, and every other file is refused if the site answers it with HTML.
+
+The pin is a constant here on purpose. The shared desktop workflow refuses a page with no
+<meta name="build">, which is why Al-Hayat's page carries one from 2.6.2 on; this fetcher is the
+other half - it refuses a page that is not the one whose link contracts passed, so a package cannot
+be built around a page that shipped while nobody was looking. When the page is cut, the pin moves in
+the same commit that records the new digest, and the failure below prints both hashes so the person
+who moved it can see it worked.
+
+The hash the package carries is written to build-identity.json beside the renderer, so the installed
+app can say which served page it wraps: without that, the pin protects the build and nothing
+downstream can prove what shipped.
+
+No third-party packages: python3 standard library only, so it runs on the runner.
+"""
+import hashlib
+import json
+import os
+import re
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+
+# What a bundle leaves out of the site it fetches lives in one place - tools/release/fetch_rules.py -
+# so it is the same rule in every product rather than a copy in each fetcher. Found by walking up from
+# this file, and a fetcher that cannot find it stops rather than shipping whatever it was handed.
+def _fetch_rules():
+    import sys as _s
+    from pathlib import Path as _P
+    for base in _P(__file__).resolve().parents:
+        cand = base / 'tools' / 'release'
+        if (cand / 'fetch_rules.py').exists():
+            _s.path.insert(0, str(cand))
+            from fetch_rules import excluded, report_exclusions
+            return excluded, report_exclusions
+    raise SystemExit('FAIL: tools/release/fetch_rules.py was not found above %s, so the fetch rules '
+                     'cannot be applied and this fetcher would ship whatever it was handed' % __file__)
+
+
+excluded, report_exclusions = _fetch_rules()
+
+# alhayat-room-web-1.5.18, and what stands behind these three numbers:
+#   Measured at 16:34 on 2026-12-16, after the 1.5.18 feed deployed:
+#   https://alhayat-room.aethongroup.workers.dev/ answered 200, 1,660 bytes,
+#   Measured at 09:23 on 2026-12-17, after 1.5.25 shipped the black band, the missing greys, the
+#   mirrored glyphs and the fade mask to the page the desktop wraps:
+#   https://alhayat-room.aethongroup.workers.dev/ answered 200, 2,310 bytes,
+#   sha256 5bfb7e6c2ba91dd7bbbe9e48093c05dafc5f3c1189459c97abf2d0951d3ac8d2, and the page's own
+#   <meta name="build"> reads alhayat-room-web-1.5.25. All three values, all three of them. Read twice
+#   on that page from a runner and once from here, the same bytes each time.
+#   The pin before that:
+#   sha256 7c02f669a5d6c343bc4e7b4b284067f3558b1e906542dd844378fd0bc5be8d30, and the page's own
+#   <meta name="build"> reads alhayat-room-web-1.5.18. All three values, all three of them.
+#   They were 1.5.17's (65f41555..., 2,129 bytes) until the 1.5.18 page shipped: the desktop wraps the
+#   live page, so a pin that stayed behind hands out a computer build older than the phone it sits beside.
+#   The pin before that:
+#   Measured at 10:11 on 2026-12-16, after the entry/theme/banner fixes shipped as 1.5.17:
+#   https://alhayat-room.aethongroup.workers.dev/ answered 200, 2,129 bytes,
+#   sha256 65f415552608852b18f8d5ebda135c2f8f9d7a3972c3ad70a7d9875dea23f1e0, and the page's own
+#   <meta name="build"> reads alhayat-room-web-1.5.17. All three values, all three of them.
+#   These were 1.5.16's (6c210a96..., 2,101 bytes) until 1.5.17 shipped the every-tap re-render fix, the
+#   update banner's position and the offline entry wording: the desktop runs this page, so a pin that
+#   stayed behind would hand out a computer build carrying a bug the site had already fixed.
+#   These were 1.5.15's (d492ccfe..., 2,101 bytes) until the day mode shipped: the desktop wraps the live
+#   page, so a pin that stayed behind would hand out a computer build older than the phone.
+#   Before the stamp existed this file pinned nothing and refused every page: a sha256 taken from a page that
+#   could be replaced tomorrow is a wrapper that lies about what it carries.
+PINNED_SHA256 = '5bfb7e6c2ba91dd7bbbe9e48093c05dafc5f3c1189459c97abf2d0951d3ac8d2'
+PINNED_BYTES = 2310
+PINNED_STAMP = 'alhayat-room-web-1.5.25'
+PRODUCT = 'Al-Hayat Room'
+UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+      '(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 alhayat-build')
+
+
+def fail(msg):
+    print('FAIL: ' + msg)
+    sys.exit(1)
+
+
+def get(url, timeout=30):
+    req = urllib.request.Request(url, headers={'User-Agent': UA})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read(), r.headers.get('content-type', ''), r.geturl()
+
+
+def main():
+    if len(sys.argv) != 3:
+        fail('usage: fetch-alhayat-room-web.py <site> <dest>')
+    site = sys.argv[1].rstrip('/')
+    dest = sys.argv[2]
+    os.makedirs(dest, exist_ok=True)
+
+    try:
+        page, ctype, fetched_from = get(site + '/')
+    except Exception as e:
+        fail('request failed for %s/ : %s' % (site, e))
+    if 'text/html' not in ctype:
+        fail('%s/ answered %r, not HTML - this is not the app' % (site, ctype))
+
+    sha = hashlib.sha256(page).hexdigest()
+    if not PINNED_SHA256:
+        fail('this fetcher pins no page yet: the host\'s page carried no <meta name="build"> when the pin was\n'
+             '  taken, so a package built now could not say which served page it wraps. What was served just\n'
+             '  now: %d bytes sha256 %s. The pin moves here in the commit that records it.' % (len(page), sha))
+    if sha != PINNED_SHA256 or len(page) != PINNED_BYTES:
+        fail('the served page did not match the tested build.\n'
+             '  pinned: %s bytes sha256 %s\n'
+             '  served: %d bytes sha256 %s\n'
+             '  If this cut is intended, move PINNED_SHA256, PINNED_BYTES and PINNED_STAMP in this\n'
+             '  file in the same commit that records the new digest, after the link contracts pass.'
+             % (PINNED_BYTES, PINNED_SHA256, len(page), sha))
+    stamp = re.search(rb'<meta name="build" content="([^"]+)">', page)
+    if not stamp:
+        fail('the served page carries no <meta name="build">, so a package built on it could not say '
+             'which shell it wraps')
+    stamp = stamp.group(1).decode('utf-8')
+    if not PINNED_STAMP:
+        fail('the served page says it is %r, and this fetcher pins no stamp yet: the page did not carry one\n'
+             '  when the pin was taken, so there is nothing to compare and a package built now could not say\n'
+             '  which served page it wraps. The site adds <meta name="build"> and this file moves with it.'
+             % (stamp,))
+    if stamp != PINNED_STAMP:
+        fail('the served page says it is %r, the pin expects %r' % (stamp, PINNED_STAMP))
+
+    text = page.decode('utf-8', 'replace')
+    # Only the document's own attributes are references. Inline <script> bodies are excluded on
+    # purpose: the courses show students sample HTML - a lesson about pictures has an
+    # <img src="logo.png"> in it, and the Arabic one has placeholder text where a picture goes -
+    # and a sample is content the page displays, not a file the page asks for. Scanning script
+    # text turned those samples into missing files and failed the build over a lesson.
+    # The BODY goes, the tag stays. Stripping the whole element took the src with it, so an app whose page loads
+    # its code with <script src="app.js"> was packaged without any of it: measured 2026-12-15 on
+    # alhayat-room-web-1.5.11, the fetch produced index.html, three stylesheets, the manifest and one image and
+    # not one .js file, and a wrapper built on that would show a page with no behaviour. Emptying the body keeps
+    # the reason the strip exists - inline script text is content the page displays, not files it asks for.
+    text = re.sub(r'(?is)(<script\b[^>]*>).*?(</script>)', r'\1\2', text)
+    text = re.sub(r'(?s)<!--.*?-->', ' ', text)
+    refs = set()
+    for m in re.finditer(r'(?:href|src)="([^"]+)"', text):
+        u = m.group(1).strip()
+        if not u or u.startswith(('data:', '#', 'mailto:', 'javascript:', 'blob:')):
+            continue
+        # A path is ASCII and has no whitespace. Anything else is prose that happens to start
+        # with a slash, and asking the site for it produces a 404 that is not about the build.
+        if any(c.isspace() or ord(c) > 126 for c in u):
+            continue
+        p = urllib.parse.urlparse(urllib.parse.urljoin(site + '/', u))
+        if p.netloc and p.netloc != urllib.parse.urlparse(site).netloc:
+            continue
+        if not p.path or p.path == '/':
+            continue
+        refs.add(p.path)
+
+    files = [{'path': 'index.html', 'bytes': len(page), 'sha256': sha}]
+    open(os.path.join(dest, 'index.html'), 'wb').write(page)
+
+    def one(path):
+        url = site + path
+        try:
+            body, ct, final = get(url, timeout=20)
+        except urllib.error.HTTPError as e:
+            return {'path': path, 'error': 'HTTP %s' % e.code}
+        except Exception as e:
+            return {'path': path, 'error': str(e)}
+        # The fallback this refuses is the app's own index.html served under another name, and it is
+        # recognised by its bytes, not by its content type: /privacy/ and /terms/ are real pages and
+        # are HTML too, so a content-type rule refused them and would have let the fallback through
+        # for any path whose name ends in .html.
+        if body == page:
+            return {'path': path, 'error': "the site answered the app's own index.html for %s (the "
+                                           "fallback), so this is not the file it claims to be" % path}
+        rel = path.lstrip('/')
+        if rel.endswith('/'):
+            rel += 'index.html'
+        out = os.path.join(dest, rel)
+        os.makedirs(os.path.dirname(out) or dest, exist_ok=True)
+        open(out, 'wb').write(body)
+        return {'path': rel, 'bytes': len(body), 'sha256': hashlib.sha256(body).hexdigest()}
+
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        report_exclusions(sorted(refs))
+        results = list(ex.map(one, sorted(r for r in refs if not excluded(r))))
+
+    errors = [r for r in results if r.get('error')]
+    for r in results:
+        if r.get('error'):
+            print('  %-40s %s' % (r['path'], r['error']))
+    if errors:
+        fail('%d file(s) the page references could not be fetched from %s' % (len(errors), site))
+    files.extend(results)
+
+    identity = {
+        'product': PRODUCT,
+        'shellStamp': stamp,
+        'fetchedFrom': fetched_from,
+        'page': {'path': 'index.html', 'bytes': len(page), 'sha256': sha},
+        'files': files,
+    }
+    open(os.path.join(dest, 'build-identity.json'), 'w', encoding='utf-8').write(
+        json.dumps(identity, indent=2, sort_keys=True) + '\n')
+
+    print('fetched %d file(s) from %s' % (len(files), fetched_from))
+    for f in files:
+        print('  %-44s %8d  %s' % (f.get('path'), f.get('bytes') or 0, (f.get('sha256') or '')[:16]))
+    print('page sha256 %s bytes %d stamp %s' % (sha, len(page), stamp))
+    print('FETCHED_FROM=' + fetched_from)
+
+
+if __name__ == '__main__':
+    main()

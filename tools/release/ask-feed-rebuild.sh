@@ -11,6 +11,14 @@
 # cannot ask for the rebuild must say so in the run rather than exit green and leave the feed a
 # version behind. The daily cron stays as the backstop.
 #
+# WHAT IT RETURNS, and why there are four and not three:
+#   0  the feed carries the release.
+#   1  the feed answered something this publish cannot explain, or the dispatch was refused.
+#   3  the feed could not be read, or an input was not named: nothing was measured.
+#   4  the feed is readable and still names an older release. Behind, not wrong, and not blind.
+# Run it through tools/release/feed-ask-step.sh, which turns 4 into a green "published, feed pending"
+# and keeps 3 red. Called directly under `set -e`, 4 fails the step exactly as 3 would have.
+#
 # Inputs, all required when a caller names what it published (refused with COULD-NOT-RUN, exit 3,
 # before anything is dispatched):
 #   FEED_TAG                                ask the document whether it carries this tag
@@ -50,12 +58,28 @@ rely_decision() {
   return 0
 }
 
+# What the feed does name for this release's family, so the red says what it saw instead of only what it
+# wanted. "the feed still names ident-android-v2.2.51 after 900s" is a measurement; "does not carry the tag"
+# leaves the reader to go and look. The family is the tag minus its -v... suffix, which is how the feed names
+# a product's releases (ident-android-v2.2.53, ident-mac-v2.2.52, ...).
+family_seen() { # <document json> <wanted tag> -> the newest few tags in the same family, comma separated
+  local doc="$1" tag="$2" fam
+  fam="${tag%-v*}-"
+  [ "$fam" = "$tag" ] && { printf ''; return 0; }
+  printf '%s' "$doc" | jq -r --arg f "$fam" '[.. | strings | select(startswith($f))] | unique | .[0:6] | join(", ")' 2>/dev/null || printf ''
+}
+
 self_test() {
   local n=0 fail=0
   ok() { if [ "$1" = "0" ]; then echo "  ok $2"; n=$((n+1)); else echo "FAIL: $2 (got '$3')"; fail=1; fi; }
   local got
   got=$(rely_decision "901 queued" "" 0)
   [ "$got" = "901" ] && ok 0 "a queued regeneration is relied on even when the caller named nothing" "$got" || ok 1 "a queued regeneration is relied on even when the caller named nothing" "$got"
+  local fam
+  fam=$(family_seen '{"products":{"ident":{"platforms":{"android":{"tag":"ident-android-v2.2.51"}}}}}' 'ident-android-v2.2.53')
+  [ "$fam" = "ident-android-v2.2.51" ] && ok 0 "the red names the tag the feed does carry" "$fam" || ok 1 "the red names the tag the feed does carry" "$fam"
+  fam=$(family_seen 'not json at all' 'ident-android-v2.2.53')
+  [ -z "$fam" ] && ok 0 "an unreadable document names nothing rather than a guess" "$fam" || ok 1 "an unreadable document names nothing rather than a guess" "$fam"
   got=$(rely_decision "902 queued" "" 1)
   [ "$got" = "902" ] && ok 0 "a queued regeneration is relied on when the caller named what it published" "$got" || ok 1 "a queued regeneration is relied on when the caller named what it published" "$got"
   got=$(rely_decision "" "903 in_progress" 1)
@@ -97,7 +121,16 @@ if [ -n "$rely_on" ]; then
   echo "a download feed rebuild is already ${inflight:+$inflight}${inflight:-$running}: this publish adds no arrival and relies on run $run_id, because a third run in the same group would cancel the pending one"
   out=""
 else
-  if ! out=$(gh workflow run downloads-page.yml --repo "$GITHUB_REPOSITORY" 2>&1); then
+  # A finish attaches assets to a release that is already published, and a generation that stops reading at
+  # the previous stamp would never see them. The caller that attached them says so, so the escape hatch is
+  # not a thing anyone has to remember: --full-release-list makes this generation read the whole list.
+  if [ "${FULL_RELEASE_LIST:-0}" = "1" ]; then
+    dispatch_args=(-f full_release_list=true)
+    echo "asking for a full release list: this run attached assets to a release that was already published"
+  else
+    dispatch_args=()
+  fi
+  if ! out=$(gh workflow run downloads-page.yml --repo "$GITHUB_REPOSITORY" "${dispatch_args[@]}" 2>&1); then
     echo "FAIL: the release is public but the download feed rebuild could not be dispatched."
     echo "      The feed stays a version behind until the 03:37 UTC cron or a manual dispatch."
     echo "      gh said: $out"
@@ -166,8 +199,27 @@ else
     echo "  (the run could not be read: $(head -1 "${RUNNER_TEMP:-/tmp}/run-view.err" 2>/dev/null || echo 'no stderr'))"
     state="unknown/unknown"
   fi
+  # A run cancelled while it was still queued never started, so nothing about the feed was measured by it.
+  # That is a different fact from a run cancelled mid-flight, and on 2026-12-14 the two were read as the
+  # same thing in two lanes: 49268179858 was cancelled three seconds after a newer arrival took the single
+  # pending slot in its group, with zero jobs, and it read as a rebuild that failed. The job count is the
+  # tell - run_started_at is set on a pending run too, so it cannot separate them.
+  queued_only=no
+  if [ "$state" = "completed/cancelled" ]; then
+    jobs_seen=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs" --jq '.total_count' 2>/dev/null || echo unknown)
+    case "$jobs_seen" in
+      0) queued_only=yes
+         echo "      That run was cancelled while it was still queued: $jobs_seen jobs, so it never started and"
+         echo "      nothing about the feed was measured by it. A newer arrival took the single pending slot in"
+         echo "      its concurrency group, which is the mechanism, not a failure of the rebuild." ;;
+      *) : ;;
+    esac
+  fi
   case "$state" in
-    completed/failure|completed/cancelled|completed/timed_out|completed/*)
+    completed/cancelled) [ "$queued_only" = yes ] || {
+      echo "FAIL: the feed rebuild run $run_url was cancelled after it started, so the routes still answer the last deploy."
+      echo "      Read that run: this is its failure, not a timeout waiting for it."; } ;;
+    completed/failure|completed/timed_out|completed/*)
       echo "FAIL: the feed rebuild run $run_url finished $state, so the routes still answer the last deploy."
       echo "      Read that run: this is its failure, not a timeout waiting for it."
       ;;
@@ -211,13 +263,24 @@ fi
 # release at all? It is the right question for a release that publishes several platforms at once, where
 # naming one product/os would under-report the others.
 if [ -n "${FEED_TAG:-}" ]; then
-  deadline=$(( $(date +%s) + ${FEED_WAIT_SECONDS:-900} ))
+  started=$(date +%s)
+  deadline=$(( started + ${FEED_WAIT_SECONDS:-900} ))
   last=""
   while :; do
     # no-fail: an unreachable feed is this loop's normal state; it retries to the deadline and then reports.
     last=$(curl -s -m 15 -H 'Cache-Control: no-cache' "$FEED_BASE/versions.json" || true)
-    if printf '%s' "$last" | jq -e --arg t "$FEED_TAG" '[.. | strings] | index($t) != null' >/dev/null 2>&1; then
-      echo "the feed carries $FEED_TAG"
+    # `[ -n "$last" ]` IS LOAD-BEARING, and its absence was a false green. jq -e exits 0 when it is given
+    # no input at all: it produced no output, so nothing failed. So on an unreachable feed - curl fails,
+    # $last is empty - the test below passed and this loop printed "the feed carries <tag> after 0s" for a
+    # tag it had never seen, which made the COULD-NOT-RUN branch underneath unreachable. Measured
+    # 2026-12-16 against https://datum-dl.invalid: "the feed carries lucid-desktop-v9.9.9 after 0s", exit 0,
+    # for a host that does not resolve. The body has to exist before its contents can be believed.
+    if [ -n "$last" ] && printf '%s' "$last" | jq -e --arg t "$FEED_TAG" '[.. | strings] | index($t) != null' >/dev/null 2>&1; then
+      waited=$(( $(date +%s) - started ))
+      echo "the feed carries $FEED_TAG after ${waited}s"
+      # The bound below should be chosen from this number, not from a guess: 1.10.54's gate gave up at
+      # 900s and the feed answered a few minutes later, so the wait was measuring its own patience.
+      { [ -n "${GITHUB_STEP_SUMMARY:-}" ] && echo "- feed carried $FEED_TAG after ${waited}s (bound ${FEED_WAIT_SECONDS:-900}s)" >> "$GITHUB_STEP_SUMMARY"; } 2>/dev/null || true
       exit 0
     fi
     if [ "$(date +%s)" -ge "$deadline" ]; then
@@ -225,10 +288,20 @@ if [ -n "${FEED_TAG:-}" ]; then
         echo "COULD-NOT-RUN: the feed could not be read for ${FEED_WAIT_SECONDS:-900}s, so whether it carries $FEED_TAG is unknown. Nothing was measured."
         exit 3
       fi
-      echo "FAIL: NO-ANSWER-YET - the feed at $FEED_BASE does not carry $FEED_TAG after ${FEED_WAIT_SECONDS:-900}s."
-      echo "      The release is public and nothing on the feed names it, so no app reading the feed can see this version."
-      echo "      Read the publisher's newest run: a green one that yielded did not deploy."
-      exit 1
+      # Lateness is not failure, and it is not blindness either: this loop watched a READABLE feed that
+      # did not name the tag yet. Saying FAIL claims a fact nobody measured - the shape the exit-code rule
+      # exists to stop - so it says what it saw and stops. 4, not 3: 3 is "the feed could not be read at
+      # all" (the branch above), and collapsing the two made a correct publish red on 2026-12-16 while its
+      # feed was minutes behind. 4 is the feed family's "behind, not wrong", the same code feed-readback.mjs
+      # returns for a pointer that is late, and tools/release/feed-ask-step.sh turns it into a green
+      # "published, feed pending". A caller that runs this file directly under `set -e` sees 4 as a failed
+      # step, which is why that wrapper exists.
+      echo "NOT-YET: the feed at $FEED_BASE was readable for ${FEED_WAIT_SECONDS:-900}s and did not carry $FEED_TAG."
+      echo "      What it does name in that family: $(seen=$(family_seen "$last" "$FEED_TAG"); echo "${seen:-nothing}")"
+      echo "      The release is public, so this is either lateness past the bound or a publisher that yielded."
+      echo "      Neither is a failed publish, and neither is a passing one. Read the publisher's newest run, then re-ask the feed."
+      # 4, not 3: see the note on the tag wait above. Behind is its own state and the wrapper knows it.
+      exit 4
     fi
     sleep 20
   done
@@ -250,7 +323,8 @@ if [ -n "${FEED_PRODUCT:-}" ] && [ -n "${FEED_OS:-}" ] && [ -n "${FEED_VERSION:-
   # Fifteen minutes: the route has been converging in about six, and the sweep lane is removing the
   # window that caused the lag in the first place. A ceiling that a healthy route can reach is a false
   # red; one that a broken route can never reach is not a guard.
-  deadline=$(( $(date +%s) + ${FEED_WAIT_SECONDS:-900} ))
+  started=$(date +%s)
+  deadline=$(( started + ${FEED_WAIT_SECONDS:-900} ))
   last=""
   while :; do
     # no-fail: an unreachable feed is the loop's normal state; the wait retries to its deadline and then reports NOT MEASURED with what it last saw.
@@ -259,7 +333,10 @@ if [ -n "${FEED_PRODUCT:-}" ] && [ -n "${FEED_OS:-}" ] && [ -n "${FEED_VERSION:-
     url=$(printf '%s' "$last" | jq -r '.url // empty' 2>/dev/null)
     sha=$(printf '%s' "$last" | jq -r '.sha256 // empty' 2>/dev/null)
     if [ "$got" = "$FEED_VERSION" ] && [ -n "$url" ] && [ -n "$sha" ]; then
-      echo "route confirms $FEED_PRODUCT/$FEED_OS $got with a url and sha256 $sha"
+      waited=$(( $(date +%s) - started ))
+      echo "route confirms $FEED_PRODUCT/$FEED_OS $got with a url and sha256 $sha, after ${waited}s"
+      # Measured, not guessed: this is the number the bound above should be chosen from.
+      { [ -n "${GITHUB_STEP_SUMMARY:-}" ] && echo "- route confirmed $FEED_PRODUCT/$FEED_OS $got after ${waited}s (bound ${FEED_WAIT_SECONDS:-900}s)" >> "$GITHUB_STEP_SUMMARY"; } 2>/dev/null || true
       exit 0
     fi
     if [ "$(date +%s)" -ge "$deadline" ]; then
@@ -268,9 +345,15 @@ if [ -n "${FEED_PRODUCT:-}" ] && [ -n "${FEED_OS:-}" ] && [ -n "${FEED_VERSION:-
       # reader of the red should not have to open the log to know which one they are looking at.
       if [ -n "$got" ] && [ -n "$url" ] && [ -n "$sha" ] \
          && [ "$(printf '%s\n%s\n' "$got" "$FEED_VERSION" | sort -V | tail -1)" = "$FEED_VERSION" ]; then
-        echo "FAIL: NO-ANSWER-YET - the route answers $FEED_PRODUCT/$FEED_OS $got and this publish released $FEED_VERSION,"
+        # A pointer that is behind may still be catching up: the route has been converging in about six
+        # minutes and this loop waited fifteen. FAIL here would claim the feed is broken when all that was
+        # observed is that it had not answered yet, so it says what it saw and exits 3. A pointer naming
+        # anything else stays a FAIL below - that one is a fact, not lateness.
+        echo "NOT-YET: the route answers $FEED_PRODUCT/$FEED_OS $got and this publish released $FEED_VERSION,"
         echo "      with a url and a sha256, so the pointer is behind rather than wrong. Nothing on the previous version can see this one yet."
-        echo "      Re-run downloads-page.yml, then check $FEED_ROUTE_BASE/version/$FEED_PRODUCT/$FEED_OS."
+        echo "      After ${FEED_WAIT_SECONDS:-900}s that is lateness past the bound, not a failed publish. Re-run downloads-page.yml, then check $FEED_ROUTE_BASE/version/$FEED_PRODUCT/$FEED_OS."
+        # 4, not 3: a readable pointer naming an older version is behind, not blind, and not a failed publish.
+        exit 4
       else
         echo "FAIL: WRONG-ANSWER - the route answers $FEED_PRODUCT/$FEED_OS $(printf '%s' "$got" | head -c 40), and this publish released $FEED_VERSION"
         echo "      with a url and a sha256 expected alongside it. That is a broken pointer, not a slow one: the version the route names is not the one released,"

@@ -1,0 +1,114 @@
+name: Desktop console frames (the released package, tab by tab)
+# What the desktop app a person can install actually shows, screen by screen, from its own navigation.
+# It photographs a published AppImage, not a build: the comparison that matters is between two files a
+# person can hold, so this one names a release and never builds anything.
+#
+# The tabs are clicked by their own elements over CDP, not by coordinates: a coordinate is a guess that
+# breaks the moment a label changes length, and the question is what each named screen shows.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag holding the desktop package (for example ident-v2.2.47)
+        required: true
+        type: string
+      asset:
+        description: AppImage asset name inside that release (blank takes the first .AppImage)
+        required: false
+        default: ''
+        type: string
+      label:
+        description: Name used in the frame file names
+        required: false
+        default: desk
+        type: string
+      port:
+        description: Remote debugging port the app is launched with
+        required: false
+        default: '9222'
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deskframes-${{ github.workflow }}-${{ github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  frames:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Take the published AppImage, and hold it to its own sha256
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p app
+          ASSET="${{ inputs.asset }}"
+          if [ -n "$ASSET" ]; then
+            gh release download "${{ inputs.tag }}" --repo "$GITHUB_REPOSITORY" --pattern "$ASSET" --dir app
+          else
+            gh release download "${{ inputs.tag }}" --repo "$GITHUB_REPOSITORY" --pattern '*.AppImage' --dir app
+          fi
+          IMG=$(ls app/*.AppImage | head -1)
+          test -n "$IMG" || { echo "FAIL: no AppImage in ${{ inputs.tag }}"; exit 1; }
+          WANT=$(gh release download "${{ inputs.tag }}" --repo "$GITHUB_REPOSITORY" --pattern '*.AppImage.sha256' -O - | awk '{print $1}')
+          GOT=$(sha256sum "$IMG" | awk '{print $1}')
+          echo "--- $(basename "$IMG") $(stat -c%s "$IMG") bytes sha256 $GOT"
+          [ "$GOT" = "$WANT" ] || { echo "FAIL: the AppImage is not the file the release published beside it (expected $WANT)"; exit 1; }
+          echo "PASS: the bytes are the published bytes"
+          chmod +x "$IMG"
+          echo "APPIMAGE=$PWD/$IMG" >> "$GITHUB_ENV"
+
+      - name: The tools a frame needs
+        run: |
+          set -e
+          sudo apt-get update -qq || true
+          sudo apt-get install -y -qq xvfb dbus-x11 imagemagick x11-apps libnss3 libgbm1 libasound2t64 2>/dev/null \
+            || sudo apt-get install -y -qq xvfb dbus-x11 imagemagick x11-apps libnss3 libgbm1 libasound2
+          python3 -m pip install --quiet --break-system-packages websocket-client 2>/dev/null \
+            || python3 -m pip install --quiet websocket-client
+
+      - name: Open the published package and photograph every screen it names
+        run: |
+          set -uo pipefail
+          export DISPLAY=:99
+          Xvfb :99 -screen 0 1280x800x24 >/tmp/xvfb.log 2>&1 &
+          sleep 2
+          mkdir -p frames
+          # --no-sandbox is required on a runner with no setuid helper; it is a capture, not a proof
+          # about sandboxing, and that check lives in the package legs where it belongs.
+          # An AppImage needs FUSE2, which a bare runner does not have; extracting instead is the same
+          # bytes and the same app, and it removes a dependency the measurement does not need.
+          export APPIMAGE_EXTRACT_AND_RUN=1
+          dbus-run-session -- "$APPIMAGE" --no-sandbox --remote-debugging-port=${{ inputs.port }} \
+            > /tmp/app.log 2>&1 &
+          APP_PID=$!
+          echo "launched pid $APP_PID"
+          sleep 8
+          echo "--- the app's first lines, before anything is asked of it"
+          head -20 /tmp/app.log || true
+          set +e
+          python3 tools/release/desk-console-frames.py "${{ inputs.port }}" frames "${{ inputs.label }}"
+          rc=$?
+          set -e
+          echo "--- what the app said while it was up (last 40 lines)"
+          tail -40 /tmp/app.log || true
+          # Stop it as a process group: pkill by name once matched the shell running the check.
+          kill -- -$APP_PID 2>/dev/null || kill $APP_PID 2>/dev/null || true
+          bash tools/release/gate-exit.sh "the desktop console, photographed screen by screen" "$rc" frames/frames.json
+        shell: bash
+
+      - name: Keep the frames and the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desk-console-frames-${{ inputs.label }}-${{ github.run_id }}
+          path: |
+            frames/
+            /tmp/app.log
+          if-no-files-found: warn

@@ -20,6 +20,7 @@
  *   node tools/release/lucid-fill-two-keys.mjs [--write] [--sample 20]
  */
 import fs from 'node:fs';
+import { spend, tokensFromText } from './ai-spend.mjs';
 import { spawnSync } from 'node:child_process';
 import { verdictTwo } from './i18n_roundtrip_prover.mjs';
 
@@ -51,14 +52,27 @@ const HAND = {
 };
 
 async function post(route, body) {
+  const t0 = Date.now();
+  /* Booked at the call site, priced by the published rate. The figure is the rate, not the meter: the meter is
+     Cloudflare's own dataset and needs a Workers token this machine does not hold. A 429 or an http error is
+     booked as refused at zero - a call the provider never ran cost nothing, and pricing it would invent a spend. */
+  const book = (j, refused, note) => spend({
+    product: 'lucid-web', route: 'i18n-fill-two-keys', model: (j && j.model) || 'unknown',
+    inTokens: tokensFromText((body && body.strings || []).join('\n')),
+    outTokens: tokensFromText(((j && j.results) || []).map((x) => x.out || '').join('\n')),
+    estimated: true, refused, ms: Date.now() - t0, note,
+  });
   for (let i = 0; i < 3; i++) {
     try {
       const r = await fetch(BASE + route, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json', 'user-agent': UA }, body: JSON.stringify(body) });
-      if (r.status === 429) return { error: 'rate_limited' };
-      if (!r.ok) return { error: 'http ' + r.status };
-      return await r.json();
+      if (r.status === 429) { book(null, true, 'rate_limited'); return { error: 'rate_limited' }; }
+      if (!r.ok) { book(null, true, 'http ' + r.status); return { error: 'http ' + r.status }; }
+      const j = await r.json();
+      book(j, false, 'asked ' + ((body && body.strings || []).length) + ', got ' + ((j && j.translated) || 0));
+      return j;
     } catch (e) { await new Promise((s) => setTimeout(s, 800)); }
   }
+  book(null, true, 'failed');
   return { error: 'failed' };
 }
 function parsePack(text) {

@@ -1,0 +1,65 @@
+name: CORTEX gate verdict
+# The publish gate, dispatchable on its own against an APK that already exists, so it can be exercised
+# without the install-and-paint chain in front of it. The logic is one script, tools/release/
+# cortex-gate-verdict.sh, which the build lane runs as a step as well: one copy, two ways in.
+#
+#   gh workflow run cortex-gate-verdict.yml \
+#     -f build_run_id=<run id> -f artifact=<artifact name> [-f version=<v>] [-f baseline_tag=<tag>]
+on:
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: The build run whose artifact holds the APK
+        required: true
+        type: string
+      artifact:
+        description: Artifact name inside that run
+        required: true
+        type: string
+      version:
+        description: Version to compare an update against (empty - read from the APK name)
+        required: false
+        type: string
+        default: ''
+      baseline_tag:
+        description: Tag of the package this one must update (empty - no update half)
+        required: false
+        type: string
+        default: ''
+permissions:
+  actions: write   # to dispatch the device gate
+  contents: read
+concurrency:
+  # One run per workflow per ref, and a new push supersedes its predecessor: this checks and reports and
+  # publishes nothing (tools/ci/concurrency-rule.md, rules 1 and 2).
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verdict:
+    runs-on: ubuntu-latest
+    # A job with no timeout can sit in progress forever, and a run in progress looks exactly like a run
+    # that is working. This one waits on a device gate it dispatches, so the ceiling is the gate's own
+    # 30-minute wait plus the artifact download and the dispatch itself.
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: The device gate judges this APK before anything public is created
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+          BUILD_RUN_ID: ${{ inputs.build_run_id }}
+          ARTIFACT: ${{ inputs.artifact }}
+          VERSION: ${{ inputs.version }}
+          BASELINE_TAG: ${{ inputs.baseline_tag }}
+        # Through the adapter, like every other gate caller: cortex-gate-verdict.sh answers 0 pass, 1 fail
+        # and 3 could-not-run, and GitHub's runner reads any non-zero as a red step - so a gate that
+        # honestly says "I could not see" would blame the APK. gate-exit.sh is the one place that
+        # translates, and a 3 arrives as a warning annotation carrying the gate's own sentence.
+        # The publish decision still reads the verdict, not the colour of this step: nothing ships on a 3.
+        run: |
+          set +e
+          bash tools/release/cortex-gate-verdict.sh > /tmp/verdict.txt 2>&1
+          rc=$?
+          cat /tmp/verdict.txt
+          bash tools/release/gate-exit.sh "the publish gate cortex-gate-verdict" "$rc" /tmp/verdict.txt || exit $?

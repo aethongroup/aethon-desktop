@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="lucid-auth-callback" content="1">
+<title>LUCID</title>
+<!--
+  The sign-in callback page. The provider's registered redirect is
+  https://lucid-aethon.pages.dev/auth - an exact string, checked character for character on the
+  token exchange - so the code always lands on this path.
+
+  On the live site /auth is rewritten to the app shell by _redirects and the shell's own copy of the
+  handler spends the code. Inside the APK there is no Pages edge to rewrite anything, so this file is
+  what /auth resolves to: the app's own page on the app's own origin, which is the same origin the
+  PKCE verifier was stored on when the flow started.
+
+  It holds no logic of its own beyond the three states below. The handler does the exchange:
+  it reads code/state/error from the query, compares state against the one it stored, posts the code
+  with the PKCE verifier, stores the token and sends the page on to where the sign-in started.
+-->
+<style>
+  :root{--bg:#06060d;--fg:#f4f4f8;--dim:#9a9aab;--accent:#7C5CFF;color-scheme:dark}
+  *{box-sizing:border-box}
+  /* A class that sets display beats the UA rule for [hidden], so hidden has to win explicitly. */
+  [hidden]{display:none !important}
+  html,body{height:100%;margin:0}
+  body{background:var(--bg);color:var(--fg);
+    font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    display:grid;place-items:center;padding:24px;text-align:center;
+    -webkit-tap-highlight-color:transparent}
+  main{max-width:320px;display:flex;flex-direction:column;align-items:center;gap:14px}
+  .ring{width:46px;height:46px;border-radius:50%;flex:none;
+    border:2px solid rgba(255,255,255,.10);border-top-color:var(--accent);
+    animation:spin 900ms linear infinite}
+  main[data-state="failed"] .ring,main[data-state="idle"] .ring{display:none}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion:reduce){.ring{animation:none;border-top-color:var(--accent)}}
+  p{margin:0}
+  #line{font-size:17px;font-weight:600;letter-spacing:-.01em}
+  #sub{font-size:14px;color:var(--dim);direction:rtl;unicode-bidi:isolate}
+  #hint{font-size:13.5px;color:var(--dim);max-width:34ch}
+  a.btn{display:inline-block;margin-top:6px;padding:11px 20px;border-radius:999px;
+    background:var(--accent);color:#fff;text-decoration:none;font-weight:600;font-size:15px}
+  a.btn:focus-visible{outline:2px solid #fff;outline-offset:3px}
+</style>
+</head>
+<body>
+<main id="card" data-state="working">
+  <div class="ring" aria-hidden="true"></div>
+  <p id="line" role="status" aria-live="polite">Signing you in…</p>
+  <p id="sub" lang="ar">جارٍ تسجيل الدخول…</p>
+  <p id="hint" hidden></p>
+  <a class="btn" id="back" href="/" hidden>Back to LUCID</a>
+</main>
+
+<script>/* The handler only completes a callback for a page that asks it to. */
+window.__datumOAuthAuto = true;</script>
+<script src="https://datumhq.pages.dev/datum-oauth.v1.js?v=b627e044" defer></script>
+<script>
+(function(){
+  var card = document.getElementById('card');
+  var line = document.getElementById('line');
+  var sub  = document.getElementById('sub');
+  var hint = document.getElementById('hint');
+  var back = document.getElementById('back');
+
+  function show(state, en, ar, note){
+    card.setAttribute('data-state', state);
+    line.textContent = en;
+    sub.textContent = ar || '';
+    sub.hidden = !ar;
+    hint.textContent = note || '';
+    hint.hidden = !note;
+    back.hidden = state === 'working';
+  }
+
+  /* The handler announces the outcome on this event. A success navigates away by itself, so the
+     only thing to render here is a refusal: the provider said no, or the exchange failed. */
+  window.addEventListener('datum-auth', function(e){
+    if (e && e.detail) return;
+    show('failed', 'Sign-in did not complete',
+         'لم يكتمل تسجيل الدخول',
+         'You can start again from LUCID. Nothing was charged and no account was changed.');
+  });
+
+  var q = new URLSearchParams(location.search);
+  if (!q.get('code') && !q.get('error')) {
+    show('idle', 'Nothing to sign in here',
+         'لا يوجد تسجيل دخول هنا',
+         'This address finishes a sign-in that LUCID started. Open LUCID and use Continue with Google.');
+    return;
+  }
+
+  /* A page that cannot load the handler cannot finish the flow, and a spinner that never stops is
+     the failure this whole path exists to remove. Say so instead. */
+  setTimeout(function(){
+    if (card.getAttribute('data-state') !== 'working') return;
+    if (window.DatumOAuth && typeof window.DatumOAuth.finish === 'function') return;
+    show('failed', 'Could not reach the sign-in service',
+         'تعذّر الوصول إلى خدمة تسجيل الدخول',
+         'Check the connection and try again from LUCID.');
+  }, 15000);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,49 @@
+# The signing identity each product's Android builds are allowed to ship under.
+#
+# Android installs an update over an existing app only when the certificate matches. A package signed
+# by another key builds, publishes, downloads and then dies at the install step on the person's phone,
+# where the message says only that the app was not installed. That is not a build failure, so the only
+# place to stop it is before the digest is made.
+#
+# This file is the record. `tools/android/pin-signer.sh <product> <apk>` reads it and refuses a package
+# whose certificate is not the one on the product's line. It is not documentation: a line here is the
+# value a publish path compares against, and changing a line ends the update path for every copy of
+# that app already installed.
+#
+# Measured 2026-12-14 by downloading each published APK from its GitHub release and reading the
+# certificate with `keytool -printcert -jarfile`. The `source` column names the exact tag read.
+#
+# product    sha256 of the signing certificate (lowercase hex)    source tag
+EON          fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76    eon-android-v1.12.23
+PRISM        fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76    prism-android-v1.0.127
+FORGE        fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76    forge-android-v1.0.42
+CORTEX       fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76    cortex-android-v5.87.3
+SENTRIX      fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76    sentrix-android-v2.2.15
+IDENT        fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76    ident-android-v2.2.47
+LUCID        e3ff8677e91b091af53be524363734a8daee037bd37e25e4d58c2935ad05245f    lucid-android-v1.10.38
+ALMAHDY      c7b197270ca95800f522f544436aaed56cb579abe06d493a2857e213a1b57fda    almahdy-android-v1.0.23
+ALHAYAT      aedee843d1212558706255b471f40606f68574b143f51be06c6c09894c150999    alhayat-android-v2.7.5
+FERRY        62a3b71f2de6b5eccd671c13cc2d8fe2f883163f77f5211c19eee8c434428045    ferry-v0.1.2
+# Measured 2026-12-16 from each published APK asset, checked against the feed SHA-256, and
+# verified with apksigner 35.0.1. REDLINE is published in aethongroup/redline-downloads.
+NUR          a79789081692efbf81ddc22fe735a14ee3638f2635b47d6729169ffbba191c8d    nur-android-v1.0.12
+REDLINE      59c08e3b0037f07812338db05a598895c3ec58f991ccc1d95bee1ae8c61c87f8    v0.8.43
+ORION        d7794091de8f72e505f37b35fe34bda79b5b9316fdc68990a611ed2c01a8e180    orion-android-v0.5.2
+STASH        6d1a0123f59c6dd0b1e7075ce2269e92b830992e04ec5a7aafe9131b0221d1fb    stash-android-v1.1.5
+# MAJLIS is not listed: the signing workflow produced a signed CI artifact, not a published APK.
+
+# Known outlier, kept as a fact and not as a pin: ferry-v3ef9d64 (11 Dec 09:50) carries
+# c6c1edea50f27571d83a1f20f87793f4a31dece10b47d97615106cd5bcdfeaec, a different key, between two
+# correct FERRY builds (ferry-v29ed374 at 08:51 and ferry-va456465 at 13:23 both carry 62a3b71f).
+# Anyone who installed that one build cannot install over it. Do not re-sign to match it: the lineage
+# is 62a3b71f, before and after. Note also that tools/release/signing-identity.md cites v3ef9d64 as the
+# source of the 62a3b71f row, and that file carries the other key - the value is right, its provenance
+# is not.
+# ALHAYAT-ROOM carries two keys and both are the product's, so a legitimate older build must not read as
+# forged. 67c10d7e08c7abb31d9d3e480381c053e3825621bc4c0f1c7c5bd54b6deff73c signed alhayat-room-android-v1.5.11
+# (published 2026-12-15T17:04:19Z, built by the rooms lane) and is the second fingerprint in the host's
+# assetlinks. b1b8971f94a8aeb2fa5ed8004cb5546d9fdce26cea9be0243b72a3fdbf6f99cf is the fleet key and signed
+# v1.5.12 onward. The two are different signing identities under one package, so a phone holding 1.5.11
+# cannot install a b1b8971f build over it: 1.5.11 has to be uninstalled first. The line below is the key
+# every new build must carry, and it is the one the check compares against.
+ALHAYAT-ROOM b1b8971f94a8aeb2fa5ed8004cb5546d9fdce26cea9be0243b72a3fdbf6f99cf    alhayat-room-android-v1.5.12

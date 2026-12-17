@@ -74,6 +74,77 @@ purpose: the desktop lanes were not being cut with it, and the point of this cut
 the laptop read the same number. **Commitment: the next cut that moves the desktop takes a new number for
 every platform, Android included.** That is what stops this from becoming the permanent arrangement.
 
+## CORTEX: the dock over an open sheet - the finding, and the instrumentation that is live until it is fixed
+
+2026-12-15. On the device the dock was drawn over the lower rows of an open settings sheet - the Microphone
+row sat under it - while every render that can be run locally, at 411x731 and 360x640, normal and
+faked-launcher, hid the page's own dock with `#root:has(.window:not(.min)) .os-dock` (app.css line 354).
+The frame cannot say which selector matched, so the page now says it itself.
+
+**The line is temporary. It ships in the site build named below, and the cut that fixes the dock removes it
+rather than inheriting it.**
+
+- Source: `cortex/site-src/src/windows.js`, in `openApp`, after the sheet is appended - source commit
+  c8c470f, built with `node build.mjs` into `cortex/site-src/public/app.js` in commit 5cadb8b.
+- Site build id: **v734c603** (`public/version.json`), deployed 2026-12-15 05:30Z. CORTEX Android 5.87.5
+  packages it, so the line is inside that APK's web layer.
+- It fires only when a sheet opens (a `.window.sheet`), once, 700ms after the append.
+- What it prints, and nothing else: the sheet's own class list, the number of `.window` elements under
+  `#root`, whether the sheet is inside `#root`, whether a `.os-dock` exists and its computed `display`, its
+  parent's id or tag, whether `#root:has(.window:not(.min))` matches, `body[data-ui]`, whether `#root` is
+  hidden, the sheet's ancestor chain (ids and class names), and the viewport size. No window titles, no
+  sheet text, no account name, nothing a person typed.
+- How to read it: `adb logcat -d -s CORTEX:I | grep dockdiag`. The Android shell forwards every console line
+  (`MainActivity.onConsoleMessage`, tag `CORTEX`, prefix `console `), so the device gate's own logcat carries
+  it. The open proof saves its logcat under `ev/*.logcat.txt` in the `cortex-open-proof-<edition>` artifact.
+- What the fields decide: `rootHasWindow=no` means `:has` has nothing to match, so the open screen is not a
+  `.window` under `#root`; `rootHasWindow=yes` with `dockDisplay=flex` means the rule matched and something
+  later in the cascade wins; `dockPresent=no` means there is no page dock on that screen at all.
+
+The padding rule at app.css ~1922 (`body[data-ui="phone"] .window.sheet .w-body`) stays as the last line of
+defence for the page's own dock while this is open. Do not replace it with an inset until the line says what
+is actually covering the sheet.
+
+## :has() is a rule that silently does nothing on an old WebView - the fleet baseline
+
+Measured 2026-12-15. A stylesheet drops any rule whose selector it cannot parse, so a rule written with
+`:has()` is not degraded on a WebView older than Chrome 105 - it is absent, with no error anywhere but the
+device's own console. CORTEX's dock was drawn across an open settings sheet for exactly that reason: the
+open-proof emulator's console said "Failed to execute 'querySelector' on 'Document':
+'#root:has(.window:not(.min))' is not a valid selector", while the same APK hid the dock on an emulator whose
+WebView does parse it. No local render could see it, because every local browser supports :has().
+
+The baseline the shared check is judged against, counted the same way in each tree:
+
+| tree | :has() in stylesheets | :has() in inline `<style>` blocks |
+| --- | --- | --- |
+| cortex/site-src/public | 6 (replaced by body[data-win], 2026-12-15) | 0 |
+| cortex/desk-src/app | 6 (was stale; re-synced to the site build, 2026-12-15) | 0 |
+| eon-web | 11 | 0 |
+| lucid-web | 6 (styles.css 3, redesign.css 3) | 1 html file |
+| ident-web | 0 | 0 |
+
+What a fix looks like, and what it must not be: replace the selector with a state the page writes itself - one
+attribute, one writer, kept current by an observer - so the rule works on every WebView the product supports.
+Do not add a media query, a bigger padding, or a native bridge for something that is page-drawn. CORTEX's
+`syncWinState()` in `cortex/site-src/src/windows.js` writes `body[data-win]` and every rule that asked "is a
+window open" reads it.
+
+And the copy: `cortex/desk-src/app` is a hand-kept copy of the site tree, and it had gone stale in silence -
+six dead rules and 109 files missing, including ones the page asks for. `tools/release/desk-copy.mjs` records
+the build the copy was synced from (`cortex/desk-src/app/PAYLOAD-STAMP.json`) and the `desk-copy` job in
+hygiene-checks.yml refuses a push whose shared content and site build disagree. Desktop-only files and
+additive, translated locale cells the site has not filled are preserved. A changed translation in a cell that
+both trees carry is still reported as a mismatch.
+
+The CORTEX desktop tree has its own content ID and uses `cortex/desk-src/package.json` for its version.
+`PAYLOAD-STAMP.json` records the source site's ID as `site_build`, not as a desktop carrier. The desktop
+carriers are `app/index.html`, `app/sw.js` and `app/version.json`. `node tools/release/desk-copy.mjs . --sync`
+syncs shared bytes and runs the common stamper; for a desk-only change, use
+`node tools/release/stamp-build.mjs --src cortex/desk-src/app --version-from cortex/desk-src/package.json`.
+Check the result with `python3 tools/release/build-id.py cortex --from-tree cortex/desk-src/app` and the
+copy check. Move the three existing desktop baseline rows to that derived ID in the same change.
+
 ## The release is the truth; a workflow file is a claim
 
 `.github/workflows/sentrix-desk-2213.yml` publishes tag `sentrix-v2.2.13` with assets named
@@ -132,6 +203,25 @@ there is no guard. So the payload records `site_build_at_pack` in its manifest, 
   defect the guard exists for, and it fails.
 - Build time, live site newer than the payload: expected, so it warns and the APK ships the shell it
   carries. The next payload picks up the newer site.
+
+### A payload carries every file its package names
+
+`products.json`'s `desktop.files` is the whole list of what a desktop payload carries, and the
+payload's `package.json` is the file the build actually reads its builder config from. On 14 December
+those two disagreed: the package names `deb.afterInstall` as `build/after-install.sh`, the list named
+five flat files, and `make-payload.mjs` copied them with `copyFileSync`, which cannot create a
+directory - so a nested entry could not have been added even if someone had written it down. The Linux
+leg then died on `work/build/after-install.sh` (run 49274308013) and no desktop package could be cut
+from that payload. Fixed in 59ad741e9: the list names `build/after-install.sh` and the two installer
+icons, and the copy creates parent directories. Before adding a file to a package, add it here too.
+
+**Correction to 59ad741e9's own message.** That commit says electron-builder skipped a missing
+`afterInstall` silently and that "every .deb cut so far carried electron-builder's own postinst". The
+second half is wrong, and the packaging lane disproved it by unpacking the published debs rather than
+reading the config: FERRY 0.1.9 line 37 is `chmod 4755 "$f" || true`, LUCID 1.10.35 line 16 is
+`chmod 4755 '/opt/LUCID/chrome-sandbox' || true`, FORGE 1.0.41 carries the same rule in words. The
+shipped debs do set the helper. What failed was a build against a payload that did not carry a file,
+and that is all this fix is about.
 
 ### The payload workflow owns the desktop package version
 
@@ -318,3 +408,17 @@ it in parallel. A parallel reader against a host that throttles is a proof that 
 down while it proves the product is up - measured 2026-12-12, when a burst got the host answering 429
 and every download link in the product was dead for as long as it lasted.
 
+## The emulator action runs a script block one line at a time
+
+`.github/workflows/ident-android.yml` hands its step-17 body to `reactivecircus/android-emulator-runner@v2`
+as a `script: |` block, and the action does not run that block as one script: it runs it a line at a time,
+each line in its own `/usr/bin/sh`. Measured on 2026-12-14, on two runs. Run 49290975497 died with
+`Syntax error: end of file unexpected (expecting "fi")` because a multi-line `if` can never close across
+separate shells. Run 49293430360 set `DIR="${RUNNER_TEMP:-/tmp}/step17"` on one line and found it empty on
+the next (`mkdir: cannot create directory ''`), so the step failed before the probe it was there to record
+had run. Both looked like a broken workflow file and neither was.
+
+So nothing multi-line belongs in that block. The body lives in `tools/release/step17-run.sh` and the block
+is one line, `bash tools/release/step17-run.sh`. A script in a file can also be run locally, read and
+syntax-checked, which a string inside a workflow cannot. If a step needs more than one command, put it in a
+file beside this one rather than adding a second line to the block.

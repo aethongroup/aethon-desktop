@@ -136,6 +136,9 @@ async function askMany(source, targets, text) {
         });
         if (!r.ok) {
           const cap = await capOf(r);
+          /* A refusal is booked at zero rather than left out: a call the provider never ran cost nothing, and a
+             ledger with no row for it cannot tell "not attempted" from "attempted and refused". */
+          for (const t of slice) spend({ product: 'prism', route: 'i18n-fill', model: 'm2m100', inTokens: tokensFromText(text), outTokens: 0, estimated: true, refused: true, note: cap ? 'cap: ' + cap : 'http ' + r.status });
           if (cap) { capped = cap; break; }
           why = `http ${r.status}`; await sleep(700 * attempt); continue;
         }

@@ -1,0 +1,91 @@
+# One line per product: what is published, what the published bytes themselves carry, and what the
+# reopen check said about them.
+#
+# The rule for this file: a row is only as good as its last reading. `published` is what the download feed
+# answered. `receiver in the bytes` and `announcer in the bytes` are read out of the file the feed serves (not
+# a tag, not a source tree, not a manifest edited after the build): the receiver with apk-facts.py, the
+# announcer by its own string literals - "update-seen from=", "Updated to ", "package-times first" - which R8
+# keeps whatever it does to class names. `verdict` is the check's own line, never a summary of it.
+#
+# AL-HAYAT is the exception to that second reading: its notice is written inline in MainActivity rather than in
+# an UpdateAnnouncer class, so its literals are "__ahUpdated", "AlHayatUpdate" and "seen.versionName". Its row
+# says which reading applies, so a no is never read as a fact when the shape was simply different.
+#
+# A row whose published build carries no receiver, or no announcer, says so in as many words: that is the
+# finding, not a gap, and it is a sentence about the build lane rather than a failure of the mechanism.
+# `announcer on main` answers a different question - whether a rebuild is enough or a commit still has to be
+# applied first - and it was read from the source on main, file by file.
+#
+# The standard receiver (all eleven): AfterUpdateReceiver writes the broadcast down, starts nothing and posts
+# nothing; the announcer, called from the activity's onResume, says which version the app is on the next open.
+# Measured basis: probe run 49538606922 (start refused on API 33 and 35; a notice only reaches a person who
+# granted the notice permission and taps it) and fleet run 49538381114 (six of eleven measured the refusal
+# naming their own uid, three measured no receiver in the bytes at all).
+
+# WHERE THE FLEET STANDS (written 2026-12-17 06:53Z, and it is a sentence about the file, not a verdict):
+#   eleven rows are a measured PASS, and every one of them was measured on the pair a person holds today:
+#   LUCID 1.10.66 -> 1.10.67, PRISM 1.0.134 -> 1.0.136, CORTEX 5.87.7, EON 1.12.27 -> 1.12.28, ORION 0.5.2,
+#   ALMAHDY 1.0.24 -> 1.0.26, NUR 1.0.12 -> 1.0.13, FORGE 1.0.42 -> 1.0.44, IDENT 2.2.53 -> 2.2.59,
+#   ALHAYAT 2.7.7, STASH 1.1.2 -> 1.1.5.
+#   no row is a did-not-come-back any more, and no row's published bytes are outside the standard shape: every
+#   product's served APK carries the MY_PACKAGE_REPLACED receiver and all three announcer literals. ALMAHDY was
+#   the last one without them (1.0.24 carried neither) and its 1.0.26 measured a PASS on 2026-12-17.
+#   The closing fleet run is run 50003254537 (dispatched 2026-12-17 09:43 EET on 9496fb5, the commit that gives
+#   the reopen job 90 minutes instead of 45). It concluded success as a run: all eleven legs, and its own closing
+#   job, whose last line reads "CLOSING EVIDENCE: 11 product(s), every one a verdict this file will stand behind."
+#   Eleven verdicts and not one NOT RUN: LUCID 1.10.66 -> 1.10.67 PASS, PRISM 1.0.134 -> 1.0.136 PASS,
+#   CORTEX 5.87.6 -> 5.87.7 PASS, EON 1.12.27 -> 1.12.28 PASS, ORION 0.5.1 -> 0.5.2 PASS,
+#   ALMAHDY 1.0.24 -> 1.0.26 PASS, NUR 1.0.12 -> 1.0.13 PASS, FORGE 1.0.42 -> 1.0.44 PASS,
+#   IDENT 2.2.53 -> 2.2.59 PASS, ALHAYAT 2.7.6 -> 2.7.7 PASS, STASH 1.1.2 -> 1.1.5 PASS.
+#   Every one of those eleven check.txt files names its machine: "x86_64, API 33, 4 core(s), 2970 MB RAM, egl
+#   emulation" - 2970 because that is the guest's own MemTotal on a 3072 MB device, not a smaller one.
+#   The run before it, 49996071982, produced the same eleven verdicts and is NOT cited here and must not be
+#   quoted as closing evidence: its CORTEX leg ran 45m03s, finished its measurement and wrote its verdict, and
+#   was then cut by that workflow's then-45-minute job ceiling, so GitHub records the whole run as "cancelled".
+#   A complete measurement that the record calls cancelled is not something a person can point at, which is why
+#   the ceiling is 90 minutes from 9496fb5 on.
+
+# WHAT MACHINE THESE ROWS WERE MEASURED ON (written 2026-12-16 10:40Z):
+#   every row written before that date was taken on a 4-core guest with 3072 MB of RAM. That was the shared
+#   emulator action's declared shape, but no artifact carried the number and no caller file named it, so no row
+#   from before then can say it for itself - and a reader who has to ask is a reader who will guess.
+#   From commit d40bdc2 the caller names it (memory: '3072' in package-replace-reopen.yml, cores fixed at 4 on
+#   the action's launch line) and tools/android/replace/reopen-check.sh writes the machine into check.txt, read
+#   from the guest rather than from the launch line: "the machine this was measured on: <abi>, API <sdk>, <n>
+#   core(s), <mb> MB RAM, egl <mode>", with "unread" for anything it could not read. A row from that commit
+#   onward that carries no such line is a run whose evidence is incomplete, and the absence means that - not
+#   that the shape was the default.
+#   The number reads 2970 MB on a 3072 MB device and that is right, not a smaller machine: 3072 is the device's
+#   configured size, 2970 is the MemTotal the guest itself reports after the kernel and the emulator reserve
+#   theirs. Do not "correct" it to 3072 - the line is a reading from inside the guest, and a reading edited to
+#   match the launch line stops being a reading.
+
+# THE PERSON'S ROUTE HAS TWO FORMS, AND EVERY ROW SAYS WHICH IT USED (written 2026-12-17 10:15Z):
+#   the check opens the app the way a person would, and it can only tap the icon when it can find the icon by
+#   name - which needs the build's label to be a string literal in the resource table. When it is, the row says
+#   "a real icon tap" and the coordinates it tapped. When it is not (CORTEX, ORION, LUCID, NUR, STASH, ALMAHDY,
+#   PRISM as measured) it falls back to a launcher intent through monkey and the row says that in those words.
+#   Both are the app being opened from outside itself, so the claim - it does not reopen by itself, and it is
+#   the new version when you open it - holds on either route. It is not the same sentence though: an icon tap is
+#   the person's own route and a launcher intent is close to it. The fix is in the check and not in any product:
+#   resolve the label out of the APK instead of looking for a literal, on the next pass through reopen-check.sh.
+#   Until then, do not make the rows uniform by dropping the distinction - a verdict that names its own route is
+#   worth more than a tidy one that hides which route it took.
+
+product	package	receiver commit	published	receiver in the bytes	announcer in the bytes	announcer on main	verdict
+LUCID	com.aethon.lucid	a8b3e53	1.10.67	yes (com.aethon.lucid.update.AfterUpdateReceiver)	yes	yes - UpdateAnnouncer.announce() from onResume	check 49786800990, expect=updated, 1.10.66 -> 1.10.67 (the pair a person holds today): updated - the package moved to 1.10.67; the data directory went 24 KB -> 12688 KB; 0 from the package in the shade; the person's route opened it: yes after 2s -> PASS. Dispatched on the open queue (1 queued, 5 in progress), launch_seconds=150. The app still did not reopen by itself, left nothing in the shade, kept its data, and opened from the person's own route 2s later (monkey, because the build carries no literal label). Measured on: the machine this was measured on: x86_64, API 33, 4 core(s), 2970 MB RAM, egl emulation.
+PRISM	dev.aethongroup.prism	a27a126	1.0.136	yes (dev.aethongroup.prism.AfterUpdateReceiver)	yes	yes - UpdateAnnouncer.announce() from onResume	check 49992226944, expect=updated, 1.0.134 -> 1.0.136 (the pair a person holds today; 1.0.135 was published and never measured, so it is named here as skipped): updated - the package moved to 1.0.136; the data directory went 24 KB -> 592 KB; 0 from the package in the shade; the person's route opened it: yes after 2s -> PASS. Dispatched on the open queue (0 queued, 7 in progress), launch_seconds=150, not provisional. The app did not reopen by itself, left nothing in the shade, kept its data, and opened from the person's own route 2s later (monkey, because the build carries no literal label). Measured on: the machine this was measured on: x86_64, API 33, 4 core(s), 2970 MB RAM, egl emulation.
+CORTEX	com.aethon.omniverse	8c64d73	5.87.7	yes (com.aethon.omniverse.AfterUpdateReceiver)	yes	yes - UpdateAnnouncer.announce() from onResume	check 49569486348, expect=updated: updated - the package moved to 5.87.7; the data directory went 24 KB -> 912 KB; 0 from the package in the shade; the person's route opened it: yes after 2s -> PASS
+EON	com.aethon.eon	3389e12	1.12.28	yes (com.aethon.eon.AfterUpdateReceiver)	yes	yes - UpdateAnnouncer.announce() from onResume	check 49992224253, expect=updated, 1.12.27 -> 1.12.28 (the pair a person holds today): updated - the package moved to 1.12.28; the data directory went 24 KB -> 764 KB; 0 from the package in the shade; the person's route opened it: yes after 4s -> PASS. Dispatched on the open queue (0 queued, 7 in progress), launch_seconds=150, not provisional. The app did not reopen by itself, left nothing in the shade, kept its data, and opened from a real icon tap 4s later (the build's label is the literal EON, so the icon was found by name). Measured on: the machine this was measured on: x86_64, API 33, 4 core(s), 2970 MB RAM, egl emulation.
+ORION	com.aethon.orion	6b8bcb8	0.5.2	yes (com.aethon.orion.AfterUpdateReceiver)	no	yes - UpdateAnnouncer.announce() from onResume	check 49562304102, expect=updated: updated - the package moved to 0.5.2; the data directory went 24 KB -> 576 KB; 0 from the package in the shade; the person's route opened it: yes after 2s -> PASS
+ALMAHDY	com.aethon.almahdy	3599351	1.0.26	yes (com.aethon.almahdy.AfterUpdateReceiver)	yes	yes - UpdateAnnouncer.announce() from onResume	check 49992203897, expect=updated, 1.0.24 -> 1.0.26 (the pair a person holds today; 1.0.24 is the build that carried neither the receiver nor the announcer): updated - the package moved to 1.0.26; the data directory went 24 KB -> 1924 KB; 0 from the package in the shade; the person's route opened it: yes after 2s -> PASS. Dispatched on the open queue (0 queued, 7 in progress), launch_seconds=150, not provisional. The app did not reopen by itself, left nothing in the shade, kept its data, and opened from the person's own route 2s later (monkey, because the build carries no literal label). Measured on: the machine this was measured on: x86_64, API 33, 4 core(s), 2970 MB RAM, egl emulation.
+NUR	com.aethon.nur	6017f39	1.0.13	yes (com.aethon.nur.AfterUpdateReceiver)	yes	yes - UpdateAnnouncer.announce() from onResume	check 49992208858, expect=updated, 1.0.12 -> 1.0.13 (the pair a person holds today): updated - the package moved to 1.0.13; the data directory went 24 KB -> 1032 KB; 0 from the package in the shade; the person's route opened it: yes after 2s -> PASS. Dispatched on the open queue (0 queued, 7 in progress), launch_seconds=150, not provisional. The app did not reopen by itself, left nothing in the shade, kept its data, and opened from the person's own route 2s later (monkey, because the build carries no literal label). Measured on: the machine this was measured on: x86_64, API 33, 4 core(s), 2970 MB RAM, egl emulation.
+FORGE	dev.aethongroup.forge	149e951	1.0.44	yes (.AfterUpdateReceiver)	yes	yes - UpdateAnnouncer.announce() from onResume	check 49731858552, expect=updated, 1.0.42 -> 1.0.44 (the pair this verdict is about; 1.0.42 is the build the fleet run measured did-not-come-back, and 1.0.44 is its rebuild): updated - the package moved to 1.0.44; the data directory went 24 KB -> 808 KB; 0 from the package in the shade; the person's route opened it: yes after 2s -> PASS. This run was provisional under queued load (label FORGE-PROVISIONAL, launch_seconds=300, dispatched 2026-12-16 06:06Z with 30 runs in progress). The answer is about the mechanism and not the artifact: the served 1.0.44 bytes declare the receiver and carry all three announcer literals, and the app still did not reopen by itself (resumed activity: no after 45s), left nothing in the shade, kept its data, and opened from a real icon tap 2s later.
+IDENT	app.sentrix	216fec5	2.2.59	yes (.AfterUpdateReceiver)	yes	yes - UpdateAnnouncer.announce() from onResume (android/sentrix)	check 49725087949, expect=updated, 2.2.53 -> 2.2.59 (the pair this verdict is about; the 2.2.53 build the fleet run measured did-not-come-back has been replaced by this one): updated - the package moved to 2.2.59; the data directory went 24 KB -> 836 KB; 0 from the package in the shade; the person's route opened it: yes after 4s -> PASS. This run was provisional under queued load (label IDENT-PROVISIONAL, launch_seconds=300, dispatched 2026-12-16 05:16Z with 27 runs in progress). The person's route here was a real icon tap - the build's label is the literal IDENT, so the icon was found by name - and it opened the app 4s later; the app still did not reopen by itself (resumed activity: no after 45s) and the shade stayed empty.
+ALHAYAT	com.datum.alhayat	4c5caff9	2.7.7	yes (com.datum.alhayat.RelaunchReceiver, log-only since 4c5caff)	yes (inline: showUpdateNoticeIfAny and window.__ahUpdated)	yes, written inline - MainActivity.showUpdateNoticeIfAny + window.__ahUpdated	check 49586249540, expect=updated: updated - the package moved to 2.7.7; the data directory went 24 KB -> 728 KB; 0 from the package in the shade; the person's route opened it: yes after 4s -> PASS
+STASH	com.aethon.stash	90049bf	1.1.5	yes (.AfterUpdateReceiver)	yes	yes - UpdateAnnouncer.announce() from onResume	check 49623810543, expect=updated, 1.1.2 -> 1.1.5 (the pair a person holds): updated - the package moved to 1.1.5; the data directory went 24 KB -> 153552 KB; 0 from the package in the shade; the person's route opened it: yes after 2s | shade: 0 | person's route: the app's icon was not found by name (the build's label is not a literal, so its icon cannot be found by name), so it was opened with monkey instead - opened it: yes after 2s | expected updated -> PASS. 1.1.3 and 1.1.4 are not measured and never could be installed: they carried versionCodes 10013 and 10014, below 1.1.2's 10102, so every device refused them (run 49603122239); 1.1.5 is 10105 and installs.
+
+# How to move a row: when a product's rebuild publishes, read the feed for its version, read both columns out of
+# the served file, run the check on (previous published tag -> new tag) with expect=updated, and replace the
+# verdict cell with the line the check printed. A product that has not published since its receiver commit
+# keeps the sentence it has - that is not a failure and must never be written as one.

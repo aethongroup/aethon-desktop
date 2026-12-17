@@ -1,0 +1,245 @@
+#!/usr/bin/env bash
+# A product's web tree may not serve new bytes under a version that did not move.
+#
+#   bash tools/release/web-bytes-guard.sh lucid
+#   bash tools/release/web-bytes-guard.sh cortex
+#   bash tools/release/web-bytes-guard.sh prism --preview
+#
+# WHY THIS EXISTS. On 2026-12-16 LUCID's deploy refused a push: the tree's bytes derived vdb5bc68, the site
+# already served vc3144b7, and both were labelled 1.10.65. An installed app compares versions, so a payload
+# cut at 1.10.65 would have been refused by its own guard and reached nobody - the release would have been
+# stranded two steps later, at the APK, with nothing pointing at this deploy as the cause. The rule belongs
+# at the site's edge because the site is what a payload is packed against.
+#
+# WHY IT IS ONE SCRIPT AND NOT THREE. CORTEX's and PRISM's deploy paths live in this repository next to
+# LUCID's (deploy-cortex.sh, deploy-prism.sh, lucid-web-deploy.yml) and already share tools/release, so this
+# is one file with three callers rather than three copies of one comparison. A copy is how one of them keeps
+# a rule the other two lost.
+#
+# WHAT IT COMPARES, AND WHY THOSE TWO THINGS. The served build is read from THE HOST, not from a record:
+# a record is exactly what goes stale, and LUCID's collision was two records agreeing with each other and
+# both wrong. The tree's build is derived from the tree's own bytes by build-id.py, the one derivation.
+#   same build            -> nothing moves, pass.
+#   different build, same version -> the bytes moved under a label that did not: FAIL.
+#   different build, different version -> a release being named: pass. That is the normal path.
+#   anything unreadable   -> COULD-NOT-RUN (3). A guard that could not look has not answered.
+#
+# THE LABEL IS SHARED. One version number belongs to the whole product family - the web label must equal
+# the desk package, and the deploy refuses if they disagree - so a collision here burns that number for the
+# desktop payload and the APK too. The refusal says so, because that is what makes it expensive.
+set -uo pipefail
+
+PRODUCT="${1:-}"
+if [ "$PRODUCT" = "--self-test" ]; then SELFTEST=1; else SELFTEST=0; fi
+case "$PRODUCT" in -*|"") [ "$SELFTEST" = "1" ] || { echo "usage: web-bytes-guard.sh <product in tools/release/products.json> [--site URL] [--tree DIR] [--preview]" >&2; exit 3; } ;; esac
+shift
+SITE=""; TREE=""; PREVIEW=0; VERSION_DOC=""; TREE_VERSION_DOC=""; DERIVE_FROM=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --site) SITE="${2:-}"; shift 2 ;;
+    --tree) TREE="${2:-}"; shift 2 ;;
+    --preview) PREVIEW=1; shift ;;
+    --version-doc) VERSION_DOC="${2:?--version-doc needs a path}"; shift 2 ;;
+    --tree-version) TREE_VERSION_DOC="${2:?--tree-version needs a path}"; shift 2 ;;
+    *) echo "unknown argument: $1" >&2; exit 3 ;;
+  esac
+done
+
+# The verdict as a function, so --self-test drives the code the real path runs rather than a copy of it.
+decide() { # <served_version> <served_build> <tree_version> <tree_build> [<reid_from> <reid_to>]
+  local sv="$1" sb="$2" tv="$3" tb="$4" rf="${5:-}" rt="${6:-}"
+  if [ -z "$sv" ] || [ -z "$sb" ] || [ -z "$tv" ] || [ -z "$tb" ]; then printf 'couldnotrun\n'; return; fi
+  if [ "$tb" = "$sb" ]; then printf 'same\n'; return; fi
+  if [ "$tv" != "$sv" ]; then printf 'moved\n'; return; fi
+  # A DECLARED ONE-TIME RE-ID. When the derivation itself was wrong, the id the site serves was derived by the
+  # old rule and no tree can reproduce it: on 2026-12-16 the room's id was mixed from the Android pointer's
+  # version, so the 1.5.20 publish moved the web id from vaa9248f to v9e0a206 with the page untouched. The
+  # correction is in build-id.py; this is the single deploy that re-establishes the id under it.
+  #
+  # All three conditions are exact string comparisons and all three must hold: the served build is exactly the
+  # declared "from", the tree derives exactly the declared "to", and the labels agree (reaching here means they
+  # do, because a moved label returned above). Any other pair at this label is the collision it always was.
+  # The entry is single-use by construction: once the site serves "to", "from" no longer matches and this
+  # cannot fire again - and the real path prints a line telling the next lane to delete it.
+  if [ -n "$rf" ] && [ -n "$rt" ] && [ "$sb" = "$rf" ] && [ "$tb" = "$rt" ]; then printf 'reid\n'; return; fi
+  printf 'collision\n'
+}
+
+if [ "$SELFTEST" = "1" ]; then
+  F=0
+  want() { # <wanted> <sv> <sb> <tv> <tb> [<reid_from> <reid_to>]
+    got=$(decide "$2" "$3" "$4" "$5" "${6:-}" "${7:-}")
+    if [ "$got" = "$1" ]; then echo "PASS self-test: served $2/$3 vs tree $4/$5 -> $got"
+    else echo "SELF-TEST FAIL: served $2/$3 vs tree $4/$5 wanted $1, got $got"; F=$((F+1)); fi
+  }
+  want same       1.10.65 vc3144b7 1.10.65 vc3144b7   # nothing moved
+  want collision  1.10.65 vc3144b7 1.10.65 vdb5bc68   # the LUCID case this was written for
+  want moved      1.10.65 vc3144b7 1.10.66 va20d303   # a release being named
+  want couldnotrun ''      ''       1.10.66 va20d303   # the host said nothing
+  want couldnotrun 1.10.65 vc3144b7 ''      ''         # the tree could not be derived
+  want couldnotrun 1.10.65 ''       1.10.65 vc3144b7   # a build id nobody could read
+  # The declared one-time re-id, and the three ways it must NOT fire. These are the cases that keep the
+  # exception single-use: it is one named pair, at one label, and nothing else gets through.
+  want reid       1.5.20 vaa9248f 1.5.20 v9e0a206 vaa9248f v9e0a206   # the declared pair, exactly
+  want collision  1.5.20 vaa9248f 1.5.20 vdeadbee vaa9248f v9e0a206   # same label, a build the entry does not name
+  want collision  1.5.20 vOTHER01 1.5.20 v9e0a206 vaa9248f v9e0a206   # the entry's "from" is spent: the site moved
+  want collision  1.5.20 vaa9248f 1.5.20 v9e0a206                    # no entry declared at all
+  [ "$F" = 0 ] && { echo "self-test: 10 of 10 outcomes correct, a collision is one of them, and the one declared re-id fires for exactly one pair"; exit 0; }
+  echo "self-test: $F outcome(s) wrong"; exit 1
+fi
+
+if [ "$PREVIEW" = "1" ]; then
+  echo "NOT CHECKED (preview): a preview deploys beside production under its own alias, so it is not held to the production version"
+  exit 0
+fi
+
+spec=$(python3 - "$PRODUCT" <<'PY' 2>/dev/null
+import json,sys
+p=sys.argv[1]
+d=json.load(open('tools/release/products.json',encoding='utf-8'))
+s=d.get(p)
+if not isinstance(s,dict): sys.exit(1)
+web=s.get('web') or {}
+print(web.get('dir') or '')
+print(s.get('site') or '')
+print((s.get('desktop') or {}).get('dir') or '')
+print(web.get('version_doc') or 'version.json')
+print(web.get('tree_version_doc') or '')
+print(web.get('derive_from') or '')
+_re = web.get('reid') or {}
+print(_re.get('from') or '')
+print(_re.get('to') or '')
+print(' '.join(str(_re.get('why') or '').split()))
+PY
+)
+TREE_FROM_SPEC=$(printf '%s' "$spec" | sed -n 1p)
+SITE_FROM_SPEC=$(printf '%s' "$spec" | sed -n 2p)
+DESK_FROM_SPEC=$(printf '%s' "$spec" | sed -n 3p)
+VERSION_DOC_FROM_SPEC=$(printf '%s' "$spec" | sed -n 4p)
+TREE_VERSION_DOC_FROM_SPEC=$(printf '%s' "$spec" | sed -n 5p)
+DERIVE_FROM_FROM_SPEC=$(printf '%s' "$spec" | sed -n 6p)
+REID_FROM=$(printf '%s' "$spec" | sed -n 7p)
+REID_TO=$(printf '%s' "$spec" | sed -n 8p)
+REID_WHY=$(printf '%s' "$spec" | sed -n 9p)
+[ -n "$VERSION_DOC_FROM_SPEC" ] || VERSION_DOC_FROM_SPEC=version.json
+[ -n "$VERSION_DOC" ] || VERSION_DOC="$VERSION_DOC_FROM_SPEC"
+[ -n "$TREE_VERSION_DOC" ] || TREE_VERSION_DOC="$TREE_VERSION_DOC_FROM_SPEC"
+[ -n "$DERIVE_FROM" ] || DERIVE_FROM="$DERIVE_FROM_FROM_SPEC"
+[ -n "$TREE" ] || TREE="$TREE_FROM_SPEC"
+[ -n "$SITE" ] || SITE="$SITE_FROM_SPEC"
+
+if [ -z "$TREE" ] || [ -z "$SITE" ]; then
+  echo "COULD-NOT-RUN: $PRODUCT has no web tree or no site in tools/release/products.json (tree '${TREE:-<none>}', site '${SITE:-<none>}'), so there was nothing to compare."
+  exit 3
+fi
+
+served_json=$(curl -sS --max-time 20 "$SITE/$VERSION_DOC" 2>/dev/null || true)
+SERVED_VERSION=$(printf '%s' "$served_json" | python3 -c "import json,sys
+try: print(json.load(sys.stdin).get('version') or '')
+except Exception: print('')" 2>/dev/null)
+SERVED_BUILD=$(printf '%s' "$served_json" | python3 -c "import json,sys
+try: print(json.load(sys.stdin).get('build') or '')
+except Exception: print('')" 2>/dev/null)
+# A version.json from before the build field existed still names its build in the service worker, which is
+# the carrier the id is read out of. Read it there rather than calling the site unreadable.
+if [ -z "$SERVED_BUILD" ]; then
+  SERVED_BUILD=$(python3 tools/release/build-id.py "$PRODUCT" "$SITE/sw.js" 2>/dev/null | tail -1)
+fi
+
+# The served side has to agree with itself before it can be held against the tree.
+#
+# Measured live on 2026-12-16: aethonforge.pages.dev served a page stamped vc331498 while its version.json
+# and /api/health both said forge-v13bb264. One host, two ids, and the version document was the stale one -
+# so a guard that treats version.json as the truth about what is served would refuse a CORRECT deploy, and
+# would do it for a reason that has nothing to do with the tree. That is not a deploy to refuse: the site is
+# already lying about itself, and the only useful thing to do is name both ids and stop.
+SERVED_BUILD_JSON=""
+served_build_json=$(curl -sS --max-time 20 "$SITE/build.json" 2>/dev/null || true)
+if [ -n "$served_build_json" ]; then
+  SERVED_BUILD_JSON=$(printf '%s' "$served_build_json" | python3 -c "import json,sys
+try: print(json.load(sys.stdin).get('build') or '')
+except Exception: print('')" 2>/dev/null)
+fi
+if [ -z "$SERVED_BUILD_JSON" ]; then
+  SERVED_BUILD_JSON=$(curl -sS --max-time 20 "$SITE/api/health" 2>/dev/null \
+    | python3 -c "import json,sys
+try: print(json.load(sys.stdin).get('build') or '')
+except Exception: print('')" 2>/dev/null)
+fi
+if [ -n "$SERVED_BUILD" ] && [ -n "$SERVED_BUILD_JSON" ] && [ "$SERVED_BUILD" != "$SERVED_BUILD_JSON" ]; then
+  echo "SITE DISAGREES WITH ITSELF: $SITE/$VERSION_DOC says build $SERVED_BUILD and the build document it serves says $SERVED_BUILD_JSON."
+  echo "  This is not this tree's fault and nothing here was compared: the host is serving two answers about which"
+  echo "  build it is, so any verdict about a new tree would be a verdict about the wrong one. Redeploy the site,"
+  echo "  or fix whichever of the two documents is stale, then run this again."
+  exit 3
+fi
+
+# The label a payload would carry: the tree's own version.json when it names one, otherwise the package the
+# family is held to. PRISM's tree says "unstamped" and its number lives in the desk package.
+# The tree's own document when a product names one: the room's served directory carries the Android pointer
+# at version.json, and the web payload's label lives in version/web.json - reading the pointer would compare
+# the APK's number to the web tree's, which is the confusion this guard exists to end.
+if [ -n "$TREE_VERSION_DOC" ]; then
+  TREE_VERSION=$(python3 -c "import json,sys
+try: print(json.load(open(sys.argv[1],encoding='utf-8')).get('version') or '')
+except Exception: print('')" "$TREE_VERSION_DOC" 2>/dev/null)
+fi
+[ -n "$TREE_VERSION_DOC" ] || TREE_VERSION=$(python3 - "$TREE" "${DESK_FROM_SPEC:-}" <<'PY' 2>/dev/null
+import json,sys,os,re
+tree,desk=sys.argv[1],sys.argv[2]
+def xyz(v): return bool(v) and bool(re.match(r'^\d+\.\d+\.\d+$',str(v)))
+v=''
+try: v=json.load(open(os.path.join(tree,'version.json'),encoding='utf-8')).get('version') or ''
+except Exception: pass
+if not xyz(v):
+    try: v=json.load(open(os.path.join(tree,'package.json'),encoding='utf-8')).get('version') or ''
+    except Exception: pass
+# CORTEX's web tree is public/ inside site-src/, and the label its deploy publishes is the package one level
+# up: the tree itself carries no version.json and no package.json.
+if not xyz(v):
+    try: v=json.load(open(os.path.join(tree,'..','package.json'),encoding='utf-8')).get('version') or ''
+    except Exception: pass
+if not xyz(v) and desk:
+    try: v=json.load(open(os.path.join(desk,'package.json'),encoding='utf-8')).get('version') or ''
+    except Exception: pass
+print(v if xyz(v) else '')
+PY
+)
+# Where the id is derived from: the served directory for a tree that is committed (the products whose web dir
+# is in git), and the committed source root for one whose served directory is generated - the room builds
+# deploy/public from app/, and build-id.py refuses a directory it cannot read through git.
+DERIVE_ROOT="${DERIVE_FROM:-$TREE}"
+TREE_BUILD=$(python3 tools/release/build-id.py "$PRODUCT" --from-tree "$DERIVE_ROOT" 2>/dev/null | tail -1)
+
+# A declared re-id that can no longer fire is a dead exception nobody remembers writing. Say so, once, and
+# keep going: the entry is spent the moment the site serves its "to".
+if [ -n "$REID_FROM" ] && [ -n "$SERVED_BUILD" ] && [ "$SERVED_BUILD" != "$REID_FROM" ]; then
+  echo "NOTE: $PRODUCT declares a one-time re-id from $REID_FROM to $REID_TO, and the site serves $SERVED_BUILD, so that entry is spent."
+  echo "      Delete web.reid for $PRODUCT in tools/release/products.json. Nothing here depends on it any more."
+fi
+
+case "$(decide "$SERVED_VERSION" "$SERVED_BUILD" "$TREE_VERSION" "$TREE_BUILD" "$REID_FROM" "$REID_TO")" in
+  same)
+    echo "$PRODUCT: this tree is the bytes the site already serves ($TREE_BUILD, $TREE_VERSION); nothing moves"
+    exit 0 ;;
+  moved)
+    echo "$PRODUCT: the bytes move and the version moves with them: $SERVED_BUILD/$SERVED_VERSION -> $TREE_BUILD/$TREE_VERSION"
+    exit 0 ;;
+  reid)
+    echo "$PRODUCT: THE ID DERIVATION CHANGED, and this is the one deploy that re-establishes the id."
+    echo "  The site serves $SERVED_BUILD, this tree derives $TREE_BUILD, both labelled $TREE_VERSION - which is the"
+    echo "  collision below, allowed once because the product declares it in tools/release/products.json:"
+    echo "    ${REID_WHY:-<no reason recorded>}"
+    echo "  The deploy proceeds, and the site serves $TREE_BUILD from here on. This entry is now spent: delete"
+    echo "  web.reid for $PRODUCT in the same change, or the next lane inherits an exception that cannot fire."
+    exit 0 ;;
+  collision)
+    echo "FAIL: $PRODUCT's web tree derives $TREE_BUILD and $SITE already serves $SERVED_BUILD, and both are labelled $TREE_VERSION."
+    echo "      An installed app compares versions, so a payload cut at $TREE_VERSION would be refused by its own guard and this"
+    echo "      release would reach nobody - and $TREE_VERSION is one number for the whole $PRODUCT family, so it is burned for the"
+    echo "      desktop payload and the APK too. Bump the web label and the desk package, re-stamp, then deploy."
+    exit 1 ;;
+  *)
+    echo "COULD-NOT-RUN: $SITE said version '${SERVED_VERSION:-<none>}' build '${SERVED_BUILD:-<none>}', this tree says version '${TREE_VERSION:-<none>}' build '${TREE_BUILD:-<none>}'. Not every value was read, so nothing was compared."
+    exit 3 ;;
+esac

@@ -43,7 +43,7 @@ PYX
 
 judge() { # releases-json hours [only-product]
   local list="$1" hours="$2" only="${3:-}"
-  if ! printf '%s' "$list" | jq -e . >/dev/null 2>&1; then
+  if ! printf '%s' "$list" | bash "$(dirname "$0")/jqbody.sh" . >/dev/null 2>&1; then
     echo "COULD NOT LOOK: the release list did not come back as JSON, so nothing was compared"
     return 3
   fi

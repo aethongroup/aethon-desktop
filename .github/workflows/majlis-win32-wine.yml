@@ -1,0 +1,130 @@
+name: Majlis win32 launch under Wine (no Windows machine in this fleet)
+# What this proves: the packaged PE starts under Wine and draws a window, and the process is still alive
+# after 45 seconds. What it does NOT prove, and the report says so: nothing about real Windows, nothing
+# about SmartScreen (Wine has none), and nothing about the Windows notification path - Wine has no
+# Action Center, so an AppUserModelID and a toast cannot be measured here at all.
+#
+# The artifact is the electron-packager output zipped as-is (a portable app, not an installer), so the job
+# unpacks it and runs the app's own exe rather than an installer's.
+on:
+  workflow_dispatch:
+    inputs:
+      asset_tag:
+        description: 'Release tag in this repository that carries the zip (a draft needs RELEASE_TOKEN)'
+        required: true
+        default: 'ci-handoff-majlis'
+      asset_name:
+        description: 'Asset name of the zip'
+        required: true
+        default: 'majlis-win32-x64.zip'
+      exe_name:
+        description: 'The exe to launch, found inside the zip'
+        required: true
+        default: 'Majlis.exe'
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  wine:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Fetch the build
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          TAG: ${{ inputs.asset_tag }}
+          NAME: ${{ inputs.asset_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/win
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$NAME" --dir /tmp/win \
+            || { echo "COULD-NOT-RUN: $TAG has no readable asset $NAME"; exit 3; }
+          echo "zip $(stat -c%s "/tmp/win/$NAME") bytes sha256 $(sha256sum "/tmp/win/$NAME" | cut -d' ' -f1)"
+          cd /tmp/win && unzip -q "$NAME" && ls
+          find /tmp/win -maxdepth 2 -name '*.exe' | head
+      - name: Wine, a virtual X display, and a way to take pictures
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            wine wine64 wine32 xvfb x11-utils imagemagick unzip
+          wine --version
+      - name: Start it and prove a window is on the screen
+        shell: bash
+        env:
+          EXE_NAME: ${{ inputs.exe_name }}
+        run: |
+          set -uo pipefail
+          mkdir -p ev
+          export WINEPREFIX=/tmp/win/prefix WINEDEBUG=-all DISPLAY=:99
+          Xvfb :99 -screen 0 1280x900x24 >/tmp/win/xvfb.log 2>&1 &
+          sleep 2
+          wineboot -u >/tmp/win/wineboot.log 2>&1 || true
+          # A crash under Wine used to open winedbg's "Program Error" dialog and block, so the run reported
+          # "X lists no window whose title names the app" and lost the reason: measured 2026-12-15, the tree
+          # held winedbg's dialog and an "Unhandled exception 0x80000003" with no backtrace anywhere. With the
+          # dialog off, Wine prints the exception and its backtrace to stderr and exits, which is the difference
+          # between "nothing was mapped" and "the app died at this address".
+          wine reg add 'HKCU\Software\Wine\WineDbg' /v ShowCrashDialog /t REG_DWORD /d 0 /f >/dev/null 2>&1 || true
+          EXE=$(find /tmp/win -iname "$EXE_NAME" -not -path '*resources*' | head -1)
+          if [ -z "$EXE" ]; then
+            echo "COULD-NOT-RUN: no $EXE_NAME inside the zip, so there was nothing to launch"
+            find /tmp/win -maxdepth 2 | head -20
+            exit 3
+          fi
+          echo "launching: $EXE"
+          # The flags are the instrument, not the product: Electron refuses to start where the SUID sandbox
+          # helper is present but unconfigured (the same FATAL our opening-screen workflow hit), and a
+          # GPU-less Xvfb usually needs --disable-gpu as well. Measured 2026-12-15: without them the process
+          # stayed alive for 45 seconds and the root capture held 22 colours - a run that could not tell
+          # "the app did not draw" from "Electron never got to its window".
+          ( timeout 180 wine "$EXE" --no-sandbox --disable-gpu >/tmp/win/run.log 2>&1 & )
+          sleep 45
+          # Ask X whether a window is mapped, before deciding anything from pixels: pixels alone cannot tell
+          # an undrawn window from a window that is drawn somewhere this capture is not looking.
+          xwininfo -root -tree > /tmp/win/x-tree.txt 2>&1 || true
+          echo "--- the windows X knows about:"
+          grep -E '^\s+0x[0-9a-f]+ ' /tmp/win/x-tree.txt | head -12 || true
+          MAPPED=$(grep -cE 'Majlis|الحياة|majlis' /tmp/win/x-tree.txt || true)
+          echo "windows whose title names the app: ${MAPPED:-0}"
+          import -window root ev/after-launch.png 2>/dev/null || xwd -root -silent 2>/dev/null | convert xwd:- ev/after-launch.png 2>/dev/null || true
+          tail -25 /tmp/win/run.log | tee ev/run.log
+          SIZE=$(stat -c%s ev/after-launch.png 2>/dev/null || echo 0)
+          COLOURS=$(identify -format '%k' ev/after-launch.png 2>/dev/null || echo 0)
+          echo "screenshot: $SIZE bytes, ${COLOURS:-0} distinct colour(s)" | tee ev/result.txt
+          FAIL=0
+          # The app's own death comes first: an exception is a fact about the build, and reading the window list
+          # afterwards would describe the debugger's dialog as the screen.
+          if grep -qaE 'Unhandled exception' /tmp/win/run.log 2>/dev/null; then
+            echo "--- the app died under Wine:"
+            grep -aA 25 -E 'Unhandled exception' /tmp/win/run.log | head -30 | tee -a ev/run.log
+            echo "FAIL: $(basename "$EXE") died under Wine with an unhandled exception before it mapped a window - the exception and, when Wine printed one, its backtrace are above. This is the build failing on this Wine, not the window list failing to see it."
+            FAIL=1
+          elif [ "${MAPPED:-0}" -eq 0 ]; then
+            echo "FAIL: X lists no window whose title names the app, so nothing was mapped on the display - this is the window, not the pixels, saying so"; FAIL=1
+          elif [ "$SIZE" -lt 5000 ] || [ "${COLOURS:-0}" -lt 50 ]; then
+            echo "FAIL: a window is mapped (${MAPPED} title(s) name the app) and the screen shows $SIZE bytes and ${COLOURS:-0} colours - the window exists and drew nothing"; FAIL=1
+          fi
+          if pgrep -f "$(basename "$EXE")" >/dev/null 2>&1; then
+            echo "the program is still running after 45s" | tee -a ev/result.txt
+          else
+            echo "FAIL: $(basename "$EXE") exited within 45s, so no window stayed on the screen"; FAIL=1
+          fi
+          if [ "$FAIL" = 0 ]; then
+            echo "PASS: $(basename "$EXE") is running under Wine and drew a window ($COLOURS colours on screen). It does NOT prove real Windows, SmartScreen, or the notification path - Wine has no Action Center, so an AppUserModelID toast cannot be measured here at all." | tee -a ev/result.txt
+          fi
+          echo "--- what this does not prove: real Windows, SmartScreen, and the Windows notification path (Wine has no Action Center, so the AppUserModelID toast cannot be measured here)" | tee -a ev/result.txt
+          exit $FAIL
+      - name: The screenshot and the log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: majlis-win32-wine
+          path: ev/
+          if-no-files-found: warn

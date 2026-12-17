@@ -1,0 +1,180 @@
+name: IDENT runs a workflow with no network (four steps, each read off the device)
+# The question this answers, and the only question left open on the IDENT offline todo: with the radio off,
+# does a manual trigger fire, does a set step write, does a text step run, and does an approval complete -
+# on the shipped APK, installed the way a phone installs it.
+#
+# It is not the open-proof. ident-offline-open.yml photographs the first frame offline and the same app with
+# the radio back on, which answers whether the console it carries renders. This drives four steps and reports
+# each one separately, because a single verdict cannot tell "the in-page engine executed it" from "the UI
+# waited on /api/runs and gave up", and that separation is the finding.
+#
+# Per step the run keeps: the device's own connectivity reading before and after, the logcat slice from just
+# before the tap to just after the assertion, a frame before and after, and the uiautomator dump the tap was
+# computed from. tools/release/ident-offline-executor.py decides each verdict, and its three rules are tested
+# by --self-test before any device is touched.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release tag holding the APK. Required - there is no default, because a default is a build from some other day measured as today's.
+        required: true
+        type: string
+      asset:
+        description: Asset name on that release. Required.
+        required: true
+        type: string
+      want_sha256:
+        description: sha256 the APK must have (a prefix is enough). Empty measures whatever the release serves, and says so.
+        required: false
+        default: ''
+        type: string
+      spec:
+        description: For mode=probe, the JSON list of actions to walk on the device. Ignored otherwise.
+        required: false
+        default: tools/release/ident-offline-probes/text-node.json
+        type: string
+      mode:
+        description: steps (drive the three steps), watch (sample the page), or probe (walk the actions in spec)
+        required: true
+        default: steps
+        type: string
+      pkg:
+        description: Application id
+        required: true
+        default: app.sentrix
+        type: string
+      activity:
+        description: Launcher component
+        required: true
+        default: app.sentrix/.MainActivity
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.tag }}-${{ inputs.asset }}
+  cancel-in-progress: true
+
+jobs:
+  executor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The tag and the asset were named, and the defaults did not answer for them
+        # A default of ident-android-v2.2.25 sat in the open-proof's inputs while the repository shipped
+        # 2.2.59: a dispatch that left the defaults measured a build from eight versions ago and reported it
+        # as today's. This refuses an empty tag or asset instead of substituting anything.
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${{ inputs.tag }}"
+          ASSET="${{ inputs.asset }}"
+          [ -n "$TAG" ] || { echo "FAIL: no tag was given, so there is no build to measure. Pass the current published tag (the download feed's platforms.android.tag)."; exit 1; }
+          [ -n "$ASSET" ] || { echo "FAIL: no asset was given, so there is no file to download. Pass the current published asset name (the feed's platforms.android.file)."; exit 1; }
+          echo "measuring $ASSET from $TAG"
+
+      - name: Download the APK from its release, the way a phone would
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL="https://github.com/${{ github.repository }}/releases/download/${{ inputs.tag }}/${{ inputs.asset }}"
+          CODE=$(curl -sSL -o "${{ inputs.asset }}" -w '%{http_code}' "$URL" || true)
+          echo "download: HTTP $CODE from $URL"
+          [ "$CODE" = "200" ] || { echo "FAIL: the release URL answered $CODE, so there is nothing to install"; exit 1; }
+          GOT=$(sha256sum "${{ inputs.asset }}" | cut -d' ' -f1)
+          echo "apk: $(stat -c%s "${{ inputs.asset }}") bytes sha256 $GOT"
+          WANT="${{ inputs.want_sha256 }}"
+          if [ -n "$WANT" ]; then
+            case "$GOT" in
+              "$WANT"*) echo "PASS: the APK is the build asked for ($WANT)" ;;
+              *) echo "FAIL: the APK is $GOT, not $WANT"; exit 1 ;;
+            esac
+          else
+            echo "NOT MEASURED: no expected sha256 was given, so the download was not held to one"
+          fi
+
+      - name: The verdict rules answer before a device is asked
+        # The classifier is the only part of this that can be tested without an emulator, so it is tested
+        # here on every run: four planted slices, one for each verdict including the case where a step
+        # completed while the network was being asked for.
+        run: |
+          set -e
+          python3 tools/release/ident-offline-executor.py --self-test
+          # The websocket that carries the CDP call is proved against a stub socket on this runner before a
+          # device is asked for one: framing that is wrong would read as "the page said nothing".
+          python3 tools/release/ident-webview.py --self-test
+          python3 tools/release/ident-webview.py --selftest-server
+          # The press rules themselves, against the real PRESS_JS and a fake DOM. The 02:30 run refused every
+          # control while listing those same controls as present, because the request was compared to a
+          # lowercased label without being lowercased: a rule, not a device, and no Python mirror of the rules
+          # could have caught it. This runs the JavaScript the phone runs, and it fails on the build that had it.
+          node tools/release/test_press_rules.mjs
+          # The phone's engine, asked what a workflow asks it: a connector is still refused, data.template
+          # renders {{placeholders}}, data.text runs the console's text tool, and an op it does not implement
+          # fails instead of returning empty text. The app's own copy promises "text template" runs on the
+          # device, so this is the case that keeps that promise honest.
+          node tools/release/test_engine_text.mjs
+          # The Approvals tab must show the phone's own pending decisions whether or not the server answers.
+          # The 09:19 offline run pressed Approvals and got the server read's failure and a Retry instead.
+          node tools/release/test_approvals_offline.mjs
+          # EVERY GENERATED COPY, COMPARED TO WHAT ITS GENERATOR BUILDS NOW. Three copies drifted silently in
+          # one day and each was found by a person noticing. This is the check that catches them, and it runs
+          # here so a stale copy shows up in a run's summary rather than only when a lane thinks to ask. It
+          # does not fail the run: the offline proof measures the app, and a stale copy elsewhere is a finding
+          # to report, not a reason to skip the measurement. Run by hand on a fresh clone this prints
+          # COULD-NOT-MEASURE for the desk page until the console has been built, because
+          # ident-console/dist/worker.mjs is not committed - an unmeasured copy, not a passing one.
+          node ident-console/build.mjs >/dev/null
+          if node tools/release/generated-copies.mjs; then
+            echo "generated copies: every copy matches its generator" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "**Generated copies are stale** - see the generated-copies line in this step's log" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Fire the trigger, write a set, run a text and decide an approval, with the radio off
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          PKG: ${{ inputs.pkg }}
+          ACT: ${{ inputs.activity }}
+          MODE: ${{ inputs.mode }}
+          SPEC: ${{ inputs.spec }}
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 3072M
+          disable-animations: false
+          script: bash .github/ident-offline/executor.sh
+
+      - name: Keep every frame, dump, log slice and connectivity reading
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ident-offline-executor
+          path: ev/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: The per-step verdict, in the run's own summary
+        if: always()
+        run: |
+          echo "mode: ${{ inputs.mode }}" >> "$GITHUB_STEP_SUMMARY"
+          if [ -f ev/executor.md ]; then
+            cat ev/executor.md >> "$GITHUB_STEP_SUMMARY"
+          elif [ -f ev/shell-timeline.txt ]; then
+            # A watch run has no per-step verdict to give. Printing "NOT MEASURED" over a run that measured
+            # exactly what it was asked to measure is how a green-with-no-report gets filed as a defect: the
+            # 21:15 run did this, and its report was a 540-byte timeline nobody could see from the summary.
+            echo "watch run: the shell timeline printed by the executor step is this run's report. No per-step verdict was asked for in this mode." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "NOT MEASURED: the run produced neither ev/executor.md nor ev/shell-timeline.txt, so it measured nothing" >> "$GITHUB_STEP_SUMMARY"
+          fi

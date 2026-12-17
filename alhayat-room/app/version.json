@@ -1,0 +1,14 @@
+{
+  "version": "1.5.25",
+  "date": "2026-12-17",
+  "notes": {
+    "ar": "إصلاح الألوان: الشريط الأسود اللي فوق اتشال، والعناوين والكارت والمودال والمحرر بقوا زجاج التطبيق زي باقي الشاشات. الرمادي الباهت رجع رمادي، مش أبيض، بعد ما كان :root بيعرّف --txt-80 بنفسه. وأسهم التشغيل والرجوع بقت مظبوطة في العربي.",
+    "en": "The colour fix: the black band at the top is gone, and the section titles, the update card, the modal and the editor now use the app's glass like the rest of the screen. Muted labels are grey again instead of white, after :root declared --txt-80 as itself. The play and back glyphs are also the right way round in Arabic."
+  },
+  "versionCode": 10525,
+  "versionName": "1.5.25",
+  "webVersion": "1.5.25",
+  "size": 3932964,
+  "sha256": "8a1a1ca9be83fbc06852f23633cbf3f7bb93f222f30cf31a062a1e10b2983284",
+  "apk": "https://github.com/aethongroup/aethon-desktop/releases/download/alhayat-room-android-v1.5.25/AlHayat-Room-1.5.25.apk"
+}

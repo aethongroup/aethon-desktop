@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { whyFailed } from '../ci/child-failure.mjs';
 /* Stamp the served page with the build it belongs to.
  *
  * NAME COLLISION, and it cost a wrong instruction on 2026-12-13: there is a second stamp-build.mjs in this
@@ -25,7 +26,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { emitPacks } from '../i18n/pack_source.mjs';
 
 const argv = process.argv.slice(2);
@@ -51,6 +52,12 @@ if (!src) { console.error('usage: stamp-build.mjs --src <app dir> [--out <dir>] 
  * which is exactly the failure the stamp exists to prevent. */
 const toolsDir = path.dirname(new URL(import.meta.url).pathname);
 const products = JSON.parse(fs.readFileSync(path.join(toolsDir, 'products.json'), 'utf8'));
+const matchesTree = (dir, declared) => {
+  if (!declared) return false;
+  const flat = (x) => path.resolve(x).split(path.sep).join('/');
+  const tail = '/' + String(declared).split(path.sep).join('/').replace(/^\.?\/+/, '');
+  return flat(dir).endsWith(tail);
+};
 const resolveProduct = (dir, flag) => {
   if (flag) {
     if (!products[flag]) { console.error(`FAIL [stamp-build]: --product ${flag} is not in products.json`); process.exit(1); }
@@ -60,14 +67,8 @@ const resolveProduct = (dir, flag) => {
   // repo (a staged payload, a checkout on another machine), and an absolute comparison would then match
   // nothing and report "no product" for a tree that is one. The web.dir is the product's own path in the
   // repo, so it is the tail that identifies it either way.
-  const flat = (x) => path.resolve(x).split(path.sep).join('/');
-  const want = flat(dir);
-  const hits = Object.keys(products).filter((p) => {
-    const wd = products[p] && products[p].web && products[p].web.dir;
-    if (!wd) return false;
-    const tail = '/' + String(wd).split(path.sep).join('/').replace(/^\.?\/+/, '');
-    return want === tail.slice(1) || want.endsWith(tail);
-  });
+  const hits = Object.keys(products).filter((p) => matchesTree(dir, products[p]?.web?.dir)
+    || matchesTree(dir, products[p]?.desktop?.stamp_app));
   if (hits.length === 1) return hits[0];
   console.error(hits.length === 0
     ? `FAIL [stamp-build]: ${dir} matches no product's web.dir in products.json, so this tool has no field to read a build id from. Add the product's web.dir and web.build.file/regex, or pass --product <name> if the entry exists under another name.`
@@ -237,10 +238,93 @@ if (servedVersion) {
  * derivation that ran first would hash a tree that did not yet hold its own packs, and the second stamp
  * would disagree with the first. */
 const prodCfg = (JSON.parse(fs.readFileSync(path.join(toolsDir, 'products.json'), 'utf8')) || {})[product] || {};
-const specEmitPackScripts = !(prodCfg.web && prodCfg.web.emit_pack_scripts === false);
+const specEmitPackScripts = !matchesTree(src, prodCfg.desktop?.stamp_app) && prodCfg.web?.emit_pack_scripts !== false;
 /* A product whose page loads i18n/<code>.json (products.json emit_pack_scripts: false) must not have .js
  * packs written into its tree: running this stamper over FORGE's source tree put 98 untracked .js files
  * there, one commit away from being committed. The emission is skipped for those products outright. */
+/* Read the commit before anything is written. A stamp that refuses after it has already rewritten index.html
+ * leaves a half-stamped tree behind, and the next run cannot tell that from a tree that was stamped. */
+let buildCommit = '';
+let revParseWhy = '';
+try { buildCommit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(); } catch (e) { revParseWhy = whyFailed(e); }
+if (!/^[0-9a-f]{40}$/.test(buildCommit)) {
+  console.error(`FAIL [stamp-build]: could not read the commit these bytes were built from (got ${JSON.stringify(buildCommit)}${revParseWhy ? '; git said: ' + revParseWhy : ''}), so a later deploy could not tell whether it moves the site forward`);
+  process.exit(1);
+}
+/* The sha has to exist for a reader, not only for the machine that wrote it - and this guard must not cry
+ * wolf on a good tree, because a red nobody believes is worse than no check. Measured twice on 2026-12-15:
+ * a lane stamped from a throwaway local commit and ident-web/version.json carried f0f32fa4, which no clone
+ * can resolve; then the first version of this guard refused a good commit on a runner whose checkout had
+ * not fetched the branch that commit lives on. So: look in the local refs, then ask the remote for that
+ * exact commit and read its answer, and only then decide. A commit the remote says it does not hold is a
+ * failure; a remote that could not be asked at all is COULD-NOT-MEASURE (exit 3) and nothing is written. */
+/* A git call with a wall bound that actually stops it. `execFileSync({timeout})` looks like a bound and is
+ * not one: it signals the child it started, and a git that has started a helper of its own leaves that helper
+ * alive holding the pipes, so the call waits for it. Measured 2026-12-16 while bounding exactly this: a
+ * 2000ms timeout on a fetch whose child outlived the signal ran for the full 60s of the outer test. So the
+ * child gets its own process group and the group is killed, the same shape as tools/release/bounded-call.sh. */
+function runBounded(args, ms) {
+  return new Promise((resolve) => {
+    let child;
+    try { child = spawn('git', args, { detached: true, stdio: ['ignore', 'pipe', 'pipe'] }); }
+    catch (e) { resolve({ ok: false, err: whyFailed(e), timedOut: false }); return; }
+    let out = '', err = '', settled = false, timedOut = false;
+    const finish = (ok, why) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve({ ok, out: out.trim(), err: (err || why || '').trim(), timedOut });
+    };
+    const timer = setTimeout(() => {
+      timedOut = true;
+      try { process.kill(-child.pid, 'SIGKILL'); } catch (e) { try { child.kill('SIGKILL'); } catch (e2) {} }
+    }, ms);
+    child.stdout.on('data', (d) => { out += d; });
+    child.stderr.on('data', (d) => { err += d; });
+    child.on('error', (e) => finish(false, whyFailed(e)));
+    child.on('close', (code) => finish(code === 0, code === 0 ? '' : `git ${args[0]} exited ${code}`));
+  });
+}
+
+async function upstreamSays(sha) {
+  /* A git call that fails has to say how it ended and what it printed. This catch used to reach for
+   * e.stderr || e.message, so a git that exited without a word produced the shell's own "Command failed:"
+   * line, and a git killed by a signal produced nothing useful at all. whyFailed names the status and says
+   * plainly when both streams were empty (tools/ci/child-failure.mjs). */
+  const GIT_TIMEOUT_MS = Number(process.env.STAMP_GIT_TIMEOUT_MS || 60000);
+  const run = (args) => runBounded(args, GIT_TIMEOUT_MS);
+  const contained = await run(['branch', '-r', '--contains', sha]);
+  if (contained.ok && contained.out) return { state: 'exists', how: 'a remote-tracking branch contains it' };
+  /* The local refs cannot answer this on a runner: actions/checkout fetches one commit by sha and creates
+   * no remote-tracking branch at all, so `branch -r --contains` is empty there for every commit, good or
+   * bad. Measured 2026-12-15 on PRISM site deploy 49592149948: the checkout had just fetched 51c67298 from
+   * origin by sha, and this guard still called it unmeasured and stopped the deploy. So ask the remote for
+   * that exact commit and read its answer: a fetch of a commit the remote does not hold fails with
+   * "not our ref" / "couldn't find remote ref", which is the commit being absent, not the instrument. */
+  console.error(`asking the remote whether it holds ${sha} (bounded at ${GIT_TIMEOUT_MS}ms)`);
+  const fetched = await run(['fetch', '--no-tags', '--depth=1', 'origin', sha]);
+  if (fetched.ok) return { state: 'exists', how: 'the remote served that commit when it was asked for it' };
+  /* A fetch that never answered is not evidence about the commit: it is the instrument failing. Classifying it
+   * as absent would refuse a good tree, so it is unmeasured - exit 3, nothing written. */
+  if (fetched.timedOut) {
+    return { state: 'unmeasured', why: `the remote did not answer within ${GIT_TIMEOUT_MS}ms, which says nothing about whether that commit exists` };
+  }
+  const err = fetched.err || '';
+  if (/not our ref|couldn't find remote ref|could not find remote ref/i.test(err)) {
+    return { state: 'absent', why: 'the remote answered that it does not hold that commit' };
+  }
+  return { state: 'unmeasured', why: `the remote could not be asked (${err.split('\n')[0]})` };
+}
+const upstream = await upstreamSays(buildCommit);
+if (upstream.state === 'absent') {
+  console.error(`FAIL [stamp-build]: HEAD ${buildCommit} is not a commit the remote holds - ${upstream.why} - so a reader who clones this repository could not resolve the build identity this tree would carry`);
+  process.exit(1);
+}
+if (upstream.state === 'unmeasured') {
+  console.error(`NOT MEASURED [stamp-build]: whether HEAD ${buildCommit} exists upstream could not be determined - ${upstream.why}. Nothing was written, and this is not a failure: run this where the commit is reachable, or push it first.`);
+  process.exit(3);
+}
+
 if (specEmitPackScripts) { emitPacks(out); } else { console.log('locale packs: this product loads the .json form, so no .js pack was generated'); }
 const buildFilePath = path.join(out, spec.file);
 const specRe = new RegExp(spec.regex);
@@ -316,12 +400,6 @@ console.log(`stamped ${page} with build ${build} (${bytes} bytes, sha256 ${(awai
  * become latest by being pushed last. The commit is the only thing that can answer "is this newer than
  * what is published", so a build that cannot name it fails here instead of publishing a row nothing can
  * order. */
-let buildCommit = '';
-try { buildCommit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(); } catch (e) { /* reported below */ }
-if (!/^[0-9a-f]{40}$/.test(buildCommit)) {
-  console.error(`FAIL [stamp-build]: could not read the commit these bytes were built from (got ${JSON.stringify(buildCommit)}), so a later deploy could not tell whether it moves the site forward`);
-  process.exit(1);
-}
 /* The second half of the identity: the files the host reads as configuration (_worker.js, _routes.json,
  * _redirects, _headers). build-id.py leaves them out of the content id on purpose - Pages never serves
  * _headers, so a tree pulled back from the live site cannot contain it and the round trip could never
@@ -345,6 +423,45 @@ const version = { product, build, version: productVersion, source_commit: buildC
 if ('commit' in version) { console.error('FAIL [stamp-build]: version.json would carry a field called commit; the source commit is recorded as source_commit and the build id is the identity'); process.exit(1); }
 const versionPath = path.join(out, 'version.json');
 fs.writeFileSync(versionPath, JSON.stringify(version, null, 2) + '\n');
+
+/* Every carrier of the id this tool did not write, named before anything is called done. Measured 2026-12-14:
+ * CORTEX's manifest-files.json carries a "build" field, this stamper wrote sw.js, index.html and version.json,
+ * and left the manifest holding the previous id - so a tree left here had one carrier disagreeing, and the
+ * guard at the deploy refused a tree that the documented fix could not clear. A restamp that fixes the first
+ * thing it can see and leaves the rest is the same defect as a check that reports one red and hides three.
+ * So it names every carrier it could not re-derive and fails, rather than leaving them to be found later. */
+const owned = new Set([path.resolve(buildFilePath), path.resolve(page), path.resolve(versionPath)]);
+const strays = [];
+const scan = (dir) => {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) { if (e.name !== 'node_modules' && !e.name.startsWith('.')) scan(p); continue; }
+    if (owned.has(path.resolve(p))) continue;
+    if (!/\.(json|html|js|mjs)$/.test(e.name)) continue;
+    const txt = fs.readFileSync(p, 'utf8');
+    const mm = txt.match(/"build"\s*:\s*"([^"]+)"|<meta name="build" content="([^"]+)"/);
+    // A carrier already holding this id is not a stray: it agrees, and the stamper has nothing to re-derive.
+    const val = mm ? (mm[1] || mm[2]) : null;
+    /* Only a value shaped like an id is a carrier. Two false positives, both measured on 2026-12-14:
+     * ident-web/build.mjs writes JSON with a build field, so it contains this scan's own pattern as source
+     * text and the scan read the pattern back as a carrier holding "[^"; and eon's i18n/af.js holds a
+     * translation whose key is "build" and whose value is the untranslated word "build", so it was read as
+     * a carrier holding "build". Both sent the next person to a file that carries no id. The shape is the
+     * product's own id_pattern from products.json - the same one the derivation writes - so a carrier that
+     * really holds a stale id is still named, and a file that merely mentions the word is not. */
+    const idShape = new RegExp((spec && ((spec.fingerprint && spec.fingerprint.id_pattern) || spec.id_pattern)) || '^v[0-9a-f]{7}$');
+    if (val && !idShape.test(val)) continue;
+    if (val && val !== build) strays.push([path.relative(out, p), val]);
+  }
+};
+scan(out);
+if (strays.length) {
+  for (const [rel, val] of strays) {
+    console.error(`FAIL [stamp-build]: ${rel} carries build ${val} and this tool cannot re-derive it, so the tree would leave here with two carriers disagreeing`);
+  }
+  console.error(`FAIL [stamp-build]: ${strays.length} carrier(s) this stamper does not write carry a build id. Run the product's own build for them, or teach this tool to write them; nothing here is left to be discovered at a deploy.`);
+  process.exit(1);
+}
 const reread = JSON.parse(fs.readFileSync(versionPath, 'utf8'));
 if (reread.build !== build || reread.product !== product || reread.version !== productVersion || reread.source_commit !== buildCommit || reread.server !== server || reread.id_def !== Number(idDef) || 'commit' in reread) {
   console.error(`FAIL [stamp-build]: version.json reads ${JSON.stringify(reread)}, expected build ${build}`);

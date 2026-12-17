@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <style name="Theme.AlHayat" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+    <item name="android:windowBackground">@color/launch_bg</item>
+    <item name="android:statusBarColor">@android:color/transparent</item>
+    <item name="android:navigationBarColor">@android:color/transparent</item>
+    <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    <!-- The first frame after a tap is the opening, not a different picture of the same seal. The
+         system splash draws the app's own ground and nothing on it; the mark then arrives as part of the
+         opening, where it belongs. Before this, the system drew the launcher icon - the seal on its pale
+         tile - so a person saw the pale seal, then the dark opening, and the two did not match. -->
+    <item name="android:windowSplashScreenBackground">@color/ground</item>
+    <item name="android:windowSplashScreenAnimatedIcon">@drawable/launch_blank</item>
+  </style>
+</resources>

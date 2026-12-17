@@ -1,0 +1,311 @@
+/* The static version map and the worker's own answer for the same path must agree.
+ *
+ * The generation writes one document per route - downloads/version/<product>/<os> - and Pages serves
+ * it with no worker in front of it. The worker answers the same path from the same feed. Two writers
+ * of one fact is the defect this repository has spent December removing, and a static file that
+ * silently diverges from the thing it replaced is that defect in a new place: the file would keep
+ * answering after the worker had moved, and nobody would see it until a person downloaded the wrong
+ * build or was told "up to date" about a release that exists.
+ *
+ * So: read the feed, then ask both sides for every route the feed names, and compare what a client
+ * would be told. A route the feed calls a build must come back a build on both sides with the same
+ * version, tag, file, url, size, sha256 and published date. A route the feed withholds must be refused
+ * on both sides - neither may offer a build the other does not - and the two refusals' own codes are
+ * printed side by side, because the document names the generation's reason code while /version names
+ * the router's, and those vocabularies differ on routes that agree about the only thing that matters.
+ * A build on one side and a refusal on the other is the disagreement that fails.
+ *
+ * This check is a comparison, not a proof of freshness: the two are published by separate deploys and
+ * converge separately, so a route whose generation stamp differs from the feed's is printed as a note
+ * rather than failed - the note says which generation each side is carrying, which is what a reader
+ * needs and what a red would have hidden behind a propagation state.
+ *
+ * A route that disagrees is read again before it is called a disagreement. The two sides are written by
+ * separate deploys, so a single read taken while one of them is landing measures a write in flight and
+ * reports it as a fault: measured 2026-12-17, /version/cortex/web failed this check ("the document
+ * withholds the route and the worker answered a build") in the minute between a deploy and the document
+ * that deploy baked, and both sides refused the route when read again two minutes later. So a failing
+ * route gets three more reads fifteen seconds apart, and the line says which of the two it was: "agreed
+ * after Ns, a write in flight" as a note, or "still disagreeing after Ns" as the failure - with the
+ * document's own age on the first read printed beside it, because a document written seconds ago is the
+ * case this exists for and one written an hour ago is not.
+ *
+ * --control is the negative control, and it runs in the workflow beside the real comparison. It points
+ * both sides at the same host, so every build route agrees trivially and every withheld route must be
+ * caught: the static document says "withheld" and the same host, asked as the worker, answers 200 with
+ * that document. A check that can only agree with itself would call that a pass. This one has to
+ * disagree, and if it does not, it fails - a comparison nobody has seen fail is a comparison nobody
+ * knows works.
+ *
+ * Usage: node tools/release/check-version-agreement.mjs [--pages URL] [--worker URL] [--only product]
+ *        node tools/release/check-version-agreement.mjs --control
+ *
+ * Exit 0 every route agrees (or, with --control, the control disagreed as it must), 1 a route
+ * disagrees (both answers printed), 3 COULD-NOT-RUN: a side could not be read inside the budget, and a
+ * route that could not be read is not a route that agreed.
+ */
+import process from 'node:process';
+
+const arg = (name, fallback) => {
+  const i = process.argv.indexOf('--' + name);
+  return i > -1 && process.argv[i + 1] ? process.argv[i + 1] : fallback;
+};
+const PAGES = arg('pages', 'https://datum-dl.pages.dev').replace(/\/+$/, '');
+const WORKER = arg('worker', 'https://aethon-dl.aethongroup.workers.dev').replace(/\/+$/, '');
+const ONLY = arg('only', null);
+const CONTROL = process.argv.includes('--control');
+
+/* A bounded budget, not a hope: four attempts, 2s then 4s then 8s, each with its own timeout, and the
+   total wait is printed when a side gives up. A 404 from the worker is an answer (a withheld route),
+   so it is returned rather than retried; a 429, a 5xx or a network error is not an answer and is. */
+const ATTEMPTS = 4;
+const TIMEOUT_MS = 20000;
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function get(url, { want404 = false } = {}) {
+  const started = Date.now();
+  let last = '';
+  for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
+    try {
+      const res = await fetch(url, {
+        headers: { 'user-agent': 'check-version-agreement', 'cache-control': 'no-cache' },
+        signal: ctl.signal,
+      });
+      const text = await res.text();
+      let body = null;
+      try { body = JSON.parse(text); } catch { body = null; }
+      if (res.ok && body) return { ok: true, status: res.status, body, url };
+      if (res.status === 404 && want404 && body) return { ok: true, status: 404, body, url };
+      last = `HTTP ${res.status}${body ? '' : ' with a body that is not JSON'}`;
+      /* An answer that is not a transient state is not worth a second attempt: a 404 the caller did not
+         ask for, or a 200 that is not JSON, will say the same thing in eight seconds. */
+      if (res.status < 500 && res.status !== 429 && res.status !== 404) break;
+    } catch (e) {
+      last = String((e && e.name === 'AbortError') ? `no answer in ${TIMEOUT_MS / 1000}s` : (e && e.message) || e);
+    } finally {
+      clearTimeout(timer);
+    }
+    if (attempt < ATTEMPTS) await sleep(Math.min(8000, 2000 * Math.pow(2, attempt - 1)));
+  }
+  return { ok: false, url, why: last, waited: Math.round((Date.now() - started) / 1000) };
+}
+
+const platformList = (feed) => {
+  const seen = new Set();
+  for (const body of Object.values(feed.products || {})) {
+    for (const os of Object.keys(body.platforms || {})) seen.add(os);
+    for (const os of Object.keys(body.unavailable || {})) seen.add(os);
+  }
+  return [...seen].sort();
+};
+
+const BUILD_FIELDS = ['version', 'tag', 'file', 'url', 'size', 'sha256', 'published'];
+const show = (v) => (v === undefined ? 'absent' : JSON.stringify(v));
+
+/* How long a route that disagrees is given to converge, and how often. Three more reads fifteen seconds
+   apart is forty-five seconds: long enough to cover a deploy that is landing, short enough that a real
+   disagreement still fails the run inside its twenty-minute budget. */
+const RE_READ_ATTEMPTS = 3;
+const RE_READ_WAIT_MS = 15000;
+
+/* The document's own age, in seconds, or null when it carries no stamp. Printed beside a disagreement so
+   a reader can tell a document written seconds ago from one that has been stable for an hour. */
+const docAge = (body) => {
+  const stamp = body && body.generated ? Date.parse(body.generated) : NaN;
+  if (!Number.isFinite(stamp)) return null;
+  return Math.max(0, Math.round((Date.now() - stamp) / 1000));
+};
+
+/* Every judgement about one pair of answers, in one place, so the first read, the re-reads and the
+   control all decide the same way. Returns the kind of row, the failure line if the two sides disagree,
+   and the note a refusal pair earns. */
+function verdictOf(path, doc, answer) {
+  const state = doc.body.state;
+  if (state === 'build') {
+    if (answer.status !== 200) {
+      return { kind: 'build', fail: `${path}: the document names a build (${show(doc.body.version)} ${show(doc.body.file)}) and the worker answered HTTP ${answer.status} ${show(answer.body.error || answer.body.message)}` };
+    }
+    const differ = BUILD_FIELDS.filter((f) => show(doc.body[f]) !== show(answer.body[f]));
+    if (differ.length) {
+      return { kind: 'build', fail: `${path}: ${differ.map((f) => `${f} document=${show(doc.body[f])} worker=${show(answer.body[f])}`).join('; ')}` };
+    }
+    return { kind: 'build', fail: null };
+  }
+  if (state === 'withheld') {
+    const wantCode = (doc.body.unavailable && (doc.body.unavailable.route_error || doc.body.unavailable.code)) || null;
+    /* A refusal on both sides is agreement about the row: neither is offering a build. What the two sides
+       do not share is the vocabulary - the document names the generation's reason code, /version answers
+       from the router's own walk - so the pair is printed rather than judged. A build on one side and a
+       refusal on the other is the disagreement that matters. */
+    if (answer.status === 200) {
+      return { kind: 'withheld', fail: `${path}: the document withholds the route (${show(wantCode)}) and the worker answered a build (${show(answer.body.version)} ${show(answer.body.file)})` };
+    }
+    return { kind: 'withheld', fail: null, refusalNote: wantCode && answer.body.error !== wantCode ? `${path}: both refuse, in different words - document ${show(wantCode)}, worker ${show(answer.body.error)}` : null };
+  }
+  return { kind: 'other', fail: `${path}: the document carries state ${show(state)}, which this check has no comparison for - it is neither a build nor a withheld route` };
+}
+
+/* Read a disagreeing route again, bounded. Converged means a later pair of reads judged clean; the caller
+   says which it was rather than deciding here. */
+async function settleRoute({ pages, worker, path, out }) {
+  const started = Date.now();
+  let reads = 0;
+  for (let attempt = 1; attempt <= RE_READ_ATTEMPTS; attempt++) {
+    await sleep(RE_READ_WAIT_MS);
+    reads += 1;
+    out.requests += 2;
+    const doc = await get(`${pages}${path}`);
+    const answer = await get(`${worker}${path}`, { want404: true });
+    if (!doc.ok || !answer.ok) continue;
+    if (!verdictOf(path, doc, answer).fail) {
+      return { converged: true, seconds: Math.round((Date.now() - started) / 1000), reads };
+    }
+  }
+  return { converged: false, seconds: Math.round((Date.now() - started) / 1000), reads };
+}
+
+/* One pass over the routes. Every judgement lives here so the control exercises the same code the real
+   run does - a control that took a different path would prove nothing about the path that runs. */
+async function compare({ pages, worker, only, settle = true }) {
+  const feed = await get(`${pages}/versions.json`);
+  if (!feed.ok) {
+    return { unreadFeed: `the feed at ${feed.url} could not be read (${feed.why}) after ${feed.waited}s` };
+  }
+  const feedGenerated = feed.body.generated || null;
+  const products = Object.keys(feed.body.products || {});
+  if (!products.length) {
+    return { unreadFeed: `${feed.url} answered 200 but names no products, so there is no route to compare. An empty feed is not an agreeing one.` };
+  }
+  const platforms = platformList(feed.body);
+  if (!platforms.length) {
+    return { unreadFeed: `${feed.url} names products but no platform on any of them, so there is no route to compare.` };
+  }
+  const selected = only ? products.filter((p) => p === only) : products;
+  if (only && !selected.length) {
+    return { unreadFeed: `--only ${only} matches no product in ${feed.url} (it names ${products.join(', ')})` };
+  }
+
+  const out = {
+    feedUrl: feed.url, feedGenerated, products, platforms, selected,
+    compared: 0, builds: 0, withheld: 0, requests: 0,
+    disagreements: [], unread: [], stampNotes: [], refusalNotes: [], inFlightNotes: [],
+    withheldRoute: null,
+  };
+
+  for (const product of selected) {
+    for (const os of platforms) {
+      const path = `/version/${product}/${os}`;
+      out.requests += 2;
+      const doc = await get(`${pages}${path}`);
+      /* The worker's own refusal for a withheld route is a 404, so 404 is asked for as an answer here
+         and judged below. It is never read as a pass: the branch that accepts it also requires the
+         document to be the one that withheld the route, and requires the codes to be the same code. */
+      const answer = await get(`${worker}${path}`, { want404: true });
+      if (!doc.ok) { out.unread.push(`${path}: the static document could not be read from ${doc.url} (${doc.why}) after ${doc.waited}s`); continue; }
+      if (!answer.ok) { out.unread.push(`${path}: the worker could not be read at ${answer.url} (${answer.why}) after ${answer.waited}s`); continue; }
+      out.compared += 1;
+
+      if (doc.body.generated && feedGenerated && doc.body.generated !== feedGenerated) {
+        out.stampNotes.push(`${path}: the document carries generated ${doc.body.generated}, the feed carries ${feedGenerated}`);
+      }
+
+      const v = verdictOf(path, doc, answer);
+      if (v.kind === 'build') out.builds += 1;
+      if (v.kind === 'withheld') {
+        out.withheld += 1;
+        if (!out.withheldRoute) out.withheldRoute = product;
+      }
+      if (v.refusalNote) out.refusalNotes.push(v.refusalNote);
+      if (!v.fail) continue;
+      /* A route that disagrees is read again before it is called a disagreement: the two sides are written
+         by separate deploys, so one read taken while one of them lands measures a write in flight. */
+      const age = docAge(doc.body);
+      if (!settle) { out.disagreements.push(v.fail); continue; }
+      const settled = await settleRoute({ pages, worker, path, out });
+      const aged = age === null ? '' : `; the document was ${age}s old on the first read`;
+      if (settled.converged) {
+        out.inFlightNotes.push(`${path}: ${v.fail} on the first read, and both sides agreed after ${settled.seconds}s (${settled.reads} re-read(s))${aged} - a write in flight, not a disagreement`);
+      } else {
+        out.disagreements.push(`${v.fail}; still disagreeing after ${settled.seconds}s and ${settled.reads} re-read(s)${aged}`);
+      }
+    }
+  }
+  return out;
+}
+
+const report = (r) => {
+  for (const note of r.stampNotes) console.log(`NOTE: ${note}`);
+  for (const note of r.refusalNotes) console.log(`NOTE: ${note}`);
+  for (const note of r.inFlightNotes) console.log(`NOTE: ${note}`);
+  for (const line of r.unread) console.log(`COULD-NOT-RUN: ${line}`);
+  for (const line of r.disagreements) console.log(`FAIL: ${line}`);
+  console.log(`compared ${r.compared} route(s) over ${r.selected.length} product(s) x ${r.platforms.length} platform(s): ${r.builds} build(s), ${r.withheld} withheld, ${r.disagreements.length} disagreement(s), ${r.unread.length} unread, ${r.refusalNotes.length} route(s) refused in different words, ${r.stampNotes.length} route(s) on a different generation than the feed, ${r.inFlightNotes.length} route(s) that disagreed and agreed on a re-read. ${r.requests} request(s) made.`);
+};
+
+async function real() {
+  if (ONLY) console.log(`PROBE: --only ${ONLY} - one product, not the whole map.`);
+  const r = await compare({ pages: PAGES, worker: WORKER, only: ONLY });
+  if (r.unreadFeed) {
+    console.log(`COULD-NOT-RUN: ${r.unreadFeed}. Nothing was compared, so this is not a verdict about any route.`);
+    return 3;
+  }
+  console.log(`feed ${r.feedUrl} generated ${r.feedGenerated || '(no stamp)'}, ${r.products.length} product(s) x ${r.platforms.length} platform(s)`);
+  report(r);
+  if (r.disagreements.length) return 1;
+  if (r.unread.length) {
+    console.log('COULD-NOT-RUN: some routes were not compared, so this run is not a verdict about them.');
+    return 3;
+  }
+  if (!r.compared) {
+    console.log('COULD-NOT-RUN: no route was compared at all.');
+    return 3;
+  }
+  console.log('every route the feed names answers the same thing on the static document and on the worker');
+  return 0;
+}
+
+/* The negative control. Both sides are the static host, so the only way to come out green is to agree
+   with a document that is not the worker - and every withheld route is the case that must be caught.
+   The product is taken from the feed rather than named here, so a product that stops withholding does
+   not quietly turn the control into a comparison of two identical files. */
+async function control() {
+  const feed = await get(`${PAGES}/versions.json`);
+  if (!feed.ok) {
+    console.log(`COULD-NOT-RUN: the feed at ${feed.url} could not be read (${feed.why}) after ${feed.waited}s, so the control could not choose a withheld route.`);
+    return 3;
+  }
+  const withheld = Object.entries(feed.body.products || {})
+    .filter(([, body]) => Object.keys(body.unavailable || {}).length)
+    .map(([product]) => product);
+  if (!withheld.length) {
+    console.log(`COULD-NOT-RUN: ${feed.url} withholds no route on any product, so there is nothing for the control to catch. This is not a pass - a control that cannot run has not run.`);
+    return 3;
+  }
+  const product = withheld[0];
+  console.log(`control: both sides pointed at ${PAGES}, comparing ${product}, which the feed withholds at least one route of`);
+  /* The bounded re-read is off here, and that is not a different judgement: verdictOf is the same function
+     the real run uses, and the control's disagreement is permanent by construction - both sides are the
+     same host, so waiting would only slow the proof that the comparison can fail. */
+  console.log('control: the bounded re-read is off - this control disagrees by construction, so waiting would prove nothing');
+  const r = await compare({ pages: PAGES, worker: PAGES, only: product, settle: false });
+  if (r.unreadFeed) {
+    console.log(`COULD-NOT-RUN: ${r.unreadFeed}.`);
+    return 3;
+  }
+  report(r);
+  if (!r.withheld) {
+    console.log(`COULD-NOT-RUN: ${product} came back with no withheld route in this pass, so the control never reached the case it exists for.`);
+    return 3;
+  }
+  if (!r.disagreements.length) {
+    console.log('FAIL: the control agreed with a side it should have caught. A withheld route answered 200 by the same host that wrote the document is not agreement, and a comparison that calls it agreement cannot catch the divergence it was built for.');
+    return 1;
+  }
+  console.log(`the control disagreed as it must (${r.disagreements.length} route(s)), so this comparison can fail`);
+  return 0;
+}
+
+process.exit(CONTROL ? await control() : await real());

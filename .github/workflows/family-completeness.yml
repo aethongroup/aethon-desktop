@@ -1,0 +1,87 @@
+name: Version family completeness
+
+# Is the newest version family of each product complete?
+#
+# Nothing publishes a family atomically: each platform's workflow cuts its own tag and uploads its own assets, so a
+# family is complete only if every sibling workflow happened to run for the same version. FERRY 0.1.13 went public
+# with its APK while the desktop assets arrived an hour later, and no per-workflow check could see that.
+#
+# The expected set is declared by hand in tools/ci/family-assets.json - a set inferred from what a release holds can
+# never be short, so it could never refuse. A family is the union of every release matching the product's declared
+# tag patterns for the newest version, because LUCID and CORTEX ship one version across several releases while
+# FERRY ships one tag. Only the newest family per product is judged.
+#
+# Exit 1 fails this job (product, version, platform and asset named). Exit 3 is a warning: a repository that cannot
+# be read is unmeasured, never complete, and it must not page anyone at night.
+
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: family-completeness-${{ github.run_id }}
+
+jobs:
+  families:
+    name: Every declared family is complete, or says what it is missing
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The check's own verdicts are proved before it judges a family
+        run: |
+          rc=0
+          node tools/ci/family-completeness.mjs --self-test > /tmp/families-selftest.txt 2>&1 || rc=$?
+          cat /tmp/families-selftest.txt
+          bash tools/release/gate-exit.sh "the check's own planted cases" "$rc" /tmp/families-selftest.txt
+
+      - name: Judge the newest family of each product
+        id: check
+        # No continue-on-error: it swallowed the adapter's 3 and made a could-not-measure green at the
+        # runner. The summary step below is `if: always()`, so it runs whatever this step concludes.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # The status goes in a file, not a step output. Measured 2026-12-15 on run 49544829773: the check
+          # printed "FAIL: LUCID 1.10.56 is short its family" and the job still concluded success, because the
+          # step output never reached the step that reads it - a green that cannot go red, which is the exact
+          # class this lane exists to stop. A file cannot fail to propagate.
+          # No pipeline. The default shell here is `bash -e` without pipefail, so `node ... | tee` returns tee's
+          # status and the check's exit code is lost - measured 2026-12-15 on run 49546390594, which printed
+          # "FAIL: LUCID 1.10.56 is short its family" and still concluded success. Redirect, then print.
+          rc=0
+          node tools/ci/family-completeness.mjs > /tmp/families.txt 2>&1 || rc=$?
+          cat /tmp/families.txt
+          echo "$rc" > /tmp/families.rc
+          # One translator for the fleet's four exit codes: 0 pass, 1 fail, 3 could-not-measure as a warning,
+          # 4 not-applicable as a notice. A gate that honestly says "I could not see" must not read as a red.
+          bash tools/release/gate-exit.sh "the newest version family of each product" "$rc" /tmp/families.txt
+
+      - name: Say what it found, where a person reads it
+        if: always()
+        run: |
+          { echo '### Version family completeness'; echo ''; echo '```'; cat /tmp/families.txt 2>/dev/null || echo 'the check produced no output'; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          case "$(cat /tmp/families.rc 2>/dev/null || echo 0)" in
+            0) echo 'every declared family is complete' ;;
+            3) echo '::warning::at least one family could not be read - unmeasured, not complete; each is named above' ;;
+            *) echo 'FAIL: at least one family is short - the lines above name the product, version, platform and asset' ;;
+          esac
+
+      # The belt beside the braces, and the sentence worth keeping: in this repository a step's status is only its
+      # own when nothing is piped after it, and a GITHUB_OUTPUT written by a step that later fails is not a status at
+      # all. Both were paid for here on 2026-12-15 - runs 49544829773 and 49546390594 each printed a FAIL line and
+      # concluded success. A green that prints FAIL teaches people to trust green, so the output is also grepped.
+      - name: A FAIL line in the output is a failure, whatever the exit status said
+        if: always()
+        run: |
+          if grep -qE '^FAIL' /tmp/families.txt 2>/dev/null; then
+            echo 'FAIL: the check printed a FAIL line, so this job does not conclude success'
+            exit 1
+          fi
+          echo 'no FAIL line in the output'
+

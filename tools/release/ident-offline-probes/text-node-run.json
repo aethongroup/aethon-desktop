@@ -1,0 +1,62 @@
+{
+  "about": "Second walk: build a workflow with a text node on the device and run it with the radio off. The editor on this build has no node palette - it is a form with a name field, a 'Workflow graph (JSON)' textarea and 'Save workflow' - so the text node is added by typing the graph. The node type is `text` with params.template, because that is the name the device's engine implements: engine.js maps console names onto local ones (logic.set->set, review.approval->approval) and deliberately leaves data.template and data.text out, so a console graph carrying data.template stops here. `type` with an empty label is the dialog's nameless input; with a label it uses the same name a person reads, including a field wrapped in its own <label>.",
+  "actions": [
+    {
+      "note": "the console as it opens, offline"
+    },
+    {
+      "press": "New"
+    },
+    {
+      "type": [
+        "",
+        "Offline text probe"
+      ]
+    },
+    {
+      "press": "OK"
+    },
+    {
+      "wait": 2
+    },
+    {
+      "note": "the editor: what it offers before anything is typed into it"
+    },
+    {
+      "type": [
+        "Workflow graph (JSON)",
+        "{\"nodes\":[{\"id\":\"start\",\"type\":\"trigger.manual\"},{\"id\":\"set\",\"type\":\"set\",\"params\":{\"values\":{\"message\":\"on this device\"}}},{\"id\":\"say\",\"type\":\"text\",\"params\":{\"template\":\"Offline text: {{message}}\"}}],\"edges\":[{\"from\":\"start\",\"to\":\"set\"},{\"from\":\"set\",\"to\":\"say\"}]}"
+      ]
+    },
+    {
+      "press": "Save workflow"
+    },
+    {
+      "wait": 2
+    },
+    {
+      "note": "the workflows list, with the workflow that was just built on the device"
+    },
+    {
+      "in_card": [
+        "Offline text probe",
+        "Run here"
+      ]
+    },
+    {
+      "wait": 3
+    },
+    {
+      "note": "after Run here - the run's own report of each step"
+    },
+    {
+      "press": "Runs"
+    },
+    {
+      "wait": 2
+    },
+    {
+      "note": "the Runs screen: each step's status and output is what decides this"
+    }
+  ]
+}

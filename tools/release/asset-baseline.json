@@ -18229,6 +18229,16 @@
       }
     }
   },
+  "setup-kit-v9": {
+    "published": "2026-12-11T01:22:51Z",
+    "assets": {
+      "kit-v9.tgz": {
+        "sha256": "6400dc2837fe51a2f0e185739dd6a8b01bcc18538b8784d9bfccd4b606d936be",
+        "size": 85141,
+        "created": "2026-12-11T03:02:08Z"
+      }
+    }
+  },
   "stash-android-v1.0.12": {
     "published": "2026-12-10T16:21:33Z",
     "assets": {

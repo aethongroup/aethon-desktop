@@ -32,6 +32,7 @@ import { readFileSync, writeFileSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { checkKeyset, describeKeyset } from './i18n-keyset.mjs';
+import { updateRecordLocked } from './record-write.mjs';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
@@ -478,10 +479,13 @@ async function main() {
     process.exit(0);
   }
   if (flag('record-keyset')) {
-    const cur = knownDebt() || {};
-    const was = cur.asked_keys || null;
-    cur.asked_keys = { count: keyset.count, sha256: keyset.sha256, recorded_at: new Date().toISOString() };
-    writeFileSync(KNOWN_PATH, JSON.stringify(cur, null, 1) + '\n');
+    const was = (knownDebt() || {}).asked_keys || null;
+    /* The lock covers the read as well as the write: two lanes recording at once would otherwise each write
+       back its own stale copy and one of the two records would vanish. See tools/release/record-write.mjs. */
+    updateRecordLocked(KNOWN_PATH, (cur) => {
+      cur.asked_keys = { count: keyset.count, sha256: keyset.sha256, recorded_at: new Date().toISOString() };
+      return cur;
+    });
     console.log('recorded in ' + KNOWN_PATH + ': ' + keyset.count + ' strings, sha256 ' + keyset.sha256
       + (was ? ' (was ' + was.count + ' strings, sha256 ' + was.sha256 + ')' : ' (there was no key set recorded)'));
     console.log('this changes no entry and no count: the entries still describe the debt as it was measured.');

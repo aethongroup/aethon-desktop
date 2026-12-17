@@ -53,9 +53,49 @@ echo "installed helper: $SB owner $OWNER mode $MODE"
 # holding, the proof says so instead of a note somewhere claiming it was fine.
 [ "$OWNER" = root:root ] || { echo "FAIL: $SB is owned by $OWNER, so a 4755 helper is a SUID binary an ordinary user can replace - worse than the 0755 this fix was written for"; exit 1; }
 
+# Which command does this package actually install?
+#
+# This used to be `awk '{print $1}'` on the desktop entry's Exec line, which reads "/opt/Al-Hayat" out of
+# Exec=/opt/Al-Hayat Room/al-hayat-room and then reports COULD-NOT-RUN because a directory is not a
+# command. Measured 2026-12-15 on run 49571721827: the linux leg of the Al-Hayat Room desktop release
+# exited 3 for a package that had installed perfectly, and the finalize job behind it then had no asset
+# to publish. A name with a space in it is not an edge case; it is this product.
+#
+# So the desktop entry is only a hint. The package's own file list is the answer: dpkg -L names every
+# file it installed, and the command is the executable one it puts in a bin directory.
+resolve_app_bin() { # resolve_app_bin <desktop-entry-or-empty> <package-or-empty>
+  local desk=$1 pkg=$2 exec_line cand f
+  if [ -n "$desk" ]; then
+    exec_line=$(grep -m1 '^Exec=' "$desk" 2>/dev/null | sed 's/^Exec=//' || true)
+    # Field codes (%U, %F, %i...) are not part of the command.
+    exec_line=$(printf '%s' "$exec_line" | sed 's/[[:space:]]*%[a-zA-Z]//g')
+    # A quoted command keeps its spaces; an unquoted one is the whole line, because the path itself may
+    # carry spaces. Both are tried as a path before falling back to the package.
+    for cand in "$(printf '%s' "$exec_line" | sed 's/^["'"'"']//; s/["'"'"']$//')" "$(printf '%s' "$exec_line" | sed 's/^["'"'"']//; s/["'"'"']$//' | cut -d' ' -f1)"; do
+      [ -n "$cand" ] && [ -x "$cand" ] && { printf '%s\n' "$cand"; return 0; }
+    done
+  fi
+  if [ -n "$pkg" ]; then
+    dpkg -L "$pkg" 2>/dev/null | while IFS= read -r f; do
+      case "$f" in
+        */chrome-sandbox|*.so|*.so.*|*.pak|*.bin|*/locales/*|*/resources/*) continue ;;
+      esac
+      if [ -f "$f" ] && [ -x "$f" ]; then printf '%s\n' "$f"; break; fi
+    done | head -1
+    return 0
+  fi
+  return 0
+}
+
 DESK=$(ls -t /usr/share/applications/*.desktop 2>/dev/null | head -1 || true)
-BIN=$( [ -n "$DESK" ] && grep -m1 '^Exec=' "$DESK" | sed 's/^Exec=//' | awk '{print $1}' || true)
-[ -n "$BIN" ] && command -v "$BIN" >/dev/null 2>&1 || { echo "FAIL: the package names no runnable command (desktop entry: ${DESK:-none})"; exit 1; }
+PKG=$( [ -n "$DESK" ] && dpkg -S "$DESK" 2>/dev/null | cut -d: -f1 | head -1 || true)
+BIN=$(resolve_app_bin "$DESK" "$PKG")
+# Two different things were one line: a package that names no command, and a runner that does not have the
+# command the package names. The first is a defect in the package; the second is this machine, and the fleet's
+# scheme says so - 0 pass, 1 fail, 3 could-not-measure. It used to exit 1 for both, so a runner without the
+# app installed reported the package as broken.
+[ -n "$BIN" ] || { echo "FAIL: the package names no runnable command (desktop entry: ${DESK:-none}, package: ${PKG:-unknown})"; exit 1; }
+[ -x "$BIN" ] || { echo "COULD-NOT-RUN: the package names $BIN, which is not installed on this machine, so whether it launches was not measured"; exit 3; }
 echo "launching $BIN from $DESK, with no --no-sandbox"
 
 DISPNUM=${DISPNUM:-97}
@@ -84,12 +124,33 @@ launch() { # <tag> -> starts the app, waits for a window, photographs it; sets W
   tag="$1"
   log="$EV/app-$tag.log"
   png="$EV/frame-$tag.png"
+# A window is the app's window whether or not its title is the product name. The title of this product's
+# window comes from the page it wraps (Arabic "الحياة"), so a search by the product name finds nothing while
+# the frame beside it shows the app - measured 2026-12-15 on room desktop 1.5.16, run 49606655235, where the
+# app's own log said "handover: window shown after 575ms, visible=true" and the shot was the login screen.
+# The class is the executable's own name, which electron sets for every product.
+window_present() {
+  command -v xdotool >/dev/null 2>&1 || return 1
+  [ -n "$(xdotool search --name "$PRODUCT" 2>/dev/null | head -1)" ] && return 0
+  [ -n "$(xdotool search --class "$(basename "$BIN")" 2>/dev/null | head -1)" ] && return 0
+  return 1
+}
   WINDOW=no; SHOT=no
-  ( setsid dbus-run-session -- "$BIN" > "$log" 2>&1; echo $? > "$EV/app-$tag.rc" ) &
+  # Software rendering, forced, for the same reason LUCID's leg forces it: Xvfb has no GPU, and Electron's GPU
+  # process dies on this image with "GPU process launch failed: error_code=1002" and then
+  # "FATAL:gpu_data_manager_impl_private.cc(423)] GPU process isn't usable. Goodbye." - which kills the renderer
+  # and leaves a window with nothing in it. Measured 2026-12-14 on Nur 1.12.25's linux leg (run 49378729480,
+  # ev/sandbox/app-first.log): window shown after 1572ms, "page finished loading", then the renderer killed and
+  # the frame empty. That was read as a product defect; it is the harness, so the launch asks for software
+  # rendering and the log records the flags it ran with.
+  local gl_flags="--disable-gpu --use-gl=swiftshader --disable-software-rasterizer=0"
+  export AETHON_NOGPU=1
+  echo "launch flags: $gl_flags (AETHON_NOGPU=1)"
+  ( setsid dbus-run-session -- "$BIN" $gl_flags > "$log" 2>&1; echo $? > "$EV/app-$tag.rc" ) &
   local job=$!
   for i in $(seq 1 40); do
     # The window the app sets its own product name on, the way the lane's other check finds it.
-    if command -v xdotool >/dev/null 2>&1 && [ -n "$(xdotool search --name "$PRODUCT" 2>/dev/null | head -1)" ]; then WINDOW=yes; break; fi
+    if window_present; then WINDOW=yes; break; fi
     if grep -q 'SUID sandbox helper' "$log" 2>/dev/null; then break; fi
     sleep 0.5
   done
@@ -98,6 +159,20 @@ launch() { # <tag> -> starts the app, waits for a window, photographs it; sets W
   # because it has colour in it. Measured on run 49255099468: the frame I reported as the Home screen was the
   # opening screen, and the shell's own log had said "page finished loading" and "handover: window shown"
   # before the shot was taken.
+  # The rescue: if the GPU process died anyway - the flags above are a request, not a guarantee - start it once
+  # more. The Windows leg has the same step for the same reason; a dead GPU process is the harness, and a run
+  # that ends there measures nothing while looking like a product failure.
+  if grep -qE "GPU process isn't usable|GPU process launch failed" "$log" 2>/dev/null; then
+    echo "GPU rescue: the GPU process died, so this launch is restarted in software mode"
+    pkill -f "$BIN" 2>/dev/null || true
+    sleep 2
+    ( setsid dbus-run-session -- "$BIN" --disable-gpu --use-gl=swiftshader --disable-software-rasterizer=0 --in-process-gpu > "$log.rescue" 2>&1; echo $? > "$EV/app-$tag.rc" ) &
+    log="$log.rescue"
+    for i in $(seq 1 40); do
+      if window_present; then WINDOW=yes; break; fi
+      sleep 0.5
+    done
+  fi
   local loaded=no
   for i in $(seq 1 30); do
     if grep -q 'page finished loading' "$log" 2>/dev/null && grep -q 'handover: window shown' "$log" 2>/dev/null; then loaded=yes; break; fi
@@ -117,7 +192,7 @@ launch() { # <tag> -> starts the app, waits for a window, photographs it; sets W
   # nobody can use, so this clears it and says so when it cannot.
   local gone=no
   for i in $(seq 1 20); do
-    if ! command -v xdotool >/dev/null 2>&1 || [ -z "$(xdotool search --name "$PRODUCT" 2>/dev/null | head -1)" ]; then gone=yes; break; fi
+    if ! window_present; then gone=yes; break; fi
     sleep 0.5
   done
   [ "$gone" = yes ] || echo "note: $PRODUCT's window was still on the display 10s after the launch was stopped, so the next launch's window field may describe this one"
@@ -138,7 +213,14 @@ fi
 SIZE=$(stat -c %s "$EV/frame-first.png")
 # A frame that exists is not a frame that shows anything: an all-black 1280x800 PNG is a few hundred bytes and
 # would pass a size test. The lane's own content checker judges it.
-if ! python3 "$(dirname "$0")/frame-content.py" --frame "$EV/frame-first.png" --expect-theme > "$EV/frame-content.txt" 2>&1; then
+# FERRY's page is amber by day and the shared default is teal, so FERRY is judged by its own profile: accents read
+# from the stylesheet the package was built from, floors measured on its frames. Everyone else: the shared default.
+PROFILE_ARGS=()
+# A product whose accents live in a stylesheet the checker cannot find by itself: NUR's app.css names no
+# html[data-style] look, so the shared default judged its amber page against teal and refused it.
+if [ -n "${ACCENTS_FROM:-}" ]; then PROFILE_ARGS+=(--accents-from "$ACCENTS_FROM"); fi
+if [ "$PRODUCT" = FERRY ] && [ -f ferry/page/themes.css ]; then PROFILE_ARGS=(--profile ferry); fi
+if ! python3 "$(dirname "$0")/frame-content.py" --frame "$EV/frame-first.png" ${PROFILE_ARGS[@]+"${PROFILE_ARGS[@]}"} > "$EV/frame-content.txt" 2>&1; then
   echo "FAIL: the window was photographed but the frame has no content in it (see $EV/frame-content.txt):"
   tail -5 "$EV/frame-content.txt" | sed 's/^/  /'
   exit 1

@@ -1,0 +1,710 @@
+name: Al-Hayat Room native build check - compiles it, publishes nothing
+# A native slice that has never been compiled must not spend a version number on a branch. This job
+# compiles the app and keeps the APK as an artifact: it signs nothing for release, cuts no release, moves
+# no tag and touches no feed. The publish path stays alhayat-room-android-publish.yml, and this workflow
+# never replaces it.
+#
+# Why it exists. On 2026-12-16 the native skeleton (entry and rooms screens, then the room on the same
+# stream the page uses) had never been compiled anywhere - the lane that wrote it had no Android SDK - so
+# the first question about it was whether javac would accept it at all. The only workflow that built this
+# app was the publisher, and a publisher answers that question by cutting a release if the answer is yes.
+# A build check answers the same question and leaves nothing behind but an artifact.
+#
+# The version it compiles with is a build-check value and says so: build.gradle refuses to build without
+# ahVersionName and ahVersionCode, and neither of those here is a version anybody ships. The artifact's
+# own name carries the commit, so a file from this workflow can never be mistaken for a release.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Branch or tag to compile. Empty means the ref this dispatch was made on. A branch dispatch needs this: GitHub only starts a workflow that exists on the default branch, and it answers 422 on a branch ref.'
+        required: false
+        default: ''
+        type: string
+      version:
+        description: 'versionName to compile with - a build-check value, nothing is published'
+        required: false
+        default: '0.0.0-buildcheck'
+        type: string
+      version_code:
+        description: 'versionCode to compile with - a build-check value, nothing is published'
+        required: false
+        default: '1'
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  # ONE OWNER PER VERSION. This was `${{ github.workflow }}-${{ github.ref }}-${{ github.run_id }}`, and a
+  # group that carries the run id is a group no second run can ever join - so two dispatches for one version
+  # each built every leg and then argued at the tag guard, which is the last line of defence rather than the
+  # first. Measured 2026-12-17: Al-Hayat Room 1.5.25 was cut twice; both runs built all three platforms and
+  # published their assets, and the second died at finalize with "alhayat-room-desktop-v1.5.25 already names
+  # 6017f39968d1..., and this job built 205219e1cb47...". The tag guard refusing to move was right, and it
+  # should never have been reached.
+  #
+  # Keyed on the version now, so a second dispatch for the same version supersedes the first while it is
+  # still building rather than after it has published. The cost is named: a run superseded mid-build is
+  # killed where it stands. Nothing is half-published by that, because the tag is created and the release
+  # finalised only in finalize, so a killed build leaves nothing behind but its own logs. A different
+  # version runs in parallel, as it should.
+  group: ${{ github.workflow }}-${{ inputs.version || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # The commit this job built, so the job after it photographs that commit and not whatever the branch
+    # says a few minutes later: run 49789644713 built d9734f6 and its smoke job checked out fa2a61e, which
+    # main had moved to by then, and then could not find the artifact named after the build.
+    outputs:
+      tree: ${{ steps.tree.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The branch to compile, named by the dispatch rather than implied by the ref it was made on:
+          # a workflow is only startable from the default branch, so the branch under test travels as an
+          # input and the checkout honours it. Empty means the ref the dispatch was made on.
+          ref: ${{ inputs.ref || github.ref }}
+
+      - name: The tree this run builds, named from the checkout rather than from the dispatch
+        id: tree
+        shell: bash
+        # The dispatch ref and the tree are two different things: a branch dispatch starts this workflow
+        # from main and checks the branch out, so ${{ github.sha }} names main while the build is the
+        # branch. Every artifact and every log line carries the commit that was actually built.
+        run: |
+          set -euo pipefail
+          SHA=$(git rev-parse HEAD)
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "this run builds $SHA ($(git log -1 --format=%s | cut -c1-80))"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: The Android SDK the app declares it compiles against
+        shell: bash
+        run: |
+          set -euo pipefail
+          # compileSdk is 33 in app/build.gradle, so the platform installed here is the one the file
+          # names rather than the newest one on the runner: a build that compiles against a platform the
+          # app never declares proves less than it looks like it proves.
+          SM=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}" -name sdkmanager -type f 2>/dev/null | head -1)
+          [ -n "$SM" ] || { echo "FAIL: no sdkmanager on this runner, so nothing was compiled"; exit 1; }
+          yes | "$SM" --licenses >/dev/null 2>&1 || true
+          "$SM" "platforms;android-33" "build-tools;33.0.2" > /tmp/sdk.log 2>&1 || { tail -20 /tmp/sdk.log; echo "FAIL: the SDK could not be completed with android-33 and build-tools 33.0.2"; exit 1; }
+          echo "sdk: $(ls "${ANDROID_HOME:-/usr/local/lib/android/sdk}/platforms" 2>/dev/null | tr '\n' ' ')"
+
+      - name: The lessons and the strings, from the page's own files
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The app carries no copy of a lesson; content.js and i18n.js in alhayat-room/ are the one
+          # place they are written. The same generator the publish path runs, so this check compiles the
+          # app the release would build rather than a different one.
+          node tools/alhayat-room/gen-android-content.mjs
+          test -s alhayat-room-android-src/app/src/main/assets/content.json || { echo "FAIL: no content.json was generated"; exit 1; }
+          test -s alhayat-room-android-src/app/src/main/assets/i18n.json || { echo "FAIL: no i18n.json was generated"; exit 1; }
+
+      - name: The classroom page, fetched the way the build fetches it
+        shell: bash
+        run: |
+          set -euo pipefail
+          # build-apk.sh fetches this at build time and refuses bytes without a classroom stamp, and the
+          # tree copy is deliberately not used: a build from the tree would ship a stale classroom inside
+          # a current app. The same fetch runs here, so this check proves the CI environment can reach
+          # the host - and an APK from this workflow carries a real classroom page rather than none.
+          ASSETS=alhayat-room-android-src/app/src/main/assets
+          test -f "$ASSETS/app.html" || { echo "FAIL: no app.html in the tree at $ASSETS"; exit 1; }
+          URL="${AH_CLASSROOM_URL:-https://alhayat-789.pages.dev/}"
+          curl -fsSL --max-time 120 "$URL" -o "$ASSETS/classroom.html" \
+            || { echo "COULD-NOT-RUN: the classroom page could not be fetched from $URL in this environment, so this build has no classroom in it and nothing here is a verdict on the app"; exit 3; }
+          STAMP=$(grep -o 'alhayat-web-[0-9][0-9.]*' "$ASSETS/classroom.html" | sort -u | tail -1)
+          case "$STAMP" in
+            alhayat-web-2.*) ;;
+            *) echo "FAIL: $ASSETS/classroom.html does not carry a classroom stamp (found: ${STAMP:-none})"; exit 1 ;;
+          esac
+          echo "classroom page: $STAMP, $(wc -c < "$ASSETS/classroom.html") bytes, sha256 $(sha256sum "$ASSETS/classroom.html" | cut -d' ' -f1)"
+
+      - name: Compile it
+        working-directory: alhayat-room-android-src
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf 'sdk.dir=%s\n' "${ANDROID_HOME:-/usr/local/lib/android/sdk}" > local.properties
+          # assembleDebug, not assembleRelease: the release variant wants the fleet keystore, and this job
+          # must not need a signing identity to answer whether the source compiles. The version properties
+          # are the build-check values above - build.gradle refuses to build without them, and a build that
+          # cannot say which version it is has no business producing anything.
+          ./gradlew --no-daemon assembleDebug \
+            -PahVersionName="${{ inputs.version }}" \
+            -PahVersionCode="${{ inputs.version_code }}"
+
+      - name: The APK, kept and never published
+        uses: actions/upload-artifact@v4
+        with:
+          name: alhayat-room-buildcheck-${{ steps.tree.outputs.sha }}
+          path: alhayat-room-android-src/app/build/outputs/apk/debug/*.apk
+          retention-days: 14
+          if-no-files-found: error
+
+  # Nobody had seen the app run. The compile job answers whether javac accepts the source and stops there,
+  # so a build that compiles and a screen that never draws were the same shade of green. This job boots a
+  # guest, installs the APK the compile job kept, opens it, and photographs what the app actually shows:
+  # the entry screen, the rooms screen and the classroom. The pictures are the deliverable - the step is
+  # not evidence of anything without them, and the artifact upload refuses to pass with no files.
+  #
+  # It reuses ./.github/actions/android-emu rather than booting an emulator of its own: one definition of
+  # KVM, adb, the boot timeout and the quiet flags for every Android lane here, and the gate-timeout and
+  # exit-3 summary come with it. That action refuses a workspace whose tools would come from the tree under
+  # test, so the harness is checked out beside the tree - and since the APK travels as this run's artifact,
+  # the tree under test is not checked out here at all.
+  #
+  # Nothing is published from this job. No version is spent, no tag moves, no feed is written: it takes
+  # pictures of the build-check APK, which is a build-check version nobody ships.
+  smoke:
+    needs: compile
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      # The tree the compile job built, by commit, not by branch name: a branch can move between two jobs.
+      # The tree first, because a local action has to exist in the workspace root: `uses: ./.github/actions/
+      # android-emu` is resolved against the checked-out repository, and run 49787085606 failed with "Can't
+      # find 'action.yml' ... Did you forget to run actions/checkout" because this job checked out only the
+      # harness. Then the harness beside it, which is the copy the action runs its checkers from.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.compile.outputs.tree }}
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: harness
+
+      - name: The tree this job is looking at, named the same way the compile job named it
+        id: tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          SHA=$(git rev-parse HEAD)
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "this job photographs $SHA"
+
+      - name: The APK the compile job kept
+        uses: actions/download-artifact@v4
+        with:
+          name: alhayat-room-buildcheck-${{ steps.tree.outputs.sha }}
+          path: apk
+
+      - name: The room's own server, on this runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The screens need an account, and an account is made on the room's server. A fixture account on
+          # production is not an option, so the harness runs the room's own server here and points the debug
+          # build at it: the same server code on the same routes, reached from the guest at 10.0.2.2, which
+          # is the emulator's name for its host. Nothing in this job touches production.
+          PORT=8100 node harness/alhayat-room/server/room-server.js > /tmp/room-server.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS -m 2 http://127.0.0.1:8100/state >/dev/null 2>&1; then echo "the room server answers on 127.0.0.1:8100"; exit 0; fi
+            sleep 1
+          done
+          cat /tmp/room-server.log
+          echo "COULD-NOT-RUN: the room server never answered on 127.0.0.1:8100, so the app would have had nothing to make an account against"
+          exit 3
+
+      - name: The walk the guest will run, written down where the log can be read
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$GITHUB_WORKSPACE/smoke.sh" <<'SMOKE'
+          set -uo pipefail
+          PKG=com.alhayat.room
+          # A feed the app will really read, on this host, with a build above the one in the APK. The apk it
+          # names is a dead address on the guest on purpose: the offer, the press and the refusal are what
+          # this proves, and nothing here installs anything.
+          FEED_DIR=$(mktemp -d)
+          cat > "$FEED_DIR/version.json" <<FEED
+          {"version":"9.9.9","versionName":"9.9.9-smoke","versionCode":99999,"size":12345,
+           "sha256":"0000000000000000000000000000000000000000000000000000000000000000",
+           "apk":"http://127.0.0.1:9/none.apk",
+           "notes":{"ar":"نسخة تجريبية للاختبار","en":"A smoke build, for the walk"}}
+          FEED
+          (cd "$FEED_DIR" && python3 -m http.server 8099 >/dev/null 2>&1 &) || true
+          FEED_URL="http://10.0.2.2:8099/version.json"
+          echo "the feed this walk serves: $FEED_URL"
+          # Two addresses for one server, and they are not interchangeable: the app on the guest reaches its
+          # host at 10.0.2.2, and this walk runs on the host itself, where that address is nothing. The chat
+          # step used $BASE and could not post, so on run 49796386225 the app was never asked anything.
+          BASE=http://10.0.2.2:8100
+          HOST=http://127.0.0.1:8100
+          OUT="$GITHUB_WORKSPACE/shots"
+          mkdir -p "$OUT"
+          say() { echo "=== $*"; }
+          could() { echo "COULD-NOT-RUN: $*"; exit 3; }
+          # A failure that exists only in the job log needs admin rights to read. This puts the same
+          # sentence on the check run as an annotation, where the public API can read it.
+          # One annotation per failure, and exactly one "FAIL: " on it. This line was `echo "::error::$*";
+          # fail "FAIL: $*"` - the function calling itself with the prefix already added - so every failure
+          # path recursed until bash gave up and the check run carried ten annotations reading "FAIL: FAIL:
+          # FAIL: ..." over one sentence. The call sites pass "FAIL: ..." themselves in most places and a
+          # bare sentence in others, so the prefix is added only when it is missing.
+          fail() {
+            local m="$*"
+            case "$m" in FAIL:*) ;; *) m="FAIL: $m" ;; esac
+            echo "::error::$m"
+          }
+
+          APK=$(ls "$GITHUB_WORKSPACE"/apk/*.apk 2>/dev/null | head -1)
+          [ -n "$APK" ] || could "this run's APK is not in the workspace, so no device was asked to install anything - that is the download step, not the app"
+          say "the APK: $APK ($(stat -c%s "$APK") bytes)"
+          # The classroom is a bundled asset. Whether it is inside the APK at all is a different fact from
+          # whether the phone's own little server starts, and on the screen the two look the same: a blank
+          # WebView. So it is read off the file here, before anything runs.
+          say "classroom asset rows inside the APK: $(unzip -l "$APK" 2>/dev/null | grep -c 'assets/classroom.html' || true)"
+          say "app.html asset rows inside the APK: $(unzip -l "$APK" 2>/dev/null | grep -c 'assets/app.html' || true)"
+
+          adb get-state 2>/dev/null | grep -qx device || could "the emulator is not answering adb, so the APK was never handed to a device - that is the runner, not the app"
+          if ! adb install -r "$APK" > /tmp/install.txt 2>&1; then
+            cat /tmp/install.txt
+            fail "FAIL: the APK this run built did not install on the guest, so nothing was opened"
+            exit 1
+          fi
+          say "installed: $(tail -1 /tmp/install.txt)"
+
+          # What the APK says about itself, read on the device rather than from this workflow: the package,
+          # the activities it declares, and the one the launcher resolves.
+          say "activities this APK declares: $(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -oE 'com\.[A-Za-z0-9_.]*Activity' | sort -u | tr '\n' ' ')"
+          LAUNCHER=$(adb shell cmd package resolve-activity --brief "$PKG" 2>/dev/null | tail -1 | tr -d '\r')
+          say "the launchable activity the device resolves for $PKG: ${LAUNCHER:-<none>}"
+          [ -n "$LAUNCHER" ] || { fail "FAIL: $PKG installed but the device resolves no launchable activity, so there is no screen to photograph"; exit 1; }
+
+          # Every picture is kept with the accessibility text that was on the screen when it was taken.
+          # Every adb call in this walk is bounded. Run 49844151273 sat in this step for half an hour where
+          # the green walks take six minutes, and an adb that never returns is a walk that hangs instead of
+          # failing: no row is named, no picture is kept, and the job dies on its own timeout with nothing
+          # said. A timeout turns that into an empty read and a named row.
+          texts() {
+            timeout 30 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+            timeout 30 adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' | sed -n 's/.*text="\([^"]\{1,\}\)".*/\1/p' | grep -v '^$' | sort -u | head -40 | tr '\n' '|'
+          }
+          shot() {
+            timeout 40 adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null
+            timeout 30 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+            timeout 30 adb shell cat /sdcard/ui.xml > "$OUT/$1-ui.xml" 2>/dev/null
+            echo "  $1: $(stat -c%s "$OUT/$1.png" 2>/dev/null || echo 0) bytes | focus: $(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')"
+            echo "  $1 on screen: $(texts)"
+          }
+          # The instrument's own sentence is kept. It was thrown away here (`>/dev/null 2>&1`), so a
+          # COULD-NOT-RUN ("not on screen after 12s", exit 3) and a found-but-refused tap (exit 1) were
+          # both invisible and every red on a control read as "the app does not have it". Run 49829066394
+          # is the case: the annotation showed the rooms screen with الفصول in its accessibility text, and
+          # the tap still did not answer - the walk could not say which of the three it was, because the
+          # one line that knew had been discarded.
+          tap() { local o rc; o=$(timeout 30 python3 tools/android/tap-text.py "$1" --timeout 12 2>&1); rc=$?; echo "    tap '$1' -> exit $rc${o:+: $o}"; return $rc; }
+
+          GOT=""
+          BAD=""
+          say "1. the entry screen"
+          # Launched in Arabic, because that is what a student's phone is and what he asked to see: the
+          # guest's own locale is English, and the app follows it, so without this every picture would be
+          # the English app. A debug build takes the language from the launch; a release build ignores it.
+          adb shell am start -W -n "$LAUNCHER" --es base "$BASE" --es lang ar --es feed "$FEED_URL" 2>&1 | sed 's/^/  /'
+          # The opening, photographed before it clears. -W returns when the launch is complete and the
+          # opening holds for 1.25s after that, so this lands inside it - the one picture that shows the
+          # app has an opening rather than starting on the entry screen. If the machine is slow enough to
+          # miss the window the picture is the entry screen, which the log will show next to 1-entry.
+          shot 0-opening-ar
+          sleep 8
+          shot 1-entry-ar
+          GOT="entry"
+
+          # The installer's own switch. A person turns this on in Settings; here it is turned on for the
+          # guest, so the walk tests the app's update path rather than Android's permission dialog.
+          adb shell appops set "$PKG" REQUEST_INSTALL_PACKAGES allow >/dev/null 2>&1 || true
+
+          say "2. an account on the harness's own server, then the rooms screen"
+          # The guest renders the app in English unless its locale says otherwise, so a walk that knows only
+          # the Arabic label presses nothing at all - which is what run 49787498487 did, and its second
+          # picture is the entry screen with the text typed and no button pressed.
+          say_tap() {  # say_tap NAME LABEL...
+            local name="$1"; shift
+            local l
+            for l in "$@"; do
+              if tap "$l"; then echo "  pressed \"$l\" for $name"; return 0; fi
+            done
+            say "  no $name control answered any of: $*"
+            return 1
+          }
+          say_tap "new account" "حساب جديد" "New account" || true
+          if tap "field:name"; then adb shell input text "smoke"; else say "  the name field did not answer"; fi
+          if tap "field:pin"; then adb shell input text "1234"; else say "  the PIN field did not answer"; fi
+          adb shell input keyevent 4 >/dev/null 2>&1 || true
+          sleep 1
+          say_tap "enter the room" "ادخل الغرفة" "Enter the room" || true
+          sleep 6
+          shot 2-rooms
+          if texts | grep -qE "افتح الغرفة|الدروس|Open the room|Lessons"; then
+            GOT="$GOT rooms"; say "the rooms screen is up"
+          else
+            BAD="$BAD rooms"
+            fail "FAIL: the rooms screen never appeared after the account was made - the entry screen is still what is on the guest, and the line above says what it is showing"
+          fi
+
+          say "2a. the update line, and nothing moves until it is pressed"
+          OFFER=$(timeout 40 adb logcat -d 2>/dev/null | grep -m1 "AlHayatUpdate.*update offered" || true)
+          echo "  the app's own check said: ${OFFER:-<nothing>}"
+          if [ -z "$OFFER" ]; then
+            BAD="$BAD update-offer"
+            fail "FAIL: the app never offered the build the feed names, so the update check did not reach a prompt on the native path"
+          else
+            GOT="$GOT update-offer"
+            say "the update check offered $OFFER"
+          fi
+          if texts | grep -q "9.9.9-smoke"; then
+            shot 2a-update-line-ar
+            say "the rooms screen carries a line naming the build the feed offers"
+          else
+            BAD="$BAD update-line"
+            fail "FAIL: the check offered a build but no line on the rooms screen names it; the guest is showing: $(texts)"
+          fi
+          if tap "update-row"; then
+            sleep 2
+            shot 2a-update-confirm-ar
+            if texts | grep -q "9.9.9-smoke"; then
+              say "the confirmation names the build before anything is downloaded"
+            else
+              BAD="$BAD update-confirm"
+              fail "FAIL: pressing the update line opened nothing that names the build; the guest is showing: $(texts)"
+            fi
+            if timeout 40 adb logcat -d 2>/dev/null | grep -q "update download started"; then
+              BAD="$BAD update-downloads-early"
+              fail "FAIL: a download started while the confirmation was open, before anyone answered it"
+            else
+              say "nothing downloaded while the confirmation was open"
+            fi
+            say_tap "later" "لاحقاً" "Later" || true
+            sleep 1
+            if timeout 40 adb logcat -d 2>/dev/null | grep -q "update download started"; then
+              BAD="$BAD update-later"
+              fail "FAIL: Later started a download"
+            else
+              say "Later downloaded nothing"
+            fi
+            tap "update-row" || true
+            sleep 2
+            say_tap "update" "تحديث" "Update" || true
+            sleep 10
+            if timeout 40 adb logcat -d 2>/dev/null | grep -q "update download started: 9.9.9-smoke"; then
+              GOT="$GOT update-start"
+              say "the press started the download of the build it named"
+            else
+              BAD="$BAD update-start"
+              fail "FAIL: pressing Update did not start the download - the log has no 'update download started' for 9.9.9-smoke"
+            fi
+            if timeout 40 adb logcat -d 2>/dev/null | grep -q "update failed: failed download"; then
+              say "the download failed and the updater reported which step failed"
+            else
+              BAD="$BAD update-failure"
+              fail "FAIL: the dead address was never reported back to the shell as a download failure"
+            fi
+            if texts | grep -qE "النزيل وقف|The download stopped"; then
+              shot 2a-update-failed-ar
+              GOT="$GOT update-words"
+              say "the line says why in words a person can act on"
+            else
+              BAD="$BAD update-words"
+              fail "FAIL: the failure never became a sentence on the screen; the guest is showing: $(texts)"
+            fi
+          else
+            BAD="$BAD update-row-control"
+            fail "FAIL: no update-row control answered on the rooms screen, so the offer was never pressed"
+          fi
+          # The feed server this row started is killed here. A background process that never exits keeps the
+          # step open after the walk is done, which looks exactly like a walk that hung.
+          pkill -f "http.server 8099" >/dev/null 2>&1 || true
+
+          # Both palettes, on the rooms screen, where the two switches live, with the language the launch asked for. The theme
+          # control says in its own accessibility label which palette the app is in, so the file names are
+          # what the app reported rather than what the walk assumed.
+          THEME=$(timeout 30 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; timeout 30 adb shell cat /sdcard/ui.xml 2>/dev/null | grep -o 'theme-toggle [a-z]*' | head -1 | awk '{print $2}')
+          shot "2-rooms-ar-${THEME:-unknown}"
+          if tap "theme-toggle"; then
+            sleep 2
+            THEME2=$(timeout 30 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; timeout 30 adb shell cat /sdcard/ui.xml 2>/dev/null | grep -o 'theme-toggle [a-z]*' | head -1 | awk '{print $2}')
+            shot "2-rooms-ar-${THEME2:-unknown}"
+            tap "theme-toggle" || true
+            sleep 1
+          else
+            say "  the theme switch did not answer on the entry screen"
+          fi
+
+          say "2b. the room's own lessons, native"
+          if say_tap "room lessons" "room-lessons" "دروس الغرفة"; then
+            sleep 4
+            shot 2b-room-subjects-ar
+            if texts | grep -q "دروس الغرفة"; then
+              say "the room's subjects screen is up, under its own header"
+            else
+              BAD="$BAD room-subjects"
+              echo "the room's subjects screen did not come up with its own header"
+            fi
+            if texts | grep -qE "English|الانجليزي"; then
+              say "the six subjects are listed with the pack's own names"
+            else
+              BAD="$BAD room-subjects-names"
+              echo "the subjects list did not show a subject name"
+            fi
+            # Back to the rooms screen, and PROVED back. The classroom's own control lives on the rooms
+            # screen, so a walk that assumed it was back blames the app for a screen it never left: run
+            # 49824301377 failed the classroom row with "no الفصول control answered" while the guest was
+            # still showing the subjects screen, whose own رجوع is the control that had not taken effect.
+            # Six two-second reads, and the row names what is on the screen when it fails, so the next red
+            # here says which screen it was standing on instead of asserting it was the rooms screen.
+            tap "رجوع" || tap "Back" || true
+            BACK_OK=0
+            for _i in 1 2 3 4 5 6; do
+              sleep 2
+              if texts | grep -qE "افتح الغرفة|Open the room"; then BACK_OK=1; break; fi
+            done
+            if [ "$BACK_OK" = 1 ]; then
+              say "the subjects screen's back returned to the rooms screen"
+            else
+              BAD="$BAD room-subjects-back"
+              fail "FAIL: the subjects screen's back control did not return to the rooms screen in 12s - the guest is showing: $(texts)"
+            fi
+          else
+            BAD="$BAD room-lessons-control"
+            fail "FAIL: no room-lessons control answered on the rooms screen - the guest is showing: $(texts)"
+          fi
+
+          say "3. the classroom"
+          # The classroom's own entry, by the label the app carries: الفصول / Classroom. It was الدروس /
+          # Lessons until the room's lessons got their own screen (دروس الغرفة / Room lessons) and the two
+          # stopped being the same word - measured on run 49821416507, whose rooms screen reads الحياة,
+          # مفيش حد في الغرفة, افتح الغرفة, دروس الغرفة, الفصول and nothing called الدروس. The matcher names
+          # this one control and no other: a pattern that accepted anything containing دروس would also match
+          # the lessons screen's own button, and the walk would then prove the wrong screen and pass.
+          # ONE EXPERIMENT, TWO TAPS, BOTH PRINTED. Two runs have now died here with الفصول visibly in the
+          # dump, and the bounds are not the explanation: [42,615][678,706], centre (360,660), well inside a
+          # 720x1280 root. So the question is whether the instrument's text-to-bounds step fails or whether
+          # the screen is refusing presses at that moment. When the text tap does not answer, the same
+          # control is tapped by the centre of its own bounds, read straight out of the live dump with no
+          # text matching involved, and both verdicts are printed side by side. tap-text.py is untouched:
+          # the exit code line it now prints is what makes the two distinguishable at all.
+          CLASS_TEXT=no
+          if say_tap "الفصول" "Classroom"; then CLASS_TEXT=yes; fi
+          CLASS_COORD=not-run
+          if [ "$CLASS_TEXT" = no ]; then
+            XY=$(adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' | grep 'text="الفصول"' | head -1 | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1 | sed -E 's/[^0-9]+/ /g' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}')
+            if [ -n "${XY:-}" ]; then
+              # The display, and whether that centre is inside it. A control below the fold still appears in
+              # the dump with bounds outside the screen, and `adb shell input tap` with an off-screen y exits
+              # 0 - so a walk can believe it pressed something nothing received. This line is what separates
+              # that from a press that lands and is swallowed by something above the control.
+              SIZE=$(adb shell wm size 2>/dev/null | sed -n 's/^Physical size: *//p' | tail -1)
+              CX=${XY% *}; CY=${XY#* }
+              if [ -n "${SIZE:-}" ]; then
+                W=${SIZE%x*}; H=${SIZE#*x}
+                INSIDE=no
+                if [ "${CX:-0}" -lt "${W:-0}" ] && [ "${CY:-0}" -lt "${H:-0}" ]; then INSIDE=yes; fi
+                say "  display $SIZE; tapped centre ($CX,$CY); inside the display: $INSIDE"
+              else
+                say "  display size could not be read from the guest, so whether ($CX,$CY) is inside it was not measured"
+              fi
+              say "  the same control by coordinate: الفصول centre $XY"
+              adb shell input tap $XY
+              sleep 8
+              if texts | grep -qE "Lessons|الدروس|Back|رجوع"; then CLASS_COORD=yes; else CLASS_COORD=no; fi
+              shot 3-classroom-by-coordinate
+            else
+              say "  the dump carried no الفصول bounds, so no coordinate tap was made"
+            fi
+          fi
+          say "  classroom: text tap $CLASS_TEXT | coordinate tap $CLASS_COORD"
+          if [ "$CLASS_TEXT" = yes ] || [ "$CLASS_COORD" = yes ]; then
+            sleep 9
+            shot 3-classroom
+            if texts | grep -qE "Lessons|الدروس|Back|رجوع"; then :; else
+              BAD="$BAD classroom-screen"
+              fail "FAIL: the classroom screen never came up - the lessons control was pressed and the screen is not the classroom"
+            fi
+            # The WebView's contents are not in the accessibility tree, so its first paint is read off the
+            # picture: a blank classroom is one or two colours, a painted one is dozens.
+            PAINT=$(python3 "$GITHUB_WORKSPACE/paint.py" "$OUT/3-classroom.png" 2>/dev/null || echo 0)
+            echo "  the classroom's lower screen carries $PAINT distinct colours"
+            if [ "${PAINT:-0}" -lt 8 ]; then
+              BAD="$BAD classroom-paint"
+              fail "FAIL: the classroom's first paint is missing - $PAINT distinct colours in the picture, which is a blank WebView, not a classroom"
+            fi
+            # A blank classroom and a classroom whose asset is missing look identical on the screen and
+            # different here: the WebView's own load failures are in logcat.
+            adb logcat -d -v time > "$OUT/classroom-logcat.txt" 2>/dev/null || true
+            adb logcat -d 2>/dev/null | grep -iE "chromium|webview|ERR_|net::|console" | tail -60 > "$OUT/classroom-webview.txt" || true
+            GOT="$GOT classroom"
+            say "the classroom control answered"
+          else
+            BAD="$BAD classroom-control"
+            fail "FAIL: no الفصول/Classroom control answered on the screen the walk was standing on, so the classroom was never opened - the guest is showing: $(texts)"
+          fi
+
+          # Step 3 left the app on the classroom, so the room is two presses away and the first of them is
+          # the one that was missing: run 49794212822 went straight from the classroom to "open the room",
+          # found nothing on screen, and failed the chat step for a reason that was the walk's, not the app's.
+          say "4. back out of the classroom, then the room, two people"
+          say_tap "back from the classroom" "رجوع" "Back" || true
+          sleep 3
+          if texts | grep -qE "افتح الغرفة|الدروس|Open the room|Lessons"; then
+            say "back on the rooms screen"
+          else
+            BAD="$BAD back-from-classroom"
+            echo "the classroom's back control did not return to the rooms screen"
+          fi
+          say_tap "open the room" "افتح الغرفة" "Open the room" || true
+          sleep 5
+          shot 4-room
+          # The second person is a plain client on the same server: no browser, no app, the same /send route
+          # a phone uses. Nothing here is special-cased for a test.
+          HARNESS_TEXT="harness-$(date +%s)"
+          curl -fsS -m 5 -X POST "$HOST/send" -H 'content-type: application/json' \
+            -d "{\"text\":\"$HARNESS_TEXT\",\"name\":\"harness\",\"device\":\"harness\"}" > /dev/null 2>&1 \
+            || could "the harness could not post to the room server it started, so nothing was asked of the app"
+          sleep 3
+          shot 5-received
+          if texts | grep -q "$HARNESS_TEXT"; then
+            GOT="$GOT room"; say "the app showed a message another person sent: $HARNESS_TEXT"
+          else
+            BAD="$BAD chat-receive"
+            echo "the app is in the room and never showed the message the other person sent ($HARNESS_TEXT)"
+          fi
+
+          say "5. and the other way: the app sends and the harness must receive"
+          APP_TEXT="app-$(date +%s)"
+          (curl -fsS -m 25 -N "$HOST/events?name=harness&device=harness2" > "$OUT/app-stream.txt" 2>/dev/null &) || true
+          sleep 2
+          if tap "message-field"; then adb shell input text "$APP_TEXT"; else say "  the message field did not answer"; fi
+          # Only close the keyboard if one is actually up: a BACK press with no keyboard is a BACK press on
+          # the screen, which leaves the room and makes the send tap fail for the wrong reason.
+          if adb shell dumpsys input_method 2>/dev/null | grep -q "mInputShown=true"; then
+            adb shell input keyevent 4 >/dev/null 2>&1 || true
+            sleep 1
+          fi
+          say_tap "send" "ابعت" "Send" || true
+          sleep 4
+          shot 6-sent
+          if grep -q "$APP_TEXT" "$OUT/app-stream.txt" 2>/dev/null; then
+            say "the harness received the app's message on the room's stream: $APP_TEXT"
+          else
+            BAD="$BAD chat-send"
+            echo "the app's message never reached another client on the room's stream ($APP_TEXT)"
+          fi
+
+          say "6. الكود from inside the room, and a real back press out of it"
+          # The code section is the room's own screen, so this row runs where the room is. It used to run
+          # straight after the rooms screen's own rows, and run 49831576245 failed it there with "no
+          # room-code control answered" while the walk was standing on the rooms screen, which has no such
+          # control - the red was the walk's, and it said nothing about the screen it was meant to test.
+          if say_tap "room code" "room-code" "الكود" "Code"; then
+            sleep 6
+            shot 7-room-code-ar
+            # the way out is the system's back, not the header button: a page with no exit of its own is
+            # how 3.37 MB of it became unreachable in the first place
+            adb shell input keyevent 4 >/dev/null 2>&1 || true
+            sleep 3
+            shot 7-back-in-room-ar
+            FOCUS=$(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')
+            say "  after the back press, the focused window is: $FOCUS"
+            # Two failures, named apart: the app still being open, and being back where it started.
+            case "$FOCUS" in
+              *com.alhayat.room*) ;;
+              *) BAD="$BAD code-back"; fail "FAIL: the back press out of the code section left the app - focused window: $FOCUS" ;;
+            esac
+            if texts | grep -qE "ابعت|Send|اكتب رسالة|Write a message"; then
+              GOT="$GOT code"; say "back in the room after the system's own back press"
+            else
+              BAD="$BAD code-back-screen"
+              fail "FAIL: the back press did not return to the room; the guest is showing: $(texts)"
+            fi
+          else
+            BAD="$BAD room-code-control"
+            fail "FAIL: no room-code control answered on the room screen - the guest is showing: $(texts)"
+          fi
+
+          adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
+          say "captured: $GOT"
+          say "kept: $(ls -1 "$OUT" | tr '\n' ' ')"
+          # The pictures are the deliverable, and they are also the assertion: a run that kept three
+          # pictures of the wrong screens is not a green. Everything above that failed is named here.
+          if [ -n "$BAD" ]; then
+            fail "FAIL: the walk did not reach:$BAD. The pictures it did take are in the artifact; a green here would have said the app was fine on screens it never showed."
+            exit 1
+          fi
+          say "every screen in the walk was reached and photographed"
+          SMOKE
+          cat > "$GITHUB_WORKSPACE/paint.py" <<'PAINT'
+          import sys, zlib, struct
+          # How many distinct colours are on the lower part of a screenshot. A painted screen has text and
+          # syntax colours in it; a blank WebView is one or two colours. This is the measurement the walk
+          # uses for "the classroom's first paint arrived", because a WebView's contents are not in the
+          # accessibility tree and a green that only means "the app did not crash" is what we are removing.
+          d = open(sys.argv[1], 'rb').read()
+          assert d[:8] == b'\x89PNG\r\n\x1a\n', "not a png"
+          i = 8; w = h = None; idat = b''; ct = None
+          while i < len(d):
+              ln = struct.unpack('>I', d[i:i+4])[0]; typ = d[i+4:i+8]; data = d[i+8:i+8+ln]; i += 12 + ln
+              if typ == b'IHDR':
+                  w, h, bd, ct, _, _, inter = struct.unpack('>IIBBBBB', data)
+                  assert bd == 8 and inter == 0 and ct in (2, 6), (bd, ct, inter)
+              elif typ == b'IDAT': idat += data
+              elif typ == b'IEND': break
+          raw = zlib.decompress(idat); bpp = 3 if ct == 2 else 4; stride = w * bpp
+          out = bytearray(h * stride); prev = bytearray(stride); pos = 0
+          for y in range(h):
+              f = raw[pos]; pos += 1
+              line = bytearray(raw[pos:pos+stride]); pos += stride
+              if f == 1:
+                  for x in range(bpp, stride): line[x] = (line[x] + line[x-bpp]) & 0xFF
+              elif f == 2:
+                  for x in range(stride): line[x] = (line[x] + prev[x]) & 0xFF
+              elif f == 3:
+                  for x in range(stride):
+                      a = line[x-bpp] if x >= bpp else 0
+                      line[x] = (line[x] + ((a + prev[x]) >> 1)) & 0xFF
+              elif f == 4:
+                  for x in range(stride):
+                      a = line[x-bpp] if x >= bpp else 0
+                      b = prev[x]; c = prev[x-bpp] if x >= bpp else 0
+                      pp = a + b - c; pa = abs(pp-a); pb = abs(pp-b); pc = abs(pp-c)
+                      pr = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
+                      line[x] = (line[x] + pr) & 0xFF
+              out[y*stride:(y+1)*stride] = line; prev = line
+          colours = set()
+          for y in range(int(h*0.30), h, 6):
+              for x in range(0, w, 6):
+                  o = y*w*bpp + x*bpp
+                  colours.add((out[o], out[o+1], out[o+2]))
+          print(len(colours))
+          PAINT
+          python3 -c "import ast,sys; ast.parse(open('$GITHUB_WORKSPACE/paint.py').read())"
+          bash -n "$GITHUB_WORKSPACE/smoke.sh"
+          echo "the walk is written and parses"
+
+      - name: Boot a guest, install it, and photograph the screens it reaches
+        uses: ./.github/actions/android-emu
+        with:
+          app-id: com.alhayat.room
+          panel: 720x1280@280
+          script: bash "$GITHUB_WORKSPACE/smoke.sh"
+
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alhayat-room-smoke-${{ steps.tree.outputs.sha }}
+          path: shots/
+          if-no-files-found: error
+          retention-days: 14

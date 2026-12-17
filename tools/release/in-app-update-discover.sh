@@ -10,6 +10,56 @@
 # Exit 0 if the app was installed, launched and the tree was read at least once; 3 if it could not be.
 set -uo pipefail
 ADB=${ADB:-adb}
+# One case per refusal below, through this script's own entry point. A refusal that has never fired is the
+# same blindness as a reading that cannot look: nobody knows whether it fires, what it prints, or whether it
+# would fire for the wrong reason. The stubs are the device and the APK, so the cases need neither.
+selftest() {
+  local T FIX FAILS=0 CASES=0 name want rc out
+  T=$(mktemp -d) || { echo "COULD-NOT-RUN: no temporary directory"; return 3; }
+  FIX="$(dirname "${BASH_SOURCE[0]}")/../android/self-update/alhayat/AlHayat-2.5.0-vc16.apk"
+  if [ ! -f "$FIX" ]; then
+    echo "COULD-NOT-RUN: the fixture APK is not at $FIX, so the two refusals that need a real package name cannot be made to fire"
+    rm -rf "$T"; return 3
+  fi
+  printf 'not an apk\n' > "$T/text.apk"
+  cat > "$T/adb" <<'STUB'
+#!/usr/bin/env bash
+args="$*"
+case "$args" in
+  "install -r"*) cat "$ADB_INSTALL" 2>/dev/null; exit 0 ;;
+  *resolve-activity*) cat "$ADB_ACT" 2>/dev/null; exit 0 ;;
+  *dumpsys*) printf 'versionName=1.10.38\r\n'; exit 0 ;;
+  *) exit 0 ;;
+esac
+STUB
+  chmod +x "$T/adb"
+  case_run() { # name want-phrase install-output activity-output -- <args...>
+    name="$1"; want="$2"; local inst="$3" act="$4"; shift 4
+    CASES=$((CASES+1))
+    printf '%s\n' "$inst" > "$T/install.txt"
+    printf '%s\n' "$act" > "$T/act.txt"
+    out=$(ADB="$T/adb" ADB_INSTALL="$T/install.txt" ADB_ACT="$T/act.txt" bash "${BASH_SOURCE[0]}" "$@" 2>&1)
+    rc=$?
+    if [ "$rc" -ne 3 ]; then
+      echo "FAIL: $name - exit $rc, wanted 3 (the refusal did not fire)"; printf '%s\n' "$out" | sed 's/^/    /' | tail -4; FAILS=$((FAILS+1)); return
+    fi
+    case "$out" in
+      *"$want"*) echo "PASS: $name (exit 3, said \"$want\")" ;;
+      *) echo "FAIL: $name - exit 3 was right and the sentence was not: wanted \"$want\""; printf '%s\n' "$out" | sed 's/^/    /' | tail -4; FAILS=$((FAILS+1)) ;;
+    esac
+  }
+  case_run "no APK at the path given"            "no APK at"                       "" "" --apk "$T/nope.apk" --out "$T/o1"
+  case_run "no --out directory"                  "no --out directory"              "" "" --apk "$FIX"
+  case_run "an APK whose package cannot be read" "could not read a package name"   "" "" --apk "$T/text.apk" --out "$T/o3"
+  case_run "the older build does not install"    "the older build did not install" "Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE]" "" --apk "$FIX" --out "$T/o4"
+  case_run "the package resolves no activity"    "resolves no launchable activity" "Success" "" --apk "$FIX" --out "$T/o5"
+  rm -rf "$T"
+  echo
+  if [ "$FAILS" -gt 0 ]; then echo "FAIL: $FAILS of $CASES refusals did not fire as they say they do"; return 1; fi
+  echo "PASS: all $CASES refusals fire, each with the sentence it prints"
+  return 0
+}
+
 APK=""; OUT=""; SETTLE=6; TAPS=()
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -19,6 +69,7 @@ while [ $# -gt 0 ]; do
     --tap-text) TAPS+=("$2"); shift 2 ;;
     --tap-xy) TAPS+=("xy:$2"); shift 2 ;;
     --tap-key) TAPS+=("key:$2"); shift 2 ;;
+    --selftest) selftest; exit $? ;;
     *) echo "unknown argument: $1"; exit 3 ;;
   esac
 done
@@ -52,8 +103,25 @@ else
   echo "install permission: granted REQUEST_INSTALL_PACKAGES to $PKG after the install, on this emulator only - $($ADB shell appops get "$PKG" REQUEST_INSTALL_PACKAGES 2>/dev/null | tr -d '\r')"
 fi
 
+# The notification the app posts after an update needs POST_NOTIFICATIONS, and the app asks for it on first
+# launch - which, in this harness, is a launch of the OLD build, before the ask existed. So the grant is made
+# here the way a person makes it, and on this emulator only, exactly as REQUEST_INSTALL_PACKAGES is above.
+# Without it the receiver fires and the notice is dropped by the platform, which is what run 49426097896 showed:
+# "Start proc ... AfterUpdateReceiver" then "Abort background activity starts", and no notice in the shade.
+NOTIF=$($ADB shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS 2>&1 | tr -d '\r' || true)
+case "$NOTIF" in
+  *Error*|*Exception*|*denied*) echo "notification permission: the grant did not take - ${NOTIF:-no output}; the post-update notice cannot be measured in this run" ;;
+  *) echo "notification permission: granted POST_NOTIFICATIONS to $PKG, on this emulator only - $($ADB shell dumpsys package "$PKG" 2>/dev/null | grep -m1 -o 'android.permission.POST_NOTIFICATIONS: granted=[a-z]*' | tr -d '\r')" ;;
+esac
+
 ACT=$($ADB shell cmd package resolve-activity --brief "$PKG" 2>/dev/null | tail -1 | tr -d '\r')
 [ -n "$ACT" ] || cannot "the device resolves no launchable activity for $PKG"
+# Android's immersive-mode cling covers the app on the first launch that goes full screen: run 49349580768
+# opened 1.10.38 and the dump read "Viewing full screen / To exit, swipe down from the top. / GOT IT" - the
+# system's own dialog, with the app's page behind it. A tap aimed at the app then lands on the cling, and the
+# harness reports that the updater was never driven, which is true but is about the instrument. The device
+# setup the control gate already uses marks the confirmation as done, so the cling never appears here either.
+$ADB shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
 $ADB shell am start -W -n "$ACT" >/dev/null 2>&1
 sleep "$SETTLE"
 
@@ -198,4 +266,27 @@ PY
 done
 
 echo "installed versionName at the end: $(ver)"
+# The page's own log, kept because the screen cannot say why it changed. On 14 December the update card was
+# on the tree with an Update button on it, and four seconds later the tap found nothing and the next dump was
+# the splash screen: something reloaded the page, and a screenshot cannot name it. The app writes every OTA
+# event through console.log (otaNote), which the WebView forwards to logcat under the chromium tag, so the
+# console lines are pulled out here and kept beside the frames.
+# Whether the notice actually reached the shade, asked of the system rather than inferred from a log line:
+# the update proof exists to show that a person is told, and "no line in logcat" is not the same answer as
+# "not in the shade".
+$ADB shell dumpsys notification --noredact 2>/dev/null | grep -iE 'pkg=com.aethon.lucid|android.title=|android.text=' > "$OUT/notifications.txt" 2>/dev/null || true
+if [ -s "$OUT/notifications.txt" ]; then
+  echo "notifications: the app has $(grep -ci 'pkg=com.aethon.lucid' "$OUT/notifications.txt") notification record(s) in the shade"
+  grep -iE 'android.title=|android.text=' "$OUT/notifications.txt" | head -4 | sed 's/^/  /'
+else
+  echo "notifications: no notification record for the app was found in the shade"
+fi
+$ADB logcat -d -t 6000 > "$OUT/logcat.txt" 2>/dev/null || true
+if [ -s "$OUT/logcat.txt" ]; then
+  grep -iE 'chromium|console' "$OUT/logcat.txt" > "$OUT/console.txt" 2>/dev/null || true
+  echo "console: $(wc -l < "$OUT/console.txt" 2>/dev/null || echo 0) line(s) kept in console.txt"
+  grep -oiE 'ota[A-Za-z]*[^"]{0,120}' "$OUT/console.txt" 2>/dev/null | head -12 | sed 's/^/  /' || true
+else
+  echo "console: logcat could not be read, so nothing about what the page did is kept"
+fi
 echo "wrote $(ls -1 "$OUT" | wc -l) file(s) to $OUT"

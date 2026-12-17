@@ -1,0 +1,229 @@
+name: Desktop dmg - mount it, launch the app, photograph it
+# Every dmg we publish is opened by nobody. Windows and Linux each have an install proof; macOS has had none,
+# so "tested on every system" has been true for two of three for as long as dmgs have shipped. A mac runner is
+# available on this plan (the mac build legs already run on macos-15-intel), so this is a gap that was chosen,
+# not one that was forced - and this leg closes it for every product that ships a dmg, not just LUCID.
+#
+# It proves a published artifact rather than gating a cut: pass the tag, the asset name and the sha256, and it
+# refuses anything that is not that file. What it does is what a person does - mount the dmg, copy the app to
+# /Applications, open it - and then it reads the bundle's own version and photographs the screen. A black
+# screenshot fails rather than passing as a picture of a dark app.
+#
+# Three outcomes, as everywhere else in this repo: 0 the app installed, opened and drew; 1 something in that
+# chain failed and the step names what it saw; 3 the runner could not look (no window server, no screenshot
+# tool), which is neither a pass nor a failure and must never be reported as one.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Published release tag, e.g. lucid-desktop-v1.10.38'
+        required: true
+        type: string
+      asset:
+        description: 'The .dmg to prove, exactly as the release names it, e.g. LUCID-1.10.38-arm64.dmg'
+        required: true
+        type: string
+      sha256:
+        description: 'The sha256 that asset must have, so this proof cannot test a different file'
+        required: true
+        type: string
+      app:
+        description: 'The app bundle inside the dmg, e.g. LUCID.app'
+        required: true
+        type: string
+      version:
+        description: 'The CFBundleShortVersionString the app must report, e.g. 1.10.38'
+        required: true
+        type: string
+      product:
+        description: 'Label used for the evidence artifact, e.g. lucid'
+        required: true
+        type: string
+      check:
+        description: 'launch = mount, install, open it and photograph it; wellformed = mount and inspect the bundle without launching it (the only option for an architecture whose runners are not free)'
+        required: false
+        default: 'launch'
+        type: choice
+        options:
+          - launch
+          - wellformed
+      arch:
+        description: 'Only read in wellformed mode: the architecture the main executable must carry, e.g. arm64 or x86_64'
+        required: false
+        default: 'arm64'
+        type: string
+      runner:
+        # Measured 14 Dec: macos-15 is arm64, and the first run of this leg sat in the queue for 15 minutes
+        # and was then cancelled with "The job was not acquired by Runner of type hosted even after multiple
+        # attempts", with GitHub's own note that arm64 macOS runners are capacity-constrained. The intel label
+        # is the one the mac build legs already use and it starts. A dmg proves only on its own architecture,
+        # so an arm64 dmg needs macos-15 and may have to wait; an x64 dmg proves on macos-15-intel today.
+        description: 'Runner label. macos-15-intel for the x64 dmg (capacity available); macos-15 for the arm64 dmg (arm64 capacity is constrained)'
+        required: false
+        default: 'macos-15-intel'
+        type: string
+permissions:
+  contents: read
+concurrency:
+  # One run per workflow per ref, and a new push supersedes its predecessor: this checks and reports and
+  # publishes nothing (tools/ci/concurrency-rule.md, rules 1 and 2).
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 30
+    steps:
+      - name: Fetch the published dmg and refuse anything that is not the file this run was told to test
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/proof"
+          gh release download "${{ inputs.tag }}" --repo "${{ github.repository }}" \
+            --pattern "${{ inputs.asset }}" --dir "$RUNNER_TEMP/proof" --clobber
+          DMG="$RUNNER_TEMP/proof/${{ inputs.asset }}"
+          test -f "$DMG" || { echo "FAIL: the release ${{ inputs.tag }} carries no ${{ inputs.asset }}"; exit 1; }
+          GOT=$(shasum -a 256 "$DMG" | cut -d' ' -f1)
+          WANT="${{ inputs.sha256 }}"
+          if [ -z "$WANT" ]; then echo "FAIL: no sha256 was given, so nothing was compared"; exit 1; fi
+          if [ "$GOT" != "$WANT" ]; then
+            echo "FAIL: the dmg is not the one this run was told to test"
+            echo "      read  $GOT"
+            echo "      want  $WANT"
+            exit 1
+          fi
+          echo "dmg: $DMG $(stat -f%z "$DMG") bytes, sha256 $GOT"
+          echo "DMG=$DMG" >> "$GITHUB_ENV"
+
+      - name: Mount it and copy the app to /Applications, the way a person installs it
+        if: inputs.check == 'launch'
+        run: |
+          set -euo pipefail
+          MNT=$(mktemp -d)
+          hdiutil attach "$DMG" -nobrowse -readonly -mountpoint "$MNT" >/dev/null
+          echo "MOUNT=$MNT" >> "$GITHUB_ENV"
+          test -d "$MNT/${{ inputs.app }}" || { echo "FAIL: the dmg carries no ${{ inputs.app }}"; ls -la "$MNT"; exit 1; }
+          rm -rf "/Applications/${{ inputs.app }}"
+          cp -R "$MNT/${{ inputs.app }}" /Applications/
+          test -d "/Applications/${{ inputs.app }}" || { echo "FAIL: the app did not land in /Applications"; exit 1; }
+          echo "installed: /Applications/${{ inputs.app }}"
+          hdiutil detach "$MNT" >/dev/null || true
+
+      - name: The bundle says the version this run was told to expect
+        if: inputs.check == 'launch'
+        run: |
+          set -euo pipefail
+          PLIST="/Applications/${{ inputs.app }}/Contents/Info.plist"
+          test -f "$PLIST" || { echo "FAIL: the installed app has no Info.plist, so it is not a bundle a person can open"; exit 1; }
+          GOT=$(defaults read "$PLIST" CFBundleShortVersionString)
+          WANT="${{ inputs.version }}"
+          echo "bundle version: $GOT (expected $WANT)"
+          if [ "$GOT" != "$WANT" ]; then echo "FAIL: the app reports $GOT, this run expected $WANT"; exit 1; fi
+          # The executable the bundle names is the thing that will actually run.
+          EXEC=$(defaults read "$PLIST" CFBundleExecutable)
+          test -x "/Applications/${{ inputs.app }}/Contents/MacOS/$EXEC" || { echo "FAIL: the bundle names $EXEC and there is no executable by that name"; exit 1; }
+          echo "executable: $EXEC"
+
+      - name: Launch it the way a person does, and check it is still alive
+        if: inputs.check == 'launch'
+        run: |
+          set -euo pipefail
+          open -a "/Applications/${{ inputs.app }}" || { echo "FAIL: open refused to launch the installed app"; exit 1; }
+          sleep 25
+          # A process that starts and dies is a failure, so this is checked after the wait, not before it.
+          if ! pgrep -f "${{ inputs.app }}/Contents/MacOS/" >/dev/null; then
+            echo "FAIL: no ${{ inputs.app }} process is alive 25s after a launch from /Applications"
+            echo "      recent crash reports:"
+            ls -t ~/Library/Logs/DiagnosticReports 2>/dev/null | head -5 || true
+            exit 1
+          fi
+          pgrep -a -f "${{ inputs.app }}/Contents/MacOS/" | head -5
+
+      - name: Photograph the screen and refuse a black one
+        if: inputs.check == 'launch'
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/proof/${{ inputs.product }}-macos-running.png"
+          if ! screencapture -x "$OUT" 2>/tmp/screencapture.err; then
+            echo "COULD-NOT-RUN: screencapture failed on this runner ($(cat /tmp/screencapture.err 2>/dev/null | head -2)) - there is no window server session to photograph, so this run cannot say the app drew"
+            exit 3
+          fi
+          test -s "$OUT" || { echo "COULD-NOT-RUN: screencapture wrote no file"; exit 3; }
+          echo "screenshot: $OUT $(stat -f%z "$OUT") bytes"
+          # sips ships with macOS; converting to BMP lets the mean be computed with no extra packages.
+          sips -s format bmp "$OUT" --out "$RUNNER_TEMP/proof/shot.bmp" >/dev/null
+          # The exit code is read, not lost to set -e: 0 drew, 1 black, 3 could not look.
+          RC=0
+          python3 - "$RUNNER_TEMP/proof/shot.bmp" <<'PY' || RC=$?
+          import struct, sys
+          p = sys.argv[1]
+          d = open(p, 'rb').read()
+          if d[:2] != b'BM':
+              print('COULD-NOT-RUN: the screenshot did not convert to a bitmap this check can read')
+              sys.exit(3)
+          off = struct.unpack_from('<I', d, 10)[0]
+          w = struct.unpack_from('<i', d, 18)[0]
+          h = struct.unpack_from('<i', d, 22)[0]
+          bpp = struct.unpack_from('<H', d, 28)[0]
+          if bpp not in (24, 32):
+              print(f'COULD-NOT-RUN: the bitmap is {bpp} bits per pixel, which this check does not read')
+              sys.exit(3)
+          px = d[off:]
+          step = bpp // 8
+          total = 0; n = 0
+          stride = ((w * bpp + 31) // 32) * 4
+          for y in range(abs(h)):
+              row = px[y * stride:(y + 1) * stride]
+              for x in range(0, w * step, step):
+                  total += row[x] + row[x + 1] + row[x + 2]
+                  n += 1
+          mean = total / max(n, 1)
+          print(f'geometry {w}x{abs(h)}, mean pixel {mean:.1f} over {n} pixels')
+          # A dark app on a dark wallpaper still averages well above 8; a screen that never drew does not.
+          sys.exit(0 if mean > 8 else 1)
+          PY
+          case "$RC" in
+            0) echo "the screen drew something; the screenshot is the evidence" ;;
+            1) echo "FAIL: the screenshot is black, so it proves nothing about the app drawing"; exit 1 ;;
+            3) echo "COULD-NOT-RUN: the screenshot could not be read as a bitmap"; exit 3 ;;
+            *) echo "FAIL: the screenshot check exited $RC"; exit 1 ;;
+          esac
+
+      - name: Well-formed check - the bundle is the build it says it is, on the architecture it claims
+        # A launch proof needs a machine of that architecture; a well-formedness proof does not. This is NOT
+        # the same claim as "it launches" and must never be reported as one - but it does catch the arm64 dmg
+        # that is the wrong build, mislabelled, or missing its bundle, and those reach a user silently.
+        if: inputs.check == 'wellformed'
+        run: |
+          set -euo pipefail
+          MNT=$(mktemp -d)
+          hdiutil attach "$DMG" -nobrowse -readonly -mountpoint "$MNT" >/dev/null
+          trap 'hdiutil detach "$MNT" >/dev/null 2>&1 || true' EXIT
+          test -d "$MNT/${{ inputs.app }}" || { echo "FAIL: the dmg carries no ${{ inputs.app }}"; ls -la "$MNT"; exit 1; }
+          PLIST="$MNT/${{ inputs.app }}/Contents/Info.plist"
+          test -f "$PLIST" || { echo "FAIL: the bundle has no Info.plist"; exit 1; }
+          SHORT=$(defaults read "$PLIST" CFBundleShortVersionString)
+          BUNDLE=$(defaults read "$PLIST" CFBundleVersion)
+          EXEC=$(defaults read "$PLIST" CFBundleExecutable)
+          echo "bundle: ${{ inputs.app }} short=$SHORT bundle=$BUNDLE executable=$EXEC"
+          if [ "$SHORT" != "${{ inputs.version }}" ]; then echo "FAIL: the bundle reports $SHORT, this run expected ${{ inputs.version }}"; exit 1; fi
+          BIN="$MNT/${{ inputs.app }}/Contents/MacOS/$EXEC"
+          test -x "$BIN" || { echo "FAIL: the bundle names $EXEC and there is no executable by that name"; exit 1; }
+          ARCHS=$(lipo -archs "$BIN" 2>/dev/null || true)
+          if [ -z "$ARCHS" ]; then echo "COULD-NOT-RUN: lipo read no architectures from $BIN, so the slice was not compared"; exit 3; fi
+          echo "mach-o slices: $ARCHS (expected to include ${{ inputs.arch }})"
+          case " $ARCHS " in
+            *" ${{ inputs.arch }} "*) echo "the executable carries a ${{ inputs.arch }} slice" ;;
+            *) echo "FAIL: the dmg is labelled for ${{ inputs.arch }} and its executable carries: $ARCHS"; exit 1 ;;
+          esac
+          # The bundle identifier is what an installer, an updater and a notarisation check all key on.
+          ID=$(defaults read "$PLIST" CFBundleIdentifier)
+          echo "bundle identifier: $ID"
+          echo "VERDICT: well-formed. NOT LAUNCHED - this run does not claim the app opens."
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ inputs.product }}-macos-install-proof-${{ inputs.runner }}
+          path: ${{ runner.temp }}/proof/*

@@ -1,0 +1,191 @@
+package com.datum.alhayat.nativeui;
+
+import android.graphics.drawable.GradientDrawable;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import org.json.JSONObject;
+
+/* The opening screen: the name and PIN that already exist on the server, or a new account. The strings
+   are the page's own words, so a person who has used the browser sees the same question here. */
+final class EntryScreen implements NativeRoot.Screen {
+    private final NativeRoot root;
+    private boolean create = false;
+
+    EntryScreen(NativeRoot r) { this.root = r; }
+
+    @Override public String name() { return "entry"; }
+    @Override public NativeRoot.Screen fresh() { return new EntryScreen(root); }
+
+    @Override public boolean back() { return false; }
+
+    @Override public View build(final NativeRoot r) {
+        final Palette p = r.p;
+        ScrollView sc = new ScrollView(r.act);
+        LinearLayout col = r.column();
+        int pad = Palette.dp(r.act, 8);
+        col.setPadding(pad, pad, pad, pad);
+        sc.addView(col);
+
+        r.title(col, root.t("الحياة","Al-Hayat"), 30f, true);
+        r.body(col, root.t("مرخص من وزارة العمل","Licensed by the Ministry of Labour"));
+
+        LinearLayout card = new LinearLayout(r.act);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(p.glassPane(18, r.act));
+        int cp = Palette.dp(r.act, 16);
+        card.setPadding(cp, cp, cp, cp);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        clp.topMargin = Palette.dp(r.act, 18);
+        col.addView(card, clp);
+
+        r.title(card, root.t("اسمك إيه؟","What is your name?"), 20f, true);
+        r.body(card, root.t("الحساب بيتحفظ على السيرفر: نفس الاسم والـ PIN يفتحوا نفس الحساب ونفس تقدمك على الموبايل والكمبيوتر.","Your account lives on the server: the same name and PIN open the same account and the same progress on the phone and the computer."));
+
+        final EditText nameIn = field(r, root.t("اكتب اسمك","Your name"), false);
+        final EditText pinIn = field(r, root.t("PIN من 4 لـ 8 أرقام","PIN, 4 to 8 digits"), true);
+        /* Named the way the old native slice named them, so a harness taps the field by what a screen
+           reader would say instead of by a coordinate that moves when a font does. */
+        nameIn.setContentDescription("field:name");
+        pinIn.setContentDescription("field:pin");
+        card.addView(nameIn);
+        card.addView(pinIn);
+
+        final TextView err = new TextView(r.act);
+        err.setTextSize(12f);
+        err.setTextColor(p.textDim);
+        err.setPadding(0, Palette.dp(r.act, 8), 0, 0);
+        err.setVisibility(View.GONE);
+        card.addView(err);
+
+        LinearLayout modes = new LinearLayout(r.act);
+        modes.setOrientation(LinearLayout.HORIZONTAL);
+        final Button signIn = pill(r, root.t("دخول","Sign in"), true);
+        final Button newAcc = pill(r, root.t("حساب جديد","New account"), false);
+        LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        modes.addView(signIn, half);
+        LinearLayout.LayoutParams half2 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        half2.setMarginStart(Palette.dp(r.act, 8));
+        modes.addView(newAcc, half2);
+        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        mlp.topMargin = Palette.dp(r.act, 12);
+        card.addView(modes, mlp);
+
+        final Button go = pill(r, root.t("ادخل الغرفة","Enter the room"), true);
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, Palette.dp(r.act, 52));
+        glp.topMargin = Palette.dp(r.act, 14);
+        card.addView(go, glp);
+
+        r.body(card, root.t("أول دخول محتاج نت عشان الحساب بيتعمل على السيرفر. بعد كده الدروس والمحرر بيفتحوا من غير نت.","The first sign-in needs a connection, because the account is made on the server. After that the lessons and the editor open without one."));
+
+        final Runnable paint = new Runnable() {
+            @Override public void run() {
+                signIn.setBackground(p.rounded(create ? p.card : p.accent, 14, r.act));
+                signIn.setTextColor(create ? p.text : p.accentInk);
+                newAcc.setBackground(p.rounded(create ? p.accent : p.card, 14, r.act));
+                newAcc.setTextColor(create ? p.accentInk : p.text);
+            }
+        };
+        paint.run();
+        signIn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { create = false; paint.run(); }
+        });
+        newAcc.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { create = true; paint.run(); }
+        });
+
+        go.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                final String nm = nameIn.getText().toString().trim();
+                final String pin = pinIn.getText().toString().trim();
+                err.setVisibility(View.GONE);
+                if (nm.length() < 2) { show(err, root.t("اكتب اسمك كامل (حرفين على الأقل).","Write your full name (two letters at least).")); return; }
+                if (!pin.matches("^[0-9]{4,8}$")) { show(err, root.t("الـ PIN لازم يكون من 4 لـ 8 أرقام.","The PIN must be 4 to 8 digits.")); return; }
+                go.setEnabled(false);
+                go.setText(root.t("بيحفظ…","Saving…"));
+                new Thread(new Runnable() {
+                    @Override public void run() {
+                        String msg = null;
+                        try {
+                            JSONObject body = new JSONObject();
+                            body.put("name", nm);
+                            body.put("pin", pin);
+                            body.put("mode", create ? "create" : "login");
+                            JSONObject d = r.api.post("/account", body);
+                            if (d.optBoolean("ok")) {
+                                r.signIn(d.optString("token", ""), d.optString("name", nm));
+                                r.act.runOnUiThread(new Runnable() {
+                                    @Override public void run() { r.go(new RoomsScreen(r)); }
+                                });
+                                return;
+                            }
+                            String e = d.optString("error", "");
+                            if ("bad_input".equals(e)) msg = root.t("الاسم لازم يكون حرفين على الأقل، والـ PIN من 4 لـ 8 أرقام.","The name must be two letters at least, and the PIN 4 to 8 digits.");
+                            else if ("taken".equals(e)) msg = root.t("الاسم ده مستخدم بالفعل. اختار اسم تاني أو ادخل بالـ PIN بتاعك.","That name is already taken. Choose another, or sign in with your PIN.");
+                            else if ("wrong_pin".equals(e)) msg = root.t("الـ PIN غلط. جرّب تاني.","Wrong PIN. Try again.");
+                            else if ("no_account".equals(e)) msg = root.t("مفيش حساب بالاسم ده. اعمل حساب جديد.","No account with that name. Make a new one.");
+                            else msg = root.t("مش قادر أعمل الحساب دلوقتي. جرّب تاني لما النت يرجع.","Cannot make the account right now. Try again when the connection is back.");
+                        } catch (Exception ex) {
+                            msg = root.t("مفيش نت دلوقتي، فمش قادر أعمل الحساب. جرّب تاني لما النت يرجع.","No connection, so the account cannot be made. Try again when it is back.");
+                        }
+                        final String m = msg;
+                        r.act.runOnUiThread(new Runnable() {
+                            @Override public void run() {
+                                go.setEnabled(true);
+                                go.setText(root.t("ادخل الغرفة","Enter the room"));
+                                show(err, m);
+                            }
+                        });
+                    }
+                }).start();
+            }
+        });
+        return sc;
+    }
+
+    private void show(TextView err, String msg) {
+        err.setText(msg);
+        err.setVisibility(View.VISIBLE);
+    }
+
+    private EditText field(NativeRoot r, String hint, boolean numeric) {
+        EditText e = new EditText(r.act);
+        e.setHint(hint);
+        e.setTextSize(16f);
+        e.setTextColor(r.p.text);
+        e.setHintTextColor(r.p.textDim);
+        e.setSingleLine(true);
+        if (numeric) e.setInputType(InputType.TYPE_CLASS_NUMBER);
+        GradientDrawable bg = r.p.rounded(r.p.ground, 14, r.act);
+        bg.setStroke(Palette.dp(r.act, 1), r.p.line);
+        e.setBackground(bg);
+        int pad = Palette.dp(r.act, 14);
+        e.setPadding(pad, pad, pad, pad);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, Palette.dp(r.act, 52));
+        lp.topMargin = Palette.dp(r.act, 10);
+        e.setLayoutParams(lp);
+        return e;
+    }
+
+    private Button pill(NativeRoot r, String text, boolean accent) {
+        Button b = new Button(r.act);
+        b.setText(text);
+        b.setAllCaps(false);
+        b.setTextSize(15f);
+        b.setTextColor(accent ? r.p.accentInk : r.p.text);
+        b.setBackground(r.p.rounded(accent ? r.p.accent : r.p.card, 14, r.act));
+        b.setGravity(Gravity.CENTER);
+        b.setStateListAnimator(null);
+        return b;
+    }
+}

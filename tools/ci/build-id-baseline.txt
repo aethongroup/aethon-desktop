@@ -1,0 +1,14 @@
+cortex/desk-src/app/index.html vf84638e
+cortex/desk-src/app/sw.js vf84638e
+cortex/desk-src/app/version.json vf84638e
+cortex/site-src/public/index.html v380d969
+cortex/site-src/public/manifest-files.json v380d969
+cortex/site-src/public/sw.js v380d969
+eon-android-src/www/index.html v228b68e
+eon-android-src/www/sw.js v228b68e
+eon-android-src/www/version.json v228b68e
+eon-web/sw.js v0d347d9d
+ident-web/index.html v9d8c140
+ident-web/version.json v9d8c140
+lucid-web/index.html v9a93e58
+lucid-web/version.json v9a93e58

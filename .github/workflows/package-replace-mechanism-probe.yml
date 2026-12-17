@@ -1,0 +1,94 @@
+name: Which reopen mechanism survives a package replacement (probe app, emulator only)
+# The design question, measured instead of argued. Android kills the app when its package is replaced, and
+# Android 10+ refuses a background activity start - which is what Al-Hayat's probe (run 49511929123) recorded
+# as "Abort background activity starts from 10126". What a build CAN do about it is not settled by that one
+# reading: a notice in the shade, and a full-screen intent, are different routes to the same person.
+#
+# This builds one tiny app four times - same package, same key, same activity, same receiver class, one
+# constant apart - and runs each on a clean guest:
+#   start   open the app from the receiver (what nine of the products do today)
+#   notify  post a notice whose tap opens the app, and start nothing
+#   fsi     ask the system for a full-screen launch from that notice, and start nothing
+#   none    write the broadcast down and do nothing (what Al-Hayat does today)
+# twice: with the notification permission granted and refused, on Android 13 and Android 15 - because a notice
+# nobody may post is not a route, and a full-screen intent is a different permission on a newer system.
+#
+# Nothing here is a product, and nothing is published: the APKs are built on the runner, signed with a
+# throwaway key, and thrown away with the runner.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        include:
+          - { mode: start,  api: 33, grant: n/a }
+          - { mode: none,   api: 33, grant: n/a }
+          - { mode: notify, api: 33, grant: denied }
+          - { mode: notify, api: 33, grant: granted }
+          - { mode: fsi,    api: 33, grant: denied }
+          - { mode: fsi,    api: 33, grant: granted }
+          - { mode: start,  api: 35, grant: n/a }
+          - { mode: none,   api: 35, grant: n/a }
+          - { mode: notify, api: 35, grant: denied }
+          - { mode: notify, api: 35, grant: granted }
+          - { mode: fsi,    api: 35, grant: denied }
+          - { mode: fsi,    api: 35, grant: granted }
+    name: ${{ matrix.mode }} / api ${{ matrix.api }} / notice ${{ matrix.grant }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: harness
+      - name: Build the two probe builds this run replaces one with the other
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/android/replace/build-probe-apk.sh --mode "${{ matrix.mode }}" --version-code 1 --version-name 1.0 \
+            --target-sdk "${{ matrix.api }}" --keystore probe-pair.jks --out probe-old.apk
+          bash tools/android/replace/build-probe-apk.sh --mode "${{ matrix.mode }}" --version-code 2 --version-name 1.1 \
+            --target-sdk "${{ matrix.api }}" --keystore probe-pair.jks --out probe-new.apk
+      - name: Replace the package and read what the guest did
+        uses: ./.github/actions/android-emu
+        env:
+          MODE: ${{ matrix.mode }}
+          GRANT: ${{ matrix.grant }}
+          API_LEVEL: ${{ matrix.api }}
+          OLDER_APK: probe-old.apk
+          NEWER_APK: probe-new.apk
+          PKG: com.datum.reopenprobe
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          gate-timeout-minutes: 25
+          script: 'bash tools/android/replace/mechanism-probe.sh; rc=$?; bash tools/release/gate-exit.sh "the reopen mechanism probe, mode ${{ matrix.mode }} api ${{ matrix.api }}" "$rc" ev/mechanism-verdict.txt'
+      - name: The line this run printed
+        if: always()
+        shell: bash
+        run: |
+          if [ ! -s ev/mechanism-verdict.txt ]; then
+            echo "MECHANISM mode=${{ matrix.mode }} api=${{ matrix.api }}: did-not-come-back - the probe wrote no verdict, so this run measured nothing (harness fault, not a result)"
+            echo "- MECHANISM ${{ matrix.mode }}/api ${{ matrix.api }}: **no verdict was written** - harness fault" >> "$GITHUB_STEP_SUMMARY"
+            exit 3
+          fi
+          cat ev/mechanism-verdict.txt | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mechanism-${{ matrix.mode }}-api${{ matrix.api }}-notice-${{ contains(matrix.grant, '/') && 'n-a' || matrix.grant }}
+          path: ev/
+          if-no-files-found: warn
+          retention-days: 14

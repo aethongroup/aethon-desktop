@@ -21,9 +21,19 @@
  *   node tools/release/publish-web-release.mjs --product lucid --build 814 \
  *        --payload-tag lucide-payload-v814            # zip taken from that payload release
  *   node tools/release/publish-web-release.mjs --product lucid --build 814 --zip ./lucid-v814-web.zip
+ *   node tools/release/publish-web-release.mjs --product ident --build 506d94d --server v756d5a4 --verify-only
  *   node tools/release/publish-web-release.mjs --selftest
  *
  * Token: GITHUB_TOKEN, or --token-file <path>. Worker base: --worker, default the shared router.
+ *
+ * Document: DL_DOC_ORIGIN is required, not defaulted. It names the downloads document this release is graded
+ * against, and lucid-web-deploy.yml passes vars.DL_DOC_ORIGIN at each of its three call sites. A caller that
+ * names nothing gets COULD-NOT-RUN and exit 3 instead of a document nobody chose - the default used to be the
+ * production host, which meant a run that forgot to say which document it meant graded itself against
+ * production and reported the answer as its own. One value, the one the verifier was proved against:
+ *
+ *   DL_DOC_ORIGIN=https://datum-dl.pages.dev node tools/release/publish-web-release.mjs --product ident \
+ *        --build 506d94d --server v756d5a4 --verify-only
  */
 
 import { createHash } from 'node:crypto';

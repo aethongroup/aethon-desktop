@@ -1,0 +1,28 @@
+{
+  "product": "LUCID",
+  "note": "The one place LUCID's Android permissions are decided for the manifest both flavours share. 'declared' is what lucid-android-src/android/app/src/main/AndroidManifest.xml carries, and its permission block is generated from this file by tools/android/permissions-agree.mjs in write mode. REQUEST_INSTALL_PACKAGES is deliberately absent: main is the store flavour's manifest, and a store build that asks to install packages is asking for something Play and AppGallery both refuse, and the manifest is the part a reviewer sees. It is declared in the direct overlay only, decided in permissions-direct.json. Every entry needs a reason a person could read in a store listing.",
+  "namespace": "com.aethon.lucid",
+  "declared": [
+    {
+      "permission": "android.permission.INTERNET",
+      "why": "loads the LUCID panel the app runs from and reaches the DATUM account and task service while a task is open"
+    },
+    {
+      "permission": "android.permission.RECORD_AUDIO",
+      "why": "the page records the person's voice through getUserMedia when they press the voice button; without it the request is refused before the app can ask and the button does nothing"
+    },
+    {
+      "permission": "android.permission.POST_NOTIFICATIONS",
+      "why": "the task's report and its Stop button while the person is in another app; on Android 13 and newer the notification never appears without this, and the stop control with it"
+    },
+    {
+      "permission": "android.permission.FOREGROUND_SERVICE",
+      "why": "a task keeps running in a foreground service so it can outlive the panel and still open Settings for the person on Android 14"
+    },
+    {
+      "permission": "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
+      "why": "the service type Android 14 requires beside FOREGROUND_SERVICE for a task that is neither media nor data sync; the permission without the type is refused at launch"
+    }
+  ],
+  "merged": []
+}

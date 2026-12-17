@@ -93,6 +93,17 @@ else
   echo "install permission: the harness will tap 'Allow from this source' on the Settings screen instead, which is the same permission granted the way a person grants it"
 fi
 
+# The older build has to be able to update itself at all. Run 49351989930 installed 1.10.38, tapped Update,
+# and read 1.10.38's own home screen - no update row anywhere, because 1.10.38 was built before any updater
+# existed in it. The verdict called it "a tap that missed or a row that was never there", and both were
+# wrong: the baseline was the thing that could not work. So the baseline is read before it is driven, and a
+# baseline with no updater in it is refused in its own words rather than blamed on the tap.
+if ! bash tools/release/apk-has-updater.sh older.apk; then
+  mkdir -p "$OUT"
+  printf '%s\n' "COULD-NOT-RUN: the older build carries no updater code, so no tap in it could ever move the version. Drive a build that carries the updater as the older one." | tee "$OUT/verdict.txt"
+  exit 3
+fi
+
 ARGS=(--apk older.apk --out "$OUT" --settle "$SETTLE")
 # Semicolons, not commas: a coordinate tap is written xy:537,315 and a comma-separated list would split it in
 # two - which is exactly what the first attempt did (it tapped "xy:537" and then looked for the text "315").
@@ -108,8 +119,19 @@ for t in "${LIST[@]:-}"; do
   fi
 done
 
+# The system's own account of what happened to the app's broadcasts and launches during the update. The
+# update proof reads the installed version and the reopen line reads the resumed activity, and neither says
+# WHY the app did or did not come back: whether Android delivered ACTION_MY_PACKAGE_REPLACED to the new build,
+# and whether the launch the receiver asked for was started or refused. Android writes that to its own log, so
+# the log is cleared here, before anything is installed, and read after. Read-only: nothing is changed on the
+# device and nothing is published.
+adb logcat -c 2>/dev/null || true
+
 bash tools/release/in-app-update-discover.sh "${ARGS[@]}" 2>&1 | tee "$OUT/discover.log"
 rc=${PIPESTATUS[0]}
+
+mkdir -p "$OUT"
+adb logcat -d -b all -v threadtime > "$OUT/logcat-all.txt" 2>/dev/null || echo "logcat could not be read" > "$OUT/logcat-all.txt"
 
 if [ "$MODE" = "prove" ]; then
   # The proof half: the version after, read from the installed package rather than the app's own claim.
@@ -139,19 +161,21 @@ PY2
   # promise had not been checked. This polls the resumed activity for up to 90 seconds and writes what it
   # saw, in its own line, so the claim is either measured or named as not measured. It does not decide the
   # job: the version moving is the proof of the update, and this is a separate statement about the app.
-  REOPEN="not within 90s"
-  TOP=""
-  for i in $(seq 1 45); do
-    TOP=$(adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m1 -E 'topResumedActivity|mResumedActivity' || true)
-    case "$TOP" in
-      *"$PKG"*) REOPEN="yes, after about $((i*2))s"; break ;;
-    esac
-    sleep 2
-  done
+  # The three-state reading lives in its own script so it can be tested without an emulator, and so the rule
+  # about what "no" and "not measured" mean has one home: bash tools/release/reopen-verdict.sh --selftest
+  REOPEN_LINE=$(bash "$(dirname "$0")/reopen-verdict.sh" "$PKG" "$OUT/verdict.txt" 45 2) \
+    || REOPEN_LINE="reopen: not measured - the reader did not run, so whether the app came back is unknown"
+  echo "$REOPEN_LINE"
+  # What Android logged about this package's broadcasts and launches, as lines, not as a verdict: the first
+  # run that carries this decides what a reader of them should look for, because the log's own wording is a
+  # fact to read before it is a rule to write. The whole log is in ev/logcat-all.txt. Lines are cut to 220
+  # characters; none of them carries a secret (system tags, component names, process ids).
   {
-    echo "reopen: $REOPEN"
-    echo "  resumed activity at the end: ${TOP:-could not be read}"
-  } | tee -a "$OUT/verdict.txt"
+    echo "relaunch evidence for $PKG (system log, $(wc -l < "$OUT/logcat-all.txt" | tr -d ' ') lines read):"
+    grep -aiE "$PKG|MY_PACKAGE_REPLACED|PACKAGE_REPLACED|background activity|Abort background|BAL_|ActivityStarter.*(Abort|block)|RelaunchReceiver|am_proc_start|am_new_intent|START u0" "$OUT/logcat-all.txt" \
+      | grep -aiE "$PKG|PACKAGE_REPLACED|background activity|Abort background|BAL_" | cut -c1-220 | head -60
+    echo "end of relaunch evidence"
+  } | tee "$OUT/relaunch-evidence.txt"
   exit "$VRC"
 fi
 exit $rc

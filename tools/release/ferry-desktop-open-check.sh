@@ -61,7 +61,11 @@ verdict() {  # <sha> <installed> <engine> <info> <window> <frame> <content>
     fi
   fi
   if [ "$window" != "yes" ]; then
-    echo "FAIL: the app is running but no window titled FERRY by DATUM exists"
+    # $PRODUCT is a global the run sets and the self-test does not, and this file runs under set -u: the
+    # unbound name ended the shell here instead of returning a verdict, which is why the self-test printed
+    # three passes and then exited 1 without ever reaching its fourth case. The verdict is a function of the
+    # seven facts it is given, as this file's own header says, so the name defaults rather than being required.
+    echo "FAIL: the app is running but no window carrying ${PRODUCT:-the product} or the executable's class exists"
     return 1
   fi
   if [ "$frame" != "yes" ]; then
@@ -256,7 +260,19 @@ if [ "$INSTALLED" = yes ]; then
     # window was invisible to this check and the run said "window: none" about an app that had opened one:
     # EON's 1.12.23 linux leg failed exactly that way at 00:49Z. The default keeps FERRY's own runs as they
     # were; a caller passes PRODUCT from the package it just built.
-    for wid in $(xdotool search --name "${PRODUCT:-FERRY}" 2>/dev/null); do
+    # A window is the app's window when its name matches the product OR its class matches the executable.
+    # This product's title comes from the page it wraps (Arabic), so a search by the product name alone found
+    # nothing while the frame beside it showed the app - measured 2026-12-15, room desktop 1.5.17, run
+    # 49608533119, where the sibling proof had already said "window=yes" for the same launch.
+    # Third fallback, and on this display it is the strongest one: the Xvfb server is created for this single
+    # launch, so EVERY window on it belongs to the app under test. Name and class are the app's own claims
+    # about itself and a page can replace the name (this product's title is Arabic and comes from the page);
+    # the display cannot be replaced by the app at all. The largest-window rule below still decides which of
+    # them is the window a person sees, and the frame's content check still decides whether it painted.
+    WIN_IDS=$( { xdotool search --name "${PRODUCT:-FERRY}" 2>/dev/null; \
+                 xdotool search --class "$(basename "${BIN:-$PRODUCT}")" 2>/dev/null; \
+                 xdotool search --name '.' 2>/dev/null; } | sort -u )
+    for wid in $WIN_IDS; do
       eval "$(xdotool getwindowgeometry --shell "$wid" 2>/dev/null)"
       area=$(( ${WIDTH:-0} * ${HEIGHT:-0} ))
       # The numbers go in the log. Two runs were spent fixing a window choice that the log could have told
@@ -264,7 +280,7 @@ if [ "$INSTALLED" = yes ]; then
       echo "window $wid: ${WIDTH:-0}x${HEIGHT:-0} at ${X:-0},${Y:-0}"
       if [ "$area" -gt "$BEST" ]; then BEST=$area; WINID=$wid; fi
     done
-    echo "window chosen: ${WINID:-none} (largest of $(xdotool search --name "${PRODUCT:-FERRY}" 2>/dev/null | wc -l) carrying the product name)"
+    echo "window chosen: ${WINID:-none} (largest of $(printf '%s\n' $WIN_IDS | grep -c . ) carrying the product name or the executable's class)"
     if [ -n "$WINID" ]; then
       WINDOW=yes
       # The frame is the window itself, by its id, taken here: the app writes its own captures beside main.js
@@ -350,7 +366,23 @@ if [ "$INSTALLED" = yes ]; then
   echo "engine: $ENGINE, api: $INFO, window: $WINDOW, frame: $FRAME"
   if [ "$FRAME" = yes ]; then
     # The frame is the evidence, and its own content decides: a splash and a blank surface both fail here.
-    if python3 tools/release/frame-content.py --frame "$SHOT" --expect-theme > "$EV/frame-content.txt" 2>&1; then CONTENT=yes; fi
+    # FERRY ships a committed page with its own looks, and the one it opens in is not the teal the shared
+    # default was calibrated on: the "mix" look is amber on white by day (run 49494959521's frame, 1280x800,
+    # a fully drawn page, was refused for having no teal). So FERRY's expected accents are read from the
+    # stylesheet that package was built from. Every other product keeps the shared default, unchanged.
+    ACCENT_ARGS=()
+    if [ "${PRODUCT:-}" = FERRY ] && [ -f ferry/page/themes.css ]; then
+      # The floors are FERRY's own, measured on 1280x800 frames (this tool's shared 800 colours / 100 accent
+      # are untouched for everyone else):
+      #   real page, mix light, run 49494959521   15979 accent px, 771 colours (sampled every 2nd pixel)
+      #   FERRY's own splash, chrome 1280x800        94 accent px, 552 colours  <- passes 100 by 6, so 100 is no wall
+      #   blank / flat field                          0 accent px,   1 colour
+      # Colours cannot separate the page from the splash (771 vs 552, one real page frame), so the colour
+      # floor is only a flat-field guard (300) and the accent count carries the decision: 1000 sits 10x above
+      # the splash and 16x below the page.
+      ACCENT_ARGS=(--profile ferry)
+    fi
+    if python3 tools/release/frame-content.py --frame "$SHOT" ${ACCENT_ARGS[@]+"${ACCENT_ARGS[@]}"} > "$EV/frame-content.txt" 2>&1; then CONTENT=yes; fi
     tail -2 "$EV/frame-content.txt"
   fi
 fi

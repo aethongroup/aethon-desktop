@@ -88,6 +88,16 @@ if (CFG.web && CFG.web.from && !args['page-commit']) {
 }
 
 const WEB = path.resolve(args.web);
+/* The page this payload carries comes from the product's own tree (CFG.web.from), never from a copy of an
+   app that happens to sit in this repository. aethon-desktop carried forge-desk-src/app, a smaller and
+   older FORGE, and building the export from it produced APKs that wrapped a different app from the one the
+   site serves. A web build inside the desktop source is refused here rather than trusted by convention. */
+if (CFG.desktop && CFG.desktop.dir) {
+  const deskRoot = path.resolve(CFG.desktop.dir);
+  if (WEB === deskRoot || WEB.startsWith(deskRoot + path.sep)) {
+    fail(`the web build is ${WEB}, inside the desktop source ${deskRoot}. The page must be built from ${CFG.web && CFG.web.from ? CFG.web.from.repo + '/' + CFG.web.from.path : 'the product tree'}, not from a copy of an app in this repository.`);
+  }
+}
 const DESK = path.resolve(args.desktop || CFG.desktop.dir);
 const AND = path.resolve(args.android || CFG.android.dir);
 const OUT = path.resolve(args.out);
@@ -198,7 +208,16 @@ if (CFG.android.layout === 'tree') {
 // so they get their own staging trees so one cannot overwrite the other.
 const stageDesk = path.join(OUT, '.desk');
 copyTree(WEB, path.join(stageDesk, CFG.desktop.web_dir));
-for (const must of CFG.desktop.files) fs.copyFileSync(path.join(DESK, must), path.join(stageDesk, must));
+for (const must of CFG.desktop.files) {
+  /* A file the package names can live in a subdirectory - build/after-install.sh is what electron-builder
+     resolves deb.afterInstall against, and build/icon.ico is what the NSIS installer draws. copyFileSync
+     does not create directories, so a nested entry would have thrown ENOENT here or, worse, been left out
+     of a payload that then could not build a deb: on 14 Dec the Linux leg died on
+     work/build/after-install.sh and no desktop package could be cut from that payload. */
+  const dst = path.join(stageDesk, must);
+  fs.mkdirSync(path.dirname(dst), { recursive: true });
+  fs.copyFileSync(path.join(DESK, must), dst);
+}
 
 if (CFG.android.layout === 'tree') {
   stageAnd = path.join(OUT, '.and');
@@ -300,6 +319,13 @@ const stampVersion = (dir, version) => {
   // Where this page came from is the PAGE's commit, not the commit that packed it. A field that answers
   // "where did this come from" with another repository's commit is worse than no field, because it looks
   // authoritative. The packer's own commit gets its own name so the two can never be confused again.
+  if (CFG.web && CFG.web.from) {
+    // Which tree this page is, answerable from the artifact: repository, ref and path. The derived id and
+    // the commit say which build; these say which app.
+    doc.source_repo = CFG.web.from.repo;
+    doc.source_ref = CFG.web.from.ref || 'main';
+    doc.source_path = CFG.web.from.path;
+  }
   if (args['page-commit']) doc.source_commit = args['page-commit'];
   if (args['packer-commit']) doc.packed_by_commit = args['packer-commit'];
   fs.writeFileSync(f, JSON.stringify(doc) + '\n');
@@ -370,6 +396,7 @@ const manifest = {
   // Which page this payload packed, answerable from the artifact alone: the commit the tree came from and
   // the digest of that tree. A payload that cannot say which page it carries is a payload nobody can
   // compare against a served site.
+  source_tree: (CFG.web && CFG.web.from) ? { repo: CFG.web.from.repo, ref: CFG.web.from.ref || 'main', path: CFG.web.from.path } : null,
   page_commit: args['page-commit'] || null,
   page_digest: args['page-digest'] || null,
   assets,

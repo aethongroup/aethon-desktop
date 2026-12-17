@@ -1,0 +1,262 @@
+{
+ "locale": "mg",
+ "why": "One term per interface noun for this language, so a label is decided once instead of translated again on every pass. Decided by the language lane (Instinct) on 2026-12-14; the status on each entry says how many independent paths produced the term, because agreement is not correctness - two engines that both echo the English agree perfectly.",
+ "nouns": {
+  "Showers": {
+   "english": "Showers",
+   "term": "Ny fanadiovana",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Ny fanadiovana"
+    ],
+    "worker_m2m": "Ny fanadiovana",
+    "google": "Oram-baratra"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Storm": {
+   "english": "Storm",
+   "term": "Tezitra",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Tezitra"
+    ],
+    "worker_m2m": "Tezitra",
+    "google": "DRIVOTRA"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Fog": {
+   "english": "Fog",
+   "term": "Ny haizina",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Ny haizina"
+    ],
+    "worker_m2m": "Ny haizina",
+    "google": "zavona"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Rain": {
+   "english": "Rain",
+   "term": "Avy ny orana",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Avy ny orana"
+    ],
+    "worker_m2m": "Avy ny orana",
+    "google": "orana"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Snow": {
+   "english": "Snow",
+   "term": "Ny ranomandry",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Ny ranomandry"
+    ],
+    "worker_m2m": "Ny ranomandry",
+    "google": "oram-panala"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Admin": {
+   "english": "Admin",
+   "term": "Ny Admin",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Ny Admin"
+    ],
+    "worker_m2m": "Ny Admin",
+    "google": "Admin"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Internet": {
+   "english": "Internet",
+   "term": "aterineto",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "aterineto"
+    ],
+    "worker_m2m": "Ny aterineto",
+    "google": "aterineto"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "OFFLINE": {
+   "english": "OFFLINE",
+   "term": "ivelan'ny aterineto",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "ivelan'ny aterineto",
+     "TSY MISY FIFANDRAISANA"
+    ],
+    "worker_m2m": "Ny aterineto",
+    "google": "ivelan'ny aterineto"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Pin": {
+   "english": "Pin",
+   "term": "Ny pin",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Homboana",
+     "Ny pin"
+    ],
+    "worker_m2m": "Ny pin",
+    "google": "Pin"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "App": {
+   "english": "App",
+   "term": "Ny App",
+   "agreement": "1 of 2 paths",
+   "from": {
+    "fleet": [],
+    "worker_m2m": "Ny App",
+    "google": "App"
+   },
+   "status": "proposed, one path only - needs a reader"
+  },
+  "Nebula": {
+   "english": "Nebula",
+   "term": "Ny haizina",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Ny haizina"
+    ],
+    "worker_m2m": "Ny haizina",
+    "google": "Nebula"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Galaxy": {
+   "english": "Galaxy",
+   "term": "Ny galaksiana",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Ny galaksiana"
+    ],
+    "worker_m2m": "Ny galaksiana",
+    "google": "Galaxy"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Cloud Identity & Sync": {
+   "english": "Cloud Identity & Sync",
+   "term": "Cloud Identity & Sync",
+   "agreement": "1 of 2 paths",
+   "from": {
+    "fleet": [],
+    "worker_m2m": "",
+    "google": "Cloud Identity & Sync"
+   },
+   "status": "proposed, one path only - needs a reader"
+  },
+  "Kernel": {
+   "english": "Kernel",
+   "term": "voam",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "voam"
+    ],
+    "worker_m2m": "Ny kernel",
+    "google": "voam"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Orbit": {
+   "english": "Orbit",
+   "term": "mihodina",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Fihodinana",
+     "mihodina"
+    ],
+    "worker_m2m": "Ny orbita",
+    "google": "mihodina"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Gradient": {
+   "english": "Gradient",
+   "term": "gradient",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "gradient"
+    ],
+    "worker_m2m": "Ny gradient",
+    "google": "gradient"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Dune": {
+   "english": "Dune",
+   "term": "Ny",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Ny"
+    ],
+    "worker_m2m": "Ny",
+    "google": "Dune"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Zoom": {
+   "english": "Zoom",
+   "term": "Ny zoom",
+   "agreement": "1 of 2 paths",
+   "from": {
+    "fleet": [],
+    "worker_m2m": "Ny zoom",
+    "google": "Zoom"
+   },
+   "status": "proposed, one path only - needs a reader"
+  },
+  "Auto": {
+   "english": "Auto",
+   "term": "fiara",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Mandeha ho azy",
+     "fiara"
+    ],
+    "worker_m2m": "Ny fiara",
+    "google": "fiara"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "App Runtime": {
+   "english": "App Runtime",
+   "term": "Ny fampiharana Runtime",
+   "agreement": "1 of 2 paths",
+   "from": {
+    "fleet": [],
+    "worker_m2m": "Ny fampiharana Runtime",
+    "google": "App Runtime"
+   },
+   "status": "proposed, one path only - needs a reader"
+  }
+ }
+}

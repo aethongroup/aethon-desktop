@@ -1,0 +1,1681 @@
+{
+ "provenance": "Microsoft Terminology Collection (MicrosoftTermCollection.zip, published by Microsoft for localisation), read 2026-12-14. The archive is not in this repo: only the terms picked are here, with the file they came from named per locale. The Wikipedia column is en.wikipedia interlanguage links, same date.",
+ "rule": "No term is chosen silently. Where Microsoft lists several senses the entry says so and leaves the choice open; where Microsoft and Wikipedia disagree the entry carries both and flags it.",
+ "absent_languages": "The archive has no file for Kurdish, Latin, Malagasy, Esperanto, Cebuano, Shona, Hawaiian, Maori or Tagalog-under-that-name (it ships Filipino instead), so the languages that disagreed most in the experiment are the ones this source cannot serve.",
+ "locales": {
+  "lb": {
+   "microsoft_file": "LUXEMBOURGISH.tbx",
+   "terms": {
+    "Background": {
+     "microsoft": [
+      "Desktop-Hannergrond",
+      "Hannergrondbild",
+      "Hannergrond",
+      "Desktopmuster",
+      "Hannergrondeffekt"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 5 senses",
+     "disagreement": null
+    },
+    "Text": {
+     "microsoft": [
+      "Text",
+      "Textnoriicht",
+      "SMS",
+      "SMS-Noriicht",
+      "TEXT"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 5 senses",
+     "disagreement": null
+    },
+    "Admin": {
+     "microsoft": [
+      "Administrateur",
+      "Admin",
+      "Computeradministrateur"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 3 senses",
+     "disagreement": null
+    },
+    "Section": {
+     "microsoft": [
+      "Beräich",
+      "Presentatiounsberäich",
+      "Sektioun"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 3 senses",
+     "disagreement": null
+    },
+    "Card": {
+     "microsoft": [
+      "Kaart",
+      "Smartcard"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    }
+   }
+  },
+  "az": {
+   "microsoft_file": "AZERBAIJANI (LATIN).tbx",
+   "terms": {
+    "Background": {
+     "microsoft": [
+      "fon",
+      "iş masası fonu",
+      "divar kağızı",
+      "iş masası naxışı",
+      "arxa fon",
+      "Fon",
+      "fon effekti"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 7 senses",
+     "disagreement": null
+    },
+    "Text": {
+     "microsoft": [
+      "Mətn",
+      "mətn mesajı",
+      "SMS",
+      "SMS mesajı",
+      "mətn",
+      "TEXT"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 6 senses",
+     "disagreement": null
+    },
+    "Section": {
+     "microsoft": [
+      "bölmə",
+      "təqdimat bölməsi"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    },
+    "Card": {
+     "microsoft": [
+      "kart",
+      "smart-kart"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    },
+    "Heading": {
+     "microsoft": [
+      "Başlıq"
+     ],
+     "wikipedia": null,
+     "chosen": "Başlıq",
+     "status": "one Microsoft term, nothing to choose",
+     "disagreement": null
+    },
+    "Admin": {
+     "microsoft": [
+      "inzibatçı",
+      "İdarə",
+      "kompüter inzibatçısı"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 3 senses",
+     "disagreement": null
+    }
+   }
+  },
+  "de": {
+   "microsoft_file": "GERMAN.tbx",
+   "terms": {
+    "Heading": {
+     "microsoft": [
+      "Überschrift"
+     ],
+     "wikipedia": null,
+     "chosen": "Überschrift",
+     "status": "one Microsoft term, nothing to choose",
+     "disagreement": null
+    },
+    "Background": {
+     "microsoft": [
+      "Hintergrund",
+      "Desktopmuster",
+      "Desktophintergrund",
+      "Hintergrundbild",
+      "im Hintergrund",
+      "Hintergrundseite",
+      "Hintergrundeffekt"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 7 senses",
+     "disagreement": null
+    },
+    "Text": {
+     "microsoft": [
+      "Text",
+      "SMS",
+      "SMS verfassen",
+      "SMS senden",
+      "TEXT"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 5 senses",
+     "disagreement": null
+    },
+    "Padding": {
+     "microsoft": [
+      "Innenabstand",
+      "Abstand",
+      "Auffüllung"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 3 senses",
+     "disagreement": null
+    },
+    "Admin": {
+     "microsoft": [
+      "Administrator",
+      "Admin",
+      "Computeradministrator"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 3 senses",
+     "disagreement": null
+    },
+    "Section": {
+     "microsoft": [
+      "Abschnitt",
+      "Präsentationsabschnitt"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    },
+    "Card": {
+     "microsoft": [
+      "Karte",
+      "Infokarte",
+      "Smartcard"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 3 senses",
+     "disagreement": null
+    }
+   }
+  },
+  "eu": {
+   "microsoft_file": "BASQUE.tbx",
+   "terms": {
+    "Background": {
+     "microsoft": [
+      "mahaigainaren atzeko plano",
+      "horma-paper",
+      "atzeko plano",
+      "mahaigaineko eredu",
+      "Atzeko planoa",
+      "atzeko planoaren efektu"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 6 senses",
+     "disagreement": null
+    },
+    "Text": {
+     "microsoft": [
+      "testu",
+      "testu-mezu",
+      "SMS mezu",
+      "SMS",
+      "testu-mezua bidali",
+      "Testua",
+      "TESTUA"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 7 senses",
+     "disagreement": null
+    },
+    "Admin": {
+     "microsoft": [
+      "administratzaile",
+      "administratzailea",
+      "Administrazioa",
+      "ordenagailu-administratzaile"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 4 senses",
+     "disagreement": null
+    },
+    "Section": {
+     "microsoft": [
+      "sekzio",
+      "aurkezpen-sekzio"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    },
+    "Card": {
+     "microsoft": [
+      "txartel",
+      "txartel adimendun",
+      "txantiloi",
+      "txartela"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 4 senses",
+     "disagreement": null
+    },
+    "Heading": {
+     "microsoft": [
+      "Goiburua",
+      "goiburu"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    }
+   }
+  },
+  "rw": {
+   "microsoft_file": "KINYARWANDA.tbx",
+   "terms": {
+    "Background": {
+     "microsoft": [
+      "imbuganyuma ya biro",
+      "urupapurorukuta",
+      "imbuganyuma",
+      "ishusho ya mugaragaza",
+      "Imbuganyuma"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 5 senses",
+     "disagreement": null
+    },
+    "Text": {
+     "microsoft": [
+      "Umwandiko",
+      "ubutumwa bugufi",
+      "SMS",
+      "Ubutumwa bugufi",
+      "ubutumwa",
+      "umwandiko"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 6 senses",
+     "disagreement": null
+    },
+    "Section": {
+     "microsoft": [
+      "igice",
+      "icyiciro cy'iyerekana"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    },
+    "Card": {
+     "microsoft": [
+      "ikarita",
+      "ikarita rukuruzi"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    },
+    "Admin": {
+     "microsoft": [
+      "umuyobozi",
+      "umuyobozi wa mudasobwa"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    }
+   }
+  },
+  "tl": {
+   "microsoft_file": "FILIPINO.tbx",
+   "terms": {
+    "Background": {
+     "microsoft": [
+      "background",
+      "background ng desktop",
+      "wallpaper",
+      "padrong desktap",
+      "Background",
+      "background na effect"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 6 senses",
+     "disagreement": null
+    },
+    "Text": {
+     "microsoft": [
+      "Teksto",
+      "text message",
+      "SMS",
+      "Mensahe sa SMS",
+      "text",
+      "teksto",
+      "TEXT"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 7 senses",
+     "disagreement": null
+    },
+    "Admin": {
+     "microsoft": [
+      "administrator",
+      "admin",
+      "Admin",
+      "tagapangasiwa ng computer",
+      "tagapangasiwa"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 5 senses",
+     "disagreement": null
+    },
+    "Section": {
+     "microsoft": [
+      "seksiyon",
+      "seksyon ng presentation"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    },
+    "Card": {
+     "microsoft": [
+      "kard",
+      "smart card",
+      "card"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 3 senses",
+     "disagreement": null
+    },
+    "Heading": {
+     "microsoft": [
+      "Heading"
+     ],
+     "wikipedia": null,
+     "chosen": "Heading",
+     "status": "one Microsoft term, nothing to choose",
+     "disagreement": null
+    }
+   }
+  },
+  "ca": {
+   "microsoft_file": "CATALAN.tbx",
+   "terms": {
+    "Heading": {
+     "microsoft": [
+      "títol",
+      "Títol"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    },
+    "Background": {
+     "microsoft": [
+      "fons de l'escriptori",
+      "empaperat",
+      "fons",
+      "en segon terme",
+      "Fons",
+      "efecte de fons"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 6 senses",
+     "disagreement": null
+    },
+    "Text": {
+     "microsoft": [
+      "Text",
+      "missatge de text",
+      "SMS",
+      "Missatge SMS",
+      "enviar SMS",
+      "text",
+      "TEXT"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 7 senses",
+     "disagreement": null
+    },
+    "Admin": {
+     "microsoft": [
+      "administrador",
+      "Administrador"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    },
+    "Section": {
+     "microsoft": [
+      "secció de presentació",
+      "secció"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    },
+    "Card": {
+     "microsoft": [
+      "targeta",
+      "targeta intel·ligent",
+      "tarjeta",
+      "disseny"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 4 senses",
+     "disagreement": null
+    }
+   }
+  },
+  "da": {
+   "microsoft_file": "DANISH.tbx",
+   "terms": {
+    "Background": {
+     "microsoft": [
+      "skrivebordsbaggrund",
+      "baggrund",
+      "skrivebordsmønster",
+      "baggrundsside",
+      "baggrundsbillede",
+      "Baggrund",
+      "baggrundseffekt"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 7 senses",
+     "disagreement": null
+    },
+    "Text": {
+     "microsoft": [
+      "tekst",
+      "sms",
+      "Sms-besked",
+      "sms-besked",
+      "sende sms",
+      "Tekst",
+      "TEKST"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 7 senses",
+     "disagreement": null
+    },
+    "Padding": {
+     "microsoft": [
+      "indre margen",
+      "udfyldning"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    },
+    "Admin": {
+     "microsoft": [
+      "admin.",
+      "administrator",
+      "Administration",
+      "computeradministrator"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 4 senses",
+     "disagreement": null
+    },
+    "Section": {
+     "microsoft": [
+      "sektion",
+      "præsentationssektion"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    },
+    "Card": {
+     "microsoft": [
+      "kort",
+      "chipkort"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    },
+    "Heading": {
+     "microsoft": [
+      "Overskrift",
+      "overskrift"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    }
+   }
+  },
+  "hu": {
+   "microsoft_file": "HUNGARIAN.tbx",
+   "terms": {
+    "Background": {
+     "microsoft": [
+      "háttér",
+      "asztali háttér",
+      "háttérbeli",
+      "háttérlap",
+      "Háttér",
+      "háttérhatás"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 6 senses",
+     "disagreement": null
+    },
+    "Text": {
+     "microsoft": [
+      "Szöveg",
+      "SMS",
+      "SMS-üzenet",
+      "szöveges üzenet",
+      "szöveg",
+      "SZÖVEG"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 6 senses",
+     "disagreement": null
+    },
+    "Padding": {
+     "microsoft": [
+      "kitöltés"
+     ],
+     "wikipedia": null,
+     "chosen": "kitöltés",
+     "status": "one Microsoft term, nothing to choose",
+     "disagreement": null
+    },
+    "Admin": {
+     "microsoft": [
+      "adminisztrátor",
+      "rendszergazda",
+      "Rendszergazda"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 3 senses",
+     "disagreement": null
+    },
+    "Section": {
+     "microsoft": [
+      "szakasz",
+      "bemutatószakasz"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    },
+    "Card": {
+     "microsoft": [
+      "intelligens kártya",
+      "kártya"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    },
+    "Heading": {
+     "microsoft": [
+      "Címsor",
+      "cím"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    }
+   }
+  },
+  "sk": {
+   "microsoft_file": "SLOVAK.tbx",
+   "terms": {
+    "Background": {
+     "microsoft": [
+      "pozadie pracovnej plochy",
+      "tapeta",
+      "vzor na pracovnej ploche",
+      "pozadie",
+      "na pozadí",
+      "strana pozadia",
+      "Pozadie",
+      "efekt pozadia"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 8 senses",
+     "disagreement": null
+    },
+    "Text": {
+     "microsoft": [
+      "Text",
+      "textová správa",
+      "SMS",
+      "SMS správa",
+      "odoslať SMS správu",
+      "text",
+      "TEXT"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 7 senses",
+     "disagreement": null
+    },
+    "Admin": {
+     "microsoft": [
+      "správca",
+      "Spravovanie",
+      "správca počítača"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 3 senses",
+     "disagreement": null
+    },
+    "Card": {
+     "microsoft": [
+      "karta",
+      "karta SmartCard",
+      "karta Smart Card"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 3 senses",
+     "disagreement": null
+    },
+    "Padding": {
+     "microsoft": [
+      "pridanie výplne"
+     ],
+     "wikipedia": null,
+     "chosen": "pridanie výplne",
+     "status": "one Microsoft term, nothing to choose",
+     "disagreement": null
+    },
+    "Heading": {
+     "microsoft": [
+      "Nadpis",
+      "nadpis"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    },
+    "Section": {
+     "microsoft": [
+      "sekcia"
+     ],
+     "wikipedia": null,
+     "chosen": "sekcia",
+     "status": "one Microsoft term, nothing to choose",
+     "disagreement": null
+    }
+   }
+  },
+  "cy": {
+   "microsoft_file": "WELSH.tbx",
+   "terms": {
+    "Background": {
+     "microsoft": [
+      "papur wal",
+      "cefndir y bwrdd gwaith",
+      "cefndir",
+      "patrwm bwrdd gwaith",
+      "Cefndir",
+      "effaith cefndir"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 6 senses",
+     "disagreement": null
+    },
+    "Text": {
+     "microsoft": [
+      "Testun",
+      "neges destun",
+      "SMS",
+      "neges SMS",
+      "testun",
+      "TEXT"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 6 senses",
+     "disagreement": null
+    },
+    "Admin": {
+     "microsoft": [
+      "gweinyddwr",
+      "Admin",
+      "gweinyddwr cyfrifiadur"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 3 senses",
+     "disagreement": null
+    },
+    "Section": {
+     "microsoft": [
+      "adran",
+      "adran cyflwyniad"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    },
+    "Card": {
+     "microsoft": [
+      "cerdyn",
+      "cerdyn clyfar"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    }
+   }
+  },
+  "mt": {
+   "microsoft_file": "MALTESE.tbx",
+   "terms": {
+    "Background": {
+     "microsoft": [
+      "sfond",
+      "sfond tad-desktop",
+      "Sfond",
+      "effett fl-isfond"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 4 senses",
+     "disagreement": null
+    },
+    "Text": {
+     "microsoft": [
+      "Test",
+      "messaġġ testwali",
+      "SMS",
+      "Messaġġ SMS",
+      "test",
+      "TEXT"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 6 senses",
+     "disagreement": null
+    },
+    "Admin": {
+     "microsoft": [
+      "min jamministra",
+      "amministratur",
+      "Amministrazzjoni",
+      "min jamministra l-kompjuter"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 4 senses",
+     "disagreement": null
+    },
+    "Section": {
+     "microsoft": [
+      "taqsima",
+      "taqsima ta' preżentazzjoni"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    },
+    "Card": {
+     "microsoft": [
+      "kard",
+      "smartkard",
+      "kartonċina"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 3 senses",
+     "disagreement": null
+    }
+   }
+  },
+  "ig": {
+   "microsoft_file": "IGBO.tbx",
+   "terms": {
+    "Background": {
+     "microsoft": [
+      "bakgraụnd desktọọp",
+      "akwụkwọ njìrìchọmmā",
+      "bakgraụnd",
+      "nsìrìdị desktọọp",
+      "bàkgraụnd",
+      "Bakgraụnd"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 6 senses",
+     "disagreement": null
+    },
+    "Text": {
+     "microsoft": [
+      "Ngwe",
+      "ozi ngwè",
+      "SMS",
+      "Ozi SMS",
+      "ederede",
+      "ozi ederede",
+      "ngwè"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 7 senses",
+     "disagreement": null
+    },
+    "Admin": {
+     "microsoft": [
+      "onye nchikwa",
+      "onye nchịkwa",
+      "Onye nchịkwa",
+      "onyenchịkwa kòmpụtà"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 4 senses",
+     "disagreement": null
+    },
+    "Section": {
+     "microsoft": [
+      "nkebì",
+      "nkebi nke ihe ngosị"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    },
+    "Card": {
+     "microsoft": [
+      "kaàdị",
+      "kaàdị mbùàkọnuchè"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    }
+   }
+  },
+  "yo": {
+   "microsoft_file": "YORUBA.tbx",
+   "terms": {
+    "Background": {
+     "microsoft": [
+      "àgbétẹ́lẹ̀ àtẹ iṣẹ́",
+      "pépà àgbétẹ̀lẹ̀",
+      "àgbétẹ́lẹ̀",
+      "bátànì àgbétẹ́lẹ̀",
+      "àgbétẹ́lẹ̀",
+      "àgbétẹ́lẹ̀",
+      "Àgbétẹ́lẹ̀",
+      "Àgbétẹ́lẹ̀"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 8 senses",
+     "disagreement": null
+    },
+    "Text": {
+     "microsoft": [
+      "Àyọkà",
+      "iṣẹ́ àyọkà",
+      "SMS",
+      "Ìfiránṣẹ́ SMS",
+      "àyọkà",
+      "ìfiránṣẹ́ àyọkà",
+      "àyọkà"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 7 senses",
+     "disagreement": null
+    },
+    "Admin": {
+     "microsoft": [
+      "alábòjútó",
+      "alábòójútó",
+      "alábòójútó kọ̀ǹpútà"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 3 senses",
+     "disagreement": null
+    },
+    "Section": {
+     "microsoft": [
+      "abala",
+      "abala àgbékalẹ̀"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    },
+    "Card": {
+     "microsoft": [
+      "káàdì",
+      "káàdì amúṣẹ́yá",
+      "Káàdì"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 3 senses",
+     "disagreement": null
+    }
+   }
+  }
+ },
+ "proposals": {
+  "note": "Proposed by the language lane (Instinct), 2026-12-14, pending review by main. The rule is not a guess: each word's use in our product is written down, and the proposal is the Microsoft sense that matches that use; where none matches, the row says so instead of choosing the nearest word.",
+  "rows": [
+   {
+    "loc": "lb",
+    "term": "Background",
+    "proposed": "Hannergrond",
+    "sense": "the colour or image behind a section",
+    "why": "the one Microsoft sense that is the colour or image behind a section; the others are Desktop-Hannergrond, Hannergrondbild, Desktopmuster"
+   },
+   {
+    "loc": "lb",
+    "term": "Text",
+    "proposed": "Text",
+    "sense": "a text block",
+    "why": "shortest of 2 senses that fit (Text, TEXT)"
+   },
+   {
+    "loc": "lb",
+    "term": "Admin",
+    "proposed": "Administrateur",
+    "sense": "the administrator role",
+    "why": "the role, not the abbreviation; Computeradministrateur is narrower than the role."
+   },
+   {
+    "loc": "lb",
+    "term": "Section",
+    "proposed": "Sektioun",
+    "sense": "a section of a page",
+    "why": "a section; Beräich is an area and Presentatiounsberäich is a slide section."
+   },
+   {
+    "loc": "lb",
+    "term": "Card",
+    "proposed": "Kaart",
+    "sense": "a page-builder block that holds content",
+    "why": "the one Microsoft sense that is a page-builder block that holds content; the others are Smartcard"
+   },
+   {
+    "loc": "az",
+    "term": "Background",
+    "proposed": "fon",
+    "sense": "the colour or image behind a section",
+    "why": "shortest of 3 senses that fit (fon, arxa fon, Fon)"
+   },
+   {
+    "loc": "az",
+    "term": "Text",
+    "proposed": "Mətn",
+    "sense": "a text block",
+    "why": "shortest of 3 senses that fit (Mətn, mətn, TEXT)"
+   },
+   {
+    "loc": "az",
+    "term": "Section",
+    "proposed": "bölmə",
+    "sense": "a section of a page",
+    "why": "shortest of 2 senses that fit (bölmə, təqdimat bölməsi)"
+   },
+   {
+    "loc": "az",
+    "term": "Card",
+    "proposed": "kart",
+    "sense": "a page-builder block that holds content",
+    "why": "the one Microsoft sense that is a page-builder block that holds content; the others are smart-kart"
+   },
+   {
+    "loc": "az",
+    "term": "Admin",
+    "proposed": "inzibatçı",
+    "sense": "the administrator role",
+    "why": "the one Microsoft sense that is the administrator role; the others are İdarə, kompüter inzibatçısı"
+   },
+   {
+    "loc": "de",
+    "term": "Background",
+    "proposed": "Hintergrund",
+    "sense": "the colour or image behind a section",
+    "why": "shortest of 3 senses that fit (Hintergrund, im Hintergrund, Hintergrundseite)"
+   },
+   {
+    "loc": "de",
+    "term": "Text",
+    "proposed": "Text",
+    "sense": "a text block",
+    "why": "shortest of 2 senses that fit (Text, TEXT)"
+   },
+   {
+    "loc": "de",
+    "term": "Padding",
+    "proposed": "Innenabstand",
+    "sense": "the space inside a block, between its edge and its content",
+    "why": "the space inside the block, which is what padding is; Abstand is spacing in general and Auffüllung is filling. The precise sense wins even though it is longer."
+   },
+   {
+    "loc": "de",
+    "term": "Admin",
+    "proposed": "Administrator",
+    "sense": "the administrator role",
+    "why": "the role Windows names Administrator; Admin is its abbreviation and Computeradministrator is narrower than the role."
+   },
+   {
+    "loc": "de",
+    "term": "Section",
+    "proposed": "Abschnitt",
+    "sense": "a section of a page",
+    "why": "the one Microsoft sense that is a section of a page; the others are Präsentationsabschnitt"
+   },
+   {
+    "loc": "de",
+    "term": "Card",
+    "proposed": "Karte",
+    "sense": "a page-builder block that holds content",
+    "why": "the one Microsoft sense that is a page-builder block that holds content; the others are Infokarte, Smartcard"
+   },
+   {
+    "loc": "eu",
+    "term": "Background",
+    "proposed": "atzeko plano",
+    "sense": "the colour or image behind a section",
+    "why": "shortest of 4 senses that fit (mahaigainaren atzeko plano, atzeko plano, Atzeko planoa, atzeko planoaren efektu)"
+   },
+   {
+    "loc": "eu",
+    "term": "Text",
+    "proposed": "testu",
+    "sense": "a text block",
+    "why": "the one Microsoft sense that is a text block; the others are testu-mezu, SMS mezu, SMS"
+   },
+   {
+    "loc": "eu",
+    "term": "Admin",
+    "proposed": "administratzaile",
+    "sense": "the administrator role",
+    "why": "shortest of 2 senses that fit (administratzaile, administratzailea)"
+   },
+   {
+    "loc": "eu",
+    "term": "Section",
+    "proposed": "sekzio",
+    "sense": "a section of a page",
+    "why": "shortest of 2 senses that fit (sekzio, aurkezpen-sekzio)"
+   },
+   {
+    "loc": "eu",
+    "term": "Card",
+    "proposed": "txartel",
+    "sense": "a page-builder block that holds content",
+    "why": "shortest of 3 senses that fit (txartel, txartel adimendun, txartela)"
+   },
+   {
+    "loc": "eu",
+    "term": "Heading",
+    "proposed": "goiburu",
+    "sense": "the title above a block",
+    "why": "shortest of 2 senses that fit (Goiburua, goiburu)"
+   },
+   {
+    "loc": "rw",
+    "term": "Background",
+    "proposed": "imbuganyuma",
+    "sense": "the colour or image behind a section",
+    "why": "the sense that means the backdrop behind content; ishusho ya mugaragaza is the display image and urupapurorukuta is wallpaper (read by the language lane rather than by a rule)"
+   },
+   {
+    "loc": "rw",
+    "term": "Text",
+    "proposed": "umwandiko",
+    "sense": "a text block",
+    "why": "the written-text sense; the others are SMS and message (read by the language lane rather than by a rule)"
+   },
+   {
+    "loc": "rw",
+    "term": "Section",
+    "proposed": "igice",
+    "sense": "a section of a page",
+    "why": "the part-of-a-page sense; the other is a presentation slide (read by the language lane rather than by a rule)"
+   },
+   {
+    "loc": "rw",
+    "term": "Card",
+    "proposed": "ikarita",
+    "sense": "a page-builder block that holds content",
+    "why": "the bare noun among Microsoft's senses - the others are kinds of it (ikarita rukuruzi)"
+   },
+   {
+    "loc": "rw",
+    "term": "Admin",
+    "proposed": "umuyobozi",
+    "sense": "the administrator role",
+    "why": "the bare noun among Microsoft's senses - the others are kinds of it (umuyobozi wa mudasobwa)"
+   },
+   {
+    "loc": "tl",
+    "term": "Background",
+    "proposed": "background",
+    "sense": "the colour or image behind a section",
+    "why": "shortest of 2 senses that fit (background, Background)"
+   },
+   {
+    "loc": "tl",
+    "term": "Text",
+    "proposed": "text",
+    "sense": "a text block",
+    "why": "shortest of 4 senses that fit (Teksto, text, teksto, TEXT)"
+   },
+   {
+    "loc": "tl",
+    "term": "Admin",
+    "proposed": "admin",
+    "sense": "the administrator role",
+    "why": "shortest of 3 senses that fit (administrator, admin, Admin)"
+   },
+   {
+    "loc": "tl",
+    "term": "Section",
+    "proposed": "seksiyon",
+    "sense": "a section of a page",
+    "why": "the general section sense; the other is a presentation slide (read by the language lane rather than by a rule)"
+   },
+   {
+    "loc": "tl",
+    "term": "Card",
+    "proposed": "card",
+    "sense": "a page-builder block that holds content",
+    "why": "the one Microsoft sense that is a page-builder block that holds content; the others are kard, smart card"
+   },
+   {
+    "loc": "ca",
+    "term": "Heading",
+    "proposed": "títol",
+    "sense": "the title above a block",
+    "why": "the same word as Microsoft's other sense, differing only in case; the label takes the lowercase form as its sibling labels do (read by the language lane rather than by a rule)"
+   },
+   {
+    "loc": "ca",
+    "term": "Background",
+    "proposed": "fons",
+    "sense": "the colour or image behind a section",
+    "why": "shortest of 3 senses that fit (fons de l'escriptori, fons, Fons)"
+   },
+   {
+    "loc": "ca",
+    "term": "Text",
+    "proposed": "Text",
+    "sense": "a text block",
+    "why": "shortest of 3 senses that fit (Text, text, TEXT)"
+   },
+   {
+    "loc": "ca",
+    "term": "Admin",
+    "proposed": "administrador",
+    "sense": "the administrator role",
+    "why": "shortest of 2 senses that fit (administrador, Administrador)"
+   },
+   {
+    "loc": "ca",
+    "term": "Section",
+    "proposed": "secció",
+    "sense": "a section of a page",
+    "why": "shortest of 2 senses that fit (secció de presentació, secció)"
+   },
+   {
+    "loc": "ca",
+    "term": "Card",
+    "proposed": "targeta",
+    "sense": "a page-builder block that holds content",
+    "why": "the bare noun among Microsoft's senses - the others are kinds of it (targeta intel·ligent, tarjeta, disseny)"
+   },
+   {
+    "loc": "da",
+    "term": "Background",
+    "proposed": "baggrund",
+    "sense": "the colour or image behind a section",
+    "why": "shortest of 5 senses that fit (skrivebordsbaggrund, baggrund, baggrundsside, baggrundsbillede, Baggrund)"
+   },
+   {
+    "loc": "da",
+    "term": "Text",
+    "proposed": "tekst",
+    "sense": "a text block",
+    "why": "shortest of 3 senses that fit (tekst, Tekst, TEKST)"
+   },
+   {
+    "loc": "da",
+    "term": "Padding",
+    "proposed": "indre margen",
+    "sense": "the space inside a block, between its edge and its content",
+    "why": "the inner-margin sense, which is what padding is; udfyldning is filling (read by the language lane rather than by a rule)"
+   },
+   {
+    "loc": "da",
+    "term": "Admin",
+    "proposed": "administrator",
+    "sense": "the administrator role",
+    "why": "the one Microsoft sense that is the administrator role; the others are admin., Administration, computeradministrator"
+   },
+   {
+    "loc": "da",
+    "term": "Section",
+    "proposed": "sektion",
+    "sense": "a section of a page",
+    "why": "the bare noun among Microsoft's senses - the others are kinds of it (præsentationssektion)"
+   },
+   {
+    "loc": "da",
+    "term": "Card",
+    "proposed": "kort",
+    "sense": "a page-builder block that holds content",
+    "why": "the bare noun among Microsoft's senses - the others are kinds of it (chipkort)"
+   },
+   {
+    "loc": "da",
+    "term": "Heading",
+    "proposed": "Overskrift",
+    "sense": "the title above a block",
+    "why": "shortest of 2 senses that fit (Overskrift, overskrift)"
+   },
+   {
+    "loc": "hu",
+    "term": "Background",
+    "proposed": "háttér",
+    "sense": "the colour or image behind a section",
+    "why": "shortest of 6 senses that fit (háttér, asztali háttér, háttérbeli, háttérlap, Háttér, háttérhatás)"
+   },
+   {
+    "loc": "hu",
+    "term": "Text",
+    "proposed": "Szöveg",
+    "sense": "a text block",
+    "why": "shortest of 3 senses that fit (Szöveg, szöveg, SZÖVEG)"
+   },
+   {
+    "loc": "hu",
+    "term": "Admin",
+    "proposed": "rendszergazda",
+    "sense": "the administrator role",
+    "why": "the system-administrator sense Windows uses for the role; adminisztrátor is an administrator of records (read by the language lane rather than by a rule)"
+   },
+   {
+    "loc": "hu",
+    "term": "Section",
+    "proposed": "szakasz",
+    "sense": "a section of a page",
+    "why": "the bare noun among Microsoft's senses - the others are kinds of it (bemutatószakasz)"
+   },
+   {
+    "loc": "hu",
+    "term": "Card",
+    "proposed": "kártya",
+    "sense": "a page-builder block that holds content",
+    "why": "the bare noun among Microsoft's senses - the others are kinds of it (intelligens kártya)"
+   },
+   {
+    "loc": "hu",
+    "term": "Heading",
+    "proposed": "Címsor",
+    "sense": "the title above a block",
+    "why": "the heading line above a block; cím is a title or an address."
+   },
+   {
+    "loc": "sk",
+    "term": "Background",
+    "proposed": "pozadie",
+    "sense": "the colour or image behind a section",
+    "why": "shortest of 6 senses that fit (pozadie pracovnej plochy, pozadie, na pozadí, strana pozadia, Pozadie, efekt pozadia)"
+   },
+   {
+    "loc": "sk",
+    "term": "Text",
+    "proposed": "Text",
+    "sense": "a text block",
+    "why": "shortest of 3 senses that fit (Text, text, TEXT)"
+   },
+   {
+    "loc": "sk",
+    "term": "Admin",
+    "proposed": "správca",
+    "sense": "the administrator role",
+    "why": "the bare noun among Microsoft's senses - the others are kinds of it (Spravovanie, správca počítača)"
+   },
+   {
+    "loc": "sk",
+    "term": "Card",
+    "proposed": "karta",
+    "sense": "a page-builder block that holds content",
+    "why": "the one Microsoft sense that is a page-builder block that holds content; the others are karta SmartCard, karta Smart Card"
+   },
+   {
+    "loc": "sk",
+    "term": "Heading",
+    "proposed": "Nadpis",
+    "sense": "the title above a block",
+    "why": "shortest of 2 senses that fit (Nadpis, nadpis)"
+   },
+   {
+    "loc": "cy",
+    "term": "Background",
+    "proposed": "cefndir",
+    "sense": "the colour or image behind a section",
+    "why": "the background sense; papur wal is wallpaper, patrwm bwrdd gwaith is a desktop pattern (read by the language lane rather than by a rule)"
+   },
+   {
+    "loc": "cy",
+    "term": "Text",
+    "proposed": "Testun",
+    "sense": "a text block",
+    "why": "the word, not Microsoft's all-caps label style; TEXT is the same word set in caps for a label."
+   },
+   {
+    "loc": "cy",
+    "term": "Admin",
+    "proposed": "gweinyddwr",
+    "sense": "the administrator role",
+    "why": "Welsh has the word and Windows uses it; Admin was picked for being the same string as the English."
+   },
+   {
+    "loc": "cy",
+    "term": "Section",
+    "proposed": "adran",
+    "sense": "a section of a page",
+    "why": "the bare noun among Microsoft's senses - the others are kinds of it (adran cyflwyniad)"
+   },
+   {
+    "loc": "cy",
+    "term": "Card",
+    "proposed": "cerdyn",
+    "sense": "a page-builder block that holds content",
+    "why": "the bare noun among Microsoft's senses - the others are kinds of it (cerdyn clyfar)"
+   },
+   {
+    "loc": "mt",
+    "term": "Background",
+    "proposed": "sfond",
+    "sense": "the colour or image behind a section",
+    "why": "shortest of 3 senses that fit (sfond, Sfond, effett fl-isfond)"
+   },
+   {
+    "loc": "mt",
+    "term": "Text",
+    "proposed": "Test",
+    "sense": "a text block",
+    "why": "the word, not the all-caps label style; TEXT is the same word set in caps."
+   },
+   {
+    "loc": "mt",
+    "term": "Admin",
+    "proposed": null,
+    "sense": "the administrator role",
+    "why": "no Microsoft sense matches the administrator role - the candidates are min jamministra, amministratur, Amministrazzjoni, min jamministra l-kompjuter",
+    "status": "left English, needs a speaker of the language"
+   },
+   {
+    "loc": "mt",
+    "term": "Section",
+    "proposed": "taqsima",
+    "sense": "a section of a page",
+    "why": "the bare noun among Microsoft's senses - the others are kinds of it (taqsima ta' preżentazzjoni)"
+   },
+   {
+    "loc": "mt",
+    "term": "Card",
+    "proposed": "kard",
+    "sense": "a page-builder block that holds content",
+    "why": "a card that holds content; kartonċina is cardboard, the material, and smartkard is a smart card."
+   },
+   {
+    "loc": "ig",
+    "term": "Background",
+    "proposed": null,
+    "sense": "the colour or image behind a section",
+    "why": "no Microsoft sense matches the colour or image behind a section - the candidates are bakgraụnd desktọọp, akwụkwọ njìrìchọmmā, bakgraụnd, nsìrìdị desktọọp",
+    "status": "left English, needs a speaker of the language"
+   },
+   {
+    "loc": "ig",
+    "term": "Text",
+    "proposed": null,
+    "sense": "a text block",
+    "why": "no Microsoft sense matches a text block - the candidates are Ngwe, ozi ngwè, SMS, Ozi SMS",
+    "status": "left English, needs a speaker of the language"
+   },
+   {
+    "loc": "ig",
+    "term": "Admin",
+    "proposed": null,
+    "sense": "the administrator role",
+    "why": "no Microsoft sense matches the administrator role - the candidates are onye nchikwa, onye nchịkwa, Onye nchịkwa, onyenchịkwa kòmpụtà",
+    "status": "left English, needs a speaker of the language"
+   },
+   {
+    "loc": "ig",
+    "term": "Section",
+    "proposed": "ngalaba",
+    "sense": "a section of a page",
+    "why": "the section sense; the other is a presentation slide (read by the language lane rather than by a rule)"
+   },
+   {
+    "loc": "ig",
+    "term": "Card",
+    "proposed": "kaàdị",
+    "sense": "a page-builder block that holds content",
+    "why": "the bare noun among Microsoft's senses - the others are kinds of it (kaàdị mbùàkọnuchè)"
+   },
+   {
+    "loc": "yo",
+    "term": "Background",
+    "proposed": null,
+    "sense": "the colour or image behind a section",
+    "why": "no Microsoft sense matches the colour or image behind a section - the candidates are àgbétẹ́lẹ̀ àtẹ iṣẹ́, pépà àgbétẹ̀lẹ̀, àgbétẹ́lẹ̀, bátànì àgbétẹ́lẹ̀",
+    "status": "left English, needs a speaker of the language"
+   },
+   {
+    "loc": "yo",
+    "term": "Text",
+    "proposed": null,
+    "sense": "a text block",
+    "why": "no Microsoft sense matches a text block - the candidates are Àyọkà, iṣẹ́ àyọkà, SMS, Ìfiránṣẹ́ SMS",
+    "status": "left English, needs a speaker of the language"
+   },
+   {
+    "loc": "yo",
+    "term": "Admin",
+    "proposed": "alábòójútó",
+    "sense": "the administrator role",
+    "why": "the bare noun among Microsoft's senses - the others are kinds of it (alábòjútó, alábòójútó kọ̀ǹpútà)"
+   },
+   {
+    "loc": "yo",
+    "term": "Section",
+    "proposed": "abala",
+    "sense": "a section of a page",
+    "why": "the bare noun among Microsoft's senses - the others are kinds of it (abala àgbékalẹ̀)"
+   },
+   {
+    "loc": "yo",
+    "term": "Card",
+    "proposed": null,
+    "sense": "a page-builder block that holds content",
+    "why": "no Microsoft sense matches a page-builder block that holds content - the candidates are káàdì, káàdì amúṣẹ́yá, Káàdì",
+    "status": "left English, needs a speaker of the language"
+   }
+  ],
+  "rule_added": "Where no sense matched the concept by meaning, a second structural rule applies: if one Microsoft term is a single word and the others contain it plus a qualifier, the bare word is the concept and the longer ones are kinds of it. Anything still without a proposal is reported as having no sense that fits, not given the nearest word.",
+  "unresolved": [
+   {
+    "locale": "mt",
+    "term": "Admin",
+    "candidates": [
+     "min jamministra",
+     "amministratur",
+     "Amministrazzjoni",
+     "min jamministra l-kompjuter"
+    ]
+   },
+   {
+    "locale": "ig",
+    "term": "Background",
+    "candidates": [
+     "bakgraụnd desktọọp",
+     "akwụkwọ njìrìchọmmā",
+     "bakgraụnd",
+     "nsìrìdị desktọọp",
+     "bàkgraụnd",
+     "Bakgraụnd"
+    ]
+   },
+   {
+    "locale": "ig",
+    "term": "Text",
+    "candidates": [
+     "Ngwe",
+     "ozi ngwè",
+     "SMS",
+     "Ozi SMS",
+     "ederede",
+     "ozi ederede",
+     "ngwè"
+    ]
+   },
+   {
+    "locale": "ig",
+    "term": "Admin",
+    "candidates": [
+     "onye nchikwa",
+     "onye nchịkwa",
+     "Onye nchịkwa",
+     "onyenchịkwa kòmpụtà"
+    ]
+   },
+   {
+    "locale": "yo",
+    "term": "Background",
+    "candidates": [
+     "àgbétẹ́lẹ̀ àtẹ iṣẹ́",
+     "pépà àgbétẹ̀lẹ̀",
+     "àgbétẹ́lẹ̀",
+     "bátànì àgbétẹ́lẹ̀",
+     "àgbétẹ́lẹ̀",
+     "àgbétẹ́lẹ̀",
+     "Àgbétẹ́lẹ̀",
+     "Àgbétẹ́lẹ̀"
+    ]
+   },
+   {
+    "locale": "yo",
+    "term": "Text",
+    "candidates": [
+     "Àyọkà",
+     "iṣẹ́ àyọkà",
+     "SMS",
+     "Ìfiránṣẹ́ SMS",
+     "àyọkà",
+     "ìfiránṣẹ́ àyọkà",
+     "àyọkà"
+    ]
+   },
+   {
+    "locale": "yo",
+    "term": "Card",
+    "candidates": [
+     "káàdì",
+     "káàdì amúṣẹ́yá",
+     "Káàdì"
+    ]
+   }
+  ],
+  "rule": "Precision beats length. Length is a tiebreak only between senses that fit equally well; where one candidate matches what the word labels and another only nearly does, the precise one wins however long it is. All-caps entries are Microsoft's label style, not a different word. A loanword is left alone where the language really uses it (Filipino card, background, admin).",
+  "unresolved_label": "left English, needs a speaker of the language",
+  "changed_under_precision": [
+   "de Padding -> Innenabstand",
+   "de Admin -> Administrator",
+   "lb Admin -> Administrateur",
+   "lb Section -> Sektioun",
+   "hu Heading -> Címsor",
+   "cy Text -> Testun",
+   "cy Admin -> gweinyddwr",
+   "mt Text -> Test",
+   "mt Card -> kard"
+  ]
+ }
+}

@@ -108,19 +108,22 @@ function sweepJson(dir, refName) {
   /* The reference is the denominator every "still in English" figure is divided by, and in PRISM it is 104 keys
      short of what the packs already carry. A count against a short denominator reads lower than the truth, so the
      shortfall prints as its own number beside the counts and nobody can read one without the other. */
-  let extra = 0, refKeyCount = 0;
-  if (refKeysSet) {
-    refKeyCount = refKeysSet.size;
-    const union = new Set();
-    for (const f of files) { try { for (const k of Object.keys(JSON.parse(fs.readFileSync(path.join(ROOT, dir, f), 'utf8')))) union.add(k); } catch (e) {} }
-    extra = [...union].filter((k) => k !== '_meta' && !refKeysSet.has(k)).length;
-  }
-  return { packs: files.length, found, reference: { keys: refKeyCount, keys_in_packs_not_in_reference: extra } };
+  let extra = 0;
+  const union = new Set();
+  for (const f of files) { try { for (const k of Object.keys(JSON.parse(fs.readFileSync(path.join(ROOT, dir, f), 'utf8')))) union.add(k); } catch (e) {} }
+  extra = [...union].filter((k) => k !== '_meta' && !refKeys.has(k)).length;
+  return { packs: files.length, found, reference: { keys: refKeys.size, keys_in_packs_not_in_reference: extra } };
 }
 
 function sweepJs(dir, globalName) {
   const files = fs.readdirSync(path.join(ROOT, dir)).filter((f) => f.endsWith('.js') && isPack(f));
   const found = { shadowed: [], 'non-string': [], orphan: [], stray: [] };
+  /* The reference is the denominator every "still in English" figure is divided by, so a product whose packs
+     carry keys its English pack does not is reported rather than counted as finished. A JS product ships its
+     English pack in the same directory as the rest, or it has no reference and this prints as absent - not as
+     zero, which would read as a pack that matches. */
+  const unionKeys = new Set();
+  let enKeys = null;
   for (const f of files) {
     const locale = f.replace(/\.js$/, '');
     const text = fs.readFileSync(path.join(ROOT, dir, f), 'utf8');
@@ -132,6 +135,8 @@ function sweepJs(dir, globalName) {
     const table = sandbox.window[globalName] || {};
     const code = Object.keys(table).find((k) => String(k).toLowerCase() === locale.toLowerCase()) || locale;
     const dict = table[code] || {};
+    for (const k of Object.keys(dict)) unionKeys.add(k);
+    if (locale.toLowerCase() === 'en') enKeys = new Set(Object.keys(dict));
     const values = new Set(Object.values(dict).filter((v) => typeof v === 'string'));
     for (const [k, v] of Object.entries(dict)) if (typeof v !== 'string') found['non-string'].push({ locale, key: k, detail: typeof v });
     /* Every quoted literal in the file that is not a value the reader can return. A key is English, so a
@@ -148,18 +153,9 @@ function sweepJs(dir, globalName) {
       found.stray.push({ locale, key: s.slice(0, 60), detail: `line ${where.length} (${kind})` });
     }
   }
-  return { packs: files.length, found, reference: null };
-  /* The reference is the denominator every "still in English" figure is divided by, and in PRISM it is 104 keys
-     short of what the packs already carry. A count against a short denominator reads lower than the truth, so the
-     shortfall is printed first, as its own number, and nobody can read the counts without it. */
-  let extra = 0, refKeyCount = 0;
-  if (refKeysSet) {
-    refKeyCount = refKeysSet.size;
-    const union = new Set();
-    for (const f of files) { try { for (const k of Object.keys(JSON.parse(fs.readFileSync(path.join(ROOT, dir, f), 'utf8')))) union.add(k); } catch (e) {} }
-    extra = [...union].filter((k) => k !== '_meta' && !refKeysSet.has(k)).length;
-  }
-  return { packs: files.length, found, reference: { keys: refKeyCount, keys_in_packs_not_in_reference: extra } };
+  if (!enKeys) return { packs: files.length, found, reference: null };
+  const extra = [...unionKeys].filter((k) => k !== '_meta' && !enKeys.has(k)).length;
+  return { packs: files.length, found, reference: { keys: enKeys.size, keys_in_packs_not_in_reference: extra } };
 }
 
 const report = [];

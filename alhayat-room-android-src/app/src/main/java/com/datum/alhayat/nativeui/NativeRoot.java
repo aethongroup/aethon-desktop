@@ -1,0 +1,229 @@
+package com.datum.alhayat.nativeui;
+
+import com.datum.alhayat.BuildConfig;
+
+import android.app.Activity;
+import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.os.Build;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+
+/* The app's own screens, with no page inside them.
+
+   What it owns: the surface (ground colour, insets, direction), the account the phone is signed in as,
+   and one place to swap screens. What it does not own: the API (Api), the colours (Palette) or any
+   screen's content.
+
+   Insets are applied once, here, as padding on the content container, so no screen can draw under the
+   status or the navigation bar even if it forgets - the constraint was "nothing drawn under the status
+   or nav bar", and a rule that every screen has to remember is a rule one screen will miss. */
+public final class NativeRoot extends FrameLayout {
+    /* The room's server. Production unless a debug build was pointed elsewhere by the launch, which is
+       how a harness drives the real app against the room server it started. The default comes from the
+       build, so one place says where production is. */
+    public String base = BuildConfig.ROOM_BASE;
+
+    final Activity act;
+    Palette p;
+    Api api;
+    final SharedPreferences prefs;
+    private final FrameLayout content;
+    private int localPort = 8731;
+    /* where the update check reads its feed. Only a debug build can point it elsewhere, the same rule as
+       base and lang: a harness has to be able to prove the offer without touching production, and a
+       shipped app must not take its update feed from whoever started it. */
+    private String feedOverride;
+    private Screen current;
+
+    public interface Screen {
+        View build(NativeRoot root);
+        /* true when the screen handled it; false lets the shell close the app */
+        boolean back();
+        String name();
+        /* a new instance of the same screen, for a language or theme change: a screen that holds a
+           live connection has to let go of it first, and only the screen knows how */
+        Screen fresh();
+    }
+
+    public NativeRoot(Activity a) {
+        super(a);
+        this.act = a;
+        /* prefs first: the theme and the language are read out of it, and reading it before it exists
+           is a null on the very first frame - the launch crash an emulator would find */
+        this.prefs = a.getSharedPreferences("ah", Activity.MODE_PRIVATE);
+        this.p = Palette.of(a, dark());
+        this.api = new Api(base);
+        setBackground(p.groundGlow(a));
+        setLayoutDirection(rtl() ? LAYOUT_DIRECTION_RTL : LAYOUT_DIRECTION_LTR);
+
+        /* DIRECTION 6's cycle: one of the six colours every nine seconds. The ground carries a glow of the colour that
+           is passing, so the app is visibly alive without repainting a screen under the learner's finger - the accent
+           itself is picked up by whatever screen is drawn next. Nine seconds, because that is what he asked for. */
+        final android.os.Handler tick = new android.os.Handler(android.os.Looper.getMainLooper());
+        tick.postDelayed(new Runnable() {
+            @Override public void run() {
+                Palette.step();
+                setBackground(Palette.of(act, dark()).groundGlow(act));
+                tick.postDelayed(this, 9000);
+            }
+        }, 9000);
+        content = new FrameLayout(a);
+        content.setLayoutDirection(getLayoutDirection());
+        addView(content, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        content.setOnApplyWindowInsetsListener(new OnApplyWindowInsetsListener() {
+            @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                int t = 0, b = 0, l = 0, r = 0;
+                if (Build.VERSION.SDK_INT >= 30) {
+                    android.graphics.Insets i = insets.getInsets(
+                            WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                    t = i.top; b = i.bottom; l = i.left; r = i.right;
+                } else {
+                    t = insets.getSystemWindowInsetTop();
+                    b = insets.getSystemWindowInsetBottom();
+                    l = insets.getSystemWindowInsetLeft();
+                    r = insets.getSystemWindowInsetRight();
+                }
+                int pad = Palette.dp(act, 16);
+                v.setPadding(l + pad, t + pad, r + pad, b + pad);
+                return insets;
+            }
+        });
+    }
+
+    /* What the app opens on: the entry screen until the phone has an account, then the rooms. */
+    public void start() {
+        /* the opening first, then the screen behind it - the splash never blocks the app, it only covers
+           it for the second and a quarter he picked */
+        final boolean in = signedIn();
+        Splash.show(this, new Runnable() {
+            @Override public void run() { go(in ? new RoomsScreen(NativeRoot.this) : new EntryScreen(NativeRoot.this)); }
+        });
+    }
+
+    /* The hardware back button, routed from the activity. */
+    public void back() { onBack(); }
+
+    public void go(Screen s) {
+        current = s;
+        View v = s.build(this);
+        content.removeAllViews();
+        content.addView(v, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    /* The phone's own little server, which is how a bundled page is opened on an origin instead of as
+       file:// - the same reason the shell has always had one. The port is fixed so the pages keep their
+       storage across launches. */
+    public void setLocalPort(int p) { this.localPort = p > 0 ? p : 8731; }
+
+    /* A debug build may be pointed at another room server by the launch. A release build refuses it: a
+       shipped app must not take its server from whoever started it. */
+    public void setFeed(String f) {
+        if (!BuildConfig.DEBUG || f == null) return;
+        String t = f.trim();
+        if (t.isEmpty()) return;
+        feedOverride = t;
+    }
+
+    public void setBase(String b) {
+        if (!BuildConfig.DEBUG || b == null) return;
+        String t = b.trim();
+        if (t.isEmpty()) return;
+        base = t;
+        api = new Api(base);
+    }
+
+    public String localUrl(String file) { return "http://127.0.0.1:" + localPort + file; }
+
+    /* The update feed: the same document this app has always read, one level above the room base, so a
+       debug build pointed at another room server checks that server's feed and a release build checks
+       production. Nothing else in the app builds this URL. */
+    public String feedUrl() {
+        if (feedOverride != null) return feedOverride;
+        String b = base;
+        int i = b.indexOf("/room/");
+        String host = i > 0 ? b.substring(0, i) : b;
+        if (host.endsWith("/")) host = host.substring(0, host.length() - 1);
+        return host + "/version.json";
+    }
+
+    /* ---- language and theme, both the person's choice, kept on the phone ---- */
+
+    public String lang() {
+        String l = prefs.getString("ah.lang", null);
+        if (l != null) return l;
+        return "en".equals(java.util.Locale.getDefault().getLanguage()) ? "en" : "ar";
+    }
+
+    private boolean rtl() { return "ar".equals(lang()); }
+
+    /* Both languages at the call site, side by side, so a missing translation is visible in the code
+       rather than hiding behind a key nobody can check. */
+    public String t(String ar, String en) { return "en".equals(lang()) ? en : ar; }
+
+    public boolean dark() {
+        String th = prefs.getString("ah.theme", "system");
+        if ("dark".equals(th)) return true;
+        if ("light".equals(th)) return false;
+        return Palette.systemDark(act);
+    }
+
+    public void setLang(String l) {
+        prefs.edit().putString("ah.lang", l).apply();
+        applyPrefs();
+    }
+
+    public void setTheme(String th) {
+        prefs.edit().putString("ah.theme", th).apply();
+        applyPrefs();
+    }
+
+    private void applyPrefs() {
+        p = Palette.of(act, dark());
+        setBackground(p.groundGlow(act));
+        setLayoutDirection(rtl() ? LAYOUT_DIRECTION_RTL : LAYOUT_DIRECTION_LTR);
+        content.setLayoutDirection(getLayoutDirection());
+        if (current != null) go(current.fresh());
+    }
+
+    public void onBack() {
+        if (current == null || !current.back()) act.finish();
+    }
+
+    public boolean signedIn() { return token() != null; }
+    public String token() { return prefs.getString("ah.token", null); }
+    public String name() { return prefs.getString("ah.name", null); }
+    public void signIn(String token, String name) {
+        prefs.edit().putString("ah.token", token).putString("ah.name", name).apply();
+    }
+
+    LinearLayout column() {
+        LinearLayout c = new LinearLayout(act);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setGravity(Gravity.TOP);
+        return c;
+    }
+
+    void title(LinearLayout parent, String text, float sp, boolean strong) {
+        android.widget.TextView t = new android.widget.TextView(act);
+        t.setText(text);
+        t.setTextSize(sp);
+        t.setTextColor(p.text);
+        if (strong) t.setTypeface(t.getTypeface(), android.graphics.Typeface.BOLD);
+        parent.addView(t);
+    }
+
+    void body(LinearLayout parent, String text) {
+        android.widget.TextView t = new android.widget.TextView(act);
+        t.setText(text);
+        t.setTextSize(13f);
+        t.setTextColor(p.textDim);
+        t.setPadding(0, Palette.dp(act, 6), 0, Palette.dp(act, 6));
+        parent.addView(t);
+    }
+}

@@ -1,0 +1,189 @@
+{
+ "measured": 1520,
+ "sampled": 2480,
+ "identicalPct": 67.4,
+ "closePct": 13.6,
+ "differentPct": 19,
+ "perLen": {
+  "6-12 words": {
+   "n": 209,
+   "identical": 114,
+   "close": 74,
+   "different": 21
+  },
+  "1-2 words": {
+   "n": 837,
+   "identical": 624,
+   "close": 10,
+   "different": 203
+  },
+  "3-5 words": {
+   "n": 354,
+   "identical": 228,
+   "close": 71,
+   "different": 55
+  },
+  "13+ words": {
+   "n": 120,
+   "identical": 58,
+   "close": 52,
+   "different": 10
+  }
+ },
+ "perLoc": {
+  "af": {
+   "n": 40,
+   "look": 8
+  },
+  "az": {
+   "n": 40,
+   "look": 18
+  },
+  "bs": {
+   "n": 40,
+   "look": 12
+  },
+  "ca": {
+   "n": 40,
+   "look": 10
+  },
+  "ceb": {
+   "n": 40,
+   "look": 13
+  },
+  "cs": {
+   "n": 40,
+   "look": 10
+  },
+  "cy": {
+   "n": 40,
+   "look": 7
+  },
+  "da": {
+   "n": 40,
+   "look": 8
+  },
+  "de": {
+   "n": 40,
+   "look": 18
+  },
+  "eo": {
+   "n": 40,
+   "look": 17
+  },
+  "es": {
+   "n": 40,
+   "look": 10
+  },
+  "et": {
+   "n": 40,
+   "look": 15
+  },
+  "eu": {
+   "n": 40,
+   "look": 17
+  },
+  "fi": {
+   "n": 40,
+   "look": 12
+  },
+  "fr": {
+   "n": 40,
+   "look": 10
+  },
+  "fy": {
+   "n": 40,
+   "look": 8
+  },
+  "ga": {
+   "n": 40,
+   "look": 15
+  },
+  "gl": {
+   "n": 40,
+   "look": 10
+  },
+  "ha": {
+   "n": 40,
+   "look": 16
+  },
+  "haw": {
+   "n": 40,
+   "look": 8
+  },
+  "hr": {
+   "n": 40,
+   "look": 14
+  },
+  "ht": {
+   "n": 40,
+   "look": 8
+  },
+  "hu": {
+   "n": 40,
+   "look": 17
+  },
+  "id": {
+   "n": 40,
+   "look": 10
+  },
+  "ig": {
+   "n": 40,
+   "look": 17
+  },
+  "is": {
+   "n": 40,
+   "look": 14
+  },
+  "it": {
+   "n": 40,
+   "look": 11
+  },
+  "ku": {
+   "n": 40,
+   "look": 23
+  },
+  "la": {
+   "n": 40,
+   "look": 21
+  },
+  "lb": {
+   "n": 40,
+   "look": 25
+  },
+  "lt": {
+   "n": 40,
+   "look": 11
+  },
+  "lv": {
+   "n": 40,
+   "look": 11
+  },
+  "mg": {
+   "n": 40,
+   "look": 18
+  },
+  "ms": {
+   "n": 40,
+   "look": 8
+  },
+  "mt": {
+   "n": 40,
+   "look": 11
+  },
+  "nl": {
+   "n": 40,
+   "look": 14
+  },
+  "ny": {
+   "n": 40,
+   "look": 10
+  },
+  "pl": {
+   "n": 40,
+   "look": 11
+  }
+ },
+ "shortlistIfIdenticalIsFine": 12402,
+ "shortlistIfOnlyDifferentCounts": 7226
+}

@@ -12,6 +12,11 @@
 #        apk-install-proof.sh --self-test
 # Exit 0 measured and consistent, 1 the APK did not install or did not come up, 3 could not measure.
 set -uo pipefail
+# Where the evidence goes. Set here rather than assumed by the caller: the failure screenshot below is
+# useless if the variable it writes to is never defined, and a guard that silently does nothing is the
+# class of defect this script exists to catch.
+EVIDENCE_DIR="${EVIDENCE_DIR:-$PWD/apk-proof-evidence}"
+mkdir -p "$EVIDENCE_DIR" 2>/dev/null || true
 
 APK=""; SETTLE=5; OVER=""; EXPECT_VISIBLE=""
 while [ $# -gt 0 ]; do
@@ -30,6 +35,26 @@ MANIFEST=${MANIFEST_TOOL:-"python3 $(dirname "${BASH_SOURCE[0]}")/apk-manifest.p
 
 cannot() { echo "CANNOT MEASURE: $*"; exit 3; }
 fail() { echo "FAIL: $*"; exit 1; }
+
+# THE THREE FACTS AND THE LAUNCHER'S OWN WINDOW, ON EVERY ATTEMPT - a pass carries them as well as a
+# refusal. Where the fact is a line or two, the log is the cheaper place to put it than an artifact: the
+# question "what did the window manager say" gets asked about passes too, and until now only a refusal
+# answered it, so answering it needed an artifact and a token. One line, plus the launcher's block when the
+# launcher has one on screen.
+focus_evidence() {
+  local pkg="$1" focus="$2" resumed windump
+  resumed=$($ADB shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -E 'topResumedActivity|mResumedActivity' | head -2 | tr '\n' ' ')
+  echo "  together: mCurrentFocus=$(printf '%s' "$focus" | grep -m1 'mCurrentFocus=' | sed 's/.*mCurrentFocus=//') | mFocusedApp=$(printf '%s' "$focus" | grep -m1 'mFocusedApp=' | sed 's/.*mFocusedApp=//') | $(printf '%s' "${resumed:-}" | grep -oE 'topResumedActivity=[^}]*}' | head -1)"
+  windump=$($ADB shell dumpsys window windows 2>/dev/null | tr -d '\r')
+  if printf '%s\n' "$windump" | grep -q 'Window #[^)]*[Ll]auncher'; then
+    printf '%s\n' "$windump" | awk '
+        /^ *ime(LayeringTarget|InputTarget|ControlTarget)/ { if (keep) exit; next }
+        /^ *Window #/ { if (keep) exit; if ($0 ~ /[Ll]auncher/) { keep = 1; print; next } }
+        keep { print }' | head -14 | sed 's/^/    launcher| /'
+  else
+    echo "    launcher| <no launcher window in the dump: nothing of the launcher's is on screen>"
+  fi
+}
 
 proof() {
   local apk="$1"
@@ -64,10 +89,34 @@ proof() {
   local out
   out=$($ADB install -r "$apk" 2>&1)
   echo "$out" | tail -3
-  if echo "$out" | grep -q "INSTALL_FAILED_VERSION_DOWNGRADE"; then
-    fail "adb refused $apk as a version downgrade: the device still carries a newer build of $pkg ($(echo "$out" | grep -o 'current [0-9]*' | head -1)). That is two builds of this lane disagreeing, not a device state to clear, and the artifact was not tested"
+  # A case over the string, not `echo | grep -q`. On 2026-12-15 run 49654531878, slot 10 of 40 failed with
+  # "start did not report Status: ok" while the block printed directly above it carried the line
+  # "Status: ok" - 39 slots passed and one reported a match as a non-match, and nothing in the log said why.
+  # A pipeline is the same test with more ways to answer wrong: under `set -o pipefail` a writer that takes
+  # SIGPIPE, or a read that returns early, turns a match into a non-zero pipeline. That is one plausible
+  # mechanism and I cannot prove it was this one; what a case does is remove the whole class, because there
+  # is no second process and no pipeline status to misreport. The test itself is unchanged: the output must
+  # contain the line.
+  case "$out" in
+    *INSTALL_FAILED_VERSION_DOWNGRADE*)
+      fail "adb refused $apk as a version downgrade: the device still carries a newer build of $pkg ($(echo "$out" | grep -o 'current [0-9]*' | head -1)). That is two builds of this lane disagreeing, not a device state to clear, and the artifact was not tested" ;;
+    *Success*) : ;;
+    *) fail "adb install did not report Success for $apk: $(echo "$out" | tail -1)" ;;
+  esac
+
+  # What the device carries now, read from the device rather than assumed from the install: adb reporting
+  # Success is a claim about the transfer, not about which build the phone will start. Run 49902912215 read
+  # versionCode 20707 before and after, shot six screens, and its frames were evidence about the build that
+  # was already there - the same defect class as a gate whose default state is pass. Nothing below this line
+  # runs on a device that did not change, because everything below it is a measurement of the artifact.
+  local post_ver
+  post_ver=$($ADB shell dumpsys package "$pkg" 2>/dev/null | tr -d '\r' | awk -F= '/^[[:space:]]*versionCode=/{split($2,a," "); print a[1]; exit}')
+  echo "the device carries $pkg at versionCode ${post_ver:-none} after installing versionCode $vcode"
+  [ -n "$post_ver" ] || fail "the device reports no versionCode for $pkg after installing it, so whether the install replaced the app was not measured"
+  [ "$post_ver" = "$vcode" ] || fail "the device carries versionCode $post_ver after installing $vcode: the install did not replace the app, so every screen read from here would be the build that was already on the phone"
+  if [ -n "${pre_ver:-}" ] && [ "$pre_ver" = "$post_ver" ] && [ -z "${pre_path:-}" ]; then
+    fail "the device carried versionCode $pre_ver before the install and $post_ver after it, so nothing was upgraded and nothing here is evidence about $apk"
   fi
-  echo "$out" | grep -q "Success" || fail "adb install did not report Success for $apk: $(echo "$out" | tail -1)"
 
   local act
   act=$($ADB shell cmd package resolve-activity --brief "$pkg" 2>/dev/null | tail -1 | tr -d '\r')
@@ -79,13 +128,20 @@ proof() {
   # The whole answer, not its last four lines: "Status: ok" is the line above Activity/TotalTime/WaitTime and a
   # tail drops it, which is exactly the line that says whether the start was accepted at all.
   echo "$started"
-  echo "$started" | grep -qiE "Error|Exception" && fail "$pkg installed but did not start: $(echo "$started" | grep -iE 'Error|Exception' | head -1)"
-  echo "$started" | grep -q "Status: ok" || fail "$pkg start did not report Status: ok"
+  case "$started" in
+    *Error*|*Exception*) fail "$pkg installed but did not start: $(echo "$started" | grep -iE 'Error|Exception' | head -1)" ;;
+  esac
+  # The same test as a case, and the refusal carries the device's own words: a failure that says only "did not
+  # report Status: ok" cannot be told apart from a reading that never happened.
+  case "$started" in
+    *"Status: ok"*) : ;;
+    *) fail "$pkg start did not report Status: ok; the device said: $(echo "$started" | tr '\n' ' ' | cut -c1-400)" ;;
+  esac
 
   # Wait for the window to change, rather than sleeping a fixed time and reading whatever is there. A start that
   # was accepted shows the launcher for a moment while the activity resumes; reading at that moment is not a
   # measurement of the app, and it is not a product failure either. Bounded, so a real failure still fails.
-  local focus waited=0
+  local focus waited=0 asks=1
   while :; do
     focus=$($ADB shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" | tr -d '\r' | head -2)
     echo "$focus" | grep -q "$pkg" && break
@@ -94,14 +150,39 @@ proof() {
   done
   echo "foreground after ${waited}s (settle floor ${SETTLE}s): $focus"
   if ! echo "$focus" | grep -q "$pkg"; then
+    # ONE EXPLICIT BRING-TO-FRONT, THEN JUDGE ON THE SECOND READ. On the emulator image used on 2026-12-13 and
+    # 2026-12-14 the launcher keeps the focus while the app is resumed and its window drawn, visible and
+    # unobscured - three nights, two launcher packages - so the app is asked a second time before anything is
+    # concluded. The retry is recorded as a retry: the first read stays in the log above, and a PASS it
+    # produces says the device had to be asked twice. What it must not become is a branch that turns every
+    # "the app will not come forward" into a device note, so the activity is read again after the retry and
+    # an app that is not resumed after being asked twice still FAILS, below.
+    echo "  the app is not focused after the first start; asking the device once more to bring the task to the front"
+    asks=2
+    $ADB shell am start -W -n "$act" 2>&1 | tr -d '\r' | sed 's/^/    retry: /' || true
+    waited=0
+    while :; do
+      focus=$($ADB shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" | tr -d '\r' | head -2)
+      echo "$focus" | grep -q "$pkg" && break
+      [ "$waited" -ge "$((SETTLE * 3))" ] && break
+      sleep 1; waited=$((waited + 1))
+    done
+    echo "  foreground after the retry (${waited}s): $focus"
+    if echo "$focus" | grep -q "$pkg"; then
+      focus_evidence "$pkg" "$focus"
+      echo "PASS: $pkg $vname (versionCode $vcode) installed, started as $act, and is the foreground window on this device - on the second ask"
+      echo "  covers: a clean-device first install. The device did not give the app the focus on the first start; the retry is in the log above."
+      return 0
+    fi
     # A launcher in focus after the wait has two very different causes, and on 48959088436 the log could not
     # tell them apart: the app dying on launch, or the window never being brought forward. Both leave the
     # launcher focused and both read the same. So the failure carries what separates them - whether the
     # process is alive, what the activity manager says is resumed, and the app's own lines in logcat.
-    local pid alog
+    local pid alog resumed
     pid=$($ADB shell pidof "$pkg" 2>/dev/null | tr -d '\r' | head -1)
     echo "  process: ${pid:-<none - the app is not running>}"
-    echo "  resumed: $($ADB shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -E 'topResumedActivity|mResumedActivity' | head -2 | tr '\n' ' ')"
+    resumed=$($ADB shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -E 'topResumedActivity|mResumedActivity' | head -2 | tr '\n' ' ')
+    echo "  resumed: $resumed"
     alog=$($ADB logcat -d -v brief 2>/dev/null | grep -iE 'AndroidRuntime|FATAL EXCEPTION|$pkg|ActivityManager' | tail -40)
     echo "  logcat, the app and anything that crashed (last 40):"
     echo "$alog" | sed 's/^/    /'
@@ -116,9 +197,66 @@ proof() {
     # 40 attempts had the process alive and topResumedActivity naming app.sentrix, with the launcher holding
     # focus - a shape the log could not explain, so it explained nothing.
     echo "  the app's own window record:"
-    $ADB shell dumpsys window windows 2>/dev/null | tr -d '\r' \
-      | grep -A 8 "Window{.*$pkg" | grep -E "Window\{|isVisible|mHasSurface|mDrawState|mViewVisibility" \
-      | head -10 | sed 's/^/    win| /'
+    # THE BLOCK IS READ TO ITS END, NOT FOR A FIXED NUMBER OF LINES. This used -A 8 and kept only the
+    # visibility fields; on the image used on 2026-12-14 those fields sit further down the Window block,
+    # so the record captured the header and the IME targets and none of the visibility. That is why the
+    # same shape - process alive, activity resumed, launcher still focused - read as "unexplained" on
+    # 2026-12-13 (run 49130515532, 39 of 40) and again as 40 of 40 today: the instrument could not see it.
+    # A larger fixed count would break on the next image, so the block is read from its header to the next.
+    local windump winrec shot
+    windump=$($ADB shell dumpsys window windows 2>/dev/null | tr -d '\r')
+    # THE BLOCK ANCHORS ON A "Window #" LINE AND NOTHING ELSE. After every Window block, dumpsys
+    # prints three lines naming whatever holds the IME target - imeLayeringTarget, imeInputTarget,
+    # imeControlTarget - and on a running app one of them names the app's own package. A reader that
+    # keys on the package name anywhere in the dump therefore reports a "block" of a header plus
+    # those three lines for an app that has no window block at all, and then reports that the block
+    # carries no visibility field. Measured 2026-12-14 on google_apis/API 34: a drawn window's block
+    # is 28 lines and carries mViewVisibility, mHasSurface, mDrawState, isOnScreen and isVisible, and
+    # the three ime lines come after every block at the end of the dump. So a block begins at a
+    # Window # line that names the package and ends at the next Window # line or at the first ime
+    # line, whichever comes first. That makes three outcomes where there were two: no Window # line
+    # at all, a Window # line with no visibility field in it, and a block that carries the fields.
+    winrec=$(printf '%s\n' "$windump" \
+      | awk -v pkg="$pkg" '
+          /^ *ime(LayeringTarget|InputTarget|ControlTarget)/ { if (keep) exit; next }
+          /^ *Window #/ { if (keep) exit; if (index($0, pkg) > 0) { keep = 1; print; next } }
+          keep { print }')
+    # Unfiltered. The field that decides a reading sits at a different depth on every image, so a
+    # filter chosen here is a filter that hides the answer on the next one.
+    printf '%s\n' "$winrec" | sed 's/^/    win| /'
+    # THE THREE FACTS ON ONE LINE, from the same reads. "The app is resumed", "the window manager's current
+    # focus is the launcher" and "the window manager's focused APP is the launcher" are three different
+    # statements, and until 2026-12-14 the failure carried them on separate lines that a reader had to
+    # assemble - or could not see at all, because the log view shows a window of lines and not a file.
+    focus_evidence "$pkg" "$focus"
+    # THE LAUNCHER'S OWN WINDOW, in the same dump. "The launcher holds the focus" and "the launcher is drawn
+    # over the app" are different facts, and one line saying the launcher holds the focus does not settle
+    # which one it is. This prints the launcher's block unfiltered so the next reader can see whether its
+    # surface is drawn and visible, or whether it merely holds the focus while drawing nothing.
+    # FOCUS STARVATION, IF THE DEVICE RECORDED ANY. CORTEX's gate recorded an ANR on 2026-12-14 whose reason is
+    # "Input dispatching timed out ... Waited 5004ms for FocusEvent(hasFocus=true)" on a normal app window -
+    # the same shape as a launcher holding the focus off a resumed, drawn app, seen from the other side. So
+    # every refusal here says whether this device produced one, rather than leaving the question to whoever
+    # compares two lanes afterwards. Empty is an answer too: it means this device handed no ANR to an app it
+    # also refused the focus.
+    starvation=$($ADB logcat -d -v brief 2>/dev/null | grep -E 'ANR in|Input dispatching timed out|FocusEvent\(hasFocus|Application Not Responding' | tail -6)
+    if [ -n "$starvation" ]; then
+      echo "  the device recorded focus-starvation lines during this attempt:"
+      printf '%s\n' "$starvation" | sed 's/^/    anr| /'
+    else
+      echo "  the device recorded no ANR and no input-dispatch timeout during this attempt (grep: ANR in, Input dispatching timed out, FocusEvent(hasFocus, Application Not Responding)"
+    fi
+    # The picture at the moment of failure. A person reading this wants it anyway, and it answers "what
+    # was on screen" without anyone having to interpret a dumpsys block.
+    shot=""
+    if [ -n "${EVIDENCE_DIR:-}" ]; then
+      if $ADB exec-out screencap -p > "$EVIDENCE_DIR/failure-screen.png" 2>/dev/null; then
+        shot="$EVIDENCE_DIR/failure-screen.png"
+        echo "  screen at failure: $shot"
+      else
+        echo "  COULD-NOT-RUN: the screen at failure could not be captured"
+      fi
+    fi
     if [ -n "$pid" ]; then
       # The app's own lines, by pid, rather than the system's chatter about starting other processes. The
       # filter above keeps ActivityManager lines because they carry the crash; on a busy first-boot image
@@ -154,11 +292,68 @@ proof() {
         cannot "$pkg was killed from outside (reason=12 DEPENDENCY DIED after ${dead:-an unnamed system process} died). That is the device, not the app, so nothing was measured about $pkg"
       fi
     fi
-    fail "$pkg started but is not the window on screen - the app is not what the person sees"
+    # WHICH OF THREE FACTS IS THIS? The window record above separates them, and until now the verdict did not
+    # use it: every attempt ended in one sentence, so "the app is not what the person sees" covered a window
+    # that was never drawn, a window with something over it, and an image whose dump does not carry the field
+    # at all. Those are a product defect, a focus defect and a limit of the instrument, and only the first two
+    # are about the app. 40 of 40 attempts read the same on 2026-12-14 because the reader could not see them.
+    local visfields vis drawn holder
+    # The whole dump is kept as evidence on every one of the three paths, not only on the one that
+    # cannot tell: the next person can then answer a question this reader did not ask.
+    if [ -n "${EVIDENCE_DIR:-}" ]; then
+      printf '%s\n' "$windump" > "$EVIDENCE_DIR/window-dump-full.txt" 2>/dev/null || true
+      printf '%s\n' "$winrec" > "$EVIDENCE_DIR/window-block.txt" 2>/dev/null || true
+    fi
+    visfields=$(printf '%s\n' "$winrec" | grep -cE 'isVisible=|mHasSurface=|mDrawState=|mViewVisibility=' || true)
+    if [ -z "$windump" ]; then
+      cannot "the device returned no window dump at all, so whether $pkg drew a window was not measured. The screen at failure${shot:+ is $shot}"
+    fi
+    if [ -z "$winrec" ]; then
+      echo "  the dump carries no \"Window #\" line naming $pkg; the ime*Target lines at its end name the package too and are not a window block"
+      fail "$pkg is running and is not the window on screen, and the device holds no window record for it at all: the app never drew a window. That is the app, not the device"
+    fi
+    if [ "${visfields:-0}" -eq 0 ]; then
+      echo "  the Window # block for $pkg carries none of isVisible, mHasSurface, mDrawState or mViewVisibility; the whole block is printed above, unfiltered, and the full dump is ${EVIDENCE_DIR:-<no evidence dir>}/window-dump-full.txt"
+      cannot "this image does not expose the window's visibility fields: the block for $pkg is present and none of isVisible, mHasSurface, mDrawState or mViewVisibility is in it, so whether the app drew a window cannot be answered here. The screen at failure${shot:+ is the evidence: $shot}${shot:+}${shot:+, and dumpsys will never answer it on this image}"
+    fi
+    vis=$(printf '%s\n' "$winrec" | grep -oE 'isVisible=[a-zA-Z]+' | head -1)
+    drawn=$(printf '%s\n' "$winrec" | grep -oE 'mDrawState=[A-Z_]+' | head -1)
+    if [ "$vis" = "isVisible=false" ] || printf '%s\n' "$winrec" | grep -qE 'mDrawState=(NO_SURFACE|HAS_NO_SURFACE)'; then
+      fail "$pkg started and its window record says ${vis:-no isVisible field}${drawn:+, $drawn}: the window exists and was never made visible, so the app drew nothing a person could see"
+    fi
+    holder=$(printf '%s\n' "$focus" | grep -oE 'u0 [^ }]+' | head -1 | sed 's/^u0 //')
+    # Asked twice and still not the resumed activity: that is the app not coming forward, which is the
+    # defect this row exists to catch. It is a FAIL and not a device note, or the launcher branch below
+    # becomes the place where a real "the app will not come to the front" bug hides forever.
+    if ! printf '%s' "${resumed:-}" | grep -q "$pkg"; then
+      fail "$pkg did not come to the front when asked $asks time(s): after an explicit bring-to-front the activity manager does not name it as the resumed activity (${resumed:-<no resumed line>}) and the focus is held by ${holder:-an unnamed window}. The app was asked twice and did not come forward - that is the app, not the device"
+    fi
+    # A launcher holding the focus while the app is resumed, drawn, visible and NOT obscured is its own
+    # outcome, and it is not a verdict about the app. Measured 2026-12-14, run 49386505882, 40 of 40:
+    # topResumedActivity named app.sentrix/.MainActivity, and the window block carried ty=BASE_APPLICATION,
+    # mViewVisibility=0x0, mObscured=false, isVisible=true and mDrawState=HAS_DRAWN at the full 1080x2400,
+    # with no FLAG_NOT_FOCUSABLE - a normal focusable application window that drew - while mCurrentFocus
+    # still named com.google.android.apps.nexuslauncher. The same shape ran 39 of 40 on 2026-12-13 against
+    # com.android.launcher3. Forty identical lines carrying one sentence is a harness shape, and that
+    # sentence claimed a product defect the evidence does not support. So this case is named for what it
+    # is: the app is resumed and its window drew, a launcher holds the focus, and whether the app is what a
+    # person sees was not measured here. It stays a refusal, not a pass - a launcher on top is still not
+    # the app on screen, and nobody has looked at the screenshot to say otherwise.
+    case "$holder" in
+      *auncher*)
+        if printf '%s' "${resumed:-}" | grep -q "$pkg" \
+           && printf '%s\n' "$winrec" | grep -qE 'mObscured=false' \
+           && printf '%s\n' "$winrec" | grep -qE 'isVisible=true' \
+           && printf '%s\n' "$winrec" | grep -qE 'mDrawState=HAS_DRAWN'; then
+          cannot "$pkg is resumed ($(printf '%s' "${resumed:-}" | grep -oE 'topResumedActivity=[^}]*}' | head -1)) after $asks ask(s) for the foreground, and its window drew, is visible and is not obscured (${vis:-no isVisible field}${drawn:+, $drawn}), while the focus is held by ${holder}. A launcher keeping the focus off a normal application window is a window-manager condition on this device, not evidence about the app, so whether $pkg is what a person sees was not measured in this run. The screen at failure is the evidence${shot:+: $shot}"
+        fi ;;
+    esac
+    fail "$pkg drew a window (${vis:-the record carries no isVisible field}${drawn:+, $drawn}) and it is not the window on screen: something sits over it, and the focus is held by ${holder:-an unnamed window}. That is a focus or window-order defect, not an app that failed to draw"
   fi
 
   # A pass carries what it measured. Six months from now the question will be which build was proven
   # where, and "ok" answers none of it.
+  focus_evidence "$pkg" "$focus"
   echo "PASS: $pkg $vname (versionCode $vcode) installed, started as $act, and is the foreground window on this device"
   # What this proves and what it does not, said in the pass itself rather than left for someone to assume.
   # The device starts without the package (anything carrying the name is removed above), so this is a first
@@ -450,6 +645,208 @@ esac'
     ok=$((ok+1)); echo "PASS self-test: the failure names the process, the resumed activity and the crash"
   else
     echo "FAIL self-test: the failure printed no diagnostics"; sed -n '1,12p' "$dir/out"
+  fi
+  # THE THREE FACTS THE WINDOW RECORD CAN CARRY, each with its own sentence. One verdict for all three read as
+  # a product defect on every attempt that hit the second or the third, which is what 40 of 40 did on
+  # 2026-12-14. The third is the instrument's limit and it must never read as a fact about the app.
+  run "the app is running and the device holds no window record for it" 1 'case "$1" in
+  install) echo "Success" ;;
+  logcat) echo "12-12 09:49:24.000 I ActivityManager: Start proc for app.sentrix" ;;
+  shell) case "$2" in
+           pm) ;;
+           cmd) echo "app.sentrix/.MainActivity" ;;
+           am) echo "Status: ok" ;;
+           pidof) echo "4242" ;;
+           dumpsys) case "$3" in
+                      window) case "${4:-}" in
+                                windows) printf "  Window #0 Window{1 u0 com.android.launcher3/.Launcher}:\n    isVisible=true\n    mDrawState=HAS_DRAWN\n  Window #1 Window{2 u0 com.android.systemui/.SystemUI}:\n    isVisible=true\n" ;;
+                                *) echo "  mCurrentFocus=Window{1 u0 com.android.launcher3/.Launcher}" ;;
+                              esac ;;
+                      activity) echo "    topResumedActivity=ActivityRecord{3 u0 app.sentrix/.MainActivity t8}" ;;
+                      *) echo "  mCurrentFocus=Window{1 u0 com.android.launcher3/.Launcher}" ;;
+                    esac ;;
+         esac ;;
+esac'
+  total=$((total+1))
+  if grep -q 'never drew a window' "$dir/out"; then
+    ok=$((ok+1)); echo "PASS self-test: no window record says the app never drew a window"
+  else
+    echo "FAIL self-test: no window record did not say the app never drew a window"; sed -n '1,20p' "$dir/out"
+  fi
+  # The trap that produced 40 of 40 on 2026-12-14. dumpsys prints the ime*Target lines AFTER every
+  # Window block, and on a running app they name its package. A reader that keys on the package
+  # anywhere in the dump calls those three lines a window block, finds no visibility field in it, and
+  # reports the instrument's limit for an app that has no window block at all. Here the package
+  # appears only in the tail: that is "the app never drew a window", not "this image hides the field".
+  run "the package appears only in the ime lines after the blocks" 1 'case "$1" in
+  install) echo "Success" ;;
+  logcat) echo "12-12 09:49:24.000 I ActivityManager: Start proc for app.sentrix" ;;
+  shell) case "$2" in
+           pm) ;;
+           cmd) echo "app.sentrix/.MainActivity" ;;
+           am) echo "Status: ok" ;;
+           pidof) echo "4242" ;;
+           dumpsys) case "$3" in
+                      window) case "${4:-}" in
+                                windows) printf "  Window #0 Window{1 u0 com.android.launcher3/.Launcher}:\n    isVisible=true\n    mDrawState=HAS_DRAWN\n  Window #1 Window{2 u0 com.android.systemui/.SystemUI}:\n    isVisible=true\n  imeLayeringTarget in display# 0 Window{3 u0 app.sentrix/app.sentrix.MainActivity}\n  imeInputTarget in display# 0 Window{3 u0 app.sentrix/app.sentrix.MainActivity}\n  imeControlTarget in display# 0 Window{3 u0 app.sentrix/app.sentrix.MainActivity}\n" ;;
+                                *) echo "  mCurrentFocus=Window{1 u0 com.android.launcher3/.Launcher}" ;;
+                              esac ;;
+                      activity) echo "    topResumedActivity=ActivityRecord{3 u0 app.sentrix/.MainActivity t8}" ;;
+                      *) echo "  mCurrentFocus=Window{1 u0 com.android.launcher3/.Launcher}" ;;
+                    esac ;;
+         esac ;;
+esac'
+  total=$((total+1))
+  if grep -q 'never drew a window' "$dir/out" && ! grep -q 'carries none of isVisible' "$dir/out"; then
+    ok=$((ok+1)); echo "PASS self-test: the ime lines are not a window block, so this is a missing block and not a hidden field"
+  else
+    echo "FAIL self-test: the ime lines were read as a window block"; sed -n '1,24p' "$dir/out"
+  fi
+  run "the app drew a window and the launcher holds the focus" 1 'case "$1" in
+  install) echo "Success" ;;
+  logcat) echo "12-12 09:49:24.000 I ActivityManager: Start proc for app.sentrix" ;;
+  shell) case "$2" in
+           pm) ;;
+           cmd) echo "app.sentrix/.MainActivity" ;;
+           am) echo "Status: ok" ;;
+           pidof) echo "4242" ;;
+           dumpsys) case "$3" in
+                      window) case "${4:-}" in
+                                windows) printf "  Window #0 Window{1 u0 com.android.launcher3/.Launcher}:\n    isVisible=true\n    mDrawState=HAS_DRAWN\n  Window #4 Window{9 u0 app.sentrix/app.sentrix.MainActivity}:\n    mAttrs={1 1 1 1}\n    isVisible=true\n    mHasSurface=true\n    mDrawState=HAS_DRAWN\n  Window #5 Window{10 u0 com.android.systemui/.SystemUI}:\n    isVisible=true\n" ;;
+                                *) echo "  mCurrentFocus=Window{1 u0 com.android.launcher3/.Launcher}" ;;
+                              esac ;;
+                      activity) echo "    topResumedActivity=ActivityRecord{3 u0 app.sentrix/.MainActivity t8}" ;;
+                      *) echo "  mCurrentFocus=Window{1 u0 com.android.launcher3/.Launcher}" ;;
+                    esac ;;
+         esac ;;
+esac'
+  total=$((total+1))
+  if grep -q 'something sits over it' "$dir/out" && grep -q 'com.android.launcher3' "$dir/out"; then
+    ok=$((ok+1)); echo "PASS self-test: a drawn window under another one names the window that holds the focus"
+  else
+    echo "FAIL self-test: a drawn window under another one did not name what holds the focus"; sed -n '1,24p' "$dir/out"
+  fi
+  run "the launcher holds the focus off a resumed, drawn window" 3 'case "$1" in
+  install) echo "Success" ;;
+  logcat) echo "12-14 20:41:26.028 I SentrixLocal: Bundled local UI ready" ;;
+  shell) case "$2" in
+           pm) ;;
+           cmd) echo "app.sentrix/.MainActivity" ;;
+           am) echo "Status: ok" ;;
+           pidof) echo "4242" ;;
+           dumpsys) case "$3" in
+                      window) case "${4:-}" in
+                                windows) printf "  Window #0 Window{1 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity}:\n    isVisible=true\n  Window #9 Window{df38af u0 app.sentrix/app.sentrix.MainActivity}:\n    mAttrs={1 1 1 1}\n    mViewVisibility=0x0 mHaveFrame=true mObscured=false\n    isVisible=true\n    mHasSurface=true\n    mDrawState=HAS_DRAWN\n" ;;
+                                *) echo "  mCurrentFocus=Window{2 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity}" ;;
+                              esac ;;
+                      activity) echo "    topResumedActivity=ActivityRecord{3cf034f u0 app.sentrix/.MainActivity t9}" ;;
+                      *) echo "  mCurrentFocus=Window{2 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity}" ;;
+                    esac ;;
+         esac ;;
+esac'
+  total=$((total+1))
+  if grep -q 'CANNOT MEASURE: app.sentrix is resumed' "$dir/out" && grep -q 'nexuslauncher' "$dir/out"; then
+    ok=$((ok+1)); echo "PASS self-test: a launcher holding the focus off a resumed, drawn window is named, not judged"
+  else
+    echo "FAIL self-test: the resumed-and-drawn case was not named for what it is"; sed -n '1,24p' "$dir/out"
+  fi
+  run "something that is not a launcher holds the focus off a resumed, drawn window" 1 'case "$1" in
+  install) echo "Success" ;;
+  logcat) echo "12-14 20:41:26.028 I SentrixLocal: Bundled local UI ready" ;;
+  shell) case "$2" in
+           pm) ;;
+           cmd) echo "app.sentrix/.MainActivity" ;;
+           am) echo "Status: ok" ;;
+           pidof) echo "4242" ;;
+           dumpsys) case "$3" in
+                      window) case "${4:-}" in
+                                windows) printf "  Window #0 Window{1 u0 com.android.systemui/.SystemUI}:\n    isVisible=true\n  Window #9 Window{df38af u0 app.sentrix/app.sentrix.MainActivity}:\n    mAttrs={1 1 1 1}\n    mViewVisibility=0x0 mHaveFrame=true mObscured=false\n    isVisible=true\n    mHasSurface=true\n    mDrawState=HAS_DRAWN\n" ;;
+                                *) echo "  mCurrentFocus=Window{2 u0 com.android.systemui/.SystemUI}" ;;
+                              esac ;;
+                      activity) echo "    topResumedActivity=ActivityRecord{3cf034f u0 app.sentrix/.MainActivity t9}" ;;
+                      *) echo "  mCurrentFocus=Window{2 u0 com.android.systemui/.SystemUI}" ;;
+                    esac ;;
+         esac ;;
+esac'
+  total=$((total+1))
+  if grep -q 'something sits over it' "$dir/out" && grep -q 'systemui' "$dir/out"; then
+    ok=$((ok+1)); echo "PASS self-test: the launcher branch does not swallow a window that is not a launcher"
+  else
+    echo "FAIL self-test: a non-launcher window over a drawn app was not judged as one"; sed -n '1,24p' "$dir/out"
+  fi
+  # The retry: the same claim, against a device that has been asked twice. Both directions are planted,
+  # because the branch is only worth having if it can still fail the app that will not come forward.
+  run "the app comes to the front on the second ask" 0 'case "$1" in
+  install) echo "Success" ;;
+  logcat) echo "" ;;
+  shell) case "$2" in
+           pm) ;;
+           cmd) echo "app.sentrix/.MainActivity" ;;
+           am) echo "$*" >> "$STATEDIR/amlog"; echo "Status: ok" ;;
+           pidof) echo "4242" ;;
+           dumpsys) case "$3" in
+                      window) case "${4:-}" in
+                                windows) printf "  Window #0 Window{1 u0 com.android.launcher3/.Launcher}:\n    isVisible=true\n  Window #9 Window{9 u0 app.sentrix/app.sentrix.MainActivity}:\n    mViewVisibility=0x0 mObscured=false\n    isVisible=true\n    mDrawState=HAS_DRAWN\n" ;;
+                                *) if [ "$(grep -c . "$STATEDIR/amlog" 2>/dev/null || echo 0)" -ge 2 ]; then echo "  mCurrentFocus=Window{9 u0 app.sentrix/app.sentrix.MainActivity}"; else echo "  mCurrentFocus=Window{1 u0 com.android.launcher3/.Launcher}"; fi ;;
+                              esac ;;
+                      activity) echo "    topResumedActivity=ActivityRecord{3 u0 app.sentrix/.MainActivity t9}" ;;
+                      *) echo "  mCurrentFocus=Window{1 u0 com.android.launcher3/.Launcher}" ;;
+                    esac ;;
+         esac ;;
+esac'
+  total=$((total+1))
+  if grep -q 'on the second ask' "$dir/out" && grep -q 'asking the device once more' "$dir/out"; then
+    ok=$((ok+1)); echo "PASS self-test: a start that needed a second ask passes, and the log says it was asked twice"
+  else
+    echo "FAIL self-test: the second ask did not produce a pass that records the retry"; sed -n '1,24p' "$dir/out"
+  fi
+  run "the app is still not resumed after the second ask" 1 'case "$1" in
+  install) echo "Success" ;;
+  logcat) echo "" ;;
+  shell) case "$2" in
+           pm) ;;
+           cmd) echo "app.sentrix/.MainActivity" ;;
+           am) echo "Status: ok" ;;
+           pidof) echo "4242" ;;
+           dumpsys) case "$3" in
+                      window) case "${4:-}" in
+                                windows) printf "  Window #0 Window{1 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity}:\n    isVisible=true\n  Window #9 Window{9 u0 app.sentrix/app.sentrix.MainActivity}:\n    mViewVisibility=0x0 mObscured=false\n    isVisible=true\n    mDrawState=HAS_DRAWN\n" ;;
+                                *) echo "  mCurrentFocus=Window{2 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity}" ;;
+                              esac ;;
+                      activity) echo "    topResumedActivity=ActivityRecord{launcher}" ;;
+                      *) echo "  mCurrentFocus=Window{2 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity}" ;;
+                    esac ;;
+         esac ;;
+esac'
+  total=$((total+1))
+  if grep -q 'did not come to the front when asked 2 time(s)' "$dir/out"; then
+    ok=$((ok+1)); echo "PASS self-test: an app that is not resumed after the second ask is a failure, not a device note"
+  else
+    echo "FAIL self-test: an app that will not come forward after two asks was not failed"; sed -n '1,24p' "$dir/out"
+  fi
+  run "the window record carries no visibility field on this image" 3 'case "$1" in
+  install) echo "Success" ;;
+  logcat) echo "12-12 09:49:24.000 I ActivityManager: Start proc for app.sentrix" ;;
+  shell) case "$2" in
+           pm) ;;
+           cmd) echo "app.sentrix/.MainActivity" ;;
+           am) echo "Status: ok" ;;
+           pidof) echo "4242" ;;
+           dumpsys) case "$3" in
+                      window) case "${4:-}" in
+                                windows) printf "  Window #0 Window{1 u0 com.android.launcher3/.Launcher}:\n    isVisible=true\n  Window #4 Window{9 u0 app.sentrix/app.sentrix.MainActivity}:\n    mAttrs={1 1 1 1}\n    ty=APPLICATION\n  Window #5 Window{10 u0 com.android.systemui/.SystemUI}:\n    isVisible=true\n" ;;
+                                *) echo "  mCurrentFocus=Window{1 u0 com.android.launcher3/.Launcher}" ;;
+                              esac ;;
+                      activity) echo "    topResumedActivity=ActivityRecord{3 u0 app.sentrix/.MainActivity t8}" ;;
+                      *) echo "  mCurrentFocus=Window{1 u0 com.android.launcher3/.Launcher}" ;;
+                    esac ;;
+         esac ;;
+esac'
+  total=$((total+1))
+  if grep -q "does not expose the window" "$dir/out"; then
+    ok=$((ok+1)); echo "PASS self-test: an image without the visibility field is a named limit, not a verdict on the app"
+  else
+    echo "FAIL self-test: an image without the visibility field did not name the limit"; sed -n '1,24p' "$dir/out"
   fi
   # A process that is gone with no Java crash in the main log is not the same finding as a crash, and the
   # difference is only visible in the crash buffer and the exit record. This case plants that silence and

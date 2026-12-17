@@ -1,0 +1,78 @@
+name: Every Android product's reopen verdict
+# One row per product, all of them the same reusable check: install a published build, replace the package
+# with the next published build, print one line saying whether it came back, what is in the shade, and what
+# the system said when it did not. The expectation is "reopened", because that is the promise the update
+# sheet makes to the person ("Updated. The app will reopen on its own") - not a design anyone has chosen yet.
+#
+# A product with no published pair, or with no self-updater in its build, is not listed here: it is named in
+# tools/android/replace/fleet.tsv with the reason, so a missing row is a stated fact rather than a gap.
+#
+# CLOSING EVIDENCE IS A JOB, NOT A WORD. This run is the one a person can point at and say "every product was
+# measured on this date", and it only counts if every product in it measured something. So the last job here
+# reads every verdict the matrix produced and refuses the whole run if any product came back NOT RUN - the
+# guest never brought the app to the front, which re-measures nothing and leaves a hole nobody can see in the
+# table. A green matrix with four NOT RUNs in it is not a fleet result; the closing job says so in as many
+# words, and it also refuses when the matrix produced fewer verdicts than it has products.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reopen:
+    # No timeout-minutes here, and it is not an omission: GitHub's schema does not allow the key on a job that
+    # calls a reusable workflow, and writing it makes the file one GitHub refuses to load (measured 2026-12-15:
+    # the run appeared with this path as its name and no jobs at all). The ceiling for this work is declared in
+    # package-replace-reopen.yml, which is the workflow this job calls, and the timeout lint skips `uses:` jobs
+    # for the same reason.
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        # THE PAIRS IN THIS MATRIX ARE THE PAIRS THE ROWS NAME. On 2026-12-17 this list still named builds
+        # nobody holds (LUCID 1.10.49 -> 1.10.54, PRISM 1.0.130 -> 1.0.131, ...) while tools/android/replace/
+        # fleet-state.tsv had already measured the current pairs one by one. A closing run over stale tags is a
+        # clean-looking green about the wrong builds, which is worse than no run at all: it would have been the
+        # run a person points at as "every product was measured on this date". Keep this list equal to the pairs
+        # in fleet-state.tsv; when a row's pair changes, this line changes with it.
+        include:
+          - { label: LUCID,    package: com.aethon.lucid,           older: lucid-android-v1.10.66,  newer: lucid-android-v1.10.67 }
+          - { label: PRISM,    package: dev.aethongroup.prism,      older: prism-android-v1.0.134,  newer: prism-android-v1.0.136 }
+          - { label: CORTEX,   package: com.aethon.omniverse,       older: cortex-android-v5.87.6,  newer: cortex-android-v5.87.7 }
+          - { label: NUR,      package: com.aethon.nur,             older: nur-android-v1.0.12,     newer: nur-android-v1.0.13 }
+          - { label: EON,      package: com.aethon.eon,             older: eon-android-v1.12.27,    newer: eon-android-v1.12.28 }
+          - { label: FORGE,    package: dev.aethongroup.forge,      older: forge-android-v1.0.42,   newer: forge-android-v1.0.44 }
+          - { label: ALMAHDY,  package: com.aethon.almahdy,         older: almahdy-android-v1.0.24, newer: almahdy-android-v1.0.26 }
+          - { label: ALHAYAT,  package: com.datum.alhayat,          older: alhayat-android-v2.7.6,  newer: alhayat-android-v2.7.7 }
+          - { label: IDENT,    package: app.sentrix,                older: ident-android-v2.2.53,   newer: ident-android-v2.2.59 }
+          - { label: ORION,    package: com.aethon.orion,           older: orion-android-v0.5.1,    newer: orion-android-v0.5.2 }
+          - { label: STASH,    package: com.aethon.stash,           older: stash-android-v1.1.2,    newer: stash-android-v1.1.5 }
+    uses: ./.github/workflows/package-replace-reopen.yml
+    with:
+      label: ${{ matrix.label }}
+      package: ${{ matrix.package }}
+      older_tag: ${{ matrix.older }}
+      newer_tag: ${{ matrix.newer }}
+      expect: updated
+      launch_seconds: 150
+
+  closing:
+    name: Is this run closing evidence?
+    # After the matrix, whatever the matrix did: a run where one product failed to upload is not closing
+    # evidence either, and the answer has to be stated rather than inferred from a green tick.
+    needs: reopen
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          # No merge: each product's evidence keeps its own directory, so a verdict file can never be read as
+          # another product's.
+          pattern: reopen-*
+          path: ev
+      - name: Every product in this run measured something
+        shell: bash
+        run: bash tools/android/replace/closing-evidence.sh ev --expect 11

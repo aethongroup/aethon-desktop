@@ -25,6 +25,7 @@
  * products.json as web.build.stamp_manifest. `node tools/release/stamp-identity.mjs --self-test` proves it.
  */
 import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -36,12 +37,20 @@ const sha = (b) => createHash('sha256').update(b).digest('hex');
  * left out (their bytes on the wire are not their bytes on disk) and the manifest itself left out because it
  * cannot describe its own hash. The same rule CORTEX's module applies, and the same exclusions. */
 function fileList(dir) {
-  const walk = (d, base = '') => readdirSync(d).flatMap((name) => {
-    const full = join(d, name);
-    const rel = base ? base + '/' + name : name;
-    return statSync(full).isDirectory() ? walk(full, rel) : [rel];
+  /* The commit's files, not the disk's. This walked the directory, which is how CORTEX's manifest came to
+     describe the machine that stamped it - 268 files where a fresh clone had 164 - and the same shape was
+     waiting here for the first product that ships a manifest. A file is in the list only if git tracks it;
+     outside a work tree this refuses rather than walking, because a walk is the freedom being removed. */
+  const top = spawnSync('git', ['-C', dir, 'rev-parse', '--show-toplevel'], { encoding: 'utf8' });
+  if (top.status !== 0) {
+    throw new Error(`stamp-identity: ${dir} is not inside a git work tree, so the file list is not the commit's. A directory walk would describe this machine.`);
+  }
+  const ls = spawnSync('git', ['-C', dir, 'ls-files', '-z', '--', '.'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  if (ls.status !== 0) throw new Error(`stamp-identity: git could not list ${dir}`);
+  const present = ls.stdout.split('\0').filter(Boolean).filter((f) => {
+    try { return statSync(join(dir, f)).isFile(); } catch (e) { return false; }
   });
-  return walk(dir).filter((f) => f !== 'manifest-files.json' && !/^_/.test(f.split('/').pop())).sort();
+  return present.filter((f) => f !== 'manifest-files.json' && !/^_/.test(f.split('/').pop())).sort();
 }
 
 /* The id-bearing fields, as this tool reads them back. Reading is not writing: the write belongs to
@@ -119,6 +128,10 @@ export function selfTest() {
       mkdirSync(join(p, '..'), { recursive: true });
       writeFileSync(p, body);
     }
+    /* The tool's file list is the commit's now, so a fixture has to be a commit. Without this the self-test
+       would be testing the refusal on every case and calling it a pass - which is what it did for one run. */
+    spawnSync('git', ['-C', d, 'init', '-q'], { encoding: 'utf8' });
+    spawnSync('git', ['-C', d, 'add', '-A'], { encoding: 'utf8' });
     return d;
   };
   const cases = [];

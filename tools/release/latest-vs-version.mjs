@@ -89,6 +89,34 @@ async function finalUrlOf(url) {
 
 // The tag a download address names. Our own /gh door and GitHub's release download path both carry it as a
 // path segment; anything else is reported as unreadable rather than guessed at.
+/* A signed release-assets address names no tag, but GitHub puts the file's name in its rscd parameter:
+   ...?rscd=attachment%3B+filename%3DCORTEX-Linux-5.87.4-x86_64.AppImage&... On 2026-12-15 two cortex rows
+   came back COULD-NOT-RUN for that reason alone, on a /latest that was serving exactly the right file.
+   A filename is a weaker match than a tag - two tags can carry one filename - so callers report it as the
+   weaker match it is, and a filename that disagrees with the feed's row is still a failure. */
+export function fileIn(url) {
+  if (!url) return null;
+  let u = String(url);
+  try { u = decodeURIComponent(u); } catch { /* a string that will not decode is read as it came */ }
+  const m = u.match(/filename=([^&;]+)/);
+  if (m) return m[1].trim();
+  /* GitHub's signed asset address names the file in the PATH as a UUID and puts the name in
+     response-content-disposition, which survives the decode above as ...filename%3D<name> - or, when the
+     query is not disposition-coded, as a bare trailing path segment. Measured 2026-12-15 on the 04:32Z
+     scheduled run: /latest for redline/mac-intel, redline/windows and stash/android landed on
+     release-assets.githubusercontent.com/<...>/<uuid>?sp=r&..., this function answered null, and three pairs
+     that were perfectly measurable went COULD-NOT-RUN and failed the deploy that publishes the feed. A name
+     that is there must be read, or the check calls a route unmeasurable because its own reader was narrow. */
+  const disp = u.match(/content-disposition=([^&]+)/i);
+  if (disp) {
+    const f = disp[1].match(/filename\*?=(?:UTF-8''|"?)([^";]+)/i);
+    if (f) return f[1].trim();
+  }
+  const path = u.split('?')[0].split('#')[0];
+  const last = path.split('/').filter(Boolean).pop() || '';
+  return /\.[a-z0-9]{2,5}$/i.test(last) ? last : null;
+}
+
 export function tagIn(url) {
   if (!url) return null;
   const u = String(url);
@@ -201,7 +229,16 @@ export async function check({ site = DEFAULT_SITE, deployment = null, products =
       const versionTag = ver.tag || ver.version || null;
       const latestTag = tagIn(latest.url);
       if (!latestTag) {
-        out(`  COULD-NOT-RUN ${name}/${os}: /latest landed on ${latest.url}, which carries no tag this can read, so what it serves was not named`);
+        const servedFile = fileIn(latest.url);
+        if (servedFile && want.file && servedFile === want.file) {
+          out(`  ok   ${name}/${os}: /latest landed on a signed address that names no tag, and its filename is ${servedFile}, which is the file the feed's row names - a weaker match than a tag, and the strongest that address allows`);
+          agreed += 1; continue;
+        }
+        if (servedFile && want.file) {
+          out(`  FAIL ${name}/${os}: /latest landed on a signed address naming ${servedFile} while the feed's row names ${want.file}, so the link a person taps hands them another file`);
+          disagree += 1; continue;
+        }
+        out(`  COULD-NOT-RUN ${name}/${os}: /latest landed on ${latest.url}, which carries no tag and no filename this can read, so what it serves was not named`);
         unmeasured += 1; continue;
       }
       let servedSize = null;
@@ -261,6 +298,22 @@ export async function check({ site = DEFAULT_SITE, deployment = null, products =
 async function selfTest() {
   let n = 0, bad = 0;
   const pass = (name) => { n += 1; say(`PASS self-test: ${name}`); };
+  /* The reader that made three measurable pairs unmeasurable on 2026-12-15: a signed asset address names the
+     file in response-content-disposition, and the first version of fileIn() only looked for a bare
+     "filename=" outside a query. Both shapes are asserted here, plus the case that must stay null. */
+  for (const [label, u, want] of [
+    ['a signed asset address names its file in content-disposition',
+      'https://release-assets.githubusercontent.com/github-production-release-asset/1487825418/3042f407?sp=r&sv=2018&response-content-disposition=attachment%3B%20filename%3Dredline-mac-v1.2.3.dmg',
+      'redline-mac-v1.2.3.dmg'],
+    ['a path that ends in a file name is read as that name',
+      'https://example.invalid/gh/aethongroup/redline/stash-v2.1.0.apk', 'stash-v2.1.0.apk'],
+    ['an address that names nothing is still null', 'https://example.invalid/latest/x/y', null],
+  ]) {
+    const got = fileIn(u);
+    if (got === want) pass(label);
+    else fail(label, `got ${JSON.stringify(got)}, wanted ${JSON.stringify(want)}`);
+  }
+
   const fail = (name, why) => { n += 1; bad += 1; say(`SELF-TEST FAIL ${name}: ${why}`); };
 
   // Two addresses, because the gate reads two: the alias a person is handed, and the deployment address this

@@ -14,6 +14,11 @@ const SRC = process.argv.includes('--worker') ? process.argv[process.argv.indexO
 
 const rel = (tag, assets, at) => ({ tag_name: tag, html_url: 'https://example.invalid/' + tag, draft: false, prerelease: false, published_at: at, assets: assets.map((name) => ({ name, size: 1 })) });
 
+/* The two rows the key-parity case compares against, declared once so the stub document and the case
+   cannot drift apart. */
+const LUCID_WEB_ROW = { state: 'build', version: '1.9.78', tag: 'lucid-web-vf1764be-s72227a6', file: 'lucid-vf1764be-web.zip', size: 1, build: 'vf1764be' };
+const IDENT_ANDROID_ROW = { state: 'build', version: '2.2.23', tag: 'ident-android-v2.2.23', file: 'IDENT-Android-2.2.23.apk', size: 1 };
+
 const RELEASES = [
   // IDENT and sentrix are one family: the tags still say sentrix, the assets already say IDENT, and
   // the post-rename family ident-v* has to resolve as soon as a tag is cut in it.
@@ -45,7 +50,11 @@ const RELEASES = [
   { ...rel('orion-android-v9.9.9', ['ORION-Android-9.9.9-release.apk'], '2026-12-08T13:30:00Z'), prerelease: true },
 ];
 
-globalThis.fetch = async (input) => {
+/* Every endpoint this harness was not told about. An answer it invents for the outside world is how a
+   gate fails on its own blind spot and reports it as the worker's fault, so a gap is collected here and
+   printed at the end as a harness failure - loudly, by name, and with the exit code. */
+const harnessGaps = new Set();
+globalThis.fetch = async (input, init) => {
   const u = new URL(typeof input === 'string' ? input : input.url);
   const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
   /* The generated document, which /latest now reads and nothing else. Its rows are the ones the routes
@@ -60,14 +69,51 @@ globalThis.fetch = async (input) => {
       generated: '2026-12-13T00:00:00Z',
       products: {
         orion: { platforms: { windows: row('0.5.2', 'orion-desktop-v0.5.2', 'ORION-Setup-0.5.2.exe') } },
-        ident: { platforms: { windows: row('2.2.14', 'ident-v2.2.14', 'IDENT-Setup-2.2.14.exe') } },
-        lucid: { platforms: { web: row('1.9.78', 'lucid-web-vf1764be-s72227a6', 'lucid-vf1764be-web.zip') } },
+        ident: { platforms: { windows: row('2.2.14', 'ident-v2.2.14', 'IDENT-Setup-2.2.14.exe'),
+                              android: IDENT_ANDROID_ROW } },
+        /* The cases below ask about routes the document has to carry, because /version answers from the
+           document first and only walks the release list when the document has no row. A stub document
+           with three products measured the stub's gaps rather than the resolver, which is how five cases
+           stayed red on a defect that was in neither of them. */
+        cortex: { platforms: { mac: row('5.85.0', 'cortex-desktop-v5.85.0', 'CORTEX-5.85.0-arm64.dmg') } },
+        forge: { platforms: { windows: row('1.0.17', 'forge-desktop-v1.0.17', 'FORGE-Setup.exe') } },
+        alhayat: { platforms: { android: row('2.5.0', 'alhayat-android-v2.5.0', 'AlHayat-Android-2.5.0-release.apk') } },
+        lucid: { platforms: { web: LUCID_WEB_ROW,
+                              android: row('1.9.78', 'lucid-android-v1.9.78', 'LUCID-1.9.78-release.apk') } },
         stash: { platforms: {}, unavailable: { android: withheld('STASH is built for the device gate: its only release so far (stash-android-v9.9.9) is a prerelease, and prereleases are not offered as downloads', 'prerelease_only') } },
         'orion-sim': { platforms: {}, unavailable: { windows: withheld('ORION Simulator is built for the device gate: its only release so far (orion-sim-v0.3.4) is a prerelease, and prereleases are not offered as downloads', 'prerelease_only') } },
       },
     });
   }
   if (u.hostname !== 'api.github.com') return json({ message: 'not stubbed: ' + u.href }, 500);
+  /* The release list is read by cursor over GraphQL since fff0044, and this stub knew only the REST
+     paths. Every release read therefore fell through to the not-stubbed 500 below, and the router
+     recorded it verbatim: feed_error "release feed answered 500" on all seven platforms of /dl/versions
+     and on the resolver cases. Three router deploys on 2026-12-15 went red on this stub rather than on
+     the worker - the gate was measuring its own blind spot. So the endpoint the worker actually calls is
+     answered here, in the shape the query asks for, with the cursor honoured so paging can be judged. */
+  if (u.pathname === '/graphql') {
+    let vars = {};
+    try { vars = (JSON.parse(String((init && init.body) || '{}')).variables) || {}; } catch (e) { vars = {}; }
+    const after = vars.cursor ? Number(String(vars.cursor).replace(/[^0-9]/g, '')) || 0 : 0;
+    const PAGE = 100;
+    const slice = RELEASES.slice(after, after + PAGE);
+    const next = after + PAGE < RELEASES.length ? String(after + PAGE) : null;
+    const node = (r) => ({
+      tagName: r.tag_name,
+      isDraft: !!r.draft,
+      isPrerelease: !!r.prerelease,
+      publishedAt: r.published_at || null,
+      createdAt: r.created_at || r.published_at || null,
+      description: r.body || '',
+      url: r.html_url,
+      releaseAssets: {
+        pageInfo: { hasNextPage: false },
+        nodes: (r.assets || []).map((a) => ({ name: a, digest: 'sha256:' + '0'.repeat(64) })),
+      },
+    });
+    return json({ data: { repository: { releases: { pageInfo: { hasNextPage: !!next, endCursor: next }, nodes: slice.map(node) } } } });
+  }
   if (u.pathname.endsWith('/releases')) {
     const page = Number(u.searchParams.get('page') || '1');
     return json(page === 1 ? RELEASES : []);
@@ -81,6 +127,9 @@ globalThis.fetch = async (input) => {
     const r = RELEASES.find((x) => x.tag_name === tag);
     return r ? json(r) : json({ message: 'Not Found' }, 404);
   }
+  /* Only the release host counts as a gap: a harness that deliberately leaves another host unreadable is
+     testing what the worker does without it, which is a case and not a blind spot. */
+  if (u.hostname === 'api.github.com') harnessGaps.add(u.hostname + u.pathname);
   return json({ message: 'not stubbed: ' + u.href }, 500);
 };
 globalThis.caches = { default: { match: async () => undefined, put: async () => undefined } };
@@ -188,13 +237,48 @@ ok(identAndroid.status === 200 && identAndroid.json && identAndroid.json.version
 // Everything that worked before still works, and drafts and prereleases stay invisible.
 const lucid = await ask('/version/lucid/android');
 ok(lucid.status === 200 && lucid.json && lucid.json.version === '1.9.78', '/version/lucid/android offers the newest published build', JSON.stringify(lucid.json && lucid.json.version));
-ok(!/9\.9\.9/.test(lucid.body), 'a draft and a prerelease are not offered', lucid.body.slice(0, 160));
+/* The route answers the document's row and, when the release list carries a newer tag the feed does not
+   serve yet, names it in observed_* on purpose: an updater is only told about builds it can download, and
+   the newer tag is named rather than served. So the assertion is about what is SERVED - version, tag,
+   file, url - and separately that the only place the draft's id appears is that note. Before the
+   document-first route landed this case passed on a whole-body regex; keeping that regex would have made
+   the test fail on the contract rather than on a defect. */
+const servedLucid = [lucid.json && lucid.json.version, lucid.json && lucid.json.tag, lucid.json && lucid.json.file, lucid.json && lucid.json.url].join(' ');
+ok(!/9\.9\.9/.test(servedLucid), 'a draft and a prerelease are not served', servedLucid);
+const lucidAside = Object.assign({}, lucid.json); delete lucidAside.observed_tag; delete lucidAside.observed_version; delete lucidAside.observed_note;
+ok(!/9\.9\.9/.test(JSON.stringify(lucidAside)), 'and a draft is named only in the observed note, never as an answer', JSON.stringify(lucidAside).slice(0, 200));
 const forge = await ask('/version/forge/windows');
 ok(forge.status === 200 && forge.json && forge.json.version === '1.0.17', '/version/forge/windows still resolves', JSON.stringify(forge.json && forge.json.version));
 // The route a web updater asks, from the tag shape the web lane publishes today.
 const lucidWeb = await ask('/version/lucid/web');
 ok(lucidWeb.status === 200 && lucidWeb.json && lucidWeb.json.tag === 'lucid-web-vf1764be-s72227a6', '/version/lucid/web resolves the suffixed web tag', lucidWeb.status + ' ' + lucidWeb.body.slice(0, 200));
 ok(/lucid-vf1764be-web\.zip$/.test((lucidWeb.json && lucidWeb.json.file) || ''), '/version/lucid/web names the zip that tag carries', (lucidWeb.json && lucidWeb.json.file) || '');
+/* A web row carries two kinds of number and the answer has to say both: the product version the deployed
+   app reports, and the build id the tag and the zip's name carry. The document file has always carried
+   .build; this route rebuilt the answer field by field and dropped it, so a consumer could only learn the
+   build by parsing the tag - which is exactly what PRISM's ship had to do. */
+ok(lucidWeb.json && lucidWeb.json.version === '1.9.78', '/version/lucid/web states the version the app reports', (lucidWeb.json && lucidWeb.json.version) || '');
+ok(lucidWeb.json && lucidWeb.json.build === 'vf1764be', '/version/lucid/web states the build id as its own field', (lucidWeb.json && lucidWeb.json.build) || '');
+ok(lucidWeb.json && String(lucidWeb.json.tag).includes(lucidWeb.json.build || '\u0000') && String(lucidWeb.json.file).includes(lucidWeb.json.build || '\u0000'), 'and that build id is the one the tag and the file name carry', (lucidWeb.json && (lucidWeb.json.tag + ' ' + lucidWeb.json.file)) || '');
+/* THE CLASS, not the field. rowFromDocument rebuilds the answer from the document field by field, and a
+   projection written that way drops the next field somebody adds - silently, with the document and the
+   answer both looking right. That is how .build existed on disk for weeks and not in the answer the ship
+   read. So every key the document carries has to reach the answer, or be named here with the reason it
+   does not. A new field then either travels or has to be deliberately excluded, and the exclusion is a
+   sentence somebody wrote rather than an omission nobody noticed.
+   Checked on one row of each kind: a web row, whose numbers are the two kinds, and a native row. */
+const DROPPED_BY_DESIGN = {
+  state: 'a served answer is always state build, and a refusal is a 404 - the word would be a second way to say the same thing',
+};
+function answerCarriesEveryDocumentKey(label, docRow, answer) {
+  const missing = Object.keys(docRow || {}).filter((k) => !(k in (answer || {})) && !(k in DROPPED_BY_DESIGN));
+  ok(missing.length === 0,
+    `${label}: the answer carries every key the document carries (excluded by design: ${Object.keys(DROPPED_BY_DESIGN).join(', ')})`,
+    'missing from the answer: ' + (missing.join(', ') || 'none') + ' | document keys: ' + Object.keys(docRow || {}).join(', '));
+}
+answerCarriesEveryDocumentKey('web row', LUCID_WEB_ROW, lucidWeb.json);
+const identAndroidForParity = await ask('/version/ident/android');
+answerCarriesEveryDocumentKey('native row', IDENT_ANDROID_ROW, identAndroidForParity.json);
 const lucidWebLatest = await ask('/latest/lucid/web');
 ok(lucidWebLatest.status === 302 && /lucid-web-vf1764be-s72227a6/.test(lucidWebLatest.location), '/latest/lucid/web redirects into the suffixed tag', lucidWebLatest.status + ' ' + lucidWebLatest.location);
 
@@ -209,7 +293,10 @@ ok(stashOnlyLatest.status === 404, '/latest/stash/android refuses the prerelease
 
 const alhayatPre = await ask('/version/alhayat/android');
 ok(alhayatPre.status === 200 && alhayatPre.json && alhayatPre.json.version === '2.5.0', 'a prerelease newer than a published build is walked past, and the published build is served', alhayatPre.status + ' ' + JSON.stringify(alhayatPre.json && alhayatPre.json.version));
-ok(!/2\.6\.0/.test(alhayatPre.body), 'the prerelease is not offered on any field', alhayatPre.body.slice(0, 200));
+const servedAlhayat = [alhayatPre.json && alhayatPre.json.version, alhayatPre.json && alhayatPre.json.tag, alhayatPre.json && alhayatPre.json.file, alhayatPre.json && alhayatPre.json.url].join(' ');
+ok(!/2\.6\.0/.test(servedAlhayat), 'the prerelease is not served on any field', servedAlhayat);
+const alhayatAside = Object.assign({}, alhayatPre.json); delete alhayatAside.observed_tag; delete alhayatAside.observed_version; delete alhayatAside.observed_note;
+ok(!/2\.6\.0/.test(JSON.stringify(alhayatAside)), 'and the prerelease is named only in the observed note', JSON.stringify(alhayatAside).slice(0, 200));
 
 // The table an in-app updater reads all at once.
 const versions = await ask('/dl/versions');
@@ -220,5 +307,9 @@ ok(table.ident && !table.sentrix, '/dl/versions names the family ident, not sent
 ok(!JSON.stringify(table).includes('orion-sim'), '/dl/versions offers the Simulator to nobody', JSON.stringify(table).slice(0, 200));
 
 fs.unlinkSync(tmp);
+if (harnessGaps.size) {
+  console.log('\nHARNESS GAP: this stub had no answer for ' + harnessGaps.size + ' endpoint(s), so the cases above measured the stub and not the worker:');
+  for (const g of harnessGaps) console.log('  not stubbed: ' + g);
+}
 console.log(failures ? '\n' + failures + ' FAILED' : '\nall download-route family checks passed');
-process.exit(failures ? 1 : 0);
+process.exit(failures || harnessGaps.size ? 1 : 0);

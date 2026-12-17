@@ -10,7 +10,10 @@
  * copy. Three outcomes, and they are not the same:
  *   MATCH         - the repo copy is what is deployed
  *   DRIFT         - they differ; prints the first differing lines and exits 1
- *   NOT MEASURED  - the token or the API was unavailable, so nothing was compared; exits 1
+ *   NOT MEASURED  - the token or the API was unavailable, so nothing was compared; exits 3, the
+ *                   fleet's could-not-run code. It used to exit 1, which reads as a verdict about the
+ *                   console when the truth is that nothing was read - the one thing this file says it
+ *                   must never do.
  * A check that cannot read its input must never report a verdict about it.
  *
  * The self-test drives the same entry point the real read takes, from the answer bytes: scriptFromAnswer().
@@ -70,8 +73,8 @@ function selfTest() {
 }
 
 function notMeasured(why) {
-  console.log('NOT MEASURED: ' + why);
-  process.exit(1);
+  console.log('COULD-NOT-RUN: NOT MEASURED: ' + why);
+  process.exit(3);
 }
 
 if (process.argv.includes('--self-test')) process.exit(selfTest());

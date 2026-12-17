@@ -51,7 +51,15 @@
 //   [--check-sample N]  with --no-check-links: verify N rows per run, rotating, for a probe that publishes nothing
 
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { stopBefore, releaseWindowSelfTest } from './release-window.mjs';
+import { disagreement } from './row-agrees-with-door.mjs';
 import { createHash } from 'node:crypto';
+
+// Every read this file makes has a deadline. A fetch with no signal does not fail slowly, it hangs,
+// and a hung step holds the concurrency group the next rebuild needs: measured 2026-12-17, when one
+// page read with no deadline kept the hub's update route answering the previous version while every
+// run behind it waited. A read that cannot answer in this long is COULD-NOT-RUN, never a pass.
+const FETCH_MS = Number(process.env.FETCH_MS || 30000);
 import { duplicateNames, summaryLine, writeFeedPair, carryForwardDuplicates } from './duplicate-names.mjs';
 import { HELD_DL_PATHS as HELD_DL_LIST } from './held-dl-paths.mjs';
 import { ISO_PARTS, partUrl } from './iso-parts.mjs';
@@ -63,6 +71,82 @@ import { inflateRawSync } from 'node:zlib';
 
 const HERE = dirname(new URL(import.meta.url).pathname);
 const ROUTER = resolve(HERE, 'datum-dl-worker/worker.js');
+
+/* Read a response body to its end and hash it. Three answers, never two: a body that ended (gotSha set),
+   a body that failed mid-read (error set, gotSha empty), and a body that ended short of the length its
+   own headers declared (error set). The first version had two - a for-await inside a try, and a verdict
+   of 'ok' decided from the STATUS, which was already 200 before the body was read. Measured 2026-12-16 on
+   EON mac-intel: EON-1.12.27-x64.dmg is 103,615,031 bytes on the release and in the feed row, and the
+   read ended at 11,861,593 with an error. gotSha stayed empty, `row.sha256 && gotSha` skipped the one
+   check that would have caught it, and the partial count was then compared against the row's size, which
+   quarantined a correct row as a size mismatch. The file was never wrong; the reader was. */
+async function readBodyAndHash(body, declaredLength = null) {
+  const h = createHash('sha256');
+  let gotLen = 0;
+  try {
+    for await (const chunk of body) { gotLen += chunk.length; h.update(chunk); }
+  } catch (e) {
+    return { gotLen, gotSha: '', error: `the body read failed after ${gotLen} byte(s): ${String((e && e.message) || e).slice(0, 120)}` };
+  }
+  if (declaredLength !== null && gotLen !== declaredLength) {
+    return { gotLen, gotSha: '', error: `the body ended at ${gotLen} byte(s) and its own content-length says ${declaredLength}` };
+  }
+  return { gotLen, gotSha: h.digest('hex'), error: '' };
+}
+
+/* WHAT A ROUTE ACTUALLY HANDS BACK, hashed. The link check reads the URL the row names, which since 2026-12-13 is
+   the release asset on github.com; nothing between deploys ever read what /latest/<product>/<os> serves. That is
+   the address an installed app calls, so it is the one whose bytes matter. Measured 2026-12-16: /latest/forge/android
+   still redirected to forge-android-v1.0.42 minutes after 1.0.44 published, and because both releases are exactly
+   3,209,839 bytes, a size comparison called them the same file while their digests differed.
+   Two answers, and they are not the same answer:
+     - the route names a DIFFERENT tag from the row: the router is redeployed after the page, so this is a wait,
+       not a defect, and failing on it would hold the page hostage to its own deploy.
+     - the route names the SAME tag and serves different bytes: something is serving a replaced or cached object
+       under a name that promises the row's file. That is the failure this check exists for. */
+async function routeState(product, os, row, fault = '') {
+  const url = `${PUBLIC_BASE}/latest/${product}/${os}`;
+  if (fault === 'routetag') return { tag: `${product}-v0.0.0-fixture`, sha: row.sha256 || '', len: row.size || 0, url, err: '' };
+  if (fault === 'routebytes') return { tag: row.tag || '', sha: 'f'.repeat(64), len: row.size || 0, url, err: '' };
+  let res;
+  try {
+    res = await fetch(url, { signal: AbortSignal.timeout(FETCH_MS), redirect: 'manual', headers: { 'user-agent': 'aethon-derive-downloads/1.0' } });
+  } catch (e) {
+    return { tag: '', sha: '', len: 0, url, err: `the route could not be read: ${String((e && e.message) || e).slice(0, 120)}` };
+  }
+  const loc = res.headers.get('location') || '';
+  const m = loc.match(/\/releases\/download\/([^/]+)\//);
+  const tag = m ? m[1] : '';
+  if (!tag) return { tag: '', sha: '', len: 0, url, err: `the route answered ${res.status} with no release redirect (${loc.slice(0, 90) || 'no Location'})` };
+  let body;
+  try {
+    body = await fetch(loc, { signal: AbortSignal.timeout(FETCH_MS), redirect: 'follow', headers: { 'user-agent': 'aethon-derive-downloads/1.0' } });
+  } catch (e) {
+    return { tag, sha: '', len: 0, url, err: `the asset the route names could not be read: ${String((e && e.message) || e).slice(0, 120)}` };
+  }
+  if (body.status !== 200) return { tag, sha: '', len: 0, url, err: `the asset the route names answered ${body.status}` };
+  const cl = body.headers.get('content-length');
+  const declared = cl && /^\d+$/.test(cl) ? Number(cl) : null;
+  const read = await readBodyAndHash(body.body, declared);
+  return { tag, sha: read.gotSha, len: read.gotLen, url, err: read.error };
+}
+
+/* The recorded case, replayed: a 200 whose body ends after 11,861,593 bytes of a 103,615,031 byte asset.
+   FEED_LINK_FAULT=shortread puts this in front of row 0, so the answer is measured on every dispatch
+   instead of being remembered, and the self-test below holds it to the same standard without a network. */
+function shortReadResponse() {
+  const total = 103615031, short = 11861593, chunk = 65536;
+  let sent = 0;
+  const stream = new ReadableStream({
+    pull(controller) {
+      if (sent >= short) { controller.error(new Error('the connection ended early (FEED_LINK_FAULT=shortread)')); return; }
+      const n = Math.min(chunk, short - sent);
+      controller.enqueue(new Uint8Array(n));
+      sent += n;
+    },
+  });
+  return new Response(stream, { status: 200, headers: { 'content-length': String(total) } });
+}
 
 function arg(name, dflt) {
   const i = process.argv.indexOf('--' + name);
@@ -89,6 +173,7 @@ if (NO_CHECK_LINKS && !process.argv.includes('--allow-dropped-fields')) {
 }
 const CHECK_LINKS = !NO_CHECK_LINKS;
 console.log(`link check: ${CHECK_LINKS ? 'on - every row that names a file is fetched and the bytes hashed' : 'OFF - this generation publishes nothing (--no-check-links with --allow-dropped-fields)'}`);
+import { carryDisagreement, classifyCarriedLong } from './carry-verdict.mjs';
 const ASSETS_OUT = arg('assets', null) ? resolve(String(arg('assets', null))) : null;
 // Whether this run writes a tree somebody will serve, and which of the two trees it is. The answer
 // decides one thing below: whether a missing /latest family is a warning or a refusal. On the page a
@@ -158,9 +243,13 @@ rmSync(shimPath, { force: true });
 /* The retired-prefix declaration: one list, read by the router and by parity. A generation refuses when
    the two disagree about which names are retired, because a cut under a name neither measures is a lag
    that never heals, and a name only one of them knows is a disagreement nobody can act on. */
-const DECLARED_RETIRED = retiredPrefixesFrom(src);
-if (!DECLARED_RETIRED) {
-  console.error('FAIL: the router carries no RETIRED_PREFIXES declaration, so the retired names the parity table measures have no second list to be checked against. It is data, not code: a cut under a retired prefix has to be a named failure rather than a lag that never heals.');
+/* Read from the module that owns it, not from worker.js: an unused declaration in the worker source is
+   dropped by the bundler, so it never reaches the deployed script and the drift check could never agree
+   with the repo. The declaration is a fact about the router that tooling reads, so it lives with the
+   tooling's data and the thing that ships is compared to the thing that ships. */
+const DECLARED_RETIRED = (await import(pathToFileURL(resolve(HERE, 'datum-dl-worker/retired-prefixes.mjs')).href)).RETIRED_PREFIXES;
+if (!DECLARED_RETIRED || !Object.keys(DECLARED_RETIRED).length) {
+  console.error('FAIL: tools/release/datum-dl-worker/retired-prefixes.mjs exports no retired prefixes, so the retired names the parity table measures have no second list to be checked against');
   process.exit(1);
 }
 {
@@ -288,7 +377,7 @@ function applyPrevious(resolvedMap, previousFeed) {
    update at all. */
 
 async function headAsset(url) {
-  const res = await fetch(url, { method: 'HEAD', redirect: 'follow' });
+  const res = await fetch(url, { signal: AbortSignal.timeout(FETCH_MS), method: 'HEAD', redirect: 'follow' });
   return { status: res.status, contentLength: res.headers.get('content-length') };
 }
 
@@ -364,7 +453,7 @@ export function witnessSelfStale(body) {
 /* The witness's own clock and its own admission, read from the body it serves. A body that cannot be
    read is not a witness: an unknown witness is not evidence for either side. */
 async function workerBody(url) {
-  const res = await fetch(url, { method: 'GET', redirect: 'follow' });
+  const res = await fetch(url, { signal: AbortSignal.timeout(FETCH_MS), method: 'GET', redirect: 'follow' });
   if (!res.ok) return null;
   let body = null;
   try { body = await res.json(); } catch { return null; }
@@ -488,8 +577,29 @@ export function priorDisagreement(feed, product, os) {
 
 const GENERATOR = createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).digest('hex').slice(0, 12);
 if (process.argv.includes('--self-test')) {
-  // Three planted cases, each one of the rules or of the "cannot be compared" answer.
+  // Planted cases, each one of the rules or of the "cannot be compared" answer.
   const failures = [];
+  /* Say which file is running. Until this line existed, `--self-test` here printed six release-window cases
+     and exited, because importing that module ran its self-test and process.exit; the log looked like a
+     pass and this block never ran. Two workflows run this command. */
+  console.log('derive-downloads self-test: running this file\'s cases and the window cases from release-window.mjs');
+  // The window rules belong to release-window.mjs and come with it, so a run of this file still covers them.
+  for (const f of releaseWindowSelfTest()) failures.push('release-window: ' + f);
+  /* The EON mac-intel short read, replayed from the recorded numbers. A body that ends after 11,861,593
+     bytes of a 103,615,031 byte asset is a measurement that did not happen: it must come back with an
+     error and no digest, so the row is could-not-measure and never reaches the size comparison that
+     quarantined it. Without this case the reader can regress to "ok with an empty hash" and every other
+     case here still passes - which is exactly what happened. */
+  {
+    const short = await readBodyAndHash(shortReadResponse().body, 103615031);
+    if (!short.error) failures.push('a body that ended at 11,861,593 of 103,615,031 bytes was accepted as a complete read');
+    if (short.gotSha) failures.push('a body that ended early produced a digest (' + short.gotSha + ')');
+    if (short.gotLen !== 11861593) failures.push('the short read counted ' + short.gotLen + ' bytes, not the recorded 11861593');
+    const noLen = await readBodyAndHash(shortReadResponse().body, null);
+    if (!noLen.error) failures.push('a body whose stream failed was accepted when the response declared no content-length');
+    const whole = await readBodyAndHash(new Response(new Uint8Array(1024)).body, 1024);
+    if (whole.error || !whole.gotSha) failures.push('a body that ended exactly on its declared length was not read: ' + JSON.stringify(whole));
+  }
   // 1. the EON incident replayed: the release list offers 1.11.9, the previous feed served 1.12.11.
   const r1 = { eon: { windows: { ok: true, product: 'eon', os: 'windows', version: '1.11.9', tag: 'eon-desktop-v1.11.9', file: 'EON-1.11.9-x64.exe', url: 'u1', size: 11, published: '2026-12-09T12:21:16Z', sha256: 'a' } } };
   const p1 = { products: { eon: { platforms: { windows: { version: '1.12.11', tag: 'eon-desktop-v1.12.11', file: 'EON-1.12.11-x64.exe', url: 'u2', size: 12, published: '2026-12-09T09:07:35Z', sha256: 'b' } } } } };
@@ -580,6 +690,36 @@ if (process.argv.includes('--self-test')) {
         failures.push(`the parity table and the router disagree about ${product}/${plat}: parity [${parityLive.join(', ')}] vs router [${routerLive.join(', ')}]`);
       }
     }
+  }
+  // 3c-bis. The linux key is a per-platform family beside desk, never a requirement. Proved rather than
+  // asserted: a product that publishes only the shared desktop family must still route windows, mac and
+  // linux from it, and a product that adds a linux family must not leak that family into windows or mac.
+  {
+    const deskOnly = { desk: ['x-desktop-v'], mac: ['x-mac-v'] };
+    for (const os of ['windows', 'linux', 'linux-deb', 'mac', 'mac-intel']) {
+      const got = R.prefixesFor(deskOnly, os);
+      if (!got || !got.includes('x-desktop-v')) failures.push(`a product with only a shared desk family does not route ${os} from it: ${JSON.stringify(got)}`);
+    }
+    const both = { desk: ['x-desktop-v'], linux: ['x-desktop-linux-v'], mac: ['x-mac-v'] };
+    const linuxFams = R.prefixesFor(both, 'linux');
+    if (!linuxFams.includes('x-desktop-linux-v') || !linuxFams.includes('x-desktop-v')) {
+      failures.push(`linux does not consult the per-platform family and the shared one: ${JSON.stringify(linuxFams)}`);
+    }
+    for (const os of ['windows', 'mac', 'mac-intel']) {
+      if (R.prefixesFor(both, os).includes('x-desktop-linux-v')) failures.push(`the linux family leaked into ${os}`);
+    }
+    // The same shape for windows: a windows-only desktop family is consulted beside the shared one, and
+    // neither per-platform family leaks into the other platform.
+    const winBoth = { desk: ['x-desktop-v'], win: ['x-desktop-win-v'], linux: ['x-desktop-linux-v'] };
+    const winFams = R.prefixesFor(winBoth, 'windows');
+    if (!winFams.includes('x-desktop-win-v') || !winFams.includes('x-desktop-v')) failures.push(`windows does not consult the per-platform family and the shared one: ${JSON.stringify(winFams)}`);
+    if (winFams.includes('x-desktop-linux-v')) failures.push('the linux family leaked into windows');
+    if (R.prefixesFor(winBoth, 'linux').includes('x-desktop-win-v')) failures.push('the windows family leaked into linux');
+    const lucidWin = R.prefixesFor(R.PRODUCTS.lucid, 'windows');
+    if (!lucidWin.includes('lucid-desktop-win-v')) failures.push(`the router's lucid windows route does not consult lucid-desktop-win-v: ${JSON.stringify(lucidWin)}`);
+    // And the real table: LUCID's linux route must name the linux family, or the key is written and unread.
+    const lucidLinux = R.prefixesFor(R.PRODUCTS.lucid, 'linux');
+    if (!lucidLinux.includes('lucid-desktop-linux-v')) failures.push(`the router's lucid linux route does not consult lucid-desktop-linux-v: ${JSON.stringify(lucidLinux)}`);
   }
   // 3d. The retired-prefix declaration against the parity table, both directions, the second planted.
   {
@@ -687,6 +827,23 @@ if (process.argv.includes('--self-test')) {
     failures.push('a whitespace-only commit was stamped instead of refused: ' + JSON.stringify(stampCommit({ fromArg: '   ', fromEnv: '', fromGit: '' })));
   }
 
+  /* A check debt may be dropped only by the generation that paid it. Both directions, because the run that pays
+     a debt and the run that loses a field look identical from the outside: one writes checkedAt + checkedSha256
+     in the field's place, the other writes nothing. */
+  const paidRow = { sha256: 'a'.repeat(64), checkedAt: '2026-12-16T06:40:00Z', checkedSha256: 'a'.repeat(64) };
+  if (!checkOwedPaid(paidRow)) {
+    failures.push('a row carrying a completed check of its own bytes was not read as having paid its checkOwed debt');
+  }
+  if (checkOwedPaid({ sha256: 'a'.repeat(64), checkedAt: '2026-12-16T06:40:00Z' })) {
+    failures.push('a row carrying checkedAt and no checkedSha256 was read as having paid its checkOwed debt');
+  }
+  if (checkOwedPaid({ sha256: 'a'.repeat(64), checkedAt: '2026-12-16T06:40:00Z', checkedSha256: 'b'.repeat(64) })) {
+    failures.push('a row whose check names different bytes was read as having paid its checkOwed debt');
+  }
+  if (checkOwedPaid({}) || checkOwedPaid(null)) {
+    failures.push('a row with no check at all was read as having paid its checkOwed debt');
+  }
+
   if (failures.length) {
     for (const f of failures) console.error('self-test FAIL: ' + f);
     process.exit(1);
@@ -771,6 +928,35 @@ if (process.argv.includes('--self-test')) {
     const many = await deriveEdgeRules([ruleLine], 'https://example.invalid', answers.behind);
     if (edgeRefusal([], 3) !== null) failures.push('edge refusal: no disagreements was treated as a stop');
     if (edgeRefusal(many.disagreements, 3) !== null) failures.push('edge refusal: one disagreed route out of three stopped the whole run');
+  }
+  // 7a2. The rule and the row are one fact, 2026-12-15. The document said eon/windows was 1.12.26 while the
+  //      release list resolved 1.12.27, so /version served 1.12.26 and /latest served 1.12.27, and five
+  //      reads over 360 seconds all disagreed - waiting cannot fix an artifact that only changes on the
+  //      next generation. The rule must be written from the document's own row. The case below fails the
+  //      old behaviour, which wrote it from the release list.
+  {
+    const docUrl = 'https://x/download/eon-desktop-v1.12.26/EON-1.12.26-x64.exe';
+    const newerUrl = 'https://x/download/eon-desktop-v1.12.27/EON-1.12.27-x64.exe';
+    const line = `/latest/eon/windows ${newerUrl} 302`;
+    const askNewer = async () => ({ status: 302, location: newerUrl });
+    const rowForDoc = () => ({ tag: 'eon-desktop-v1.12.26', version: '1.12.26', url: docUrl, size: 82057280, sha256: 'c'.repeat(64), published: '2026-12-15T06:19:50Z' });
+    const got = await deriveEdgeRules([line], 'https://example.invalid', askNewer, { retryMs: 0, rowFor: rowForDoc });
+    if (got.rules.length !== 1 || got.rules[0] !== `/latest/eon/windows ${docUrl} 302`) {
+      failures.push('one fact: the rule was not written from the document row: ' + JSON.stringify(got.rules));
+    }
+    if (!got.disagreements.length || got.disagreements[0].code !== 'document_behind_rule_from_document') {
+      failures.push('one fact: the lag was not recorded as document_behind_rule_from_document: ' + JSON.stringify(got.disagreements[0] || {}));
+    }
+    // And the old behaviour must fail this: a rule naming the release list while the document names another
+    // build is exactly the disagreement that was measured for five steps.
+    if (got.rules[0] && got.rules[0].includes('v1.12.27')) {
+      failures.push('one fact: the rule still names the release list, which is the behaviour that disagreed with /version');
+    }
+    // A route with no document row keeps the feed target: there is nothing for it to agree with.
+    const noRow = await deriveEdgeRules([line], 'https://example.invalid', askNewer, { retryMs: 0, rowFor: () => null });
+    if (!noRow.rules.length || !noRow.rules[0].includes('v1.12.27')) {
+      failures.push('one fact: a route with no document row did not keep the feed target: ' + JSON.stringify(noRow.rules));
+    }
   }
   // 7b. the witness rule: a witness that could not have known about the row is a generation interval,
   // not a disagreement. Case 1 is the one the old rule got wrong - "any difference withholds" took FORGE
@@ -1176,6 +1362,11 @@ const NO_BUILD_REASON = {
 const PLATFORMS = R.PLATFORMS;
 import { readHeld } from './held-marker.mjs';
 import { parityFromRows, PRODUCTS as PARITY_PRODUCTS, RENAMES as PARITY_RENAMES } from './version-parity.mjs';
+/* The moment this generation started. It is declared here, above every function that reads it: a
+   row's versionNote is built from it and that path runs before the line this used to be declared on,
+   so any run that reached the asset-read branch with these flags died with "Cannot access 'generated'
+   before initialization" instead of generating. */
+const generated = new Date().toISOString();
 const ALIASES = R.ALIASES;        // historical product keys, the worker's own table (sentrix -> ident)
 const canonical = R.canonical;    // old key -> the key the routes use today
 
@@ -1183,7 +1374,64 @@ const canonical = R.canonical;    // old key -> the key the routes use today
 const LABEL = {
   cortex: 'CORTEX', forge: 'FORGE', eon: 'EON', lucid: 'LUCID', ident: 'IDENT',
   prism: 'PRISM', redline: 'REDLINE', almahdy: 'ALMAHDY', orion: 'ORION', stash: 'STASH',
-  'orion-sim': 'ORION Simulator', 'cortex-full': 'CORTEX (full)'
+  'orion-sim': 'ORION Simulator', 'cortex-full': 'CORTEX (full)',
+  /* These four fell through to the product name, so the feed said "alhayat", "nur" and "ferry" and the
+     door's page showed them as filed rather than as named. The name a person reads belongs here, once. */
+  alhayat: 'Al-Hayat', 'alhayat-room': 'Al-Hayat Room', nur: 'NUR', ferry: 'FERRY'
+};
+
+/* What a product is for, in one line, in the feed rather than in the page that shows it. The page carried
+   its own copy of this for two products, which is two facts about one thing; the feed carries it now and
+   the page reads it. A product with no entry shows no line rather than a sentence nobody wrote, and the
+   generation names it in its output so an entry added later is visible rather than silent. */
+const DESCRIPTION = {
+  forge: 'FORGE turns a description of what you want into a multi-page website you can edit, preview and download.',
+  eon: 'EON lets you create digital entities with a genome, memory and a published identity, talk to them, and put two to four of them on one task as a squad.',
+  lucid: 'LUCID is an AI assistant for chat, code, files and voice that keeps the conversation on the device and needs the internet to answer.',
+  ident: 'IDENT runs automations on your own server: webhooks and schedules start them, steps send email and Slack messages or call an AI model, and each workspace keeps its own secrets and run history.',
+  prism: 'PRISM edits video on a phone: a timeline with effects, keyframes and captions, exported as an MP4 on the device.',
+  cortex: 'CORTEX is a desktop that runs in a browser, with movable windows, a Start menu, its own apps and a cortex:// address.',
+  redline: 'REDLINE shows what your PC is doing while you play: frame rate in an overlay, ready-made looks, a benchmark and saved profiles.',
+  // Arabic because the app is Arabic and it is his workplace's app rather than a DATUM product. On an
+  // English page it reads as the odd one out, which is accurate.
+  almahdy: "المهدي keeps a building-materials yard's accounts: sales and invoices, customers, stock, expenses, and what each worker has taken.",
+  stash: 'STASH takes a link from YouTube, TikTok, Instagram, Facebook or Smule, lets you pick a video or audio format, and keeps the file, and it saves WhatsApp statuses before they go.',
+  nur: 'NUR is a Quran app: read the mushaf, memorise, follow prayer times and adhkar, listen to a reciter, and read the stories of the prophets, inside the app and offline.',
+  orion: 'ORION is a full desktop you install on a PC or a phone, with its own apps and its own look.',
+  ferry: 'FERRY serves a page from your phone over its own hotspot, so any other device can open the address it shows and send files and folders both ways in a browser - no internet, no account, no cable, and nothing to install on the other side.',
+  alhayat: 'The classroom: lessons, a code editor and your progress.',
+  'alhayat-room': 'The room you join with a code: chat, screen share and voice.'
+};
+
+/* The products whose owner has not yet said, in one sentence, what the product is for - with the reason,
+   because a name alone reads as an oversight. Printed by the generation on every run.
+   The list is the debt, not the plan. When it is empty the check below becomes a hard fail, and a product
+   in the door's table with no description then stops the generation instead of shipping a page that says
+   nothing about itself. Nobody writes these from memory: each one comes from the lane that owns the
+   product - one sentence, plain English, what a person gets.
+   ORION Simulator is the last one and it is here on purpose rather than by omission. */
+const DESCRIPTION_DEBT = {
+  'orion-sim': 'every platform row for it is a reason rather than an asset, and its only release is a prerelease the device gate uses, so there is no build a sentence could be true of. Held line, for the day the first public build exists: "ORION Simulator runs the ORION desktop on Windows so you can try it without installing the system."'
+};
+
+/* Not the same fact as a missing sentence, and not a satisfied one either: a product with no public page
+   and a product with no sentence are different states, and counting them together made the debt read as
+   one number when it was two. A product here is unlisted on the site by decision, so a public sentence
+   would be describing something nobody is meant to find. */
+const DESCRIPTION_UNLISTED = {
+  'cortex-full': 'unlisted on the site by decision - a second CORTEX package that reads your notifications, listed nowhere, so a public sentence would describe something nobody is meant to find',
+  // Routable and not listed, and those are two separate decisions. The hub's packages are real and served -
+  // datum-hub_1.0.0_amd64.deb, DATUM-1.0.0-Setup.exe and DATUM-1.0.0.AppImage - so its family is claimed in
+  // the router and /dl and /latest answer for it. Whether DATUM appears on the company site is the user's
+  // call, the same way Forge, CORTEX and REDLINE were asked about rather than added, and he has not made it;
+  // until he does, the page keeps its deliberate order and gains no hub row.
+  hub: 'routable and deliberately unlisted: the hub is real and its packages are served by the router, but putting a product on the company site is the user\'s decision and he has not made it yet',
+  // The same two decisions again, on a product that is a day old. DATUM TV has a published APK
+  // (datum-tv-android-v1.0.0) and its web build is live at https://datum-tv.pages.dev, so its family is
+  // claimed in the router and /dl and /latest answer for it. Whether it appears on the page is the user's
+  // call, and on 2026-12-16 he asked for the link only - a new product on the site is his decision, so the
+  // page keeps its order and gains no DATUM TV row until he says otherwise.
+  'datum-tv': 'routable and deliberately unlisted: DATUM TV has a published Android build and a live web app at https://datum-tv.pages.dev, both served, but putting a new product on the site is the user\'s decision and he has not made it yet'
 };
 // A product that is reachable but not advertised says why in one sentence, on the page,
 // next to its link. A second CORTEX download sitting beside the first with no explanation
@@ -1198,7 +1446,7 @@ const LABEL = {
 // when someone remembers. A second package that lags the first is worse than one package - a person
 // who installs full is on an older build with no way to know. So a yes to listing it comes with a
 // condition: full gets its own release cadence, or it is not offered at all.
-const UNLISTED = new Set(['cortex-full']);
+const UNLISTED = new Set(['cortex-full', 'hub', 'datum-tv']);
 const HIDDEN_NOTE = {
   'cortex-full': 'Reads your notifications, which is why some countries block installing it from a browser. The plain CORTEX installs everywhere.'
 };
@@ -1357,7 +1605,7 @@ function classifyRefusal(status, getHeader) {
   if (status >= 500) return 'the server: ' + status + ', which is not about this run';
   return 'HTTP ' + status;
 }
-async function feed(repo, stopBefore = null, cap = 50, allowCapHit = false) {
+async function feedRest(repo, stopBefore = null, cap = 50, allowCapHit = false) {
   // Page until a short page rather than for a fixed number of pages, and make hitting the cap an error:
   // a feed built from part of the release list looks complete and is not.
   //
@@ -1374,8 +1622,20 @@ async function feed(repo, stopBefore = null, cap = 50, allowCapHit = false) {
     const url = `https://api.github.com/repos/${repo}/releases?per_page=100&page=${page}`;
     let res = null, why = '';
     for (let attempt = 1; attempt <= 4; attempt++) {
-      res = await fetch(url, { headers });
+      res = await fetch(url, { signal: AbortSignal.timeout(FETCH_MS), headers });
       if (res.ok) break;
+      /* GitHub stops serving the releases list past 1,000 results and says so with HTTP 422 and
+         "Only the first 1000 results are available". That is a ceiling, not a refusal to retry and
+         not a stack trace: on 2026-12-15 the regeneration step walked into it at page 11 and died
+         five seconds after it had finally started running, with the API's own sentence in the log.
+         The read stops here and says what it could not reach, in the same voice as the page cap. */
+      if (res.status === 422) {
+        let body = '';
+        try { body = (await res.clone().text()).replace(/\s+/g, ' ').slice(0, 160); } catch { body = '(no body)'; }
+        if (/first 1000 results/i.test(body)) {
+          throw new Error(`the release listing for ${repo} cannot be read past GitHub's 1,000-result ceiling: the API answered 422 (${body}). The feed is never built from part of a list, so this run stops here - a named boundary, not an API failure - and the next step is a read that pages by a since cursor instead of by page number.`);
+        }
+      }
       let body = '';
       try { body = (await res.text()).replace(/\s+/g, ' ').slice(0, 200); } catch { body = '(no body)'; }
       const reset = res.headers.get('x-ratelimit-reset');
@@ -1422,19 +1682,138 @@ async function feed(repo, stopBefore = null, cap = 50, allowCapHit = false) {
     const batch = await res.json();
     all.push(...batch);
     if (batch.length < 100) break;
-    if (stopBefore) {
-      const oldest = batch.reduce((m, r) => {
-        const t = Date.parse(r.created_at || r.published_at || 0);
-        return Number.isFinite(t) ? Math.min(m, t) : m;
-      }, Infinity);
-      if (Number.isFinite(oldest) && oldest < stopBefore) {
-        console.log(`release list for ${repo}: stopped at page ${page} of ${CAP} - its oldest release is ${new Date(oldest).toISOString()}, before the previous generation at ${new Date(stopBefore).toISOString()}, so anything published since is already in the pages read`);
-        break;
-      }
+    /* THE READ DOES NOT STOP EARLY ANY MORE, and this is why. The releases list is ordered by creation,
+       and a release here is routinely created as a draft days before it is published: on 2026-12-15
+       cortex-desktop-v5.87.4 was created 19:14:53Z on 14 Dec and published 06:38:50Z on 15 Dec, and
+       cortex-desktop-v5.87.4-r51 was created before 01:29 on 14 Dec and published 20:03 that evening.
+       Both sit past any page whose boundary is drawn by creation, so a stop on "the page's oldest entry
+       is before the previous generation" missed both - once as the original rule, and again as a version
+       that stopped on a page carrying no draft, because the workflow's token cannot see drafts at all.
+       There is no page boundary that is sound for "published since", so the read takes the whole list:
+       the cap bounds it, and the list is five pages today, which is a cost this repository can pay for a
+       feed that cannot silently miss a release. stopBefore is still computed and printed, so a reader can
+       see where a stop would have fallen and what it would have skipped. */
+    if (stopBefore && page === 1) {
+      console.log(`release list for ${repo}: reading every page, because no page boundary is sound for "published since" (a stop would have fallen at ${new Date(stopBefore).toISOString()})`);
     }
     if (page === CAP) {
       if (!allowCapHit) throw new Error(`the release listing for ${repo} hit the ${CAP}-page cap with a full page, so the feed would be built from part of the releases`);
       console.log(`deeper read for ${repo}: stopped at the ${CAP}-page ceiling, which is as far as this read goes without crossing GitHub's 1,000-result limit`);
+      break;
+    }
+  }
+  return all.filter((r) => !r.draft && !r.prerelease).sort((a, b) => {
+    const ta = Date.parse(a.published_at || a.created_at || 0);
+    const tb = Date.parse(b.published_at || b.created_at || 0);
+    return tb - ta;
+  });
+}
+
+/* The release list, read by cursor through GraphQL.
+ *
+ * It was read over REST by page number until 2026-12-15, when this repository crossed GitHub's
+ * 1,000-result ceiling for the releases list: every run died at page 11 with the API's own sentence
+ * ("Only the first 1000 results are available"). No REST parameter pages past that ceiling, and a
+ * boundary drawn on "published since" is unsound here for the reason feedRest records at length - a
+ * release is routinely created as a draft days before it is published, so it sits past any page
+ * boundary and a stop misses it. GraphQL pages by cursor with no ceiling and answers the fields this
+ * file uses, so the read is complete instead of bounded.
+ *
+ * What is still refused, and must stay refused, because a feed built from part of a list looks
+ * complete and is not:
+ *   - a release whose asset list is itself truncated at a page of 100;
+ *   - an answer carrying errors, or one this code cannot read;
+ *   - a full page at the cap, which says the list goes deeper than this read went.
+ * A token is required: the GraphQL API refuses anonymous reads. A run without one falls back to the
+ * REST read and says so, because that is the read a person gets locally and it stops at the ceiling.
+ */
+async function feed(repo, stopBefore = null, cap = 50, allowCapHit = false) {
+  if (!token) {
+    console.log(`release list for ${repo}: no token in this run, so the list is read over REST, which stops at GitHub's 1,000-result ceiling; every publishing run holds a token and reads it by cursor`);
+    return feedRest(repo, stopBefore, cap, allowCapHit);
+  }
+  const CAP = cap;
+  const all = [];
+  const [owner, name] = String(repo).split('/');
+  if (!owner || !name) throw new Error(`the repository "${repo}" is not an owner/name pair, so the release list cannot be asked for`);
+  const query = `query($owner:String!,$name:String!,$cursor:String){
+    repository(owner:$owner,name:$name){
+      releases(first:100, after:$cursor, orderBy:{field:CREATED_AT,direction:DESC}){
+        pageInfo{hasNextPage endCursor}
+        nodes{
+          tagName isDraft isPrerelease publishedAt createdAt description
+          releaseAssets(first:100){ pageInfo{hasNextPage} nodes{ name size digest } }
+        }
+      }
+    }
+  }`;
+  let cursor = null;
+  for (let page = 1; page <= CAP; page++) {
+    let res = null, why = '', answer = null;
+    for (let attempt = 1; attempt <= 4; attempt++) {
+      res = await fetch('https://api.github.com/graphql', { signal: AbortSignal.timeout(FETCH_MS), method: 'POST',
+        headers: { ...headers, 'content-type': 'application/json', authorization: `Bearer ${token}` },
+        body: JSON.stringify({ query, variables: { owner, name, cursor } }),
+      });
+      let text = '';
+      try { text = await res.text(); } catch { text = ''; }
+      try { answer = JSON.parse(text); } catch { answer = null; }
+      const errors = (answer && answer.errors) || null;
+      const firstError = errors && errors[0] ? String(errors[0].message || '') : '';
+      const rateLimited = res.status === 429 || (res.status === 403 && /rate limit|abuse/i.test(text + ' ' + firstError))
+        || /rate limit|abuse detection/i.test(firstError);
+      why = `api.github.com/graphql answered HTTP ${res.status}`
+        + (firstError ? ` (${firstError.replace(/\s+/g, ' ').slice(0, 200)})` : '')
+        + `; body=${String(text).replace(/\s+/g, ' ').slice(0, 200)}`;
+      if (rateLimited) {
+        console.log(`COULD-NOT-RUN: the release list for ${repo} could not be read by cursor because the GraphQL API refused the read as rate limited: ${why}. Nothing was generated and nothing was said about the releases. The read is a budget, not a fault in the releases, and re-running later is the whole fix.`);
+        process.exit(3);
+      }
+      if (res.ok && !errors && answer && answer.data) break;
+      const waitable = res.status === 429 || res.status === 403 || res.status >= 500 || !res.ok;
+      if (!waitable || attempt === 4) break;
+      const pause = Math.min(30000, 2000 * Math.pow(2, attempt - 1));
+      console.error(`release list for ${repo} answered on attempt ${attempt}, waiting ${Math.round(pause / 1000)}s: ${why}`);
+      await sleep(pause);
+    }
+    if (!answer || !answer.data || !answer.data.repository) {
+      throw new Error(`release list for ${repo} could not be read by cursor: ${why}. The token this run holds is ${token ? 'set' : 'EMPTY'}`);
+    }
+    const rels = answer.data.repository.releases;
+    if (!rels || !Array.isArray(rels.nodes)) {
+      throw new Error(`release list for ${repo} answered without a releases connection, so nothing about the releases was read: ${why}`);
+    }
+    for (const n of rels.nodes) {
+      const assets = (n.releaseAssets && n.releaseAssets.nodes) || [];
+      if (n.releaseAssets && n.releaseAssets.pageInfo && n.releaseAssets.pageInfo.hasNextPage) {
+        throw new Error(`release ${n.tagName} carries more than 100 assets, so its file list would be built from part of the release. The feed is never built from part of a list, so this run stops here rather than publishing a row that cannot see the rest of that release.`);
+      }
+      all.push({
+        tag_name: n.tagName,
+        draft: !!n.isDraft,
+        prerelease: !!n.isPrerelease,
+        published_at: n.publishedAt || null,
+        created_at: n.createdAt || null,
+        body: n.description || '',
+        assets: assets.map((a) => ({
+          name: a.name,
+          size: a.size,
+          digest: a.digest || null,
+          browser_download_url: `https://github.com/${repo}/releases/download/${n.tagName}/${a.name}`,
+        })),
+      });
+    }
+    if (stopBefore && page === 1) {
+      console.log(`release list for ${repo}: reading every page by cursor, because no page boundary is sound for "published since" (a stop would have fallen at ${new Date(stopBefore).toISOString()})`);
+    }
+    if (!rels.pageInfo || !rels.pageInfo.hasNextPage) {
+      console.log(`release list for ${repo}: read to the end of the list in ${page} page(s) of at most 100, ${all.length} release(s), which is every release the repository has`);
+      break;
+    }
+    cursor = rels.pageInfo.endCursor;
+    if (page === CAP) {
+      if (!allowCapHit) throw new Error(`the release listing for ${repo} hit the ${CAP}-page cap with more still to read, so the feed would be built from part of the releases`);
+      console.log(`deeper read for ${repo}: stopped at the ${CAP}-page ceiling, which is as far as this read goes`);
       break;
     }
   }
@@ -1460,24 +1839,39 @@ const FULL_RELEASE_LIST = process.argv.includes('--full-release-list')
 // before the list rather than after it. Anything published since that generation is on the pages read
 // below; anything older is already in that feed, row for row.
 //
-// THE ASSUMPTION, and the one thing that would break this silently: the releases list is ordered by
-// creation date, so a release published with an OLD creation date would sit past the stop and be missed
-// by a run that stopped early. Nothing in this repository does that today (every tag is cut at the
-// moment it is published), and a release published that way would be caught by the link check and the
-// family-not-seen carry-forward below rather than published as fresh.
+// THE ASSUMPTION, and it was wrong in this repository within a day of being written: that every tag is
+// cut at the moment it is published, so a page's oldest CREATED release is a sound place to stop. On
+// 2026-12-15 cortex-desktop-v5.87.4 was created at 19:14:53Z on 14 Dec as a draft and published at
+// 06:38:50Z on 15 Dec, sat past the stop, and the feed never read it. The page loop below now stops on
+// PUBLISHED dates and refuses to stop on a page that carries a draft; this note stays because the
+// assumption is the reason the stop is written the way it is.
 const previousFeed = await loadPrevious();
-const STOP_BEFORE = FULL_RELEASE_LIST ? null : (previousFeed && previousFeed.generated ? Date.parse(previousFeed.generated) : null);
+/* The stop is the earlier of the previous generation's stamp and a 24h window, so a release published inside
+   that window is read in full on every generation. Without the window, an asset attached to an
+   already-published release is invisible to the feed for ever: AL-HAYAT 2.6.20 published 21:25:46Z on 14 Dec,
+   its dmgs attached at about 01:04Z on 15 Dec, and four generations in a row resolved mac to 2.6.17 while the
+   release and the router were both correct. The rule and its planted cases live in release-window.mjs. */
+const STOP_BEFORE = stopBefore({
+  fullList: FULL_RELEASE_LIST,
+  previousGenerated: previousFeed && previousFeed.generated ? previousFeed.generated : null,
+  now: Date.now(),
+});
 const feeds = {};
 for (const repo of repos) feeds[repo] = await feed(repo, STOP_BEFORE);
 
 // A desktop release that no router family claims is a public package with no route: the feed cannot serve
 // it and nothing fails, which is how Nur's first desktop package would have shipped - published, and
 // unreachable from every /dl and /latest URL. Every published release carrying a desktop artifact must be
-// claimed by some product's desk or mac family, be a family the router has retired on purpose, or be a
+// claimed by some product's desk, mac or linux family, be a family the router has retired on purpose, or be a
 // family that ships with no route yet by a recorded decision. The last two are different claims and are
 // counted and named separately: retired is history, unrouted is a live product waiting on a listing
 // decision, and a line that called FERRY "retired" would be the kind of true-looking sentence this file
 // exists to avoid.
+/* Unclaimed desktop packages, collected here and folded into the quarantine record at the end of the run.
+   They used to stop the generation with exit 1 before anything was written, so one product's missing family
+   blacked out the download page for every product - twice on 2026-12-14. A package nobody routes is that
+   product's problem, not the fleet's: the page deploys with everything else and the run still goes red. */
+const UNROUTED_FINDINGS = [];
 {
   const DESKTOP_ASSET = /\.(exe|dmg|AppImage|deb)$/i;
   const retired = (tag) => (RETIRED_TAG_FAMILIES || []).some((f) => f.match.test(String(tag)));
@@ -1492,7 +1886,12 @@ for (const repo of repos) feeds[repo] = await feed(repo, STOP_BEFORE);
       const claimed = Object.keys(PRODUCTS).some((prod) => {
         const p = PRODUCTS[prod];
         if ((p.repo || REPO_DEFAULT) !== repo) return false;
-        return ['desk', 'mac'].some((os) =>
+        // linux belongs here beside desk and mac: the router consults a per-platform family for linux the
+        // same way it does for mac, so a release whose only claim is a -desktop-linux- tag is routed and
+        // this guard calling it unclaimed would stop a deploy over a package the router already serves.
+        // The keys here are the OS names prefixesFor takes, not the family key names: 'win' is the family,
+        // 'windows' is the platform, and asking for 'win' falls through to the default and misses it.
+        return ['desk', 'mac', 'linux', 'windows'].some((os) =>
           (R.prefixesFor(p, os) || []).some((pre) => String(r.tag_name).startsWith(pre)));
       });
       if (claimed) continue;
@@ -1513,9 +1912,23 @@ for (const repo of repos) feeds[repo] = await feed(repo, STOP_BEFORE);
     }
   }
   if (unclaimed.length) {
-    console.error('FAIL: these releases carry a desktop package that no product family in the download router claims, so no /dl or /latest route can serve them:');
-    for (const u of unclaimed) console.error('  ' + u);
-    process.exit(1);
+    console.error(`FAIL: ${unclaimed.length} release(s) carry a desktop package that no product family in the download router claims, so no /dl or /latest route can serve them.`);
+    console.error('      Every other product is still generated and the page still deploys; this run ends red and names them:');
+    for (const u of unclaimed) {
+      console.error('  ' + u);
+      const parts = String(u).split(' ');
+      const tag = parts[1] || 'unknown';
+      UNROUTED_FINDINGS.push({
+        // The tag is the product's name in every other sentence this run prints, and it is what a person
+        // searching for the release will use; the repository goes in the detail.
+        product: tag,
+        os: 'desktop',
+        verdict: 'unrouted',
+        detail: `no product family in the router claims this release, so no /dl or /latest route can serve it: ${u}`,
+        url: '',
+        tag,
+      });
+    }
   }
 }
 
@@ -1598,10 +2011,19 @@ const doorFromUrl = (u) => {
 const directHref = (repo, tag, file, row) => (repo && tag && file && (!row || row.visibility !== 'private')
   ? githubTarget(repo, tag, file)
   : null);
+/* The button a person clicks names the door, and the release asset is only its fallback.
+ *
+ * Until 2026-12-15 this preferred the asset whenever the repository was public, because on 2026-12-13
+ * the Worker's allowance ran out and every door link answered 1027 - a page whose links are all dead is
+ * worse than a page with a stale number. That trade was made for a page nobody forwarded; the owner's
+ * rule is about a link a person forwards, which has to say DATUM and open on a phone, and a
+ * github.com/aethongroup address is neither. So the door is what a person is handed, and the risk it
+ * re-takes is answered by a gate rather than by the link: check-download-links.py now asks the door for
+ * every row, so a spent allowance or a dead route refuses the generation instead of shipping a page of
+ * links that answer 1027. */
 const doorHref = (row, repo) => {
   if (!row) return '';
-  const direct = directHref(repo || row.repo, row.tag, row.file, row);
-  return direct || doorFromUrl(row.url);
+  return doorFromUrl(row.url) || directHref(repo || row.repo, row.tag, row.file, row);
 };
 
 // Newest release for one product and one platform, by the router's own rules.
@@ -1788,7 +2210,7 @@ async function loadPrevious() {
       // the decide job compared against a copy with no checkedAt and the router deploy against one
       // that had them - and a guard that compares against a stale copy cannot see a dropped field.
       const bust = /\?/.test(PREVIOUS) ? '&' : '?';
-      const res = await fetch(PREVIOUS + bust + 't=' + Date.now(), { headers: { 'cache-control': 'no-cache' } });
+      const res = await fetch(PREVIOUS + bust + 't=' + Date.now(), { signal: AbortSignal.timeout(FETCH_MS), headers: { 'cache-control': 'no-cache' } });
       if (!res.ok) { console.log(`previous feed: ${PREVIOUS} answered ${res.status}, so no row was compared`); return null; }
       return await res.json();
     }
@@ -1817,7 +2239,7 @@ async function loadPreviousDuplicates() {
   try {
     if (/^https?:/i.test(where)) {
       const bust = /\?/.test(where) ? '&' : '?';
-      const res = await fetch(where + bust + 't=' + Date.now(), { headers: { 'cache-control': 'no-cache' } });
+      const res = await fetch(where + bust + 't=' + Date.now(), { signal: AbortSignal.timeout(FETCH_MS), headers: { 'cache-control': 'no-cache' } });
       if (!res.ok) { console.log(`previous duplicate report: ${where} answered ${res.status}, so nothing was carried forward`); return null; }
       return await res.json();
     }
@@ -1924,7 +2346,7 @@ function readZipEntry(buf, name) {
 
 async function assetVersion(url) {
   try {
-    const res = await fetch(url, { redirect: 'follow' });
+    const res = await fetch(url, { signal: AbortSignal.timeout(FETCH_MS), redirect: 'follow' });
     if (!res.ok) return { ok: false, why: `the asset answered ${res.status}` };
     const buf = Buffer.from(await res.arrayBuffer());
     const entry = readZipEntry(buf, 'version.json');
@@ -1997,22 +2419,26 @@ for (const product of Object.keys(WEB_APPS)) {
       w.versionSource = app + 'version.json';
       if (assetV && assetV !== declared) {
         w.versionNote = `The published zip this row points at carries ${assetV}; the live app reports ${declared}. The row states the app's own version, because that is what a visitor runs.`;
-      } else if (prevWeb && typeof prevWeb.versionNote === 'string' && prevWeb.versionNote) {
-        w.versionNote = prevWeb.versionNote;
       } else {
+        /* A note explains a disagreement between two numbers read in the same generation. When the asset
+           and the live app now state the same version there is nothing left to explain, and carrying the
+           old sentence writes a document that argues with its own version field: on 2026-12-14 lucid/web
+           served "the zip carries 1.10.33; the live app reports 1.10.34" beside version 1.10.38 - three
+           numbers and no way for a reader to tell which one is current. A note about a value is generated
+           with the value or it is not there; its absence is the row saying the two agree, which is a
+           state, not a lost field (see the guard below). */
         delete w.versionNote;
       }
     } else if (assetV) {
       w.version = assetV;
       w.versionSource = `asset:${w.file}`;
       if (fromAsset.cached) {
-        w.versionNote = 'Read from the asset when its tag was published; the tag has not moved since, so the asset was not downloaded again.';
-      } else if (prevWeb && typeof prevWeb.versionNote === 'string' && prevWeb.versionNote) {
-        // The note said how an older generation obtained this number, and a fresh read makes that sentence
-        // out of date - but dropping it makes the row carry less than the one it replaces and stops every
-        // release behind it at the door. A stale sentence costs nothing; a blocked door costs three
-        // releases. Carry it, and let a later --check-links run replace it with a current one.
-        w.versionNote = prevWeb.versionNote;
+        w.versionNote = `Read from the asset when its tag was published${w.published ? ` (${w.published})` : ''}; the tag has not moved since, so the asset was not downloaded again.`;
+      } else if (fromAsset.ok) {
+        /* A fresh read this generation, so the sentence describes this generation's read and carries the
+           date it happened. Carrying the previous generation's sentence instead put an old method beside
+           a current value, which is the same defect as the versionNote above. */
+        w.versionNote = `Read from the asset ${w.file || ''} on ${generated}${assetV ? `; it carries ${assetV}` : ''}.`;
       } else {
         delete w.versionNote;
       }
@@ -2099,7 +2525,6 @@ function esc(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-const generated = new Date().toISOString();
 // When this feed should have been replaced. The publisher runs at least every 30 minutes (the sweep) and
 // rebuilds daily whatever happens; three missed sweeps is the point at which "nothing changed" stops
 // being a plausible reason for the same answers. The page reads this and says so when the moment passes,
@@ -2195,7 +2620,14 @@ function productSection(product) {
        Arabic with dir="rtl". Bidi reordered that run and the screenshot on 2026-12-12 15:40Z shows the
        card reading "MB 2026-12-12 77.3": the number lands after the date and the line says nothing. The
        direction is a property of the string, not of the page, so it is set on the string. */
-    return `<li><a href="${esc(doorHref(r, (PRODUCTS[product] && PRODUCTS[product].repo) || REPO_DEFAULT))}" rel="noopener"><span class="os">${esc(OS_LABEL[os] || os)}</span><span class="ver">${esc(shown)}</span><span class="meta" dir="ltr">${esc(meta)}</span><span class="file">${esc(r.file)}</span></a>${macNote}${staleNote}${heldNote}</li>`;
+    /* The door is what a person clicks; the release asset rides beside it as data-fallback so a metered
+       host having a bad day costs a moment rather than the download. The page handed out only doors from
+       2026-12-15, and the feed's gate refused it for exactly that reason - "only 0 links on the page name
+       a release asset, which is fewer than the fleet has platforms" - because a page whose links all go
+       through one metered host fails completely when that host does. Both, then: href is ours, the
+       fallback is the file itself, and the handler below uses it only when the door does not answer. */
+    const fallback = directHref((PRODUCTS[product] && PRODUCTS[product].repo) || REPO_DEFAULT, r.tag, r.file, r) || '';
+    return `<li><a href="${esc(doorHref(r, (PRODUCTS[product] && PRODUCTS[product].repo) || REPO_DEFAULT))}"${fallback ? ` data-fallback="${esc(fallback)}"` : ''} rel="noopener"><span class="os">${esc(OS_LABEL[os] || os)}</span><span class="ver">${esc(shown)}</span><span class="meta" dir="ltr">${esc(meta)}</span><span class="file">${esc(r.file)}</span></a>${macNote}${staleNote}${heldNote}</li>`;
   }).join('\n');
   return `<section><h2>${esc(label)}</h2>${any ? '' : '<p class="empty">No release published yet.</p>'}<ul>${items}</ul></section>`;
 }
@@ -2209,7 +2641,11 @@ function productSection(product) {
    «مترفعش في الموقع» about the first and held the second off the store until he says.
    So the page carries exactly the products named here. A route with no entry here is reachable and is
    named nowhere on this page - no row, no heading, no note. Adding a product to the store is this line. */
-const LISTED = ['forge', 'eon', 'lucid', 'ident', 'prism', 'cortex', 'redline', 'almahdy', 'nur', 'alhayat'];
+/* Membership is derived from the feed below; this array is the ORDER, and only the order. A product
+   named here is pinned to that position on the page. A product that is not named here follows
+   alphabetically, so a release cannot reshuffle the page under someone reading it, and a product
+   published for the first time appears at the end without anyone editing this line. */
+const PAGE_ORDER = ['forge', 'eon', 'lucid', 'ident', 'prism', 'cortex', 'redline', 'almahdy', 'nur', 'alhayat'];
 /* A name here that the router does not know is a typo that would silently drop a product from the
    store, so it stops the run instead. The test is a function because --self-test drives it: a refusal
    nobody has seen fire is a refusal that may not work. */
@@ -2217,13 +2653,48 @@ function unknownStoreNames(list, products) {
   return list.filter((p) => !products[p]);
 }
 {
-  const unknown = unknownStoreNames(LISTED, PRODUCTS);
+  const unknown = unknownStoreNames(PAGE_ORDER, PRODUCTS);
   if (unknown.length) {
     console.error(`FAIL: the store list names product(s) the router does not have: ${unknown.join(', ')}. A product that is not in the router's table cannot be listed, and a misspelling here removes a real product from the page.`);
     process.exit(1);
   }
 }
-const visible = LISTED.filter((p) => !UNLISTED.has(p));
+/* On the page: a product the router knows, not opted out, with at least one platform that resolves.
+   That last clause is the one that keeps ORION-SIM off - it has no platform row and seven reasons, and
+   a section of reasons alone would be a section about a product nobody can have. */
+const hasARow = (p) => PAGE_PLATFORMS.some((os) => resolved[p] && resolved[p][os] && resolved[p][os].ok);
+const visible = Array.from(new Set([
+  ...PAGE_ORDER,
+  ...Object.keys(PRODUCTS).filter((p) => !PAGE_ORDER.includes(p)).sort(),
+])).filter((p) => Boolean(PRODUCTS[p]) && !UNLISTED.has(p) && hasARow(p));
+/* Why a product the router knows is not among the sections above, when it is not. The two records that
+   already existed are the source: DESCRIPTION_UNLISTED is a decision that the page must not mention the
+   product at all, DESCRIPTION_DEBT is a product whose sentence has not been written yet. A third map
+   would be a third place for the same fact to drift. */
+const pageAbsenceReason = (p) => DESCRIPTION_UNLISTED[p] || DESCRIPTION_DEBT[p] || null;
+/* THE DERIVATION IS ONLY COMPLETE IF EVERY PRODUCT IS ACCOUNTED FOR. Deriving membership fixed the
+   hand-kept list, and a derivation can still be silent in the same way a typed list was: a product in
+   the router's table that resolves to no row and carries no recorded reason would simply not appear,
+   and nothing would say so - which is exactly the failure that kept four published products off this
+   page (alhayat-room, stash, orion, ferry) until someone compared the feed with the page by hand on
+   2026-12-15. So the absence has to be stated, in one of those two records, or this run stops and names
+   the product. */
+{
+  const unaccounted = Object.keys(PRODUCTS).filter((p) => !visible.includes(p) && !pageAbsenceReason(p));
+  if (unaccounted.length) {
+    console.error(`FAIL: ${unaccounted.join(', ')} are products the router knows and this page neither lists nor explains. A product with a row must have a section, and a product deliberately kept off the page must carry a reason in DESCRIPTION_UNLISTED or DESCRIPTION_DEBT - a page that omits it in silence is the defect the derivation exists to end.`);
+    process.exit(1);
+  }
+}
+/* The sentence a visitor sees for a product that is deliberately not listed with downloads. A different
+   document from the reasons above on purpose: DESCRIPTION_DEBT is our note about a sentence we have not
+   written and DESCRIPTION_UNLISTED records a decision about whether the page may mention the product at
+   all, and publishing either one verbatim would put our bookkeeping in front of a customer. Empty today,
+   so today's page is byte-identical; a product with no entry here is still accounted for by the check
+   above and simply stays off the page. */
+const PAGE_ABSENT_NOTE = {};
+const absentExplained = Object.keys(PRODUCTS).filter((p) => !visible.includes(p) && PAGE_ABSENT_NOTE[p]);
+const absenceSection = (product) => `<section><h2>${esc(LABEL[product] || product)}</h2><ul><li class="none"><span class="why">${esc(PAGE_ABSENT_NOTE[product])}</span></li></ul></section>`;
 // The product the page's own liveness probe asks the router about: the first one that has anything
 // to serve, so the probe cannot fail on a product that was never published.
 const PROBE_PRODUCT = visible.find((p) => PAGE_PLATFORMS.some((os) => resolved[p][os] && resolved[p][os].ok)) || visible[0] || 'prism';
@@ -2289,6 +2760,7 @@ html.feed-stale #feedstale{display:block}
 <div id="routerdown" role="alert"><strong>The download router is not answering.</strong> Every link below points at it, so none of them will work right now. This page is the list, not the files, and there is no mirror behind it. Try again in a few minutes.</div>
 <p class="lead">Every link below is the newest published build for that platform, read from the release feed when this page was generated (${esc(generatedHuman)}). Nothing here is typed by hand.</p>
 ${visible.map(productSection).join('\n')}
+${absentExplained.map(absenceSection).join('\n')}
 <footer>Generated from <a href="https://github.com/aethongroup/aethon-desktop/releases">the release feed</a>. A product with no release says so rather than showing an older one. &middot; <a href="https://datum-legal.pages.dev/datum-site/privacy">Privacy</a> &middot; <a href="https://datum-legal.pages.dev/datum-site/terms">Terms</a></footer>
 </main>
 <script>
@@ -2310,12 +2782,12 @@ ${visible.map(productSection).join('\n')}
   var product='${esc(PROBE_PRODUCT)}';
   var os='${esc(PROBE_OS)}';
   var readVersion=function(){
-    return fetch('${PUBLIC_DOOR}/version/'+product,{cache:'no-store'}).then(function(r){
+    return fetch('${PUBLIC_DOOR}/version/'+product,{ signal: AbortSignal.timeout(FETCH_MS), cache:'no-store'}).then(function(r){
       return {ok:r.ok, status:r.status, body:r.ok?r.json():null};
     });
   };
   var readLatest=function(){
-    return fetch('${PUBLIC_DOOR}/latest/'+product+'/'+os,{cache:'no-store',redirect:'manual'}).then(function(r){
+    return fetch('${PUBLIC_DOOR}/latest/'+product+'/'+os,{ signal: AbortSignal.timeout(FETCH_MS), cache:'no-store',redirect:'manual'}).then(function(r){
       return {ok:r.type==='opaqueredirect'||(r.status>=300&&r.status<400)||r.ok, status:r.status};
     });
   };
@@ -2335,7 +2807,7 @@ ${visible.map(productSection).join('\n')}
    replaced; past that, the page says so with the date instead of looking current. */
 (function(){
   try{
-    fetch('versions.json',{cache:'no-store'}).then(function(r){
+    fetch('versions.json',{ signal: AbortSignal.timeout(FETCH_MS), cache:'no-store'}).then(function(r){
       if(!r.ok) throw new Error('HTTP '+r.status);
       return r.json();
     }).then(function(j){
@@ -2348,6 +2820,30 @@ ${visible.map(productSection).join('\n')}
       }
     }).catch(function(){});
   }catch(e){}
+})();
+</script>
+<script>
+/* A download link whose door does not answer falls back to the release asset beside it. The door is our
+   own address - it says DATUM and it is what a forwarded link should carry - and it is also a metered
+   host, which on 2026-12-13 answered 1027 on every path while every file behind it was fine. So the
+   click asks the door first, for at most two seconds, and goes to data-fallback when the answer is not
+   one that serves a file. Nothing here changes the link a person sees or copies. */
+(function(){
+  document.addEventListener('click', function(ev){
+    var a = ev.target && ev.target.closest ? ev.target.closest('a[data-fallback]') : null;
+    if(!a) return;
+    if(ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button !== 0) return;
+    var door = a.getAttribute('href'), fallback = a.getAttribute('data-fallback');
+    if(!door || !fallback || door === fallback) return;
+    ev.preventDefault();
+    var done = false;
+    function go(u){ if(done) return; done = true; window.location.href = u; }
+    var timer = setTimeout(function(){ go(fallback); }, 2000);
+    fetch(door, { signal: AbortSignal.timeout(FETCH_MS), method: 'HEAD', redirect: 'follow' }).then(function(r){
+      clearTimeout(timer);
+      go(r && (r.ok || r.status === 0 || r.type === 'opaqueredirect') ? door : fallback);
+    }).catch(function(){ clearTimeout(timer); go(fallback); });
+  }, true);
 })();
 </script>
 </body>
@@ -2431,7 +2927,7 @@ if (CHECK_LINKS || SAMPLE > 0) {
     let names = null;
     try {
       const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/releases/tags/${encodeURIComponent(tag)}`,
-        { headers });
+        { signal: AbortSignal.timeout(FETCH_MS), headers });
       if (res.ok) {
         const body = await res.json();
         names = new Set((body.assets || []).map((a) => a.name));
@@ -2480,10 +2976,15 @@ if (CHECK_LINKS || SAMPLE > 0) {
   // one that is not used is the one that breaks unnoticed.
   let proxyRows = 0, directRows = 0, mappingChecked = 0, proxySkipped = '';
   async function statusOf(target) {
-    const res = await fetch(target, { redirect: 'follow', headers: { 'user-agent': 'aethon-derive-downloads/1.0' } });
+    const res = await fetch(target, { signal: AbortSignal.timeout(FETCH_MS), redirect: 'follow', headers: { 'user-agent': 'aethon-derive-downloads/1.0' } });
     return res.status;
   }
   let sampleIdx = null;
+  /* The route check needs one row every run, whichever shape the run is: a full run fetches all 78 assets from
+     their release URLs and would otherwise never look at /latest, and a sampling run reads one row anyway. One
+     row, rotated by the run number, so every route is read within a day and no run pays for the whole table. */
+  const routeBucket = Number(process.env.GITHUB_RUN_NUMBER || 0) || Math.floor(Date.now() / (15 * 60 * 1000));
+  const routeIdx = rows.length ? (routeBucket % rows.length) : -1;
   if (!CHECK_LINKS && SAMPLE > 0 && rows.length) {
     const bucket = Number(process.env.GITHUB_RUN_NUMBER || 0) || Math.floor(Date.now() / (15 * 60 * 1000));
     sampleIdx = new Set();
@@ -2491,6 +2992,7 @@ if (CHECK_LINKS || SAMPLE > 0) {
     console.log(`link check: sampling ${sampleIdx.size} of ${rows.length} row(s) this run (rotation ${bucket}): ${[...sampleIdx].join(', ')}`);
   }
   let checked = 0, retried = 0, mismatch = 0, unfetchable = 0;
+  let routeChecked = 0, routeOk = 0, routePending = 0, routeBad = 0, routeUnmeasured = 0;
   for (let i = 0; i < rows.length; i++) {
     const [product, os, url, row] = rows[i];
     if (sampleIdx && !sampleIdx.has(i)) continue;
@@ -2508,6 +3010,10 @@ if (CHECK_LINKS || SAMPLE > 0) {
     let verdict = null, detail = '', gotSha = '', gotLen = 0;
     for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
       let status = null, err = '';
+      /* Each attempt measures from zero. gotLen used to accumulate across attempts, so a row that failed
+         once and succeeded on the retry was compared against a count that included the failed attempt's
+         bytes - a size mismatch invented by the retry itself. */
+      gotSha = ''; gotLen = 0;
       try {
         if (FAULT === 'transient' && i === 0 && attempt === 1) throw new Error('synthetic transient failure (FEED_LINK_FAULT=transient)');
         if ((FAULT === 'mismatch' || FAULT === 'missing') && i === 0) status = 404;
@@ -2524,7 +3030,9 @@ if (CHECK_LINKS || SAMPLE > 0) {
           const fetchTarget = (FAULT === 'directmap' && !useProxy)
             ? target.replace('/releases/download/', '/')
             : target;
-          const res = await fetch(fetchTarget, { redirect: 'follow', headers: { 'user-agent': 'aethon-derive-downloads/1.0' } });
+          const res = (FAULT === 'shortread' && i === 0)
+            ? shortReadResponse()
+            : await fetch(fetchTarget, { signal: AbortSignal.timeout(FETCH_MS), redirect: 'follow', headers: { 'user-agent': 'aethon-derive-downloads/1.0' } });
           status = res.status;
           if (status === 200) {
             // FEED_CHECK_FAKE_SHA=<hex> answers with that hash; =row answers with the row's own, which is how
@@ -2532,15 +3040,27 @@ if (CHECK_LINKS || SAMPLE > 0) {
             if (FAKE_SHA === 'row') gotSha = row.sha256 || '';
             else if (FAKE_SHA) gotSha = FAKE_SHA;
             else {
-              const h = createHash('sha256');
-              for await (const chunk of res.body) { gotLen += chunk.length; h.update(chunk); }
-              gotSha = h.digest('hex');
+              const cl = res.headers.get('content-length');
+              const declared = cl && /^\d+$/.test(cl) ? Number(cl) : null;
+              const read = await readBodyAndHash(res.body, declared);
+              gotLen = read.gotLen;
+              gotSha = read.gotSha;
+              /* A body that did not arrive whole is a measurement that did not happen, and the retry loop
+                 below is where that belongs: status null makes this attempt transient, so it is retried and
+                 then reported as could-not-measure. It is never 'ok', and it never reaches the size
+                 comparison that would call a correct row a mismatch. */
+              if (read.error) { err = read.error; status = null; }
             }
           }
         }
       } catch (e) {
         err = String((e && e.message) || e).slice(0, 140);
       }
+      /* 'ok' is a claim that the bytes were read to their end and hashed. Without this line an answer
+         with no digest could still be 'ok', and every check that keys off gotSha would then skip in
+         silence - which is the shape of the EON incident. FAKE_SHA is the one case where a digest is
+         supplied rather than computed, and it is test-only. */
+      if (status === 200 && !gotSha && !FAKE_SHA) { err = 'the body was answered but no digest was completed'; status = null; }
       if (status === 200) { verdict = 'ok'; break; }
       let transient = err !== '' || status === null || TRANSIENT_STATUS.has(status);
       detail = err !== '' ? err : `HTTP ${status}`;
@@ -2613,6 +3133,31 @@ if (CHECK_LINKS || SAMPLE > 0) {
         quarantine(product, os, 'size', `the row states ${row.size} bytes and the file serves ${gotLen}`, url);
         continue;
       }
+      /* The sampled rows are also read THROUGH the route, because the release asset being right says nothing
+         about the address an app calls. See routeState: a different tag is a wait, the same tag with different
+         bytes is the defect. */
+      if ((sampleIdx && sampleIdx.has(i)) || (!sampleIdx && i === routeIdx)) {
+        routeChecked++;
+        const rs = await routeState(product, os, row, FAULT);
+        if (rs.err) {
+          routeUnmeasured++;
+          console.log(`COULD-NOT-MEASURE the route: /latest/${product}/${os} - ${rs.err}`);
+          console.error(`COULD-NOT-RUN: /latest/${product}/${os} could not be measured (${rs.err}), so what an installed app would download from this route this run is unknown. That is a verdict about the route or the network, not about the row.`);
+        } else if (row.tag && rs.tag && rs.tag !== row.tag) {
+          routePending++;
+          console.log(`the route is behind this generation: /latest/${product}/${os} redirects to ${rs.tag} and the feed names ${row.tag} - the router is redeployed after the page, so this is a wait, not a defect`);
+        } else if (row.sha256 && rs.sha && rs.sha !== row.sha256) {
+          routeBad++;
+          console.log(`ROUTE BYTES ${product}/${os} /latest redirects to ${rs.tag} and serves bytes hashing to ${rs.sha}, and the row states ${row.sha256}: ${rs.url}`);
+          console.error(`FAIL: the route /latest/${product}/${os} names ${rs.tag}, the same release the row names, and the bytes it serves hash to ${rs.sha} rather than the ${row.sha256} the row states. Same tag with different bytes is a replaced or cached object, not a lag, and a person downloading it gets a file the page does not describe.`);
+          /* Quarantined like a row whose file disagrees: the row keeps its last verified bytes, carries the
+             reason, and the run fails through the same path every other wrong row takes. */
+          quarantine(product, os, 'route', `the route /latest/${product}/${os} serves bytes hashing to ${rs.sha} under ${rs.tag} and the row states ${row.sha256}`, rs.url);
+        } else {
+          routeOk++;
+          console.log(`the route agrees: /latest/${product}/${os} redirects to ${rs.tag} and its ${rs.len} byte(s) hash to the row's digest`);
+        }
+      }
     }
     if (verdict === 'unfetchable') {
       unfetchable++;
@@ -2625,6 +3170,9 @@ if (CHECK_LINKS || SAMPLE > 0) {
       quarantine(product, os, 'unfetchable', `could not measure after ${ATTEMPTS} attempts: ${detail}`, url);
       continue;
     }
+  }
+  if (routeChecked) {
+    console.log(`route check: ${routeChecked} row(s) read through /latest - ${routeOk} agreed, ${routePending} behind this generation, ${routeBad} served different bytes under the same tag, ${routeUnmeasured} could not be measured`);
   }
   console.log(`link check: ${checked} row(s) checked, ${retried} transient retry(ies), ${mismatch} mismatch(es), ${quarantined.length} quarantined, ${unfetchable} could not be fetched`);
   // Both shapes, every run. A check that only ever used one of them cannot see the other break, and that
@@ -2742,6 +3290,10 @@ const versionDir = join(OUT, 'version');
 mkdirSync(versionDir, { recursive: true });
 const all = {};
 const availabilityGaps = [];
+/* Rows whose file the door would not hand out for the same release. Empty on a healthy generation; a name here
+   stops the run, because a page that names one file and a door that serves another is the defect a person
+   cannot see and a phone cannot survive. */
+const rowDoorDisagreements = [];
 for (const product of Object.keys(PRODUCTS)) {
   const platforms = {};
   for (const os of PLATFORMS) {
@@ -2786,6 +3338,15 @@ for (const product of Object.keys(PRODUCTS)) {
          turns url into the release asset, so a row that only gained door there was a row that had lost it
          as far as that check could see - which is exactly how 73 rows came to be reported as dropped. */
       platforms[os] = { state: 'build', version: r.version, tag: r.tag, file: r.file, url: r.url, door: r.url, size: r.size, published: r.published, sha256: r.sha256, notes: r.notes };
+      /* The row must be the file the door would hand out for the release it names. Resolved rows agree by
+         construction; a row that was carried forward or read from a previous feed does not, and that is exactly
+         the row that told a phone to install the 99 MB file. */
+      {
+        const relForRow = (feeds[PRODUCTS[product].repo || REPO_DEFAULT] || []).find((x) => x.tag_name === r.tag);
+        const namesForRow = relForRow ? (relForRow.assets || []).map((a) => a.name) : null;
+        const bad = disagreement(product, os, platforms[os], namesForRow, R.bestAsset);
+        if (bad) rowDoorDisagreements.push(bad);
+      }
       // Why this row is not the newest release of its product, when a newer one published without it. Absent
       // on a normal row, so a consumer that ignores the field sees exactly what it saw before.
       if (r.held) platforms[os].held = r.held;
@@ -2902,6 +3463,7 @@ for (const product of Object.keys(PRODUCTS)) {
     generated, staleAfter, generator: GENERATOR,
     platforms
   };
+  if (DESCRIPTION[product]) body.description = DESCRIPTION[product];
   if (Object.keys(unavailable).length) body.unavailable = unavailable;
   /* A product with no build has to say so in the feed. Until 2026-12-11 it did not: orion-sim was
      written with "platforms": {} and nothing else, and an empty map is indistinguishable from a typo, a
@@ -2917,6 +3479,14 @@ for (const product of Object.keys(PRODUCTS)) {
     };
   }
   all[product] = body;
+}
+
+if (rowDoorDisagreements.length) {
+  console.error(`REFUSED: ${rowDoorDisagreements.length} row(s) name a file the door would not serve for the same release:`);
+  for (const d of rowDoorDisagreements.slice(0, 20)) console.error(`  ${d}`);
+  if (rowDoorDisagreements.length > 20) console.error(`  and ${rowDoorDisagreements.length - 20} more`);
+  console.error('REFUSED: a row and the door must name the same file. Regenerate the row from the release; do not pin the feed to match a stale document.');
+  process.exit(1);
 }
 
 if (availabilityGaps.length) {
@@ -2955,11 +3525,10 @@ if (availabilityGaps.length) {
    claims less than the row it replaces - and the refusal held the whole site's deploy: no new feed, so
    FERRY 0.1.6 and NUR 0.1.7 never reached it and the built-not-served gate then refused the page. A guard
    coupled to a source it does not need turns that source's outage into the site's outage. */
-export function carryDisagreement(prevRow, nextRow, route, answeredRoutes) {
-  if (!prevRow || !prevRow.disagreement || !nextRow) return false;
-  if (nextRow.disagreement) return false;
-  return !answeredRoutes.has(route);
-}
+// The two decisions behind a carried note live in carry-verdict.mjs so their planted cases can run without
+// a generation; they are re-exported here because this file is where the feed's behaviour is read from.
+export { carryDisagreement, classifyCarriedLong };
+
 const DROPPED_OK = process.argv.includes('--allow-dropped-fields');
 const droppedFields = [];
 /* Notes carried forward unread, listed so the run log says which rows rest on an earlier measurement
@@ -2973,6 +3542,17 @@ const carriedLong = [];
 // whose absence is a state: listed here so the guard can tell a marker that stopped being true from one the
 // generator lost.
 const droppedHeld = [];
+/* Debts this generation paid. Same idea as droppedHeld: an absence that is a state the generator reached on
+   purpose, listed so the guard can tell it from a field the generator lost. */
+const droppedCheckOwed = [];
+/* The allowance's rule, as a function so a case can hold it: a check debt may be dropped only by a generation
+   that wrote a check in its place. checkedAt alone is not a payment - a row that says "checked" while naming no
+   bytes is the shape that refused four runs on 2026-12-13. */
+function checkOwedPaid(nextRow) {
+  // The debt is on these bytes, so only a check of these bytes pays it: a row whose checkedSha256 names a
+  // different file still owes the check, and dropping the marker there would hide an unread file.
+  return !!(nextRow && nextRow.checkedAt && nextRow.checkedSha256 && nextRow.sha256 && nextRow.checkedSha256 === nextRow.sha256);
+}
 // Disagreement notes this generation dropped because the two layers now agree on the tag. Same idea as
 // droppedHeld: an absence that is a state, listed so the guard can tell it from a field the generator lost.
 const droppedResolved = [];
@@ -2981,6 +3561,7 @@ const droppedResolved = [];
    that the two layers now agree. The guard below uses it to tell a note that was resolved from a note
    that simply could not be re-measured. */
 const edgeAnsweredRoutes = new Set();
+const askedRoutes = new Set();
 if (previousFeed && previousFeed.products) {
   for (const [product, prevBody] of Object.entries(previousFeed.products)) {
     const nextBody = all[product];
@@ -3019,13 +3600,27 @@ if (previousFeed && previousFeed.products) {
             carried_forward: true,
             carried_count: carriedCount,
             carried_at: generated,
-            carried_reason: `The edge did not answer for /latest/${product}/${os} this generation, so this note is the last measurement taken rather than a fresh one. Nothing here says the two layers agree now.`,
+            /* The age belongs in the sentence a reader sees, not only in a field beside it: "this
+               generation" was true on the first carry and a lie by the thirty-fifth. */
+            carried_reason: (function () {
+              const route = `/latest/${product}/${os}`;
+              if (!askedRoutes.has(route)) {
+                return `Not measured now, and the route was NOT ASKED this generation: the feed carried no ${route} line for it, so nothing read the edge and nothing can say the edge was silent. The comparison was measured at ${prevRow.disagreement.first_seen || 'an unrecorded time'} and carried forward ${carriedCount} generation(s).`;
+              }
+              return `Not measured now. The comparison was measured at ${prevRow.disagreement.first_seen || 'an unrecorded time'} and has been carried forward ${carriedCount} generation(s) since; ${route} was read this generation and did not answer with a build. Nothing here says the two layers agree now.`;
+            })(),
           };
           carriedNotes.push(`${product}/${os}`);
           /* Not a refusal and not a field change: a note carried a long time is a measurement problem
-             somebody should see, and a line in the log is the right size of signal for it. */
+             somebody should see, and a line in the log is the right size of signal for it. The route is
+             carried with the sentence because whether this is the edge's fault is decided later: at this
+             point in the run the edge has not been asked yet, and a route nobody asked about is not a
+             route that failed to answer. */
           if (carriedCount > 3) {
-            carriedLong.push(`${product}/${os}: carried ${carriedCount} generations, last measured ${prevRow.disagreement.carried_at || 'unknown'}, and the edge has not answered for /latest/${product}/${os} since`);
+            carriedLong.push({
+              route: `/latest/${product}/${os}`,
+              text: `${product}/${os}: carried ${carriedCount} generations, last measured ${prevRow.disagreement.carried_at || 'unknown'}`
+            });
           }
           continue;
         }
@@ -3057,11 +3652,18 @@ if (previousFeed && previousFeed.products) {
         // router asked now names the same tag the new row carries. A note that disappears while the
         // two layers still name different tags - or while the router cannot be read - is a field this
         // generation lost, and the run stops.
+        /* `versionNote` explains a disagreement between two numbers read in the same generation. When they
+           agree there is no sentence to write and the field is gone, and a row that carried a note and now
+           carries none is not poorer - it is a row whose two numbers match. Same shape as `compare`. */
+        if (field === 'versionNote') {
+          droppedResolved.push(`${product}/${os}.versionNote (the asset and the live app state the same version now, so there is no disagreement to explain)`);
+          continue;
+        }
         if (field === 'disagreement') {
           const route = `/version/${product}/${os}`;
           let routerTag = null;
           try {
-            const r = await fetch(PUBLIC_BASE + route, { cache: 'no-store' });
+            const r = await fetch(PUBLIC_BASE + route, { signal: AbortSignal.timeout(FETCH_MS), cache: 'no-store' });
             if (r.ok) routerTag = (await r.json()).tag || null;
           } catch (e) { routerTag = null; }
           if (prevRow && prevRow.disagreement && routerTag && nextRow && nextRow.tag
@@ -3114,6 +3716,16 @@ if (previousFeed && previousFeed.products) {
             continue;
           }
         }
+        // `checkOwed` is a debt marker, not a fact about the product: it says the bytes changed and no check has
+        // read them yet, and the generation that performs the check pays it by writing checkedAt and
+        // checkedSha256 in its place. Measured 2026-12-16 on run 49736967979: the live feed carried checkOwed on
+        // lucid/mac, mac-intel and web, a generation that had just hashed all 78 rows dropped it, and the run was
+        // refused - the run that paid the debt was the run that could not publish. A checkOwed that vanishes with
+        // no check behind it is still a drop, which is what this asks before allowing it.
+        if (field === 'checkOwed' && checkOwedPaid(nextRow)) {
+          droppedCheckOwed.push(`${product}/${os}.checkOwed (this run read these bytes: ${String(nextRow.checkedSha256).slice(0, 12)})`);
+          continue;
+        }
         droppedFields.push(`${product}/${os}.${field}`);
       }
     }
@@ -3129,6 +3741,10 @@ if (droppedFields.length) {
     process.exit(1);
   }
   console.log(`dropped fields, allowed by --allow-dropped-fields: ${droppedFields.length} (${shown})`);
+}
+if (droppedCheckOwed.length) {
+  console.log(`check debts paid by this generation's own link check: ${droppedCheckOwed.length}`);
+  for (const d of droppedCheckOwed) console.log('  ' + d);
 }
 if (droppedHeld.length) {
   console.log(`held markers dropped because the release now carries the platform: ${droppedHeld.length}`);
@@ -3146,8 +3762,13 @@ if (carriedNotes.length) {
   for (const d of carriedNotes) console.log('  ' + d);
 }
 if (carriedLong.length) {
-  console.log(`WARNING: ${carriedLong.length} note(s) carried more than three generations - a measurement problem, not a verdict:`);
-  for (const d of carriedLong) console.log('  ' + d);
+  /* The verdict waits for the edge: see classifyCarriedLong and its use after the edge is asked. This block
+     used to fail here, on the sentence "the edge has not answered", at a point in the run where the edge had
+     not been asked at all - the set of answered routes is filled after this function has returned. Measured
+     2026-12-15: ferry/linux-deb carried 150 generations on that sentence while /latest/ferry/linux-deb
+     answers 302 to a plain read, and the deploy of the router was stopped by it. */
+  console.log(`${carriedLong.length} note(s) have been carried more than three generations; whether the edge answered for those routes is decided after it is asked`);
+  for (const d of carriedLong) console.log('  ' + d.text);
 }
 
 // Written here rather than inside the loop above, so no feed row reaches the output directory
@@ -3216,7 +3837,14 @@ for (const [product, body] of Object.entries(all)) {
       routeGaps.push(`${product}/${os}.json: says state "${routeBody.state}" for a ${wantState} route`);
       continue;
     }
-    pendingRoutes.push([join(d, `${os}.json`), JSON.stringify(routeBody, null, 2) + '\n']);
+    /* The path, not the bytes: these documents are written once, at the end, from the finished rows.
+       2026-12-15: they were written here - before the pass that turns a row's url into the release
+       asset - and again, in a poorer shape, for a withheld cell. Two writers of one document, and the
+       two documents of one generation disagreed about the same row: version/lucid/windows.json named
+       our /gh door while versions.json named the asset behind it, and version/alhayat/windows.json
+       carried a github door while the feed carried ours. Same `generated` stamp on both files, so a
+       reader had no way to tell which one was the document. */
+    pendingRoutes.push([join(d, `${os}.json`), product, os]);
   }
 }
 if (routeGaps.length) {
@@ -3226,8 +3854,7 @@ if (routeGaps.length) {
   console.error('      Every route answers either the build or the reason, never both and never neither.');
   process.exit(1);
 }
-for (const [path, content] of pendingRoutes) writeFileSync(path, content);
-console.log(`routes: ${pendingRoutes.length} per-platform file(s) written over ${Object.keys(PRODUCTS).length} product(s) x ${PLATFORMS.length} platform(s), each with exactly one answer`);
+console.log(`routes: ${pendingRoutes.length} per-platform file(s) checked over ${Object.keys(PRODUCTS).length} product(s) x ${PLATFORMS.length} platform(s), each with exactly one answer`);
 
 // The newest published build per product and platform, by the router's own rules and including the
 // products and platforms the page does not show. The store lane's check needs it to tell which feed
@@ -3429,7 +4056,7 @@ async function verifiedParts() {
     const relUrl = `https://api.github.com/repos/${part.repo}/releases/tags/${encodeURIComponent(part.tag)}`;
     let rel = null;
     try {
-      const res = await fetch(relUrl, { headers: apiHeaders });
+      const res = await fetch(relUrl, { signal: AbortSignal.timeout(FETCH_MS), headers: apiHeaders });
       if (res.ok) rel = await res.json();
     } catch (e) { rel = null; }
     if (!rel) throw new Error('refusing to publish ' + part.path + ': ' + relUrl + ' did not answer, so the asset it names cannot be verified');
@@ -3438,14 +4065,21 @@ async function verifiedParts() {
     if (asset.size !== part.size) throw new Error('refusing to publish ' + part.path + ': the release reports ' + asset.size + ' bytes and iso-parts.mjs declares ' + part.size + ', so the asset moved or was replaced');
     const sums = (rel.assets || []).find((a) => /^SHA256SUMS/.test(a.name));
     if (!sums) throw new Error('refusing to publish ' + part.path + ': release ' + part.tag + ' publishes no SHA256SUMS asset, so there is no digest to verify the part against');
-    const sumsRes = await fetch(sums.browser_download_url, { headers: { 'user-agent': 'datum-dl-generator' } });
+    const sumsRes = await fetch(sums.browser_download_url, { signal: AbortSignal.timeout(FETCH_MS), headers: { 'user-agent': 'datum-dl-generator' } });
     if (!sumsRes.ok) throw new Error('refusing to publish ' + part.path + ': the release SHA256SUMS asset answered ' + sumsRes.status + ', so the digest could not be read');
     const line = (await sumsRes.text()).split('\n').find((l) => l.trim().endsWith(part.file));
     if (!line) throw new Error('refusing to publish ' + part.path + ': ' + sums.name + ' carries no line for ' + part.file);
     const digest = line.trim().split(/\s+/)[0].toLowerCase();
     if (digest !== part.sha256.toLowerCase()) throw new Error('refusing to publish ' + part.path + ': the release publishes ' + digest + ' and iso-parts.mjs declares ' + part.sha256 + ', so the bytes are not the ones this record describes');
+    /* The row records the check that just happened. It states a sha256, and the generation compared that
+       digest against the release's own SHA256SUMS and its size against the API a few lines above - but the row
+       said nothing about when, so feed-behind.mjs read it as a row whose link check was lost and reported the
+       live feed as behind on every run since 11:28Z. Measured 2026-12-16: the two ORION ISO parts,
+       orion-os-0.9-amd64.iso.7z.001 and .002 under orion-v0.9.0-b158. checkedAt is this generation's moment and
+       checkedSha256 is the digest that was compared, which is exactly what the other rows mean by those keys. */
     out[part.path] = {
       repo: part.repo, tag: part.tag, file: part.file, url: partUrl(part), size: part.size, sha256: part.sha256,
+      checkedAt: generated, checkedSha256: part.sha256,
     };
   }
   return out;
@@ -3519,7 +4153,7 @@ async function askGitHubVisibility(url, withToken) {
   const h = { accept: 'application/vnd.github+json', 'user-agent': 'datum-downloads-page' };
   if (withToken && token) h.authorization = 'Bearer ' + token;
   try {
-    const res = await fetch(url, { headers: h });
+    const res = await fetch(url, { signal: AbortSignal.timeout(FETCH_MS), headers: h });
     let body = null;
     try { body = await res.json(); } catch { body = null; }
     return { status: res.status, body };
@@ -3672,12 +4306,29 @@ for (const [alias, target] of RENAMED) {
   for (const os of PLATFORMS) {
     const r = resolved[target] && resolved[target][os];
     if (!r || !r.ok) continue;
-    if (HELD_DL_PATHS.has(`${alias}/${os}`)) {
-      lines.push(`/dl/${alias}/${os} ${directHref(PRODUCTS[target].repo || REPO_DEFAULT, r.tag, r.file, r) || r.url} 302`);
-    }
+    /* Written for every alias and every platform, not only the held ones. The old name's /dl paths have
+       been public since before the rename - /dl/sentrix/windows and its six siblings may sit in a chat, a
+       README or a bookmark - so each keeps a rule naming the same asset the canonical rule names. An alias
+       is permanent and not a migration step: a redirect added for a migration can be dropped by a tidy-up
+       that does not know why it is there, and a rule whose comment says the product used to be called
+       Sentrix cannot. Measured before this changed: all seven /dl/sentrix/<os> paths were answered by the
+       Worker's catch-all, so each click cost an invocation and the route watch reported them as unrouted. */
+    lines.push(`/dl/${alias}/${os} ${directHref(PRODUCTS[target].repo || REPO_DEFAULT, r.tag, r.file, r) || r.url} 302`);
     const lt = latestRuleTarget(PRODUCTS[target].repo || REPO_DEFAULT, r);
     if (EMIT_PER_PRODUCT_LATEST && lt) lines.push(`/latest/${alias}/${os} ${lt} 302`);
-  }
+  }  /* An updater that shipped before a rename asks /version/<old name>/<os>, and this tree only ever wrote
+     the canonical documents. Measured 2026-12-14 15:46: datum-dl.pages.dev/version/sentrix/android answered
+     404 while /version/ident/android answered 2.2.47, and the bytes of the shipped 2.2.47 APK (classes.dex,
+     read out of the published file) ask the sentrix URL. So every installed IDENT Android build was checking
+     a route that does not exist, and an updater that follows a 404 does not fall back, it stops updating,
+     which looks like an app that quietly froze. One rule per alias and not one per platform: the tree
+     already holds every canonical document, so a splat onto it costs a single entry in a table measured
+     against a hundred, and it keeps the old name answering with no Worker invocation and no second copy
+     of the body. The ALIASES table of the router is the source of the old name, the same table the /dl and
+     /latest alias rules above are written from, so this cannot drift from them. */
+  lines.push(`/version/${alias}/* /version/${target}/:splat 302`);
+  lines.push(`/version/${alias} /version/${target} 302`);
+
   {
     const builds = PLATFORMS.map((os) => resolved[target] && resolved[target][os]).filter((r) => r && r.ok);
     if (EMIT_ROLLUPS) {
@@ -3741,6 +4392,12 @@ lines.push('/index.html / 301');
 // cache entry, and the client lands on the URL whose headers actually describe the file.
 lines.push('/versions /versions.json 302');
 lines.push('/build /build.json 302');
+/* The trailing-slash form is the one a person types and the one the head of the table names. Until
+   2026-12-16 only /build had a rule: /build answered 302 to /build.json and /build/ answered the site's
+   HTML 404, while CRITICAL_FIRST listed '/build/' as a path that must always answer. The list was the
+   promise and nothing behind it wrote the line, so the promise was empty and silent. /versions/ beside
+   it has had its own rule since 2026-12-13 for the same reason. */
+lines.push('/build/ /build.json 302');
 
 // ---- what the edge answers for /latest is the Worker's own answer -------------------------------
 // The Pages _redirects is answered before the Worker is ever invoked, so it is a copy of the Worker's
@@ -3759,7 +4416,7 @@ lines.push('/build /build.json 302');
 //   * the Worker has not published the route yet (any answer that is not a redirect with a Location)
 //   * the Worker answers a different asset than the feed resolves - one of the two layers is behind
 async function workerLatest(base, route) {
-  const res = await fetch(base + route, { method: 'HEAD', redirect: 'manual' });
+  const res = await fetch(base + route, { signal: AbortSignal.timeout(FETCH_MS), method: 'HEAD', redirect: 'manual' });
   return { status: res.status, location: res.headers.get('location') };
 }
 
@@ -3865,6 +4522,31 @@ export async function deriveEdgeRules(latestLines, base = PUBLIC_BASE, ask = wor
       });
       continue;
     }
+    /* The document's own row, not the feed's independent resolution, and this line is where the two
+       layers are bound together.
+
+       Measured 2026-12-15: the document (generated 13:27:01Z) said eon/windows was 1.12.26, eon-desktop-v1.12.27
+       published at 13:50:14Z, and this line wrote the rule from feedTarget - so /latest served 1.12.27 while
+       /version, which answers from the document, served 1.12.26. Five reads over 360 seconds all disagreed,
+       and waiting could not fix it: the document only changes on the next generation, so the two artifacts
+       were never going to meet inside any window. One fact with two writers is the defect, and the cure is
+       that the rule and the row are the same fact.
+
+       So when the document carries a row for this route, the rule is that row's file. When it does not, the
+       feed's target stands, because a route with no row has nothing else to agree with. The disagreement is
+       still recorded - a lag is something a person should see - but it is no longer a disagreement between
+       two endpoints that a client can observe. */
+    const docRow = rowFor(product, shapeOs);
+    const docTarget = docRow && docRow.url ? sameTarget(docRow.url) : null;
+    if (docTarget && docTarget !== sameTarget(feedTarget)) {
+      disagreements.push({
+        product, os: shapeOs, route, worker: docTarget, feed: feedTarget,
+        code: 'document_behind_rule_from_document',
+        reason: `The document row for this route is ${docTarget} and the release list resolves ${feedTarget}. The rule is written from the document, so /latest and /version answer the same build; the newer release is served once a generation carries it.`
+      });
+      rules.push(`${route} ${docRow.url} 302`);
+      continue;
+    }
     // The feed's own target, not the worker's answer: the Pages door is absolute, and a relative
     // Location copied into it would leave the published rule with no host.
     rules.push(`${route} ${feedTarget} 302`);
@@ -3963,6 +4645,27 @@ if (ASSETS_OUT) {
   });
   for (const r of edge.rules || []) edgeAnsweredRoutes.add(String(r).split(' ')[0]);
   for (const d of edge.disagreements || []) edgeAnsweredRoutes.add(d.route);
+  /* The verdict on a note that has been carried a long time, taken now that the edge has been asked. Only a
+     route the edge was asked for and did not answer is a missing route; a route this generation never asked
+     about is a fact about the feed, and failing on it blamed the edge for a read that never happened. */
+  if (carriedLong.length) {
+    const { unanswered, unasked } = classifyCarriedLong(carriedLong, edgeAnsweredRoutes);
+    if (unasked.length) {
+      console.log(`${unasked.length} note(s) carried more than three generations on routes this generation did NOT ASK: the feed carried no /latest line for them, so nothing read the edge and nothing here says it was silent:`);
+      for (const d of unasked) console.log('  ' + d.text + ' (not asked this generation)');
+    }
+    if (unanswered.length) {
+      console.log(`FAIL: ${unanswered.length} note(s) carried more than three generations on routes the edge WAS asked for and did not answer with a build - a missing route rather than a slow read:`);
+      for (const d of unanswered) console.log('  ' + d.text + ' (asked, no build answered)');
+      process.exit(1);
+    }
+  }
+  // Which routes were ASKED at all. A route with no /latest line in the feed is never read, and the carry
+  // below used to record that as "the edge has not answered" - a sentence about a subject, for a read that
+  // never happened. Measured 2026-12-15: eon/android and eon/web carried 121 and 123 generations on that
+  // sentence while both routes answer 302 to a plain read. Not asked, answered-empty and failed are three
+  // different facts and only one of them is the edge's fault.
+  for (const r of latestInFeed) askedRoutes.add(String(r).split(' ')[0]);
   const refusal = edgeRefusal(edge.disagreements, latestInFeed.length);
   if (refusal) throw new Error(refusal);
   /* A route the two layers disagree about is served once before it is withheld: the row keeps the file
@@ -4086,9 +4789,9 @@ if (ASSETS_OUT) {
       };
       writeFileSync(join(versionDir, `${d.product}.json`), JSON.stringify(body, null, 2) + '\n');
       writeFileSync(join(OUT, d.product, 'latest.json'), JSON.stringify(body, null, 2) + '\n');
-      writeFileSync(join(versionDir, d.product, `${d.os}.json`), JSON.stringify({
-        product: d.product, os: d.os, available: false, unavailable: body.unavailable[d.os], generated, generator: GENERATOR
-      }, null, 2) + '\n');
+      /* The per-platform document is written once, at the end, from this same body. This write was the
+         second writer, and it wrote a different shape: no `state`, so the file a client switches on said
+         `available: false` and left absent the field the route contract is built on. */
       console.error(`WITHHELD: ${d.product}/${d.os} - ${d.reason}`);
     }
     /* The record, every run, in one line: which rows went out on this deploy's own authority instead of on
@@ -4216,8 +4919,10 @@ function writeExtensionlessSiblings() {
   if (skipped) console.log(`extensionless documents: ${skipped} skipped because a directory already holds that name`);
   return n;
 }
-const siblings = writeExtensionlessSiblings();
-console.log(`extensionless documents: ${siblings} written beside their .json and .txt twins, so the host answers them without a rule`);
+/* Called at the end of the file, after the per-platform documents are written: measured 2026-12-15 on
+   run 49480645000, the walk ran before those files existed, found 74 siblings and the page job refused
+   the generation - "only 74 extensionless document(s), so an app checking for an update would find
+   nothing at its own path" - because an app asks for /version/<product>/<os> with no extension. */
 
 /* The table holds about a hundred entries on this project - measured, not assumed: 99 applied and the
    hundredth did not, on two deployments - and a table that stops partway drops its TAIL. So the rules
@@ -4235,6 +4940,19 @@ const ordered = [
   ...lines.filter((l) => !CRITICAL_FIRST.includes(sourceOf(l)) && isHeldDl(l)),
   ...lines.filter((l) => !CRITICAL_FIRST.includes(sourceOf(l)) && !isHeldDl(l)),
 ];
+/* A name in that list the generator never writes is a rule that does not exist, ordered to the head of a
+   table whose whole point is that the head always answers. '/build/' sat in CRITICAL_FIRST with no line
+   behind it: /build answered 302 to /build.json, /build/ answered the site's HTML 404, and nothing said
+   so - the list is a promise about paths, so it is checked against the lines rather than trusted. The
+   refusal names the path, because a missing head rule is invisible in the deploy until someone asks it. */
+{
+  const writtenSources = new Set(lines.map(sourceOf));
+  const listedNoRule = CRITICAL_FIRST.filter((src) => !writtenSources.has(src));
+  if (listedNoRule.length) {
+    throw new Error('refusing to write the table: ' + listedNoRule.join(', ')
+      + ' are in CRITICAL_FIRST and no rule is written for them, so the head of the table is ordered around a path nothing answers');
+  }
+}
 writeFileSync(join(OUT, '_redirects'), ordered.map(doorLine).join('\n') + '\n');
 
 // ---- the router's own static rules ---------------------------------------------------------
@@ -4249,6 +4967,17 @@ writeFileSync(join(OUT, '_redirects'), ordered.map(doorLine).join('\n') + '\n');
 // missing OS segment, an unknown product, an iOS ask - falls through to the Worker, so its real JSON
 // errors and status codes survive.
 if (ASSETS_OUT) {
+  /* DECISION, so nobody re-litigates it: the router's static /latest rules NAME A RELEASE TAG ON PURPOSE.
+     A static rule is answered at the edge with no Worker invocation, and the Worker request meter is the scarce
+     thing (/latest was 11,050 of aethon-dl's 22,620 requests on 2026-12-09; free Worker quota running out is an
+     open item). A version-agnostic rule would cost one invocation per download, and pointing it at /dl would
+     stream the installer through the Worker, so it was refused. The invariant is therefore not "no tag in a
+     rule" but "THE RULES FOLLOW THE FEED, AND A PULL REDEPLOYS": every rule's tag equals the feed row's tag
+     (checked below against the /version sidecar written in this run), and whatever drafts or pulls a release
+     requests the router deploy in the same operation (check-cortex-routes.sh does, with a fixture). The rules
+     carry Cache-Control: no-store (the _headers written below), so nothing in between holds a redirect. Measured
+     2026-12-14: a pulled release stayed named by /latest for about 18-20 minutes because nobody asked for the
+     deploy; that is the failure this decision is built to stop. */
   /* The router's /latest rules come from the rows this run resolved, one per platform, pointing at the
      same address the feed publishes for that row. Not at the door: the feed names the asset, and two
      surfaces answering the same question must not disagree about where a person goes. The door stays
@@ -4289,6 +5018,13 @@ if (ASSETS_OUT) {
   mkdirSync(ASSETS_OUT, { recursive: true });
   writeFileSync(join(ASSETS_OUT, '_redirects'), assetLines.join('\n') + '\n');
   console.log(`static /latest rules: ${assetLines.length - 3}`);
+  /* The router host's /latest answers are static redirects, so the Worker's own no-store never applies to
+     them (measured 2026-12-14: /dl/cortex/windows on aethon-dl carried no-store, /latest/cortex/windows on the
+     same host a bare 302 with no cache-control at all, and a redirect naming a release that has been pulled
+     can be held by anything in between). The header rule is written HERE, in the router's assets directory
+     only: the Pages site's _headers (written above for the site) is not touched by this. If the platform does
+     not apply _headers to a _redirects response, the readback after deploy shows it and this is not a fix. */
+  writeFileSync(join(ASSETS_OUT, '_headers'), '# Generated by tools/release/derive-downloads.mjs (--assets only). Do not edit.\n/latest/*\n  Cache-Control: no-store\n');
   /* The table cannot be empty while the feed has rows, and until 2026-12-14 nothing said so. It was
      built from a filter over the SITE's rule lines for anything starting with /latest/, and every
      per-product line in that list had been behind EMIT_PER_PRODUCT_LATEST = false since it was set -
@@ -4315,8 +5051,14 @@ if (ASSETS_OUT) {
     const product = canonical(key);
     const os = PLATFORM_ALIASES[shapeOs] || shapeOs;
     const side = join(versionDir, product, `${os}.json`);
-    if (!existsSync(side)) { bad.push(`/latest/${key}/${shapeOs} has a rule but ${product}/${os} has no /version sidecar`); continue; }
-    const v = JSON.parse(readFileSync(side, 'utf8'));
+    /* Read from the rows this run holds, not from the sidecar file on disk. Since 2026-12-15 the
+       per-platform documents are written once at the end of the run (they were being written before the
+       pass that turns a row's url into the release asset, which made two documents of one generation
+       disagree), so at this point the file is not on disk yet - and reading it here made this check
+       report 74 disagreements on a tree whose rules and rows agreed exactly. The comparison is about
+       the mapping between a rule and the row it was cut from, and both are in memory. */
+    const v = ((all[product] || {}).platforms || {})[os];
+    if (!v || !v.tag || !v.file) { bad.push(`/latest/${key}/${shapeOs} has a rule but ${product}/${os} has no resolved row`); continue; }
     /* Either shape is correct, and which one is right depends on who the rule is for: the store page's
        door routes through our own /gh path (a person taps it), and the Worker's own static /latest
        table now does the same, while /version still names the GitHub asset for the clients that take
@@ -4528,12 +5270,30 @@ if (orderReport) {
   console.log(`\nprevious feed: not read${NO_PREVIOUS ? ' (--no-previous)' : ''}, so no row was compared against what is published`);
 }
 console.log(`\n${resolvedCount} platform(s) resolved, ${missing} declared-but-unpublished, ${shaFiles} checksum(s) published, ${Object.keys(PRODUCTS).length} products`);
+/* The gap, said out loud on every run: a product with no description shows no line on its page, and
+   without this line that is indistinguishable from a product with nothing to say. */
+{
+  const all = Object.keys(PRODUCTS);
+  const none = all.filter((p) => !DESCRIPTION[p]);
+  const unlisted = none.filter((p) => DESCRIPTION_UNLISTED[p]);
+  const owed = none.filter((p) => !DESCRIPTION_UNLISTED[p]);
+  if (none.length) {
+    console.log(`\ndescriptions: ${none.length} of ${all.length} products have none - ${owed.length} owe a sentence, ${unlisted.length} ${unlisted.length === 1 ? 'is' : 'are'} unlisted by decision`);
+    for (const p of owed) {
+      console.log(`  ${p}: ${DESCRIPTION_DEBT[p] || 'not in DESCRIPTION_DEBT - a product added without a line, which is what that list exists to make visible'}`);
+    }
+    for (const p of unlisted) console.log(`  ${p} (unlisted by decision, not a missing sentence): ${DESCRIPTION_UNLISTED[p]}`);
+  } else {
+    console.log("\ndescriptions: every product in the door's table carries one");
+  }
+}
 
 // ---- the run still fails, and it fails naming the row ------------------------------------------
 // Everything above was written, redirects included, so the rest of the fleet's doors move. This is the
 // last thing the generator does, after every file is on disk, because a caller that deploys what this run
 // produced must be able to: the exit code says "one row is not fresh", not "nothing here is publishable".
 // A row that names a missing file is never published as fresh, and a run that found one never goes green.
+if (UNROUTED_FINDINGS.length) quarantined.push(...UNROUTED_FINDINGS);
 if (quarantined.length) {
   const rows = quarantined.map((q) => ({ ...q, key: `${q.product}/${q.os}` }));
   writeFileSync(QUARANTINE_OUT, JSON.stringify({ generated, run: RUN_ID, commit: COMMIT, generator: GENERATOR, rows }, null, 2) + '\n');
@@ -4557,3 +5317,24 @@ if (quarantined.length) {
   if (rc === 3) console.error("      Exit 3, COULD-NOT-RUN: nothing here is a verdict about a row - the fetches failed, and a run that could not look must not speak in the words of a failure.");
   process.exit(rc);
 }
+
+/* The per-platform documents: one writer, at the end, from the rows versions.json was written from.
+   Written here rather than where they used to be (before the asset pass, and again for a withheld
+   cell) so one `generated` stamp means one content on every document of the generation. */
+for (const [path, product, os] of pendingRoutes) {
+  const body = all[product] || {};
+  const asset = (body.platforms || {})[os];
+  const reason = (body.unavailable || {})[os];
+  const routeBody = routeAnswer(product, os, asset, reason, body, generated);
+  if (!routeBody) {
+    console.error(`FAIL: ${product}/${os}.json cannot be written from the finished rows: ` + (asset
+      ? `it names a download and a reason for the same route (it would say "not published" while pointing at ${asset.file})`
+      : 'it has neither a download nor a reason'));
+    process.exit(1);
+  }
+  writeFileSync(path, JSON.stringify(routeBody, null, 2) + '\n');
+}
+console.log(`routes: ${pendingRoutes.length} per-platform file(s) written from the finished rows`);
+
+const siblings = writeExtensionlessSiblings();
+console.log(`extensionless documents: ${siblings} written beside their .json and .txt twins, so the host answers them without a rule`);

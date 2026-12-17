@@ -19,6 +19,10 @@
 #   the console is live     a control launch with --ez aethon_console_probe true, which makes the wrapper
 #                           call console.log inside the page; without that control "the page printed
 #                           nothing" would be indistinguishable from a wrapper that swallows the console
+#   two presses, not a     real touches on the device: the erase control in Settings arms on the first
+#   dialog                 press, disarms on a press elsewhere, and only the second press runs it. The
+#                           assertion is the page's own console lines (the wrapper logs every one of them);
+#                           the frames are beside them for the eye
 #
 # The release WebView exposes no devtools socket - CORTEX has no webdebug extra and the read-back step
 # refuses a debuggable APK - so this gate reads the page through the signals the page and the wrapper
@@ -302,8 +306,12 @@ apk_package() { # <apk> -> the package id, or nothing
 }
 # Does this APK declare the notification listener? Asked of the APK's own binary manifest, the same way the
 # build's read-back step asks it, so the answer is about the file and not about which workflow dispatched it.
-apk_declares_listener() {
-  unzip -p "$1" AndroidManifest.xml 2>/dev/null | strings -el 2>/dev/null | grep -q 'OmniNotifications'
+apk_declares_listener() {  # 0 declared, 1 not declared, 3 the manifest could not be read
+  # NOT `strings -el`: that reads a UTF-16LE pool and nothing else, so a UTF-8 pool (or a missing `strings`)
+  # answers "not declared" about a listener that is declared. tools/release/perm-audit.py decodes the pool in
+  # both encodings and says which of the two answers it is giving. Its exit 3 is carried through here rather
+  # than being read as absent.
+  python3 "$(dirname "$0")/perm-audit.py" --has 'OmniNotifications' "$1"
 }
 # The activity to start, also read out of the APK. Composing it as "$PKG/.MainActivity" is what run
 # 49238199138 died on: the Full flavour changes the applicationId, not the Java package, so
@@ -340,7 +348,13 @@ if [ -z "$CLASS" ]; then
 fi
 ACT="$PKG/$CLASS"
 EXPECT_SVC=""
-if apk_declares_listener "$APK"; then EXPECT_SVC="OmniNotifications"; fi
+LISTENER=0; apk_declares_listener "$APK" || LISTENER=$?
+case "$LISTENER" in
+  0) EXPECT_SVC="OmniNotifications" ;;
+  1) : ;;
+  *) echo "COULD-NOT-RUN: whether $(basename "$APK") declares the notification listener was not measured, so what the proof below would expect on screen is unknown. Nothing was installed and nothing was measured."
+     exit 3 ;;
+esac
 echo "the APK's own identity: package $PKG, activity $ACT, notification listener ${EXPECT_SVC:-none declared}"
 echo "installing $(basename "$APK") ($(stat -c%s "$APK") bytes, sha256 $(sha256sum "$APK" | cut -d' ' -f1))"
 
@@ -373,6 +387,31 @@ if [ -n "$(adb shell pm path "$PKG" 2>/dev/null | tr -d '\r')" ]; then
 fi
 adb install -r "$APK" > ev/install.txt 2>&1 || { cat ev/install.txt; fail "the APK would not install"; }
 grep -q "Success" ev/install.txt || { cat ev/install.txt; fail "adb install did not report Success"; }
+
+# Which page the artifact carries, against the page this tree holds. Measured 2026-12-14: run 49307382275's APK
+# carried assets/app.js byte-identical to the bundle committed one commit earlier (sha256 6de571c3...), while its
+# assets/version.json named source_commit 74e78ab - so the rows below described a page that was not this commit's,
+# and the drawn-card row failed for a reason that had nothing to do with the drawn-card row. A proof that does not
+# say which page it ran is a proof about an unknown page.
+APK_PAGE=$(unzip -p "$APK" assets/app.js 2>/dev/null | sha256sum | cut -d' ' -f1)
+TREE_PAGE=$(sha256sum cortex/site-src/public/app.js | cut -d' ' -f1)
+if [ -n "$APK_PAGE" ] && [ "$APK_PAGE" = "$TREE_PAGE" ]; then
+  echo "PASS: the page in the APK is the page this tree holds ($APK_PAGE)"
+else
+  fail "the page in the APK is not the page this tree holds (apk ${APK_PAGE:-none}, tree $TREE_PAGE), so every row below describes a page that is not this commit's"
+fi
+
+# The page a browser gets, against the page this tree holds. The APK row above keeps packaging honest; this one
+# keeps the deploy honest, so a deploy that lags shows up as its own red instead of as packaging being blamed for
+# it. Measured 2026-12-14: run 49307382275's APK carried the page the site was serving at packaging time, one
+# commit behind the run's tree, because the deploy had lagged - and nothing in the run said which of the two it
+# was looking at.
+DEPLOYED_PAGE=$(curl -fsS --max-time 30 https://cortex-datum.pages.dev/app.js 2>/dev/null | sha256sum | cut -d' ' -f1)
+if [ -n "$DEPLOYED_PAGE" ] && [ "$DEPLOYED_PAGE" = "$TREE_PAGE" ]; then
+  echo "PASS: the page the site serves is the page this tree holds ($DEPLOYED_PAGE)"
+else
+  fail "the page the site serves is not the page this tree holds (deployed ${DEPLOYED_PAGE:-none}, tree $TREE_PAGE), so what a browser gets is not what this commit describes"
+fi
 [ "$FAILS" -eq 0 ] || { echo; echo "FAILED: $FAILS row(s) went red before the app was opened"; exit 1; }
 
 # A notification listener binds only once the user has allowed it, and no app can allow itself. So the grant
@@ -469,7 +508,9 @@ grep -E "pagepaint|page signalled|page shown|loaded=" ev/launch.logcat.txt | sed
 # What the row judges now is the last moment the glass was seen flat, measured from the paint signal, and it
 # prints that beside the number of flat samples it was judged on: one flat sample and twenty do not read alike.
 first_frame() { # the glass, sampled from the page's paint signal until it has content in it
-  BLANK_FRAMES=0; GOT=no; LASTFLAT_MS=0; SEEN_MS=0; T0=$(date +%s%N)
+  # Monotonic: these three numbers are the row's evidence, and a wall-clock step between samples makes
+  # them negative or absurd. /proc/uptime cannot step.
+  BLANK_FRAMES=0; GOT=no; LASTFLAT_MS=0; SEEN_MS=0; T0=$(cut -d' ' -f1 /proc/uptime 2>/dev/null || echo "")
   for i in $(seq 1 15); do
     f="ev/cortex-first-$i.png"
     if ! focused_app; then
@@ -481,13 +522,13 @@ first_frame() { # the glass, sampled from the page's paint signal until it has c
     frame_has_content "$f"; local rc=$?
     if [ "$rc" -eq 0 ]; then
       GOT=yes
-      SEEN_MS=$(( ($(date +%s%N) - T0) / 1000000 ))
+      SEEN_MS=$(awk -v a="${T0:-0}" -v b="$(cut -d' ' -f1 /proc/uptime)" 'BEGIN{printf "%d", (b-a)*1000}')
       echo "PASS: the glass shows content by sample $i, ${SEEN_MS} ms after the page's paint signal; the last flat sample was seen at ${LASTFLAT_MS} ms, on ${BLANK_FRAMES} flat sample(s)"
       echo "    $f ($(stat -c%s "$f") bytes)"
       break
     elif [ "$rc" -eq 1 ]; then
       BLANK_FRAMES=$((BLANK_FRAMES+1))
-      LASTFLAT_MS=$(( ($(date +%s%N) - T0) / 1000000 ))
+      LASTFLAT_MS=$(awk -v a="${T0:-0}" -v b="$(cut -d' ' -f1 /proc/uptime)" 'BEGIN{printf "%d", (b-a)*1000}')
     else
       fail "first: sample $i could not be measured, so whether the glass has content in it is unknown"
       break
@@ -622,6 +663,38 @@ if [ -n "$EXPECT_SVC" ]; then
   else
     fail "with the panel opened by a swipe from the top edge, a planted notification did not arrive in the open state ($(grep -m1 'cortexproof-shade' ev/panel-open.logcat.txt 2>/dev/null | sed 's/^ *//' || echo 'the page logged no event for it'))"
   fi
+  # What the card actually says. Measured 2026-12-14: the shade frame from run 49243549401 shows a card with
+  # SHELL and "just now" and nothing else, and nothing in the run could say whether the wrapper sent no title
+  # or the page dropped it - a card that renders an app name and a time looks identical either way, and the
+  # release WebView exposes no text. The page now logs every card it is about to draw, so this row reads the
+  # text from the log instead of judging pixels.
+  TP_TITLE='CORTEX proof'; TP_TEXT='shown with the panel open'
+  adb logcat -d -s ${TAG}:I > ev/panel-cards.logcat.txt 2>/dev/null || true
+  # What the panel drew, read back from the elements it filled. This row used to grep the `shade card` line -
+  # the data the page was given - and call it the drawn card: on run 49302065444 the PASS printed a card with
+  # the title and text while the frame it captured showed the empty first card in the group, the shell's
+  # ranker_group summary. The page logs `shade drawn` from the DOM now, with the rendered title and text and
+  # whether the card is inside the viewport, and this row asserts on that line and on the frame's own subject.
+  DRAWN=$(grep "shade drawn .*title=\"$TP_TITLE\" text=\"$TP_TEXT\" onscreen=true" ev/panel-cards.logcat.txt 2>/dev/null | tail -1 | sed 's/^ *//')
+  if [ -n "$DRAWN" ]; then
+    echo "PASS: the card the panel drew carries the notification's own title and text, and that card is on the glass ($DRAWN)"
+  else
+    fail "no card drawn on the glass carried the planted title and text, so the panel shows a card whose words were not measured: $(grep -m1 'shade drawn' ev/panel-cards.logcat.txt 2>/dev/null | sed 's/^ *//' || echo 'the page logged no drawn card at all')"
+  fi
+  # A card with nothing to say is not a card. This is the rule that stops the ranker_group summary - a grouping
+  # record with no title and no text - from being the first thing on the glass, and from being the card this
+  # proof could mistake for the one it planted.
+  # A row about what was not drawn can only pass if something was drawn. Measured 2026-12-14: on run 49307382275
+  # this row passed while the page logged no drawn card at all - the page in that APK predated the instrument - so
+  # absence read as success, which is the defect this whole file exists to catch.
+  DRAWN_N=$(grep -c 'shade drawn' ev/panel-cards.logcat.txt 2>/dev/null || true)
+  if [ "${DRAWN_N:-0}" -eq 0 ]; then
+    fail "the page logged no drawn card at all, so whether the cards on the glass have something to say was not measured"
+  elif grep -q 'shade drawn .*title="" text=""' ev/panel-cards.logcat.txt 2>/dev/null; then
+    fail "a card was drawn with no title and no text, so the panel puts a row on the glass that has nothing to say ($(grep -m1 'shade drawn .*title="" text=""' ev/panel-cards.logcat.txt | sed 's/^ *//'))"
+  else
+    echo "PASS: no card was drawn with an empty title and text, and $DRAWN_N card(s) were read back from the glass"
+  fi
   adb exec-out screencap -p > ev/cortex-shade.png 2>/dev/null || true
   if [ -s ev/cortex-shade.png ]; then
     frame_has_content ev/cortex-shade.png; src=$?
@@ -697,6 +770,247 @@ if grep -q "console console-gate probe" ev/console.logcat.txt; then
   echo "PASS: a console line from the page's own JS context reached logcat, so this log is a live channel from the page"
 else
   fail "the console control did not reach logcat, so nothing this gate reads from the page's console can be trusted"
+fi
+
+# Two presses, not a dialog. A WebView blocks confirm(), so a destructive control arms itself and says on
+# its own face what the second press will do. This presses it on the device, and the assertion is the
+# page's own console lines - the wrapper logs every line the page prints - because the release WebView
+# exposes no text to read and no devtools socket to query.
+#
+# The two touch points are measured, not guessed: this panel is 1080x1920 at 420dpi, so the page lays out
+# in a 411x731 CSS viewport, and at that viewport the page's own DOM puts the Settings tile's centre at
+# device (181,1447) and, once the Settings body is scrolled to its end, the erase control's centre at
+# device (365,1772). They are written as thousandths of the panel so a different panel keeps the fractions.
+echo "--- a destructive control arms on the first press, cancels, and runs only on the second"
+adb logcat -c >/dev/null 2>&1
+adb shell am force-stop "$PKG" >/dev/null 2>&1
+adb shell am start -W -n "$ACT" > ev/twopress-start.txt 2>&1 || fail "the app did not start for the two-press check"
+sleep 4
+DIMS=$(adb shell wm size 2>/dev/null | tr -d '\r' | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1 \2/p')
+DW=${DIMS%% *}; DH=${DIMS##* }
+[ -n "${DW:-}" ] || { DW=1080; DH=1920; }
+# Into Settings by its own tile on the home screen.
+adb shell input tap "$((DW*168/1000))" "$((DH*754/1000))" >/dev/null 2>&1 || true
+sleep 3
+adb exec-out screencap -p > ev/twopress-settings.png 2>/dev/null || true
+# A frame shows what is on the glass and cannot say which element is on top of the row that was pressed.
+# On 2026-12-14 the two-press press opened a file chooser instead of arming the control, and the frame alone
+# could not say whether that was the dock's camera icon or the page's own picker. The hierarchy can, so every
+# frame below gets one beside it.
+dumpui() { adb shell uiautomator dump /sdcard/tp.xml >/dev/null 2>&1 && adb pull /sdcard/tp.xml "$1" >/dev/null 2>&1 || echo "  (no UI dump at $1)"; }
+dumpui ev/twopress-settings.xml
+# THE SAME SHEET AT 360 WIDE. The row that hid the dock was proven at 411 this morning and 360 was asked for as
+# well: the rule it exercises (body[data-win]) does not know the width, but a proof that only ever ran at one
+# width cannot say that. The tile is found by its own words rather than by a fraction, for the reason the press
+# point is: a stored coordinate is a measurement of a layout, and layouts change.
+tap_word() { # $1 = dump; $2.. = words to match, case-insensitive; taps the centre of the first match
+  local xy
+  xy=$(python3 - "$@" <<'PYINNER'
+import re, sys
+try:
+    xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+except OSError:
+    raise SystemExit
+want = [w.lower() for w in sys.argv[2:]]
+for node in re.findall(r'<node[^>]*>', xml):
+    t = ((re.search(r'text="([^"]*)"', node) or [None, ''])[1] or '').strip().lower()
+    d = ((re.search(r'content-desc="([^"]*)"', node) or [None, ''])[1] or '').strip().lower()
+    if not t and not d:
+        continue
+    if not any(w and (w == t or w == d) for w in want):
+        continue
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not b:
+        continue
+    x1, y1, x2, y2 = map(int, b.groups())
+    print((x1 + x2) // 2, (y1 + y2) // 2)
+    raise SystemExit
+PYINNER
+)
+  [ -n "$xy" ] || return 1
+  set -- $xy
+  adb shell input tap "$1" "$2" >/dev/null 2>&1 || true
+}
+
+# The same open sheet at 360, not a second one. At this width the home grid is not in the accessibility tree
+# (ui-360-home.xml is a single WebView node), so Settings cannot be opened here by its own words, and the
+# fraction that opens it at 412 opened the package manager instead - a sheet, so the dock rule was exercised,
+# but not the Microphone row that was covered. The Settings sheet is already open from the block above and
+# the panel is resized under it; the activity declares screenSize|smallestScreenSize|density in its
+# configChanges, so the WebView keeps its DOM and only relayouts. The page prints its dockdiag line again on
+# that resize, which is the only thing here that says the sheet was open at 360 rather than at 412.
+adb logcat -c >/dev/null 2>&1 || true
+# Density first, then size, and a settle between them: set together, the WebView kept the old density's
+# viewport and the page drew itself 138x305 in the corner of a 360x800 screen (run 49480695987). The frame and
+# the page's own line then described a page that had not relaid out, which is the same failure as a capture
+# of the wrong sheet - a file that looks like the measurement and is not one.
+adb shell wm density 160 >/dev/null 2>&1 || true
+sleep 3
+adb shell wm size 360x800 >/dev/null 2>&1 || true
+sleep 6
+adb exec-out screencap -p > ev/twopress-settings-360.png 2>/dev/null || true
+dumpui ev/twopress-settings-360.xml
+adb logcat -d -s ${TAG}:I > ev/dockdiag-360.logcat.txt 2>/dev/null || true
+# The Microphone row is the one the dock covered and it sits below the fold at 360, so the sheet is scrolled
+# until it is in frame. The drag starts at the right margin, where no chip or button can swallow it.
+adb shell input swipe 340 620 340 240 400 >/dev/null 2>&1 || true
+sleep 2
+adb exec-out screencap -p > ev/twopress-settings-360-microphone.png 2>/dev/null || true
+# The last line, not the first: the page reports once the viewport settles, and an earlier line can be from
+# before the resize.
+adb logcat -d -s ${TAG}:I > ev/dockdiag-360.logcat.txt 2>/dev/null || true
+D360=$(grep "dockdiag" ev/dockdiag-360.logcat.txt 2>/dev/null | tail -1 || true)
+echo "    360: ${D360:-（no dockdiag line at this width)}"
+case "$D360" in
+  *vw=360x*)
+    echo "    the page reports the sheet open at 360: $(echo "$D360" | sed -n 's/.*\(vw=[0-9]*x[0-9]*\).*/\1/p')"
+    # Only read the dock's display from a line whose viewport is the one this proof is about. Reporting both
+    # rows off the same line, as this did until run 49480695987, printed PASS directly under a FAIL.
+    case "$D360" in
+      *dockDisplay=none*) echo "    PASS at 360: a sheet is open and the dock's computed display is none" ;;
+      *) fail "the dock is still drawn at 360: $(echo "$D360" | sed -n 's/.*\(dockDisplay=[^ ]*\).*/\1/p')" ;;
+    esac ;;
+  *)
+    fail "NOT MEASURED at 360: the page printed no dockdiag line carrying vw=360x, so nothing here says a sheet was open at 360 and the dock's display was read at that width. The last line it printed carried $(echo "$D360" | sed -n 's/.*\(vw=[0-9]*x[0-9]*\).*/\1/p'). The frame beside this line shows whatever was on the glass." ;;
+esac
+adb shell wm size reset >/dev/null 2>&1 || true
+adb shell wm density reset >/dev/null 2>&1 || true
+sleep 3
+# Back to the panel size and to Settings, because the presses below were measured here and need this page.
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb shell am start -W -n "$ACT" >/dev/null 2>&1 || true
+sleep 4
+adb shell input tap "$((DW*168/1000))" "$((DH*754/1000))" >/dev/null 2>&1 || true
+sleep 3
+adb exec-out screencap -p > ev/twopress-settings.png 2>/dev/null || true
+dumpui ev/twopress-settings.xml
+# The page's own account of what the dock did when the sheet opened, taken here and not later: every
+# attempt below clears the buffer with `logcat -c`, so a line printed 700ms after the sheet appeared is
+# gone before the first press. Measured 2026-12-15: the gate's own log carried the line and this proof's
+# did not, for exactly that reason, and the frame alone could not say whether the dock was drawn.
+adb logcat -d -s ${TAG}:I > ev/dockdiag.logcat.txt 2>/dev/null || true
+grep -m2 "dockdiag" ev/dockdiag.logcat.txt | sed 's/^/    /' || echo "    (the page printed no dockdiag line for this sheet)"
+# The erase control is the last thing on a page several screens tall. Scroll from the right margin, where
+# there is no chip or button to swallow a drag, and print each frame's hash: an unchanged frame is the only
+# evidence that a swipe moved nothing, and two of them in a row is when this stops. Run 49270936376 stopped
+# short of the end because a swipe started on a control and did nothing, and a single unchanged pair was
+# read as "the end"; the hashes in the log are what that mistake looked like.
+prev=""; same=0
+for i in $(seq 1 40); do
+  adb shell input swipe "$((DW*92/100))" "$((DH*72/100))" "$((DW*92/100))" "$((DH*26/100))" 60 >/dev/null 2>&1 || true
+  sleep 0.4
+  adb exec-out screencap -p > ev/twopress-scroll.png 2>/dev/null || true
+  cur=$(md5sum ev/twopress-scroll.png 2>/dev/null | cut -d' ' -f1)
+  echo "  scroll $i $cur"
+  if [ -n "$prev" ] && [ "$cur" = "$prev" ]; then same=$((same+1)); else same=0; fi
+  prev="$cur"
+  [ "$same" -ge 2 ] && break
+done
+adb exec-out screencap -p > ev/twopress-before.png 2>/dev/null || true
+dumpui ev/twopress-before.xml
+# THE PRESS POINT COMES FROM THE CONTROL'S OWN RECT, at the moment of the press. The percentages that were
+# here - 33.8% across, 82.5% down - were measured against a page whose sheet was covered by the dock, so they
+# were the coordinates of the defect. When the dock was hidden on 2026-12-15 the sheet scrolled to a different
+# end, every one of them pointed at nothing, and this row failed on a fix that worked. A point read from the
+# node whose own words name the control cannot be invalidated by a layout change, and a test that fails because
+# the bug was fixed is a test somebody will eventually "fix" by putting the bug back.
+tap_erase() { # $1 = dump; taps the centre of a node whose text names the erase control; 1 when there is none
+  local xy
+  xy=$(python3 - "$1" "${DW:-1080}" "${DH:-1920}" <<'PYINNER'
+import re, sys
+try:
+    xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+except OSError:
+    raise SystemExit
+dw, dh = int(sys.argv[2]), int(sys.argv[3])
+for node in re.findall(r'<node[^>]*>', xml):
+    t = (re.search(r'text="([^"]*)"', node) or [None, ''])[1] or ''
+    if 'erase' not in t.lower():
+        continue
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not b:
+        continue
+    x1, y1, x2, y2 = map(int, b.groups())
+    # The centre of the VISIBLE part, not of the node. A control at the end of a long sheet can be in the tree
+    # with its centre below the fold, and a tap there lands on nothing: measured 2026-12-15 (run 49493273002),
+    # where the dump carried "Erase all local CORTEX data" and the press at the node's own centre armed
+    # nothing. The permission rows' new hint lines made the sheet taller, which is what pushed it down.
+    vx1, vy1, vx2, vy2 = max(x1, 0), max(y1, 0), min(x2, dw), min(y2, dh)
+    if vx2 - vx1 < 8 or vy2 - vy1 < 8:
+        continue
+    print((vx1 + vx2) // 2, (vy1 + vy2) // 2)
+    raise SystemExit
+PYINNER
+)
+  [ -n "$xy" ] || return 1
+  set -- $xy
+  TP_X="$1"; TP_Y="$2"
+  adb shell input tap "$TP_X" "$TP_Y" >/dev/null 2>&1 || true
+}
+
+ELSEWHERE_X=$((DW*30/1000)); ELSEWHERE_Y=$((DH*313/1000))
+TP_ARMED=""; TP_POINT=""; TP_X=""; TP_Y=""; n=0
+for attempt in 1 2 3 4 5 6; do
+  n=$((n+1))
+  adb logcat -c >/dev/null 2>&1
+  if ! tap_erase ev/twopress-before.xml; then
+    adb shell input swipe "$((DW*92/100))" "$((DH*72/100))" "$((DW*92/100))" "$((DH*26/100))" 60 >/dev/null 2>&1 || true
+    sleep 0.6
+    adb exec-out screencap -p > ev/twopress-before.png 2>/dev/null || true
+    dumpui ev/twopress-before.xml
+    continue
+  fi
+  TP_POINT="$TP_X,$TP_Y from the control's own rect, attempt $n"
+  sleep 1.6
+  adb logcat -d -s ${TAG}:I > ev/twopress-try.logcat.txt 2>/dev/null || true
+  adb exec-out screencap -p > "ev/twopress-try-$n.png" 2>/dev/null || true
+  dumpui "ev/twopress-try-$n.xml"
+  if grep -q "twopress armed" ev/twopress-try.logcat.txt; then
+    TP_ARMED=$(grep -m1 "twopress armed" ev/twopress-try.logcat.txt | sed 's/^ *//')
+    break
+  fi
+  adb shell input tap "$ELSEWHERE_X" "$ELSEWHERE_Y" >/dev/null 2>&1 || true
+done
+if [ -z "$TP_ARMED" ]; then
+  fail "no destructive control armed: no node whose text names the erase control was in ev/twopress-before.xml, or the press on its own centre did not arm it, so the two-press confirm was not exercised on the device (frames: ev/twopress-settings.png, ev/twopress-before.png; hierarchies: ev/twopress-settings.xml, ev/twopress-before.xml, ev/twopress-try-*.xml)"
+else
+  echo "PASS: the first press armed the control: $TP_ARMED"
+  adb exec-out screencap -p > ev/twopress-armed.png 2>/dev/null || true
+  # A press anywhere else has to cancel it, or a control stays armed while the person does something else.
+  adb logcat -c >/dev/null 2>&1
+  adb shell input tap "$ELSEWHERE_X" "$ELSEWHERE_Y" >/dev/null 2>&1 || true
+  sleep 2
+  adb logcat -d -s ${TAG}:I > ev/twopress-disarm.logcat.txt 2>/dev/null || true
+  if grep -q "twopress disarmed" ev/twopress-disarm.logcat.txt; then
+    echo "PASS: a press elsewhere disarmed it ($(grep -m1 'twopress disarmed' ev/twopress-disarm.logcat.txt | sed 's/^ *//'))"
+  else
+    fail "the armed control did not disarm on a press elsewhere, so it would stay armed while the person does something else"
+  fi
+  adb exec-out screencap -p > ev/twopress-disarmed.png 2>/dev/null || true
+  # Arm it again, and this time the first press must arm and not run. Reaching the control at all here also
+  # proves the press elsewhere did not leave the app: nothing but Settings has this control.
+  adb logcat -c >/dev/null 2>&1
+  # Re-derived, not remembered: arming changes the control's own label, which can move it, and a stored point
+  # is a measurement of the layout it was taken in.
+  dumpui ev/twopress-again-before.xml
+  tap_erase ev/twopress-again-before.xml || adb shell input tap "$TP_X" "$TP_Y" >/dev/null 2>&1 || true
+  sleep 2
+  adb logcat -d -s ${TAG}:I > ev/twopress-again.logcat.txt 2>/dev/null || true
+  if grep -q "twopress armed" ev/twopress-again.logcat.txt && ! grep -q "twopress ran" ev/twopress-again.logcat.txt; then
+    echo "PASS: the first press armed it and did not run it"
+  else
+    fail "the first press ran the control or did not arm it (log: $(grep -m2 'twopress ' ev/twopress-again.logcat.txt | tr '\n' ' '))"
+  fi
+  adb logcat -c >/dev/null 2>&1
+  dumpui ev/twopress-ran-before.xml
+  tap_erase ev/twopress-ran-before.xml || adb shell input tap "$TP_X" "$TP_Y" >/dev/null 2>&1 || true
+  sleep 3
+  adb logcat -d -s ${TAG}:I > ev/twopress-ran.logcat.txt 2>/dev/null || true
+  if grep -q "twopress ran" ev/twopress-ran.logcat.txt; then
+    echo "PASS: the second press ran it ($(grep -m1 'twopress ran' ev/twopress-ran.logcat.txt | sed 's/^ *//'))"
+  else
+    fail "the second press did not run the armed control, so the control cannot be operated at all on this build"
+  fi
 fi
 
 echo

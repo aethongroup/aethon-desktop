@@ -1,0 +1,204 @@
+name: FORGE web release, packed from the tree and carrying its own digests
+
+# WHY THIS EXISTS. forge-web-vf17b3cd was published from outside any repository: its release carries
+# forge-web-vf17b3cd.json, .tar.gz and .zip, nothing in aethongroup/forge or aethon-desktop creates a release
+# under a forge-web-v tag, and the release's author is the aethongroup account rather than github-actions[bot] -
+# so a lane or a person published it with a token, and nobody can rebuild it from a commit. That is the same
+# defect as a ship that proves a tree it did not upload, one level up: bytes with no producer in the tree.
+#
+# It lives here rather than in aethongroup/forge because that repository's Actions cannot start a job at all
+# (private repository, account spending limit - see the header of forge-web-artifact.yml, which is switched off
+# for that reason). aethon-desktop's runners work, and this is the same move datumhq's deploy made.
+#
+# FORGE is the one product whose releases had nothing to prove against: the store lane's digest pass came back
+# unproven on four rows because the release publishes no checksum of any name, while PRISM, EON, LUCID and IDENT
+# all publish SHA256SUMS.txt. Every asset here is written by the step that uploads it, from the exact set about
+# to be uploaded, and SHA256SUMS.txt is written in that same step - so the digests cannot describe a set that
+# is not the set.
+#
+# TWO PUBLISHERS ON ONE TAG IS WORSE THAN NONE, because the second one wins silently. This workflow is now the
+# only thing that creates a forge-web-v tag. The old publisher was not in the tree, so there is no script here
+# to delete; a lane that uploads these assets by hand must stop, and if it does not, the tag collision below
+# is what catches it: an existing release or tag is a refusal, never a --clobber.
+#
+# The existing forge-web-vf17b3cd release is not retro-fitted. It was made by something we cannot see, so it
+# stays as it is and is unproven; the next tag is the first provable one.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'The forge commit to pack. Empty means the head of forge main.'
+        required: false
+        default: ''
+      dry_run:
+        description: 'true packs, writes the manifest and proves it without creating anything. Set to false to publish.'
+        required: false
+        default: 'true'
+
+permissions:
+  contents: write
+
+concurrency:
+  # One pack per forge commit; a second dispatch for the same ref waits rather than racing the first to the tag.
+  group: ${{ github.workflow }}-${{ inputs.ref || 'main' }}
+  cancel-in-progress: false
+
+jobs:
+  pack-and-release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: The token that can read aethongroup/forge
+        shell: bash
+        env:
+          REPO: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${REPO:-}" ]; then
+            echo "COULD-NOT-RUN: RELEASE_TOKEN is not set, and without it aethongroup/forge cannot be read, so nothing was packed and nothing was published."
+            exit 3
+          fi
+          umask 077
+          printf '%s' "$REPO" > "$RUNNER_TEMP/repo-token"
+          echo "REPO_TOK=$RUNNER_TEMP/repo-token" >> "$GITHUB_ENV"
+          echo "RELEASE_TOKEN is readable (${#REPO} characters), not printed"
+
+      - name: Check out aethongroup/forge at the commit under pack
+        id: forge
+        shell: bash
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          set -euo pipefail
+          TOKEN=$(cat "$REPO_TOK")
+          git clone --quiet "https://x-access-token:$TOKEN@github.com/aethongroup/forge.git" /tmp/forge-src
+          cd /tmp/forge-src
+          if [ -n "${REF:-}" ]; then
+            git checkout --quiet "$REF" || { echo "FAIL: forge has no commit $REF, so there is nothing to pack"; exit 1; }
+          fi
+          echo "forge commit: $(git log --oneline -1)"
+          git log --format=%H -1 > /tmp/forge-src-sha
+          test -f public/index.html || { echo "FAIL: forge's tree has no public/index.html, so this would pack a site with no page"; exit 1; }
+          echo "sha=$(cat /tmp/forge-src-sha)" >> "$GITHUB_OUTPUT"
+
+      - name: Name the bytes before anything is packed
+        id: id
+        shell: bash
+        run: |
+          set -euo pipefail
+          ID=$(python3 tools/release/build-id.py forge --from-tree /tmp/forge-src/public)
+          [ -n "$ID" ] || { echo "FAIL: the derivation printed no build id"; exit 1; }
+          echo "id=$ID" >> "$GITHUB_OUTPUT"
+          echo "forge's public/ derives: $ID"
+          grep -o '<meta name="build" content="[^"]*"' /tmp/forge-src/public/index.html || echo "(the page declares no build id of its own)"
+
+      - name: Pack, then write the manifest from the set that is about to be uploaded
+        id: pack
+        shell: bash
+        env:
+          ID: ${{ steps.id.outputs.id }}
+          SRC_SHA: ${{ steps.forge.outputs.sha }}
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/out && mkdir -p /tmp/out
+          cd /tmp/forge-src
+          # The whole of public/, packed as it stands, so a file the site serves cannot be missing from the
+          # payload for any reason but the tree not having it.
+          tar -czf "/tmp/out/forge-web-v$ID.tar.gz" public
+          python3 -m zipfile -c "/tmp/out/forge-web-v$ID.zip" public
+          python3 - "/tmp/out/forge-web-v$ID.json" "$ID" "$SRC_SHA" <<'PY'
+          import json, sys, datetime
+          path, build, sha = sys.argv[1], sys.argv[2], sys.argv[3]
+          json.dump({
+              "product": "forge",
+              "surface": "web",
+              "build": build,
+              "source_commit": sha,
+              "packed_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "packed_from": "aethongroup/forge public/, packed by aethon-desktop/.github/workflows/forge-web-release.yml",
+          }, open(path, "w"), indent=1, ensure_ascii=False)
+          open(path, "a").write("\n")
+          PY
+          # THE MANIFEST IS WRITTEN HERE, from exactly the files that will be uploaded, and it does not list
+          # itself. Written after the pack and in the same step as the upload, so the two cannot drift.
+          ( cd /tmp/out && ls -1 | grep -vx 'SHA256SUMS.txt' | while IFS= read -r f; do sha256sum "$f"; done > SHA256SUMS.txt )
+          test -s /tmp/out/SHA256SUMS.txt || { echo "FAIL: SHA256SUMS.txt was not written, so this release would publish assets with nothing to prove against"; exit 1; }
+          ASSETS=$(ls -1 /tmp/out | grep -vx 'SHA256SUMS.txt' | wc -l | tr -d ' ')
+          LISTED=$(wc -l < /tmp/out/SHA256SUMS.txt | tr -d ' ')
+          test "$ASSETS" = "$LISTED" || { echo "FAIL: SHA256SUMS.txt lists $LISTED file(s) and the release would carry $ASSETS asset(s), so the manifest does not describe the set"; exit 1; }
+          grep -qx 'SHA256SUMS.txt' /tmp/out/SHA256SUMS.txt && { echo "FAIL: SHA256SUMS.txt lists itself"; exit 1; }
+          echo "packed $ASSETS asset(s) for forge-web-v$ID:"
+          ls -l /tmp/out
+          echo "--- SHA256SUMS.txt ($LISTED line(s)):"
+          cat /tmp/out/SHA256SUMS.txt
+          # sha256sum -c inside the output directory, which is where a downloader would run it.
+          ( cd /tmp/out && sha256sum -c SHA256SUMS.txt )
+          echo "assets=$ASSETS" >> "$GITHUB_OUTPUT"
+          echo "upload_set=$((ASSETS + 1))" >> "$GITHUB_OUTPUT"
+
+      - name: Dry run stops here, with the pack and the proof above
+        if: ${{ inputs.dry_run != 'false' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "DRY RUN: nothing was created. The pack above is the exact set that would be uploaded, SHA256SUMS.txt lists every asset and not itself, sha256sum -c verified them in place, and the upload set would be ${{ steps.pack.outputs.upload_set }} files (${{ steps.pack.outputs.assets }} assets plus the manifest)."
+
+      - name: Refuse a tag that already exists
+        if: ${{ inputs.dry_run == 'false' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          ID: ${{ steps.id.outputs.id }}
+        run: |
+          set -euo pipefail
+          TAG="forge-web-v$ID"
+          N=$(gh api --paginate --slurp "repos/${{ github.repository }}/releases?per_page=100" | jq "[.[][] | select(.tag_name == \"$TAG\")] | length")
+          if [ "$N" != "0" ]; then
+            echo "FAIL: $TAG already has $N release(s), draft or published. A build id is published once, and a second publisher on one tag wins silently."
+            exit 1
+          fi
+          if gh api "repos/${{ github.repository }}/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            echo "FAIL: the tag $TAG already exists on the remote without a release. Move nothing: publish under a fresh build id or reconcile that tag by hand."
+            exit 1
+          fi
+
+      - name: Create the release as a draft, upload the set, prove it, then publish
+        if: ${{ inputs.dry_run == 'false' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          ID: ${{ steps.id.outputs.id }}
+          SRC_SHA: ${{ steps.forge.outputs.sha }}
+          ASSETS: ${{ steps.pack.outputs.assets }}
+          UPLOAD_SET: ${{ steps.pack.outputs.upload_set }}
+        run: |
+          set -euo pipefail
+          TAG="forge-web-v$ID"
+          # Draft, then upload, then publish: a public release must never exist while an asset is still being
+          # written (forge-mac-v1.0.39 was public for 26 seconds with its dmgs half-written).
+          gh release create "$TAG" --draft --target "${SRC_SHA}" --repo "${{ github.repository }}" \
+            --title "FORGE web $ID" \
+            --notes "FORGE web, packed from aethongroup/forge at ${SRC_SHA:0:7} and named by the id its own bytes derive. The tarball and the zip both hold public/ as it stands, the json names the build and the commit it came from, and SHA256SUMS.txt lists every asset in this release except itself - written in the same step that uploaded them."
+          gh release upload "$TAG" /tmp/out/* --repo "${{ github.repository }}"
+          GOT=$(gh release view "$TAG" --repo "${{ github.repository }}" --json assets --jq '[.assets[] | select(.size > 0)] | length')
+          echo "assets written: $GOT of $UPLOAD_SET expected"
+          [ "$GOT" = "$UPLOAD_SET" ] || { echo "FAIL: $TAG carries $GOT non-empty asset(s) and $UPLOAD_SET were expected, so it stays a draft."; exit 1; }
+          # Read the manifest back from the release and check it against the release's own asset list: the
+          # digests have to describe the published set, not the set in this runner's /tmp.
+          gh release download "$TAG" --repo "${{ github.repository }}" --pattern 'SHA256SUMS.txt' --dir /tmp/back --clobber
+          ( cd /tmp/back && sha256sum -c SHA256SUMS.txt ) || { echo "FAIL: the manifest published on $TAG does not verify against the files it names."; exit 1; }
+          # The draft becomes public in one place, and this is not it. The gate reads the platforms the tag's
+          # family builds for from tools/release/products.json - forge-web builds web - and what the release
+          # actually carries, and publishes only when every one is there.
+          prc=0
+          bash tools/release/publish-platforms.sh "$TAG" --repo "${{ github.repository }}" || prc=$?
+          case "$prc" in
+            0) echo "published $TAG through the platform gate" ;;
+            3) echo "::error::FAIL: $TAG stays a draft - a platform its family builds for is missing and the release does not say so. The gate named it above."; exit 3 ;;
+            *) echo "::error::FAIL: publish-platforms refused to publish $TAG (exit $prc), so it stays a draft"; exit "$prc" ;;
+          esac
+          echo "published $TAG: $GOT asset(s), every one of them in its own SHA256SUMS.txt"

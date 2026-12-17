@@ -28,8 +28,34 @@ Measured the same day, the rest of the products:
 | ALMAHDY | https://datum-dl.pages.dev/dl/almahdy/android | 1270209 | CN=AlMahdy, O=Al-Mahdy Yard, L=Cairo, C=EG | c7b197270ca95800f522f544436aaed56cb579abe06d493a2857e213a1b57fda |
 | LUCID | https://datum-dl.pages.dev/dl/lucid/android | 7803237 | CN=DATUM, OU=LUCID, O=DATUM, C=EG | e3ff8677e91b091af53be524363734a8daee037bd37e25e4d58c2935ad05245f |
 | ORION | https://datum-dl.pages.dev/dl/orion/android | 18364025 | CN=DATUM, OU=ORION, O=DATUM, C=EG | d7794091de8f72e505f37b35fe34bda79b5b9316fdc68990a611ed2c01a8e180 |
-| ALHAYAT | https://datum-dl.pages.dev/dl/alhayat/android | 1254303 | CN=DATUM Al-Hayat, O=DATUM | 1bd0ecc5018714e5be4de4c0655d4ca6b873071bc11ad132bea0b987fb69d697 |
-| FERRY | release ferry-v3ef9d64 | 246480 | CN=FERRY by DATUM, O=DATUM, C=EG | 62a3b71f2de6b5eccd671c13cc2d8fe2f883163f77f5211c19eee8c434428045 |
+| ALHAYAT | https://datum-dl.pages.dev/dl/alhayat/android | 1254303 | O=DATUM, CN=Al-Hayat | aedee843d1212558706255b471f40606f68574b143f51be06c6c09894c150999 |
+| FERRY | release ferry-v0.1.2 | 246480 | CN=FERRY by DATUM, O=DATUM, C=EG | 62a3b71f2de6b5eccd671c13cc2d8fe2f883163f77f5211c19eee8c434428045 |
+| FERRY (outlier, do not pin) | release ferry-v3ef9d64 | - | CN=FERRY by DATUM, O=DATUM, C=EG | c6c1edea50f27571d83a1f20f87793f4a31dece10b47d97615106cd5bcdfeaec |
+
+**FERRY's row above cited `ferry-v3ef9d64` until 2026-12-14, and that is the one FERRY file that does
+not carry it.** Measured 2026-12-14 by reading the certificate out of each published FERRY APK:
+`ferry-v29ed374` (11 Dec 08:51) `62a3b71f`, `ferry-v3ef9d64` (09:50) `c6c1edea`, `ferry-va456465`
+(13:23) `62a3b71f`, `ferry-v0.1.2` (12 Dec 22:08) `62a3b71f`. So the lineage key is `62a3b71f` before
+and after, one build in the middle is signed by another key, and the row's value was right while its
+source was wrong - which is how a table stops being evidence. The outlier keeps its own line so it is
+never mistaken for a pin, and anyone who installed the 09:50 build of 11 Dec cannot install over it.
+The one-command form of this check is `tools/android/pin-signer.sh <product> <apk>`, reading
+`tools/android/published-signers.txt`.
+| REDLINE | https://datum-dl.pages.dev/dl/redline/android | 1269397 | O=DATUM, CN=REDLINE | 59c08e3b0037f07812338db05a598895c3ec58f991ccc1d95bee1ae8c61c87f8 |
+
+**ALHAYAT's key was replaced on 12 December 2026 and this row followed it late.** The 2.5.0 builds handed
+out on 9 and 10 December were signed with `1bd0ecc5018714e5be4de4c0655d4ca6b873071bc11ad132bea0b987fb69d697`,
+and everything from 2.6.13 is signed with the value above; a phone carrying 2.5.0 cannot install over it,
+which the product's own file `alhayat-android-src/publish/accepted-signer.txt` records with the price. That
+file was right and this table was wrong until 2026-12-14, when the pin-wiring guard was taught to read the
+file and the disagreement showed up as a refusal. The old value is kept in this paragraph because a record
+that quietly loses the key it used to accept cannot explain the phones that still carry it.
+
+**REDLINE's row was measured, not assumed.** 1,269,397 bytes from https://datum-dl.pages.dev/dl/redline/android,
+certificate read with `openssl pkcs7 -inform DER -in META-INF/CERT.RSA -print_certs` and
+`openssl x509 -fingerprint -sha256` on 2026-12-14. The method was checked against a product that records
+its own fingerprint independently: it reproduces `alhayat-android-src/publish/accepted-signer.txt` exactly,
+which is why this number is written down rather than guessed.
 
 Two products ship under a key named for another: NUR under the Mishkat key, and the six above under the
 Sentrix key. `ident` and `sentrix` serve byte-identical files (sha256 522d9dab9c468da3b931...), so

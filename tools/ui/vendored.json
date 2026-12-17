@@ -1,0 +1,7 @@
+{
+ "_note": "Every product that carries the reference two-press.js, by path from the repository root. Add a line when a product vendors it; the check fails on drift and on a missing copy.",
+ "copies": [
+  "cortex/site-src/public/vendor/two-press.js",
+  "prism/desk-src/app/vendor/two-press.js"
+ ]
+}

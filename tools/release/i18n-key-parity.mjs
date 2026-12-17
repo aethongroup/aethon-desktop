@@ -28,9 +28,44 @@ import path from 'node:path';
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf('--' + k); return i >= 0 ? argv[i + 1] : d; };
 const WEB = opt('web', 'lucid-web');
-const dir = path.join(WEB, 'i18n');
+const dir = opt('dir', path.join(WEB, 'i18n'));   // a tree that keeps its packs elsewhere (ORION: lang/)
+/* Two pack shapes ship in this fleet, and the question is the same in both: does every string the interface
+   asks for have a slot and an entry in every pack? LUCID's packs are .js files wrapping a window.LUCIDTR
+   object, and its key space is i18n-src.json with the positional LUCID_SRC beside it. CORTEX and PRISM serve
+   plain .json packs keyed by the English sentence, and the tree's own English pack (i18n/en.json) is the key
+   space; there are no positional slots there, so the two slot checks do not apply and the run says so
+   instead of reporting an empty pass. The shape is detected from the tree and can be forced with
+   --shape lucid|json, because a check that guesses wrong has to be easy to overrule. */
+const SHAPE = opt('shape', (() => {
+  const i18n = path.join(WEB, 'i18n');
+  if (fs.existsSync(path.join(i18n, 'en.json')) && !fs.existsSync(path.join(WEB, 'i18n.js'))) return 'json';
+  /* STASH's packs are .properties: one key=value per line, keyed by the key name rather than by an English
+     sentence, and with no positional slot list. Before this shape existed the instrument could not read that
+     tree at all, so STASH was the one product with no shortfall - not because it had none, but because nothing
+     could count it. A number nobody can take is not a number. */
+  if (fs.existsSync(path.join(dir, 'en.properties'))) return 'properties';
+  return 'lucid';
+})());
+const EXT = SHAPE === 'json' ? '.json' : SHAPE === 'properties' ? '.properties' : '.js';
 
+function loadProperties(p) {
+  const out = {};
+  for (const line of fs.readFileSync(p, 'utf8').split('\n')) {
+    const s = line.trimEnd();
+    if (!s.trim() || s.trimStart()[0] === '#' || s.trimStart()[0] === '!') continue;
+    const i = s.indexOf('=');
+    if (i < 0) continue;
+    out[s.slice(0, i).trim()] = s.slice(i + 1).trim();
+  }
+  return out;
+}
 function loadPack(code) {
+  if (SHAPE === 'properties') {
+    try { return loadProperties(path.join(dir, code + '.properties')); } catch (e) { return null; }
+  }
+  if (SHAPE === 'json') {
+    try { return JSON.parse(fs.readFileSync(path.join(dir, code + '.json'), 'utf8')); } catch (e) { return null; }
+  }
   const t = fs.readFileSync(path.join(dir, code + '.js'), 'utf8');
   const m = t.indexOf('window.LUCIDTR[');
   if (m < 0) return null;
@@ -39,27 +74,103 @@ function loadPack(code) {
   while (j < t.length) { if (t[j] === '{') d++; else if (t[j] === '}') { d--; if (!d) break; } j++; }
   try { return JSON.parse(t.slice(i, j + 1)); } catch (e) { return null; }
 }
-const declared = JSON.parse(fs.readFileSync(path.join(WEB, 'i18n-src.json'), 'utf8')).keys;
-const ij = fs.readFileSync(path.join(WEB, 'i18n.js'), 'utf8');
-const m = ij.match(/window\.LUCID_SRC\s*=\s*(\[[\s\S]*?\]);/);
-const SRC = m ? JSON.parse(m[1]) : [];
-const codes = fs.readdirSync(dir).filter((f) => f.endsWith('.js')).map((f) => f.slice(0, -3))
-  .filter((c) => c !== 'en' && fs.readFileSync(path.join(dir, c + '.js'), 'utf8').includes('window.LUCIDTR[')).sort();
+let declared, SRC = [];
+if (SHAPE === 'properties') {
+  declared = Object.keys(loadProperties(path.join(dir, 'en.properties')));
+} else if (SHAPE === 'json') {
+  declared = Object.keys(JSON.parse(fs.readFileSync(path.join(dir, 'en.json'), 'utf8')));
+} else {
+  declared = JSON.parse(fs.readFileSync(path.join(WEB, 'i18n-src.json'), 'utf8')).keys;
+  const ij = fs.readFileSync(path.join(WEB, 'i18n.js'), 'utf8');
+  const m = ij.match(/window\.LUCID_SRC\s*=\s*(\[[\s\S]*?\]);/);
+  SRC = m ? JSON.parse(m[1]) : [];
+}
+const filesFound = fs.readdirSync(dir).filter((f) => f.endsWith(EXT));
+const codes = filesFound.map((f) => f.slice(0, -EXT.length))
+  .filter((c) => c !== 'en' && (SHAPE !== 'lucid' ? true : fs.readFileSync(path.join(dir, c + '.js'), 'utf8').includes('window.LUCIDTR['))).sort();
 
 const fails = [];
 const declaredSet = new Set(declared), srcSet = new Set(SRC);
 for (const k of SRC) if (!declaredSet.has(k)) fails.push('slot with no declared key: ' + JSON.stringify(k).slice(0, 90) + ' - no pack can ever hold it, because packs are generated from i18n-src.json');
 if (argv.includes('--fault')) declared.push('A key nothing carries, planted to prove the check goes red');
 
+/* --parse-fault: prove this check goes red on a pack that does not parse.
+   Measured 2026-12-15: LUCID's ar-EG.js carried a trailing comma ("Download" was added to a pack that is
+   JavaScript wrapping JSON - valid JS, invalid JSON), the LUCID deploy refused it at 28191c3, and this check
+   would have named it: "FAIL ar-EG: pack does not parse". Nothing ran it on that path, so the defect reached a
+   deploy. The rule is only worth having if it is proved to fail, so this plants the same shape in a throwaway
+   copy of the tree and requires the child run to name the pack. */
+if (argv.includes('--parse-fault')) {
+  const os = await import('node:os');
+  const { execFileSync } = await import('node:child_process');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'parse-fault-'));
+  fs.cpSync(WEB, tmp, { recursive: true });
+  const packDir = path.join(tmp, path.basename(dir));
+  const victim = fs.readdirSync(packDir).filter((f) => f.endsWith(EXT)).sort()[0];
+  const victimPath = path.join(packDir, victim);
+  const text = fs.readFileSync(victimPath, 'utf8');
+  const close = text.lastIndexOf('}');
+  const head = text.slice(0, close).replace(/,\s*$/, '');
+  fs.writeFileSync(victimPath, head + ',\n' + text.slice(close));
+  let out = '';
+  let rc = 0;
+  try {
+    out = execFileSync(process.execPath, [process.argv[1], '--web', tmp, '--dir', path.join(tmp, path.basename(dir))], { encoding: 'utf8' });
+  } catch (e) { rc = e.status || 1; out = String(e.stdout || '') + String(e.stderr || ''); }
+  const named = /FAIL [^:]+: pack does not parse/.test(out);
+  console.log(rc === 0 ? 'FAIL: a pack with a trailing comma was counted as fine' : named ? `ok: the planted ${victim} was refused as "pack does not parse"` : 'FAIL: the check went red but did not name the pack that does not parse');
+  process.exit(rc !== 0 && named ? 0 : 1);
+}
+
+/* --properties-fault: prove the .properties shape goes red on a key nothing carries.
+   STASH's packs are .properties and before 2026-12-16 this instrument could not read them at all, so "no
+   figure" was written down as "none". Reading a shape and refusing a gap in it are two different rules,
+   and the second needs its own case: this builds a two-key tree in a temp directory, plants a declared key
+   that no pack carries with --fault, and requires the child run to name it as absent from the record. */
+if (argv.includes('--properties-fault') || argv.includes('--self-test')) {
+  const os = await import('node:os');
+  const { execFileSync } = await import('node:child_process');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'props-fault-'));
+  const web = path.join(tmp, 'web');
+  const packDir = path.join(web, 'lang');
+  fs.mkdirSync(packDir, { recursive: true });
+  fs.writeFileSync(path.join(packDir, 'en.properties'), 'greet=Hello\nbye=Bye\n');
+  fs.writeFileSync(path.join(packDir, 'ar.properties'), 'greet=مرحبا\n');
+  const debtPath = path.join(tmp, 'debt.json');
+  fs.writeFileSync(debtPath, JSON.stringify({ why: 'fixture', measured: 'fixture', owner: 'fixture', entries: { bye: { packs: 1, class: 'keyset_drift' } } }));
+  let out = '';
+  let rc = 0;
+  try {
+    out = execFileSync(process.execPath, [process.argv[1], '--web', web, '--dir', packDir, '--debt', debtPath, '--fault'], { encoding: 'utf8' });
+  } catch (e) { rc = e.status || 1; out = String(e.stdout || '') + String(e.stderr || ''); }
+  const named = /absent from the debt record: "A key nothing carries/.test(out);
+  const parsed = /properties shape/.test(out);
+  const st_ok = (m) => console.log('ok: ' + m);
+  const st_bad = (m) => console.log('SELF-TEST FAIL: ' + m);
+  if (rc !== 0 && named && parsed) {
+    st_ok('a planted key on a .properties tree was refused by name, and the tree was read as the properties shape');
+    process.exit(0);
+  }
+  st_bad('the .properties tree did not refuse a planted key by name (rc=' + rc + ')');
+  process.exit(1);
+}
+
 /* The shortfall is counted per key and compared with the declared debt, not with zero.
    Zero was the wrong target: it made the gate red for a gap the whole fleet already knows about,
    and a gate that stays red for a known reason stops being read - so it cannot report the accidental
    gap it exists to catch. The debt record is the count, so an accident still fails and a fix moves
    the number in the same commit that moves the packs. */
-const DEBT_PATH = path.join('tools', 'release', 'i18n-key-parity-debt.json');
+const DEBT_PATH = opt('debt', path.join('tools', 'release', 'i18n-key-parity-debt.json'));
 let debt = { entries: {} };
-try { debt = JSON.parse(fs.readFileSync(DEBT_PATH, 'utf8')); }
-catch (e) { fails.push('debt record unreadable at ' + DEBT_PATH + ': ' + e.message); }
+/* A tree this check has never been pointed at has no record yet. That is not a failure and it is not a
+   pass either: a missing record starts empty, so every short key is reported as absent from it - the
+   honest first-run answer - while a record that exists and does not parse is still a failure. */
+if (fs.existsSync(DEBT_PATH)) {
+  try { debt = JSON.parse(fs.readFileSync(DEBT_PATH, 'utf8')); }
+  catch (e) { fails.push('debt record unreadable at ' + DEBT_PATH + ': ' + e.message); }
+} else {
+  console.log('note: no debt record at ' + DEBT_PATH + ', so this run measures the gap with nothing recorded');
+}
 const recorded = debt.entries || {};
 
 const measured = {};
@@ -72,6 +183,29 @@ for (const code of codes) {
   for (const k of missing) measured[k] = (measured[k] || 0) + 1;
 }
 
+/* The record is written by the instrument that measures it, never re-derived by a second script. On
+   2026-12-15 a hand script rebuilt PRISM's record from a different traversal and wrote 2 cells where this
+   check measured 630, so the gate went red on its own baseline. --write-debt takes the numbers from the same
+   loop the check just ran, and says so in the file. */
+const WRITE_DEBT = opt('write-debt', '');
+if (WRITE_DEBT) {
+  const rec = {
+    why: 'Known shortfall for ' + WEB + ', measured by tools/release/i18n-key-parity.mjs (' + SHAPE + ' shape). '
+      + 'One entry per string with the number of packs that do not carry it. The count may only shrink: a key short '
+      + 'in more packs than recorded, or a key absent from this file, is red on the push that does it.',
+    measured: new Date().toISOString() + ', i18n-key-parity.mjs --web ' + WEB + ' over ' + checked + ' pack(s) against '
+      + declared.length + ' English key(s): ' + Object.values(measured).reduce((a, b) => a + b, 0) + ' cell(s) short across '
+      + Object.keys(measured).length + ' string(s).',
+    owner: 'the language lane',
+    entries: Object.fromEntries(Object.entries(measured).sort((a, b) => b[1] - a[1]).map(([k, n]) => [k, { packs: n, class: 'keyset_drift' }])),
+  };
+  fs.writeFileSync(WRITE_DEBT, JSON.stringify(rec, null, 1) + '\n');
+  console.log('debt record written to ' + WRITE_DEBT + ': ' + Object.keys(measured).length + ' string(s), ' + rec.measured.split(': ')[1]);
+}
+/* The counts a reader needs before any per-key list: how much is short, over how many strings, in how many
+   packs read. A list of keys without this line is a shape without a size. */
+const totalCells = Object.values(measured).reduce((a, b) => a + b, 0);
+console.log('measured: ' + totalCells + ' cell(s) short across ' + Object.keys(measured).length + ' key(s) in ' + checked + ' pack(s) read');
 const grown = [], shrunk = [], added = [];
 for (const [k, n] of Object.entries(measured)) {
   const was = recorded[k] ? recorded[k].packs : 0;
@@ -90,7 +224,9 @@ const decisionCells = sumBy((k) => cls(k) === 'decision');
 const driftCells = sumBy((k) => cls(k) === 'keyset_drift');
 
 /* A green has to name its coverage, or "0 problems" and "0 packs checked" read the same. */
-console.log('asked ' + declared.length + ' declared key(s) and ' + SRC.length + ' slot(s) of ' + checked + ' pack(s) in ' + dir);
+console.log('asked ' + declared.length + ' declared key(s) and ' + SRC.length + ' slot(s) of ' + checked + ' pack(s) in ' + dir
+  + ' (' + SHAPE + ' shape, ' + checked + ' of ' + codes.length + ' pack file(s) read of ' + filesFound.length + ' found)'
+  + (SHAPE === 'json' || SHAPE === 'properties' ? ' - keyed packs, so the slot checks do not apply to this tree' : ''));
 if (!checked) { console.log('FAIL: no pack was checked, so a green here would mean nothing'); process.exit(2); }
 console.log('known debt, counted: ' + decisionCells + ' cell(s) on ' + new Set(Object.keys(measured).filter((k) => cls(k) === 'decision')).size + ' untranslated string(s) that need a person, and ' + driftCells + ' cell(s) of keyset drift on ' + new Set(Object.keys(measured).filter((k) => cls(k) === 'keyset_drift')).size + ' string(s) that older packs never received (mechanical top-up)');
 if (shrunk.length) {

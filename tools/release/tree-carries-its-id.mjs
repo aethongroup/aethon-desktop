@@ -51,6 +51,16 @@ for (const [name, spec] of Object.entries(products)) {
   const dir = web.dir;
   const build = web.build || {};
   if (!dir) continue;
+  /* A product whose id is derived from a tree that is not the served directory, and whose carrier document is
+     written by the build, has nothing committed to compare: the room derives its id from app/ and build.sh writes
+     it into deploy/public/version/web.json, which is generated and gitignored. Asking this check for a carrier in
+     the tree would be asking for a file the product does not have by design. The derivation's own properties -
+     derived twice is the same id, one byte moves it, an untracked file does not - are tested in
+     tests/build-id-fleet.mjs, which is the check that can see that tree. */
+  if (web.derive_from) {
+    rows.push(`${name}: not checked here - the id is derived from ${web.derive_from} and ${build.file || 'its document'} is written by the build, so no committed file carries an id to compare; the derivation is tested in tests/build-id-fleet.mjs`);
+    continue;
+  }
   if (build.content_addressed !== true) {
     rows.push(`${name}: skipped, products.json does not claim a content-addressed id for this tree`);
     continue;

@@ -40,7 +40,12 @@ export function resolve(literal) {
     }
     if (n === 'u') { out += String.fromCharCode(parseInt(literal.slice(k + 2, k + 6), 16)); k += 6; continue; }
     if (n === 'x') { out += String.fromCharCode(parseInt(literal.slice(k + 2, k + 4), 16)); k += 4; continue; }
-    const map = { n: '\n', t: '\t', r: '\r', '\\': '\\', '`': '`', $: '$', "'": "'", '"': '"', 0: '\0' };
+    /* The escapes a template literal can carry. b, f and v were missing, and that is the whole defect this
+       file caused: the Worker's own JavaScript turned \b into a backspace while this resolver dropped the
+       backslash and produced the letter b, so the desk copy and the served page were two different pages
+       with two different meanings for one line. A resolver that disagrees with JavaScript is not a reader of
+       the page; it is a second author of it. */
+    const map = { n: '\n', t: '\t', r: '\r', b: '\b', f: '\f', v: '\v', '\\': '\\', '`': '`', $: '$', "'": "'", '"': '"', 0: '\0' };
     out += n in map ? map[n] : n; k += 2;
   }
   return out;
@@ -60,6 +65,8 @@ function selfTest() {
   say(lit.ok && lit.literal === 'a\\u0628b', 'the literal is taken between the backticks, escapes intact');
   say(resolve('a\\u0628b') === 'a\u0628b', 'a \\uXXXX escape resolves to the character the worker sends');
   say(resolve('a\\x41') === 'aA' && resolve('a\\nb') === 'a\nb', '\\x and \\n resolve');
+  say(resolve('a\\bb') === 'a\bb' && resolve('a\\fb') === 'a\fb', '\\b and \\f resolve to the control characters JavaScript makes');
+  say(resolve('a\\\\bb') === 'a\\bb', 'a doubled escape resolves to the backslash the page needs');
   say(literalOf('no literal here').ok === false, 'a bundle with no literal is a refusal, not an empty page');
   const d = pageOf('var console_default = `\\u0628`;');
   say(d.ok && d.bytes === 2 && /^[0-9a-f]{64}$/.test(d.sha256), 'the digest is over the resolved bytes as UTF-8');
@@ -67,7 +74,13 @@ function selfTest() {
   return bad === 0 ? 0 : 1;
 }
 
-if (process.argv.includes('--self-test')) process.exit(selfTest());
+/* Only run the command line when this file is the one being run. console-page-sync.mjs imports the
+ * literal reader and the resolver from here on purpose - one implementation of what the page is - and
+ * without this guard the import executed this tool's own argv handling and exited 3 on the importer's
+ * flags. */
+const isMain = process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href;
+if (isMain && process.argv.includes('--self-test')) process.exit(selfTest());
+if (!isMain) { /* imported: nothing to do */ } else {
 
 const file = process.argv[2];
 const wantIdx = process.argv.indexOf('--expect');
@@ -83,3 +96,4 @@ if (!want) process.exit(0);
 if (page.sha256 === want) { console.log(`PASS: this tree builds the page the record names (${want})`); process.exit(0); }
 console.log(`FAIL: this tree builds a different page from the one the record names. tree ${page.sha256}; record ${want}. Deploying would replace a page nobody chose with a page nobody asked for; port the look into the source, or correct the record deliberately, but do not deploy this tree.`);
 process.exit(1);
+}

@@ -1,0 +1,4285 @@
+{
+ "why": "Known shortfall for /tmp/orion-web, measured by tools/release/i18n-key-parity.mjs (json shape). One entry per string with the number of packs that do not carry it. The count may only shrink: a key short in more packs than recorded, or a key absent from this file, is red on the push that does it. The packs are not in this repository: ORION keeps them in orion-web under lang/, measured here at 6d6a3a9 and recorded in this lane so the fleet has one place for the numbers. It belongs in orion-web when that lane owns it.",
+ "measured": "2026-12-16, i18n-key-parity.mjs --web orion-web (measured at a clean checkout of origin/main 8904fb3, not a worktree with unlanded patches) over 98 pack(s) against 1,068 English key(s): 10,523 cell(s) short across 1,068 string(s). The reference grew from 1,061 to 1,068 keys since the 6d6a3a9 measurement of 9,951, and the no-filesystem guard and the player hint were filled in the same period, so the two numbers are not comparable and this one names its commit.",
+ "owner": "the language lane",
+ "entries": {
+  "s3_accent_d": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "s3_p_ask": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "s3_p_ask_d": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "s3_p_busy": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "s3_p_nodev": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "s3_p_scr": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "s3_p_checking": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "s3_p_clip": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "s3_p_cores_d": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "s3_p_denied": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "s3_p_granted": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "s3_p_mem_d": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "s3_p_na": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "s3_p_note": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "s3_p_off": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "s3_p_on": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "s3_p_prof_d": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "s3_p_prompt": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "s3_p_state": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "s3_p_state_d": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "s3_p_unread": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "icf_w6_n": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "icf_w6_d": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "icf_w18_n": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "icf_w18_d": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "ap_start_from": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "ap_show_fewer": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "ap_all_sixteen": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "ap_advanced": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "ap_taskbar_position": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "ap_grouping": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "ap_taskbar_skin": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "ap_glass": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "ap_orion_window": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "ap_window_interior": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "perm_https": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "prog_installed": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "prog_kind": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "prog_exec": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "prog_size": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "prog_open_folder": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "prog_run": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "prog_runs_elsewhere": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "prog_gone": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "prog_kind_cmd": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "prog_kind_media": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "prog_kind_system": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "prog_kind_other": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "tb_search": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "prog_opens": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "prog_launch_failed": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "s3_p_badhost": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "s3_p_below": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "s3_p_ceilline": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "s3_p_ceilline_d": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "s3_p_cpuline": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "s3_p_cpuline_d": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "s3_p_govaline": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "s3_p_govaline_d": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "s3_p_govline": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "s3_p_govline_d": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "s3_p_hw": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "s3_p_nofile": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "s3_p_nohost": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "s3_p_online": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "s3_p_parked": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "s3_p_set": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "s3_p_turbline": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "s3_p_turbline_d": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "s3_p_unavail": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "f_places": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "pl_cores_zero": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "pl_f_items_zero": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "pl_n_chars_zero": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "pl_ws_windows_zero": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "s3_sbnav": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "lng_prov_machine": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "lng_prov_english_copy": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "lng_prov_reviewed": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "fs_missing_how": {
+   "packs": 85,
+   "class": "keyset_drift"
+  },
+  "fs_missing": {
+   "packs": 68,
+   "class": "keyset_drift"
+  },
+  "boot_merge": {
+   "packs": 42,
+   "class": "keyset_drift"
+  },
+  "seed_welcome": {
+   "packs": 38,
+   "class": "keyset_drift"
+  },
+  "boot_load": {
+   "packs": 36,
+   "class": "keyset_drift"
+  },
+  "boot_ready": {
+   "packs": 36,
+   "class": "keyset_drift"
+  },
+  "prog_kind_app": {
+   "packs": 35,
+   "class": "keyset_drift"
+  },
+  "s3_p_notif": {
+   "packs": 34,
+   "class": "keyset_drift"
+  },
+  "md_open_hint": {
+   "packs": 31,
+   "class": "keyset_drift"
+  },
+  "s3_awake_d": {
+   "packs": 30,
+   "class": "keyset_drift"
+  },
+  "s3_p_geo": {
+   "packs": 29,
+   "class": "keyset_drift"
+  },
+  "icf_foot": {
+   "packs": 24,
+   "class": "keyset_drift"
+  },
+  "s3_p_cam": {
+   "packs": 24,
+   "class": "keyset_drift"
+  },
+  "icf_4b_d": {
+   "packs": 17,
+   "class": "keyset_drift"
+  },
+  "icf_1_n": {
+   "packs": 16,
+   "class": "keyset_drift"
+  },
+  "icf_1_d": {
+   "packs": 16,
+   "class": "keyset_drift"
+  },
+  "icf_6_d": {
+   "packs": 16,
+   "class": "keyset_drift"
+  },
+  "s3_p_mic": {
+   "packs": 16,
+   "class": "keyset_drift"
+  },
+  "pdf_blocked": {
+   "packs": 15,
+   "class": "keyset_drift"
+  },
+  "pl_cores_one": {
+   "packs": 15,
+   "class": "keyset_drift"
+  },
+  "pl_cores_other": {
+   "packs": 15,
+   "class": "keyset_drift"
+  },
+  "pl_f_items_one": {
+   "packs": 15,
+   "class": "keyset_drift"
+  },
+  "pl_f_items_other": {
+   "packs": 15,
+   "class": "keyset_drift"
+  },
+  "pl_n_chars_one": {
+   "packs": 15,
+   "class": "keyset_drift"
+  },
+  "pl_n_chars_other": {
+   "packs": 15,
+   "class": "keyset_drift"
+  },
+  "pl_ws_windows_one": {
+   "packs": 15,
+   "class": "keyset_drift"
+  },
+  "pl_ws_windows_other": {
+   "packs": 15,
+   "class": "keyset_drift"
+  },
+  "s3_awake": {
+   "packs": 15,
+   "class": "keyset_drift"
+  },
+  "s3_awake_no": {
+   "packs": 15,
+   "class": "keyset_drift"
+  },
+  "seed_music": {
+   "packs": 15,
+   "class": "keyset_drift"
+  },
+  "seed_note": {
+   "packs": 15,
+   "class": "keyset_drift"
+  },
+  "seed_note_name": {
+   "packs": 15,
+   "class": "keyset_drift"
+  },
+  "storage_full": {
+   "packs": 15,
+   "class": "keyset_drift"
+  },
+  "icons": {
+   "packs": 15,
+   "class": "keyset_drift"
+  },
+  "icf_2_n": {
+   "packs": 15,
+   "class": "keyset_drift"
+  },
+  "icf_2_d": {
+   "packs": 15,
+   "class": "keyset_drift"
+  },
+  "icf_3_n": {
+   "packs": 15,
+   "class": "keyset_drift"
+  },
+  "icf_3_d": {
+   "packs": 15,
+   "class": "keyset_drift"
+  },
+  "icf_4_n": {
+   "packs": 15,
+   "class": "keyset_drift"
+  },
+  "icf_4_d": {
+   "packs": 15,
+   "class": "keyset_drift"
+  },
+  "icf_4b_n": {
+   "packs": 15,
+   "class": "keyset_drift"
+  },
+  "icf_5_n": {
+   "packs": 15,
+   "class": "keyset_drift"
+  },
+  "icf_5_d": {
+   "packs": 15,
+   "class": "keyset_drift"
+  },
+  "icf_6_n": {
+   "packs": 15,
+   "class": "keyset_drift"
+  },
+  "icf_7_n": {
+   "packs": 15,
+   "class": "keyset_drift"
+  },
+  "icf_7_d": {
+   "packs": 15,
+   "class": "keyset_drift"
+  },
+  "icf_8_n": {
+   "packs": 15,
+   "class": "keyset_drift"
+  },
+  "icf_8_d": {
+   "packs": 15,
+   "class": "keyset_drift"
+  },
+  "icf_9_n": {
+   "packs": 15,
+   "class": "keyset_drift"
+  },
+  "icf_9_d": {
+   "packs": 15,
+   "class": "keyset_drift"
+  },
+  "icf_10_n": {
+   "packs": 15,
+   "class": "keyset_drift"
+  },
+  "icf_10_d": {
+   "packs": 15,
+   "class": "keyset_drift"
+  },
+  "grp_work": {
+   "packs": 15,
+   "class": "keyset_drift"
+  },
+  "grp_tools": {
+   "packs": 15,
+   "class": "keyset_drift"
+  },
+  "grp_system": {
+   "packs": 15,
+   "class": "keyset_drift"
+  },
+  "ap_wallpaper": {
+   "packs": 15,
+   "class": "keyset_drift"
+  },
+  "more": {
+   "packs": 14,
+   "class": "keyset_drift"
+  },
+  "more_settings": {
+   "packs": 14,
+   "class": "keyset_drift"
+  },
+  "lic_1": {
+   "packs": 13,
+   "class": "keyset_drift"
+  },
+  "lic_2": {
+   "packs": 13,
+   "class": "keyset_drift"
+  },
+  "lic_3": {
+   "packs": 13,
+   "class": "keyset_drift"
+  },
+  "lic_4": {
+   "packs": 13,
+   "class": "keyset_drift"
+  },
+  "lic_5": {
+   "packs": 13,
+   "class": "keyset_drift"
+  },
+  "lic_6": {
+   "packs": 13,
+   "class": "keyset_drift"
+  },
+  "int_code": {
+   "packs": 13,
+   "class": "keyset_drift"
+  },
+  "int_company": {
+   "packs": 13,
+   "class": "keyset_drift"
+  },
+  "int_numbers": {
+   "packs": 13,
+   "class": "keyset_drift"
+  },
+  "int_write": {
+   "packs": 13,
+   "class": "keyset_drift"
+  },
+  "prog_where": {
+   "packs": 8,
+   "class": "keyset_drift"
+  },
+  "grp_media": {
+   "packs": 5,
+   "class": "keyset_drift"
+  },
+  "sc_super": {
+   "packs": 4,
+   "class": "keyset_drift"
+  },
+  "note": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "qs_night": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "s3_chk": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "s3_perm_d": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "s3_power": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "s3_pw_d": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "s3_repair": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "s3_repair_d": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "s3_reset": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "s3_reset_d": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "s3_reset_q": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "s3_rm": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "s3_rm_d": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "s3_screen_d": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "s3_search": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "s3_secs": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "s3_shot": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "s3_snap": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "s3_snap_d": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "s3_snapmake": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "s3_snapmake_d": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "s3_snaprest": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "s3_snaprest_d": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "s3_snd": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "s3_src_act": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "s3_src_apps": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "s3_src_calc": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "s3_src_clip": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "s3_src_cmd": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "s3_src_win": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "s3_storage": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "s3_storage_d": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "s3_test": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "s3_upd_d": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "s3_uptime": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "s3_ver": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "s3_warm": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "saved": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "saving_a_note": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sc_alt": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sc_bl": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sc_br": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sc_cat_cap": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sc_cat_sys": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sc_cat_win": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sc_cat_ws": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sc_clip": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sc_close": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sc_desk": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sc_help": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sc_max": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sc_min": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sc_mvn": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sc_mvnext": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sc_mvprev": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sc_overview": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sc_qs": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sc_shot": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sc_snapl": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sc_snapr": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sc_switch": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sc_t1": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sc_t2": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sc_t3": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sc_title": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sc_tl": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sc_tr": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sc_wsn": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sc_wsnext": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sc_wsprev": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "search_or_ask_lucid": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "search_run_or_ask": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "setting": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "setting_2": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "settings": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "settings_return_to_defaults_and_you": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sh_area": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sh_delay": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sh_full": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sh_none": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sh_note": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sh_win": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "shelf": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "shut_down": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "simulated_network_orion_does_not_con": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sn_assist": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sn_bl": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sn_br": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sn_c3": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sn_l3": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sn_lay": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sn_left": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sn_max": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sn_none": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sn_r3": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sn_restored": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sn_right": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sn_saved": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sn_title": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sn_tl": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sn_tr": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sn_unsnap": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sn_when": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sp_act": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sp_clip": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sp_cmd": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sp_conv": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sp_copyres": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sp_hint": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sp_none": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sp_ph": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sp_runterm": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sp_win": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "speaking": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "speech_recognition_could_not_reach_i": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "speech_recognition_error": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "speech_recognition_is_blocked_in_thi": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "speech_recognition_is_not_available": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "spoken_replies_are_on": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "st_count": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "st_note": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "st_pin": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "st_rollback": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "st_search": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "st_stage_bad": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "stg_none": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "stg_quota": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "stg_total": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "summarize_this": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "sw_title": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "switch_orion_to_dark_mode": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "switch_orion_to_light_mode": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "switch_to_arabic": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "switch_to_english": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "switching_to_dark_mode": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "switching_to_light_mode": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "system": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "system_monitor": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "terminal": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "that_deletes_i_need_your_approva": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "that_failed": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "that_is": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "the_file_is_removed_from_orion_stora": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "the_largest_file_here_is": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "the_last_error_was": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "the_super_form_is_fixed_this_one_is": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "there_are_no_files_here_only_fol": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "there_is_no_text_in_front_of_me": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "things": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "this_browser_does_not_report_bat": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "this_browser_has_no_speech_output": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "this_cannot_be_undone": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "this_exe_is_the_latest_published": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "try": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "up_to_date_matches_the_server_ch": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "upd_go": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "upd_manual": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "upd_ready": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "upd_sub": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "update": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "update_and_restart": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "update_available_installed": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "update_failed": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "update_orion": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "update_recents": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "updated_to_orion": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "updating_orion": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "use_ctrl_or_alt_so_the_shortcut_neve": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "v_actual": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "v_none": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "v_title": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "verify_it": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "waiting_for_you": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "wants_to_do_this": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "welcome_back": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "what_is_on_screen": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "window": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "windows_that_have_it_open_keep_their": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "working": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "ws_add": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "ws_move": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "ws_n": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "ws_none": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "ws_ov": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "ws_search": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "wx_fail": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "wx_feels": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "wx_fog": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "wx_hum": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "wx_loading": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "wx_rain": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "wx_showers": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "wx_snow": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "wx_storm": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "wx_wind": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "you_are_offline_orion_itself_sti": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "you_are_offline_so_this_app_cannot_l": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "you_are_online": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "your_files_notes_and_settings_stay_a": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "your_installed_system_is_erased": {
+   "packs": 3,
+   "class": "keyset_drift"
+  },
+  "create_the_note_in_notes": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "a_browse": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "a_clock": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "a_media": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "a_pdf": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "a_shot": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "ac_shutdown": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "arc_defl": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "ask": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "br_title": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "c_clear": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "cat_cap": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "cat_perf": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "cat_sys": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "cb_title": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "check_now": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "clk_today": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "close_all_windows": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "commands": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "d_sys": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "f_none": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "f_off": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "f_on": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "files_is_showing_the_image": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "first_run_toast": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "i_do_not_understand_that_i_am_a": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "i_read_the_window_in_front_of_yo": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "ins_lucid": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "is_selected": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "is_showing_its_info_panel_the_ap": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "lim_r1": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "lim_r1d": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "lim_r2": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "lim_r2d": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "lim_r3": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "lim_r3d": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "lim_r4d": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "lim_r5": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "lim_r5d": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "lim_r6": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "lim_r6d": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "lim_y1": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "lim_y1d": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "lim_y2": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "lim_y4d": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "lim_y5d": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "listening_this_browser_sends_audio_t": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "looks_and_theme": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "lucid_desktop_empty": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "lucid_desktop_recents": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "lucid_files_empty": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "lucid_files_many": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "lucid_files_one": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "lucid_monitor": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "lucid_no_error": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "lucid_settings": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "lucid_storage": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "lucid_term_idle": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "lucid_term_last": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "m_pid": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "md_none": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "n_net_b": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "n_net_off": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "n_none2": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "net_none": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "no_voice_is_installed_on_this_device": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "not_reported_by_this_browser": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "nothing_happens_until_you_choose_luc": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "on_the_server": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "open_2": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "open_windows_are_closed_by_the_resta": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "opening": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "orion_downloads_the_new_build_and_re": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "orion_has_been_running_for_this": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "pdf_none": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "pdf_open": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "pdf_title": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "pf_blocked": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "pf_css": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "pf_css_bad": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "pf_css_ok": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "pf_fail": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "pf_lang": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "pf_net_off": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "pf_net_on": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "pf_ok": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "pf_quota": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "pf_quota_d": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "pf_rerun": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "pf_stage": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "pf_stage_bad": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "pf_stage_ok": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "pf_store": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "pf_store_bad": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "pf_store_ok": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "pf_sub": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "pf_title": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "pf_warn": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "pw_perf": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "pw_saver": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "qs_charging": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "qs_clip": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "qs_motion": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "qs_nobatt": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "qs_power": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "qs_shot": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "qs_title": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "rc_norm": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "rc_norm_d": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "rc_open": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "rc_reset": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "rc_reset_d": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "rc_reset_q": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "rc_safe": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "rc_safe_d": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "reading": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "reads_the_window_in_front_of_you": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "recent_things": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "remove": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "resetting_orion": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "restart_into_the_installer": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "result": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "rp_draft": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "rp_fixed": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "rp_home": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "rp_need": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "rp_none": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "rp_notes": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "rp_ok": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "rp_run": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "rp_set": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "rp_store": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "rp_title": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "rp_win": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "rule_engine_not_a_language_model": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "running": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "running_window": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_acc": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_accnote": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_anim": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_anim_d": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_assist": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_assist_d": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_badges": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_bigcur": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_capfmt": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_capnote": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_capsave": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_cbclear": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_clip": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_clipmax": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_clk24": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_cpu": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_dev": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_dev_d": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_dsize": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_empty": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_fly": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_fly_d": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_focus": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_focus_d": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_fs": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_fused": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_hc": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_hide": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_keys_d": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_kpress": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_kreset": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_lim_body": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_limits": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_limits_d": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_look": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_look_d": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_mag": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_mag_d": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_minws": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_minws_d": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_mute": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_name": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_nclear": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_night": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_off": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_p_check": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_p_cores": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_p_max": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_p_nofreq": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_p_prof": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_p_reading": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_p_turbo": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_p_verify": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_src_set": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "s3_wall": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "sc_settings": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "sp_apps": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "sp_set": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "st_unpin": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "upd_later": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "update_now": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "int_files": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "dir_documents": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "dir_downloads": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "dir_pictures": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "dir_music": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "dir_videos": {
+   "packs": 2,
+   "class": "keyset_drift"
+  },
+  "a_about": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "a_arc": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "a_calc": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "a_cam": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "a_edit": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "a_files": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "a_mon": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "a_net": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "a_newer_orion_exe_exists_this_ex": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "a_notes": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "a_prod": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "a_set": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "a_store": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "a_term": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "a_view": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "a_weather": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "ab_real": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "ab_sub": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "ab_ver": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "ac_clip": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "ac_dnd": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "ac_keys": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "ac_lock": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "ac_newws": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "ac_night": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "ac_notif": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "ac_overview": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "ac_qs": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "ac_restart": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "ac_settings": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "ac_shot": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "ac_theme": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "allow": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "app": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "app_2": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "apps": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "arc_created": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "arc_empty": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "arc_err": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "arc_extract": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "arc_extracted": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "arc_meth": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "arc_name": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "arc_new": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "arc_none": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "arc_pick": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "arc_size": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "arc_store": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "arc_working": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "ask_lucid": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "ask_lucid_2": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "ask_lucid_about_this": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "back": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "battery_is": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "biggest_file": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "bios_1": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "bios_2": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "boot_live": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "boot_sys": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "br_ext": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "br_ext_btn": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "br_ext_d": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "br_ext_h": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "br_frame_note": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "br_go": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "br_hint": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "browser": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "calculation": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "calculator": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "calculator_shows_result": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cam_denied": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cam_insecure": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cam_nocam": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cam_none": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cam_off": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cam_off2": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cam_photos": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cam_saved": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cam_savefail": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cam_shot": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cam_start": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cam_stop": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cam_switch": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cam_unsup": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cam_wait": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cam_why": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cancel": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cancelled": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cat_acc": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cat_acct": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cat_all": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cat_app": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cat_disp": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cat_dock": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cat_files": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cat_keys": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cat_notif": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cat_pers": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cat_srch": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cat_win": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cb_clear": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cb_copied": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cb_del": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cb_none": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cb_off": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cb_paste": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cb_pin": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cb_search": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cb_unpin": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "check_for_updates": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "checking": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "checking_the_deployed_version": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "clk_title": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "close": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "close_window": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "close_windows": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "command": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "company": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "company_app": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "company_apps": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "contact_the_update_server_to_che": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "could_not_reach_the_update_server": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "could_not_start_the_microphone": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cp_area": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cp_drag": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cp_fail": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cp_full": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cp_norec": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cp_open": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cp_pick": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cp_rec": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cp_recnote": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cp_recsaved": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cp_saved": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cp_saved_b": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cp_saved_nc": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cp_stop": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cp_title": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "cp_window": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "crash_body": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "crash_close": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "crash_restart": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "crash_title": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "create": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "d_data": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "d_disk1": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "d_disk2": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "d_erase": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "d_erase_s": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "d_free": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "d_keep": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "d_keep_s": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "d_size": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "d_sub": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "d_title": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "dark_mode": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "delete": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "delete_2": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "delete_3": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "delete_file": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "delete_the_file_from_orion_stora": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "deleted": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "deleted_2": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "deleting": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "denied_nothing_was_changed": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "deny": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "desktop": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "desktop_2": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "did_you_mean": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "do_what_you_asked": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "done": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "download_new_exe": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "download_the_new_build": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "dr_discard": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "dr_recovered": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "dr_restore": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "erase_everything": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "erase_files_and_settings": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "every_file_and_note_in_orion_is_dele": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "explain_the_last_error": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "f_cant": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "f_del_q": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "f_empty": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "f_exists": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "f_home": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "f_img": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "f_import": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "f_imported": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "f_items": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "f_name": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "f_newf": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "f_newt": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "f_personal": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "f_rs": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "f_sleep": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "f_sub": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "f_title": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "f_toobig": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "f_up": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "f_work": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "file": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "folder_2": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "foryou": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "gr_a": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "gr_e": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "gr_m": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "guest": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "has_words_characters_and_lines": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "hi_i_am_lucid_in_orion": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "how_many_files": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "how_many_words": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "i_am_lucid_i_read_the_window_in": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "i_could_not_find_a_file_named_to": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "i_could_not_find_to_open": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "i_found_nothing_matching_in_your": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "i_heard_nothing_try_again": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "i_sub": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "i_title": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "image": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "ins_disk": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "ins_done": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "ins_install": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "ins_lang": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "ins_license": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "ins_network": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "ins_personal": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "ins_preflight": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "ins_review": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "ins_user": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "install": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "install_it": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "installed": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "is_a_folder_with_items": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "is_open_in_a_window_the_browser": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "is_selected_2": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "items_here_folders_and_files": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "jl_close": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "jl_new": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "jl_pin": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "jl_unpin": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "lang_name": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "lang_toast": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "languages": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "launcher": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "lg_bad": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "lg_hint": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "lg_in": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "lg_pass": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "lg_title": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "lic_accept": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "lic_sub": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "lic_title": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "light_mode": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "lim_no": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "lim_r4": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "lim_y2d": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "lim_y3": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "lim_y3d": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "lim_y4": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "lim_y5": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "lim_yes": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "listening": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "lng_change": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "lng_close": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "lng_cover": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "lng_search": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "lng_set": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "lng_source": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "lng_title": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "lng_total": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "lng_total2": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "loading": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "lock": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "lock_2": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "look_2": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "luc_b1": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "luc_b2": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "luc_b3": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "luc_b4": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "luc_spk": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "luc_sub": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "luc_sug": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "luc_title": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "lucid_applying_look": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "lucid_change_look": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "lucid_date": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "lucid_found": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "lucid_mem_at_least": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "lucid_mem_not_reported": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "lucid_note_empty": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "lucid_note_starts": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "lucid_summary": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "lucid_summary_top": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "lucid_time": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "m_batt": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "m_boots": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "m_charging": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "m_cores": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "m_cpu": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "m_disk": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "m_disk_used": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "m_end": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "m_heap": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "m_host": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "m_mem": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "m_na": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "m_net": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "m_offline": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "m_online": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "m_proc": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "m_quota": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "m_ram": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "m_sys": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "m_up": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "m_ver": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "md_title": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "microphone_permission_was_denied": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "n_ago": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "n_batt_b": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "n_batt_low": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "n_cal": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "n_chars": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "n_clear": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "n_del_q": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "n_dismiss": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "n_dnd": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "n_focus": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "n_list": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "n_mute": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "n_net_on": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "n_new": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "n_none": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "n_now": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "n_off": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "n_saved": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "n_saving": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "n_sys": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "n_test": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "n_test_b": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "n_title": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "n_today": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "n_unmute": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "n_unsaved": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "n_yday": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "nc_title": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "net_connect": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "net_entries": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "net_ok": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "net_open": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "net_pass": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "net_sec": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "net_skip": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "net_sub": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "net_title": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "new_note": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "next": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "no_text_on_screen_to_count": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "not_checked": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "not_checked_yet_orion": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "off": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "ok": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "on": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "open": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "open_3": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "open_in_browser": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "per_int": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "per_look": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "per_sub": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "per_title": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "pf_net": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "phase_of": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "power_on": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "privacy": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "pw_balanced": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "pw_title": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "q_body": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "q_body2": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "q_no": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "q_title": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "q_yes": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "qs_batt": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "qs_bri": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "qs_dnd": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "qs_lock": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "qs_net": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "qs_off": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "qs_offline": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "qs_online": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "qs_settings": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "qs_theme": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "qs_vol": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "r_disk": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "r_host": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "r_lang": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "r_mode": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "r_pass": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "r_pass_n": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "r_pass_y": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "r_sub": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "r_title": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "r_user": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "rename": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "rename_2": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "restart": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "restart_2": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "rp_okbtn": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "s1": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "s2": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "s3": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "s3_bright": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "s3_disk": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "s3_dnd": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "s3_lock": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "s3_mem": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "s3_open": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "s3_p_mem": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "s3_perm": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "s3_pw": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "s3_rename": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "s3_restart": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "s3_save": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "s3_screen": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "s3_signout": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "s3_src_files": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "s3_src_notes": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "s3_theme": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "s3_upd": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "s3_vol": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "s4": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "s5": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "s6": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "s7": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "s8": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "save": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "saved_toast": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "sc_lock": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "sc_notif": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "sc_search": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "search": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "sess": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "sh_gallery": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "shutdown": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "skip": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "sn_restore": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "sp_calc": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "sp_files": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "sp_notes": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "st_accent": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "st_acct": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "st_apply": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "st_dark": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "st_lang": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "st_light": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "st_look": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "st_namechg": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "st_open": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "st_passchg": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "st_reset": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "st_reset_q": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "st_reset_s": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "st_saved": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "st_size": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "st_sys": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "st_theme": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "st_wall": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "step_of": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "stg_close": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "stg_free": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "stg_title": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "t_nf": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "t_welcome": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "tap_skip": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "terms": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "theme_toast": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "u_e_host": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "u_e_name": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "u_e_pass": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "u_e_uname": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "u_host": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "u_name": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "u_pass": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "u_pass2": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "u_sub": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "u_title": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "u_uname": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "undo_title": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "updates": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "v_fit": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "w_aurora": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "w_ember": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "w_nebula": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "w_sub": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "w_title": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "w_void": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "wx_clear": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "wx_partly": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "wx_place": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "wx_retry": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "wx_title": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "prog_launch_elsewhere": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "dir_home": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "dir_projects": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "dir_desktop": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "dir_notes": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "open_menu": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "prog_no_registry": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "prog_bad_title": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "prog_bad_not_file": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "prog_bad_not_json": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "prog_bad_not_object": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "prog_bad_no_id": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "prog_bad_builtin": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "prog_bad_no_name": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "prog_bad_not_on_disk": {
+   "packs": 1,
+   "class": "keyset_drift"
+  }
+ },
+ "tree": {
+  "repo": "aethongroup/orion-web",
+  "commit": "6d6a3a9",
+  "packs": "lang/",
+  "english": "lang/en.json"
+ }
+}

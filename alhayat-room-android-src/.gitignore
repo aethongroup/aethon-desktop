@@ -1,0 +1,8 @@
+# Generated at build time from alhayat-room/app/content.js and i18n.js by
+# tools/alhayat-room/gen-android-content.mjs. A committed copy would be a second source for the lessons.
+app/src/main/assets/content.json
+app/src/main/assets/i18n.json
+local.properties
+.gradle/
+build/
+app/build/

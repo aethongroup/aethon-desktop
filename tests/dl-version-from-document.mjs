@@ -11,6 +11,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { graphqlResponse, noteGap, reportGaps } from './lib/github-graphql.mjs';
 import { pathToFileURL } from 'node:url';
 
 const SRC = 'tools/release/datum-dl-worker/worker.js';
@@ -38,11 +39,15 @@ let TAGS = ['cortex-desktop-v5.87.1-r35', 'stash-android-v1.0.13'];
 let calls = [];
 let docDown = false;
 const json = (b, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { 'content-type': 'application/json' } });
-globalThis.fetch = async (input) => {
+const harnessGaps = new Set();
+globalThis.fetch = async (input, init) => {
   const u = new URL(typeof input === 'string' ? input : input.url);
   calls.push(u.href);
   if (u.href === DOC) return docDown ? json({ message: 'the document is having a moment' }, 500) : json(DOCUMENT);
   if (u.hostname !== 'api.github.com') return json({ message: 'not stubbed: ' + u.href }, 500);
+  /* The endpoint the worker reads the list from; without it every read here fell through to the
+     not-stubbed 500 and the cases measured the stub. */
+  if (u.pathname === '/graphql') return graphqlResponse(json, RELEASES, init);
   if (u.pathname.endsWith('/releases')) return json(Number(u.searchParams.get('page') || '1') === 1 ? RELEASES : []);
   if (u.pathname.includes('/git/matching-refs/tags/')) {
     const p = decodeURIComponent(u.pathname.split('/git/matching-refs/tags/')[1]);
@@ -53,6 +58,7 @@ globalThis.fetch = async (input) => {
     const r = RELEASES.find((x) => x.tag_name === t);
     return r ? json(r) : json({ message: 'Not Found' }, 404);
   }
+  noteGap(u, harnessGaps);
   return json({ message: 'not stubbed: ' + u.href }, 500);
 };
 globalThis.caches = { default: { match: async () => undefined, put: async () => undefined } };
@@ -155,5 +161,6 @@ ok(cannot.json && cannot.json.error === 'could_not_check', 'and says it could no
 ok(cannot.json && cannot.json.version === undefined, 'and carries no version at all (got ' + (cannot.json && cannot.json.version) + ')');
 docDown = false;
 
+if (reportGaps(harnessGaps)) failures++;
 console.log(failures ? '\n' + failures + ' FAILED' : '\n/version reads the document: one subrequest, the document\'s own row');
 process.exit(failures ? 1 : 0);

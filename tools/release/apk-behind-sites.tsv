@@ -24,21 +24,65 @@ lucid-android		https://lucid-aethon.pages.dev			LUCID	LUCID lane
 eon-android		https://aethon-eon.pages.dev			EON	EON lane
 forge-android		https://aethonforge.pages.dev			FORGE	FORGE lane
 almahdy-android		https://almahdy-store.pages.dev			ALMAHDY	Al-Mahdy yard app lane
+# ALMAHDY pairs on the page, not on a commit (measured 2026-12-14). Its identity document carries pageStamp
+# and pageMd5 beside the app tree's own commit, while the site's build.json carries the SITE tree's commit,
+# so pairing commit against commit compared two different repositories and reported a package that matched
+# the served page byte for byte as BEHIND. apk-vs-site.py now decides on the page digest when both sides have
+# one, and prints the digest it compared, so the next reader sees which question was answered.
 alhayat-android		https://alhayat-789.pages.dev			AL-HAYAT	al-hayat lane
-ident-android		https://sentrix.aethongroup.workers.dev			IDENT	IDENT lane
+# AL-HAYAT ROOM is a second family from the same lane, and it changed shape in a day. Measured 2026-12-16 on
+# the build that published at 04:50Z, AlHayat-Room-1.5.16.apk: it carries assets/build-identity.json - pageStamp
+# 1.5.16, commit e8a2be91d59b, payload sha256 ca254924..., payloadBytes 3,373,024, which is exactly the size of
+# the assets/app.html it ships - beside assets/content.json and assets/i18n.json. So the app packages its web
+# now, and the row can compare: the fleet answers IN STEP on versionName (1.5.16 packaged, 1.5.16 in the site's
+# /version.json). The site hands out this very APK: the document's sha256 cdc85692... and its size 3,920,447
+# match the artifact byte for byte.
+#
+# The build before it was the other shape, and that is why the row exists. AlHayat-Room-1.5.12.apk, published
+# 2026-12-15T17:40Z, was 1,042,760 bytes and 58 entries with no assets/ directory at all, and the only URL its
+# dex carried was https://alhayat-room.aethongroup.workers.dev/ - a WebView shell that loaded the live room at
+# runtime, so there was no packaged page for anything to read and the verdict was NOT MEASURED. No hold was
+# written for it, because a hold covers a decision and cannot cover an artifact nobody can read.
+#
+# The row's verdict is BEHIND, and that is the page question being asked properly. The site's web version moved
+# to 1.5.17 after the build was cut, so the packaged page is one release behind the page a person online reads,
+# and apk-vs-site.py now compares the artifact's pageStamp with the page the site publishes before it compares
+# anything else (changed 2026-12-16, with a case for agreement and a case for one release behind). Before that
+# the reader paired versionName with versionName, which asks whether the installer is the one the site hands out
+# - true here, since the site's sha256 cdc85692... and size 3,920,447 match this APK - and said IN STEP while an
+# offline install read the older page. What he installs being the file the site offers is not the same question
+# as what he reads once it opens.
+alhayat-room-android		https://alhayat-room.aethongroup.workers.dev		AL-HAYAT ROOM	Al-Hayat lane
+datum-tv-android	https://datum-tv.pages.dev	DATUM TV	TV lane (agent-01MA021YM8CDPA86PCNXBMDDX9)	the site serves build.json since the 1.0.1 archive was re-cut from the stamped tree, but the 1.0.1 APK carries no build record of its own under assets/www/, so this row reads NOT MEASURED until a cut ships one
+ident-android		https://aethon-dl.aethongroup.workers.dev/version/ident/web			IDENT	IDENT lane
 redline-android	-	REDLINE	NO-LANE-NAMED	the feed publishes no web platform for REDLINE and this repository has no redline web tree, so there is no served build to compare its APK against
 stash-android	-	STASH	NO-LANE-NAMED	the feed publishes no web platform for STASH and this repository has no stash web tree, so there is no served build to compare its APK against
-# IDENT AND SENTRIX ARE ONE PRODUCT, and both rows above name the same host. SENTRIX is IDENT wearing its
-# old name: the router's table aliases sentrix to ident, so the two families below are one product's APKs
-# before and after the rename - ident-android-v* is the current family (newest v2.2.43) and
-# sentrix-android-v* is the family an install from before the rename asks with (newest v2.2.15), which is
-# why it is kept rather than folded in. A reader who adds a third row for either name has created a
-# duplicate, not a product. The site both must match is IDENT's own web host, which publishes version.json
-# (build v0275d27 / version 2.2.42 on 14 Dec, source_commit 18bd18a6). Neither row could be compared
-# before 2026-12-14 because both said "-" and nothing ever read that version.json. The host is a Worker,
-# not a Pages project, and it answers 429 / Cloudflare 1027 when its daily allowance is spent; that reads
-# as NOT MEASURED here, never as a pass.
-sentrix-android		https://sentrix.aethongroup.workers.dev			SENTRIX	IDENT lane
+# IDENT AND SENTRIX ARE ONE PRODUCT, and both rows above name the same identity document. SENTRIX is IDENT
+# wearing its old name: the router's table aliases sentrix to ident, so the two families are one product's
+# APKs before and after the rename - ident-android-v* is the current family and sentrix-android-v* is the
+# family an install from before the rename asks with, which is why it is kept rather than folded in. A reader
+# who adds a third row for either name has created a duplicate, not a product.
+#
+# CORRECTED 2026-12-14. These rows used to name https://sentrix.aethongroup.workers.dev, and the gate read
+# /version.json and /build.json off it. That host answers 404 for both, measured twice (20:30Z and 20:52Z),
+# and the IDENT lane's reading of its own source is that the console Worker never had those routes. The
+# comment that stood here claimed the host published "version.json (build v0275d27 / version 2.2.42 on
+# 14 Dec, source_commit 18bd18a6)"; that was a claim in this file, not a measurement, and it is withdrawn.
+# What the console does publish is a page: a meta build tag ident-console/e79cb6a/c466cf19116a, and /version
+# answering 2.1.4 - the console's own build and its own version, neither of which is the web build an IDENT
+# APK packages.
+# The identity that IS the product's web platform is on the feed: /version/ident/web answers version 2.2.43,
+# tag ident-web-v0dc34aa-s756d5a4. Both rows now name that document directly, which is what apk-vs-site.py's
+# doc_url() support is for: a row can name one document instead of a base to hang version.json on, so no row
+# has to point at a route that does not exist.
+# RETIRED 2026-12-16: the sentrix-android row was here. SENTRIX and IDENT are one package (app.sentrix), and
+# the line that ships it is ident-android - ident-android-v2.2.59 on 15 Dec, cut by ident-android.yml, which
+# carries assets/version.json. The sentrix-android-v* tag family has not moved since 2.2.15, so this row was a
+# second name for one product and it read a retired artifact as a live one: the fleet gate reported SENTRIX NOT
+# MEASURED for an APK no lane ships any more, while the product's real APK was measured under ident-android.
+# Two rows for one package is the same defect as two version documents or two deploy paths, and the answer is
+# one row, not a marker on two. The row below is the product's only row; the sentrix-2NN workflow files are
+# marked superseded in their own headers, pointing at ident-android.yml.
 orion-android	https://orion-2t5.pages.dev	ORION	ORION lane, with the APK itself built by the APK and wrapper lane	the site serves a shell he has not approved - putting an unapproved shell on his phone is worse than a phone that is behind. Measured 14 Dec: the APK packages orion-web-v280 (0.3.3) and the site serves orion-web-v562 (0.3.16), thirteen versions of drift that were invisible until this row had a site to compare with. The pairing is stamp against stamp - the APK calls its stamp "build", so a comparison by key name put it against the site's fingerprint instead.
 #
 # UNCONFIRMED, recorded as guesses and NOT used above - main supplied these names on 2026-12-13 and none of
@@ -58,3 +102,4 @@ ferry-android	-	FERRY	NO-LANE-NAMED	the feed's own words: FERRY has no web build
 # ferry-android publishes an APK (ferry-v0.1.7) and FERRY has no web build at all - the feed says so in its own
 # words: "the page it serves runs on the phone itself". Nothing to compare; the row exists so the completeness
 # gate can see the family is accounted for rather than missing.
+hub-android	-	DATUM hub	NO-LANE-NAMED	the feed publishes no web platform for the hub - hub.web is null in the router's table and the feed withholds it - so there is no served build this gate could compare its APK against; the APK is the catalogue app, and whether it packages a page of its own is not something this row measures

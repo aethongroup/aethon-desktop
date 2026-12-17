@@ -1,0 +1,433 @@
+name: Al-Hayat Room Android - build, sign and publish
+
+# Al-Hayat Room for Android, built here rather than in a sandbox. From 1.6.0 the app is its own product: native
+# screens and navigation, the lessons carried as data generated from the page's own content, and the room's
+# API for the account, progress and chat. It keeps the package com.alhayat.room and the fleet key, so it
+# installs over the 1.5.x Trusted Web Activity shell as an ordinary update.
+#
+# Measured 2026-12-15: the first build of this app (1.5.11) came out of a sandbox that expires the next day,
+# signed with a key that dies with it - an app that could never be updated over itself. This lane builds the
+# same tree with the fleet's own key, so the package has one signing identity from here on.
+#
+# The keystore comes from secrets and never from the tree: ALHAYAT_ROOM_KEYSTORE_B64 (base64 PKCS12),
+# ALHAYAT_ROOM_KS_PASS, ALHAYAT_ROOM_KEY_ALIAS. A run without them refuses by name instead of building
+# something it cannot sign.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'versionName to publish (the tree must already say it)'
+        required: true
+        type: string
+      version_code:
+        description: 'versionCode to publish (the tree must already say it)'
+        required: true
+        type: string
+      feed_only:
+        description: 'the release is already published and only the feed is missing - skip build, sign and publish, and write the feed against the release that exists. Run 49870116603 published 1.5.20 and then failed the HEAD, so its feed was never written.'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  # One cut at a time, and nothing cancels a publish: a group keyed on the run is the only way to say
+  # "wait, never supersede" (tools/release/gate-lessons.md).
+  group: ${{ github.workflow }}-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # One writer per release body. The releases API has no conditional write, so two publishes that both
+    # read the body and both write it leave one of them lost - silently, because both exit 0. The group
+    # names the family rather than the tag: a tag computed inside a job cannot be read by a group
+    # expression, and a group that keys on nothing is worse than one that is slightly coarse. It is a
+    # job-level group, so the per-run group above is untouched and no release becomes cancellable.
+    # The trade, stated: GitHub keeps one running and one pending run per group, so a third publish to this
+    # family while one runs and one waits is dropped - and a dropped job shows as skipped, which someone
+    # can see, where a concurrent body write is a silent overwrite that nobody sees.
+    concurrency:
+      group: release-body-alhayat-room
+      cancel-in-progress: false
+    steps:
+      - name: This repository, at the commit this run names
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: The page this package carries, composed from the shell this tree builds
+        # The package used to carry whatever assets/app.html was committed, and that file was a snapshot of the
+        # shell stamped by hand: every package for three releases declared room shell 1.5.16 while the host served
+        # 1.5.21, and the app on his phone opened that room. The composition is a build step now, from the shell's
+        # own tree, at the version that tree names - so the page and the version stamped into it cannot disagree.
+        run: |
+          set -euo pipefail
+          SHELL_V=$(node -p "(require('./alhayat-room/app/version.json').webVersion) || (require('./alhayat-room/app/version.json').version)")
+          echo "the shell this tree builds: alhayat-room-web-$SHELL_V"
+          python3 alhayat-room-android-src/bundle-page.py \
+            --src alhayat-room/app \
+            --out alhayat-room-android-src/app/src/main/assets/app.html \
+            --room-base https://alhayat-room.aethongroup.workers.dev/room/hayat \
+            --version "$SHELL_V"
+          echo "packaged page: $(wc -c < alhayat-room-android-src/app/src/main/assets/app.html) bytes, sha256 $(sha256sum alhayat-room-android-src/app/src/main/assets/app.html | cut -d' ' -f1)"
+
+      - name: The page inside the package is the version this run was asked for
+        env:
+          WANT_VN: ${{ inputs.version }}
+          WANT_VC: ${{ inputs.version_code }}
+        run: |
+          set -euo pipefail
+          PAGE=alhayat-room-android-src/app/src/main/assets/app.html
+          test -f "$PAGE" || { echo "FAIL: $PAGE is not in the tree, so there is no page to package"; exit 1; }
+          # The version is derived by the same script the build uses, from the page's own stamp. It is
+          # not parsed out of build.gradle: that file no longer carries a literal, it takes ahName and
+          # ahCode from this derivation. A page with no stamp is the loud case - tools/apk-version.sh
+          # refuses it by name rather than defaulting - and this step stops with that message instead of
+          # comparing two empty strings, which would blame the tree for the step looking in the old place.
+          OUT=$(tools/apk-version.sh "$PAGE") || { echo "FAIL: the page carries no version the build can derive (see the line above), so this run has nothing to package"; exit 1; }
+          VC=$(printf '%s' "$OUT" | cut -d' ' -f1)
+          VN=$(printf '%s' "$OUT" | cut -d' ' -f2)
+          echo "the page says $VN / $VC; this run was asked for $WANT_VN / $WANT_VC"
+          [ "$VN" = "$WANT_VN" ] || { echo "FAIL: the page inside the package says versionName $VN and this run was asked for $WANT_VN"; exit 1; }
+          [ "$VC" = "$WANT_VC" ] || { echo "FAIL: the page inside the package derives versionCode $VC and this run was asked for $WANT_VC"; exit 1; }
+          # And the page has to agree with the version.json this publish would write. A feed that names
+          # 1.5.18 over a page that is 1.5.17 is a permanent banner nobody can clear - the exact defect
+          # that shipped once already - so the two are compared here, before anything is built.
+          FEED_VN=$(node -e 'process.stdout.write(String(require("./alhayat-room/app/version.json").version))')
+          [ "$VN" = "$FEED_VN" ] || { echo "FAIL: the page inside the package says $VN and the version.json this publish would write says $FEED_VN; bump both in one commit"; exit 1; }
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: The Android SDK this app compiles against
+        if: ${{ inputs.feed_only != true }}
+        # Not android-actions/setup-android: on 2026-12-15 (run 49601123122) it ran sdkmanager for a package
+        # called "tools", which the current SDK repository no longer has - "Warning: Failed to find package
+        # 'tools'", sdkmanager exit 1, and the job died before the keystore step. The runner image already
+        # carries an SDK; this completes it with the platform and build-tools this app compiles against and
+        # names the directory, rather than installing a second one.
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          test -d "$SDK" || { echo "FAIL: there is no Android SDK on this runner at $SDK"; exit 1; }
+          SM=$(ls "$SDK"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | sort -V | tail -1)
+          test -n "$SM" || { echo "FAIL: no sdkmanager under $SDK/cmdline-tools"; exit 1; }
+          yes | "$SM" --licenses >/dev/null 2>&1 || true
+          "$SM" "platforms;android-34" "build-tools;34.0.0" > /tmp/sdk.log 2>&1 || { tail -20 /tmp/sdk.log; echo "FAIL: the SDK could not be completed with android-34 and build-tools 34.0.0"; exit 1; }
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "sdk $SDK: $(ls "$SDK/platforms" 2>/dev/null | tr '\n' ' ')"
+
+      - name: Decode the keystore this package is signed with
+        if: ${{ inputs.feed_only != true }}
+        env:
+          B64: ${{ secrets.ALHAYAT_ROOM_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.ALHAYAT_ROOM_KS_PASS }}
+          KS_ALIAS: ${{ secrets.ALHAYAT_ROOM_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          [ -n "${B64:-}" ] || { echo "FAIL: ALHAYAT_ROOM_KEYSTORE_B64 is empty, so this run cannot sign the package it would build. Nothing was built."; exit 1; }
+          [ -n "${KS_PASS:-}" ] || { echo "FAIL: ALHAYAT_ROOM_KS_PASS is empty, so the keystore cannot be opened. Nothing was built."; exit 1; }
+          [ -n "${KS_ALIAS:-}" ] || { echo "FAIL: ALHAYAT_ROOM_KEY_ALIAS is empty, so there is no key to sign with. Nothing was built."; exit 1; }
+          printf '%s' "$B64" | base64 -d > "$RUNNER_TEMP/room.p12"
+          echo "AH_KEYSTORE_PATH=$RUNNER_TEMP/room.p12" >> "$GITHUB_ENV"
+          echo "AH_KEYSTORE_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
+          echo "AH_KEY_ALIAS=$KS_ALIAS" >> "$GITHUB_ENV"
+          echo "keystore decoded ($(stat -c%s "$RUNNER_TEMP/room.p12") bytes), alias $KS_ALIAS"
+
+      - name: The lessons and the strings, from the page's own files
+        if: ${{ inputs.feed_only != true }}
+        # The app carries no copy of a lesson. content.js and i18n.js in alhayat-room/app are the one place
+        # they are written, and this turns them into the app's assets at build time, so the phone and the
+        # page cannot start teaching different things. Nothing is committed: a committed copy is a second
+        # source, and the second source is the one that goes stale.
+        run: |
+          set -euo pipefail
+          node tools/alhayat-room/gen-android-content.mjs
+          test -s alhayat-room-android-src/app/src/main/assets/content.json || { echo "FAIL: no content.json was generated, so the APK would have no lessons"; exit 1; }
+          test -s alhayat-room-android-src/app/src/main/assets/i18n.json || { echo "FAIL: no i18n.json was generated, so the APK would have no strings"; exit 1; }
+
+      - name: Build the release APK
+        if: ${{ inputs.feed_only != true }}
+        working-directory: alhayat-room-android-src
+        env:
+          GRADLE: ./gradlew
+        run: |
+          set -euo pipefail
+          printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
+          # build-apk.sh, not assembleRelease. It is the thing that reads the page's stamp, writes the
+          # build identity into the assets and refuses a page with no stamp, no room server, or the room
+          # model come back. Calling gradle directly would skip all of that and build a page nobody
+          # measured - which is the shape of every wrong artifact this repository has shipped.
+          ./build-apk.sh --stacktrace
+          ls -l app/build/outputs/apk/release/
+          test -f app/build/outputs/apk/release/app-release.apk || { echo "FAIL: the build finished and there is no app-release.apk"; exit 1; }
+
+      - name: The page inside the built APK, held to the guards
+        if: ${{ inputs.feed_only != true }}
+        # Measured on the artifact, not on the tree. A guard that reads app/src/main/assets/app.html proves the
+        # source; he installs the APK. So the page is taken back out of the APK this run built and every guard,
+        # the version and the shell stamp are read there - the bytes a phone will actually run.
+        run: |
+          set -euo pipefail
+          APK=alhayat-room-android-src/app/build/outputs/apk/release/app-release.apk
+          unzip -p "$APK" assets/app.html > /tmp/inapk.html || { echo "FAIL: the APK carries no assets/app.html"; exit 1; }
+          echo "page inside the APK: $(wc -c < /tmp/inapk.html) bytes, sha256 $(sha256sum /tmp/inapk.html | cut -d' ' -f1)"
+          SHELL_V=$(node -p "(require('./alhayat-room/app/version.json').webVersion) || (require('./alhayat-room/app/version.json').version)")
+          python3 alhayat-room-android-src/page-guards.py --page /tmp/inapk.html --shell-version "$SHELL_V"
+          OUT=$(python3 alhayat-room-android-src/page-guards.py --page /tmp/inapk.html --version-from-page)
+          WANT="${{ inputs.version }} ${{ inputs.version_code }}"
+          [ "$OUT" = "$WANT" ] || { echo "FAIL: the page inside the APK says '$OUT' and this run was asked for '$WANT'"; exit 1; }
+          grep -q "content=\"alhayat-room-web-$SHELL_V\"" /tmp/inapk.html \
+            || { echo "FAIL: the page inside the APK does not declare room shell alhayat-room-web-$SHELL_V, which is the shell this tree builds"; exit 1; }
+          unzip -p "$APK" assets/build-identity.json > /tmp/inapk-identity.json || { echo "FAIL: the APK carries no assets/build-identity.json"; exit 1; }
+          echo "build identity inside the APK:"; cat /tmp/inapk-identity.json
+          echo "PASS: the packaged page carries alhayat-room-web-$SHELL_V, $OUT, and the credit line"
+
+      - name: The number this build carries is above the one already on a phone
+        if: ${{ inputs.feed_only != true }}
+        # The fleet rule from tonight's STASH downgrade: read the highest published versionCode for this
+        # product's family from the releases, derive it from the tag's versionName with the same table
+        # check-versioncode.py uses, and refuse a build that is not above it. Unreadable releases are
+        # COULD-NOT-RUN, never a pass.
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          APK=alhayat-room-android-src/app/build/outputs/apk/release/app-release.apk
+          python3 tools/release/published-versioncode.py --repo "$GITHUB_REPOSITORY" \
+            --family alhayat-room-android-v --apk "$APK" --scheme minor100
+
+      - name: The bytes are signed by the key this package is published under
+        if: ${{ inputs.feed_only != true }}
+        id: cert
+        run: |
+          set -euo pipefail
+          APK=alhayat-room-android-src/app/build/outputs/apk/release/app-release.apk
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          test -n "$APKSIGNER" || { echo "FAIL: no apksigner under $ANDROID_HOME/build-tools"; exit 1; }
+          # apksigner's own words are printed whether or not it produced a digest: on 2026-12-15 (run
+          # 49602363588) this step failed on an empty file and the log held the script, not the answer, so the
+          # next reader could not tell an unsigned APK from a changed output format. It also must not take the
+          # step down before the audit below has said what it thinks.
+          "$APKSIGNER" verify --print-certs "$APK" > /tmp/certs.txt 2>/tmp/certs.err || echo "apksigner exited non-zero"
+          echo "--- apksigner stdout ---"; cat /tmp/certs.txt || true
+          echo "--- apksigner stderr ---"; cat /tmp/certs.err || true
+          echo "--- what the APK carries under META-INF ---"; unzip -l "$APK" 'META-INF/*' | tail -8 || true
+          # Two shapes, because apksigner prints either: "Signer #1 certificate SHA-256 digest: ..." on some
+          # builds and "V2 Signer: certificate SHA-256 digest: ..." on this one (measured 2026-12-15, run
+          # 49603196802). The APK was signed with the right key both times; the parse was the thing that failed.
+          DIGEST=$(sed -n -E 's/^(Signer #[0-9]+|V[0-9]+ Signer): certificate SHA-256 digest: //p' /tmp/certs.txt | head -1 | tr -d ': ' | tr 'A-F' 'a-f')
+          # Three cases, and they are not the same news:
+          #   a digest that matches the recorded one -> pass
+          #   a digest that does not                 -> FAIL: these bytes would not install over the app
+          #   no digest at all                       -> COULD-NOT-RUN naming the instrument. Silence from
+          #     apksigner is not the product being unsigned; on 2026-12-15 a wrong parse read as "no
+          #     certificate digest" twice and reported a correctly signed APK as a signature failure.
+          if [ -z "$DIGEST" ]; then
+            echo "COULD-NOT-RUN: apksigner printed no certificate digest at all, so what signed these bytes was not measured. Its raw output is above; whether the APK is signed is a question this run could not answer."
+            echo "::warning::the signing certificate was not measurable; nothing was published"
+            exit 3
+          fi
+          echo "signing certificate SHA-256: $DIGEST"
+          # The comparison lives in one place, and it fails closed. Until 2026-12-16 this step read the
+          # recorded line and compared only when there was one - `if [ -n "$REC" ] && ...` - so a package
+          # with no record read as a package that agrees. That is exactly how alhayat-room-android-v1.5.11
+          # went out signed by 67c10d7e... while the record held only b1b8971f..., and a phone holding 1.5.11
+          # could not install 1.5.12 over it.
+          python3 tools/release/signer-identity.py --apk "$APK" --product ALHAYAT-ROOM
+          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
+          python3 tools/check-versioncode.py --apk "$APK" || true
+          python3 tools/release/apk-signing-audit.py --require-installable "$APK"
+
+      # A publish carries the measurement or says it did not measure. This lane published 1.5.12 with
+      # nothing behind it: the workflow checked the number and the signer and then put the APK on a tag, so
+      # "a phone installs this" was never measured and the release note implied otherwise. The hygiene gate
+      # found it the same night (alhayat-room-android-publish.yml:publish, the only new publisher of 50), and
+      # the note on 1.5.12 now says plainly that the install was not measured.
+      #
+      # From here the APK is installed, started and seen in front on an emulator before the publish step
+      # runs, by the same tools/release/apk-install-proof.sh IDENT uses: uninstall, install, resolve the
+      # launcher activity, start it, and read the window in front.
+      # THE HARNESS, FROM THIS RUN'S OWN COMMIT. The composite actions that run this product's gates take
+      # their scripts from whatever workspace called them, so the harness has to be in it: the action copies
+      # harness/tools over tools/ and refuses to run a checker it cannot vouch for. Without this the device
+      # step stops before measuring anything ("this workspace has no harness/tools"), which is what run
+      # 49720627270 did.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: harness
+
+      - name: A device takes the APK this run would publish
+        if: ${{ inputs.feed_only != true }}
+        uses: ./.github/actions/android-emu
+        with:
+          app-id: com.alhayat.room
+          script: |
+            set -uo pipefail
+            APK="$GITHUB_WORKSPACE/alhayat-room-android-src/app/build/outputs/apk/release/app-release.apk"
+            # Three different failures, named as three, because they have three owners. The emulator not
+            # starting is the runner's; the APK missing is this workflow's build step; the APK not
+            # installing or not coming to the front is the app's. A single "the step failed" would let a
+            # broken runner read as a broken app, which is the shape this repository has spent the night
+            # removing.
+            if [ ! -f "$APK" ]; then
+              echo "COULD-NOT-RUN: the APK this run built is not at $APK, so no device was asked to install anything - that is the build step, not the app"
+              exit 3
+            fi
+            if ! adb get-state 2>/dev/null | grep -qx device; then
+              echo "COULD-NOT-RUN: the emulator is not answering adb, so the APK was never handed to a device - that is the runner, not the app"
+              exit 3
+            fi
+            echo "the device answers adb; handing it $APK"
+            bash tools/release/apk-install-proof.sh --apk "$APK"
+
+      - name: Publish the APK on its own tag
+        if: ${{ inputs.feed_only != true }}
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          VERSION: ${{ inputs.version }}
+          DIGEST: ${{ steps.cert.outputs.digest }}
+        run: |
+          set -euo pipefail
+          [ -n "${GH_TOKEN:-}" ] || { echo "FAIL: secrets.RELEASE_TOKEN is empty, so nothing can be published"; exit 1; }
+          APK=alhayat-room-android-src/app/build/outputs/apk/release/app-release.apk
+          NAME="AlHayat-Room-$VERSION.apk"
+          cp "$APK" "$NAME"
+          sha256sum "$NAME" > "$NAME.sha256"
+          SHA=$(cut -d' ' -f1 "$NAME.sha256")
+          SIZE=$(stat -c%s "$NAME")
+          TAG="alhayat-room-android-v$VERSION"
+          # A publish that succeeded once has already created this tag. A re-run - because a step after it
+          # failed, as run 49720877545 did when the feed was written with versionCode 0 - must not be blocked
+          # by its own release, and must not replace the bytes under it either. So an existing tag is
+          # accepted only when the asset it carries is byte-for-byte the APK this run built.
+          EXISTING=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets \
+                       --jq ".assets[]|select(.name==\"$NAME\")|.digest" 2>/dev/null || true)
+          if printf '%s' "$EXISTING" | grep -qi "${SHA}"; then
+            echo "the release $TAG already carries these exact bytes (sha256 $SHA); nothing is re-uploaded"
+            gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName,assets --jq '{tagName, assets: [.assets[] | {name, size, digest}]}'
+            exit 0
+          fi
+          NOTES=$(mktemp)
+          {
+            printf 'Al-Hayat Room %s for Android.\n\n' "$VERSION"
+            printf 'Al-Hayat Room as an app of its own: package com.alhayat.room, its own screens and navigation, talking to the room'"'"'s own API - the same account, the same progress and the same room as the page at https://alhayat-room.aethongroup.workers.dev, which stays as it is for desktop and for a browser.\n\n'
+            printf 'sha256 %s\nsize %s bytes\n' "$SHA" "$SIZE"
+            printf 'signed: certificate SHA-256 %s, the fleet key for this package - not a sandbox key, so a later build can update over this one.\n\n' "$DIGEST"
+            printf 'Built by run %s from %s.\n' "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" "$GITHUB_SHA"
+          } > "$NOTES"
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "Al-Hayat Room $VERSION (Android)" --notes-file "$NOTES" "$NAME" "$NAME.sha256" \
+            --repo "$GITHUB_REPOSITORY"
+          echo "published $TAG"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName,assets --jq '{tagName, assets: [.assets[] | {name, size, digest}]}'
+
+      # The feed is the half that decides whether an installed app can ever update itself. The app asks the
+      # room host for version.json and installs what it names; a feed with a missing key does not error on
+      # the phone, it just never offers an update, which looks exactly like being up to date. So the values
+      # are read from the APK this run built and from the release it just published - never typed - and
+      # tools/release/app-feed.mjs refuses the file unless every key is present, well formed, and the apk
+      # answers HEAD with a Content-Length equal to the size the feed claims.
+      - name: The update feed names this build
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          APK=alhayat-room-android-src/app/build/outputs/apk/release/app-release.apk
+          PAGE=alhayat-room-android-src/app/src/main/assets/app.html
+          # The version the build used, from the same derivation: build.gradle carries no literal any
+          # more (it takes ahName/ahCode from this), so parsing it wrote versionCode 0 into the feed and
+          # the validator refused it - which is what run 49720877545 did, after the APK was published.
+          OUT=$(tools/apk-version.sh "$PAGE") || { echo "FAIL: the page carries no version to derive, so no feed can name this build"; exit 1; }
+          VC=$(printf '%s' "$OUT" | cut -d' ' -f1)
+          VN=$(printf '%s' "$OUT" | cut -d' ' -f2)
+          [ "$VN" = "$VERSION" ] || { echo "FAIL: the page says $VN and this run published $VERSION"; exit 1; }
+          # The feed describes what is on the release, not what a rebuild produced: a second build of the
+          # same tree is not byte-identical (the build identity carries a timestamp), so reading the local
+          # APK here would name bytes nobody can download. The release's own asset is the thing a phone
+          # fetches, so its digest and size are the values.
+          NAME="AlHayat-Room-$VERSION.apk"
+          TAG="alhayat-room-android-v$VERSION"
+          SHA=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq ".assets[]|select(.name==\"$NAME\")|.digest" | sed 's/^sha256://' | head -1)
+          SIZE=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq ".assets[]|select(.name==\"$NAME\")|.size" | head -1)
+          [ -n "${SHA:-}" ] || { echo "FAIL: the release $TAG carries no $NAME, so there is nothing for a feed to name"; exit 1; }
+          [ -n "${SIZE:-}" ] || { echo "FAIL: the release $TAG does not say how big $NAME is, so a phone cannot check its download"; exit 1; }
+          if [ -f "$APK" ]; then
+            APK_DIGEST=$(sha256sum "$APK" | cut -d' ' -f1)
+            echo "release asset sha256 $SHA ($SIZE bytes); this run built $APK_DIGEST"
+          else
+            echo "release asset sha256 $SHA ($SIZE bytes); this run built no apk (feed only), so the release's own digest is the one a phone will check"
+          fi
+          URL="https://github.com/$GITHUB_REPOSITORY/releases/download/alhayat-room-android-v$VERSION/AlHayat-Room-$VERSION.apk"
+          FEED=alhayat-room/app/version.json
+          test -f "$FEED" || { echo "FAIL: $FEED is not in the tree, so there is no feed to write"; exit 1; }
+          node -e '
+            const fs = require("fs");
+            const [file, vc, vn, size, sha, url] = process.argv.slice(1);
+            const j = JSON.parse(fs.readFileSync(file, "utf8"));
+            j.versionCode = Number(vc);
+            j.versionName = vn;
+            j.size = Number(size);
+            j.sha256 = sha;
+            j.apk = url;
+            fs.writeFileSync(file, JSON.stringify(j, null, 2) + "\n");
+            console.log("feed: " + vn + " / " + vc + ", " + size + " bytes, " + sha.slice(0, 12));
+          ' "$FEED" "$VC" "$VN" "$SIZE" "$SHA" "$URL"
+          # The apk is on the release and the feed says so; the HEAD proves the phone can fetch it.
+          node tools/release/app-feed.mjs --file "$FEED" --check-url \
+            --expect-versioncode "$VC" --expect-size "$SIZE" --expect-sha256 "$SHA"
+          git config user.name "ORION"
+          git config user.email "dev@aethongroup.example"
+          git add "$FEED"
+          git diff --cached --quiet && { echo "FAIL: the feed already said this build, so this run wrote nothing - check whether the version was spent"; exit 1; }
+          git commit -q -m "feed: alhayat-room names $VERSION / $VC, the bytes on alhayat-room-android-v$VERSION"
+          pushed=0
+          for attempt in 1 2 3; do
+            git fetch -q origin main
+            # --autostash: the build steps leave the composed page and the apk-version stamp modified in
+            # the tree, and a rebase refuses to start over unstaged changes. That is what failed 1.5.23 on
+            # 2026-12-17 - "cannot rebase: You have unstaged changes" three times, so the feed was written
+            # and never deployed. The stash is the tree's, not the feed's; the commit still carries the feed.
+            if git -c rebase.autoStash=true rebase -q origin/main && git push -q origin HEAD:main; then pushed=1; break; fi
+            echo "feed: push rejected on attempt $attempt, retrying"
+            sleep 5
+          done
+          if [ "$pushed" != 1 ]; then
+            echo "::error::the feed was written and NOT deployed: the push failed, so the host still serves the previous feed"
+            exit 1
+          fi
+          echo "feed pushed"
+          # The feed reaches the host only when the room site deploys, and a feed nobody can read is an app
+          # that can never update itself. Leaving that to a lane picking up a commit is how the page ended up
+          # saying 1.5.11 under a feed saying 1.5.16. So this run dispatches the room deploy and waits for its
+          # verdict, and there are exactly two things it can report: written and deployed, or written and NOT
+          # deployed. The second reds.
+          SINCE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/alhayat-room-web-deploy.yml/dispatches" \
+            -f ref=main -f "inputs[reason]=feed: alhayat-room names $VERSION / $VC" >/dev/null \
+            || { echo "::error::the feed was written and NOT deployed: the room deploy could not be dispatched, so the host still serves the previous feed"; exit 1; }
+          echo "dispatched the room deploy; waiting for its verdict"
+          for _ in $(seq 1 24); do
+            sleep 15
+            RID=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow alhayat-room-web-deploy.yml --limit 10 \
+                    --json databaseId,createdAt --jq "[.[]|select(.createdAt >= \"$SINCE\")][0].databaseId // empty" || true)
+            [ -n "${RID:-}" ] || continue
+            S=$(gh run view "$RID" --repo "$GITHUB_REPOSITORY" --json status,conclusion --jq '[.status,(.conclusion//"-")]|@tsv')
+            case "$S" in
+              completed*)
+                case "$S" in
+                  *success*) echo "feed written and deployed (room deploy run $RID)"; exit 0 ;;
+                  *) echo "::error::the feed was written and NOT deployed: the room deploy (run $RID) ended $S, so the host still serves the previous feed"; exit 1 ;;
+                esac ;;
+            esac
+          done
+          echo "::error::the feed was written and NOT deployed: the room deploy did not finish within six minutes, so whether the host serves it is unknown - treat it as not deployed"
+          exit 1

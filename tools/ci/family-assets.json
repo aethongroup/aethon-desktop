@@ -1,0 +1,38 @@
+{
+  "why": "What a complete version family means, written down by hand. This is the point of the check: a set inferred from what a release happens to hold can never be short, so it can never refuse. A person writes the platforms and the asset names each must contribute; the check only compares reality to this file.",
+  "_rules": [
+    "tags: the tag patterns that make up one family for a version {v}. A family is the union of every release matching any pattern, because LUCID and CORTEX ship one version across several releases (Linux in lucid-desktop-vV, mac in lucid-desktop-mac-vV, Windows in lucid-desktop-win-vV) while FERRY ships one tag.",
+    "assets: per platform, the asset names that must exist somewhere in that union. {v} is replaced by the version; * matches anything.",
+    "Only the newest family per product is judged. Older tags are history, and a check that reports every historical tag red is noise nobody reads."
+  ],
+  "families": [
+    {
+      "product": "LUCID",
+      "repo": "aethongroup/aethon-desktop",
+      "tags": ["lucid-desktop-v{v}", "lucid-desktop-mac-v{v}", "lucid-desktop-win-v{v}"],
+      "assets": {
+        "linux": ["LUCID-{v}.AppImage", "lucid-desktop_{v}_amd64.deb"],
+        "mac": ["LUCID-{v}-arm64.dmg", "LUCID-{v}-x64.dmg"],
+        "windows": ["LUCID.Setup.{v}.exe"]
+      }
+    },
+    {
+      "product": "CORTEX",
+      "repo": "aethongroup/aethon-desktop",
+      "tags": ["cortex-desktop-v{v}", "cortex-desktop-v{v}-r*"],
+      "assets": {
+        "linux": ["CORTEX-Linux-{v}-amd64.deb", "CORTEX-Linux-{v}-x86_64.AppImage"],
+        "windows": ["CORTEX-Setup-{v}-*.exe"]
+      }
+    },
+    {
+      "product": "FERRY",
+      "repo": "aethongroup/aethon-desktop",
+      "tags": ["ferry-v{v}", "ferry-desktop-v{v}"],
+      "assets": {
+        "apk": ["*.apk"],
+        "mac": ["*.dmg"]
+      }
+    }
+  ]
+}

@@ -65,6 +65,26 @@ export function placeholderProblems(en, pack) {
   return problems;
 }
 
+/* Which form a pack directory is in. It used to be "any .js file means this is a .js pack directory", and that
+   is not the same question: stamping cortex/site-src/public writes 104 generated .js packs beside the .json
+   ones (products.json excludes i18n/*.js from the build for exactly that reason), so one build output flipped
+   the whole surface to .js and the rule answered "no pack could be read" - a gate reporting on a directory it
+   had stopped being able to read, in a sentence shaped like a pass. The form is now the one that actually
+   holds packs, and the count of each form is printed either way. */
+function chooseForm(dir) {
+  const names = fs.readdirSync(dir);
+  const json = names.filter((f) => f.endsWith('.json'));
+  const js = names.filter((f) => f.endsWith('.js'));
+  const jsonPacks = readJsonPacks(dir);
+  const jsonUsable = Object.values(jsonPacks).filter(Boolean).length;
+  if (jsonUsable > 0) {
+    if (js.length) console.log(`  ${dir}: ${jsonUsable} .json pack(s) read; ${js.length} .js file(s) present and not read, because this directory's packs are .json`);
+    return { isJs: false, found: json.length, packs: jsonPacks };
+  }
+  const jsPacks = readJsPacks(dir);
+  return { isJs: true, found: js.length, packs: jsPacks };
+}
+
 function readJsonPacks(dir) {
   const packs = {};
   const CODE = /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/;
@@ -167,9 +187,9 @@ function runSurface(name, root) {
   }
   const dir = at(s.packs);
   if (!fs.existsSync(dir)) return { name, status: 'no packs at ' + s.packs };
-  const isJs = fs.readdirSync(dir).some((f) => f.endsWith('.js'));
-  const found = fs.readdirSync(dir).filter((f) => f.endsWith(isJs ? '.js' : '.json')).length;
-  const packs = isJs ? readJsPacks(dir) : readJsonPacks(dir);
+  const form = chooseForm(dir);
+  const found = form.found;
+  const packs = form.packs;
   let en;
   if (s.en) { const f = at(s.en); if (!fs.existsSync(f)) return { name, status: 'no English source at ' + s.en }; en = JSON.parse(fs.readFileSync(f, 'utf8')); }
   else if (s.keys) { const f = at(s.keys); if (!fs.existsSync(f)) return { name, status: 'no declared key list at ' + s.keys }; en = keysFromJson(f); }
@@ -257,8 +277,8 @@ if (enJson) en = JSON.parse(fs.readFileSync(enJson, 'utf8'));
 else if (enJs) en = englishFromJs(enJs, opt('en-start', 'var EN = {'));
 if (!en) { console.log('COULD-NOT-RUN: no --en-json or --en-js, so there is nothing to compare a pack against'); process.exit(3); }
 
-const isJs = fs.readdirSync(dir).some((f) => f.endsWith('.js'));
-let packs = isJs ? readJsPacks(dir) : readJsonPacks(dir);
+const form = chooseForm(dir);
+let packs = form.packs;
 if (argv.includes('--fault')) {
   // Plant the defect the rule exists for, so a green here is known to be able to be red.
   const first = Object.keys(packs).find((c) => packs[c] && Object.keys(en).every((k) => packs[c][k]));

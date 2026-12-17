@@ -1,0 +1,705 @@
+{
+ "source": "en.wikipedia interlanguage links, read 2026-12-14, one request per English article title. A title is a curated noun in that language, not a machine guess.",
+ "caveat": "Only concepts with an article in that language appear. UI nouns - Padding, Card, Section, Heading, Admin - have no article and are not here; those come from CLDR or the Microsoft terminology, and where neither has them the term stays English and is listed as such.",
+ "words": [
+  "Rain",
+  "Snow",
+  "Fog",
+  "Storm",
+  "Cloud",
+  "Wind",
+  "Moon",
+  "Sun",
+  "Star",
+  "Nebula",
+  "Internet",
+  "Sky",
+  "Fire",
+  "Water",
+  "Forest",
+  "Mountain",
+  "River",
+  "Tree",
+  "Flower",
+  "Light"
+ ],
+ "locales": {
+  "af": {
+   "Rain": "Reën",
+   "Snow": "Sneeu",
+   "Storm": "Storm",
+   "Cloud": "Wolk",
+   "Wind": "Wind",
+   "Moon": "Maan",
+   "Sun": "Son",
+   "Star": "Ster",
+   "Nebula": "Newel"
+  },
+  "az": {
+   "Rain": "Yağış",
+   "Snow": "Qar",
+   "Fog": "Duman",
+   "Storm": "Tufan",
+   "Cloud": "Bulud",
+   "Wind": "Külək",
+   "Moon": "Ay",
+   "Sun": "Günəş",
+   "Star": "Ulduz",
+   "Nebula": "Dumanlıq"
+  },
+  "bs": {
+   "Rain": "Kiša",
+   "Snow": "Snijeg",
+   "Fog": "Magla",
+   "Cloud": "Oblak",
+   "Wind": "Vjetar",
+   "Moon": "Mjesec",
+   "Sun": "Sunce",
+   "Star": "Zvijezda",
+   "Nebula": "Maglina"
+  },
+  "ca": {
+   "Rain": "Pluja",
+   "Snow": "Neu",
+   "Fog": "Boira",
+   "Storm": "Tempesta",
+   "Cloud": "Núvol",
+   "Wind": "Vent",
+   "Moon": "Lluna",
+   "Sun": "Sol",
+   "Star": "Estel",
+   "Nebula": "Nebulosa"
+  },
+  "ceb": {
+   "Rain": "Ulan",
+   "Snow": "Niyebe",
+   "Cloud": "Panganod",
+   "Moon": "Bulan",
+   "Sun": "Adlaw",
+   "Star": "Bitoon"
+  },
+  "cs": {
+   "Rain": "Déšť",
+   "Snow": "Sníh",
+   "Fog": "Mlha",
+   "Storm": "Bouře",
+   "Cloud": "Oblak",
+   "Wind": "Vítr",
+   "Moon": "Měsíc",
+   "Sun": "Slunce",
+   "Star": "Hvězda",
+   "Nebula": "Mlhovina"
+  },
+  "cy": {
+   "Rain": "Glaw",
+   "Snow": "Eira",
+   "Fog": "Niwl",
+   "Storm": "Storm",
+   "Cloud": "Cwmwl",
+   "Wind": "Gwynt",
+   "Moon": "Lleuad",
+   "Sun": "Haul",
+   "Star": "Seren",
+   "Nebula": "Nifwl"
+  },
+  "da": {
+   "Rain": "Regn",
+   "Snow": "Sne",
+   "Fog": "Tåge",
+   "Storm": "Storm",
+   "Cloud": "Sky",
+   "Wind": "Vind",
+   "Moon": "Månen",
+   "Sun": "Solen",
+   "Star": "Stjerne",
+   "Nebula": "Stjernetåge"
+  },
+  "de": {
+   "Rain": "Regen",
+   "Snow": "Schnee",
+   "Fog": "Nebel",
+   "Storm": "Sturm",
+   "Cloud": "Wolke",
+   "Wind": "Wind",
+   "Moon": "Mond",
+   "Sun": "Sonne",
+   "Star": "Stern",
+   "Nebula": "Nebel"
+  },
+  "eo": {
+   "Rain": "Pluvo",
+   "Snow": "Neĝo",
+   "Fog": "Nebulo",
+   "Storm": "Ŝtormo",
+   "Cloud": "Nubo",
+   "Wind": "Vento",
+   "Moon": "Luno",
+   "Sun": "Suno",
+   "Star": "Stelo",
+   "Nebula": "Nebulozo"
+  },
+  "es": {
+   "Rain": "Lluvia",
+   "Snow": "Nieve",
+   "Fog": "Niebla",
+   "Storm": "Tormenta",
+   "Cloud": "Nube",
+   "Wind": "Viento",
+   "Moon": "Luna",
+   "Sun": "Sol",
+   "Star": "Estrella",
+   "Nebula": "Nebulosa"
+  },
+  "et": {
+   "Rain": "Vihm",
+   "Snow": "Lumi",
+   "Fog": "Udu",
+   "Storm": "Torm",
+   "Cloud": "Pilv",
+   "Wind": "Tuul",
+   "Moon": "Kuu",
+   "Sun": "Päike",
+   "Star": "Täht",
+   "Nebula": "Udukogu"
+  },
+  "eu": {
+   "Rain": "Euri",
+   "Snow": "Elur",
+   "Fog": "Laino",
+   "Storm": "Ekaitz",
+   "Cloud": "Hodei",
+   "Wind": "Haize",
+   "Moon": "Ilargia",
+   "Sun": "Eguzkia",
+   "Star": "Izar",
+   "Nebula": "Nebulosa"
+  },
+  "fi": {
+   "Rain": "Sade",
+   "Snow": "Lumi",
+   "Fog": "Sumu",
+   "Storm": "Myrsky",
+   "Cloud": "Pilvi",
+   "Wind": "Tuuli",
+   "Moon": "Kuu",
+   "Sun": "Aurinko",
+   "Star": "Tähti",
+   "Nebula": "Kaasusumu"
+  },
+  "fr": {
+   "Rain": "Pluie",
+   "Snow": "Neige",
+   "Fog": "Brouillard",
+   "Storm": "Tempête",
+   "Cloud": "Nuage",
+   "Wind": "Vent",
+   "Moon": "Lune",
+   "Sun": "Soleil",
+   "Star": "Étoile",
+   "Nebula": "Nébuleuse"
+  },
+  "fy": {
+   "Rain": "Rein",
+   "Snow": "Snie",
+   "Fog": "Mist",
+   "Storm": "Stoarm",
+   "Cloud": "Wolk",
+   "Wind": "Wyn",
+   "Moon": "Moanne",
+   "Sun": "Sinne",
+   "Star": "Stjer"
+  },
+  "ga": {
+   "Rain": "Fearthainn",
+   "Snow": "Sneachta",
+   "Fog": "Ceo",
+   "Storm": "Stoirm",
+   "Cloud": "Scamall",
+   "Wind": "Gaoth",
+   "Moon": "An Ghealach",
+   "Sun": "Grian",
+   "Star": "Réalta",
+   "Nebula": "Réaltnéal"
+  },
+  "gd": {
+   "Rain": "Uisge-adhair",
+   "Snow": "Sneachd",
+   "Cloud": "Neul",
+   "Wind": "Gaoth",
+   "Moon": "Gealach",
+   "Sun": "Grian",
+   "Star": "Reul",
+   "Nebula": "Neul"
+  },
+  "gl": {
+   "Rain": "Chuvia",
+   "Snow": "Neve",
+   "Fog": "Néboa",
+   "Storm": "Tormenta",
+   "Cloud": "Nube",
+   "Wind": "Vento",
+   "Moon": "Lúa",
+   "Sun": "Sol",
+   "Star": "Estrela",
+   "Nebula": "Nebulosa"
+  },
+  "ha": {
+   "Rain": "Ruwan sama",
+   "Cloud": "Gajimare",
+   "Moon": "Wata",
+   "Sun": "Rana",
+   "Star": "Tauraro"
+  },
+  "hr": {
+   "Rain": "Kiša",
+   "Snow": "Snijeg",
+   "Fog": "Magla",
+   "Storm": "Oluja",
+   "Cloud": "Oblaci",
+   "Wind": "Vjetar",
+   "Moon": "Mjesec",
+   "Sun": "Sunce",
+   "Star": "Zvijezda",
+   "Nebula": "Maglica"
+  },
+  "ht": {
+   "Rain": "Lapli",
+   "Snow": "Lanèj",
+   "Fog": "Bouya",
+   "Storm": "Tanpèt",
+   "Cloud": "Nwaj",
+   "Wind": "Van",
+   "Moon": "Lalin",
+   "Sun": "Solèy",
+   "Star": "Etwal",
+   "Nebula": "Nebilez"
+  },
+  "hu": {
+   "Rain": "Eső",
+   "Snow": "Hó",
+   "Fog": "Köd",
+   "Storm": "Vihar",
+   "Cloud": "Felhő",
+   "Wind": "Szél",
+   "Moon": "Hold",
+   "Sun": "Nap",
+   "Star": "Csillag",
+   "Nebula": "Csillagköd"
+  },
+  "id": {
+   "Rain": "Hujan",
+   "Snow": "Salju",
+   "Fog": "Kabut",
+   "Storm": "Badai",
+   "Cloud": "Awan",
+   "Wind": "Angin",
+   "Moon": "Bulan",
+   "Sun": "Matahari",
+   "Star": "Bintang",
+   "Nebula": "Nebula"
+  },
+  "is": {
+   "Rain": "Rigning",
+   "Snow": "Snjór",
+   "Fog": "Þoka",
+   "Storm": "Óveður",
+   "Cloud": "Ský",
+   "Wind": "Vindur",
+   "Moon": "Tunglið",
+   "Sun": "Sólin",
+   "Star": "Stjarna",
+   "Nebula": "Gasþoka"
+  },
+  "it": {
+   "Rain": "Pioggia",
+   "Snow": "Neve",
+   "Fog": "Nebbia",
+   "Storm": "Tempesta",
+   "Cloud": "Nuvola",
+   "Wind": "Vento",
+   "Moon": "Luna",
+   "Sun": "Sole",
+   "Star": "Stella",
+   "Nebula": "Nebulosa"
+  },
+  "ku": {
+   "Rain": "Baran",
+   "Snow": "Berf",
+   "Storm": "Bager",
+   "Cloud": "Ewr",
+   "Wind": "Ba",
+   "Moon": "Heyv",
+   "Sun": "Roj",
+   "Star": "Stêr",
+   "Nebula": "Nebuloz"
+  },
+  "la": {
+   "Rain": "Pluvia",
+   "Snow": "Nix",
+   "Fog": "Nebula",
+   "Storm": "Procella",
+   "Cloud": "Nubes",
+   "Wind": "Ventus",
+   "Moon": "Luna",
+   "Sun": "Sol",
+   "Star": "Stella",
+   "Nebula": "Nebula"
+  },
+  "lb": {
+   "Rain": "Reen",
+   "Snow": "Schnéi",
+   "Cloud": "Wollek",
+   "Moon": "Äerdmound",
+   "Sun": "Sonn",
+   "Star": "Stär",
+   "Nebula": "Niwwel"
+  },
+  "lt": {
+   "Rain": "Lietus",
+   "Snow": "Sniegas",
+   "Fog": "Rūkas",
+   "Storm": "Audra",
+   "Cloud": "Debesis",
+   "Wind": "Vėjas",
+   "Moon": "Mėnulis",
+   "Sun": "Saulė",
+   "Star": "Žvaigždė",
+   "Nebula": "Ūkas"
+  },
+  "lv": {
+   "Rain": "Lietus",
+   "Snow": "Sniegs",
+   "Fog": "Migla",
+   "Storm": "Vētra",
+   "Cloud": "Mākoņi",
+   "Wind": "Vējš",
+   "Moon": "Mēness",
+   "Sun": "Saule",
+   "Star": "Zvaigzne",
+   "Nebula": "Miglājs"
+  },
+  "mg": {
+   "Rain": "Orana",
+   "Snow": "Oram-panala",
+   "Fog": "Zavona",
+   "Cloud": "Rahona",
+   "Wind": "Rivotra mitsoka",
+   "Moon": "Volana",
+   "Sun": "Masoandro",
+   "Star": "Kintana"
+  },
+  "mi": {
+   "Rain": "Ua",
+   "Moon": "Te Marama",
+   "Sun": "Te Rā",
+   "Star": "Whetū"
+  },
+  "ms": {
+   "Rain": "Hujan",
+   "Snow": "Salji",
+   "Fog": "Kabut",
+   "Storm": "Ribut",
+   "Cloud": "Awan",
+   "Wind": "Angin",
+   "Moon": "Bulan",
+   "Sun": "Matahari",
+   "Star": "Bintang",
+   "Nebula": "Nebula"
+  },
+  "nl": {
+   "Rain": "Regen",
+   "Snow": "Sneeuw",
+   "Fog": "Mist",
+   "Storm": "Storm",
+   "Cloud": "Wolk",
+   "Wind": "Wind",
+   "Moon": "Maan",
+   "Sun": "Zon",
+   "Star": "Ster",
+   "Nebula": "Nevels en gaswolken"
+  },
+  "pl": {
+   "Rain": "Deszcz",
+   "Snow": "Śnieg",
+   "Fog": "Mgła",
+   "Storm": "Sztorm",
+   "Cloud": "Chmura",
+   "Wind": "Wiatr",
+   "Moon": "Księżyc",
+   "Sun": "Słońce",
+   "Star": "Gwiazda",
+   "Nebula": "Mgławica"
+  },
+  "pt": {
+   "Rain": "Chuva",
+   "Snow": "Neve",
+   "Fog": "Nevoeiro",
+   "Storm": "Tempestade",
+   "Cloud": "Nuvem",
+   "Wind": "Vento",
+   "Moon": "Lua",
+   "Sun": "Sol",
+   "Star": "Estrela",
+   "Nebula": "Nebulosa"
+  },
+  "ro": {
+   "Rain": "Ploaie",
+   "Snow": "Zăpadă",
+   "Fog": "Ceață",
+   "Storm": "Furtună",
+   "Cloud": "Nor",
+   "Wind": "Vânt",
+   "Moon": "Luna",
+   "Sun": "Soare",
+   "Star": "Stea",
+   "Nebula": "Nebuloasă"
+  },
+  "rw": {
+   "Rain": "Imvura",
+   "Snow": "Urubura",
+   "Wind": "Umuyaga",
+   "Sun": "Izuba"
+  },
+  "sk": {
+   "Rain": "Dážď",
+   "Snow": "Sneh",
+   "Fog": "Hmla",
+   "Cloud": "Oblak",
+   "Wind": "Vietor",
+   "Moon": "Mesiac",
+   "Sun": "Slnko",
+   "Star": "Hviezda",
+   "Nebula": "Hmlovina"
+  },
+  "sl": {
+   "Rain": "Dež",
+   "Snow": "Sneg",
+   "Fog": "Megla",
+   "Storm": "Vihar",
+   "Cloud": "Oblak",
+   "Wind": "Veter",
+   "Moon": "Luna",
+   "Sun": "Sonce",
+   "Star": "Zvezda",
+   "Nebula": "Meglica"
+  },
+  "so": {
+   "Rain": "Roob",
+   "Cloud": "Caad",
+   "Wind": "Dabeyl",
+   "Moon": "Bil",
+   "Sun": "Qorax",
+   "Star": "Xidig"
+  },
+  "sq": {
+   "Rain": "Shiu",
+   "Snow": "Dëbora",
+   "Fog": "Mjegulla",
+   "Storm": "Stuhia",
+   "Cloud": "Reja",
+   "Wind": "Era",
+   "Moon": "Hëna",
+   "Sun": "Dielli",
+   "Star": "Ylli"
+  },
+  "su": {
+   "Rain": "Hujan",
+   "Snow": "Salju",
+   "Fog": "Pepedut",
+   "Cloud": "Méga",
+   "Wind": "Angin",
+   "Moon": "Bulan",
+   "Sun": "Panonpoé",
+   "Nebula": "Nébula"
+  },
+  "sv": {
+   "Rain": "Regn",
+   "Snow": "Snö",
+   "Fog": "Dimma",
+   "Storm": "Storm",
+   "Cloud": "Moln",
+   "Wind": "Vind",
+   "Moon": "Månen",
+   "Sun": "Solen",
+   "Star": "Stjärna",
+   "Nebula": "Nebulosa"
+  },
+  "sw": {
+   "Rain": "Mvua",
+   "Snow": "Theluji",
+   "Fog": "Ukungu",
+   "Storm": "Dhoruba",
+   "Cloud": "Wingu",
+   "Wind": "Upepo",
+   "Moon": "Mwezi",
+   "Sun": "Jua",
+   "Star": "Nyota",
+   "Nebula": "Nebula"
+  },
+  "tl": {
+   "Rain": "Ulan",
+   "Snow": "Niyebe",
+   "Fog": "Ulop",
+   "Cloud": "Ulap",
+   "Wind": "Hangin",
+   "Moon": "Buwan",
+   "Sun": "Araw",
+   "Star": "Bituin",
+   "Nebula": "Nebula"
+  },
+  "tr": {
+   "Rain": "Yağmur",
+   "Snow": "Kar",
+   "Fog": "Sis",
+   "Storm": "Fırtına",
+   "Cloud": "Bulut",
+   "Wind": "Rüzgâr",
+   "Moon": "Ay",
+   "Sun": "Güneş",
+   "Star": "Yıldız",
+   "Nebula": "Bulutsu"
+  },
+  "uz": {
+   "Rain": "Yomgʻir",
+   "Snow": "Qor",
+   "Fog": "Tuman",
+   "Cloud": "Bulut",
+   "Wind": "Shamol",
+   "Moon": "Oy",
+   "Sun": "Quyosh",
+   "Star": "Yulduz",
+   "Nebula": "Tumanliklar"
+  },
+  "vi": {
+   "Rain": "Mưa",
+   "Snow": "Tuyết",
+   "Fog": "Sương mù",
+   "Storm": "Bão",
+   "Cloud": "Mây",
+   "Wind": "Gió",
+   "Moon": "Mặt Trăng",
+   "Sun": "Mặt Trời",
+   "Star": "Sao",
+   "Nebula": "Tinh vân"
+  },
+  "xh": {
+   "Rain": "Imvula",
+   "Cloud": "Amafu",
+   "Sun": "Ilanga",
+   "Star": "Inkwenkwezi"
+  },
+  "yo": {
+   "Rain": "Òjò",
+   "Storm": "Ìjì",
+   "Moon": "Òṣùpá",
+   "Sun": "Òrùn",
+   "Star": "Ìràwọ̀"
+  },
+  "zu": {
+   "Rain": "Imvula",
+   "Snow": "Umkhithiko",
+   "Cloud": "Amafu",
+   "Moon": "INyanga",
+   "Sun": "Ilanga",
+   "Star": "Inkanyezi",
+   "Nebula": "UmQongo"
+  },
+  "sn": {
+   "Snow": "Sinowo",
+   "Fog": "Bvungapfunga",
+   "Wind": "Mhepo",
+   "Moon": "Mwedzi muChadenga",
+   "Sun": "Zuva",
+   "Star": "Nyenyedzi"
+  },
+  "co": {
+   "Cloud": "Nivulu",
+   "Moon": "Luna",
+   "Sun": "Soli",
+   "Nebula": "Nebulosa"
+  },
+  "haw": {
+   "Moon": "Mahina",
+   "Sun": "Lā",
+   "Star": "Hōkū"
+  },
+  "ig": {
+   "Moon": "Ọnwa",
+   "Star": "Kpakpando",
+   "Nebula": "Nebula"
+  },
+  "mt": {
+   "Moon": "Qamar",
+   "Sun": "Xemx",
+   "Star": "Stilla"
+  },
+  "sm": {
+   "Moon": "Masina",
+   "Sun": "La"
+  },
+  "ny": {
+   "Sun": "Dzuwa"
+  }
+ },
+ "absent": [
+  [
+   "Internet",
+   "Unexpected token 'Y', \"You are ma\"... is not valid JSON"
+  ],
+  [
+   "Sky",
+   "Unexpected token 'Y', \"You are ma\"... is not valid JSON"
+  ],
+  [
+   "Fire",
+   "Unexpected token 'Y', \"You are ma\"... is not valid JSON"
+  ],
+  [
+   "Water",
+   "Unexpected token 'Y', \"You are ma\"... is not valid JSON"
+  ],
+  [
+   "Forest",
+   "Unexpected token 'Y', \"You are ma\"... is not valid JSON"
+  ],
+  [
+   "Mountain",
+   "Unexpected token 'Y', \"You are ma\"... is not valid JSON"
+  ],
+  [
+   "River",
+   "Unexpected token 'Y', \"You are ma\"... is not valid JSON"
+  ],
+  [
+   "Tree",
+   "Unexpected token 'Y', \"You are ma\"... is not valid JSON"
+  ],
+  [
+   "Flower",
+   "Unexpected token 'Y', \"You are ma\"... is not valid JSON"
+  ],
+  [
+   "Light",
+   "Unexpected token 'Y', \"You are ma\"... is not valid JSON"
+  ]
+ ],
+ "sources_tried": {
+  "wikipedia_interlanguage": "Worked: 60 locales, 1 to 10 concrete nouns each, a curated title per language.",
+  "cldr": "Checked 2026-12-14 and it does not carry these words. cldr-misc characterLabels holds character-set labels ('{0} enclosed', 'strokes'), and cldr-annotations holds emoji annotations; neither contains an interface verb like copy/paste/delete, and neither has anything for Padding, Card, Section, Heading or Admin. So CLDR is not the source for the twenty interface nouns.",
+  "microsoft_terminology": "The Language Portal's SOAP endpoint (api.terminology.microsoft.com) did not answer from this sandbox - the request failed before a status came back. Their bulk TBX export is the realistic route and it is a download with a licence and a size, so it is a decision rather than something to fetch here."
+ },
+ "ui_nouns": {
+  "note": "These five have no curated source that this lane could reach, so they stay English in every language and are listed here as a decision rather than left looking like a gap. A reader or a downloaded terminology file is what would move them.",
+  "words": [
+   "Padding",
+   "Card",
+   "Section",
+   "Heading",
+   "Admin",
+   "Feature card",
+   "Element ID",
+   "Background",
+   "Text"
+  ]
+ }
+}

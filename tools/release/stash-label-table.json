@@ -1,0 +1,890 @@
+{
+ "what": "STASH label cells resolved from AOSP, the platform own translations, per cell with its source. 19 filled, 36 where the platform itself uses the English word, 80 uncovered with reasons.",
+ "concept_map": {
+  "sheet.video": "mime_type_video",
+  "sheet.audio": "mime_type_audio",
+  "lib.folder": "mime_type_folder",
+  "queue.cancel": "lockscreen_transport_stop_description",
+  "home.recent": "recent_tasks_title",
+  "home.paste": "paste",
+  "queue.open": "lockscreen_transport_play_description",
+  "nav.settings": "global_action_settings",
+  "set.title": "global_action_settings",
+  "nav.home": "accessibility_system_action_home_label",
+  "lib.open": "whichViewApplicationLabel",
+  "sheet.cancel": "cancel",
+  "lib.share": "share",
+  "lib.delete": "delete"
+ },
+ "filled": [
+  {
+   "locale": "af",
+   "key": "lib.folder",
+   "english": "Folder",
+   "value": "Vouer",
+   "source": "AOSP platform_frameworks_base values-af/strings.xml name=mime_type_folder"
+  },
+  {
+   "locale": "bs",
+   "key": "sheet.video",
+   "english": "Video",
+   "value": "Videozapis",
+   "source": "AOSP platform_frameworks_base values-bs/strings.xml name=mime_type_video"
+  },
+  {
+   "locale": "bs",
+   "key": "sheet.audio",
+   "english": "Audio",
+   "value": "Zvučni zapis",
+   "source": "AOSP platform_frameworks_base values-bs/strings.xml name=mime_type_audio"
+  },
+  {
+   "locale": "ca",
+   "key": "home.recent",
+   "english": "Recent",
+   "value": "Recents",
+   "source": "AOSP platform_frameworks_base values-ca/strings.xml name=recent_tasks_title"
+  },
+  {
+   "locale": "de",
+   "key": "sheet.audio",
+   "english": "Audio",
+   "value": "Audiodatei",
+   "source": "AOSP platform_frameworks_base values-de/strings.xml name=mime_type_audio"
+  },
+  {
+   "locale": "hr",
+   "key": "sheet.video",
+   "english": "Video",
+   "value": "Videozapis",
+   "source": "AOSP platform_frameworks_base values-hr/strings.xml name=mime_type_video"
+  },
+  {
+   "locale": "hr",
+   "key": "sheet.audio",
+   "english": "Audio",
+   "value": "Zvuk",
+   "source": "AOSP platform_frameworks_base values-hr/strings.xml name=mime_type_audio"
+  },
+  {
+   "locale": "ky",
+   "key": "sheet.video",
+   "english": "Video",
+   "value": "Видео",
+   "source": "AOSP platform_frameworks_base values-ky/strings.xml name=mime_type_video"
+  },
+  {
+   "locale": "ky",
+   "key": "queue.open",
+   "english": "Play",
+   "value": "Ойнотуу",
+   "source": "AOSP platform_frameworks_base values-ky/strings.xml name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "ky",
+   "key": "lib.open",
+   "english": "Open",
+   "value": "Ачуу",
+   "source": "AOSP platform_frameworks_base values-ky/strings.xml name=whichViewApplicationLabel"
+  },
+  {
+   "locale": "lv",
+   "key": "queue.cancel",
+   "english": "Stop",
+   "value": "Apturēt",
+   "source": "AOSP platform_frameworks_base values-lv/strings.xml name=lockscreen_transport_stop_description"
+  },
+  {
+   "locale": "nl",
+   "key": "queue.cancel",
+   "english": "Stop",
+   "value": "Stoppen",
+   "source": "AOSP platform_frameworks_base values-nl/strings.xml name=lockscreen_transport_stop_description"
+  },
+  {
+   "locale": "ro",
+   "key": "home.recent",
+   "english": "Recent",
+   "value": "Recente",
+   "source": "AOSP platform_frameworks_base values-ro/strings.xml name=recent_tasks_title"
+  },
+  {
+   "locale": "ro",
+   "key": "sheet.video",
+   "english": "Video",
+   "value": "Videoclip",
+   "source": "AOSP platform_frameworks_base values-ro/strings.xml name=mime_type_video"
+  },
+  {
+   "locale": "ro",
+   "key": "lib.folder",
+   "english": "Folder",
+   "value": "Dosar",
+   "source": "AOSP platform_frameworks_base values-ro/strings.xml name=mime_type_folder"
+  },
+  {
+   "locale": "sk",
+   "key": "queue.cancel",
+   "english": "Stop",
+   "value": "Zastaviť",
+   "source": "AOSP platform_frameworks_base values-sk/strings.xml name=lockscreen_transport_stop_description"
+  },
+  {
+   "locale": "sl",
+   "key": "sheet.video",
+   "english": "Video",
+   "value": "Videoposnetek",
+   "source": "AOSP platform_frameworks_base values-sl/strings.xml name=mime_type_video"
+  },
+  {
+   "locale": "sl",
+   "key": "queue.cancel",
+   "english": "Stop",
+   "value": "Ustavi",
+   "source": "AOSP platform_frameworks_base values-sl/strings.xml name=lockscreen_transport_stop_description"
+  },
+  {
+   "locale": "sq",
+   "key": "home.paste",
+   "english": "Paste",
+   "value": "Ngjit",
+   "source": "AOSP platform_frameworks_base values-sq/strings.xml name=paste"
+  }
+ ],
+ "platform_says_english": [
+  {
+   "locale": "af",
+   "key": "sheet.video",
+   "english": "Video",
+   "value": "Video",
+   "source": "AOSP values-af name=mime_type_video"
+  },
+  {
+   "locale": "af",
+   "key": "queue.cancel",
+   "english": "Stop",
+   "value": "Stop",
+   "source": "AOSP values-af name=lockscreen_transport_stop_description"
+  },
+  {
+   "locale": "az",
+   "key": "sheet.video",
+   "english": "Video",
+   "value": "Video",
+   "source": "AOSP values-az name=mime_type_video"
+  },
+  {
+   "locale": "az",
+   "key": "sheet.audio",
+   "english": "Audio",
+   "value": "Audio",
+   "source": "AOSP values-az name=mime_type_audio"
+  },
+  {
+   "locale": "bs",
+   "key": "lib.folder",
+   "english": "Folder",
+   "value": "Folder",
+   "source": "AOSP values-bs name=mime_type_folder"
+  },
+  {
+   "locale": "cs",
+   "key": "sheet.video",
+   "english": "Video",
+   "value": "Video",
+   "source": "AOSP values-cs name=mime_type_video"
+  },
+  {
+   "locale": "da",
+   "key": "sheet.video",
+   "english": "Video",
+   "value": "Video",
+   "source": "AOSP values-da name=mime_type_video"
+  },
+  {
+   "locale": "da",
+   "key": "queue.cancel",
+   "english": "Stop",
+   "value": "Stop",
+   "source": "AOSP values-da name=lockscreen_transport_stop_description"
+  },
+  {
+   "locale": "de",
+   "key": "sheet.video",
+   "english": "Video",
+   "value": "Video",
+   "source": "AOSP values-de name=mime_type_video"
+  },
+  {
+   "locale": "es",
+   "key": "sheet.audio",
+   "english": "Audio",
+   "value": "Audio",
+   "source": "AOSP values-es name=mime_type_audio"
+  },
+  {
+   "locale": "et",
+   "key": "sheet.video",
+   "english": "Video",
+   "value": "Video",
+   "source": "AOSP values-et name=mime_type_video"
+  },
+  {
+   "locale": "fi",
+   "key": "sheet.video",
+   "english": "Video",
+   "value": "Video",
+   "source": "AOSP values-fi name=mime_type_video"
+  },
+  {
+   "locale": "fr",
+   "key": "sheet.audio",
+   "english": "Audio",
+   "value": "Audio",
+   "source": "AOSP values-fr name=mime_type_audio"
+  },
+  {
+   "locale": "gl",
+   "key": "sheet.audio",
+   "english": "Audio",
+   "value": "Audio",
+   "source": "AOSP values-gl name=mime_type_audio"
+  },
+  {
+   "locale": "it",
+   "key": "sheet.video",
+   "english": "Video",
+   "value": "Video",
+   "source": "AOSP values-it name=mime_type_video"
+  },
+  {
+   "locale": "it",
+   "key": "sheet.audio",
+   "english": "Audio",
+   "value": "Audio",
+   "source": "AOSP values-it name=mime_type_audio"
+  },
+  {
+   "locale": "lv",
+   "key": "sheet.video",
+   "english": "Video",
+   "value": "Video",
+   "source": "AOSP values-lv name=mime_type_video"
+  },
+  {
+   "locale": "lv",
+   "key": "sheet.audio",
+   "english": "Audio",
+   "value": "Audio",
+   "source": "AOSP values-lv name=mime_type_audio"
+  },
+  {
+   "locale": "ms",
+   "key": "sheet.video",
+   "english": "Video",
+   "value": "Video",
+   "source": "AOSP values-ms name=mime_type_video"
+  },
+  {
+   "locale": "ms",
+   "key": "sheet.audio",
+   "english": "Audio",
+   "value": "Audio",
+   "source": "AOSP values-ms name=mime_type_audio"
+  },
+  {
+   "locale": "nl",
+   "key": "home.recent",
+   "english": "Recent",
+   "value": "Recent",
+   "source": "AOSP values-nl name=recent_tasks_title"
+  },
+  {
+   "locale": "nl",
+   "key": "sheet.video",
+   "english": "Video",
+   "value": "Video",
+   "source": "AOSP values-nl name=mime_type_video"
+  },
+  {
+   "locale": "nl",
+   "key": "sheet.audio",
+   "english": "Audio",
+   "value": "Audio",
+   "source": "AOSP values-nl name=mime_type_audio"
+  },
+  {
+   "locale": "pl",
+   "key": "lib.folder",
+   "english": "Folder",
+   "value": "Folder",
+   "source": "AOSP values-pl name=mime_type_folder"
+  },
+  {
+   "locale": "ro",
+   "key": "sheet.audio",
+   "english": "Audio",
+   "value": "Audio",
+   "source": "AOSP values-ro name=mime_type_audio"
+  },
+  {
+   "locale": "sk",
+   "key": "sheet.video",
+   "english": "Video",
+   "value": "Video",
+   "source": "AOSP values-sk name=mime_type_video"
+  },
+  {
+   "locale": "sq",
+   "key": "sheet.video",
+   "english": "Video",
+   "value": "Video",
+   "source": "AOSP values-sq name=mime_type_video"
+  },
+  {
+   "locale": "sq",
+   "key": "sheet.audio",
+   "english": "Audio",
+   "value": "Audio",
+   "source": "AOSP values-sq name=mime_type_audio"
+  },
+  {
+   "locale": "sv",
+   "key": "sheet.video",
+   "english": "Video",
+   "value": "Video",
+   "source": "AOSP values-sv name=mime_type_video"
+  },
+  {
+   "locale": "sw",
+   "key": "sheet.video",
+   "english": "Video",
+   "value": "Video",
+   "source": "AOSP values-sw name=mime_type_video"
+  },
+  {
+   "locale": "tl",
+   "key": "sheet.video",
+   "english": "Video",
+   "value": "Video",
+   "source": "AOSP values-tl name=mime_type_video"
+  },
+  {
+   "locale": "tl",
+   "key": "sheet.audio",
+   "english": "Audio",
+   "value": "Audio",
+   "source": "AOSP values-tl name=mime_type_audio"
+  },
+  {
+   "locale": "tl",
+   "key": "lib.folder",
+   "english": "Folder",
+   "value": "Folder",
+   "source": "AOSP values-tl name=mime_type_folder"
+  },
+  {
+   "locale": "uz",
+   "key": "sheet.video",
+   "english": "Video",
+   "value": "Video",
+   "source": "AOSP values-uz name=mime_type_video"
+  },
+  {
+   "locale": "uz",
+   "key": "sheet.audio",
+   "english": "Audio",
+   "value": "Audio",
+   "source": "AOSP values-uz name=mime_type_audio"
+  },
+  {
+   "locale": "vi",
+   "key": "sheet.video",
+   "english": "Video",
+   "value": "Video",
+   "source": "AOSP values-vi name=mime_type_video"
+  }
+ ],
+ "uncovered": [
+  {
+   "locale": "bs",
+   "key": "set.theme_dark",
+   "english": "Dark",
+   "why": "no AOSP resource for this concept"
+  },
+  {
+   "locale": "bs",
+   "key": "set.theme_light",
+   "english": "Light",
+   "why": "no AOSP resource for this concept"
+  },
+  {
+   "locale": "da",
+   "key": "nav.queue",
+   "english": "Downloads",
+   "why": "no AOSP resource for this concept"
+  },
+  {
+   "locale": "da",
+   "key": "queue.title",
+   "english": "Downloads",
+   "why": "no AOSP resource for this concept"
+  },
+  {
+   "locale": "da",
+   "key": "lib.sort_type",
+   "english": "Type",
+   "why": "no AOSP resource for this concept"
+  },
+  {
+   "locale": "de",
+   "key": "nav.queue",
+   "english": "Downloads",
+   "why": "no AOSP resource for this concept"
+  },
+  {
+   "locale": "de",
+   "key": "queue.title",
+   "english": "Downloads",
+   "why": "no AOSP resource for this concept"
+  },
+  {
+   "locale": "de",
+   "key": "lib.sort_name",
+   "english": "Name",
+   "why": "no AOSP resource for this concept"
+  },
+  {
+   "locale": "eo",
+   "key": "sheet.video",
+   "english": "Video",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ga",
+   "key": "queue.cancel",
+   "english": "Stop",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "gd",
+   "key": "home.paste",
+   "english": "Paste",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ha",
+   "key": "sheet.audio",
+   "english": "Audio",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "haw",
+   "key": "nav.home",
+   "english": "Home",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "id",
+   "key": "sheet.video",
+   "english": "Video",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "id",
+   "key": "sheet.audio",
+   "english": "Audio",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ig",
+   "key": "sheet.audio",
+   "english": "Audio",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "jv",
+   "key": "sheet.video",
+   "english": "Video",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "jv",
+   "key": "sheet.audio",
+   "english": "Audio",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "jv",
+   "key": "lib.folder",
+   "english": "Folder",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ky",
+   "key": "lib.sort_type",
+   "english": "Type",
+   "why": "no AOSP resource for this concept"
+  },
+  {
+   "locale": "lb",
+   "key": "nav.queue",
+   "english": "Downloads",
+   "why": "no AOSP resource for this concept"
+  },
+  {
+   "locale": "lb",
+   "key": "home.paste",
+   "english": "Paste",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "lb",
+   "key": "sheet.video",
+   "english": "Video",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "lb",
+   "key": "sheet.audio",
+   "english": "Audio",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "lb",
+   "key": "queue.title",
+   "english": "Downloads",
+   "why": "no AOSP resource for this concept"
+  },
+  {
+   "locale": "lb",
+   "key": "queue.cancel",
+   "english": "Stop",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "mg",
+   "key": "nav.queue",
+   "english": "Downloads",
+   "why": "no AOSP resource for this concept"
+  },
+  {
+   "locale": "mg",
+   "key": "nav.status",
+   "english": "Statuses",
+   "why": "no AOSP resource for this concept"
+  },
+  {
+   "locale": "mg",
+   "key": "nav.settings",
+   "english": "Settings",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "mg",
+   "key": "sheet.video",
+   "english": "Video",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "mg",
+   "key": "sheet.audio",
+   "english": "Audio",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "mg",
+   "key": "queue.title",
+   "english": "Downloads",
+   "why": "no AOSP resource for this concept"
+  },
+  {
+   "locale": "mg",
+   "key": "queue.open",
+   "english": "Play",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "mg",
+   "key": "lib.sort_type",
+   "english": "Type",
+   "why": "no AOSP resource for this concept"
+  },
+  {
+   "locale": "mg",
+   "key": "set.title",
+   "english": "Settings",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "mt",
+   "key": "nav.queue",
+   "english": "Downloads",
+   "why": "no AOSP resource for this concept"
+  },
+  {
+   "locale": "mt",
+   "key": "nav.settings",
+   "english": "Settings",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "mt",
+   "key": "sheet.video",
+   "english": "Video",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "mt",
+   "key": "queue.title",
+   "english": "Downloads",
+   "why": "no AOSP resource for this concept"
+  },
+  {
+   "locale": "mt",
+   "key": "queue.open",
+   "english": "Play",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "mt",
+   "key": "lib.folder",
+   "english": "Folder",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "mt",
+   "key": "set.title",
+   "english": "Settings",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "nl",
+   "key": "nav.queue",
+   "english": "Downloads",
+   "why": "no AOSP resource for this concept"
+  },
+  {
+   "locale": "nl",
+   "key": "queue.title",
+   "english": "Downloads",
+   "why": "no AOSP resource for this concept"
+  },
+  {
+   "locale": "no",
+   "key": "sheet.video",
+   "english": "Video",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "no",
+   "key": "lib.sort_type",
+   "english": "Type",
+   "why": "no AOSP resource for this concept"
+  },
+  {
+   "locale": "ny",
+   "key": "nav.library",
+   "english": "Library",
+   "why": "no AOSP resource for this concept"
+  },
+  {
+   "locale": "ny",
+   "key": "lib.title",
+   "english": "Library",
+   "why": "no AOSP resource for this concept"
+  },
+  {
+   "locale": "rw",
+   "key": "sheet.video",
+   "english": "Video",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "sm",
+   "key": "st.title",
+   "english": "WhatsApp statuses",
+   "why": "no AOSP resource for this concept"
+  },
+  {
+   "locale": "sn",
+   "key": "nav.library",
+   "english": "Library",
+   "why": "no AOSP resource for this concept"
+  },
+  {
+   "locale": "sn",
+   "key": "nav.settings",
+   "english": "Settings",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "sn",
+   "key": "home.paste",
+   "english": "Paste",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "sn",
+   "key": "home.recent",
+   "english": "Recent",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "sn",
+   "key": "sheet.cancel",
+   "english": "Cancel",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "sn",
+   "key": "queue.queued",
+   "english": "Queued",
+   "why": "no AOSP resource for this concept"
+  },
+  {
+   "locale": "sn",
+   "key": "queue.running",
+   "english": "Downloading",
+   "why": "no AOSP resource for this concept"
+  },
+  {
+   "locale": "sn",
+   "key": "queue.open",
+   "english": "Play",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "sn",
+   "key": "lib.title",
+   "english": "Library",
+   "why": "no AOSP resource for this concept"
+  },
+  {
+   "locale": "sn",
+   "key": "lib.sort_date",
+   "english": "Newest",
+   "why": "no AOSP resource for this concept"
+  },
+  {
+   "locale": "sn",
+   "key": "lib.sort_size",
+   "english": "Size",
+   "why": "no AOSP resource for this concept"
+  },
+  {
+   "locale": "sn",
+   "key": "lib.sort_type",
+   "english": "Type",
+   "why": "no AOSP resource for this concept"
+  },
+  {
+   "locale": "sn",
+   "key": "lib.folder",
+   "english": "Folder",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "sn",
+   "key": "lib.share",
+   "english": "Share",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "sn",
+   "key": "lib.rename",
+   "english": "Rename",
+   "why": "no AOSP resource for this concept"
+  },
+  {
+   "locale": "sn",
+   "key": "lib.delete",
+   "english": "Delete",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "sn",
+   "key": "st.title",
+   "english": "WhatsApp statuses",
+   "why": "no AOSP resource for this concept"
+  },
+  {
+   "locale": "sn",
+   "key": "set.title",
+   "english": "Settings",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "sn",
+   "key": "set.theme",
+   "english": "Theme",
+   "why": "no AOSP resource for this concept"
+  },
+  {
+   "locale": "sn",
+   "key": "set.check_update",
+   "english": "App update",
+   "why": "no AOSP resource for this concept"
+  },
+  {
+   "locale": "sn",
+   "key": "set.install",
+   "english": "Install",
+   "why": "no AOSP resource for this concept"
+  },
+  {
+   "locale": "sn",
+   "key": "toast_saved",
+   "english": "Saved",
+   "why": "no AOSP resource for this concept"
+  },
+  {
+   "locale": "so",
+   "key": "sheet.video",
+   "english": "Video",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "so",
+   "key": "lib.folder",
+   "english": "Folder",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "st",
+   "key": "sheet.video",
+   "english": "Video",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "st",
+   "key": "sheet.audio",
+   "english": "Audio",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "su",
+   "key": "nav.status",
+   "english": "Statuses",
+   "why": "no AOSP resource for this concept"
+  },
+  {
+   "locale": "su",
+   "key": "sheet.video",
+   "english": "Video",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "su",
+   "key": "sheet.audio",
+   "english": "Audio",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "yo",
+   "key": "set.engine",
+   "english": "Download engine",
+   "why": "no AOSP resource for this concept"
+  }
+ ]
+}

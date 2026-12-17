@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "include": ["/*"],
+  "exclude": [
+    "/",
+    "/index.html",
+    "/sw.js",
+    "/version.json",
+    "/manifest.webmanifest",
+    "/favicon.ico",
+    "/favicon-16.png",
+    "/favicon-32.png",
+    "/icon-192.png",
+    "/icon-512.png",
+    "/apple-touch-icon.png",
+    "/logo-hdr.png",
+    "/mark-512.png",
+    "/fonts/*",
+    "/tess/*"
+  ]
+}

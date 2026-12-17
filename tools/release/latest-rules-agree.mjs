@@ -26,11 +26,42 @@ const PLATFORMS = ['windows', 'linux', 'linux-deb', 'mac', 'mac-intel', 'android
 const DEFAULT_FEED = 'https://datum-dl.pages.dev/versions.json';
 const DEFAULT_ROUTER = 'https://aethon-dl.aethongroup.workers.dev';
 
-/* The tag a /latest answer names, from its Location. A rule at the edge answers a bare 302 to
-   /gh/<owner>/<repo>/<tag>/<file>, so the tag is the segment after the repo. */
+/* The tag a /latest answer names, from its Location. A rule at the edge answers a bare 302, and the
+   redirect target has two shapes in service:
+     /gh/<owner>/<repo>/<tag>/<file>              - the branded path the site's own links use
+     /releases/download/<tag>/<file> on github.com - what the Worker answers today
+   Both name the same fact. Reading only the /gh shape made every row look stale on run 49406301585
+   (0 agree, 74 behind, each "answers nothing (HTTP 302)") while the edge was answering the right tag,
+   because a reader that recognises one shape and calls the rest nothing reports a defect it invented.
+   Anything of neither shape is still null, so an answer this check cannot read is never agreement. */
 export function tagOfLocation(location) {
-  const m = /\/gh\/[^/]+\/[^/]+\/([^/]+)\//.exec(String(location || ''));
-  return m ? decodeURIComponent(m[1]) : null;
+  const loc = String(location || '');
+  const branded = /\/gh\/[^/]+\/[^/]+\/([^/]+)\//.exec(loc);
+  if (branded) return decodeURIComponent(branded[1]);
+  const release = /\/releases\/download\/([^/]+)\//.exec(loc);
+  if (release) return decodeURIComponent(release[1]);
+  return null;
+}
+
+/* What a Location looks like, for the log, and nothing it could be hiding. A row that reads "answers nothing"
+   has a Location this file could not read a tag out of, and the log used to say only the status - so a
+   uniform 74 of 74 (run 49505012930, 2026-12-15) could not name its own cause without a rerun. This prints
+   the SHAPE: the scheme, the host, and each path segment either as itself when it is one of the fixed words
+   the routes are made of, or as <seg> when it is anything else (a tag, a file name, a signed token). The
+   query string and the fragment are never printed, only whether they were there. A shape is not a value: a
+   signed URL's secret lives in its query and in its opaque segments, and neither reaches the log.
+   It never decides anything; a null tag stays behind whatever shape it had. */
+const SHAPE_WORDS = new Set(['gh', 'releases', 'download', 'dl', 'latest', 'sha256', 'artifacts', 'version', 'kit']);
+export function locationShape(location) {
+  const loc = String(location || '');
+  if (!loc) return 'no location';
+  const m = /^(?:([a-z][a-z0-9+.-]*):)?(?:\/\/([^/?#]*))?([^?#]*)(\?[^#]*)?(#.*)?$/i.exec(loc);
+  if (!m) return 'unparsable location';
+  const scheme = m[1] ? m[1].toLowerCase() : '';
+  const host = m[2] ? m[2].replace(/^[^@]*@/, '').toLowerCase() : '';
+  const segs = (m[3] || '').split('/').filter((x) => x !== '').map((x) => (SHAPE_WORDS.has(x.toLowerCase()) ? x.toLowerCase() : '<seg>'));
+  const origin = host ? (scheme ? scheme + '://' : '//') + host : 'relative';
+  return origin + '/' + segs.join('/') + (m[4] ? ' [query omitted]' : '') + (m[5] ? ' [fragment omitted]' : '');
 }
 
 /* The comparison itself: feed rows in, edge answers in, three buckets out. Pure, so the self-test drives
@@ -50,7 +81,7 @@ export function compareRows(feed, edgeFor) {
         continue;
       }
       if (answer.tag === row.tag) { agree.push({ row: where, tag: row.tag }); continue; }
-      behind.push({ row: where, feed_tag: row.tag, edge_tag: answer.tag || null, status: answer.status });
+      behind.push({ row: where, feed_tag: row.tag, edge_tag: answer.tag || null, status: answer.status, shape: answer.tag ? undefined : (answer.shape || 'no shape recorded') });
     }
   }
   return { agree, behind, unmeasured };
@@ -85,6 +116,13 @@ export function verdict(counts) {
 
 function selfTest() {
   const failures = [];
+  // The rule this file was written to learn, and the one that found the reader defect on 2026-12-14:
+  // a uniform failure across every row is an instrument, not a product. A check whose failure mode is
+  // identical for every input is measuring its own assumptions. Run 49406301585 read 74 of 74 rows as
+  // "the edge answers nothing (HTTP 302)" while the edge was answering the right tag; nothing about the
+  // edge could produce 74 identical failures, and only a reader could. So each shape the edge may answer
+  // in gets a case here that fails when the shape is dropped, and an unrecognised shape stays unreadable
+  // rather than being accepted, because a reader that accepts anything passes everything.
   const feed = {
     products: {
       prism: { platforms: { android: { state: 'build', tag: 'prism-android-v1.0.126', file: 'P.apk' }, windows: { state: 'build', tag: 'prism-desktop-v1.0.126', file: 'P.exe' } } },
@@ -123,8 +161,29 @@ function selfTest() {
   // 5. the tag is read from the shape the edge actually answers
   if (tagOfLocation('https://datum-dl.pages.dev/gh/aethongroup/aethon-desktop/prism-android-v1.0.126/PRISM-Android-1.0.126-release.apk') !== 'prism-android-v1.0.126') failures.push('location: the tag was not read out of a /gh path');
   if (tagOfLocation('') !== null || tagOfLocation(null) !== null) failures.push('location: an empty location must read as no tag');
+  // 6. the second shape in service: the Worker answers the release asset itself. Run 49406301585 read
+  //    every one of these as "no tag" and called 74 correct rows stale. Both cases below fail if this
+  //    shape is dropped again: the first loses its tag, the second stops naming the stale one.
+  if (tagOfLocation('https://github.com/aethongroup/aethon-desktop/releases/download/prism-android-v1.0.126/PRISM-Android-1.0.126-release.apk') !== 'prism-android-v1.0.126') failures.push('location: the tag was not read out of a github releases/download path');
+  const staleAtGithub = compareRows(feed, (p, os) => ({ status: 302, tag: os === 'android' ? tagOfLocation('https://github.com/aethongroup/aethon-desktop/releases/download/prism-android-v1.0.125/PRISM-Android-1.0.125-release.apk') : feed.products[p].platforms[os].tag }));
+  if (staleAtGithub.behind.length !== 1 || staleAtGithub.behind[0].edge_tag !== 'prism-android-v1.0.125') failures.push('location: a stale tag behind a releases/download path must still be named, got ' + JSON.stringify(staleAtGithub.behind));
+  if (verdict(staleAtGithub) !== 1) failures.push('location: a stale tag behind a releases/download path must be red');
+  // and a shape this check does not know is still unreadable, not a pass
+  if (tagOfLocation('https://example.com/somewhere/else/file.apk') !== null) failures.push('location: an unknown shape must read as no tag');
+  // 5. the shape is logged, the secret is not, and a null tag stays behind. The signed asset URL is the shape
+  //    GitHub answers for a private download; its secret is in the query and the opaque segments.
+  const signed = 'https://release-assets.githubusercontent.com/github-production-release-asset/123456/abc-def?sp=r&sig=SECRETVALUE123&token=TOPSECRET#FRAGTOKEN9';
+  const sh = locationShape(signed);
+  if (/SECRETVALUE123|TOPSECRET|abc-def|123456|FRAGTOKEN9/.test(sh)) failures.push('shape: a secret or an opaque segment reached the log: ' + sh);
+  if (!/release-assets\.githubusercontent\.com/.test(sh) || !/\[query omitted\]/.test(sh) || !/\[fragment omitted\]/.test(sh)) failures.push('shape: host and the omitted markers must be named: ' + sh);
+  if (locationShape('/dl/ferry/windows') !== 'relative/dl/<seg>/<seg>') failures.push('shape: a relative /dl path must read relative/dl/<seg>/<seg>, got ' + locationShape('/dl/ferry/windows'));
+  if (locationShape('') !== 'no location') failures.push('shape: empty must say no location');
+  if (locationShape('https://user:pw@example.com/gh/o/r/t/f') .includes('pw')) failures.push('shape: userinfo reached the log');
+  const unread = compareRows(feed, (p, os) => ({ status: 302, tag: tagOfLocation(signed), shape: locationShape(signed) }));
+  if (unread.agree.length || unread.behind.length !== 3 || !unread.behind.every((b) => b.shape && !/SECRETVALUE123/.test(b.shape))) failures.push('shape: an unreadable Location must stay behind and carry its sanitized shape, got ' + JSON.stringify(unread.behind));
+  if (verdict(unread) !== 1) failures.push('shape: an unreadable Location must still be red');
   if (failures.length) { for (const f of failures) console.log('self-test FAIL: ' + f); process.exit(1); }
-  console.log('self-test: 3 rows agree, a stale rule is named with both tags, an unread edge is could-not-measure and never agreement, a behind row outranks an unmeasured one, a generation that skips the router deploy is RED, a landed deploy that catches up is green, and the tag is read out of the /gh path the edge answers');
+  console.log('self-test: 3 rows agree, a stale rule is named with both tags, an unread edge is could-not-measure and never agreement, a behind row outranks an unmeasured one, a generation that skips the router deploy is RED, a landed deploy that catches up is green, the tag is read out of both the /gh path and the github releases/download path the edge answers, a stale tag behind either is red, and an unknown shape is unreadable');
   process.exit(0);
 }
 
@@ -158,7 +217,7 @@ async function askEdge(product, os) {
   try {
     const res = await fetch(ROUTER + '/latest/' + product + '/' + os, { method: 'HEAD', redirect: 'manual' });
     const loc = res.headers.get('location');
-    if (res.status >= 300 && res.status < 400 && loc) return (answers[key] = { status: res.status, tag: tagOfLocation(loc), location: loc });
+    if (res.status >= 300 && res.status < 400 && loc) return (answers[key] = { status: res.status, tag: tagOfLocation(loc), location: loc, shape: locationShape(loc) });
     return (answers[key] = { couldNotMeasure: true, reason: 'the edge answered ' + res.status + ' with no location' });
   } catch (e) {
     return (answers[key] = { couldNotMeasure: true, reason: 'the edge could not be read: ' + String((e && e.message) || e) });
@@ -189,7 +248,10 @@ const code = verdict(counts);
 if (process.argv.includes('--json')) {
   console.log(JSON.stringify({ feed: FEED, router: ROUTER, verdict: code, agree: counts.agree.length, behind: counts.behind, unmeasured: counts.unmeasured }, null, 2));
 } else {
-  for (const b of counts.behind) console.log(`BEHIND: ${b.row} - the feed states ${b.feed_tag}, the edge answers ${b.edge_tag || 'nothing'} (HTTP ${b.status})`);
+  for (const b of counts.behind) console.log(`BEHIND: ${b.row} - the feed states ${b.feed_tag}, the edge answers ${b.edge_tag || 'nothing'} (HTTP ${b.status})${b.edge_tag ? '' : '; Location shape: ' + b.shape}`);
+  const shapes = {};
+  for (const b of counts.behind) if (!b.edge_tag) shapes[b.shape] = (shapes[b.shape] || 0) + 1;
+  for (const k of Object.keys(shapes)) console.log(`unreadable Location shape: ${shapes[k]} row(s) answered ${k}`);
   for (const u of counts.unmeasured) console.log(`COULD-NOT-MEASURE: ${u.row} - ${u.reason}`);
   console.log(`${counts.agree.length} row(s) agree, ${counts.behind.length} behind, ${counts.unmeasured.length} not measured`);
 }

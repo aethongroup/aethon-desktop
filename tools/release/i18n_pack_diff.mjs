@@ -5,6 +5,7 @@
 // fails, because it means something other than a value moved.
 import { execSync } from 'child_process';
 import fs from 'fs';
+import { whyFailed } from '../ci/child-failure.mjs';
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const pair = (k, v) => JSON.stringify(k) + ': ' + JSON.stringify(v);
@@ -66,13 +67,46 @@ if (process.argv.includes('--self-test')) {
   process.exit(all ? 0 : 1);
 }
 
-let failed = 0;
-for (const f of process.argv.slice(2)) {
+/* The repository, not '/tmp/m15' - a working directory from the day this was written. Every path was read
+   from there and every git call ran there, and the catch turned the resulting failure into "not in HEAD (new
+   file) - nothing to compare", so a run outside that machine said that about every file it was given and then
+   printed a pass. The verdict line at the bottom is the other half: with no file named it compared nothing and
+   still said "every change is a value". */
+const ROOT = process.cwd();
+const named = process.argv.slice(2);
+if (!named.length) {
+  console.log('COULD-NOT-RUN [pack diff]: no file was named, so nothing was compared. A skip is not a pass.');
+  process.exit(3);
+}
+let failed = 0, compared = 0, skipped = 0;
+const isJson = (t) => { try { JSON.parse(t); return true; } catch (e) { return false; } };
+for (const f of named) {
   let oldTxt;
-  try { oldTxt = execSync(`git show HEAD:${f}`, { cwd: '/tmp/m15' }).toString(); } catch (e) { console.log(`${f}: not in HEAD (new file) - nothing to compare`); continue; }
-  const { problems, changed, added } = check(oldTxt, fs.readFileSync('/tmp/m15/' + f, 'utf8'));
+  try {
+    oldTxt = execSync(`git show HEAD:${f}`, { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] }).toString();
+  } catch (e) {
+    const why = String((e && e.stderr) || (e && e.message) || '');
+    /* "Not in HEAD" is a fact about the file; "git could not run here" is a fact about the reader. Only the
+       first one is allowed to continue. */
+    if (/does not exist in|exists on disk, but not in|unknown revision|invalid object name|path .* does not exist/i.test(why)) {
+      console.log(`${f}: not in HEAD (new file) - nothing to compare`);
+      continue;
+    }
+    /* whyFailed, not the first stderr line: a catch that handles a failed child has to name the exit
+       status, and this one printed a trimmed string that said nothing about whether git refused the
+       file or never ran. The lint at tools/ci/lint-child-failures.py names this file by line for it. */
+    console.log(`COULD-NOT-RUN [pack diff]: git could not read ${f} from HEAD here: ${whyFailed(e, 1)}`);
+    process.exit(3);
+  }
+  const newTxt = fs.readFileSync(`${ROOT}/${f}`, 'utf8');
+  /* A file that is not a JSON pack is not a finding about the pack: naming a .mjs here used to read as "one of
+     the two is not valid JSON" and a FAIL. It is the wrong file, and it is counted as not compared. */
+  if (!isJson(oldTxt) || !isJson(newTxt)) { console.log(`${f}: not a JSON pack - nothing to compare`); skipped++; continue; }
+  compared++;
+  const { problems, changed, added } = check(oldTxt, newTxt);
   if (problems.length) { failed++; console.log(`${f}: FAIL`); for (const p of problems.slice(0, 6)) console.log('   ' + p); }
   else console.log(`${f}: OK, ${changed} value(s) changed, ${added} key(s) appended, nothing else moved`);
 }
 if (failed) { console.log(`VERDICT FAIL [pack diff]: ${failed} file(s) changed something other than values`); process.exit(1); }
-console.log('VERDICT PASS [pack diff]: every change is a value');
+if (!compared) { console.log(`COULD-NOT-RUN [pack diff]: none of the ${skipped} file(s) named is a JSON pack, so nothing was compared. A skip is not a pass.`); process.exit(3); }
+console.log(`VERDICT PASS [pack diff]: every change in ${compared} pack(s) is a value` + (skipped ? `, ${skipped} file(s) not a pack` : ''));

@@ -1,0 +1,258 @@
+{
+ "locale": "de",
+ "why": "One term per interface noun for this language, so a label is decided once instead of translated again on every pass. Decided by the language lane (Instinct) on 2026-12-14; the status on each entry says how many independent paths produced the term, because agreement is not correctness - two engines that both echo the English agree perfectly.",
+ "nouns": {
+  "Showers": {
+   "english": "Showers",
+   "term": "Duschen",
+   "agreement": "3 of 3 paths",
+   "from": {
+    "fleet": [
+     "Duschen"
+    ],
+    "worker_m2m": "Duschen",
+    "google": "Duschen"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Storm": {
+   "english": "Storm",
+   "term": "Sturm",
+   "agreement": "3 of 3 paths",
+   "from": {
+    "fleet": [
+     "Sturm"
+    ],
+    "worker_m2m": "Sturm",
+    "google": "Sturm"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Fog": {
+   "english": "Fog",
+   "term": "Nebel",
+   "agreement": "3 of 3 paths",
+   "from": {
+    "fleet": [
+     "Nebel"
+    ],
+    "worker_m2m": "Nebel",
+    "google": "Nebel"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Rain": {
+   "english": "Rain",
+   "term": "Regen",
+   "agreement": "3 of 3 paths",
+   "from": {
+    "fleet": [
+     "Regen"
+    ],
+    "worker_m2m": "Regen",
+    "google": "Regen"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Snow": {
+   "english": "Snow",
+   "term": "Schnee",
+   "agreement": "3 of 3 paths",
+   "from": {
+    "fleet": [
+     "Schnee"
+    ],
+    "worker_m2m": "Schnee",
+    "google": "Schnee"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Admin": {
+   "english": "Admin",
+   "term": "Admin",
+   "agreement": "1 of 2 paths",
+   "from": {
+    "fleet": [],
+    "worker_m2m": "",
+    "google": "Admin"
+   },
+   "status": "proposed, one path only - needs a reader"
+  },
+  "Internet": {
+   "english": "Internet",
+   "term": "Das Internet",
+   "agreement": "1 of 2 paths",
+   "from": {
+    "fleet": [],
+    "worker_m2m": "Das Internet",
+    "google": "Internet"
+   },
+   "status": "proposed, one path only - needs a reader"
+  },
+  "OFFLINE": {
+   "english": "OFFLINE",
+   "term": "OFFLINE",
+   "agreement": "1 of 2 paths",
+   "from": {
+    "fleet": [],
+    "worker_m2m": "",
+    "google": "OFFLINE"
+   },
+   "status": "proposed, one path only - needs a reader"
+  },
+  "Pin": {
+   "english": "Pin",
+   "term": "Anpinnen",
+   "agreement": "1 of 3 paths",
+   "from": {
+    "fleet": [
+     "Anpinnen",
+     "Anheften"
+    ],
+    "worker_m2m": "Der Pin",
+    "google": "Stift"
+   },
+   "status": "proposed, one path only - needs a reader"
+  },
+  "App": {
+   "english": "App",
+   "term": "Die App",
+   "agreement": "1 of 2 paths",
+   "from": {
+    "fleet": [],
+    "worker_m2m": "Die App",
+    "google": "App"
+   },
+   "status": "proposed, one path only - needs a reader"
+  },
+  "Nebula": {
+   "english": "Nebula",
+   "term": "Nebel",
+   "agreement": "3 of 3 paths",
+   "from": {
+    "fleet": [
+     "Nebel"
+    ],
+    "worker_m2m": "Nebel",
+    "google": "Nebel"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Galaxy": {
+   "english": "Galaxy",
+   "term": "Galaxie",
+   "agreement": "1 of 3 paths",
+   "from": {
+    "fleet": [
+     "Galaxie"
+    ],
+    "worker_m2m": "Galaxien",
+    "google": "Galaxis"
+   },
+   "status": "proposed, one path only - needs a reader"
+  },
+  "Cloud Identity & Sync": {
+   "english": "Cloud Identity & Sync",
+   "term": "Cloud-Identität und Synchronisierung",
+   "agreement": "1 of 3 paths",
+   "from": {
+    "fleet": [
+     "Cloud-Identität und Synchronisierung"
+    ],
+    "worker_m2m": "",
+    "google": "Cloud-Identität und -Synchronisierung"
+   },
+   "status": "proposed, one path only - needs a reader"
+  },
+  "Kernel": {
+   "english": "Kernel",
+   "term": "Kernel",
+   "agreement": "1 of 2 paths",
+   "from": {
+    "fleet": [],
+    "worker_m2m": "",
+    "google": "Kernel"
+   },
+   "status": "proposed, one path only - needs a reader"
+  },
+  "Orbit": {
+   "english": "Orbit",
+   "term": "Umlaufbahn",
+   "agreement": "1 of 3 paths",
+   "from": {
+    "fleet": [
+     "Umlaufbahn"
+    ],
+    "worker_m2m": "Die Orbit",
+    "google": "Orbit"
+   },
+   "status": "proposed, one path only - needs a reader"
+  },
+  "Gradient": {
+   "english": "Gradient",
+   "term": "Verlauf",
+   "agreement": "1 of 3 paths",
+   "from": {
+    "fleet": [
+     "Verlauf",
+     "Farbverlauf"
+    ],
+    "worker_m2m": "Gradienten",
+    "google": "Gradient"
+   },
+   "status": "proposed, one path only - needs a reader"
+  },
+  "Dune": {
+   "english": "Dune",
+   "term": "Düne",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Düne"
+    ],
+    "worker_m2m": "",
+    "google": "Düne"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Zoom": {
+   "english": "Zoom",
+   "term": "Zoomen",
+   "agreement": "1 of 3 paths",
+   "from": {
+    "fleet": [
+     "Zoomen"
+    ],
+    "worker_m2m": "zum Zoom",
+    "google": "Zoom"
+   },
+   "status": "proposed, one path only - needs a reader"
+  },
+  "Auto": {
+   "english": "Auto",
+   "term": "Automatisch",
+   "agreement": "1 of 3 paths",
+   "from": {
+    "fleet": [
+     "Automatisch"
+    ],
+    "worker_m2m": "Das Auto",
+    "google": "Auto"
+   },
+   "status": "proposed, one path only - needs a reader"
+  },
+  "App Runtime": {
+   "english": "App Runtime",
+   "term": "App-Laufzeit",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "App-Laufzeit"
+    ],
+    "worker_m2m": "",
+    "google": "App-Laufzeit"
+   },
+   "status": "proposed, two paths agree"
+  }
+ }
+}
