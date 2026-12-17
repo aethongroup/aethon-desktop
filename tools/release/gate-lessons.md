@@ -3614,3 +3614,18 @@ listens for; the release is where the binaries land. Cutting a version means cre
 it, or by creating the ref at the commit - and a draft release beside it if the binaries are not ready.
 Publishing an empty release to make a tag appear is the wrong repair: it is a public release with nothing
 in it, and the download gate refuses it within ninety seconds, correctly.
+
+## A commit that says it carries new files has to show them
+
+`git commit -am` stages modified files only. A file that is new is untracked, so it is not staged, not
+committed, and the message that names it is describing an intention rather than a change.
+
+Measured twice on 2026-12-17. The second time is the one to remember: a commit titled as carrying two new
+updater modules carried only the two edited files, and `main` went out with `main.js` requiring
+`./updater.cjs` and no such file in the tree - a package that would fail at load, committed and pushed,
+with a green `git commit` and a message saying the opposite.
+
+The check is one line and it belongs before the push, not after: read the `--stat` of the commit you just
+made and confirm every file the message names is in it. `git add` the new files by name. A commit message
+that describes what moved is the point; a message that describes what was meant is worse than no message,
+because the next reader stops looking.
