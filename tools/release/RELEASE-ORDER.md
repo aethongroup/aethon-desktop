@@ -1,0 +1,42 @@
+# The order a PRISM release moves in, and why
+
+Measured on 17 December 2026, when 1.0.138 was cut and every gate refused in turn, each naming exactly the
+next thing to make. Written down because the order is not guessable and a chain whose order lives only in a
+conversation gets rediscovered by somebody with less patience, usually by reordering it to save a run.
+
+    payload  ->  the APK  ->  the site  ->  the desktop builds
+
+## Why each step precedes the next
+
+**The payload before the APK.** The Android build refuses to stamp a version the payload does not carry:
+"the payload is version 1.0.137 and this run would stamp 1.0.138. A number that moves without a payload is a
+repackage; declare repackage=true, or cut a payload tag." A repackage keeps the old version, so a new number
+needs new payload bytes.
+
+**The APK before the site.** The site deploy refuses to advertise a version with nothing installable behind
+it: "this deploy would advertise PRISM 1.0.138 with no published Android release carrying an APK behind it, so
+the site would claim a build nobody can install." A payload carrying the version satisfies half of that; the
+APK satisfies the other half.
+
+**The site before the desktop builds.** A desktop build compares the live page's build id against the payload's
+assets and refuses when they differ: "the live page is build v747b4fa and the payload's assets are vc92c1c2.
+This package would wrap one build's page over another's assets." So the page must be serving the payload's
+build before a package wraps it.
+
+## The side effect nobody asks for
+
+**Cutting a payload dispatches a desktop build.** `release-payload.yml` ends by dispatching
+`prism-desktop-v<version>` with `publish=true`. That is not a side effect to work around; it is the chain
+starting, and it is why a desktop run appears that nobody asked for. If you cut a payload at a version the
+live page does not serve yet, that dispatched build will refuse at the live-page comparison above - which is
+the chain telling you the order, not a build defect.
+
+## What this means in practice
+
+A PRISM version bump is four runs, and the first three can refuse for reasons that are all "not yet":
+
+1. `release-payload.yml` with the product and the new version;
+2. `prism-build-android.yml` with the payload tag it produced, the version, and a versionCode read from the
+   published APK's own manifest rather than incremented from a note;
+3. `prism-web-deploy.yml`, once the APK exists;
+4. the desktop build the payload dispatched, re-run if it refused at step 3's boundary.
