@@ -254,8 +254,15 @@ class Proof:
             near = []
             for name, verdict, detail, before, after, used in self.rows:
                 presses = ", ".join("%s (%s)" % (l, r) for l, r in (used or [])) or "-"
+                # A PIPE INSIDE A CELL BREAKS THE ROW. The evidence column now carries the page's own lines,
+                # and those lines are joined with " | " - so the 11:08 run's rows split into more cells than the
+                # table has columns and the renderer dropped the two connectivity readings off the end. The
+                # verdicts were right and the offline claim had no reading beside it, which is the same as no
+                # claim. Every cell is escaped on the way out.
+                def cell(v):
+                    return str(v if v not in (None, "") else "-").replace("|", "\\|").replace("\n", " ")
                 f.write("| %s | **%s** | %s | %s | %s | %s |\n"
-                        % (name, verdict, detail or "-", presses, before, after))
+                        % (cell(name), cell(verdict), cell(detail), cell(presses), cell(before), cell(after)))
                 for label, rule in (used or []):
                     if rule == "text with a short tail":
                         near.append("%s pressed %r by a near-match (%s)" % (name, label, rule))
