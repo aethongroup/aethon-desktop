@@ -250,13 +250,17 @@ for apk in "$APK_STORE" "$APK_FULL"; do
     rc=0
     out=$(timeout "${ATTEMPT_TIMEOUT:-180}" bash "$PROOF" --apk "$apk" --settle 4 2>&1) || rc=$?
     if [ "$rc" = 124 ]; then
-      echo "  slot $slot/$TOTAL: UNMEASURED try 1 - DID NOT FINISH within ${ATTEMPT_TIMEOUT:-180}s; retrying this slot once"
+      # WHICH WAIT RAN OUT IS ON THE LINES BELOW, so this line does not assert a number it cannot know: the proof
+      # now bounds its own `am start -W` (START_BOUND, 20s) and a stall there exits 124 long before this step's
+      # ${ATTEMPT_TIMEOUT:-180}s kill. Measured 2026-12-17 (run 50072312621): 12 of 27 slots stalled in that one
+      # command and each cost the whole 180s, 2160 of the 2400 seconds spent on slots that then passed in 2.6s.
+      echo "  slot $slot/$TOTAL: UNMEASURED try 1 - DID NOT FINISH; the reason is on the lines below (either the proof's own ${START_BOUND:-20}s bound on am start -W, or this step's ${ATTEMPT_TIMEOUT:-180}s attempt timeout); retrying this slot once"
       printf '%s\n' "$out" | sed 's/^/    /'
       adb uninstall "$pkg" >/dev/null 2>&1 || true
       rc=0
       out=$(timeout "${ATTEMPT_TIMEOUT:-180}" bash "$PROOF" --apk "$apk" --settle 4 2>&1) || rc=$?
       if [ "$rc" = 124 ]; then
-        reason="slot $slot/$TOTAL: UNMEASURED - both tries DID NOT FINISH within ${ATTEMPT_TIMEOUT:-180}s each"
+        reason="slot $slot/$TOTAL: UNMEASURED - both tries DID NOT FINISH; each try's own reason is on the lines below"
         echo "  $reason"
         printf '%s\n' "$out" | sed 's/^/    /'
         unmeasured=$((unmeasured + 1))

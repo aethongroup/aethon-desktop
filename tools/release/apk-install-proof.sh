@@ -36,6 +36,44 @@ MANIFEST=${MANIFEST_TOOL:-"python3 $(dirname "${BASH_SOURCE[0]}")/apk-manifest.p
 cannot() { echo "CANNOT MEASURE: $*"; exit 3; }
 fail() { echo "FAIL: $*"; exit 1; }
 
+# A BOUND ON THE WAIT ITSELF. `am start -W` waits for a launch it assumes will complete and has no bound of its
+# own, so a stall there does not look like a stall: it looks like a step that is still working. Measured
+# 2026-12-17 on run 50072312621: 12 of the 27 slots it reached stalled at exactly this command - the captured
+# output of every timed-out try stops at "launchable activity: ..." - and each stall ran until the caller's
+# 180s attempt timeout killed the whole proof: 2160 of the step's 2400 seconds spent on slots that then passed
+# in 2.6s on the retry. That is the instrument spending the budget, not the app failing, so the fix is to bound
+# the one command rather than loosen anything downstream.
+#
+# What a tripped bound does: it writes the reason, naming this command and this bound, and exits 124 - the code
+# the caller already treats as "this attempt did not finish", which retries the slot once and keeps the hang in
+# the log. So a stall is never a PASS and never a FAIL against the app, a retry that then passes stays evidence
+# that the stall was the instrument's, and a slot that stalls twice still refuses the publish.
+#
+# The bound sits well under the caller's 180s so this reason is written before that kill; START_BOUND moves it.
+# One pattern for whoever reads the next hang: the stalls came roughly every other slot, each following a slot
+# whose app already held the focus - a clue about the emulator's focus state, not something this bound claims
+# to fix.
+START_BOUND=${START_BOUND:-20}
+# timeout(1) is coreutils; macOS carries it as gtimeout. Where neither exists the command runs unbounded and
+# says so, rather than silently pretending to be bounded.
+AM_BOUND=$(command -v timeout 2>/dev/null || command -v gtimeout 2>/dev/null || true)
+
+am_start() {
+  local act="$1" out rc=0
+  if [ -n "$AM_BOUND" ]; then
+    out=$("$AM_BOUND" "$START_BOUND" $ADB shell am start -W -n "$act" 2>&1 | tr -d '\r') || rc=$?
+  else
+    echo "NOTE: no timeout(1) on this machine, so am start -W ran unbounded and a stall here costs the caller's whole attempt timeout"
+    out=$($ADB shell am start -W -n "$act" 2>&1 | tr -d '\r') || rc=$?
+  fi
+  if [ "$rc" = 124 ]; then
+    echo "CANNOT MEASURE: adb shell am start -W -n $act did not return within ${START_BOUND}s, so whether the app came up was never measured. This is the instrument's wait and not a verdict on the app: the same command on the same APK returned in about 2.6s on the retry in run 50072312621. The caller retries this slot once."
+    exit 124
+  fi
+  printf '%s' "$out"
+  return "$rc"
+}
+
 # THE THREE FACTS AND THE LAUNCHER'S OWN WINDOW, ON EVERY ATTEMPT - a pass carries them as well as a
 # refusal. Where the fact is a line or two, the log is the cheaper place to put it than an artifact: the
 # question "what did the window manager say" gets asked about passes too, and until now only a refusal
@@ -123,8 +161,13 @@ proof() {
   [ -n "$act" ] || fail "$pkg installed but the device resolves no launchable activity for it"
   echo "launchable activity: $act"
 
-  local started
-  started=$($ADB shell am start -W -n "$act" 2>&1 | tr -d '\r')
+  local started am_rc=0
+  started=$(am_start "$act") || am_rc=$?
+  # A tripped bound is the instrument, not the app: am_start already wrote the reason, and 124 is the code the
+  # caller treats as "did not finish, retry this slot once". Reaching the Status: ok test with a stall in hand
+  # would turn it into a FAIL against a build nothing measured.
+  [ "$am_rc" = 124 ] && { printf '%s
+' "$started"; exit 124; }
   # The whole answer, not its last four lines: "Status: ok" is the line above Activity/TotalTime/WaitTime and a
   # tail drops it, which is exactly the line that says whether the start was accepted at all.
   echo "$started"
@@ -159,7 +202,11 @@ proof() {
     # an app that is not resumed after being asked twice still FAILS, below.
     echo "  the app is not focused after the first start; asking the device once more to bring the task to the front"
     asks=2
-    $ADB shell am start -W -n "$act" 2>&1 | tr -d '\r' | sed 's/^/    retry: /' || true
+    local retry_out retry_rc=0
+    retry_out=$(am_start "$act" 2>&1) || retry_rc=$?
+    printf '%s
+' "$retry_out" | sed 's/^/    retry: /'
+    [ "$retry_rc" = 124 ] && exit 124
     waited=0
     while :; do
       focus=$($ADB shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" | tr -d '\r' | head -2)
@@ -404,7 +451,10 @@ proof_over_existing() {
   local act
   act=$($ADB shell cmd package resolve-activity --brief "$pkg" 2>/dev/null | tail -1 | tr -d '\r')
   [ -n "$act" ] || fail "the older build installed but the device resolves no launchable activity for it"
-  $ADB shell am start -W -n "$act" >/dev/null 2>&1
+  local older_start older_rc=0
+  older_start=$(am_start "$act" 2>&1) || older_rc=$?
+  if [ "$older_rc" = 124 ]; then printf '%s
+' "$older_start" | sed 's/^/  older: /'; exit 124; fi
   local waited=0 focus="" resumed=""
   while :; do
     focus=$($ADB shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | tr -d '\r' | head -1)
@@ -428,8 +478,10 @@ proof_over_existing() {
   local still
   still=$($ADB shell pm path "$pkg" 2>/dev/null | tr -d '\r')
   [ -n "$still" ] || fail "the install was refused and the copy that was already there is gone too - that is a worse outcome than the refusal and the phone is now without the app"
-  local started
-  started=$($ADB shell am start -W -n "$act" 2>&1 | tr -d '\r')
+  local started am_rc2=0
+  started=$(am_start "$act") || am_rc2=$?
+  [ "$am_rc2" = 124 ] && { printf '%s
+' "$started"; exit 124; }
   echo "$started" | tail -4 | sed 's/^/  restart: /'
   # What "still opens" means here, and it is not the same test as the first install. After a refused install
   # the window on top can legitimately be a system window - the installer's own dialog - while the app itself
@@ -491,7 +543,7 @@ $body
 EOF
     chmod +x "$dir/adb"
     touch "$dir/app.apk"
-    STATEDIR="$dir" ADB="$dir/adb" MANIFEST_TOOL="$dir/manifest" bash "${BASH_SOURCE[0]}" --apk "$dir/app.apk" --settle 0 >"$dir/out" 2>&1
+    STATEDIR="$dir" ADB="$dir/adb" MANIFEST_TOOL="$dir/manifest" START_BOUND="${ST_BOUND:-20}" bash "${BASH_SOURCE[0]}" --apk "$dir/app.apk" --settle 0 >"$dir/out" 2>&1
     local got=$?
     total=$((total+1))
     # One line per verdict, labelled as a self-test result: a case that passes and a case that fails are
@@ -530,6 +582,19 @@ esac'
            dumpsys) echo "  mCurrentFocus=Window{1 u0 app.sentrix/app.sentrix.MainActivity}" ;;
          esac ;;
 esac'
+  # THE BOUND ITSELF, because a bound nobody exercised is a sentence and not a mechanism: a start that never
+  # returns has to name the instrument and exit 124 (the caller retries the slot once), not hang the step and not
+  # fail the app. Two seconds here so the self-test stays quick; on a real run it is START_BOUND, 20s.
+  export ST_BOUND=2
+  run "am start hangs: the bound names the instrument and exits 124" 124 'case "$1" in
+  install) echo "Success" ;;
+  shell) case "$2" in
+           cmd) echo "app.sentrix/.MainActivity" ;;
+           dumpsys) case "$3" in package) echo "    versionCode=20231" ;; esac ;;
+           am) sleep 300 ;;
+         esac ;;
+esac'
+  unset ST_BOUND
   # Measured 2026-12-13 (run 49095431478): the app completed its launch and Android killed it with
   # reason=12 DEPENDENCY DIED beside a dying Play Services UI process. That is the device, so it must read
   # as could-not-measure and not as a red on the app.
