@@ -3856,3 +3856,20 @@ number in the baseline.
 Added 2026-12-17 in 405224c: `alhayat-room: 4`, the value products.json declares at
 alhayat-room/web/build. Nothing else changed, and the ratchet's own cases still refuse a regression, a
 store added below 3, a product removed from products.json, and a cut that moved nothing.
+
+## A removal commit shows the whole block it deletes, because the block may carry more than the thing you came for
+
+On 2026-12-17 a sweep removed secret guards from jobs that never read the secret. The reasoning was right in
+every case. In one of them - almahdy-site-deploy.yml, commit 3d688b2 - the deleted span also carried the
+`actions/checkout` step that sat above the guard, and nothing else in the job put the repository on disk. The
+next deploy (run 50055882974) died at "Say which commit of the product this deploys" with nothing checked out.
+The site lane restored the checkout and named the cause.
+
+The rule, from that: **a commit that removes a step states what else was in the block it removed**, and a
+removal whose diff touches a `uses:`, a `setup-*` or an `env:` line that is not part of the step being removed
+is two deletions and needs two justifications. The question is not only "was this guard pointless" but "what
+else was standing next to it".
+
+The audit that followed is the reason this is written down as a rule rather than an incident: of the 39 removal
+commits in that sweep, exactly one deleted anything besides the guard and its assertion - this one. A rule that
+is checked by reading 39 diffs once is worth writing down; a rule that is assumed is worth nothing.
