@@ -214,13 +214,19 @@ html[data-theme] .voice-card{
   border:1px solid color-mix(in srgb,var(--accent) 16%,var(--line)) !important;
 }
 
-/* ---------- 9. The account row: label, address, action ---------- */
+/* ---------- 9. The account row: label and action, then the address ---------- */
 
-/* The address is a value, not a button, and at 360 it is longer than the space between the label and the
-   sign-out control. It ellipsises rather than pushing either of them off the row, and it is kept
-   left-to-right in both languages because an address is not a sentence: flipping it would misread it. */
-.acct-row{display:flex !important;align-items:center !important;gap:10px !important;flex-wrap:nowrap !important;justify-content:flex-start !important}
-.acct-row > span:first-child{flex:0 0 auto !important}
-.acct-row .acct-val{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-  direction:ltr;unicode-bidi:plaintext;text-align:end;opacity:.72;font-size:13px;padding-inline-start:10px;margin-inline-start:12px !important}
-.acct-row .acct-out{flex:0 0 auto;white-space:nowrap}
+/* At 360 a label, a full address and a sign-out capsule cannot share a line: the address is left with
+   nothing and ellipsises into a word welded to the label. So the row is two lines - the label with the
+   sign-out capsule at its end, and the address on its own line beneath, readable in full. The address
+   stays left-to-right in both languages because an address is not a sentence, and it ellipsises rather
+   than wrapping if a longer one ever arrives. */
+.acct-row{display:grid !important;grid-template-columns:1fr auto !important;
+  grid-template-areas:"acctlabel acctout" "acctval acctval" !important;
+  column-gap:10px !important;row-gap:4px !important;align-items:center !important}
+.acct-row > span:first-child{grid-area:acctlabel !important;flex:none !important;margin:0 !important}
+.acct-row .acct-out{grid-area:acctout !important;justify-self:end !important;white-space:nowrap !important;flex:none !important}
+.acct-row .acct-val{grid-area:acctval !important;min-width:0 !important;overflow:hidden !important;
+  text-overflow:ellipsis !important;white-space:nowrap !important;direction:ltr !important;
+  unicode-bidi:plaintext !important;text-align:start !important;opacity:.72 !important;
+  font-size:13px !important;margin:0 !important;padding:0 !important}
