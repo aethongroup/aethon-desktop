@@ -3,10 +3,10 @@
   "name": "sentrix",
   "account_id": "958e5017e0e74e6858938ea978382ae9",
   "url": "https://sentrix.aethongroup.workers.dev",
-  "sha256": "5ac14509135495878ee6ed64995ac05dd35164a3bcf82cb726f494dba4118c8e",
-  "bytes": 6385252,
-  "fetched_at": "2026-12-17T11:55:38Z",
-  "fetched_by": "read from the Cloudflare API by ident-console-deploy.yml immediately after deploy run 50046824055; this is the script production serves",
+  "sha256": "206626b4a3051042421afaafebbd2fd8b6c1cd4bdd4c3d91897a56ce41a1eb40",
+  "bytes": 6416172,
+  "fetched_at": "2026-12-17T12:52:05Z",
+  "fetched_by": "read from the Cloudflare API by ident-console-deploy.yml immediately after deploy run 50057065067; this is the script production serves",
   "source_map": "absent: the script ends with a sourceMappingURL comment but the map was never stored, so this bundle cannot be reversed into the tool that produced it",
   "page": {
    "url": "https://sentrix.aethongroup.workers.dev",
@@ -502,6 +502,12 @@
    "bytes": 418354,
    "sha256": "19e7c2a6466f766c1e48fd3884c06f174b221d23c41312668d64948afad94cc6",
    "note": "the page changed at 12:16:54Z in f54013e3b (Programs tab, header select rule at every width) and grew from 402894 bytes to 418354. The tree is the truth, so page.sha256 and page.bytes follow it; the old value stays here: 402894 bytes, sha256 a1d4fefd9a00a0867c663be215fd17dc4cf16adaaa36a5920aa52e57004438b2, served at 11:55:50Z. served_sha256 still holds that served value until the next deploy rewrites it."
+  },
+  {
+   "at": "2026-12-17T12:52:05Z",
+   "bytes": 6416172,
+   "sha256": "206626b4a3051042421afaafebbd2fd8b6c1cd4bdd4c3d91897a56ce41a1eb40",
+   "note": "recorded at upload time by deploy run 50057065067"
   }
  ],
  "page": {
