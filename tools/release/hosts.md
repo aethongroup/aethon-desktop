@@ -66,6 +66,13 @@ This is the shape every host should have once it has a 404.html: the asset miss 
   `functions/api/auth/_lib.js`'s origin allowlist and in `tools/clients/verify-clients.mjs`'s header as
   the deleted project a stale client row pointed at. Nothing on the live site links to it; the only
   remaining references are docs. If you are about to type it, type `cortex-datum.pages.dev`.
+  What still trusted it, which the note above did not say: the deployed `cortex-cloud-api` Worker held
+  `omniverse-6av.pages.dev` as its **only** allowed origin (found 2026-12-17 by live probe: it answered
+  403 `origin_not_allowed` to `cortex-datum.pages.dev` and 200 to the dead host), so the auditor portal on
+  the live site could not sign in at all - the origin gate runs before auth. A deletion note that names a
+  dead address but not what still depended on it leaves the dependency live. The Worker config in this
+  repo now takes a comma-separated `ALLOWED_ORIGINS` covering the web, desktop and Android origins; check
+  the deployed var, not just the repo value, whenever this project is touched.
 - **The site's legal pages**: `datumhq.pages.dev/privacy` and `/terms` serve them. The old addresses
   `datum-legal.pages.dev/datum-site/privacy` and `/datum-site/terms` still answer, but only as a 301 to
   the site (followed on 2026-12-12). `datum-legal.pages.dev` still serves the IDENT product's own pages

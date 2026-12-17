@@ -16,8 +16,11 @@ tag = "v1"
 new_sqlite_classes = ["CortexRealtimeRoom"]
 
 [vars]
-# Set to the exact deployed CORTEX frontend origin. Never use * in production.
-ALLOWED_ORIGIN = "https://cortex-datum.pages.dev"
+# Exact origins only, comma-separated, one per shipped client: the web portal, the Android shell and
+# the desktop shell (app://omniverse). Never use * in production: a wildcard is refused as
+# misconfiguration. A single ALLOWED_ORIGIN is still honoured for older deployments, but it can only
+# serve one client, which leaves the other two refused.
+ALLOWED_ORIGINS = "https://cortex-datum.pages.dev,https://appassets.androidplatform.net,app://omniverse"
 
 # Optional independent audit-anchor storage. Create this R2 bucket, then uncomment:
 # [[r2_buckets]]
