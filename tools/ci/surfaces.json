@@ -45,7 +45,8 @@
       "repo": "aethongroup/aethon-desktop",
       "workflow": "cortex-web-deploy.yml",
       "doc": "https://cortex-datum.pages.dev/build.json",
-      "_doc_note": "build.json, not version.json: measured 2026-12-17, the tree's cortex/desk-src/app/version.json names source_commit 405224c8 and the host serves one naming 8f2fc028, so the deploy stamps that file - but the stamped document carries no run or time, so a reader cannot tell it from a committed copy. build.json is written by the deploy and names generated."
+      "_doc_note": "build.json, not version.json: measured 2026-12-17, the tree's cortex/desk-src/app/version.json names source_commit 405224c8 and the host serves one naming 8f2fc028, so the deploy stamps that file - but the stamped document carries no run or time, so a reader cannot tell it from a committed copy. build.json is written by the deploy and names generated.",
+      "note": "The fleet inventory also carried a second entry under `omniverse-6av`, CORTEX's project before it moved, marked not_on_this_account: true with a note that this check cannot see it. That project is deleted and its DNS does not resolve, so the entry declared a surface nothing serves and nothing could ever read, next to this entry that already named the live host. Removed 2026-12-17; the surface list and tools/ci/served-doc-commit-debt.txt carry one entry per surface, and this is CORTEX's."
     },
     {
       "surface": "aethongroup",
@@ -85,14 +86,6 @@
       "workflow": "",
       "host": "nur-bpc.pages.dev",
       "doc": "https://nur-bpc.pages.dev/version.json"
-    },
-    {
-      "surface": "omniverse-6av",
-      "project": "omniverse-6av",
-      "repo": "aethongroup/aethon-desktop",
-      "workflow": "",
-      "not_on_this_account": true,
-      "note": "not one of the ten projects on the account CF_API_TOKEN reads (measured 2026-12-15); it lives on another Cloudflare account, so this check cannot see it until that account has a token here"
     },
     {
       "surface": "almahdy-store",

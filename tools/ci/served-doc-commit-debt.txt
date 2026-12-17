@@ -16,5 +16,4 @@ orion-2t5      version.json names build 5ee1bbdc1063 and no commit
 alhayat-789    version.json names versionName 2.7.7 and no commit
 aethongroup    serves HTML at /version.json and /build.json, no JSON document to read
 datum-legal    serves no JSON document at /version.json or /build.json
-omniverse-6av  serves no JSON document, and has no row in the record either
 majlis         serves its own HTML at every path (catch-all route), no JSON document to read

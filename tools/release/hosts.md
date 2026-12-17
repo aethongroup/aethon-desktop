@@ -73,6 +73,16 @@ This is the shape every host should have once it has a 404.html: the asset miss 
   dead address but not what still depended on it leaves the dependency live. The Worker config in this
   repo now takes a comma-separated `ALLOWED_ORIGINS` covering the web, desktop and Android origins; check
   the deployed var, not just the repo value, whenever this project is touched.
+- **What a deletion note has to carry** (2026-12-17): the CORTEX move was recorded here on 2026-12-12, and the
+  dead address still had three live dependents. The deployed `cortex-cloud-api` Worker trusted it as its only
+  allowed origin. The `sentrix` Worker's program directory hands the CORTEX tile `https://omniverse-6av.pages.dev/`
+  on the public page at `sentrix.aethongroup.workers.dev`, so a shipped app linked a host that does not resolve;
+  that copy lives only in the deployed bundle, so the fix is a patch entry in
+  `tools/release/sentrix-site/patch-site-worker.py`, which patches the live script at deploy time. And
+  `tools/ci/surfaces.json` carried a second entry under the dead project's name, marked `not_on_this_account: true`
+  with a note that the check cannot see it, so the fleet inventory declared a surface nothing serves next to the
+  `cortex-datum` entry that had been correct all along; the dead entry is removed. When an address moves, the same
+  note lists what still points at it.
 - **The site's legal pages**: `datumhq.pages.dev/privacy` and `/terms` serve them. The old addresses
   `datum-legal.pages.dev/datum-site/privacy` and `/datum-site/terms` still answer, but only as a 301 to
   the site (followed on 2026-12-12). `datum-legal.pages.dev` still serves the IDENT product's own pages

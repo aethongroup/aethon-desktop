@@ -13,6 +13,10 @@ its version labels both resolved to the last Sentrix Android build (2.2.15) whil
 A patch that is already in the live script counts as applied, not as a missing anchor: the page was fixed by
 one deploy and every later run would otherwise fail on the anchors it had already replaced.
 
+An entry may carry a fifth element, True, when the anchor legitimately appears more than once in the bundle (the
+program directory is inlined twice, byte-identical). It is then replaced everywhere and the run reports the count.
+Every other entry still needs exactly one occurrence.
+
 usage: patch-site-worker.py <live script> <patched output>
 exit: 0 patched or already applied, 2 an anchor was missing (nothing is written), 3 an anchor appeared more than once
 """
@@ -107,9 +111,14 @@ PATCHES = [
         'const _rv = await routerVersion();\n      return new Response(JSON.stringify({ desk: v(r.desk), mac: v(r.mac), android: _rv || v(r.android) }), { headers: { "content-type": "application/json", "cache-control": "public, max-age=300" } });',
     ),
     (
-        "when the auth state cannot be read at all, the detail card does not keep claiming a workflow can be picked",
-        "if(!st){box.style.display='none';return loggedIn()}",
-        "if(!st){box.style.display='none';const _dd=$('#detail');if(_dd)_dd.style.display='none';return loggedIn()}",
+        # The program directory is inlined twice in the bundle (the Worker body and the console's copy of it) and
+        # both copies are byte-identical, so this anchor is replaced everywhere it appears instead of once. A fifth
+        # element of True is what allows that; every other entry still needs exactly one.
+        "the CORTEX tile points at the project that serves CORTEX, not at the one deleted on 2026-12-12",
+        '"id": "cortex","name": "CORTEX","line": "An integrated digital environment: OS, WORLD, NETWORK, IDENTITY, CREATOR, MARKET.","href": "https://omniverse-6av.pages.dev/"',
+        '"id": "cortex","name": "CORTEX","line": "An integrated digital environment: OS, WORLD, NETWORK, IDENTITY, CREATOR, MARKET.","href": "https://cortex-datum.pages.dev/"',
+        '"id": "cortex","name": "CORTEX","line": "An integrated digital environment: OS, WORLD, NETWORK, IDENTITY, CREATOR, MARKET.","href": "https://cortex-datum.pages.dev/"',
+        True,
     ),
 ]
 
@@ -120,6 +129,8 @@ def main() -> int:
     already = 0
     for entry in PATCHES:
         what, anchor, repl = entry[0], entry[1], entry[2]
+        # A fifth element of True means the anchor is legitimately repeated in the bundle and every copy is replaced.
+        every = bool(entry[4]) if len(entry) > 4 else False
         # An entry may carry a fourth element: a plain-ASCII marker proving the patch is in the live script.
         # Comparing the replacement itself fails when the replacement holds non-ASCII text (the live bundle
         # does not keep Arabic byte-identical to this file) or when the replacement is edited after a deploy.
@@ -136,11 +147,11 @@ def main() -> int:
             print("FAIL: anchor not found, nothing written: %s" % what)
             print("  looked for: %s" % anchor)
             return 2
-        if n > 1:
+        if n > 1 and not every:
             print("FAIL: anchor appears %d times, nothing written: %s" % (n, what))
             return 3
         text = text.replace(anchor, repl)
-        print("patched: %s" % what)
+        print("patched: %s%s" % (what, " (%d copies)" % n if n > 1 else ""))
     if already == len(PATCHES):
         print("nothing to patch: the live script already carries every patch")
     open(dst, "w", encoding="utf-8").write(text)
