@@ -134,6 +134,11 @@ jobs:
           # path (tools/release/i18n_coverage.mjs, i18n_product_gate.mjs, i18n_split_report.mjs), so it
           # ships in the package while the site does not serve it. Measured 2026-12-10: the mirror failed
           # on it as "a file the site does not serve", which was true and was not a defect in the site.
+          # PAYLOAD-STAMP.json is the same class and for the same reason: tools/release/desk-copy.mjs writes
+          # it beside the app files to record which web build this payload was cut from, the shell carries
+          # it, and the site never serves it. Measured 2026-12-16 on run 49763080353: the mirror refused the
+          # whole step with "files in the package that the site does not serve (1): PAYLOAD-STAMP.json",
+          # which reads as a mirror defect and was one file missing from this list.
           # THE WEB IS THE COMMIT'S, NOT WHATEVER IS LIVE. This step used to mirror the live site. On 2026-12-14
           # another lane's deploy put a different tree live (build 20261214185241, a 154-file manifest, no id) while
           # main held vb078b4e with 268 files, and this leg went red on "files in the package that the site does not
@@ -142,7 +147,7 @@ jobs:
           # second-tree gate proves it) and the package is mirrored from that directory. Whether the live site
           # agrees is reported below as a finding and gates nothing.
           node tools/release/mirror-live.mjs --from-dir cortex-site-tree --into cortex/desk-src/app \
-            --allow-extra aethon-auth.js,i18n-origin.json 2>&1 | tee mirror.log
+            --allow-extra aethon-auth.js,i18n-origin.json,PAYLOAD-STAMP.json 2>&1 | tee mirror.log
           COMMITTED_BUILD=$(node -p "require('./cortex-site-tree/version.json').build")
           LIVE_BUILD=$(curl -sS --max-time 20 https://cortex-datum.pages.dev/version.json 2>/dev/null | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{console.log(JSON.parse(s).build||'')}catch(e){console.log('')}})" || true)
           if [ -z "$LIVE_BUILD" ]; then echo "::warning::FINDING (does not gate this build): the live site's build could not be read, so live-versus-committed was not compared"
