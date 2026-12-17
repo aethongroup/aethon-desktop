@@ -329,12 +329,28 @@ jobs:
           bash tools/release/gate-exit.sh "the deployment record for prism-axd" "$rc" /tmp/record.txt
 
       - name: Fail on purpose, to prove the record landed before the proof did
-        if: inputs.prove_record_lands == 'yes'
+        # A PROOF THAT DID NOT EXERCISE THE THING IS NOT A PROOF. Run 49990633774 was dispatched with
+        # prove_record_lands=yes against a tree the site already served, so the deploy took its no-op path,
+        # every step gated on noop == '' skipped - including the promote that writes the record line - and
+        # this step fired anyway and announced "the deployment is live and its record line was committed in
+        # the step above". Both halves were false, there was no line for that run in
+        # tools/ci/surface-deployments.jsonl, and the red read in a summary as a successful proof. So the
+        # hook now carries the same condition as the steps it is supposed to follow.
+        if: inputs.prove_record_lands == 'yes' && steps.preview.outputs.noop == ''
         shell: bash
         run: |
           set -euo pipefail
           echo "::error title=deliberate failure::prove_record_lands=yes, so this run fails here on purpose. The deployment is live and its record line was committed in the step above; everything after this point - the health gate, the site gate, the i18n reach, the page hash - did not run, and that is the state the record must survive."
           exit 1
+
+      - name: This run had nothing to deploy, so the proof of the record was not exercised
+        if: inputs.prove_record_lands == 'yes' && steps.preview.outputs.noop != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "COULD-NOT-RUN: prove_record_lands=yes, but this run was a no-op - the site already publishes this build and its release exists, so nothing was deployed and no record line was written. There is no record line for a later failure to survive, so the property this hook exists to demonstrate was not exercised and nothing here is evidence about it."
+          echo "::error title=the record proof was not exercised::this run was a no-op, so no record line was written and the hook has nothing to prove. Run it on a tree that actually deploys."
+          exit 3
 
       - name: /api/health answers as data, not as the shell page
         if: steps.preview.outputs.noop == ''

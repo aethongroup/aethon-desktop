@@ -259,7 +259,16 @@ jobs:
         run: |
           set -e
           # The runner image has shipped without ImageMagick; ORION's first run died here.
-          command -v magick >/dev/null || command -v convert >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick; }
+          #
+          # AND ON 2026-12-17 IT DIED HERE AGAIN, FOR A REASON THAT HAS NOTHING TO DO WITH ORION. The runner
+          # moved to ubuntu 26.04 (resolute), and the Microsoft repo that image ships answers 403:
+          # "Failed to fetch https://packages.microsoft.com/ubuntu/26.04/prod/dists/resolute/InRelease 403
+          # Forbidden ... The repository is no longer signed". apt-get update then fails, ImageMagick never
+          # installs, and the step reports COULD-NOT-RUN before the gate has run a single row. A step that
+          # installs a tool must not depend on an unrelated third-party repo a runner image happens to carry:
+          # the Microsoft source is moved aside for the duration of this update and put back afterwards, and
+          # the check below is unchanged - if ImageMagick still cannot be installed the step still says so.
+          command -v magick >/dev/null || command -v convert >/dev/null || { MS=$(ls /etc/apt/sources.list.d/microsoft* 2>/dev/null || true); for f in $MS; do sudo mv "$f" "$f.disabled-for-imagemagick"; done; sudo apt-get update -qq; sudo apt-get install -y -qq imagemagick || true; for f in $MS; do sudo mv "$f.disabled-for-imagemagick" "$f"; done; }
           # The committed splash_mark was a plated mark while the site serves the petals bare, and
           # ORION was the one product whose opening no gate looked at. Cutting it here, from the same
           # icon the page shows, is what makes the two the same picture by construction.
