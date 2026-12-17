@@ -150,11 +150,16 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-34 platforms;android-35 build-tools;34.0.0 build-tools;35.0.0'
+      # ONE env MAP, and working-directory outside it. This step declared env: twice - BUILD_ID in the
+      # first, the three signing secrets in the second - and every YAML parser in the chain took the last
+      # one and said nothing, while GitHub refused to load the whole workflow: runs 50023105892 and
+      # 50023136593 were zero-job, 0.0-second runs named by their path, so the hub did not build at all
+      # and it looked like nothing had happened. A duplicate key is a parse error only to the one parser
+      # that matters.
       - name: Build the phone package
-        env:
-          BUILD_ID: ${{ github.sha }}
         working-directory: datum-hub
         env:
+          BUILD_ID: ${{ github.sha }}
           KEYSTORE_B64: ${{ secrets.HUB_KEYSTORE_B64 }}
           KEYSTORE_PASSWORD: ${{ secrets.HUB_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.HUB_KEY_ALIAS }}
