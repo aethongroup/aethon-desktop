@@ -25,6 +25,7 @@ html[data-style="01"] {
   --field: rgba(255,255,255,.06);
   --track: rgba(255,255,255,.10);
   --accent: #3fe0c6;
+  --accent-lo: #20ab95;   /* the gradient button's deep stop: this accent at 71% of its lightness, same hue (Al-Hayat 62 -> 44) */
   --accent-2: #ffc46b;
   --accent-hi: #7df0dd;
   --accent-line: rgba(63,224,198,.42);
@@ -52,6 +53,7 @@ html[data-style="02"] {
   --field: rgba(140,165,255,.08);
   --track: rgba(140,165,255,.14);
   --accent: #7c9bff;
+  --accent-lo: #134afa;   /* the gradient button's deep stop: this accent at 71% of its lightness, same hue (Al-Hayat 62 -> 44) */
   --accent-2: #8be3ff;
   --accent-hi: #a9bdff;
   --accent-line: rgba(124,155,255,.42);
@@ -79,6 +81,7 @@ html[data-style="03"] {
   --field: rgba(255,255,255,.9);
   --track: rgba(80,60,35,.12);
   --accent: #b4661f;
+  --accent-lo: #7d4919;   /* the gradient button's deep stop: this accent at 71% of its lightness, same hue (Al-Hayat 62 -> 44) */
   --accent-2: #3f7d4e;
   --accent-hi: #d18337;
   --accent-line: rgba(180,102,31,.42);
@@ -106,6 +109,7 @@ html[data-style="04"] {
   --field: #ffffff;
   --track: rgba(0,0,0,.10);
   --accent: #d0342c;
+  --accent-lo: #902823;   /* the gradient button's deep stop: this accent at 71% of its lightness, same hue (Al-Hayat 62 -> 44) */
   --accent-2: #101010;
   --accent-hi: #e3564e;
   --accent-line: rgba(208,52,44,.42);
@@ -133,6 +137,7 @@ html[data-style="05"] {
   --field: #141414;
   --track: rgba(255,255,255,.18);
   --accent: #ffe100;
+  --accent-lo: #b19d04;   /* the gradient button's deep stop: this accent at 71% of its lightness, same hue (Al-Hayat 62 -> 44) */
   --accent-2: #00e5ff;
   --accent-hi: #fff45c;
   --accent-line: rgba(255,225,0,.42);
@@ -160,6 +165,7 @@ html[data-style="06"] {
   --field: rgba(190,255,120,.07);
   --track: rgba(190,255,120,.14);
   --accent: #b6ff3c;
+  --accent-lo: #8bdb04;   /* the gradient button's deep stop: this accent at 71% of its lightness, same hue (Al-Hayat 62 -> 44) */
   --accent-2: #3cffd0;
   --accent-hi: #d0ff7a;
   --accent-line: rgba(182,255,60,.42);
@@ -187,6 +193,7 @@ html[data-style="07"] {
   --field: rgba(255,255,255,.92);
   --track: rgba(90,70,140,.12);
   --accent: #7a5cf0;
+  --accent-lo: #3e19d3;   /* the gradient button's deep stop: this accent at 71% of its lightness, same hue (Al-Hayat 62 -> 44) */
   --accent-2: #e0699e;
   --accent-hi: #9a82ff;
   --accent-line: rgba(122,92,240,.42);
@@ -214,6 +221,7 @@ html[data-style="08"] {
   --field: rgba(60,255,60,.06);
   --track: rgba(60,255,60,.12);
   --accent: #39ff6a;
+  --accent-lo: #04d939;   /* the gradient button's deep stop: this accent at 71% of its lightness, same hue (Al-Hayat 62 -> 44) */
   --accent-2: #c8ff39;
   --accent-hi: #7dff9c;
   --accent-line: rgba(57,255,106,.42);
@@ -242,6 +250,7 @@ html[data-style="09"] {
   --field: rgba(230,150,255,.08);
   --track: rgba(230,150,255,.14);
   --accent: #ff5fa8;
+  --accent-lo: #f40572;   /* the gradient button's deep stop: this accent at 71% of its lightness, same hue (Al-Hayat 62 -> 44) */
   --accent-2: #9b6bff;
   --accent-hi: #ff8cc0;
   --accent-line: rgba(255,95,168,.42);
@@ -269,6 +278,7 @@ html[data-style="10"] {
   --field: rgba(255,255,255,.95);
   --track: rgba(30,50,70,.10);
   --accent: #2563c9;
+  --accent-lo: #1e478b;   /* the gradient button's deep stop: this accent at 71% of its lightness, same hue (Al-Hayat 62 -> 44) */
   --accent-2: #0f9f8c;
   --accent-hi: #4c82e0;
   --accent-line: rgba(37,99,201,.42);
@@ -296,6 +306,7 @@ html[data-style="11"] {
   --field: rgba(255,200,110,.08);
   --track: rgba(255,200,110,.14);
   --accent: #ffb545;
+  --accent-lo: #e18a05;   /* the gradient button's deep stop: this accent at 71% of its lightness, same hue (Al-Hayat 62 -> 44) */
   --accent-2: #ff7a45;
   --accent-hi: #ffcb75;
   --accent-line: rgba(255,181,69,.42);
@@ -323,6 +334,7 @@ html[data-style="12"] {
   --field: rgba(120,220,255,.08);
   --track: rgba(120,220,255,.14);
   --accent: #25c8e8;
+  --accent-lo: #1691a9;   /* the gradient button's deep stop: this accent at 71% of its lightness, same hue (Al-Hayat 62 -> 44) */
   --accent-2: #5ce0b0;
   --accent-hi: #63dcf5;
   --accent-line: rgba(37,200,232,.42);
@@ -350,6 +362,7 @@ html[data-style="13"] {
   --field: rgba(255,235,0,.12);
   --track: rgba(255,235,0,.30);
   --accent: #ffe600;
+  --accent-lo: #b1a004;   /* the gradient button's deep stop: this accent at 71% of its lightness, same hue (Al-Hayat 62 -> 44) */
   --accent-2: #00e0ff;
   --accent-hi: #fff45c;
   --accent-line: rgba(255,230,0,.42);
@@ -377,6 +390,7 @@ html[data-style="14"] {
   --field: rgba(255,255,255,.95);
   --track: rgba(20,60,100,.10);
   --accent: #1f7ae0;
+  --accent-lo: #1a579b;   /* the gradient button's deep stop: this accent at 71% of its lightness, same hue (Al-Hayat 62 -> 44) */
   --accent-2: #00b3a4;
   --accent-hi: #4b98ea;
   --accent-line: rgba(31,122,224,.42);
@@ -404,6 +418,7 @@ html[data-style="15"] {
   --field: rgba(255,253,248,.95);
   --track: rgba(90,60,40,.12);
   --accent: #b8371f;
+  --accent-lo: #802919;   /* the gradient button's deep stop: this accent at 71% of its lightness, same hue (Al-Hayat 62 -> 44) */
   --accent-2: #1f3f7a;
   --accent-hi: #d4513a;
   --accent-line: rgba(184,55,31,.42);
@@ -431,6 +446,7 @@ html[data-style="16"] {
   --field: rgba(255,255,255,.7);
   --track: rgba(20,40,55,.12);
   --accent: #0f8f9e;
+  --accent-lo: #0d646e;   /* the gradient button's deep stop: this accent at 71% of its lightness, same hue (Al-Hayat 62 -> 44) */
   --accent-2: #5a7bd6;
   --accent-hi: #2aaab9;
   --accent-line: rgba(15,143,158,.42);
@@ -458,6 +474,7 @@ html[data-style="17"] {
   --field: rgba(90,255,220,.08);
   --track: rgba(90,255,220,.14);
   --accent: #2fe0a8;
+  --accent-lo: #1da479;   /* the gradient button's deep stop: this accent at 71% of its lightness, same hue (Al-Hayat 62 -> 44) */
   --accent-2: #2fc9e0;
   --accent-hi: #6cf0c4;
   --accent-line: rgba(47,224,168,.42);
@@ -485,6 +502,7 @@ html[data-style="18"] {
   --field: rgba(255,255,255,.05);
   --track: rgba(255,255,255,.09);
   --accent: #8fa6b8;
+  --accent-lo: #5f7789;   /* the gradient button's deep stop: this accent at 71% of its lightness, same hue (Al-Hayat 62 -> 44) */
   --accent-2: #5f7280;
   --accent-hi: #b6c8d6;
   --accent-line: rgba(143,166,184,.42);
@@ -512,6 +530,7 @@ html[data-style="19"] {
   --field: rgba(160,140,255,.09);
   --track: rgba(160,140,255,.16);
   --accent: #8a6bff;
+  --accent-lo: #3a07fa;   /* the gradient button's deep stop: this accent at 71% of its lightness, same hue (Al-Hayat 62 -> 44) */
   --accent-2: #25d8f0;
   --accent-hi: #ab93ff;
   --accent-line: rgba(138,107,255,.42);
@@ -539,6 +558,7 @@ html[data-style="20"] {
   --field: rgba(255,215,160,.08);
   --track: rgba(255,215,160,.14);
   --accent: #d9a75a;
+  --accent-lo: #ad7b2d;   /* the gradient button's deep stop: this accent at 71% of its lightness, same hue (Al-Hayat 62 -> 44) */
   --accent-2: #7fb069;
   --accent-hi: #ecc182;
   --accent-line: rgba(217,167,90,.42);
@@ -583,6 +603,7 @@ html[data-style="mix"] {
   --track: rgba(160,140,255,.16);
   /* accent: 20, on that ground */
   --accent: #d9a75a;
+  --accent-lo: #ad7b2d;   /* the gradient button's deep stop: this accent at 71% of its lightness, same hue (Al-Hayat 62 -> 44) */
   --accent-2: #7fb069;
   --accent-hi: #ecc182;
   --accent-line: rgba(217,167,90,.42);
@@ -620,6 +641,7 @@ html[data-style="mix"].theme-light {
   --field: #ffffff;
   --track: rgba(0,0,0,.10);
   --accent: #8f5c12;
+  --accent-lo: #63410f;   /* the gradient button's deep stop: this accent at 71% of its lightness, same hue (Al-Hayat 62 -> 44) */
   --accent-2: #4f7d3c;
   --accent-hi: #a9741f;
   --accent-line: rgba(143,92,18,.42);

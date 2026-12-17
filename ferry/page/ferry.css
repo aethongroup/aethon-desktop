@@ -17,6 +17,7 @@
   --pad: 16px;
   --ease: cubic-bezier(.22,.61,.36,1);
   --accent: #3fe0c6;
+  --accent-lo: #20ab95;   /* the gradient button's deep stop: this accent at 71% of its lightness, same hue (Al-Hayat 62 -> 44) */
   --accent-2: #ffc46b;
   /* what is written on top of the accent: the filled button's label, the primary action. It was
    * #04201d written twice in two rules, so a look with a lighter accent could not fix its own
@@ -66,6 +67,7 @@ html.theme-light {
   --field: rgba(255,255,255,.85);
   --track: rgba(10,60,70,.10);
   --accent: #12a894;
+  --accent-lo: #0f7567;   /* the gradient button's deep stop: this accent at 71% of its lightness, same hue (Al-Hayat 62 -> 44) */
   --accent-2: #d9821f;
   --accent-hi: #35cbb4;
   --glow-1: rgba(18,168,148,.16);
