@@ -58,7 +58,20 @@ concurrency:
   # only way to say it. Nothing here needs a shared group to hold off repeated pushes - this workflow has no push
   # trigger, and every run of it is a deliberate dispatch - so a duplicate dispatch is visible as its own run
   # rather than silently taking another cut's place.
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.run_id }}
+  # ONE OWNER PER VERSION. This was `${{ github.workflow }}-${{ github.ref }}-${{ github.run_id }}`, and a
+  # group that carries the run id is a group no second run can ever join - so two dispatches for one version
+  # each built every leg and then argued at the tag guard, which is the last line of defence rather than the
+  # first. Measured 2026-12-17: Al-Hayat Room 1.5.25 was cut twice; both runs built all three platforms and
+  # published their assets, and the second died at finalize with "alhayat-room-desktop-v1.5.25 already names
+  # 6017f39968d1..., and this job built 205219e1cb47...". The tag guard refusing to move was right, and it
+  # should never have been reached.
+  #
+  # Keyed on the version now, so a second dispatch for the same version supersedes the first while it is
+  # still building rather than after it has published. The cost is named: a run superseded mid-build is
+  # killed where it stands. Nothing is half-published by that, because the tag is created and the release
+  # finalised only in finalize, so a killed build leaves nothing behind but its own logs. A different
+  # version runs in parallel, as it should.
+  group: ${{ github.workflow }}-${{ inputs.version || github.ref }}
   cancel-in-progress: true
 jobs:
   guard:
