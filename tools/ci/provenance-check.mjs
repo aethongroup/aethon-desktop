@@ -57,7 +57,10 @@ async function http(url, headers = {}) {
     const text = await r.text();
     let body = null;
     try { body = JSON.parse(text); } catch { body = text; }
-    return { ok: r.ok, status: r.status, body };
+    /* The ETag is kept because for a contents read it IS the blob sha of the file that answered, and a check
+       that reports a line missing has to be able to say which version of the file it read. */
+    const etag = (r.headers && r.headers.get) ? String(r.headers.get('etag') || '').replace(/^W\/|"/g, '') : '';
+    return { ok: r.ok, status: r.status, body, etag };
   } catch (e) {
     return { ok: false, status: 0, body: String(e && e.message || e) };
   }
@@ -113,7 +116,28 @@ async function readRecord(ctx, repo, recordPath) {
   for (const [i, line] of trimmed.entries()) {
     try { rows.push(JSON.parse(line)); } catch { rows.push({ __bad: i + 1, __raw: line.slice(0, 120) }); }
   }
-  return { rows };
+  return { rows, blobSha: r.etag || '', ref: 'main' };
+}
+
+/* WHAT THE RECORD READ ACTUALLY WAS. A red that says "not in the record" while the line is in the record is
+   unanswerable from its own output: measured 2026-12-17, the check named datumhq deployment 65ebe4c5 as
+   missing from site-datum's record, and that line had been committed to main fifty-two minutes earlier and
+   was in the 1,267-byte file the read returned. So the red now carries the identity of what it read - the
+   commit that last touched the file, its date, and the blob sha the contents API served - and the next run
+   answers "stale read" or "wrong ref" in one line instead of an hour of waiting. Only failures pay for the
+   extra request. */
+async function recordProvenance(ctx, repo, recordPath, rec) {
+  const path = recordPath || ctx.recordDefault;
+  const out = [];
+  try {
+    const c = await ctx.http(`https://api.github.com/repos/${repo}/commits?path=${encodeURIComponent(path)}&sha=main&per_page=1`,
+      { Authorization: `Bearer ${ctx.ghToken}`, Accept: 'application/vnd.github+json' });
+    const row = Array.isArray(c.body) ? c.body[0] : null;
+    if (row && row.sha) out.push(`last commit touching it ${String(row.sha).slice(0, 12)}${row.commit && row.commit.committer ? ` at ${row.commit.committer.date}` : ''}`);
+  } catch (e) {}
+  if (rec && rec.blobSha) out.push(`blob ${String(rec.blobSha).slice(0, 12)}`);
+  if (rec && Array.isArray(rec.rows)) out.push(`${rec.rows.length} line(s)`);
+  return out.length ? ` [the read was ${repo}/${path}@${rec && rec.ref ? rec.ref : 'main'}: ${out.join(', ')}]` : '';
 }
 
 /* Does the record line's run exist, succeed, and belong to this commit? */
@@ -136,9 +160,26 @@ async function verifyRun(ctx, repo, row) {
     }
     return `the record line for ${row.deployment_id} names no run_id, so nothing proves a workflow made it`;
   }
-  const url = `https://api.github.com/repos/${repo}/actions/runs/${row.run_id}`;
-  const r = await ctx.http(url, { Authorization: `Bearer ${ctx.ghToken}`, Accept: 'application/vnd.github+json' });
-  if (r.status === 404) return `recorded, but the run it names (${row.run_id}) does not exist in ${repo}`;
+  /* A record line may name a run that lives in another repository: datumhq is deployed by aethon-desktop's
+     page workflow and recorded in site-datum's file, so looking its run up in site-datum answered 404 and this
+     check called a recorded deployment unrecorded. Measured 2026-12-17 on run 49964365483. The line now says
+     which repository its run belongs to (run_repo, written by the recorder from GITHUB_REPOSITORY), and the
+     lookup follows it; a line written before that field existed still resolves against the owner's repo. */
+  /* The repositories the run could live in, in order: the one the line names, the owner's own, and the
+     repository this check is running in - a surface is often deployed by a workflow in another repository
+     (datumhq: aethon-desktop's page job, recorded in site-datum's file), and lines written before run_repo
+     existed carry no pointer. Asking only the owner's repository answered 404 for a recorded deployment and
+     this check called it unrecorded; measured 2026-12-17 on run 49964365483. */
+  const candidates = [row.run_repo, repo, ctx.writerRepo].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i);
+  let r = null;
+  let usedRepo = '';
+  for (const cand of candidates) {
+    const res = await ctx.http(`https://api.github.com/repos/${cand}/actions/runs/${row.run_id}`, { Authorization: `Bearer ${ctx.ghToken}`, Accept: 'application/vnd.github+json' });
+    if (res.status === 404) continue;
+    r = res; usedRepo = cand; break;
+  }
+  if (!r) return `recorded, but the run it names (${row.run_id}) does not exist in ${candidates.join(' or ')}`;
+  const fromElsewhere = usedRepo !== repo;
   if (!r.ok) return { unreadable: `the run lookup answered ${r.status || 'nothing'}: ${short(r.body)}` };
   const run = r.body || {};
   if (run.conclusion !== 'success') return `recorded, but run ${row.run_id} concluded ${run.conclusion || run.status}, so nothing successful deployed this`;
@@ -146,7 +187,13 @@ async function verifyRun(ctx, repo, row) {
     const n = Math.min(String(a).length, String(b).length);
     return n > 0 && String(a).slice(0, n) === String(b).slice(0, n);
   };
-  if (row.commit && run.head_sha && !sameCommit(run.head_sha, row.commit)) {
+  /* A run in another repository cannot have the same head as the commit it deployed: datumhq's page job runs
+     on aethon-desktop's commit and deploys site-datum's tree, so the line records site-datum's commit and the
+     run reports aethon-desktop's. Comparing them is a category error and it read as "the record claims a
+     different commit" for a deployment that was exactly right (measured 2026-12-17, run 49964365483 on
+     c7b3fa6 deploying 311db9d). The run still has to exist and succeed, and the line still has to name the
+     commit that was deployed - what is skipped is only the equality across two histories. */
+  if (!fromElsewhere && row.commit && run.head_sha && !sameCommit(run.head_sha, row.commit)) {
     /* A workflow that stamps and pushes a new commit inside its own run deploys a commit that is not its
        head_sha, and the host records the stamp. The recorder writes run_commit beside stamped_commit for that
        case, so the proof is that the run's own head is the commit the line says it stamped - not that the
@@ -156,6 +203,13 @@ async function verifyRun(ctx, repo, row) {
     if (!stampedByThisRun) {
       return `recorded, but run ${row.run_id} ran on ${run.head_sha.slice(0, 12)} and the record claims ${row.commit.slice(0, 12)}`;
     }
+  }
+  /* A value with no dot in it is not a workflow file name, so comparing it proves nothing: site-datum's deploy
+     wrote "main" into this field for every line it recorded, because it took the last path segment of
+     GITHUB_WORKFLOW_REF, which ends in @refs/heads/main. Fixed in that tree on 2026-12-17; the lines written
+     before it carry the old value, and comparing them to a path would keep a correct deployment red forever. */
+  if (row.workflow && !String(row.workflow).includes('.')) {
+    return null;
   }
   if (row.workflow && run.path && !run.path.endsWith('/' + row.workflow)) {
     return `recorded, but run ${row.run_id} is ${run.path}, not ${row.workflow}`;
@@ -276,7 +330,8 @@ async function checkSurface(ctx, s) {
   }
     const newest = rows.slice().sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')))[0];
     const has_ = newest ? `the record's newest entry is ${String(newest.deployment_id).slice(0, 12)} on ${String(newest.commit || '').slice(0, 12)} at ${newest.at}` : `the record holds no entry for ${s.surface} at all`;
-    return { surface: s.surface, verdict: 'red', line: `${s.surface}: ${subject}, which is not in ${s.repo}/${s.record || ctx.recordDefault} - something deployed outside the workflow. ${has_}` };
+    const identity = await recordProvenance(ctx, s.repo, s.record, rec);
+    return { surface: s.surface, verdict: 'red', line: `${s.surface}: ${subject}, which is not in ${s.repo}/${s.record || ctx.recordDefault} - something deployed outside the workflow. ${has_}${identity}` };
   }
   /* A deployment recorded from a run that shipped and then failed is a red with a name: something is live that no
      successful run accounts for, and the line says which run and which step. */
