@@ -475,6 +475,11 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
     exit 1
   fi
   sleep 1
+  # WHICH SCREEN THIS ROW MEASURED AT, in the row itself. A glyph core is a pixel count, and a pixel count
+  # means nothing without the size and density it was drawn at: on 2026-12-17 four rows read cores of 1 to
+  # 4 px on two dock labels while three others read 29 to 88, and nothing in the row said which surface
+  # those numbers came from.
+  echo "  screen for this row: $(adb shell wm size 2>/dev/null | tr -d '\r' | tail -1) / $(adb shell wm density 2>/dev/null | tr -d '\r' | tail -1)"
   # Stop the wall before anything is captured. The backdrop animates, so five captures are five different
   # walls and the row keeps the worst frame: on 2026-12-14 three runs on the same guest and the same build
   # disagreed by up to 2.41 on one label in dark and 1.21 in light, with every dark delta negative. A
@@ -1295,7 +1300,13 @@ echo "--- the fit judge goes red on a chevron that is really hidden"
 # Proved by truncating this file at this line - with the apostrophe bash -n says "unexpected EOF while looking
 # for matching '", without it bash -n is clean at the same truncation.
 PANEL_WIDTH_PX="${PANEL_WIDTH_PX:-}"
-echo "--- panel width for the contrast floor: ${PANEL_WIDTH_PX:-not set by the action (contrast.py derives it from the label scale)}"
+# The value used is printed, not the fact that one might have been meant: a floor that says "derived from
+# the label scale" when it was supposed to be told the width is a report that does not know what it did.
+if [ -n "$PANEL_WIDTH_PX" ]; then
+  echo "--- panel width for the contrast floor: ${PANEL_WIDTH_PX} px, handed in by the action that set the panel"
+else
+  echo "--- panel width for the contrast floor: NOT HANDED IN, so contrast.py derives the floor from the label scale; a floor derived from a fallback is not the panel's own number"
+fi
 
 CTRL_SIZE=1280x740
 adb shell wm size "$CTRL_SIZE" >/dev/null 2>&1
