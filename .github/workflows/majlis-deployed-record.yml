@@ -1,0 +1,70 @@
+name: majlis deployed record - read the worker that actually runs, and keep it
+
+# WHY THIS EXISTS. On 2026-12-17 a deploy of aethongroup/majlis's tree to the worker that serves the
+# product was refused by Cloudflare: "New version of script does not export class 'Room' which is depended
+# on by existing Durable Objects." The live worker majlis-rooms holds Durable Objects of a class called Room
+# and the source of that class exists in no repository. That is the app's room state and the backend the
+# product depends on, living on one worker with no copy anywhere else. This job reads it back and keeps the
+# bytes, so the next person who touches that worker is not touching the only copy.
+#
+# It reads and uploads. It deploys nothing, writes nothing to Cloudflare, and prints no token.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Refuse before reading anything if the token is not there
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          [ -n "${CF_API_TOKEN:-}" ] || { echo "FAIL: CF_API_TOKEN is not readable in this run, so nothing was read."; exit 1; }
+          [ -n "${CLOUDFLARE_ACCOUNT_ID:-}" ] || { echo "FAIL: CLOUDFLARE_ACCOUNT_ID is not readable in this run, so nothing was read."; exit 1; }
+      - name: Read the script, its settings, and its bindings
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          ACCT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          NAME: majlis-rooms
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          api="https://api.cloudflare.com/client/v4/accounts/$ACCT/workers/scripts/$NAME"
+          code() { curl -sS -o "out/$1" -w '%{http_code}' -H "Authorization: Bearer $CF_API_TOKEN" "$2"; }
+          s=$(code script.raw "$api");                echo "script:   HTTP $s"
+          t=$(code settings.json "$api/settings");    echo "settings: HTTP $t"
+          c=$(code content-type.txt /dev/null 2>/dev/null || true)
+          curl -sS -D out/headers.txt -o /dev/null -H "Authorization: Bearer $CF_API_TOKEN" "$api" || true
+          [ "$s" = "200" ] || { echo "FAIL: the script could not be read (HTTP $s). The record is not written."; head -c 400 out/script.raw; exit 1; }
+          [ "$t" = "200" ] || { echo "FAIL: the script settings could not be read (HTTP $t)."; head -c 400 out/settings.json; exit 1; }
+          # The API answers JSON with the module source in `result` when the script is a module, and the raw
+          # source when it is a single script. Write the source as a file either way and say which shape it was.
+          python3 - <<'PY'
+          import json, os
+          raw = open('out/script.raw', 'rb').read()
+          try:
+              d = json.loads(raw.decode('utf-8'))
+              src = d.get('result', raw.decode('utf-8'))
+              if not isinstance(src, str):
+                  src = json.dumps(src, indent=1, ensure_ascii=False)
+              shape = 'module-source-in-json'
+          except Exception:
+              src = raw.decode('utf-8', 'replace')
+              shape = 'raw-source'
+          open('out/majlis-rooms.js', 'w', encoding='utf-8').write(src)
+          open('out/shape.txt', 'w', encoding='utf-8').write(shape + '\n')
+          print('shape:', shape, 'source bytes:', len(src.encode('utf-8')))
+          PY
+          rm -f out/content-type.txt
+          sha256sum out/majlis-rooms.js out/settings.json | tee out/sha256.txt
+          echo "--- classes the settings name:"; python3 -c "import json;d=json.load(open('out/settings.json'));print(json.dumps(d.get('result',{}).get('bindings',[]),indent=1)[:1500])"
+      - name: Keep it
+        uses: actions/upload-artifact@v4
+        with:
+          name: majlis-rooms-deployed
+          path: out/
+          if-no-files-found: error
