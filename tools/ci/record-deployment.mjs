@@ -256,6 +256,13 @@ if (HOST_WATCH && ROW.repo && ROW.repo !== (process.env.GITHUB_REPOSITORY || '')
 } else if (HOST_WATCH && ROW.repo && !ghToken) {
   hostRunNote = '; no GITHUB_TOKEN in this run, so the deploying repository could not be asked for the run';
 }
+/* A run that could not be named is said on the RUN PAGE, not only in the log. Measured 2026-12-17: the first clock
+   run after this wiring landed was green and datum-legal's line still carried no run id, and the reason was only in
+   a log that needs a token to read - so the next person would have had to guess between four causes. The annotation
+   costs nothing and makes the clock's own answer readable from outside. */
+if (HOST_WATCH && ROW.repo && !runId && hostRunNote) {
+  console.log(`::warning title=no run named for ${surface}::${surface}: ${hostRunNote.replace(/^; /, '')}`);
+}
 
 const line = JSON.stringify({
   surface,
