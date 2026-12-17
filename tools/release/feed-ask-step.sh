@@ -82,11 +82,22 @@ case "$conclusion" in
   behind)
     SENT=$(grep -E '^NOT-YET' "$log" | tail -1)
     [ -n "$SENT" ] || SENT=$(grep -v '^[[:space:]]*$' "$log" | tail -1)
-    echo "PUBLISHED, FEED PENDING (exit 4): $label - the feed is readable and still names an older release. Nothing about this publish is wrong; the pointer has not caught up."
+    # A publish is not finished while the route still names the previous version: the release exists and
+    # nobody can install it. Measured three times on 2026-12-17 (1.1.7 against 1.1.6, 1.1.9 against 1.1.8,
+    # 1.1.10 against 1.1.9) - each time this branch printed a notice, exited 0, and the run read as done.
+    # A lane that has decided a late pointer is acceptable says so with FEED_ACCEPT_BEHIND=1; nothing is
+    # accepted by default, because the default is what the next lane inherits.
+    if [ "${FEED_ACCEPT_BEHIND:-0}" = "1" ]; then
+      echo "PUBLISHED, FEED PENDING and accepted (FEED_ACCEPT_BEHIND=1): $label - the feed is readable and still names an older release."
+      [ -n "$SENT" ] && echo "  the instrument's own line: $SENT"
+      rm -f "$log"
+      exit 0
+    fi
+    echo "FAIL: $label - the release is published and the feed still names an older one, so what was just published is not installable yet. This is not done."
     [ -n "$SENT" ] && echo "  the instrument's own line: $SENT"
-    echo "::notice title=published, feed pending::$label - the feed still names an older release. The release is published; only the pointer is late."
+    echo "::error title=published but not on the route::$label - the feed still names an older release."
     rm -f "$log"
-    exit 0 ;;
+    exit 1 ;;
   blind)
     SENT=$(grep -E '^(COULD-NOT-RUN|COULD-NOT-MEASURE|NOT-YET|FAIL)' "$log" | tail -1)
     [ -n "$SENT" ] || SENT=$(grep -v '^[[:space:]]*$' "$log" | tail -1)
