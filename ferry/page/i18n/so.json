@@ -173,5 +173,6 @@
  "mixNearby": "Nearby devices",
  "mixNoneNearby": "No device yet. Open the address on the other device, or let it scan the code.",
  "mixConnected": "Connected",
- "folderHint": "Android will not hand over the Download folder itself: open it and pick a folder inside it."
+ "folderHint": "Android will not hand over the Download folder itself: open it and pick a folder inside it.",
+ "mixRecent": "Recent transfers"
 }

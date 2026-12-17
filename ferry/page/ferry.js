@@ -189,6 +189,7 @@
     oneFile: '1 file',
     /* the picked screen: three modes, one current */
     mixFiles: 'Files',
+    mixRecent: 'Recent transfers',
     mixReceive: 'Receive',
     mixSend: 'Send',
     screen_mix: 'The picked screen'

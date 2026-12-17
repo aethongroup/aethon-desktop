@@ -406,17 +406,31 @@
       frag.appendChild(dcard);
     }
     var stagedRows = staged();
-    var moved = transfers().slice(-3).reverse();
-    if (stagedRows.length || moved.length) {
+    if (stagedRows.length) {
       var qcard = el('div', 'mx-glass mx-rows');
       for (var k = 0; k < stagedRows.length; k++) {
         qcard.appendChild(fileRow(stagedRows[k].name, stagedRows[k].size, T('waiting'), null, null));
       }
-      for (var m = 0; m < moved.length; m++) {
-        qcard.appendChild(fileRow(moved[m].name || '—', moved[m].size || 0, T('doneWord'), 'is-accent', null));
-      }
       frag.appendChild(qcard);
     }
+    /* The lower half of this screen carries what has actually moved: name, size, which way it went,
+     * and when. An empty lower half reads as an unfinished screen, and a transfer app whose landing
+     * screen has never shown a transfer is the thing he asks about first. When nothing has moved, the
+     * same block says so rather than being absent. */
+    frag.appendChild(head(T('mixRecent'), ''));
+    var rcard = el('div', 'mx-glass mx-rows');
+    var moved = transfers().slice(-4).reverse();
+    if (!moved.length) {
+      rcard.appendChild(el('div', 'mx-empty', T('nothingYet')));
+    } else {
+      for (var m = 0; m < moved.length; m++) {
+        var t = moved[m] || {};
+        var when = t.at ? agoText(t.at) : '';
+        var dir = (t.dir === 'in') ? T('received') : T('doneWord');
+        rcard.appendChild(fileRow(t.name || '—', t.size || 0, dir + (when ? ' · ' + when : ''), 'is-accent', null));
+      }
+    }
+    frag.appendChild(rcard);
     return frag;
   }
 
