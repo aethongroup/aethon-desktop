@@ -129,13 +129,6 @@ jobs:
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
-      - name: The token this job needs, read before it is used
-        # A lane that cannot read its token must refuse, not report clean. tools/ci/require-secret.sh
-        # exits 3 naming the secret and this reason when the value is empty or its probe fails, and
-        # leaves a marker the last step of this run asserts.
-        env:
-          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job publishes"
       - id: decide
         name: Does this push change anything the site serves
         # GH_TOKEN because the label-only branch asks version-has-release.sh, which reads the release list.
@@ -669,6 +662,16 @@ jobs:
           if [ "$LIVEV" = "$TREEV" ] && [ -n "$LIVEV" ]; then echo "live version.json carries product version $LIVEV"; else echo "FAIL: live version.json says version '$LIVEV', the tree says '$TREEV'"; fail=1; fi
           exit $fail
 
+      - name: The token this job needs, read before it is used
+        # THIS JOB IS WHERE THE TOKEN IS USED, so the guard belongs here and nowhere else. The marker
+        # it leaves lives in this job's $RUNNER_TEMP: a call in another job cannot be seen by the
+        # assertion at the end of this one, and a call in a job that reads no secret is a read that
+        # exists only to satisfy a check.
+        if: env.ALREADY_COVERED != '1'
+        shell: bash
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "deploying, which needs the token that can write the release"
       - name: Publish this build as the web download the router serves
         if: env.ALREADY_COVERED != '1'
         # A feed row that follows the site only when somebody remembers to run a script by hand is the same
