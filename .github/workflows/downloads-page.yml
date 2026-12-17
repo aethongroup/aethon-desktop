@@ -2470,20 +2470,35 @@ jobs:
         run: |
           set -uo pipefail
           node tools/release/assert-router-shapes.mjs --self-test
-          rc=0
+          # Each host's verdict is its own, and the worst one wins. Before this, one rc served both hosts, so a
+          # failing SITE followed by a passing WORKER exited 0 and the site's failure was never reported.
+          #
+          # And the exit code is carried, not flattened. 3 from the tool is "this host answered 5xx or nothing",
+          # which is a host that could not be read - on 2026-12-17 another run's worker deploy produced exactly
+          # that for routes that were healthy minutes later, and it was reported as this run's row defects.
+          # Flattening 3 to 1 is how a reader loses the difference between "broken" and "I could not see".
+          overall=0
           for host in "$SITE" "$WORKER"; do
             # A route this generation has just published is not at the edge yet, so the first read is a
             # readiness question: three reads, twenty seconds apart, and only what it says at the end counts.
             attempt=0
+            host_rc=1
             for pause in 0 20 40; do
               attempt=$(( attempt + 1 ))
               if [ "$pause" -gt 0 ]; then sleep "$pause"; fi
-              if node tools/release/assert-router-shapes.mjs --base "$host"; then rc=0; break; fi
-              rc=1
-              echo "  attempt $attempt against $host did not pass"
+              node tools/release/assert-router-shapes.mjs --base "$host"
+              host_rc=$?
+              [ "$host_rc" = 0 ] && break
+              echo "  attempt $attempt against $host did not pass (exit $host_rc)"
             done
+            case "$host_rc" in
+              0) ;;
+              3) if [ "$overall" = 0 ]; then overall=3; fi
+                 echo "  $host answered 5xx or nothing after $attempt attempt(s): the host could not be read, and that is not a row defect" ;;
+              *) overall=1 ;;
+            esac
           done
-          exit "$rc"
+          exit "$overall"
 
       - name: The edge answers the /latest rules the feed states
         env:

@@ -44,6 +44,16 @@ async function head(url) {
   }
 }
 
+/* Was this anomaly the host not answering, or the route being wrong?
+
+   A 5xx or a request that never answered is a host being replaced, restarted or cold - not a row defect. On
+   2026-12-17 this check reported 11 rows, then 15, then 4 as broken, with 502s turning into empty bodies over
+   two and a half minutes, while dl-worker-deploy run 50115117228 was replacing the worker underneath it; every
+   one of those routes answered 200 with its digest minutes later. A 404 on a shape that should answer is still
+   a real red (the route is gone), and so is a 200 carrying the wrong document. Keeping them apart is what lets
+   a run say "I could not see" instead of "this is broken". */
+function unanswered(r) { return r.code === 0 || r.code >= 500; }
+
 /* What each shape owes, per the router's own contract: /latest and /dl hand back a redirect to the asset,
    /version hands back the row. A shape that answers something else is an anomaly and is named with the code
    it answered, so the reader does not have to open the host. */
@@ -95,8 +105,23 @@ if (has('self-test')) {
     if (ok) console.log(`PASS: ${why}`);
     else { bad += 1; console.log(`FAIL: ${why} (got ${JSON.stringify(got)})`); }
   }
+  /* And the distinction the run needs: the same 502 is a host that could not be read, never a row that is
+     broken. Measured against the real thing on 2026-12-17, when another run's worker deploy produced exactly
+     these answers for routes that were healthy minutes later. */
+  const kinds = [
+    [{ code: 502, location: '' }, true, 'a 502 is the host not answering'],
+    [{ code: 0, location: '', err: 'timeout' }, true, 'a request that never answered is the host not answering'],
+    [{ code: 503, location: '' }, true, 'a 503 is the host not answering'],
+    [{ code: 404, location: '' }, false, 'a 404 is a real red, not a host that could not be read'],
+    [{ code: 200, location: '' }, false, 'a 200 is an answer'],
+  ];
+  for (const [r, want, why] of kinds) {
+    const got = unanswered(r);
+    if (got === want) console.log(`PASS: ${why}`);
+    else { bad += 1; console.log(`FAIL: ${why} (got ${got})`); }
+  }
   if (bad) { console.log(`assert-router-shapes self-test: FAILED (${bad})`); process.exit(1); }
-  console.log('assert-router-shapes self-test: 6 passed');
+  console.log('assert-router-shapes self-test: 11 passed');
   process.exit(0);
 }
 
@@ -106,6 +131,7 @@ if (feed.err) { console.log(`COULD-NOT-RUN: ${feed.err}`); process.exit(3); }
 if (!feed.rows.length) { console.log('COULD-NOT-RUN: the feed resolved no build row, so no shape was asserted'); process.exit(3); }
 
 const anomalies = [];
+const unansweredRoutes = [];
 const perShape = {};
 for (const shape of SHAPES) perShape[shape] = { checked: 0, bad: 0 };
 /* Twelve at a time: 84 rows x 3 shapes is 252 requests, and one at a time takes longer than a deploy step's
@@ -119,8 +145,10 @@ for (let i = 0; i < feed.rows.length; i += CHUNK) {
       perShape[shape].checked += 1;
       const v = verdict(shape, r);
       if (v) {
+        const line = `${shape}: /${shape}/${row.product}/${row.os} ${v}${row.tag ? ` (the feed resolves ${row.tag})` : ''}`;
+        if (unanswered(r)) { unansweredRoutes.push(line); continue; }
         perShape[shape].bad += 1;
-        anomalies.push(`${shape}: /${shape}/${row.product}/${row.os} ${v}${row.tag ? ` (the feed resolves ${row.tag})` : ''}`);
+        anomalies.push(line);
       }
     }
   }));
@@ -136,11 +164,11 @@ for (const p of products) {
      answers). Asserting a shape the router never had would report a loss that never happened. */
   const shaRow = feed.rows.find((r) => r.product === p);
   const sha = await head(`${BASE}/sha256/${p}/${shaRow.os}`);
-  if (sha.code !== 200 && sha.code !== 302) anomalies.push(`sha256: /sha256/${p}/${shaRow.os} answered ${sha.code || 'nothing'} where the digest document should be`);
+  if (sha.code !== 200 && sha.code !== 302) (unanswered(sha) ? unansweredRoutes : anomalies).push(`sha256: /sha256/${p}/${shaRow.os} answered ${sha.code || 'nothing'} where the digest document should be`);
   const row = feed.rows.find((r) => r.product === p && r.url);
   if (row) {
     const gh = await head(`${BASE}/gh/aethongroup/aethon-desktop/${row.tag}/${row.file}`);
-    if (gh.code !== 200 && gh.code !== 302) anomalies.push(`gh: /gh/aethongroup/aethon-desktop/${row.tag}/${row.file} answered ${gh.code || 'nothing'} for ${p}`);
+    if (gh.code !== 200 && gh.code !== 302) (unanswered(gh) ? unansweredRoutes : anomalies).push(`gh: /gh/aethongroup/aethon-desktop/${row.tag}/${row.file} answered ${gh.code || 'nothing'} for ${p}`);
   }
 }
 
@@ -155,5 +183,12 @@ if (anomalies.length) {
   if (anomalies.length > 40) console.log(`  ... and ${anomalies.length - 40} more`);
   console.log(`FAIL: ${anomalies.length} alias shape(s) do not answer on ${BASE}`);
   process.exit(1);
+}
+if (unansweredRoutes.length) {
+  console.log('');
+  for (const a of unansweredRoutes.slice(0, 40)) console.log(`NOT ANSWERED: ${a}`);
+  if (unansweredRoutes.length > 40) console.log(`  ... and ${unansweredRoutes.length - 40} more`);
+  console.log(`COULD-NOT-RUN: ${unansweredRoutes.length} shape(s) on ${BASE} answered 5xx or nothing at all, which is the host not answering rather than a route that is wrong. Nothing here says a row is broken; it says this host could not be read.`);
+  process.exit(3);
 }
 console.log(`every shape answers for every row on ${BASE}`);
