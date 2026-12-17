@@ -1414,3 +1414,10 @@ Scripts API) and no revision marker, so nothing ties its measurement to a partic
 way to tell which parts of the note - the bindings, the console it says is inlined - still hold. The note should
 either be re-measured by the job that rewrites the file, or retired in favour of that workflow's own record;
 until one of those happens it reads as authoritative about a file it does not describe.
+
+Fixed 2026-12-17, by writing the note from the job: the size and hash now live in one delimited block that
+`tools/release/sentrix-site/provenance-block.mjs --write` rewrites in the snapshot job, in the same commit as
+`worker.mjs`, and `--check` fails `console-drift.yml` when the block and the file disagree. The prose around it
+is still a person's, and the tool leaves every byte outside the markers untouched, so the job cannot rewrite a
+decision. The old numbers and what they cost stay above, because the reason the block exists is that this note
+read as authoritative for ten days while describing a file six megabytes smaller than the one on disk.

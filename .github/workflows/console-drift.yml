@@ -17,8 +17,10 @@ on:
     branches: [main]
     paths:
       - sentrix-engine/deployed/worker.mjs
+      - sentrix-engine/deployed/PROVENANCE.md
       - sentrix-engine/port/**
       - tools/release/console-drift.mjs
+      - tools/release/sentrix-site/provenance-block.mjs
       - '.github/workflows/console-drift.yml'
 
 
@@ -60,6 +62,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+      - name: The note still describes this file
+        # The size and hash in sentrix-engine/deployed/PROVENANCE.md are written by the snapshot job, not by
+        # hand, and this is what makes them a record instead of a rumour: measured 2026-12-17 the note said
+        # 979,227 bytes while the file was 6,416,172, and nothing anywhere could tell that the note had stopped
+        # describing the file. A hand edit of the note, or a file written without the block, fails here.
+        shell: bash
+        run: |
+          node tools/release/sentrix-site/provenance-block.mjs --self-test
+          node tools/release/sentrix-site/provenance-block.mjs --check sentrix-engine/deployed/worker.mjs sentrix-engine/deployed/PROVENANCE.md
       - name: Compare the live Worker script with the repo copy
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}

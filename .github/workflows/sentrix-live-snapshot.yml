@@ -111,6 +111,17 @@ jobs:
           bash tools/release/gate-exit.sh "the live console read" "$rc" /tmp/console-drift-read.log
 
           sha256sum sentrix-engine/deployed/worker.mjs | tee /tmp/record.sha
+      - name: The note describes the file this job just wrote
+        # The facts about the artifact live in one delimited block that this step owns, and the prose around it
+        # is a person's. Until 2026-12-17 the size and hash were hand-written and drifted six megabytes behind
+        # the file, because this job rewrote the file and never touched the note. The block is written in the
+        # same commit as the file, and provenance-block.mjs --check fails the tree when the two disagree.
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tools/release/sentrix-site/provenance-block.mjs --self-test
+          node tools/release/sentrix-site/provenance-block.mjs --write sentrix-engine/deployed/worker.mjs sentrix-engine/deployed/PROVENANCE.md
+          node tools/release/sentrix-site/provenance-block.mjs --check sentrix-engine/deployed/worker.mjs sentrix-engine/deployed/PROVENANCE.md
       - name: Is the console the same artifact as the Worker
         shell: bash
         run: |
@@ -137,11 +148,11 @@ jobs:
         run: |
           set -euo pipefail
           git config user.name "aethon-ci"; git config user.email "ci@users.noreply.github.com"
-          if git diff --quiet -- sentrix-engine/deployed/worker.mjs; then
+          if git diff --quiet -- sentrix-engine/deployed/worker.mjs sentrix-engine/deployed/PROVENANCE.md; then
             echo "the record already matches the live script; nothing to commit"
             exit 0
           fi
-          git add sentrix-engine/deployed/worker.mjs
+          git add sentrix-engine/deployed/worker.mjs sentrix-engine/deployed/PROVENANCE.md
           git commit -m "sentrix: record the live Worker script as deployed $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           # main moves constantly in this repo; a push straight after a fifteen-minute run is rejected with
           # 'fetch first' and the record is lost. Rebase onto what is there now and push once.

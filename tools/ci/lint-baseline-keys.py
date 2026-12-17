@@ -82,6 +82,13 @@ PROSE = {'why', 'reason', 'note', '_comment', '_doc', '_note', 'carried', 'retir
 # question gets answered: parts=[(kind, where)], note = what the key is, hint_line_ok = whether a "line"
 # field in this file has been checked against the reader that matches on it.
 BASELINES = {
+    'android-identity-baseline.json': dict(
+        parts=[('records', 'unchecked')],
+        identity=['workflow', 'job'],
+        note='key is the workflow and the job in it that ships a package with no build identity of its own - the leg is '
+             'the thing, and guarding a leg means deleting its row in the same commit, which the file says. It was '
+             'unclassified until 2026-12-17, which made tools/ci/lint-baseline-keys.py exit 1 on every run and kept '
+             'workflow-hygiene red by construction'),
     'asset-baseline.json': dict(
         parts=[('map', 'assets')],
         numeric_key_ok=True,
