@@ -28,18 +28,24 @@ jobs:
       fail-fast: false
       max-parallel: 6
       matrix:
+        # THE PAIRS IN THIS MATRIX ARE THE PAIRS THE ROWS NAME. On 2026-12-17 this list still named builds
+        # nobody holds (LUCID 1.10.49 -> 1.10.54, PRISM 1.0.130 -> 1.0.131, ...) while tools/android/replace/
+        # fleet-state.tsv had already measured the current pairs one by one. A closing run over stale tags is a
+        # clean-looking green about the wrong builds, which is worse than no run at all: it would have been the
+        # run a person points at as "every product was measured on this date". Keep this list equal to the pairs
+        # in fleet-state.tsv; when a row's pair changes, this line changes with it.
         include:
-          - { label: LUCID,    package: com.aethon.lucid,           older: lucid-android-v1.10.49,  newer: lucid-android-v1.10.54 }
-          - { label: PRISM,    package: dev.aethongroup.prism,      older: prism-android-v1.0.130,  newer: prism-android-v1.0.131 }
-          - { label: CORTEX,   package: com.aethon.omniverse,       older: cortex-android-v5.87.3,  newer: cortex-android-v5.87.4 }
-          - { label: NUR,      package: com.aethon.nur,             older: nur-android-v1.0.7,      newer: nur-android-v1.0.8 }
-          - { label: EON,      package: com.aethon.eon,             older: eon-android-v1.12.25,    newer: eon-android-v1.12.26 }
-          - { label: FORGE,    package: dev.aethongroup.forge,      older: forge-android-v1.0.40,   newer: forge-android-v1.0.42 }
-          - { label: ALMAHDY,  package: com.aethon.almahdy,         older: almahdy-android-v1.0.23, newer: almahdy-android-v1.0.24 }
-          - { label: ALHAYAT,  package: com.datum.alhayat,          older: alhayat-android-v2.7.5,  newer: alhayat-android-v2.7.6 }
-          - { label: IDENT,    package: app.sentrix,                older: ident-android-v2.2.51,   newer: ident-android-v2.2.53 }
-          - { label: ORION,    package: com.aethon.orion,           older: orion-android-v0.5.0,    newer: orion-android-v0.5.1 }
-          - { label: STASH,    package: com.aethon.stash,           older: stash-android-v1.0.16,   newer: stash-android-v1.1.0 }
+          - { label: LUCID,    package: com.aethon.lucid,           older: lucid-android-v1.10.66,  newer: lucid-android-v1.10.67 }
+          - { label: PRISM,    package: dev.aethongroup.prism,      older: prism-android-v1.0.134,  newer: prism-android-v1.0.136 }
+          - { label: CORTEX,   package: com.aethon.omniverse,       older: cortex-android-v5.87.6,  newer: cortex-android-v5.87.7 }
+          - { label: NUR,      package: com.aethon.nur,             older: nur-android-v1.0.12,     newer: nur-android-v1.0.13 }
+          - { label: EON,      package: com.aethon.eon,             older: eon-android-v1.12.27,    newer: eon-android-v1.12.28 }
+          - { label: FORGE,    package: dev.aethongroup.forge,      older: forge-android-v1.0.42,   newer: forge-android-v1.0.44 }
+          - { label: ALMAHDY,  package: com.aethon.almahdy,         older: almahdy-android-v1.0.24, newer: almahdy-android-v1.0.26 }
+          - { label: ALHAYAT,  package: com.datum.alhayat,          older: alhayat-android-v2.7.6,  newer: alhayat-android-v2.7.7 }
+          - { label: IDENT,    package: app.sentrix,                older: ident-android-v2.2.53,   newer: ident-android-v2.2.59 }
+          - { label: ORION,    package: com.aethon.orion,           older: orion-android-v0.5.1,    newer: orion-android-v0.5.2 }
+          - { label: STASH,    package: com.aethon.stash,           older: stash-android-v1.1.2,    newer: stash-android-v1.1.5 }
     uses: ./.github/workflows/package-replace-reopen.yml
     with:
       label: ${{ matrix.label }}
