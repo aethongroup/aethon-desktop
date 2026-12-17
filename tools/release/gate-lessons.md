@@ -3759,3 +3759,16 @@ of the pin against the hub's main sha caught it.
 Two habits, both cheap: run every `am`/`apply` under `set -e` so a refusal ends the script, and make
 the *state the push leaves behind* the thing that is checked - the pin file against the API's main
 sha, not the exit code of the push.
+
+## A guard that answers "invalid variable name" to a typo has not been asked anything
+
+2026-12-17: `require-secret.sh --self-test` was run as `--selftest` and the shell answered
+`--selftest: invalid variable name` - a message about the script's internals rather than about the
+argument. Read quickly it says the guard is broken; it says the caller was. Two habits: a script that
+takes a mode should refuse an unknown one by name (`unknown argument '--selftest', did you mean
+--self-test`), and whoever runs it should read the failure before reporting the tool as broken.
+
+The same shape bit the feed re-ask the same day, one level deeper: `feed-reask.sh` passed its ask as a
+single escaped word, so `FEED_REASK=1` died with exit 127 the first time it was ever turned on, and its
+self-test could not see it because the stub it used was one word. A test built from a stub that differs
+from the real caller in the one way that matters tests the stub.
