@@ -50,6 +50,29 @@ def fetch(url, timeout=30):
         return r.status, r.read().decode("utf-8", "replace")
 
 
+def fetch_retry(url, timeout=25, tries=2):
+    """A read timeout is not an answer, so give the endpoint one more try before calling it unmeasurable.
+
+    Measured 2026-12-17 19:53 EET: one pass took 114 s and /version/eon/windows hit its 25 s timeout while
+    three direct probes of the same endpoint answered 200 in 0.07-0.13 s a minute later. The pass was
+    right to refuse to grade that row, and it was wrong to report a slow moment as a state of the world.
+    An HTTPError is an answer and is never retried; only a failure to get an answer is. The verdict stays
+    three-state: a second timeout is still COULD-NOT-MEASURE, never a pass, and the line says how many
+    attempts it took to decide.
+    """
+    last = None
+    for attempt in range(1, tries + 1):
+        try:
+            return fetch(url, timeout=timeout)
+        except urllib.error.HTTPError:
+            raise
+        except Exception as e:
+            last = e
+            if attempt < tries:
+                time.sleep(2)
+    raise RuntimeError(f"{last} after {tries} attempt(s)")
+
+
 def main():
     cb = int(time.time())
     fails, could_not_run = [], []
@@ -129,7 +152,7 @@ def main():
             continue
         for plat, row in sorted(feed_rows[slug].items()):
             try:
-                code, body = fetch(f"{WORKER}/version/{slug}/{plat}?cb={cb}", timeout=25)
+                code, body = fetch_retry(f"{WORKER}/version/{slug}/{plat}?cb={cb}", timeout=25)
                 doc = json.loads(body or "{}")
             except urllib.error.HTTPError as e:
                 code = e.code
@@ -200,5 +223,57 @@ def main():
     return 0
 
 
+def _selftest():
+    """Prove the retry can fail and can succeed, on a server this file starts itself."""
+    import http.server, socketserver, threading
+    hits = {"n": 0}
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            hits["n"] += 1
+            if hits["n"] == 1:
+                time.sleep(1.5)          # slower than the 1 s timeout the test gives it
+            body = b'{"ok":true}'
+            self.send_response(200)
+            self.send_header("content-length", str(len(body)))
+            self.end_headers()
+            try:
+                self.wfile.write(body)      # the first request is one this client already abandoned
+            except BrokenPipeError:
+                pass
+
+        def log_message(self, *a):
+            pass
+
+    srv = socketserver.TCPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{srv.server_address[1]}/version/x/y"
+
+    one = "no-failure"
+    try:
+        fetch_retry(url, timeout=1, tries=1)
+    except Exception as e:
+        one = str(e)
+    if "attempt(s)" not in one or "timed out" not in one:
+        print(f"FAIL selftest: one attempt on a slow endpoint answered {one!r} instead of a named timeout")
+        return 1
+
+    hits["n"] = 0
+    try:
+        code, body = fetch_retry(url, timeout=1, tries=2)
+    except Exception as e:
+        print(f"FAIL selftest: two attempts on the same slow endpoint still failed ({e})")
+        return 1
+    if code != 200 or "ok" not in body:
+        print(f"FAIL selftest: the second attempt answered {code} {body!r}")
+        return 1
+    srv.shutdown()
+    print("SELFTEST OK: one attempt on a slow endpoint is a named timeout, two attempts reach the answer, "
+          "and the retry names how many attempts it took")
+    return 0
+
+
 if __name__ == "__main__":
+    if "--selftest" in sys.argv:
+        sys.exit(_selftest())
     sys.exit(main())
