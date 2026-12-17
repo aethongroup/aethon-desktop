@@ -2189,11 +2189,32 @@ jobs:
           # version is the failure that cost three agents a night with every status green.
           # macOS is skipped only when the caller declared it missing, because the note then says so and
           # the feed legitimately has no new row for it.
-          for os in windows linux mac; do
-            if [ "$os" = mac ] && [ -n "${ALLOW_MISSING:-}" ]; then
-              echo "note: allow_missing is ${ALLOW_MISSING}, so the feed is not expected to carry a new macOS row"
-              continue
-            fi
+          # EVERY ROW THIS RELEASE FEEDS, not three of them. The loop named windows, linux and mac, and the
+          # feed also carries linux-deb and mac-intel - rows the site's version-document check reads and
+          # this step did not. On 2026-12-17 eon-desktop-v1.12.29 published with all three legs and this
+          # step green, while the site's check found EON/linux-deb and EON/mac-intel still naming older
+          # versions: the publish's own verification covered three of the five rows it had just moved.
+          # The rows are derived from the assets this run attached, so a product without a .deb is not
+          # asked for a linux-deb row and one without an arm64 dmg is not asked for a mac row.
+          # if/then, not `grep -q ... && ROWS=...`: under set -e a product with no .deb would end the step on
+          # a grep that correctly found nothing, which is the shape that turns a working check into a red run.
+          A=$(ls "$GITHUB_WORKSPACE/assets" 2>/dev/null || true)
+          ROWS=""
+          if printf '%s\n' "$A" | grep -q '\.exe$'; then ROWS="$ROWS windows"; fi
+          if printf '%s\n' "$A" | grep -q '\.AppImage$'; then ROWS="$ROWS linux"; fi
+          if printf '%s\n' "$A" | grep -q '\.deb$'; then ROWS="$ROWS linux-deb"; fi
+          if printf '%s\n' "$A" | grep -q 'arm64\.dmg$'; then ROWS="$ROWS mac"; fi
+          if printf '%s\n' "$A" | grep -q 'x64\.dmg$'; then ROWS="$ROWS mac-intel"; fi
+          [ -n "$ROWS" ] || { echo "FAIL: no asset this run attached maps to a feed row, so the feed was not checked against anything"; exit 1; }
+          echo "rows this release feeds:$ROWS"
+          for os in $ROWS; do
+            case "$os" in
+              mac|mac-intel)
+                if [ -n "${ALLOW_MISSING:-}" ]; then
+                  echo "note: allow_missing is ${ALLOW_MISSING}, so the feed is not expected to carry a new $os row"
+                  continue
+                fi ;;
+            esac
             bash tools/release/feed-readback-step.sh "whether the download feed names the version this run published" -- --product "$SLUG" --os "$os" --version "$VERSION" --wait 300
           done
       - name: Every secret this job needed was read through the guard
