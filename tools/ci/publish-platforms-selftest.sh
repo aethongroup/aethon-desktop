@@ -119,6 +119,16 @@ run ferry-complete "$st/r-full.json" 0 "published ferry-v0.1.15" ferry-v0.1.15
 mkrel "$st/r-android.json" true 'Almahdy-Android-1.0.25-release.apk,Almahdy-Android-1.0.25-release.apk.sha256' ''
 run almahdy-android "$st/r-android.json" 0 "published almahdy-android-v1.0.25" almahdy-android-v1.0.25
 
+# 5b. the two CORTEX android families, declared 2026-12-17. An apk and its digest are complete for them; an apk
+# without its digest is not, and the refusal names the digest. These exist because the lane that builds them
+# published with no gate at all until then, and a declaration nobody exercises is a declaration that can be wrong
+# without anything saying so.
+mkrel "$st/r-cortex.json" true 'CORTEX-Android-5.87.6.apk,CORTEX-Android-5.87.6.apk.sha256' ''
+run cortex-android "$st/r-cortex.json" 0 "published cortex-android-v5.87.6" cortex-android-v5.87.6
+run cortex-full-android "$st/r-cortex.json" 0 "published cortex-full-android-v5.87.6" cortex-full-android-v5.87.6
+mkrel "$st/r-cortex-nodigest.json" true 'CORTEX-Android-5.87.6.apk' ''
+run cortex-android-nodigest "$st/r-cortex-nodigest.json" 3 "apk.sha256" cortex-android-v5.87.6
+
 # 6. a family nobody declared is refused, not guessed, and nothing is published
 mkrel "$st/r-undeclared.json" true 'a.apk,a.apk.sha256' ''
 run undeclared-family "$st/r-undeclared.json" 1 "no release platform set is declared" nope-v1.0.0
@@ -181,7 +191,7 @@ mkrel "$st/r-forgemac-shared.json" true 'FORGE-macOS-arm64.dmg,FORGE-macOS-x64.d
 run forgemac-shared-suffix "$st/r-forgemac-shared.json" 3 "missing: mac" forge-mac-v1.0.18
 
 if [ "$bad" -eq 0 ]; then
-  echo "SELF-TEST PASS: $n cases - a release missing a platform its family builds for does not publish and names the platform; the same release publishes when its own block says so; a stale block is refused and prints what the page says beside what the assets say; a complete release publishes; an android-only family publishes on its apk; an undeclared family is refused rather than guessed; --verify-only writes nothing; an already-public release is left alone; and an asset with the right name and no bytes keeps the release a draft, naming the file, while the same file with bytes publishes; --latest reaches the publish only when it is asked for; a web family publishes on a zip and a tarball; and a family whose own suffix map is the only one that describes it publishes under that map and is refused under the shared one"
+  echo "SELF-TEST PASS: $n cases - the two CORTEX android families publish on an apk and its digest and are refused without the digest; a release missing a platform its family builds for does not publish and names the platform; the same release publishes when its own block says so; a stale block is refused and prints what the page says beside what the assets say; a complete release publishes; an android-only family publishes on its apk; an undeclared family is refused rather than guessed; --verify-only writes nothing; an already-public release is left alone; and an asset with the right name and no bytes keeps the release a draft, naming the file, while the same file with bytes publishes; --latest reaches the publish only when it is asked for; a web family publishes on a zip and a tarball; and a family whose own suffix map is the only one that describes it publishes under that map and is refused under the shared one"
   exit 0
 fi
 echo "SELF-TEST FAILED: $bad of $n cases did not behave"

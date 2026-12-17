@@ -52,6 +52,30 @@
     "almahdy-android": [
       "android"
     ],
+    "cortex-android": {
+      "platforms": [
+        "android"
+      ],
+      "assets": {
+        "android": [
+          ".apk",
+          ".apk.sha256"
+        ]
+      },
+      "_note": "The Android edition of CORTEX, tag cortex-android-v<version>. Declared 2026-12-17: until then cortex-android-build.yml created its release with no --draft, so it was public the moment the APK was attached and no gate was ever asked. The desktop side of CORTEX is NOT this family and is not declared here: cortex-desktop-v releases are decided by tools/release/publish-gate.sh through cortex-desk-publish.yml, a different gate on a different tag, and the per-version desk workflows (cortex-desk-578/579/581/584) publish on tags of their own."
+    },
+    "cortex-full-android": {
+      "platforms": [
+        "android"
+      ],
+      "assets": {
+        "android": [
+          ".apk",
+          ".apk.sha256"
+        ]
+      },
+      "_note": "The full edition of the same Android app, tag cortex-full-android-v<version>, built by the same workflow with EDITION=full. Same platform set, same assets."
+    },
     "_note_desktop_families": "The five families that build through .github/workflows/desktop-release.yml - alhayat-desktop, alhayat-room-desktop, eon-desktop, nur-desktop and orion-desktop - all declare windows, linux and mac because that workflow builds all three for every product it serves: the linux (255), windows (713) and mac (1118) jobs are not conditional on the product. Each writes .exe + latest.yml + -windows.sha256, .AppImage + .deb + -linux.sha256, and .dmg + -mac.sha256, which is the shared platform_assets list exactly, so none of the five needs its own suffixes. A missing mac is legitimate for any of them - macos-15-intel has not always got a runner - and is allowed the same way for all five: the release's own platform set, written by annotate-platforms.sh from the assets it actually carries, names mac as missing. That is one code path, not five allowances.",
     "alhayat-desktop": [
       "windows",

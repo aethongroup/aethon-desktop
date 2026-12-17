@@ -775,10 +775,14 @@ jobs:
           # a commit that landed while the run was in flight (737e6086) rather than the one the APK was
           # built from (c667c0876), so the tag named a tree nobody built. A tag is the evidence of which
           # source made the artifact; a moving target makes it evidence of when someone pressed publish.
-          gh release create "$TAG" "$GITHUB_WORKSPACE/$NAME" "$GITHUB_WORKSPACE/$NAME.sha256" \
+          # --draft, and then the gate below publishes it. Until 2026-12-17 this created the release with no
+          # --draft, so it was public the moment the APK was attached: nothing asked whether the family the tag
+          # names was complete, and there was nothing left to ask. A release that is public before its own
+          # publish decision is the defect the atomicity work exists for.
+          gh release create "$TAG" --draft "$GITHUB_WORKSPACE/$NAME" "$GITHUB_WORKSPACE/$NAME.sha256" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "CORTEX$( [ "$EDITION" = full ] && echo ' Full') Android $VERSION" --notes-file /tmp/notes.md
-          echo "published $TAG with $NAME"
+          echo "created $TAG as a draft carrying $NAME; the gate below decides whether it becomes public"
       - name: The tag names the commit the APK was built from
         shell: bash
         env:
@@ -806,6 +810,35 @@ jobs:
           case "$N" in *"$NAME"*) ;; *) echo "FAIL: the published release does not carry $NAME (carries: $N)"; exit 1 ;; esac
           case "$N" in *"$NAME.sha256"*) ;; *) echo "FAIL: the published release carries no digest beside the APK"; exit 1 ;; esac
           echo "PASS: $TAG names the commit the artifact was built from and carries $NAME and its digest"
+
+      - name: Publish the draft, now that its family's platforms are all on it
+        # The decision belongs in one place: tools/release/publish-platforms.sh reads the platforms this tag
+        # family builds for from tools/release/products.json, reads what the release actually carries, and
+        # publishes only when every one is there. It is the same gate the other fourteen publish paths call.
+        # cortex-android and cortex-full-android are declared in that file in this change; before it, the gate
+        # would have refused this family rather than judged it, which is why the declaration came first.
+        if: ${{ inputs.publish == 'true' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -uo pipefail
+          if [ "$EDITION" = "full" ]; then TAG="cortex-full-android-v$VERSION"; else TAG="cortex-android-v$VERSION"; fi
+          ERR=$(mktemp)
+          STATE=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft' 2>"$ERR") \
+            || { echo "COULD-NOT-RUN: could not read whether $TAG is a draft, so nothing was published. gh said: $(tr -d '\n' < "$ERR" | cut -c1-300)"; exit 3; }
+          if [ "$STATE" != "true" ]; then
+            echo "$TAG was already public (isDraft=$STATE); nothing to publish"
+            exit 0
+          fi
+          rc=0
+          bash tools/release/publish-platforms.sh "$TAG" --repo "$GITHUB_REPOSITORY" || rc=$?
+          case "$rc" in
+            0) echo "published the draft $TAG" ;;
+            3) echo "::warning title=release stays a draft::$TAG is not published: a platform its family builds for is missing, so it stays a draft and nothing is served."
+               echo "NOT PUBLISHED: $TAG stays a draft, see the platform set above" ;;
+            *) echo "FAIL: publish-platforms refused to publish $TAG (exit $rc), so the release stays a draft"; exit "$rc" ;;
+          esac
 
       - name: A build asked to publish must have published, and a tag must have a release
         # The class this closes: a publish step that skips is neither green nor red, so a run can ask for
