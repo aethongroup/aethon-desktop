@@ -1,101 +1,217 @@
 {
- "alhayat-room": {
-  "site": "https://alhayat-room.aethongroup.workers.dev",
-  "web": {
-   "dir": "alhayat-room/deploy/public",
-   "version_doc": "version/web.json",
-   "tree_version_doc": "alhayat-room/deploy/public/version/web.json",
-   "derive_from": "alhayat-room/app",
-   "build": {
-    "file": "version/web.json",
-    "regex": "\"build\"\\s*:\\s*\"(v[0-9a-f]+)\"",
-    "content_addressed": true,
-    "served": ["alhayat-room/app"],
-    "meta": "build",
-    "id_def": 4
-   }
-  }
- },
+  "alhayat-room": {
+    "site": "https://alhayat-room.aethongroup.workers.dev",
+    "web": {
+      "dir": "alhayat-room/deploy/public",
+      "version_doc": "version/web.json",
+      "tree_version_doc": "alhayat-room/deploy/public/version/web.json",
+      "derive_from": "alhayat-room/app",
+      "build": {
+        "file": "version/web.json",
+        "regex": "\"build\"\\s*:\\s*\"(v[0-9a-f]+)\"",
+        "content_addressed": true,
+        "served": [
+          "alhayat-room/app"
+        ],
+        "meta": "build",
+        "id_def": 4
+      }
+    }
+  },
   "_note_assets": "Every asset a payload release carries is named after the payload's own tag ({tag}-web.zip, {tag}-desktop.tar.gz, {tag}-android.tar.gz), not after the build. Two payloads can pack the same build, and the web deploy publishes -v -web.zip for the route, so a build-named payload file is a second different file under one asset name: that made 'which file is the build' unanswerable from the release page, and the duplicate-name watch climbed by one every payload. A payload's files are read from its manifest, which names them, so the shape is never guessed.",
   "_note": "Per-product facts for tools/release/make-payload.mjs. Adding a product is a new entry here, not a new script: the script has no product name in it. A product entry says how the build names itself, which desktop shell carries it, how its android tree is shaped, and what the published files are called. web.required names only the files the page does not name itself (index.html, the worker, the headers, the manifest): every script and style the page loads is derived from its own tags on each pack, because a hand-kept list of those went stale and blocked every LUCID payload.",
   "platform_assets": {
     "_note": "What a file on a release looks like, per platform, as the suffixes this repo's desktop and android lanes actually write. A platform is on a release only when EVERY suffix listed for it matches an asset, because a dmg with no sidecar is half a platform and a release page that offers it as whole is lying. Declared here, once, because annotate-platforms.sh and publish-platforms.sh both ask this question and two copies of the answer drift: the block on the release page and the decision to publish must not be able to disagree.",
-    "windows": [".exe", "-windows.sha256", "latest.yml"],
-    "linux": [".AppImage", ".deb", "-linux.sha256"],
-    "mac": [".dmg", "-mac.sha256"],
-    "android": [".apk", ".apk.sha256"]
+    "windows": [
+      ".exe",
+      "-windows.sha256",
+      "latest.yml"
+    ],
+    "linux": [
+      ".AppImage",
+      ".deb",
+      "-linux.sha256"
+    ],
+    "mac": [
+      ".dmg",
+      "-mac.sha256"
+    ],
+    "android": [
+      ".apk",
+      ".apk.sha256"
+    ]
   },
   "release_platforms": {
     "_note": "What a release of each tag family must carry before it may become public: the platforms that family's own build matrix covers. Keyed by tag family - everything before -v, the same key the identity block uses. One line per family. A family that is not here cannot be published by tools/release/publish-platforms.sh, and the refusal names this file: a missing declaration is not a licence to guess. A family that ships one platform says so - almahdy-android builds a desktop app too, but those builds upload artifacts and have no release of their own, so its release family is android alone.",
-    "ferry": ["windows", "linux", "mac", "android"],
-    "almahdy-android": ["android"],
+    "ferry": [
+      "windows",
+      "linux",
+      "mac",
+      "android"
+    ],
+    "almahdy-android": [
+      "android"
+    ],
     "_note_desktop_families": "The five families that build through .github/workflows/desktop-release.yml - alhayat-desktop, alhayat-room-desktop, eon-desktop, nur-desktop and orion-desktop - all declare windows, linux and mac because that workflow builds all three for every product it serves: the linux (255), windows (713) and mac (1118) jobs are not conditional on the product. Each writes .exe + latest.yml + -windows.sha256, .AppImage + .deb + -linux.sha256, and .dmg + -mac.sha256, which is the shared platform_assets list exactly, so none of the five needs its own suffixes. A missing mac is legitimate for any of them - macos-15-intel has not always got a runner - and is allowed the same way for all five: the release's own platform set, written by annotate-platforms.sh from the assets it actually carries, names mac as missing. That is one code path, not five allowances.",
-    "alhayat-desktop": ["windows", "linux", "mac"],
-    "alhayat-room-desktop": ["windows", "linux", "mac"],
-    "eon-desktop": ["windows", "linux", "mac"],
-    "nur-desktop": ["windows", "linux", "mac"],
-    "orion-desktop": ["windows", "linux", "mac"],
+    "alhayat-desktop": [
+      "windows",
+      "linux",
+      "mac"
+    ],
+    "alhayat-room-desktop": [
+      "windows",
+      "linux",
+      "mac"
+    ],
+    "eon-desktop": [
+      "windows",
+      "linux",
+      "mac"
+    ],
+    "nur-desktop": [
+      "windows",
+      "linux",
+      "mac"
+    ],
+    "orion-desktop": [
+      "windows",
+      "linux",
+      "mac"
+    ],
     "ident-android": {
-      "platforms": ["android"],
+      "platforms": [
+        "android"
+      ],
       "assets": {
-        "android": [".apk", ".apk.sha256"]
+        "android": [
+          ".apk",
+          ".apk.sha256"
+        ]
       }
     },
     "ident-android-store": {
-      "platforms": ["android"],
+      "platforms": [
+        "android"
+      ],
       "assets": {
-        "android": [".apk", ".apk.sha256"]
+        "android": [
+          ".apk",
+          ".apk.sha256"
+        ]
       }
     },
     "forge-android": {
-      "platforms": ["android"],
+      "platforms": [
+        "android"
+      ],
       "assets": {
-        "android": [".apk", ".apk.sha256"]
+        "android": [
+          ".apk",
+          ".apk.sha256"
+        ]
       }
     },
     "forge-mac": {
       "_note": "One sidecar for every dmg: forge-mac-1017.yml:214 writes FORGE-macOS.sha256 once, for the whole set, so the shared -mac.sha256 suffix matches nothing here and a shared list would refuse every release of this family.",
-      "platforms": ["mac"],
+      "platforms": [
+        "mac"
+      ],
       "assets": {
-        "mac": [".dmg", "FORGE-macOS.sha256"]
+        "mac": [
+          ".dmg",
+          "FORGE-macOS.sha256"
+        ]
       }
     },
     "forge-web": {
-      "platforms": ["web"],
+      "platforms": [
+        "web"
+      ],
       "assets": {
-        "web": [".zip", ".tar.gz"]
+        "web": [
+          ".zip",
+          ".tar.gz"
+        ]
       }
     },
     "forge-desktop": {
       "_note": "Two platforms, and no sidecars: forge-desktop2.yml:591 uploads out/* and the matrix at :249-250 copies only the .exe, the .AppImage and the .deb, so this release is judged on whether two files exist, with nothing proving the bytes are the bytes. Declared that way on purpose - a family the gate refuses outright is worse than one judged by that family's own standard - and open as its own item: forge-desktop's lane should write sidecars like every other family, after this sweep.",
-      "platforms": ["windows", "linux"],
+      "platforms": [
+        "windows",
+        "linux"
+      ],
       "assets": {
-        "windows": [".exe"],
-        "linux": [".AppImage", ".deb"]
+        "windows": [
+          ".exe"
+        ],
+        "linux": [
+          ".AppImage",
+          ".deb"
+        ]
       }
     },
     "ident": {
       "_note": "Named ident, not ident-desktop: the tag defaults to ident-v<version> (ident-desktop-release.yml:28) and real tags in this repo read ident-v2.2.45. The label is odd next to ident-mac and ident-android, and it is left odd on purpose - renaming a family moves a tag prefix, which is a migration rather than a label change.",
-      "platforms": ["windows", "linux"],
+      "platforms": [
+        "windows",
+        "linux"
+      ],
       "assets": {
-        "windows": [".exe", ".exe.sha256"],
-        "linux": [".AppImage", ".AppImage.sha256", ".deb", ".deb.sha256"]
+        "windows": [
+          ".exe",
+          ".exe.sha256"
+        ],
+        "linux": [
+          ".AppImage",
+          ".AppImage.sha256",
+          ".deb",
+          ".deb.sha256"
+        ]
       }
     },
     "ident-mac": {
-      "platforms": ["mac"],
+      "platforms": [
+        "mac"
+      ],
       "assets": {
-        "mac": [".dmg", ".dmg.sha256"]
+        "mac": [
+          ".dmg",
+          ".dmg.sha256"
+        ]
       }
     },
     "_note_family_assets": "A family names its own suffixes, as an object with platforms and assets, and that is the rule rather than an option: measured 2026-12-17, only three of the nine families that publish carry files the shared platform_assets list describes. LUCID writes <name>.dmg.sha256 and has no latest.yml, FERRY writes -mac.sha256 and a latest.yml, ident-desktop writes <file>.sha256, forge-mac writes ONE FORGE-macOS.sha256 for every dmg, and forge-web carries a zip and a tarball and nothing else. The shared list is the fallback for a family that names nothing, and a family that copies it without checking what its own legs write is a family that looks declared and can never publish: the gate would require a suffix its lane does not produce, and every release of it would stay a draft.",
     "_note_web_platform": "web is a platform with no shared entry: a release that carries a .zip and a .tar.gz and nothing else is a complete release of a web family, and a vocabulary that cannot say so cannot gate one. It is declared only inside the families that name it.",
     "lucid-desktop": {
-      "platforms": ["mac", "windows", "linux"],
+      "platforms": [
+        "mac",
+        "windows",
+        "linux"
+      ],
       "assets": {
-        "mac": [".dmg", ".dmg.sha256"],
-        "windows": [".exe", ".exe.sha256"],
-        "linux": [".AppImage", ".deb"]
+        "mac": [
+          ".dmg",
+          ".dmg.sha256"
+        ],
+        "windows": [
+          ".exe",
+          ".exe.sha256"
+        ],
+        "linux": [
+          ".AppImage",
+          ".deb"
+        ]
+      }
+    },
+    "lucid-android": {
+      "platforms": [
+        "android"
+      ],
+      "assets": {
+        "android": [
+          ".apk",
+          ".apk.sha256"
+        ]
       }
     }
   },
@@ -377,7 +493,7 @@
   "almahdy": {
     "_note_owner": "The repository that owns this product's tree. Declared because the paths below are relative to a root that lives in that repo, and a declaration that names paths without an owner leaves two repos claiming the same tree - which is how a copy in one of them went stale unnoticed.",
     "owner": "aethongroup/almahdy",
-    "_note": "The yard app (\u0627\u0644\u0645\u0647\u062f\u064a), the one product that updates itself in place on a phone someone uses for work. It has no desktop shell and its web tree is not in this repository (it is built by build.py in aethongroup/almahdy), so there is no dir here to point at, and the tree checks skip it by design. What it has is a payload boundary: mkmanifest.py writes almahdy-payload-manifest.json beside a deterministic almahdy- -web.tar.gz before every deploy, naming all 25 deployed files with their sha256, and payload-provenance.sh record reads it (proved 2026-12-10: payload digest d5b0808c..., one byte changed moved it to d2e86cad...). Its build id is no longer the tag: buildstamp.py derives it at build time from the built tree with build-id.py pinned at d688c8f1e03d4755af7d2368854fcb4046d0cf67 and verified by its sha256 a922363a..., writes it into version.json, and re-derives to prove the id does not hash itself (proved 2026-12-10: vcef9835, unchanged when written into version.json, v43d5e50 after one byte moved in index.html). So content_addressed is true; stamped_in_tree is false because the id is written into the built tree, never into this repository, and the id is the label's replacement only for identity - payload_tag and version stay the tag build.py was given.",
+    "_note": "The yard app (المهدي), the one product that updates itself in place on a phone someone uses for work. It has no desktop shell and its web tree is not in this repository (it is built by build.py in aethongroup/almahdy), so there is no dir here to point at, and the tree checks skip it by design. What it has is a payload boundary: mkmanifest.py writes almahdy-payload-manifest.json beside a deterministic almahdy- -web.tar.gz before every deploy, naming all 25 deployed files with their sha256, and payload-provenance.sh record reads it (proved 2026-12-10: payload digest d5b0808c..., one byte changed moved it to d2e86cad...). Its build id is no longer the tag: buildstamp.py derives it at build time from the built tree with build-id.py pinned at d688c8f1e03d4755af7d2368854fcb4046d0cf67 and verified by its sha256 a922363a..., writes it into version.json, and re-derives to prove the id does not hash itself (proved 2026-12-10: vcef9835, unchanged when written into version.json, v43d5e50 after one byte moved in index.html). So content_addressed is true; stamped_in_tree is false because the id is written into the built tree, never into this repository, and the id is the label's replacement only for identity - payload_tag and version stay the tag build.py was given.",
     "web": {
       "required": [
         "index.html",
