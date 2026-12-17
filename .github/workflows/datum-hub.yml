@@ -624,6 +624,35 @@ jobs:
               --notes-file /tmp/release-notes.md
           fi
 
+          # ASSET PRESENCE IS NOT PUBLICATION, and until 2026-12-17 nothing here said so. Measured on run
+          # 50095784999: this step reported success, hub-v1.1.18 existed with all four assets - and it was a
+          # DRAFT with no tag, so the feed read-back that follows waited for a row that could never appear.
+          # The assets gate above checks what a release carries and cannot see whether anyone can download it.
+          # 1.1.17 went public at 15:39Z from the same code, so the draft is a difference between two runs and
+          # not a property of this one; the assertion below is what turns that difference into a red here
+          # instead of a silent wait three steps later.
+          #
+          # A draft is flipped rather than merely reported: publishing a draft is the operation the create call
+          # was supposed to do, and it uploads no bytes - the bytes are already on the release and never
+          # replaced. Then the two facts that publication actually means are read back and refused if absent:
+          # isDraft false, and the tag exists at the commit this run built.
+          for attempt in 1 2 3 4 5 6; do
+            STATE=$(gh release view "$TAG" --json isDraft,isPrerelease -q '"\(.isDraft) \(.isPrerelease)"' 2>/dev/null || echo "unknown unknown")
+            case "$STATE" in
+              "false "*) break ;;
+            esac
+            if [ "$attempt" = 1 ]; then
+              echo "the release exists but is not public ($STATE); publishing the draft"
+              gh release edit "$TAG" --draft=false || echo "gh release edit --draft=false refused; reading the state again"
+            fi
+            sleep 5
+          done
+          IS_DRAFT=$(gh release view "$TAG" --json isDraft -q .isDraft 2>/dev/null || echo unknown)
+          [ "$IS_DRAFT" = "false" ] || { echo "FAIL: $TAG is still a draft (isDraft=$IS_DRAFT), so nobody can download it and the feed cannot name it. Assets on a draft are not a published release."; exit 1; }
+          TAG_SHA=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" -q .object.sha 2>/dev/null || echo "")
+          [ -n "$TAG_SHA" ] || { echo "FAIL: $TAG is public but the tag it publishes under does not exist, so nothing points at the bytes."; exit 1; }
+          echo "published: $TAG is public at tag $TAG_SHA, carrying $(ls -1 artifacts | wc -l) file(s)"
+
       # A PUBLIC RELEASE AND A FEED THAT SAYS OTHERWISE is the failure this repository has already paid
       # for once: on 2026-12-09 three agents spent a night blaming a pin table, a generator and a worker,
       # and the answer was that nothing had told the feed to rebuild. GitHub does not create a run for an
