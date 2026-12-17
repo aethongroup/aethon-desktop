@@ -25,13 +25,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
-      - name: The token this job needs, read before it is used
-        # A lane that cannot read its token must refuse, not report clean. tools/ci/require-secret.sh
-        # exits 3 naming the secret and this reason when the value is empty or its probe fails, and
-        # leaves a marker the last step of this run asserts.
-        env:
-          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job publishes"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -585,6 +578,14 @@ jobs:
         with:
           name: linux-PRISM-141
           path: lin
+      - name: The token this job needs, read before it is used
+        # THIS JOB IS WHERE THE TOKEN IS USED, so the guard belongs here and nowhere else. The marker
+        # it leaves lives in this job's $RUNNER_TEMP: a call in another job cannot be seen by the
+        # assertion at the end of this one, and a call in a job that reads no secret is a read that
+        # exists only to satisfy a check.
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "publishing the release, which the job token cannot write"
       - name: Publish prism-v1.0.55
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
