@@ -110,7 +110,19 @@ jobs:
           set -e
           rm -rf /tmp/dist && mkdir -p /tmp/dist
           tar -cf - --exclude=.git -C almahdy-store-src . | tar -xf - -C /tmp/dist
-          TAG="almahdy-$(python3 -c 'import json;print(json.load(open("/tmp/dist/PROVENANCE.json"))["source_commit"][:12])')"
+          # THE LABEL COMES FROM THE COMMITTED DOCUMENT, not from a rule the deploy invents. It used to be
+          # almahdy-<source_commit[:12]>, and the vendored tree was stamped with whatever label its builder
+          # chose - so one tree produced two ids and the bytes guard refused the next deploy at the same
+          # version. Measured 2026-12-17: label almahdy-1.0.27 gave v233c298, the deploy's own label gave
+          # v9c2c3da, and buildstamp.py was deterministic throughout - the label was the only input that
+          # differed. The vendored version.json carries the label, so a re-vendor that stamps with it is
+          # already consistent and nobody has to remember a rule.
+          TAG=$(python3 -c 'import json;print(json.load(open("/tmp/dist/version.json")).get("b") or "")')
+          case "$TAG" in
+            almahdy-*) : ;;
+            *) echo "FAIL: the vendored version.json carries no build label ('$TAG'), so this deploy cannot know which build it is publishing. Stamp the vendored copy first." >&2; exit 1 ;;
+          esac
+          echo "this deploy builds the label the vendored tree carries: $TAG"
           cd /tmp/dist && python3 build.py "$TAG"
           python3 buildstamp.py --dir /tmp/dist
           python3 -c 'import json;d=json.load(open("/tmp/dist/version.json"));print("built tag",d.get("b"),"id",d.get("id"))'
