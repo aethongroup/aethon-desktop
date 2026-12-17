@@ -3,6 +3,13 @@ name: EON desktop
 # EON's caller. The work is in desktop-release.yml; this names the product's facts so the next
 # desktop cut is a dispatch with a version, not a new pinned file per release.
 #
+# A TAG-DISPATCHED RUN MEASURES THE TAG'S TREE. Measured 2026-12-17: eon-desktop-v1.12.29 was
+# dispatched twice on the same tag, and both runs executed the desktop-release.yml that the tag's commit
+# carried - so a fix pushed to main between them (30879a2c2, the secret guard moved into the job that
+# reads the token) was not in either run, and the second attempt failed exactly like the first. A fix
+# reaches a tag-dispatched run only if the tag is cut from a commit that carries the fix; when a
+# re-dispatch is meant to pick up a workflow change, cut a new version rather than re-dispatch the old tag.
+#
 # It replaces the pinned eon-desk-111x / eon-mac-111x family, which is how 1.12.12 shipped while
 # 1.12.13 did not: every release meant a new workflow file, so the desktop package stayed behind
 # whenever nobody wrote one. The guard job below is the other half of that fix - a cut whose version

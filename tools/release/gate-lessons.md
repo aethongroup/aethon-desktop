@@ -3,6 +3,21 @@
 Rules learned from a gate that passed or failed for the wrong reason. Each one is here because a run
 produced a confident number that meant something other than what it looked like.
 
+## A tag-dispatched run measures the tag's tree, not main.
+
+Measured 2026-12-17 on eon-desktop-v1.12.29: the tag was dispatched twice, and both runs executed the
+workflow file that the tag's commit carried. A fix pushed to main in between - the secret guard moved
+into the job that reads the token - was in neither run, so the second attempt failed in exactly the
+words of the first, and it read as "the fix did not work" rather than "the fix was never run".
+
+  a fix reaches a tag-dispatched run only if the tag is cut from a commit that carries the fix; when a
+  re-dispatch is meant to pick up a workflow change, cut a new version instead of re-dispatching the
+  old tag.
+
+The same applies to a branch dispatch that pins `ref:` to an older commit: what runs is that tree. When
+a re-run is being used to test a change, say which tree the run measured, because a run that measured
+the wrong tree looks identical to a change that did nothing.
+
 ## The check sits on the wrong side of what it depends on. That is one failure, not three.
 
 Three faults on 2026-12-17, in three different files, each found by a different person, and each one the
