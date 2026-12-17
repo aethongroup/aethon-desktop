@@ -2094,6 +2094,18 @@ jobs:
           fi
           echo "PUBLISHING: publish is 'true', so $TAG is being made public now"
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+          # A RELEASE THAT LOSES ITS TAG IS NOT PUBLISHED, IT IS ORPHANED. Measured 2026-12-17 on
+          # alhayat-room-desktop-v1.5.25: between a body edit and the publish, the release detached from its
+          # tag and GitHub renamed it untagged-4da44cced035f1388f40, leaving ten assets under a name nobody
+          # would find. So the publish is read back rather than announced: public, its tag still resolves,
+          # and it still carries assets.
+          NOW_DRAFT=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)
+          NOW_TAG=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha 2>/dev/null || echo "")
+          NOW_ASSETS=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets|length')
+          [ "$NOW_DRAFT" = "false" ] || { echo "::error::FAIL: $TAG is still a draft after publishing, so nothing was made public"; exit 1; }
+          [ -n "$NOW_TAG" ] || { echo "::error::FAIL: $TAG is published but its tag does not resolve, so the release names no tree"; exit 1; }
+          [ "${NOW_ASSETS:-0}" -gt 0 ] || { echo "::error::FAIL: $TAG is published and carries no asset"; exit 1; }
+          echo "PUBLISHED AND READ BACK: $TAG is public, its tag names $NOW_TAG, and it carries $NOW_ASSETS asset(s)"
           if [ "$ALLOW" = "mac" ]; then
             echo "$TAG is published with ${OTHERS_PHRASE}; the macOS build did not publish and the note says what a Mac user gets instead"
           else
