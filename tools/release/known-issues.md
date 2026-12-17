@@ -1444,11 +1444,17 @@ Fixed 2026-12-17: `ITERATIONS` is 100,000, the runtime ceiling, recorded as an a
 hashing service, or a WASM KDF). `scripts/test-password-iterations.mjs` fails if the number is raised, and
 `GET /health?deep=1` performs a real derivation, so a refused KDF answers 503 instead of a healthy-looking 200.
 
-Still open, and both need a D1 read to settle:
+Closed by measurement the same evening, on the deployed Worker:
 
-- Whether `cortex_users` holds any rows. A hash written at 210,000 iterations cannot be verified on Workers at any
-  iteration count, so such a row needs a reset path rather than a rehash. Registration hashed at 210,000 too, so the
-  table should be empty; it has not been counted.
-- The apply skipped every `ALTER TABLE ... ADD COLUMN`, so `cortex_users` has no `mfa_enabled`, `mfa_secret_enc` or
-  `mfa_enabled_at` and `cortex_auditor_users` has none of its four MFA columns. Sign-in does not need them; MFA
-  enrolment does, and it will fail until those statements are applied.
+- `cortex_users` held **zero** rows, and no iteration buckets at all, so no 210,000 hash existed and no reset path
+  is needed. The one row that exists now is the proof account created by the run below.
+- The whole chain ran against the live database: register 201 (owner `87b3a3f2-477a-4883-a490-60e6b3d3895d`), owner
+  session 200, auditor share 201, invitation 201, invitation accept 201, auditor session 200, decisions 200, a real
+  decision POST 201 and read back in the list, and a foreign origin refused 403.
+- On the deployed Worker: `GET /health` 200 with its body unchanged, `GET /health?deep=1` 200 with
+  `owner_sign_in_read`, `auditor_sign_in_read` and `password_kdf` all true - the third of those is the check that
+  could not have passed at 210,000 - and both sign-in routes answering 401 `invalid_credentials` to a wrong password
+  where they had answered 500.
+- The MFA columns the first apply skipped (`cortex_users.mfa_enabled`, `mfa_secret_enc`, `mfa_enabled_at`, and the
+  four on `cortex_auditor_users`) were applied additively after the sign-in proof. This entry lands with them, so
+  the record and the schema move together.
