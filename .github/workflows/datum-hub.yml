@@ -70,6 +70,9 @@ jobs:
           node-version: '20'
       - name: Build the Linux packages
         working-directory: datum-hub
+        env:
+          # The build names itself: the app info panel shows this, so a person can say which build they run.
+          BUILD_ID: ${{ github.sha }}
         run: |
           npm install --no-audit --no-fund
           npm version --no-git-tag-version --allow-same-version "${{ needs.version.outputs.version }}"
@@ -97,6 +100,8 @@ jobs:
         with:
           node-version: '20'
       - name: Build the Windows installer
+        env:
+          BUILD_ID: ${{ github.sha }}
         working-directory: datum-hub
         shell: bash
         run: |
@@ -146,6 +151,8 @@ jobs:
         with:
           packages: 'platform-tools platforms;android-34 platforms;android-35 build-tools;34.0.0 build-tools;35.0.0'
       - name: Build the phone package
+        env:
+          BUILD_ID: ${{ github.sha }}
         working-directory: datum-hub
         env:
           KEYSTORE_B64: ${{ secrets.HUB_KEYSTORE_B64 }}
