@@ -41,10 +41,17 @@ fi
 
 # 3. dispatch, and name the run
 if [ -n "$WHY" ]; then echo "dispatching $WF for $HEAD_SHA: $WHY"; fi
-gh workflow run "$WF" --ref "$REF" --json >/dev/null 2>&1 || gh workflow run "$WF" --ref "$REF"
-if [ "$INPUTS" != '{}' ]; then
-  # inputs go through the API, because `gh workflow run -f` needs them one flag at a time
-  gh api -X POST "repos/$REPO/actions/workflows/$WF/dispatches" -f "ref=$REF" -f "inputs=$INPUTS" >/dev/null
+# ONE CALL, WITH THE INPUTS. This used to run `gh workflow run` and then a second API call carrying the
+# inputs - so the first dispatch started a run with NO inputs and the second started another. Measured on
+# 2026-12-17: run 50136768527 went out with inputs=none and could not have published anything, while the
+# caller believed it had dispatched a publishing run. Inputs go through the API because `gh workflow run -f`
+# takes one flag per input; the API takes them as one object, which is what this needs.
+if [ "$INPUTS" = '{}' ]; then
+  gh workflow run "$WF" --ref "$REF"
+else
+  gh api -X POST "repos/$REPO/actions/workflows/$WF/dispatches" --input - <<JSON >/dev/null
+{"ref":"$REF","inputs":$INPUTS}
+JSON
 fi
 sleep 5
 RUN=$(gh run list --workflow "$WF" --limit 1 --json databaseId,headSha -q ".[0] | select(.headSha==\"$HEAD_SHA\") | .databaseId")
