@@ -264,7 +264,9 @@ html[data-theme="light"] .sug .s-ico{background:#F4F2FC;border-color:rgba(20,20,
 .sug{flex:0 0 auto;display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:8px 14px;width:auto;min-height:0}
 .sug > span:not(.s-ico){display:none}
 .sug::after{display:none !important}
-.sug .s-ico{width:20px;height:20px;border-radius:6px}
+/* the glyph was pinned absolutely for the row, where it sat at the start of a full-width card; in a
+   chip that lands it on top of the label's first letters, so it takes its own space instead */
+.sug .s-ico{position:static;width:20px;height:20px;border-radius:6px}
 .sug b{font-size:13px;font-weight:600}
 
 /* ---- One + holding the three tools, which is what he asked for on 2026-12-13. ---- */
