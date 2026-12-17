@@ -815,6 +815,12 @@ async function main() {
   const red = verdicts.filter((v) => v.verdict === 'red');
   const cnr = verdicts.filter((v) => v.verdict === 'could-not-run');
   const pass = verdicts.filter((v) => v.verdict === 'pass');
+  /* Declared here, with the other three, because the summary line below counts it. It used to be declared
+     forty lines further down, so the first line that mentioned it threw "Cannot access 'unverified' before
+     initialization" - the check died after printing its per-surface verdicts and before printing any summary,
+     which is why run 50166068607 reported the datumhq and prism findings and then COULD-NOT-RUN about itself.
+     A check that cannot print its own summary has not finished measuring. */
+  const unverified = verdicts.filter((v) => v.verdict === 'unverified');
   console.log(`\n${pass.length} traced to a run, ${red.length} deployed outside their workflow, ${unverified.length} unverified, ${cnr.length} could not be read`);
   /* WHICH SURFACES THIS RUN COULD SEE AT ALL. Two runs holding different Cloudflare tokens measure different
      sets of projects, and their summary lines look like a disagreement when they are two different questions.
@@ -829,7 +835,6 @@ async function main() {
      unverified_accepted_by names the person and unverified_until the day the acceptance ends. Past that day the
      acceptance is gone and the surface fails again. An allowance that is not dated is not an allowance, it is a
      blind spot with a name - which is what the exception this replaced turned out to be. */
-  const unverified = verdicts.filter((v) => v.verdict === 'unverified');
   const unaccepted = unverifiedUnaccepted(unverified, list);
   for (const v of unverified) {
     const s = list.find((x) => x.surface === v.surface) || {};
