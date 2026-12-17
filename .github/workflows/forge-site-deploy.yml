@@ -118,7 +118,10 @@ jobs:
           SHA="${{ steps.forge.outputs.sha }}"
           test -n "$SHA" || { echo "COULD-NOT-RUN: the forge commit this deploy is built from was not recorded, so nothing can say which commit the version document should name"; exit 3; }
           cd /tmp/forge-src
-          node tools/stamp-version.mjs public "$SHA"
+          # BUILD_ID_PY: the derivation lives in THIS repository, not in forge, and a copy in forge would be a
+          # second derivation that could drift from the one build.json is written with. The stamp refuses a tree
+          # that is not a git work tree, so it runs here in the checkout and before the staging copy below.
+          BUILD_ID_PY="$GITHUB_WORKSPACE/tools/release/build-id.py" node tools/stamp-version.mjs public "$SHA"
           node tests/check-provenance-docs.mjs "$SHA"
 
       - name: Stage the tree verbatim, with its functions
