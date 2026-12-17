@@ -173,3 +173,11 @@ html[data-theme="light"] .composer{background:#FFFFFF !important;box-shadow:0 6p
   .suggest .sug{min-height:44px !important}
   .composer{border-radius:999px !important}
 }
+
+/* ---------- 7. The call screen's top capsule ---------- */
+
+/* `.vc-top` and its language button were drawn for the dark ground: their label, timer and "AR" keep the
+   dark theme's lavender-white in light mode, so on a light card they vanish (measured: color rgb(233,227,255)
+   on a white card). The capsule now takes the theme's panel and the theme's ink, which reads in both. */
+.vc-top{background:var(--panel2) !important;border:0 !important;box-shadow:none !important}
+.vc-top span,.vc-top b,.vc-lang{color:var(--ink) !important}
