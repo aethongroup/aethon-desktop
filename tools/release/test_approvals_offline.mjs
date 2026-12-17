@@ -8,7 +8,10 @@
 // a browser one - weaker than driving the page, and enough to stop the tab regressing to what it was.
 import { readFileSync } from 'node:fs';
 
-const page = readFileSync(new URL('../../ident-web/index.html', import.meta.url), 'utf8');
+// The SOURCE, not the generated page: index.html is rebuilt from ident-console/src/063-console_default.mjs on
+// every build, so an edit made to index.html alone disappears at the next one - which is exactly the drift the
+// 10:06 deploy caught. Testing the source is testing the thing that generates the page.
+const page = readFileSync(new URL('../../ident-console/src/063-console_default.mjs', import.meta.url), 'utf8');
 const start = page.indexOf('async Approvals(v){');
 const end = page.indexOf('async Secrets(v){', start);
 if (start < 0 || end < 0) { console.error('FAIL: the Approvals view was not found'); process.exit(1); }
