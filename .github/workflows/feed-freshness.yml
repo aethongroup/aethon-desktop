@@ -262,18 +262,31 @@ jobs:
           chainf=$(mktemp)
           curl -sSIL --max-time 60 -o /dev/null -D - "$SITE/latest/${p}/${os}" 2>/dev/null \
             | tr -d '\r' | awk 'tolower($1)=="location:"{print $2}' > "$chainf" || true
-          final=$(curl -sSLI -o /dev/null -w '%{http_code} %{url_effective}' --max-time 40 "$SITE/latest/${p}/${os}" 2>/dev/null || true)
-          code=${final%% *}; url=${final#* }
-          case "$code" in
+          # THE EDGE ANSWERING 5xx OR NOTHING IS NOT THE RELEASE BEING STALE. On 2026-12-17 another run's
+          # worker deploy replaced the host underneath a probe and healthy routes answered 502 and then
+          # nothing for two and a half minutes. A probe that calls that a stale release is the same defect
+          # as the alias step's: an inability to measure reported as a measurement. Three attempts with
+          # growing pauses, and if the host still will not answer, the honest verdict is could-not-read.
+          code=""; url=""
+          for pause in 0 15 30; do
+            if [ "$pause" -gt 0 ]; then sleep "$pause"; fi
+            final=$(curl -sSLI -o /dev/null -w '%{http_code} %{url_effective}' --max-time 40 "$SITE/latest/${p}/${os}" 2>/dev/null || true)
+            code=${final%% *}; url=${final#* }
+            case "$code" in
+              200|206) break ;;
+            esac
+            # A HEAD that one hop will not answer is not a stale edge. Ask again for one byte before judging.
+            final=$(curl -sSL -o /dev/null -H 'range: bytes=0-0' -w '%{http_code} %{url_effective}' --max-time 60 "$SITE/latest/${p}/${os}" 2>/dev/null || true)
+            code=${final%% *}; url=${final#* }
+            case "$code" in
+              200|206) break ;;
+              5*|"") ;;      # the host did not answer: worth another attempt, not a verdict
+              *) break ;;    # a real answer, and it is not the file
+            esac
+          done
+          case "${code:-}" in
             200|206) ;;
-            *)
-              # A HEAD that one hop will not answer is not a stale edge. Ask again for one byte before judging.
-              final=$(curl -sSL -o /dev/null -H 'range: bytes=0-0' -w '%{http_code} %{url_effective}' --max-time 60 "$SITE/latest/${p}/${os}" 2>/dev/null || true)
-              code=${final%% *}; url=${final#* } ;;
-          esac
-          test -n "${code:-}" || { echo "FAIL: the edge answers nothing for /latest/${p}/${os}, so it is not serving the newest release"; exit 1; }
-          case "$code" in
-            200|206) ;;
+            5*|"") echo "COULD-NOT-RUN: /latest/${p}/${os} on $SITE answered ${code:-nothing} on all three attempts, so this host could not be read. Nothing here says the release is stale or that the edge is behind; it says the edge did not answer."; exit 3 ;;
             *) echo "FAIL: following /latest/${p}/${os} end to end answered ${code} at ${url:-<no url>}, so the route does not lead to a file"; exit 1 ;;
           esac
           printf '%s\n' "${url:-}" >> "$chainf"
