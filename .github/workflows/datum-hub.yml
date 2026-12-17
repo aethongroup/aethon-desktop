@@ -163,7 +163,27 @@ jobs:
           printf '%s' "$KEYSTORE_B64" | base64 -d > android/app/datum-hub.jks
           npx cap sync android
           cd android
-          ./gradlew --no-daemon :app:assembleRelease
+          # Maven Central rate-limits the runner. On 2026-12-17 two runs in a row died with
+          # "Could not GET ... Received status code 429 from server: Too Many Requests" on every dependency
+          # they asked for - kotlin-stdlib-jdk8, jsr305, javawriter - which reads like a broken tree and is
+          # the registry refusing this address. A 429 is worth waiting out; a compile error is not, so the
+          # retry is keyed to the line that says which one happened, and it says so in the log.
+          attempt=1
+          while : ; do
+            if ./gradlew --no-daemon :app:assembleRelease > /tmp/gradle.log 2>&1; then
+              cat /tmp/gradle.log
+              break
+            fi
+            cat /tmp/gradle.log
+            if grep -qE 'status code 429|Too Many Requests' /tmp/gradle.log && [ "$attempt" -lt 4 ]; then
+              echo "NOTE: Maven Central answered 429 on attempt $attempt. That is the registry throttling this runner, not this tree; waiting $((attempt * 30))s and asking again."
+              sleep $((attempt * 30))
+              attempt=$((attempt + 1))
+              continue
+            fi
+            echo "FAIL: the phone package did not build (attempt $attempt), and this is not a 429, so it is not being retried." >&2
+            exit 1
+          done
           APK=app/build/outputs/apk/release/app-release.apk
           test -f "$APK" || { echo "FAIL: no release APK was produced." >&2; exit 1; }
           # electron-builder makes dist/ in the Linux and Windows legs; this leg never runs it, so the
