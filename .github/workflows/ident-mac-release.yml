@@ -57,13 +57,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
-      - name: The token this job needs, read before it is used
-        # A lane that cannot read its token must refuse, not report clean. tools/ci/require-secret.sh
-        # exits 3 naming the secret and this reason when the value is empty or its probe fails, and
-        # leaves a marker the last step of this run asserts.
-        env:
-          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job publishes"
       - name: The checkout is the dispatch commit
         shell: bash
         run: |
@@ -478,6 +471,15 @@ jobs:
           gh release download "$TAG" --repo ${{ github.repository }} -p "*.dmg" -D /tmp/pubmac
           for f in mac/*.dmg; do n=$(basename "$f"); A=$(shasum -a 256 "$f" | cut -d' ' -f1); B=$(shasum -a 256 "/tmp/pubmac/$n" | cut -d' ' -f1); echo "$n built $A published $B"; [ "$A" = "$B" ] || { echo "FAIL: published $n is not the dmg this run built"; exit 1; }; done
           echo "PUBLISHED BYTES PASS"
+      - name: The token this job needs, read before it is used
+        # THIS JOB IS WHERE THE TOKEN IS USED, so the guard belongs here and nowhere else. The marker
+        # it leaves lives in this job's $RUNNER_TEMP: a call in another job cannot be seen by the
+        # assertion at the end of this one, and a call in a job that reads no secret is a read that
+        # exists only to satisfy a check.
+        shell: bash
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "publishing the release, which the job token cannot write"
       - name: Publish the draft, now that its assets are verified by name
         # The create carries --draft so a run cancelled mid-upload leaves a draft nobody can fetch instead of a tag
         # behind its assets; the asset check above runs against the draft, which gh reads with the token, and this
