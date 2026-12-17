@@ -35,7 +35,12 @@ jobs:
         run: echo "deploying aethongroup/majlis@$(git -C majlis rev-parse HEAD)"
       - name: Deploy the Pages project
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          # CF_API_TOKEN, not CLOUDFLARE_API_TOKEN: the repository's CLOUDFLARE_API_TOKEN is scoped to other
+          # services and answers "No access" on a Worker - which is exactly what the first run of this
+          # workflow got, "A request to the Cloudflare API (/accounts/***/workers/services/majlis) failed".
+          # alhayat-room-web-deploy.yml records the same distinction, and the CORTEX worker deploy proves
+          # CF_API_TOKEN can deploy a Worker and read its scripts.
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
