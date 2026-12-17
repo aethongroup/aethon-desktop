@@ -8,13 +8,20 @@
    ALIAS maps a console name onto the local implementation that means the same thing, with the same
    params. It is a translation, not a second catalogue: a name that is not listed here is still refused,
    because refusing is honest and quietly running a different operation is not. Deliberately absent:
-   logic.if and data.math (their params are not this engine's), data.text (a text tool - upper, trim -
-   not the template renderer), data.template and trigger.webhook/cron (they resolve paths this engine
-   does not), and every connector, which needs the server. */
-const ALIAS={'logic.set':'set','review.approval':'approval','logic.delay':'delay','logic.noop':'log','http.request':'http'};
+   logic.if and data.math (their params are not this engine's), trigger.webhook/cron (they resolve paths
+   this engine does not), and every connector, which needs the server.
+   data.template and data.text are both here, and both reach the same `text` branch, because the branch
+   implements both operations faithfully: params.template renders {{placeholders}}, and params.op runs
+   the console's text tool (upper, lower, trim, length, slice, replace, split, join, slug) with the
+   console's params and returns the console's shapes. Before this they were absent, so the app's own
+   copy - "On-device steps: ... text template ..." - promised a step the phone then refused with "not
+   supported on device" for any graph authored in the console. A user reads that as the app lying. */
+const ALIAS={'logic.set':'set','review.approval':'approval','logic.delay':'delay','logic.noop':'log','http.request':'http',
+  'data.template':'text','data.text':'text'};
 // Every type execute() has a branch for, canonical and alias alike.
 const SUPPORTED=new Set(['trigger.manual','set','logic.set','text','math','condition','delay',
-  'log','logic.noop','http.request','http','approval','review.approval','data.filter','data.sort','data.aggregate']);
+  'log','logic.noop','http.request','http','approval','review.approval','data.filter','data.sort','data.aggregate',
+  'data.template','data.text']);
  const fresh=()=>({workflows:[],runs:[],approvals:[],outbox:[],remote:{},syncAt:null,audit:[]});
  class LocalEngine {
  constructor(store){this.store=store;this.data=store.load()||fresh();for(const k of Object.keys(fresh()))if(this.data[k]===undefined)this.data[k]=fresh()[k];for(const r of this.data.runs)if(r.status==='running')r.status='interrupted';this.save();}
@@ -47,7 +54,25 @@ log(kind,extra){try{const a=Object.assign({id:this.id(),at:new Date().toISOStrin
  let output=input;
  if(ty==='trigger.manual'){if(p.payload!==undefined&&(!r.payload||!Object.keys(r.payload).length))r.payload=p.payload;output=r.payload;}
  else if(ty==='set')output={...(typeof input==='object'&&input!==null?input:{}),...(p.values||{})};
- else if(ty==='text')output=String(p.template||'').replace(/\{\{([\w.]+)\}\}/g,(_,key)=>String(key.split('.').reduce((v,k)=>v?.[k],input)??''));
+ else if(ty==='text'){
+    if(p.op!==undefined){
+      // The console's data.text tool, with its params and its shapes. It reads p.text rather than the
+      // previous step's output, exactly as the console does, so a graph that ran there runs here.
+      const s0=p.text===undefined||p.text===null?'':String(this.ref(p.text,r));
+      switch(String(p.op)){
+        case 'upper':output={text:s0.toUpperCase()};break;
+        case 'lower':output={text:s0.toLowerCase()};break;
+        case 'trim':output={text:s0.trim()};break;
+        case 'length':output={length:s0.length};break;
+        case 'slice':output={text:s0.slice(Number(p.start||0),p.end===undefined?undefined:Number(p.end))};break;
+        case 'replace':output={text:s0.split(String(p.find??'')).join(String(p.with??''))};break;
+        case 'split':output={parts:s0.split(String(p.separator??','))};break;
+        case 'join':{const parts=this.ref(p.parts,r);if(!Array.isArray(parts))throw Error('Text join needs a list of parts');output={text:parts.join(String(p.separator??','))};break;}
+        case 'slug':output={text:s0.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-+|-+$/g,'')};break;
+        default:throw Error('Node data.text with op "'+p.op+'" is not supported on device.');
+      }
+    } else output=String(p.template||'').replace(/\{\{([\w.]+)\}\}/g,(_,key)=>String(key.split('.').reduce((v,k)=>v?.[k],input)??''));
+  }
  else if(ty==='math'){const value=p.field?Number(input?.[p.field]):Number(p.value??input);if(!Number.isFinite(value))throw Error('Math needs a number');const by=Number(p.by??0);output=p.op==='multiply'?value*by:p.op==='subtract'?value-by:p.op==='divide'?(by===0?(()=>{throw Error('Cannot divide by zero')})():value/by):value+by;}
  else if(ty==='data.filter'){const items=this.ref(p.items,r);if(!Array.isArray(items))throw Error('data.filter needs a list: pass items, for example {{trigger.orders}}');const c=p.condition||{};const cmp=(l,op,rr)=>{const L=(typeof l==='string'?this.ref(l,r,{item:undefined}):l);switch(op){case'gte':return Number(L)>=Number(rr);case'gt':return Number(L)>Number(rr);case'lte':return Number(L)<=Number(rr);case'lt':return Number(L)<Number(rr);case'ne':return String(L)!==String(rr);case'contains':return String(L).includes(String(rr));default:return String(L)===String(rr);}};output={items:items.filter(it=>cmp(this.ref(c.left,r,{item:it}),c.op,c.right)),count:0};output.count=output.items.length;}
  else if(ty==='data.sort'){const items=this.ref(p.items,r);if(!Array.isArray(items))throw Error('data.sort needs a list');const by=p.by,dir=p.order==='desc'?-1:1;output={items:[...items].sort((a,b)=>{const x=by?a?.[by]:a,y=by?b?.[by]:b;return x<y?-dir:x>y?dir:0;}),count:items.length};}

@@ -389,7 +389,15 @@ TYPE_JS = """
   const norm = s => (s || '').replace(/\s+/g, ' ').trim().toLowerCase();
   const vis = e => e.offsetParent !== null;
   const els = [...document.querySelectorAll('input, textarea, select, [contenteditable="true"]')].filter(vis);
-  const label = e => norm(e.textContent || e.value || e.getAttribute('aria-label') || e.getAttribute('placeholder') || e.title || '');
+  // A control wrapped in its own <label> carries no text of its own - the page's editor builds every field as
+  // <label>text<input></label> - so the label element is what a person reads, exactly as press() reads it.
+  const own = e => e.textContent || e.value || e.getAttribute('aria-label') || e.getAttribute('placeholder') || e.title || '';
+  const label = e => {
+    const o = norm(own(e));
+    if (o) return o;
+    const l = e.closest('label');
+    return l ? norm(l.textContent) : '';
+  };
   let el = null, rule = '';
   if (want) {
     el = els.filter(e => label(e) === norm(want))[0] || els.filter(e => label(e).startsWith(norm(want)))[0] || null;
@@ -399,6 +407,9 @@ TYPE_JS = """
     rule = el ? 'the last visible input' : '';
   }
   if (!el) return {ok: false, reason: 'no visible input' + (want ? ' whose label is ' + JSON.stringify(want) : '')};
+  // Read the name before typing: a control's own text falls back to its value, so asking afterwards would
+  // report the text that was just typed as the name of the control.
+  const intoName = label(el) || el.tagName.toLowerCase();
   // The native setter, so React-style listeners see the change; plain assignment when there is no descriptor.
   let setter = null;
   try {
@@ -409,7 +420,7 @@ TYPE_JS = """
   if (setter) setter.call(el, text); else el.value = text;
   el.dispatchEvent(new Event('input', {bubbles: true}));
   el.dispatchEvent(new Event('change', {bubbles: true}));
-  return {ok: true, rule: rule, into: label(el) || el.tagName.toLowerCase(), value: el.value};
+  return {ok: true, rule: rule, into: intoName, value: el.value};
 })()
 """
 

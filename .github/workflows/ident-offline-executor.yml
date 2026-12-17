@@ -110,6 +110,11 @@ jobs:
           # lowercased label without being lowercased: a rule, not a device, and no Python mirror of the rules
           # could have caught it. This runs the JavaScript the phone runs, and it fails on the build that had it.
           node tools/release/test_press_rules.mjs
+          # The phone's engine, asked what a workflow asks it: a connector is still refused, data.template
+          # renders {{placeholders}}, data.text runs the console's text tool, and an op it does not implement
+          # fails instead of returning empty text. The app's own copy promises "text template" runs on the
+          # device, so this is the case that keeps that promise honest.
+          node tools/release/test_engine_text.mjs
           # The Approvals tab must show the phone's own pending decisions whether or not the server answers.
           # The 09:19 offline run pressed Approvals and got the server read's failure and a Retry instead.
           node tools/release/test_approvals_offline.mjs

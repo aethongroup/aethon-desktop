@@ -122,7 +122,25 @@ def self_test():
                                        (" (%s)" % err) if err else ""))
         bad += 0 if ok else 1
         os.unlink(fh.name)
-    print("self-test: %d of %d cases correct" % (len(cases) + len(specs) - bad, len(cases) + len(specs)))
+    # The two caps that hid the 11:45 screen get cases too: a short list is shown whole, a long one keeps
+    # both ends, and the header-only page still says what came after it.
+    caps = [
+        ("controls", controls_cell(["a", "b"]), "2 controls: a | b"),
+        ("controls-tail", controls_cell(["c%d" % i for i in range(60)]),
+         "60 controls: c0 | c1 | c2 | c3 | c4 | c5 | c6 | c7 | c8 | c9 | c10 | c11 | ... | c34 | c35 | c36 | c37 | "
+         "c38 | c39 | c40 | c41 | c42 | c43 | c44 | c45 | c46 | c47 | c48 | c49 | c50 | c51 | c52 | c53 | c54 | "
+         "c55 | c56 | c57 | c58 | c59"),
+        ("controls-empty", controls_cell([]), "<none>"),
+        ("page", page_ends(["IDENT", "console"]), "IDENT | console"),
+        ("page-tail", page_ends(["h1", "h2", "h3", "h4", "h5", "x1", "x2", "x3", "x4", "x5", "x6", "x7", "x8"]),
+         "h1 | h2 | h3 | h4 | ... | x1 | x2 | x3 | x4 | x5 | x6 | x7 | x8"),
+    ]
+    for name, got, want in caps:
+        ok = got == want
+        print("%s %s -> %r" % ("PASS" if ok else "FAIL", name, got if not ok else got[:40]))
+        bad += 0 if ok else 1
+    print("self-test: %d of %d cases correct"
+          % (len(cases) + len(specs) + len(caps) - bad, len(cases) + len(specs) + len(caps)))
     return 0 if bad == 0 else 1
 
 
@@ -380,6 +398,36 @@ def watch(apk, outdir, seconds=90.0, interval=0.2):
     return 0
 
 
+def controls_cell(labels, cap=40, head=12, tail=26):
+    """Every control, or both ends of a long list, with the count in front.
+
+    The 11:45 run kept twelve labels and the console's own furniture is exactly twelve controls, so the column
+    showed the same row for a screen that had changed and a screen that had not. A cap that hides the
+    difference is not a cap, it is a hole.
+    """
+    labels = list(labels or [])
+    if not labels:
+        return "<none>"
+    if len(labels) <= cap:
+        return "%d controls: %s" % (len(labels), " | ".join(labels))
+    return "%d controls: %s | ... | %s" % (len(labels), " | ".join(labels[:head]), " | ".join(labels[-tail:]))
+
+
+def page_ends(lines, head=4, tail=24, width=80):
+    """Both ends of the page's short lines, because the head is the furniture.
+
+    The 11:45 run reported the same six lines for all seven actions - "IDENT | console | Connect | English" -
+    and those are the header, so the column proved nothing about the screen underneath it. The interesting
+    line is nearly always at the far end, so the tail is what this keeps.
+    """
+    short = [l.strip() for l in lines if 0 < len(l.strip()) <= width]
+    if not short:
+        return "the page said nothing"
+    if len(short) <= head + tail:
+        return " | ".join(short)
+    return "%s | ... | %s" % (" | ".join(short[:head]), " | ".join(short[-tail:]))
+
+
 def load_spec(spec_path):
     """Read a probe spec: (about, actions, error).
 
@@ -456,13 +504,189 @@ def probe(apk, outdir, spec_path):
             labels = ["<controls could not be read: %r>" % e]
         return labels
 
-    def page_short(n=6):
+    def page_short():
         try:
-            lines = [l.strip() for l in (wv.page_text(sock) or "").splitlines()]
-            short = [l for l in lines if 0 < len(l) <= 60]
-            return " | ".join(short[:n]) if short else "the page said nothing"
+            return page_ends((wv.page_text(sock) or "").splitlines())
         except Exception as e:
             return "the page could not be read back: %r" % e
+
+    frames.sh("adb uninstall %s" % frames.PKG, check=False)
+    frames.sh("adb install -r %s" % apk)
+    frames.sh("adb shell pm clear %s" % frames.PKG)
+    frames.sh("adb shell am force-stop %s" % frames.PKG)
+    frames.sh("adb logcat -c", check=False)
+    frames.sh("adb shell am start -W -n %s/.MainActivity" % frames.PKG)
+    time.sleep(2.0)
+    t0 = time.time()
+    sock, page_url = wv.attach(frames.PKG)
+    with open(path, "w") as f:
+        f.write("page: %s\n" % page_url)
+        f.write("sampling every %.0fms for %.0fs from first attach\n\n" % (interval * 1000, seconds))
+    last = None
+    events = []
+    while time.time() - t0 < seconds:
+        try:
+            txt = wv.page_text(sock) or ""
+        except Exception as e:
+            txt = "<read failed: %r>" % e
+        words = " ".join(txt.split())
+        # What a person could actually PRESS, not just what the page says. A tab row that renders and does
+        # nothing is a different defect from one that is missing, and only the element list can tell them
+        # apart: the text can carry "Workflows" while no element answers to it.
+        try:
+            pressables = wv.pressable_labels(sock) or []
+        except Exception:
+            pressables = []
+        tabs = any(" ".join(l.split()).strip().lower() in ("workflows", "templates") for l in pressables)
+        langs = words.count("Afrikaans") > 0
+        key = (tabs, langs, tuple(pressables[:12]), words[:120])
+        if key != last:
+            events.append({"t": round(time.time() - t0, 2), "tabs": tabs, "langs": langs,
+                           "pressable": pressables[:12], "text": words[:400]})
+            with open(path, "a") as f:
+                f.write("+%6.2fs pressable_tab=%-5s language_list=%-5s controls=%d %s\n     pressable: %s\n"
+                        % (events[-1]["t"], tabs, langs, len(pressables), words[:200],
+                           " | ".join(pressables[:12]) or "<none>"))
+            last = key
+        time.sleep(interval)
+    seen = any(e["tabs"] for e in events)
+    gone = seen and not events[-1]["tabs"]
+    print("\ntimeline: %d change(s) in %.0fs" % (len(events), seconds))
+    print("tab row appeared: %s" % ("YES" if seen else "NO"))
+    if seen:
+        print("tab row still there at the end: %s" % ("NO - it was replaced" if gone else "YES"))
+    print("language list present in the first sample: %s" % ("YES" if events and events[0]["langs"] else "NO"))
+    print("controls a person could press, at the end: %d" % (len(events[-1]["pressable"]) if events else 0))
+    print("written to %s" % path)
+    return 0
+
+
+def controls_cell(labels, cap=40, head=12, tail=26):
+    """Every control, or both ends of a long list, with the count in front.
+
+    The 11:45 run kept twelve labels and the console's own furniture is exactly twelve controls, so the column
+    showed the same row for a screen that had changed and a screen that had not. A cap that hides the
+    difference is not a cap, it is a hole.
+    """
+    labels = list(labels or [])
+    if not labels:
+        return "<none>"
+    if len(labels) <= cap:
+        return "%d controls: %s" % (len(labels), " | ".join(labels))
+    return "%d controls: %s | ... | %s" % (len(labels), " | ".join(labels[:head]), " | ".join(labels[-tail:]))
+
+
+def page_ends(lines, head=4, tail=8):
+    """Both ends of the page's short lines, because the head is the furniture.
+
+    The 11:45 run reported the same six lines for all seven actions - "IDENT | console | Connect | English" -
+    and those are the header, so the column proved nothing about the screen underneath it. The interesting
+    line is nearly always at the far end, so the tail is what this keeps.
+    """
+    short = [l.strip() for l in lines if 0 < len(l.strip()) <= 60]
+    if not short:
+        return "the page said nothing"
+    if len(short) <= head + tail:
+        return " | ".join(short)
+    return "%s | ... | %s" % (" | ".join(short[:head]), " | ".join(short[-tail:]))
+
+
+def load_spec(spec_path):
+    """Read a probe spec: (about, actions, error).
+
+    A spec is either the bare list of actions or {"about": ..., "actions": [...]}. The "about" line is where a
+    spec says why it does something that looks odd - the empty label in a `type` action is the first case - so
+    the next person reads the reason before deleting it as sloppy.
+    """
+    try:
+        with open(spec_path) as f:
+            spec = json.load(f)
+    except Exception as e:
+        return "", None, "the probe spec at %r could not be read: %r" % (spec_path, e)
+    about = ""
+    if isinstance(spec, dict):
+        about, actions = str(spec.get("about") or ""), spec.get("actions")
+    else:
+        actions = spec
+    if not isinstance(actions, list) or not actions:
+        return about, None, "the probe spec at %r has no non-empty list of actions" % spec_path
+    for i, action in enumerate(actions):
+        if not isinstance(action, dict) or not action:
+            return about, None, "action %d in %r is not an object with one verb" % (i + 1, spec_path)
+        known = {"press", "in_card", "type", "wait", "note"}
+        if not (set(action) & known):
+            return about, None, ("action %d in %r has no verb this driver knows (%s)"
+                                 % (i + 1, spec_path, ", ".join(sorted(known))))
+        if "type" in action:
+            v = action["type"]
+            if not (isinstance(v, list) and len(v) == 2 and isinstance(v[1], str)):
+                return about, None, ("action %d: `type` takes [label-or-empty, text], got %r"
+                                     % (i + 1, v))
+    return about, actions, ""
+
+
+def probe(apk, outdir, spec_path):
+    """Walk a list of actions on the device and report what each one left on the screen.
+
+    The three steps the proof drives are three node types the driver already knew how to reach. Every other
+    node type needs a workflow built on the device first, and building one is a walk: open the editor, name it,
+    add the node, run it. So the walk is data - a JSON list of actions - and a new node type is a new list
+    rather than a new instrument:
+
+        [{"press": "New"}, {"type": ["", "Offline text probe"]}, {"press": "OK"}, {"wait": 2}]
+
+    Actions: press (by label), in_card ([card, label]), type ([label-or-empty, text]), wait (seconds), note.
+    After every action the report carries the controls on the screen, the page's own short lines and the
+    device's connectivity reading, because "the node was added" is an assertion and the screen is the evidence.
+    """
+    frames = load_frames()
+    wv = load_webview()
+    os.makedirs(outdir, exist_ok=True)
+    about, actions, err = load_spec(spec_path)
+    if err:
+        sys.stderr.write("FAIL: %s\n" % err)
+        return 1
+
+    def adb(cmd):
+        return frames.sh(cmd)
+
+    def connectivity():
+        am = adb("adb shell settings get global airplane_mode_on").strip()
+        default = ""
+        for line in adb("adb shell dumpsys connectivity").splitlines():
+            if "Active default network" in line:
+                default = line.strip()
+                break
+        ping = adb("adb shell 'ping -c 1 -W 3 1.1.1.1 >/dev/null 2>&1; echo $?'").strip()
+        return "airplane_mode_on=%s | %s | ping 1.1.1.1 exit=%s" % (am, default or "no Active default network line", ping)
+
+    def screen():
+        try:
+            labels = wv.pressable_labels(sock) or []
+        except Exception as e:
+            labels = ["<controls could not be read: %r>" % e]
+        return labels
+
+    def page_short():
+        try:
+            return page_ends((wv.page_text(sock) or "").splitlines())
+        except Exception as e:
+            return "the page could not be read back: %r" % e
+
+    def controls_cell(labels):
+        """Every control, or both ends of a long list, with the count in front.
+
+        The 11:45 run kept twelve labels and the console's own furniture is exactly twelve controls, so the
+        column showed the same row for a screen that had changed and a screen that had not. A cap that hides
+        the difference is not a cap, it is a hole.
+        """
+        labels = list(labels or [])
+        if not labels:
+            return "<none>"
+        if len(labels) <= 40:
+            return "%d controls: %s" % (len(labels), " | ".join(labels))
+        return ("%d controls: %s | ... | %s"
+                % (len(labels), " | ".join(labels[:12]), " | ".join(labels[-26:])))
 
     frames.sh("adb uninstall %s" % frames.PKG, check=False)
     frames.sh("adb install -r %s" % apk)
@@ -502,12 +726,20 @@ def probe(apk, outdir, spec_path):
         detail = ""
         if isinstance(r, dict):
             detail = r.get("rule") or r.get("reason") or ""
+            # What a type action put where, not only that it typed: "the last visible input" alone does not say
+            # whether the dialog took the text.
+            if r.get("into") or r.get("value"):
+                # The value is trimmed: a graph JSON typed into the editor is one long line, and the row is a
+                # pointer to the screen, not a copy of it.
+                val = str(r.get("value") or "")
+                if len(val) > 120:
+                    val = val[:120] + "..." if False else val[:117] + "..."
+                detail += " -> into=%r value=%r" % (r.get("into"), val)
             if r.get("threw"):
                 detail += " (the handler raised %s)" % r["threw"]
-        rows.append((i + 1, name, verdict, detail, " | ".join(controls[:12]) or "<none>", page_short(),
-                     before, after))
+        rows.append((i + 1, name, verdict, detail, controls_cell(controls), page_short(), before, after))
         print("\n[%d] %s -> %s %s" % (i + 1, name, verdict, detail))
-        print("    controls: %s" % (" | ".join(controls[:12]) or "<none>"))
+        print("    controls: %s" % controls_cell(controls))
 
     path = os.path.join(outdir, "executor.md")
     with open(path, "w") as f:
