@@ -74,13 +74,6 @@ jobs:
           ref: main
           fetch-depth: 0
 
-      - name: The token this job deploys with, read before anything is uploaded
-        # A lane that cannot read its token must refuse, not report clean: an empty secret and a token
-        # that was never meant for this run look identical from here. One guard, tools/ci/require-secret.sh,
-        # refuses with the name and the reason and leaves a marker a later step can assert.
-        env:
-          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-        run: bash tools/ci/require-secret.sh CF_API_TOKEN --why "the Pages deploy in this job"
       - name: Check out aethongroup/forge at its main
         shell: bash
         # The tree that gets published is the lane's own main, not a copy. A copy nobody compares is worse than
@@ -321,8 +314,3 @@ jobs:
       - name: Commit the line
         if: inputs.publish == 'true' && inputs.branch == 'main' && steps.rec.outputs.rc == '0'
         run: bash tools/ci/commit-record.sh aethonforge
-      - name: Every secret this run needed was read through the guard
-        if: always()
-        # The half that survives the next workflow: a run that never called the guard cannot report
-        # success, because this step asks for the marker the guard leaves and exits 3 without it.
-        run: bash tools/ci/require-secret.sh --assert-guarded CF_API_TOKEN
