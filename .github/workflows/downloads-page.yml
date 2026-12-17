@@ -221,7 +221,14 @@ concurrency:
   # dispatches: a dispatch could then cancel a pending push run and the page would sit on an older commit until
   # the next push or sweep. Two pushes to main still supersede each other's waiting run, because the newer commit
   # is the one worth generating; a dispatch and a push are different work and no longer cancel one another.
-  group: ${{ github.workflow }}-${{ github.event.release.tag_name || inputs.candidate_run_id || inputs.restore_from_run || (inputs.full_release_list == 'true' && 'full-read' || '') || (github.event.schedule && 'sweep' || '') || (github.event_name == 'push' && 'push' || '') || 'manual' }}
+  # ONE GROUP, NOT ONE PER CALLER. The key used to carry the tag, the candidate run id and the event name,
+  # so a push deploy and a manual dispatch were different groups and ran at the same time against the same
+  # worker and the same Pages project. On 2026-12-17 that produced a red nobody could explain: run
+  # 50108488980's alias step failed at 17:39-17:42 on 11 rows, then 15, then 4, with 502s turning into empty
+  # bodies - while dl-worker-deploy run 50115117228 (17:33) was replacing the worker underneath it. All of
+  # those rows answer 200 with their digest now. A group that varies on who asked is a group that cannot
+  # serialise anything, because the only thing it separates is the two callers most likely to collide.
+  group: datum-dl-publish
   cancel-in-progress: false
 
 env:
