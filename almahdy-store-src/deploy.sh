@@ -57,8 +57,18 @@ echo "content id $ID"
 # نفس البوابات اللي الوركفلو بيشغّلها، عشان المسار اليدوي ما يكونش باب خلفي.
 node gate/lint-edits.mjs "$D/index.html" "$D/_worker.js" "$D/sw.js" || { echo "STOP: a line in the built tree looks like a half-finished edit"; exit 9; }
 node gate/routegate.mjs "$D/index.html" "$D/_worker.js" || { echo "STOP: a route this product claims is not reachable in the built bytes"; exit 9; }
-node gate/smoke.mjs --file "$D/index.html" || { echo "STOP: the built page does not render a login"; exit 9; }
-node gate/bootguard.mjs --file "$D/index.html" || { echo "STOP: a throw while loading leaves a blank page"; exit 9; }
+# A gate that could not look must not report a verdict about what it did not look at. gate/smoke.mjs exits 3
+# when no browser answered on the debug port, and this line used to turn that into "STOP: the built page does
+# not render a login" - a sentence that sends the reader to the page, about a page nothing looked at.
+# Measured 2026-12-17, run 50053941527: "CANNOT MEASURE: no browser answered on the debug port within 15s, so
+# nothing was measured" followed by that STOP, and the same bytes published on the next run untouched. 3 now
+# passes through as COULD-NOT-RUN on its own exit code, and nothing is published.
+rc=0; node gate/smoke.mjs --file "$D/index.html" || rc=$?
+if [ "$rc" = 3 ]; then echo "COULD-NOT-RUN: the smoke gate could not measure the page (no browser answered), so nothing here is a verdict about the built page and nothing was published"; exit 6; fi
+[ "$rc" = 0 ] || { echo "STOP: the built page does not render a login"; exit 9; }
+rc=0; node gate/bootguard.mjs --file "$D/index.html" || rc=$?
+if [ "$rc" = 3 ]; then echo "COULD-NOT-RUN: the boot guard could not measure the page (no browser answered), so nothing here is a verdict about the built page and nothing was published"; exit 6; fi
+[ "$rc" = 0 ] || { echo "STOP: a throw while loading leaves a blank page"; exit 9; }
 [ -s "$TOK" ] || { echo "STOP: no deploy token file"; exit 1; }
 echo "dist ok: $(ls "$D" | tr '\n' ' ')"
 # الرفع: فشل wrangler كان بيتوه في `| tail -3`، فالاسكربت كان بيكمّل ويطمن على حيّة

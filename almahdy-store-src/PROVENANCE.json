@@ -1,16 +1,16 @@
 {
- "source_repository": "aethongroup/almahdy",
- "source_commit": "e5745df7141c1b19b9cb52f271e149f9427dbbc8",
- "source_commit_date": "2026-12-17T14:07:39+02:00",
- "source_commit_subject": "1.0.27: the label moves because the bytes do",
- "copied_at": "2026-12-17T14:07:41+02:00",
- "copied_by": "Instinct, the Al-Mahdy lane",
- "excluded": [
-  ".git",
-  ".github",
-  "android-src",
-  "node_modules"
- ],
- "why": "aethongroup/almahdy is private and its Actions are billing-blocked, so nothing here can check it out without a repository secret. A credential that cannot be granted is a design problem, not a permissions problem: the copy removes the need for one, and the workflows deploy from it with GITHUB_TOKEN.",
- "how_to_update": "copy the tree at a chosen commit over this directory, keep the excluded list above, update this file in the same commit, and run `node tools/ci/almahdy-vendor-check.mjs` with a credential that can read the source repository to confirm the copy is the commit this file names."
+  "source_repository": "aethongroup/almahdy",
+  "source_commit": "ed8f8549b67fc7f236edf86b808ccc8eee255bf0",
+  "source_commit_date": "2026-12-17T14:40:44+02:00",
+  "source_commit_subject": "A gate that could not look no longer reports a verdict about the page",
+  "copied_at": "2026-12-17T14:40:57+02:00",
+  "copied_by": "Instinct, the Al-Mahdy lane",
+  "excluded": [
+    ".git",
+    ".github",
+    "android-src",
+    "node_modules"
+  ],
+  "why": "aethongroup/almahdy is private and its Actions are billing-blocked, so nothing here can check it out without a repository secret. A credential that cannot be granted is a design problem, not a permissions problem: the copy removes the need for one, and the workflows deploy from it with GITHUB_TOKEN.",
+  "how_to_update": "copy the tree at a chosen commit over this directory, keep the excluded list above, update this file in the same commit, and run `node tools/ci/almahdy-vendor-check.mjs` with a credential that can read the source repository to confirm the copy is the commit this file names."
 }

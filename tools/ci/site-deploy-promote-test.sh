@@ -70,7 +70,15 @@ printf 'tess\n' > "$DIST/tess/ara.traineddata"
 
 # --- stubs: the script's whole world, so a case cannot reach the network ----------
 printf '#!/usr/bin/env bash\nexit 0\n' > "$BIN/sleep"
-printf '#!/usr/bin/env bash\n[ "${STUB_NODE:-ok}" = fail ] && exit 1\nexit 0\n' > "$BIN/node"
+cat > "$BIN/node" <<'SH'
+#!/usr/bin/env bash
+[ "${STUB_NODE:-ok}" = fail ] && exit 1
+case "$*" in
+  *smoke.mjs*)     [ "${STUB_SMOKE:-ok}" = cannotrun ] && { echo "CANNOT MEASURE: no browser answered on the debug port within 15s, so nothing was measured"; exit 3; } ;;
+  *bootguard.mjs*) [ "${STUB_BOOT:-ok}"  = cannotrun ] && { echo "CANNOT MEASURE: the browser could not be started, so nothing was measured"; exit 3; } ;;
+esac
+exit 0
+SH
 cat > "$BIN/npx" <<'SH'
 #!/usr/bin/env bash
 echo "called" >> "${STUB_CALLS:-/dev/null}"
@@ -157,6 +165,8 @@ case_noaddr()   { CASE_ARGS=(--publish); run_case "no deployment address" 12 STU
 case_depid()    { CASE_ARGS=(--publish); run_case "deployment serves another id" 13 STUB_DEP_ID=vOTHER; }
 case_record()   { CASE_ARGS=(--publish); run_case "the host records another commit" 1 STUB_REC_COMMIT=deadbeef; }
 case_dirty()    { CASE_ARGS=(--publish); printf "x" >> "$PRODUCT/deploy.sh"; run_case "a publish from a dirty tree" 14; rc=$?; git -C "$PRODUCT" checkout -- deploy.sh; return $rc; }
+case_smokecnr() { CASE_ARGS=(--publish); run_case "a smoke gate that could not measure" 6 STUB_SMOKE=cannotrun; }
+case_bootcnr()  { CASE_ARGS=(--publish); run_case "a boot guard that could not measure" 6 STUB_BOOT=cannotrun; }
 case_clean()    { CASE_ARGS=(--publish); run_case "a clean deploy" 0; }
 
 suite() {
@@ -170,8 +180,10 @@ suite() {
   case_depid  || fails=$((fails+1))
   case_record || fails=$((fails+1))
   case_dirty  || fails=$((fails+1))
+  case_smokecnr || fails=$((fails+1))
+  case_bootcnr  || fails=$((fails+1))
   case_clean  || fails=$((fails+1))
-  [ "$fails" = 0 ] && echo "PROMOTE TEST OK: all 10 cases passed" || echo "PROMOTE TEST FAILED: $fails case(s)"
+  [ "$fails" = 0 ] && echo "PROMOTE TEST OK: all 12 cases passed" || echo "PROMOTE TEST FAILED: $fails case(s)"
   [ "$fails" = 0 ]
 }
 
@@ -180,7 +192,7 @@ if [ "$MODE" = run ]; then suite; exit $?; fi
 # --self-test: take each refusal out of the script and require its case to go red.
 ORIG=$DEPLOY_SH
 self_fails=0
-for spec in "8:case_noid" "9:case_gate" "10:case_wrfail" "11:case_noline" "12:case_noaddr" "13:case_depid" "14:case_dirty"; do
+for spec in "8:case_noid" "9:case_gate" "10:case_wrfail" "11:case_noline" "12:case_noaddr" "13:case_depid" "14:case_dirty" "6:case_smokecnr" "6:case_bootcnr"; do
   code=${spec%%:*}; fn=${spec##*:}
   mut=$TMP/deploy-mut.sh
   sed "s/exit $code\b/exit 0/" "$ORIG" > "$mut"
