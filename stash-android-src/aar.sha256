@@ -1,0 +1,16 @@
+# The three AARs the workflow fetches, by sha256 and size. Verified before anything is unzipped.
+#
+# deps.sha256 pins the jars that go on the classpath. This file pins the archives those jars come
+# out of, because a jar digest cannot see what else an archive carries: the native payload under
+# jni/, the manifest, the R.txt. An AAR that is not the one pinned here is not the engine this
+# build was tested against, whatever its classes.jar hashes to.
+#
+# Read by tools/verify-aar.py, called from .github/workflows/stash-build.yml right after the three
+# downloads and before the first unzip. Coordinates and versions are in that step:
+#   io.github.junkfood02.youtubedl-android library/ffmpeg/common 0.18.1
+#
+# Digests were taken by downloading the three files from repo1.maven.org on 2026-12-17 and hashing
+# them here, not copied from a listing.
+579b5fb480892b1abc2b218c2089699d52759cc8d7ba256bf876453f0365faef  library-0.18.1.aar  59213110
+0a87ffa6cf912b0fe76c1a99b9107f543ee2f247935fae2c71f0822eb7bc5f49  ffmpeg-0.18.1.aar   139371444
+e0c0530bdbdf203e1598e900085d3582e27360731872872f3a67f23a9b24c0b5  common-0.18.1.aar   5186

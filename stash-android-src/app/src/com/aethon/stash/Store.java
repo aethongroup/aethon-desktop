@@ -58,7 +58,7 @@ public final class Store {
                 o.put("merge", merge); o.put("videoFormat", videoFormat); o.put("audioFormat", audioFormat);
                 o.put("line", line);
                 o.put("attempts", attempts); o.put("retryAt", retryAt); o.put("late", late);
-            } catch (Exception e) { }
+            } catch (Exception e) { Diag.w("a queue task could not be written: " + id, e); }
             return o;
         }
 
@@ -89,7 +89,7 @@ public final class Store {
                 if (t.state == RUNNING) t.state = QUEUED;
                 tasks.add(t);
             }
-        } catch (Exception e) { }
+        } catch (Exception e) { Diag.w("the saved queue is unreadable; those tasks were not restored", e); }
     }
 
     private static volatile long lastSave = 0;

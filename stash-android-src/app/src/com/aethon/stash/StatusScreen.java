@@ -140,7 +140,7 @@ public class StatusScreen {
     private void saveAll(List<File> items) {
         int n = 0;
         for (int i = 0; i < items.size(); i++) {
-            try { StatusScanner.save(a, items.get(i)); n++; } catch (Exception e) { }
+            try { StatusScanner.save(a, items.get(i)); n++; } catch (Exception e) { Diag.w("a status file could not be saved: " + items.get(i).getName(), e); }
         }
         a.toast(L10n.t("st.saved", n));
     }

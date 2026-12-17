@@ -126,7 +126,7 @@ public class MainActivity extends Activity {
     private void resumeQueue() {
         try {
             if (Store.activeCount() > 0) DownloadService.start(this, "");
-        } catch (Throwable t) { }
+        } catch (Throwable t) { Diag.w("the download service would not start for the tasks already in the queue", t); }
     }
 
     @Override protected void onNewIntent(Intent intent) {

@@ -61,7 +61,7 @@ public final class L10n {
             InputStream in = c.getAssets().open("locales/" + cc + ".properties");
             p.load(new InputStreamReader(in, "UTF-8"));
             in.close();
-        } catch (Exception e) { }
+        } catch (Exception e) { Diag.w("locale file locales/" + cc + ".properties is missing or unreadable", e); }
         return p;
     }
 

@@ -143,7 +143,7 @@ public class SettingsScreen {
         return row(icon, title, on ? L10n.t("set.on") : L10n.t("set.off"), new View.OnClickListener() {
             public void onClick(View v) {
                 flip.run();
-                try { if (Store.activeCount() > 0) DownloadService.start(a, ""); } catch (Throwable t) { }
+                try { if (Store.activeCount() > 0) DownloadService.start(a, ""); } catch (Throwable t) { Diag.w("the download service would not start for the tasks already in the queue", t); }
                 a.show(4);
             }
         });

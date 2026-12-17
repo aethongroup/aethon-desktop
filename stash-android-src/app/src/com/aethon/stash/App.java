@@ -13,8 +13,8 @@ public class App extends Application {
     @Override public void onCreate() {
         super.onCreate();
         self = this;
-        try { Theme.init(this); } catch (Throwable t) { }
-        try { L10n.init(this); } catch (Throwable t) { }
+        try { Theme.init(this); } catch (Throwable t) { Diag.w("theme init failed, the app draws with its defaults", t); }
+        try { L10n.init(this); } catch (Throwable t) { Diag.w("the language files could not be read, so the app shows its keys", t); }
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationManager nm = getSystemService(NotificationManager.class);
             if (nm != null) {
@@ -26,6 +26,6 @@ public class App extends Application {
                 nm.createNotificationChannel(pb);
             }
         }
-        try { Store.load(this); } catch (Throwable t) { }
+        try { Store.load(this); } catch (Throwable t) { Diag.w("the saved queue could not be read; starting with an empty one", t); }
     }
 }

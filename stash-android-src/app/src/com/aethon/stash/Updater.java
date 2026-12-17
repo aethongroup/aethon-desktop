@@ -284,7 +284,7 @@ public final class Updater {
                 s.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 c.startActivity(s);
                 return;
-            } catch (Throwable t) { }
+            } catch (Throwable t) { Diag.w("could not open the screen that allows installs", t); }
         }
         Uri uri = FileProviderLite.uriFor(apk);
         Intent i = new Intent(Intent.ACTION_VIEW);
@@ -340,7 +340,7 @@ public final class Updater {
                     })
                     .setNegativeButton(L10n.t("sheet.cancel"), null)
                     .show();
-        } catch (Throwable t) { }
+        } catch (Throwable t) { Diag.w("the update dialog could not be shown", t); }
     }
 
     /** A visible, cancellable download with a real progress bar. A dropped line resumes, not restarts. */

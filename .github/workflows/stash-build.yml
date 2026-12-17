@@ -106,6 +106,11 @@ jobs:
           set -e
           python3 stash-android-src/tools/release-checks.py
           python3 stash-android-src/tests/release-checks-selftest.py
+          python3 stash-android-src/tests/verify-aar-selftest.py
+          # Every empty catch has to be accounted for. A swallow that hides a write, a delete or an
+          # install is the difference between a person being told what went wrong and being told nothing.
+          python3 stash-android-src/tools/catch-audit.py
+          python3 stash-android-src/tests/catch-audit-selftest.py
       - name: The engine jars, by coordinate, so the set is written down
         shell: bash
         run: |
@@ -116,6 +121,11 @@ jobs:
           get "$M/io/github/junkfood02/youtubedl-android/library/0.18.1/library-0.18.1.aar" /tmp/lib.aar
           get "$M/io/github/junkfood02/youtubedl-android/ffmpeg/0.18.1/ffmpeg-0.18.1.aar" /tmp/ffm.aar
           get "$M/io/github/junkfood02/youtubedl-android/common/0.18.1/common-0.18.1.aar" /tmp/common.aar
+          # Pinned before anything is unzipped. aar.sha256 carries the digest and the size of each
+          # archive: deps.sha256 can only see the classes.jar that comes out of an AAR, and the
+          # native payload under jni/ is most of what an engine AAR is. A file that is not the
+          # tested archive stops here instead of reaching javac.
+          python3 stash-android-src/tools/verify-aar.py /tmp/lib.aar /tmp/ffm.aar /tmp/common.aar
           (cd "$AAR/lib" && unzip -q -o /tmp/lib.aar)
           (cd "$AAR/ffm" && unzip -q -o /tmp/ffm.aar)
           test -f "$AAR/lib/classes.jar" || { echo "FAIL: the library AAR carries no classes.jar"; exit 1; }

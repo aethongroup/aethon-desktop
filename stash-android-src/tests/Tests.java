@@ -634,6 +634,38 @@ public class Tests {
         System.out.println("  direction 3: white on accent " + Math.round(d3flat * 100f) / 100f + ":1, night text "
                 + Math.round(Style.contrast(Style.NIGHT_TEXT, Style.NIGHT_BG_TOP) * 100f) / 100f + ":1, night dim "
                 + Math.round(Style.contrast(Style.NIGHT_DIM, Style.NIGHT_BG_TOP) * 100f) / 100f + ":1");
+        // A failure report must never be the thing that breaks a run. Diag is the one place that talks
+        // to android.util.Log, and the test suite runs with no Android runtime at all: if this throws,
+        // every data path that now says why it failed would take the suite down with it.
+        boolean diagSafe;
+        try {
+            Diag.w("selftest: a log call with no Android runtime", new RuntimeException("on purpose"));
+            diagSafe = true;
+        } catch (Throwable t) {
+            diagSafe = false;
+        }
+        ok("diag-safe-without-android", diagSafe, "Diag.w threw when there was no android.util.Log to write to");
+
+        // The queue is written as JSON and read back on the next launch, so the fields that decide what
+        // the person sees have to survive the trip. A field added to Task and not to toJson is invisible
+        // until a phone restarts mid-queue.
+        Store.Task kept = new Store.Task();
+        kept.id = "t-1"; kept.url = "https://example.test/v"; kept.site = "youtube";
+        kept.title = "A title"; kept.format = "137+140"; kept.container = "mp4";
+        kept.dir = "/sdcard/Download/STASH"; kept.base = "A title [1080p]";
+        kept.total = 1234567L; kept.pct = 0.42f; kept.state = Store.FAILED;
+        kept.error = "err_net"; kept.created = 1700000000000L; kept.audio = true;
+        kept.merge = true; kept.attempts = 2; kept.retryAt = 1700000060000L;
+        Store.Task back = Store.Task.fromJson(kept.toJson());
+        eq("store-keeps-id", back.id, kept.id);
+        eq("store-keeps-url", back.url, kept.url);
+        eq("store-keeps-format", back.format, kept.format);
+        eq("store-keeps-base", back.base, kept.base);
+        eq("store-keeps-error", back.error, kept.error);
+        ok("store-keeps-state", back.state == Store.FAILED, "state came back as " + back.state);
+        ok("store-keeps-audio", back.audio, "the audio flag was lost");
+        ok("store-keeps-attempts", back.attempts == 2, "attempts came back as " + back.attempts);
+        ok("store-keeps-retry-at", back.retryAt == kept.retryAt, "retryAt came back as " + back.retryAt);
 
         System.out.println("\nRESULT pass=" + pass + " fail=" + fail);
         if (fail > 0) System.exit(1);
