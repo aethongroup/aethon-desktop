@@ -1,8 +1,6 @@
 {
  "CORTEX": {},
- "PRISM": {
-  "Minimize": "English pack is short: all 96 packs carry this key and en.json does not; awaiting the English text"
- },
+ "PRISM": {},
  "EON": {
   "Your entities and keys are saved on this device.": "not in the app source and not an OS label: pending a reading before it is called dead",
   "creative": "not in the app source and not an OS label: pending a reading before it is called dead",

@@ -85,9 +85,18 @@ jobs:
       - name: Every pack key is the English key (CORTEX, against its en.json)
         if: matrix.dir == 'cortex/desk-src/app/i18n'
         run: node tools/release/i18n-key-identity.mjs --dir "${{ matrix.dir }}" --ref en.json
-      - name: Every pack key is the English key (PRISM and EON, by how many packs carry the key)
-        if: matrix.dir == 'prism/desk-src/app/i18n' || startsWith(matrix.dir, 'eon-android-src/')
-        run: node tools/release/i18n-key-identity.mjs --dir "${{ matrix.dir }}" --by-count --ext "${{ startsWith(matrix.dir, 'prism') && 'json' || 'js' }}"
+      # PRISM has an English source, so it is measured against it - the same way CORTEX is. It was on
+      # --by-count, which decides a key is English by how many packs carry it: a threshold of five packs,
+      # so a legitimate new string that had reached one pack looked exactly like a defect, and the source
+      # file the app actually translates from was never consulted. Two of those keys were real strings the
+      # source was missing ("Minimize", and the caption-track sentences), and the rest of the count was the
+      # one key in 96 packs. EON keeps --by-count because it has no English file to compare against.
+      - name: Every pack key is the English key (PRISM, against its en.json)
+        if: matrix.dir == 'prism/desk-src/app/i18n'
+        run: node tools/release/i18n-key-identity.mjs --dir "${{ matrix.dir }}" --ref en.json --ext json
+      - name: Every pack key is the English key (EON, by how many packs carry the key)
+        if: startsWith(matrix.dir, 'eon-android-src/')
+        run: node tools/release/i18n-key-identity.mjs --dir "${{ matrix.dir }}" --by-count --ext js
       - name: No pack in ${{ matrix.dir }} holds a half-translated sentence
         run: node tools/release/i18n-english-words.mjs --dir "${{ matrix.dir }}"
 
