@@ -512,6 +512,17 @@ def _main():
                         "step was never asked. The page reads: %s"
                         % (time.time() - t_attach, label, (r or {}).get("reason", "no reason given"),
                            seen or "<empty>"), outdir)
+        # What the page offers AFTER the press, which is the screen the next step is asked against. The refusal
+        # above names the controls at the moment of a miss; this names them after a hit, and the two together
+        # are the only way to see a screen change without a picture.
+        try:
+            after = wv.pressable_labels(sock) or []
+        except Exception:
+            after = []
+        p.notes.append("after %r at +%.1fs: %s"
+                       % (label, time.time() - t_attach,
+                          " | ".join((l[:24] + ("...(%d)" % len(l) if len(l) > 24 else "")) for l in after[:12])
+                          or "<none>"))
         time.sleep(settle)
         return r
 
@@ -519,12 +530,18 @@ def _main():
     #    the workflow it creates is run from its own Run control.
     def fire():
         press("Templates")
-        press("Approval gate")
-        # "Use on this device" builds the workflow locally (id 'local-...'), where "Use this template" is a
-        # POST to /api/templates/<id>/use and cannot work with the radio off. Then "Run here" runs it through
-        # window.sxRunHere and the engine the APK carries.
-        press("Use on this device")
-        press("Run here")
+        # The name is a heading and the control is inside its card. On this build deviceCard() renders the
+        # template name as an <h2> and one "Run here" button per card - there is no "Use on this device" and no
+        # "Use this template" button on the offline card, and pressing the heading is pressing text. The card's
+        # own control runs the template through window.sxRunHere and the engine the APK carries.
+        r = wv.press_in_card(sock, "Approval gate", "Run here")
+        print("  press in card ('Approval gate', 'Run here') -> %s" % r)
+        if isinstance(r, dict) and r.get("ok"):
+            p.press_log.append(("Approval gate / Run here", "card control"))
+        else:
+            frames.fail("the Approval gate card carries no Run here control, so the manual trigger was never "
+                        "fired. %s" % ((r or {}).get("reason", "no reason given")), outdir)
+        time.sleep(2.5)
 
     p.step("manual-trigger", fire,
            lambda: wv.page_has(sock, "waiting") or wv.page_has(sock, "finished")
@@ -533,9 +550,10 @@ def _main():
 
     # 2. One set. The run's own screen is where a set step's written value shows.
     def open_run():
-        # The local run is read where the page writes it - the device runs view - not on the server run screen,
-        # which cannot exist offline.
-        press("Runs on this device")
+        # The local run is read where the page writes it. "Runs on this device" is an <h3> in deviceRuns(), not
+        # a control, so pressing it was never going to open anything: the run the trigger just made is already
+        # on the screen the press landed on, and this step reads it there.
+        pass
 
     p.step("set", open_run,
            lambda: wv.page_has(sock, "set"),

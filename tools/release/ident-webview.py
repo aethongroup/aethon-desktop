@@ -215,7 +215,11 @@ PRESS_JS = """
   // guess about which of the two readings is right.
   // Short per entry, because one of the controls on this page is a language <select> whose label is every
   // option concatenated - hundreds of characters that push everything after it out of the report's view.
-  const seen = [...new Set(els.filter(vis).map(label).filter(Boolean).map(t => t.slice(0, 40)))].slice(0, 25);
+  // Short per entry, and very short for the ones that are not really labels: the language <select> carries every
+  // option concatenated, and at forty characters it still pushed the rest of the list out of the report's view,
+  // which is how a page offering twelve controls read as one offering four.
+  const seen = [...new Set(els.filter(vis).map(label).filter(Boolean)
+    .map(t => t.length > 40 ? t.slice(0, 18) + '...(' + t.length + ')' : t))].slice(0, 25);
   return {ok: false, reason: 'no element whose own text, accessible name or short-tail text is '
     + JSON.stringify(want) + '; the page offers: ' + (seen.join(' | ') || '<nothing pressable>')};
 })()
@@ -234,6 +238,39 @@ HAS_JS = """
 
 def press(sock, label, mid=2):
     return cdp_eval(sock, PRESS_JS % json.dumps(label), mid=mid)
+
+
+PRESS_IN_CARD_JS = """
+(() => {
+  // A CONTROL INSIDE THE CARD THAT CARRIES A GIVEN NAME. The Templates screen renders each template's name as
+  // an <h2> and its only control is a "Run here" button - so "Approval gate" is a heading, not something to
+  // press, and there is one "Run here" per card. Pressing by label alone would take whichever card answered
+  // first; this presses the one inside the named card.
+  const wantCard = %s, wantBtn = %s;
+  const norm = s => (s || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const vis = e => e.offsetParent !== null;
+  const cards = [...document.querySelectorAll('.card, [class*="card"]')].filter(vis);
+  for (const card of cards) {
+    const head = [...card.querySelectorAll('h1, h2, h3, b, strong')].map(norm).join(' | ');
+    if (!head.includes(norm(wantCard))) continue;
+    const btn = [...card.querySelectorAll('button, a, [role="button"]')]
+      .filter(e => vis(e) && norm(e.textContent || e.getAttribute('aria-label')) === norm(wantBtn))[0];
+    if (btn) { btn.scrollIntoView({block: 'center'}); btn.click(); return {ok: true, card: wantCard, text: wantBtn}; }
+    const inside = [...card.querySelectorAll('button, a, [role="button"]')].filter(vis)
+      .map(e => norm(e.textContent || e.getAttribute('aria-label'))).filter(Boolean);
+    return {ok: false, reason: 'the card named ' + JSON.stringify(wantCard) + ' carries no control named '
+      + JSON.stringify(wantBtn) + '; it offers: ' + (inside.join(' | ') || '<none>')};
+  }
+  const names = [...document.querySelectorAll('h1, h2, h3')].filter(vis).map(norm).slice(0, 20);
+  return {ok: false, reason: 'no card carries the name ' + JSON.stringify(wantCard)
+    + '; the headings on this screen are: ' + (names.join(' | ') || '<none>')};
+})()
+"""
+
+
+def press_in_card(sock, card, label, mid=4):
+    """Press a control inside the card whose heading carries `card`. Returns the same shape as press()."""
+    return cdp_eval(sock, PRESS_IN_CARD_JS % (json.dumps(card), json.dumps(label)), mid=mid)
 
 
 PRESSABLES_JS = """
