@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# A gh that answers from $FIX: release.json, assets/<name>, and a mutable draft flag.
+set -u
+case "$1 $2" in
+  "release view")
+    jq --argjson d "$(cat "$FIX/draft")" '.isDraft=$d' "$FIX/release.json"; exit 0;;
+  "release download")
+    pat=""; dir=""
+    shift 2
+    while [ $# -gt 0 ]; do case "$1" in --pattern) pat="$2"; shift 2;; --dir) dir="$2"; shift 2;; *) shift;; esac; done
+    [ -f "$FIX/assets/$pat" ] || { echo "no asset $pat" >&2; exit 1; }
+    cp "$FIX/assets/$pat" "$dir/$pat"; exit 0;;
+  "release edit")
+    [ "$(cat "$FIX/draft")" = "true" ] || { echo "already public" >&2; exit 1; }
+    echo false > "$FIX/draft"; echo "edited"; exit 0;;
+esac
+echo "fakegh: unsupported $*" >&2; exit 64

@@ -1,0 +1,4 @@
+[{"container":"windows","identity_container":"win","asset":"LUCID.Setup.1.10.73.exe","identity":"build-identity-win.json"},
+ {"container":"linux","identity_container":"linux","asset":"LUCID-1.10.73.AppImage","identity":"build-identity-linux.json"},
+ {"container":"linux-deb","identity_container":"linux-deb","asset":"LUCID_1.10.73_amd64.deb","identity":"build-identity-linux-deb.json"},
+ {"container":"mac","identity_container":"mac","asset":"LUCID-1.10.73.dmg","identity":"build-identity-mac.json"}]
