@@ -80,29 +80,38 @@ const added = [...have].filter((p) => !required.includes(p)).sort();
 console.log(`required rows: ${required.length}, the feed carries ${have.size}, of which ${added.length} were not in the snapshot (free, and checked)`);
 if (added.length) console.log(`   new since the snapshot: ${added.join(", ")}`);
 
-/* THE PROMISE, NOT A NAME LIST. Every product is meant to install from the browser, and a product with no
-   web row is accounted for by the router table's own declaration, read above. A product whose table entry
-   declares a web family and has no row is a real gap and stays red; a product whose entry declares web: null
-   is a decision, printed in the router's terms. This also fails when a declaration disappears, which the name
-   list it replaces could not see. */
+/* THE PROMISE, READ FROM BOTH SOURCES THAT KNOW IT. The router's table says whether a web row is expected;
+   the feed's own products[<product>].unavailable.web says whether its absence is a decision or a gap. They are
+   different facts and neither may silence the other: a table entry of null with a feed kind of
+   "product_decision" is a product with no browser build by choice, and no row is expected; a table entry of
+   null whose feed kind is "missing_build" is the feed saying the build has not been cut yet, which is a gap
+   and stays red; a table entry that declares a web family with no row is a gap whatever the feed says.
+   Measured 2026-12-17: cortex-full's declaration reads "this is a missing build rather than a product
+   decision" and stash's reads "No build is published for this platform" - both passed under a rule that read
+   the table alone, which is one source silencing the other. */
 let failed = false;
 if (req.web_everywhere) {
   const products = Object.keys(feed.products || {});
-  const declared = [];
-  const noWeb = [];
+  const decided = [];
+  const gaps = [];
   for (const p of products) {
     if (have.has(`${p}/web`)) continue;
     const fams = webFamilies[p];
-    if (Array.isArray(fams) && fams.length === 0) declared.push(p);
-    else if (!Array.isArray(fams)) noWeb.push(`${p} (it is not in the router's product table at all)`);
-    else noWeb.push(`${p} (the router declares ${fams.join(", ")} for it)`);
+    const cell = ((feed.products[p] || {}).unavailable || {}).web || null;
+    const kind = cell && cell.kind ? String(cell.kind) : '';
+    const said = cell && cell.reason ? String(cell.reason).replace(/\s+/g, " ").slice(0, 200) : '';
+    if (!Array.isArray(fams)) { gaps.push(`${p}: it is not in the router's product table at all, so nothing declares whether a web row is expected`); continue; }
+    if (fams.length) { gaps.push(`${p}: the router declares ${fams.join(", ")} for it and the feed carries no web row`); continue; }
+    if (kind === 'product_decision') { decided.push(`${p} (${said || 'declared no web build'})`); continue; }
+    gaps.push(`${p}: the router declares no web family, but the feed calls its absence "${kind || 'undeclared'}" rather than a product decision${said ? ` - ${said}` : ''}`);
   }
-  console.log(`web rows: ${products.length - declared.length - noWeb.length} of ${products.length} product(s) carry a web row; ${declared.length} declare no web build in the router table, so there is no row to expect: ${declared.join(", ")}`);
-  if (noWeb.length) {
+  console.log(`web rows: ${products.length - decided.length - gaps.length} of ${products.length} product(s) carry a web row; ${decided.length} declare no web build by decision, in the router's table and in the feed's own words:`);
+  for (const d of decided) console.log(`   ${d}`);
+  if (gaps.length) {
     failed = true;
-    console.error(`FAIL: ${noWeb.length} product(s) carry no web row, and every product is meant to install from the browser:`);
-    for (const n of noWeb) console.error(`   ${n}`);
-    console.error("   Either the product gains a web row, or the router's product table declares web: null for it. A name list is not an answer: it is the same fact kept in two places.");
+    console.error(`FAIL: ${gaps.length} product(s) have no web row and no product decision either, and every product is meant to install from the browser:`);
+    for (const g of gaps) console.error(`   ${g}`);
+    console.error("   A missing build is not an exemption: the feed's own kind says whether the absence was decided or is a gap, and a name list is not an answer.");
   }
 } else {
   console.log("the every-product-has-a-web-row rule is switched off in the required-row list");
