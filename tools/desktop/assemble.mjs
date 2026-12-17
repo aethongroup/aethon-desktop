@@ -296,7 +296,15 @@ const homepage = arg('homepage', false) || site;
    <updateBase>/version/<slug>/<platform> at runtime, so one address serves every product and the
    row it answers is the router's own. datum-dl still answers the old paths for installs that ask
    them, but nothing built from here asks. */
-const updateBase = arg('update-base', false) || (slug ? 'https://aethon-dl.aethongroup.workers.dev' : '');
+// ONE ADDRESS, WRITTEN ONCE. Every package asks this host, and this is the only place the address
+// appears: a product that publishes somewhere else passes --update-base, and nobody edits a second copy
+// of the default. It was https://aethon-dl.aethongroup.workers.dev until 2026-12-17 - the legacy host,
+// which still answers the old paths, so a package built against it looks like it works while it measures
+// a different instrument than the one the download page, the doors and the feed are built from. Measured
+// that day: EON 1.12.27 shipped with the legacy address inside its app.asar, and its update check timed
+// out against a host that took ~15s to answer while the package's own socket timeout was 8s.
+const UPDATE_ROUTER = 'https://datum-dl.pages.dev';
+const updateBase = arg('update-base', false) || (slug ? UPDATE_ROUTER : '');
 const icon = arg('icon');
 const background = arg('background', false) || '#05070f';
 // Who the app credits as its maker. Every DATUM product's menu entry and window title read
