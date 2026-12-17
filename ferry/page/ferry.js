@@ -526,6 +526,11 @@
   }
 
   function openBackupSheet() {
+    /* Same rule as the language sheet: this is its own sheet, so a repaint of the settings sheet
+     * must not land on top of it - and it reports where its two controls are, because a screen whose
+     * controls were never reported cannot be pressed. On the device gate that read as "restore is
+     * not on it" while the backup sheet was open and Save was working. */
+    state.sheetKind = 'backup';
     $('sheetTitle').textContent = T('setBackup');
     var body = $('sheetBody');
     body.innerHTML = '';
@@ -580,6 +585,8 @@
     wrap.appendChild(pick);
     body.appendChild(wrap);
     openSheet();
+    reportRects();
+    setTimeout(reportRects, 700);
   }
 
   /* The update row reads the family's own router, the same answer every other product reads, so
@@ -634,7 +641,7 @@
     } else if (kind === 'failed' || kind === 'badhash') {
       upd.state = 'failed';
     }
-    if (state.settingsOpen && state.sheetKind !== 'lang') openSettingsSheet();
+    if (state.settingsOpen && (state.sheetKind === 'settings' || !state.sheetKind)) openSettingsSheet();
   };
 
   function openUpdate() {

@@ -689,6 +689,11 @@ if head -c 1 "$EV/backup-contents.json" | grep -q '{' && grep -q '"app"' "$EV/ba
 else
   bad "the settings file is not JSON with an app field, so it is not a settings file"
 fi
+# Read the screen again before pressing Restore: Save leaves the sheet as it was, and a press taken
+# from the report the gate was holding before Save is a press against a screen it has not looked at.
+# Run 50003772322 pressed Restore from the settings report and reported "restore is not on it" while
+# the backup sheet was open in front of it.
+rows_now || true
 tap_named restore
 sleep 4
 shot set-backup-restore-picker
