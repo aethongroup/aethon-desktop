@@ -10,8 +10,10 @@
  * feed plus this list - and a row that disappears is a red naming it.
  *
  * One rule here is a promise rather than a snapshot: every product must carry a web row, because "every
- * program installs from the browser" is what the user told people. An exemption is a decision with a reason
- * in this file, never a quiet skip.
+ * program installs from the browser" is what the user told people. Whether a product is exempt is read from
+ * the two places that know - the router's product table, and the feed's own unavailable.web.kind - never from
+ * a list of names kept here. A missing build is a gap even when the table declares no web family, because the
+ * feed is the source that says a build is owed.
  *
  *   node tools/release/assert-required-rows.mjs /tmp/site-feed.json
  * exit 0 every required row is present / 1 a row is missing / 3 the feed or the list could not be read
@@ -50,6 +52,42 @@ try {
 if (!webFamilies) {
   console.error(`CANNOT MEASURE: the router's product table could not be read out of ${routerPath}, so whether a product declares a web build is unknown - and a promise checked against an unknown declaration is not checked`);
   process.exit(3);
+}
+
+/* THE CLASSIFICATION, as one function so it can be planted and checked rather than reasoned about. The table
+   says whether a row is expected; the feed's kind says whether the absence was decided. Two kinds are
+   decisions - product_decision (no browser build by choice) and release_policy (how releases are published,
+   not a build that is owed) - and missing_build is the only kind that is a gap. A kind nobody wrote down is a
+   gap too: a claim nobody made cannot be a decision. */
+const DECIDED_KINDS = new Set(['product_decision', 'release_policy']);
+
+function webRowVerdict({ hasRow, tableFams, cell }) {
+  if (hasRow) return { state: 'row', line: '' };
+  const kind = cell && cell.kind ? String(cell.kind) : '';
+  const said = cell && cell.reason ? String(cell.reason).replace(/\s+/g, ' ').slice(0, 200) : '';
+  if (!Array.isArray(tableFams)) return { state: 'gap', line: 'it is not in the router\'s product table at all, so nothing declares whether a web row is expected' };
+  if (tableFams.length) return { state: 'gap', line: `the router declares ${tableFams.join(', ')} for it and the feed carries no web row` };
+  if (DECIDED_KINDS.has(kind)) return { state: 'declared', line: said || `declared no web build (${kind})` };
+  return { state: 'gap', line: `the router declares no web family, but the feed calls its absence "${kind || 'undeclared'}" rather than a decision${said ? ` - ${said}` : ''}` };
+}
+
+if (process.argv.includes('--self-test')) {
+  let n = 0, bad = 0;
+  const ok = (cond, name, detail) => { n += 1; if (!cond) { bad += 1; console.log('FAIL ' + name + (detail ? ' :: ' + detail : '')); } };
+  const cell = (kind, reason) => ({ kind, reason });
+  ok(webRowVerdict({ hasRow: true, tableFams: ['x-web-v'], cell: null }).state === 'row', 'a product with a web row passes, whatever else is declared');
+  ok(webRowVerdict({ hasRow: false, tableFams: [], cell: cell('product_decision', 'desktop program') }).state === 'declared', 'product_decision passes as a decision');
+  ok(webRowVerdict({ hasRow: false, tableFams: [], cell: cell('release_policy', 'only a prerelease exists') }).state === 'declared', 'release_policy passes as a decision about how releases are published, not a build that is owed');
+  ok(webRowVerdict({ hasRow: false, tableFams: [], cell: cell('missing_build', 'not cut yet') }).state === 'gap', 'missing_build is a gap: the feed says a build is owed');
+  ok(webRowVerdict({ hasRow: false, tableFams: [], cell: null }).state === 'gap', 'no declaration at all is a gap: a claim nobody wrote down cannot be a decision');
+  ok(webRowVerdict({ hasRow: false, tableFams: [], cell: cell('', '') }).state === 'gap', 'an empty kind is a gap, not a decision');
+  ok(webRowVerdict({ hasRow: false, tableFams: ['ident-web-v'], cell: cell('product_decision', 'x') }).state === 'gap', 'a declared web family with no row is a gap even when the feed calls it a decision');
+  ok(webRowVerdict({ hasRow: false, tableFams: undefined, cell: cell('product_decision', 'x') }).state === 'gap', 'a product missing from the router table is a gap');
+  ok(/missing_build/.test(webRowVerdict({ hasRow: false, tableFams: [], cell: cell('missing_build', 'not cut yet') }).line), 'the gap line names the kind it read');
+  ok(/desktop program/.test(webRowVerdict({ hasRow: false, tableFams: [], cell: cell('product_decision', 'desktop program') }).line), 'the declared line prints the feed\'s own sentence');
+  if (bad) { console.log(`self-test FAILED: ${bad} of ${n}`); process.exit(1); }
+  console.log(`self-test: ${n} checks passed`);
+  process.exit(0);
 }
 
 const feedPath = process.argv[2];
@@ -95,15 +133,13 @@ if (req.web_everywhere) {
   const decided = [];
   const gaps = [];
   for (const p of products) {
-    if (have.has(`${p}/web`)) continue;
-    const fams = webFamilies[p];
-    const cell = ((feed.products[p] || {}).unavailable || {}).web || null;
-    const kind = cell && cell.kind ? String(cell.kind) : '';
-    const said = cell && cell.reason ? String(cell.reason).replace(/\s+/g, " ").slice(0, 200) : '';
-    if (!Array.isArray(fams)) { gaps.push(`${p}: it is not in the router's product table at all, so nothing declares whether a web row is expected`); continue; }
-    if (fams.length) { gaps.push(`${p}: the router declares ${fams.join(", ")} for it and the feed carries no web row`); continue; }
-    if (kind === 'product_decision') { decided.push(`${p} (${said || 'declared no web build'})`); continue; }
-    gaps.push(`${p}: the router declares no web family, but the feed calls its absence "${kind || 'undeclared'}" rather than a product decision${said ? ` - ${said}` : ''}`);
+    const v = webRowVerdict({
+      hasRow: have.has(`${p}/web`),
+      tableFams: webFamilies[p],
+      cell: ((feed.products[p] || {}).unavailable || {}).web || null,
+    });
+    if (v.state === 'declared') decided.push(`${p} (${v.line})`);
+    else if (v.state === 'gap') gaps.push(`${p}: ${v.line}`);
   }
   console.log(`web rows: ${products.length - decided.length - gaps.length} of ${products.length} product(s) carry a web row; ${decided.length} declare no web build by decision, in the router's table and in the feed's own words:`);
   for (const d of decided) console.log(`   ${d}`);
