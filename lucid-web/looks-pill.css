@@ -222,5 +222,5 @@ html[data-theme] .voice-card{
 .acct-row{display:flex !important;align-items:center !important;gap:10px !important;flex-wrap:nowrap !important;justify-content:flex-start !important}
 .acct-row > span:first-child{flex:0 0 auto !important}
 .acct-row .acct-val{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-  direction:ltr;unicode-bidi:plaintext;text-align:end;opacity:.72;font-size:13px;padding-inline-start:10px}
+  direction:ltr;unicode-bidi:plaintext;text-align:end;opacity:.72;font-size:13px;padding-inline-start:10px;margin-inline-start:12px !important}
 .acct-row .acct-out{flex:0 0 auto;white-space:nowrap}
