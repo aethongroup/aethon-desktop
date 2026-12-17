@@ -360,6 +360,25 @@ def shell_state(sock, mid=5):
     return cdp_eval(sock, SHELL_JS, mid=mid) or {}
 
 
+CURRENT_TAB_JS = """
+(() => {
+  // Which tab the console is showing, by the page's own marker: drawTabs() gives the active tab class "on".
+  // A step that lands on the wrong screen should say so by name - "on Templates, wanted Approvals" - rather
+  // than reporting a missing control and leaving the reader to work out which screen it was on.
+  const on = document.querySelector('#tabs button.on');
+  return on ? (on.textContent || '').replace(/\s+/g, ' ').trim() : '';
+})()
+"""
+
+
+def current_tab(sock, mid=3):
+    """The tab the console is showing, or '' when the tab row has no active tab."""
+    try:
+        return cdp_eval(sock, CURRENT_TAB_JS, mid=mid) or ""
+    except Exception:
+        return ""
+
+
 def pressable_labels(sock, mid=5):
     """Every control on the page that a person could press, by its own label. The shell can be drawn and dead,
     so presence of text is not the same fact as presence of something pressable."""

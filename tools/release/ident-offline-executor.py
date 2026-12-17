@@ -160,7 +160,7 @@ class Proof:
         return "\n".join(keep)
 
     # --- one step ---------------------------------------------------------------------------------------
-    def step(self, name, act, assert_done, why):
+    def step(self, name, act, assert_done, why, evidence=None, want_screen=None):
         """Take one step and record what the device said before, during and after it.
 
         act()      taps what starts the step
@@ -168,6 +168,12 @@ class Proof:
         why        the sentence a failure prints, so a red names the step rather than the harness
         """
         print("\n=== step: %s" % name)
+        # The screen the step expects, and the screen it is actually on. A step that walks onto the wrong
+        # screen used to report a missing control and nothing else; "on Templates, wanted Approvals" is the
+        # same failure with the fact that makes it fixable.
+        screen_before = self.screen()
+        if want_screen and screen_before and screen_before.lower() != want_screen.lower():
+            print("  screen: on %r, wanted %r" % (screen_before, want_screen))
         before = self.net_lines(name + "-before")
         print("  before: %s" % before)
         self.f.capture(self.out, "%s-1-before" % name)
@@ -207,8 +213,34 @@ class Proof:
         if used:
             print("  presses: %s" % ", ".join("%r by %s" % (l, r) for l, r in used))
         print("  %s: %s%s" % (name, verdict, (" - " + detail) if detail else ""))
+        # The evidence column carries what the run actually saw: the controls it pressed, the screen it was on,
+        # and the page's own lines after the step. A bare COMPLETED with a dash is an assertion, and an
+        # assertion is worth exactly what its evidence is.
+        seen = ""
+        if evidence is not None:
+            try:
+                seen = evidence()
+            except Exception as e:
+                seen = "the page could not be read back: %r" % e
+        screen_after = self.screen()
+        parts = []
+        if used:
+            parts.append("pressed " + ", ".join("%r (%s)" % (l, r) for l, r in used))
+        if screen_after:
+            parts.append("on %r" % screen_after)
+        if seen:
+            parts.append("page: %s" % seen)
+        if parts:
+            detail = ((detail + " ") if detail else "") + "; ".join(parts)
         self.rows.append((name, verdict, detail, before, after, used))
         return done
+
+    def screen(self):
+        """The console's active tab, by the page's own marker. '' when it cannot be read."""
+        try:
+            return self.wv.current_tab(self.sock) if getattr(self, "wv", None) and getattr(self, "sock", None) else ""
+        except Exception:
+            return ""
 
     # --- the report -------------------------------------------------------------------------------------
     def write_report(self, boot):
@@ -532,6 +564,15 @@ def _main():
         time.sleep(settle)
         return r
 
+    def page_lines(n=6):
+        """The page's own short lines, for the evidence column. This is what the screen said, in its words."""
+        try:
+            lines = [l.strip() for l in (wv.page_text(sock) or "").splitlines()]
+            short = [l for l in lines if 0 < len(l) <= 60]
+            return " | ".join(short[:n]) if short else "the page said nothing"
+        except Exception as e:
+            return "the page could not be read back: %r" % e
+
     # 1. A manual trigger, fired. The template is added from the library by the page's own search box, then
     #    the workflow it creates is run from its own Run control.
     def fire():
@@ -556,7 +597,8 @@ def _main():
     p.step("manual-trigger", fire,
            lambda: wv.page_has(sock, "waiting") or wv.page_has(sock, "finished")
            or wv.page_has(sock, "succeeded") or wv.page_has(sock, "on this device"),
-           "no run state (running, queued, succeeded, waiting) appeared in the page after the tap")
+           "no run state (running, queued, succeeded, waiting) appeared in the page after the tap",
+           evidence=page_lines, want_screen="Templates")
 
     # 2. One set. The run's own screen is where a set step's written value shows.
     def open_run():
@@ -567,7 +609,8 @@ def _main():
 
     p.step("set", open_run,
            lambda: wv.page_has(sock, "set"),
-           "the run screen carries no set step, so the set step was not read")
+           "the run screen carries no set step, so the set step was not read",
+           evidence=page_lines)
 
     # 3. The text node is NOT one of these three steps, and that is a fact about the shipped library rather
     #    than about the harness: of the 27 templates in assets/catalog.js, none carries a `text` node, and the
@@ -578,13 +621,17 @@ def _main():
 
     # 4. One approval, decided, through the queue's own control.
     def decide():
-        # The engine records the approval in the page's own list and the decision is taken on the device:
-        # "Approved" + " on this device.", not the server Approvals tab.
+        # The decision is taken in the page, but the control that takes it is on the Approvals tab: the 03:37
+        # run fired the trigger and read the set step offline, then looked for "Approve" on the Templates screen
+        # and found only the card's Run here. A paused run is a row in the device's own approvals list, so the
+        # tab is opened first and the decision is taken where the row lives.
+        press("Approvals")
         press("Approve")
 
     p.step("approval", decide,
            lambda: wv.page_has(sock, "on this device") and not wv.page_has(sock, "waiting_approval"),
-           "the approval queue was not empty after the decision, so the approval did not complete")
+           "the approval queue was not empty after the decision, so the approval did not complete",
+           evidence=page_lines, want_screen="Approvals")
 
     # 5. The shell itself, which is the row that would have caught this three runs earlier. The four steps ask
     # whether the app can do things; this asks whether the console is still a console. The tab row is a fixed
