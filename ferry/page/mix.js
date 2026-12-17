@@ -120,22 +120,20 @@
     return out.slice(0, 3) + '-' + out.slice(3);
   }
 
-  /* The devices this phone has really moved something with. The log records the client's own
-   * name now - never its address - so the row can name a device the way a person does. */
   /* Nearby devices are who is on the hotspot NOW, asked of the engine, and nothing else. This used to
    * be built from the transfer log, which made a list of every device that had ever moved a file look
    * like the devices around the phone - a history labelled as nearby devices is a lie in the
    * interface. An empty answer means the QR is the way in, and the screen says so. */
   function devices() {
     var here = (window.__ferryPresent || []);
-    if (here.length) {
-      return here.map(function (d) {
-        return { label: d.name || 'FERRY', at: d.at || Date.now(), count: 0 };
-      });
-    }
-    return devicesFromLog();
+    return here.map(function (d) {
+      return { label: d.name || 'FERRY', at: d.at || Date.now(), count: 0 };
+    });
   }
 
+  /* Kept, and deliberately not called by devices(): this is the transfer log, and it answers "who has
+   * ever moved a file with this phone", which is not the question the screen asks. It stays here
+   * because the device rows still open a device's own transfers, and that is the log's job. */
   function devicesFromLog() {
     var seen = {}, order = [];
     var rows = transfers();
