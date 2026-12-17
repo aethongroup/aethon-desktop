@@ -463,8 +463,13 @@ html[dir="rtl"] .mx-backshape svg { transform: scaleX(-1); }
 /* The line under the two file controls: Android refuses a tree grant on Download itself, so the app
  * says so before the system picker opens rather than letting the refusal look like a FERRY fault. */
 .mx-folder-hint {
-  margin: 10px 2px 0;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--ink-dim);
+  /* Read at arm's length on a phone: the sentence is what stops the first folder press from looking
+   * like a FERRY fault, so it is body text at body size in the ink colour, not fine print in the dim
+   * one. Not a banner - no ground, no border, no icon - just legible. */
+  margin: 12px 2px 2px;
+  font-size: 14px;
+  line-height: 1.55;
+  font-weight: 500;
+  color: var(--ink);
+  max-width: 46ch;
 }
