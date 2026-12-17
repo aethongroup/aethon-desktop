@@ -170,13 +170,29 @@ JS = {
     # the log could not say whether the map read a dark wall or the choice itself was wrong. window.__inkUrl
     # is the key that map was built for (image|theme|viewport), so this prints the wall it thought it was
     # over and the ink each label got, instead of leaving a reader to infer both from the picture.
-    'ink-report': ("(function(){var out={inkKey:window.__inkUrl||'',"
+    'ink-report': ("(function(){var mw=window.__inkW||0,mh=window.__inkH||0,map=window.__inkMap||null;"
+                   "var vw=innerWidth,vh=innerHeight;"
+                   "var out={inkKey:window.__inkUrl||'',"
                    "theme:(document.documentElement.classList.contains('light')?'light':'dark'),"
-                   "labels:[].slice.call(document.querySelectorAll('.hg span')).map(function(sp){"
+                   "map:[mw,mh],labels:[].slice.call(document.querySelectorAll('.hg span')).map(function(sp){"
                    "var b=sp.getBoundingClientRect();var cs=getComputedStyle(sp);"
-                   "return {t:(sp.textContent||'').trim(),color:cs.color,"
+                   "var r={t:(sp.textContent||'').trim(),color:cs.color,"
                    "stroke:cs.webkitTextStrokeColor||'',"
-                   "box:[Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)]}})};"
+                   "box:[Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)]};"
+                   # The map's own reading of this box, by the rule inkLabels uses, so the report can be read
+                   # against the colour the label actually got: a white label over a box the map calls light
+                   # is a wrong choice, and a white label over a box the map calls dark is a wrong map.
+                   "if(map&&mw&&mh){var x0=Math.max(b.left,0),x1=Math.min(b.right,vw),"
+                   "y0=Math.max(b.top,0),y1=Math.min(b.bottom,vh);var ls=[];"
+                   "for(var y=y0;y<=y1;y+=2)for(var x=x0;x<=x1;x+=2){"
+                   "var ix=Math.floor(x/vw*mw),iy=Math.floor(y/vh*mh);"
+                   "if(ix<0||iy<0||ix>=mw||iy>=mh)continue;ls.push(map[iy*mw+ix])}"
+                   "if(ls.length){ls.sort(function(a,c){return a-c});"
+                   "var Lw=ls[ls.length-1],Ld=ls[0];"
+                   "var cw=1.05/(Lw+0.05),cd=(Ld+0.05)/0.05;"
+                   "r.map={n:ls.length,Lw:+Lw.toFixed(3),Ld:+Ld.toFixed(3),"
+                   "cw:+cw.toFixed(2),cd:+cd.toFixed(2),pick:(cw>=cd?'white':'black')}}}"
+                   "return r})};"
                    "return JSON.stringify(out)})()"),
     'labels-hold': ("(function(){"
                     "if(window.__gbInkHold)return 'already held';"
