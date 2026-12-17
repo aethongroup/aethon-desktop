@@ -1,0 +1,108 @@
+name: The page a person opens names the version its feed offers
+
+# A page and the feed it reads are two documents that must agree, and until this workflow nothing read the pair.
+#
+# The hub's web job does compare the route with the page - inside the job that publishes the page. On
+# 2026-12-17 that job died four runs in a row on a dropped `datum-hub/` path (#44, #46, #47, with #45
+# cancelled) and https://datum-hub-4o8.pages.dev stayed at 1.1.11 while the feed answered 1.1.14: four releases
+# behind, with a green check on the step that would have caught it, because when the job stops running the
+# comparison stops with it. A red run asks a person for attention. A page that lags its feed asks for nothing,
+# so the lag needs a reader of its own, outside the job that would have republished the page.
+#
+# Both directions are failures. Behind means a person opening the page is told they are on an older version than
+# the one being offered. Ahead means the page names a version the feed does not offer - the 1.1.10 case, where a
+# page was deployed at 10:52:13Z for a release that appeared at 10:54:39Z.
+on:
+  workflow_dispatch:
+  schedule:
+    # Every half hour. The job is a handful of unauthenticated GETs and one node script, so the cost is the
+    # runner's start-up; the cadence is chosen because the failure it watches for is silent and was left standing
+    # for four deploys in about twenty-five minutes.
+    - cron: '*/30 * * * *'
+  push:
+    # Main only, and only when the reader itself changes: a push to a product branch re-running this would read
+    # the same two live URLs and report the same thing about a tree it does not check.
+    branches: [main]
+    paths:
+      - tools/release/page-vs-feed.mjs
+      - tools/release/page-vs-feed.test.mjs
+      - '.github/workflows/page-vs-feed.yml'
+
+permissions:
+  # Read-only, declared rather than inherited: this reads two public URLs and writes nothing.
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pair:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      # One row per page-and-feed pair. Another product is another row, not another workflow: the reader is the
+      # same question about a different page, and a second copy of it would drift from this one.
+      fail-fast: false
+      matrix:
+        include:
+          - product: hub
+            page: https://datum-hub-4o8.pages.dev/build.json
+            route: https://datum-dl.pages.dev/version/hub
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "reading the live pair from $GITHUB_SHA, which is what the run record says"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: The planted failures come first
+        # The gate is only a gate if its own cases fire it. This runs the fixture before the live read, so a
+        # refusal later in this job is a fact about the page and not about a comparator that stopped working:
+        # a page one version behind must fail, a page ahead must fail, and an agreeing pair must pass.
+        shell: bash
+        run: node tools/release/page-vs-feed.test.mjs
+
+      - name: Does the page name the version the feed offers
+        shell: bash
+        env:
+          PAGE: ${{ matrix.page }}
+          ROUTE: ${{ matrix.route }}
+          PRODUCT: ${{ matrix.product }}
+        run: |
+          set +e
+          node tools/release/page-vs-feed.mjs --page "$PAGE" --route "$ROUTE"
+          CODE=$?
+          set -e
+          case "$CODE" in
+            0)
+              echo "$PRODUCT: the page and the feed agree"
+              ;;
+            1)
+              echo "::error::FAIL: $PRODUCT's page and its feed disagree - see the sentence above, which names the page's version, the feed's version and which of the two is ahead"
+              exit 1
+              ;;
+            3)
+              # A missing instrument is not a failed page. The lesson this repository keeps re-learning: a step
+              # that could not look must say so in its own words and must not borrow the words of a fact it never
+              # established. It ends green with a warning, because a red here would be a claim about the page.
+              echo "::warning::COULD-NOT-RUN: one side of the $PRODUCT pair could not be read, so nothing was measured about the page"
+              exit 0
+              ;;
+            *)
+              echo "::error::page-vs-feed exited $CODE, which is neither a verdict (0, 1) nor a could-not-run (3)"
+              exit 1
+              ;;
+          esac
