@@ -29,6 +29,12 @@
     "_note": "What a release of each tag family must carry before it may become public: the platforms that family's own build matrix covers. Keyed by tag family - everything before -v, the same key the identity block uses. One line per family. A family that is not here cannot be published by tools/release/publish-platforms.sh, and the refusal names this file: a missing declaration is not a licence to guess. A family that ships one platform says so - almahdy-android builds a desktop app too, but those builds upload artifacts and have no release of their own, so its release family is android alone.",
     "ferry": ["windows", "linux", "mac", "android"],
     "almahdy-android": ["android"],
+    "_note_desktop_families": "The five families that build through .github/workflows/desktop-release.yml - alhayat-desktop, alhayat-room-desktop, eon-desktop, nur-desktop and orion-desktop - all declare windows, linux and mac because that workflow builds all three for every product it serves: the linux (255), windows (713) and mac (1118) jobs are not conditional on the product. Each writes .exe + latest.yml + -windows.sha256, .AppImage + .deb + -linux.sha256, and .dmg + -mac.sha256, which is the shared platform_assets list exactly, so none of the five needs its own suffixes. A missing mac is legitimate for any of them - macos-15-intel has not always got a runner - and is allowed the same way for all five: the release's own platform set, written by annotate-platforms.sh from the assets it actually carries, names mac as missing. That is one code path, not five allowances.",
+    "alhayat-desktop": ["windows", "linux", "mac"],
+    "alhayat-room-desktop": ["windows", "linux", "mac"],
+    "eon-desktop": ["windows", "linux", "mac"],
+    "nur-desktop": ["windows", "linux", "mac"],
+    "orion-desktop": ["windows", "linux", "mac"],
     "_note_family_assets": "A family may name its own suffixes instead of the shared platform_assets list, as an object with platforms and assets. LUCID writes <name>.dmg.sha256 and has no latest.yml, FERRY writes -mac.sha256 and a latest.yml, so one shared list cannot describe both and the shared list stays the fallback for every family that names nothing.",
     "lucid-desktop": {
       "platforms": ["mac", "windows", "linux"],
