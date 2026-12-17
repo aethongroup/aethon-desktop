@@ -20,9 +20,18 @@ import { fileURLToPath } from 'node:url';
 
 const TOOLS = dirname(fileURLToPath(import.meta.url));
 
-const ROOT = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : '.';
+/* The root argument is the repository root, and a plausible wrong one used to turn this check into a
+ * COULD-NOT-RUN that read like a pass: passing `cortex` joined cortex/cortex/site-src/public and the script
+ * said "no site tree" instead of "you passed the wrong directory" (measured 2026-12-17). So both the
+ * repository root and the cortex directory are accepted, and anything else is refused by name. */
+let ROOT = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : '.';
+if (!existsSync(join(ROOT, 'cortex/site-src/public')) && existsSync(join(ROOT, 'site-src/public'))) ROOT = '.';
 const MODE = process.argv.includes('--sync') ? 'sync' : 'check';
 const SITE = join(ROOT, 'cortex/site-src/public');
+if (!existsSync(SITE)) {
+  console.error('REFUSING: no site tree at ' + SITE + ' - the argument is the repository root (or nothing). Got: ' + JSON.stringify(process.argv[2] || ''));
+  process.exit(2);
+}
 const DESK = join(ROOT, 'cortex/desk-src/app');
 const STAMP = join(DESK, 'PAYLOAD-STAMP.json');
 /* Site-only metadata stays at the deploy; desktop generates its own version.json. */
