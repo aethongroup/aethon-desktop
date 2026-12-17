@@ -2692,10 +2692,34 @@ jobs:
             echo ""
             echo "This run deployed \`$GITHUB_SHA\`."
           } >> "$GITHUB_STEP_SUMMARY"
-          [ "$commit" = "$GITHUB_SHA" ] || {
-            echo "FAIL: the alias serves commit '${commit:-unreadable}' generated '${generated:-unreadable}', not this run's $GITHUB_SHA - a promotion that did not take, or something moved the alias after it did"
+          if [ "$commit" = "$GITHUB_SHA" ]; then
+            echo "PASS: the alias serves this run's commit $GITHUB_SHA, generated ${generated:-unreadable}"
+            exit 0
+          fi
+          # The alias serves something else. That is two different facts and this used to read them as one:
+          # either this run's promotion did not take, or a later generation has since taken the alias - which
+          # is what a run that raced this one looks like from here, and it is not a defect. Measured
+          # 2026-12-17: a page run died on "the alias serves commit 335195d, not this run's 86bb0be" when
+          # 335195d was a newer generation that had deployed over it. The run was right about the reading and
+          # wrong about what it meant.
+          #
+          # So the question is not "is the alias serving me" but "is the site behind the feed". Both live
+          # documents answer it, and the verdict job below asks the same two questions for the same reason:
+          # build.json carries the generation the site was deployed from, versions.json the generation the
+          # feed was written from. A site stamp at or after the feed's means a later tree is serving and this
+          # run was superseded; an older one means the site IS behind the feed this run wrote, whatever the
+          # commit ids say.
+          feed_body=$(curl -sS --max-time 20 "$SITE/versions.json" 2>/dev/null || true)
+          feed_gen=$(printf '%s' "$feed_body" | python3 -c "import json,sys;print(json.load(sys.stdin).get('generated',''))" 2>/dev/null || true)
+          if [ -z "${generated:-}" ] || [ -z "${feed_gen:-}" ]; then
+            echo "COULD-NOT-MEASURE: the alias serves commit '${commit:-unreadable}' and this run is $GITHUB_SHA, and the generation stamps could not both be read - the site's is '${generated:-unreadable}', the feed's is '${feed_gen:-unreadable}'. Whether the site is behind the feed was not measured. Neither a pass nor a failure, and not green."
             exit 1
-          }
+          fi
+          if [[ "$generated" < "$feed_gen" ]]; then
+            echo "FAIL: the alias serves commit '$commit' generated '$generated' and this run is $GITHUB_SHA generated $feed_gen - the site is behind the feed this run wrote, so this run's promotion did not take"
+            exit 1
+          fi
+          echo "PASS: the alias serves commit '$commit' generated '$generated', which is at or after this run's feed generation $feed_gen - a later generation took the alias after this one deployed, so this run was superseded, not stopped"
 
   # A run is green only if the jobs that prove the release actually ran. GitHub reports a skipped job as
   # nothing at all in the runs list, so five jobs with one skipped reads as success - and on 2026-12-11
