@@ -21,7 +21,14 @@ PAGE="$ASSETS/app.html"
 # 2.7.5 while the live page is 2.7.7, so a build from the tree would ship a stale classroom inside a
 # current app. The stamp is read back out of the bytes and the build stops if it is not a classroom.
 CLASSROOM="$ASSETS/classroom.html"
-CLASSROOM_URL="${AH_CLASSROOM_URL:-https://alhayat-789.pages.dev/}"
+# The classroom page comes from the override, or from tools/release/product-hosts.json, or the build stops.
+# It used to default to the live page here, which the defaulted-inputs check refuses: a missing input that
+# becomes a plausible production host is invisible to the run that then verifies it.
+CLASSROOM_URL="${AH_CLASSROOM_URL:-}"
+if [ -z "$CLASSROOM_URL" ]; then
+  CLASSROOM_URL="$(bash "$(dirname "$0")/../tools/release/host-from-config.sh" alhayat-room-classroom)" \
+    || { echo "COULD-NOT-RUN: AH_CLASSROOM_URL is not set and the classroom host could not be read from product-hosts.json"; exit 3; }
+fi
 if [ "${AH_SKIP_CLASSROOM_FETCH:-0}" != "1" ]; then
   curl -fsSL --max-time 120 "$CLASSROOM_URL" -o "$CLASSROOM" \
     || { echo "FAIL: could not fetch the classroom page from $CLASSROOM_URL"; exit 1; }
