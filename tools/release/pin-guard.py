@@ -61,7 +61,117 @@ def save_state(state):
         pass
 
 
+def judge(product, pin, row, ver, side, state):
+    """One product's verdict: (error or None, notice or None, state key set or None).
+
+    Extracted from main() so the rules can be driven by planted cases - a guard whose only ever-green run
+    is the one nobody can re-run is not a guard. The order of the checks is the order of the messages, so a
+    report still names the first thing that is wrong rather than the last.
+    """
+    if not row:
+        return "%s/android: the feed names no Android build" % product, None, None
+    if ver is None:
+        return "%s/android: /version did not answer with a document" % product, None, None
+    if side is None:
+        return "%s/android: the sidecar could not be read" % product, None, None
+    r_tag = (ver or {}).get("tag") or ""
+    r_sha = ((ver or {}).get("sha256") or "").lower()
+    f_tag = row.get("tag") or ""
+    f_sha = (row.get("sha256") or "").lower()
+    mode = (pin or {}).get("mode") or "newest"
+    p_tag = (pin or {}).get("tag") or ""
+    side_digest, side_file = "", ""
+    parts = side.split()
+    if parts:
+        side_digest = parts[0].lower()
+        side_file = parts[1].lstrip("*") if len(parts) > 1 else ""
+    if side_file and row.get("file") and side_file != row.get("file"):
+        return ("%s/android: the sidecar names %s, the feed row names %s"
+                % (product, side_file, row.get("file"))), None, None
+    if not r_tag or not r_sha:
+        return ("%s/android: the route did not name a tag and a digest (version=%r sha=%r)"
+                % (product, r_tag, r_sha)), None, None
+    if side_digest and f_sha and side_digest != f_sha:
+        return ("%s/android: the sidecar says %s, the feed row says %s"
+                % (product, side_digest[:16], f_sha[:16])), None, None
+    if mode == "capture":
+        if not p_tag:
+            return ("%s/android: a capture pin with no tag recorded - it cannot say what it guards"
+                    % product), None, None
+        if r_tag != p_tag:
+            return ("%s/android: the route serves %s, the pin is %s - the build the capture was taken"
+                    " from is no longer what a person gets" % (product, r_tag, p_tag)), None, None
+        if pin.get("sha256") and r_sha != (pin.get("sha256") or "").lower():
+            return ("%s/android: %s serves different bytes than the pin (%s vs %s)"
+                    % (product, r_tag, r_sha[:16], (pin.get("sha256") or "")[:16])), None, None
+        if f_tag and f_tag != p_tag:
+            key = "%s@%s" % (product, f_tag)
+            if not state.get(key):
+                return None, ("%s/android: the capture pin is %s and %s is published (route still serves"
+                              " the pin)" % (product, p_tag, f_tag)), key
+    else:
+        if r_tag != f_tag:
+            return ("%s/android: the route serves %s, the feed names %s"
+                    % (product, r_tag, f_tag)), None, None
+        if r_sha != f_sha:
+            return ("%s/android: %s serves different bytes than the feed row (%s vs %s)"
+                    % (product, r_tag, r_sha[:16], f_sha[:16])), None, None
+    return None, None, None
+
+
+def selftest():
+    """Every rule driven by a planted case, including the two that are silent when right."""
+    row = {"tag": "p-v1.0.0", "sha256": "a" * 64, "file": "P-1.0.0.apk"}
+    ver = {"tag": "p-v1.0.0", "sha256": "a" * 64}
+    side = "%s  P-1.0.0.apk" % ("a" * 64)
+    bad = 0
+
+    def expect(name, want_err, want_notice, got):
+        nonlocal bad
+        err, notice, key = got
+        if (bool(err) != want_err) or (bool(notice) != want_notice):
+            print("FAIL selftest: %s -> err=%r notice=%r" % (name, err, notice))
+            bad += 1
+        return key
+
+    expect("newest, route and feed agree", False, False, judge("p", {"mode": "newest"}, row, ver, side, {}))
+    expect("newest, route serves another tag", True, False,
+           judge("p", {"mode": "newest"}, row, {"tag": "p-v0.9.0", "sha256": "a" * 64}, side, {}))
+    expect("newest, same tag different bytes", True, False,
+           judge("p", {"mode": "newest"}, row, {"tag": "p-v1.0.0", "sha256": "b" * 64}, side, {}))
+    expect("sidecar names another file", True, False,
+           judge("p", {"mode": "newest"}, row, ver, "%s  OTHER.apk" % ("a" * 64), {}))
+    expect("sidecar disagrees with the feed digest", True, False,
+           judge("p", {"mode": "newest"}, row, ver, "%s  P-1.0.0.apk" % ("b" * 64), {}))
+    expect("route names no tag", True, False,
+           judge("p", {"mode": "newest"}, row, {"tag": "", "sha256": "a" * 64}, side, {}))
+    expect("no android row in the feed", True, False, judge("p", {"mode": "newest"}, {}, ver, side, {}))
+    expect("/version did not answer", True, False, judge("p", {"mode": "newest"}, row, None, side, {}))
+    expect("capture pin, route moved off the pin", True, False,
+           judge("p", {"mode": "capture", "tag": "p-v1.0.0"}, row,
+                 {"tag": "p-v1.1.0", "sha256": "a" * 64}, side, {}))
+    expect("capture pin, same tag different bytes", True, False,
+           judge("p", {"mode": "capture", "tag": "p-v1.0.0", "sha256": "c" * 64}, row, ver, side, {}))
+    expect("capture pin with no tag recorded", True, False,
+           judge("p", {"mode": "capture"}, row, ver, side, {}))
+    key = expect("capture pin, a newer build published", False, True,
+                 judge("p", {"mode": "capture", "tag": "p-v0.9.0"}, row,
+                       {"tag": "p-v0.9.0", "sha256": "a" * 64}, "%s  P-1.0.0.apk" % ("a" * 64), {}))
+    expect("capture pin, the same newer build on the next run", False, False,
+           judge("p", {"mode": "capture", "tag": "p-v0.9.0"}, row,
+                 {"tag": "p-v0.9.0", "sha256": "a" * 64}, "%s  P-1.0.0.apk" % ("a" * 64), {key: True}))
+    if bad:
+        return 1
+    print("SELFTEST OK: 13 planted cases - the clean case stays quiet; a moved tag, a same-tag byte change, a"
+          " sidecar naming another file, a sidecar disagreeing with the feed, a route with no tag, a missing"
+          " feed row, a silent /version and all three capture-pin failures each fire; and a capture notice"
+          " prints once and not again")
+    return 0
+
+
 def main():
+    if "--selftest" in sys.argv[1:]:
+        return selftest()
     try:
         with open(PINS) as fh:
             doc = json.load(fh) or {}
@@ -99,58 +209,14 @@ def main():
         except Exception as e:
             errors.append("%s/android: the sidecar could not be read: %s" % (product, e))
             continue
-        r_tag = (ver or {}).get("tag") or ""
-        r_sha = ((ver or {}).get("sha256") or "").lower()
-        f_tag = row.get("tag") or ""
-        f_sha = (row.get("sha256") or "").lower()
-        mode = (pin or {}).get("mode") or "newest"
-        p_tag = (pin or {}).get("tag") or ""
-        # The served sidecar is sha256sum format: "<digest>  <file name>". Both halves matter - a sidecar
-        # that names a different file than the row does is a pair that disagrees, not a pair that matches.
-        side_digest, side_file = "", ""
-        parts = side.split()
-        if parts:
-            side_digest = parts[0].lower()
-            side_file = parts[1].lstrip("*") if len(parts) > 1 else ""
-        if side_file and row.get("file") and side_file != row.get("file"):
-            errors.append("%s/android: the sidecar names %s, the feed row names %s"
-                          % (product, side_file, row.get("file")))
+        err, notice, key = judge(product, pin, row, ver, side, state)
+        if err:
+            errors.append(err)
             continue
-
-        if not r_tag or not r_sha:
-            errors.append("%s/android: the route did not name a tag and a digest (version=%r sha=%r)"
-                          % (product, r_tag, r_sha))
-            continue
-        if side_digest and f_sha and side_digest != f_sha:
-            errors.append("%s/android: the sidecar says %s, the feed row says %s"
-                          % (product, side_digest[:16], f_sha[:16]))
-            continue
-        if mode == "capture":
-            if not p_tag:
-                errors.append("%s/android: a capture pin with no tag recorded - it cannot say what it guards" % product)
-                continue
-            if r_tag != p_tag:
-                errors.append("%s/android: the route serves %s, the pin is %s - the build the capture was taken"
-                              " from is no longer what a person gets" % (product, r_tag, p_tag))
-                continue
-            if pin.get("sha256") and r_sha != (pin.get("sha256") or "").lower():
-                errors.append("%s/android: %s serves different bytes than the pin (%s vs %s)"
-                              % (product, r_tag, r_sha[:16], (pin.get("sha256") or "")[:16]))
-                continue
-            if f_tag and f_tag != p_tag:
-                key = "%s@%s" % (product, f_tag)
-                if not state.get(key):
-                    notices.append("%s/android: the capture pin is %s and %s is published (route still serves"
-                                   " the pin)" % (product, p_tag, f_tag))
-                    state[key] = True
-        else:
-            if r_tag != f_tag:
-                errors.append("%s/android: the route serves %s, the feed names %s" % (product, r_tag, f_tag))
-                continue
-            if r_sha != f_sha:
-                errors.append("%s/android: %s serves different bytes than the feed row (%s vs %s)"
-                              % (product, r_tag, r_sha[:16], f_sha[:16]))
-                continue
+        if notice:
+            notices.append(notice)
+            if key:
+                state[key] = True
     save_state(state)
     for n in notices:
         print("NOTICE: " + n)
