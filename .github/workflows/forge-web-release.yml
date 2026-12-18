@@ -151,14 +151,14 @@ jobs:
           # root) and the row stayed on the previous one. Teaching the reader to look inside public/ would have
           # pointed the feed at a payload nothing can serve, so the producer is fixed here and the publisher's
           # own assertion proves the root rather than discovering it afterwards.
-          ( cd public && tar -czf "/tmp/out/forge-web-v$ID.tar.gz" . )
-          ( cd public && python3 -m zipfile -c "/tmp/out/forge-web-v$ID.zip" . )
+          ( cd public && tar -czf "/tmp/out/forge-web-$ID.tar.gz" . )
+          ( cd public && python3 -m zipfile -c "/tmp/out/forge-web-$ID.zip" . )
           # THE ZIP IS OPENED BEFORE IT IS PUBLISHED. On 2026-12-17 this step packed public/ as a directory, so
           # every file sat one level down, the feed's reader found no version.json at the root and the row
           # stayed on the older release - and the first thing to notice was a gate two lanes away, four hours
           # and five red runs later. These assertions say it here, in the job that makes the bytes.
           rm -rf /tmp/zipcheck && mkdir -p /tmp/zipcheck
-          python3 -m zipfile -e "/tmp/out/forge-web-v$ID.zip" /tmp/zipcheck
+          python3 -m zipfile -e "/tmp/out/forge-web-$ID.zip" /tmp/zipcheck
           test -f /tmp/zipcheck/index.html || { echo "FAIL: the zip this release would publish carries no index.html at its root, so it is not a site a static host can serve - its files are one level down."; exit 1; }
           test -f /tmp/zipcheck/version.json || { echo "FAIL: the zip this release would publish carries no version.json at its root, so the download row cannot state the version of the file it hands out and keeps the previous release."; exit 1; }
           # The zip has to hold exactly what public/ holds: a file the packer dropped or added makes an
@@ -182,7 +182,7 @@ jobs:
               raise SystemExit(1)
           print("the zip holds public/ exactly: %d file(s), every digest equal" % len(a))
           PY
-          python3 - "/tmp/out/forge-web-v$ID.json" "$ID" "$SRC_SHA" /tmp/zipcheck/version.json <<'PY'
+          python3 - "/tmp/out/forge-web-$ID.json" "$ID" "$SRC_SHA" /tmp/zipcheck/version.json <<'PY'
           import json, sys, datetime
           path, packed_id, sha, record = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
           rec = json.load(open(record))
@@ -221,7 +221,7 @@ jobs:
           LISTED=$(wc -l < /tmp/out/SHA256SUMS.txt | tr -d ' ')
           test "$ASSETS" = "$LISTED" || { echo "FAIL: SHA256SUMS.txt lists $LISTED file(s) and the release would carry $ASSETS asset(s), so the manifest does not describe the set"; exit 1; }
           grep -qx 'SHA256SUMS.txt' /tmp/out/SHA256SUMS.txt && { echo "FAIL: SHA256SUMS.txt lists itself"; exit 1; }
-          echo "packed $ASSETS asset(s) for forge-web-v$ID:"
+          echo "packed $ASSETS asset(s) for forge-web-$ID:"
           ls -l /tmp/out
           echo "--- SHA256SUMS.txt ($LISTED line(s)):"
           cat /tmp/out/SHA256SUMS.txt
@@ -308,8 +308,8 @@ jobs:
           # forge-web-vvaacfd55, whose manifest named one build over a zip whose own version.json named
           # another - read from the bytes on the release, not from the runner's /tmp.
           rm -rf /tmp/backzip && mkdir -p /tmp/backzip
-          python3 -m zipfile -e "/tmp/back/forge-web-v$ID.zip" /tmp/backzip
-          python3 - "/tmp/back/forge-web-v$ID.json" /tmp/backzip/version.json <<'PY'
+          python3 -m zipfile -e "/tmp/back/forge-web-$ID.zip" /tmp/backzip
+          python3 - "/tmp/back/forge-web-$ID.json" /tmp/backzip/version.json <<'PY'
           import json, sys
           man, rec = json.load(open(sys.argv[1])), json.load(open(sys.argv[2]))
           bad = [k for k in ("build", "version", "source_commit") if str(man.get(k)) != str(rec.get(k))]
