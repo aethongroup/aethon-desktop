@@ -434,18 +434,25 @@ else
 fi
 
 echo "=== the notification listener: the allowance is on, and it receives"
-# THE LISTENER ROWS BELONG TO THE EDITION THAT DECLARES ONE. CORTEX ships two packages from one source:
+# THE LISTENER ROWS BELONG TO THE EDITION THAT DECLARES ONE. CORTEX ships three packages from one source:
 # plain (com.aethon.omniverse) declares no notification listener at all - the build asserts that on purpose,
-# and it is why Play Protect lets a browser install it - and full (com.aethon.omniverse.full) carries the
-# listener, the Notification access row and the restricted-settings step. Measured 2026-12-15: this gate asked
+# and it is why Play Protect lets a browser install it - full (com.aethon.omniverse.full) no longer carries
+# one either since 2026-12-18, and sideload (com.aethon.omniverse.sideload) is the only edition that does,
+# along with the Notification access row and the restricted-settings step. Measured 2026-12-15: this gate asked
 # the PLAIN package for all three and went red on "the setup screen does not name 'restricted settings'",
 # "does not name Notification access" and "the listener could not be enabled" - three rows that could never
 # pass, on a package that has no listener to enable. Which package installed is read, not assumed.
-INSTALLED=$(adb shell pm list packages 2>/dev/null | tr -d '\r' | sed 's/^package://' | grep -xE 'com\.aethon\.omniverse(\.full)?' | head -1)
-case "$INSTALLED" in
-  *.full) LISTENER_EDITION=yes ;;
-  com.aethon.omniverse) LISTENER_EDITION=no ;;
-  *) LISTENER_EDITION=unknown ;;
+INSTALLED=$(adb shell pm list packages 2>/dev/null | tr -d '\r' | sed 's/^package://' | grep -xE 'com\.aethon\.omniverse(\.[a-z]+)?' | head -1)
+# AND THE PACKAGE ID IS NOT THE ANSWER EITHER, as of 2026-12-18. This read the id: `.full` meant "has the
+# listener". That stopped being true when the listener moved to the sideload edition - the full package kept
+# its id and lost the capability - so the gate demanded a Notification access row from a package that
+# declares no listener, which is the same class of false red this block was written to end, one level down.
+# What decides it is the installed package's own declared permission, read from the device.
+DECLARED_LISTENER=$(adb shell dumpsys package "$INSTALLED" 2>/dev/null | tr -d '\r' | grep -c 'android.permission.BIND_NOTIFICATION_LISTENER_SERVICE' || true)
+case "$INSTALLED:$DECLARED_LISTENER" in
+  :*|*:) LISTENER_EDITION=unknown ;;
+  *:0) LISTENER_EDITION=no ;;
+  *:*) LISTENER_EDITION=yes ;;
 esac
 if [ "$LISTENER_EDITION" = "no" ]; then
   note "NOT APPLICABLE: $INSTALLED declares no notification listener, so there is no listener to enable, no Notification access row to offer and no restricted-settings step that changes anything for it. Those rows are the full edition's; the plain package is the one that installs from a browser everywhere."
