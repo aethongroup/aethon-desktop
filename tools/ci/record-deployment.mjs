@@ -40,6 +40,13 @@ const file = opt('file', path.join('tools', 'ci', 'surface-deployments.jsonl'));
    somewhere this record cannot read, which the line says rather than hides. */
 const BY = opt('by', '');
 const HOST_WATCH = BY === 'host-watch';
+/* THE CLOCK'S OWN RUN ID IS NOT A DEPLOYMENT'S. Measured 2026-12-18: nur-bpc's lines carried runs 50304067105
+   and 50338081189, both of which are this repository's own Surface record runs - the reader naming itself as the
+   deployer. Provenance then read the surface as "recorded, but run 50338081189 concluded failure" for a
+   deployment no workflow made, and aethongroup/nur-web has never run a single Actions job (total_count 0), so
+   there was never a run to name. A host watch records what the host says; it names a deploying run only when a
+   caller passes one. */
+if (HOST_WATCH && !has('run-id')) runId = '';
 /* A deploy that shipped and then failed leaves a live deployment and no successful run. Staying silent about it
    is what makes the deployment unattributable, so the line is written and carries what went wrong: the run's
    conclusion and the step it failed at. The check reports that line as red, which is the actionable state. */
@@ -142,6 +149,11 @@ if (FROM_HOST) {
       const hc = meta.commit_hash || '';
       const n = Math.min(hc.length, String(commit).length);
       if (hc && n > 0 && hc.slice(0, n) === String(commit).slice(0, n)) break;
+      /* A VENDORED SURFACE NEVER NAMES THE DEPLOYING COMMIT, so waiting for it to is a minute spent on a
+         comparison that cannot succeed. Measured 2026-12-18 on alhayat-789: the host records the product tree's
+         commit, and the deploying commit is this run's. A host that already names the source commit this run was
+         told to record has listed this deployment, which is the only thing the wait is for. */
+      if (VENDORED && SOURCE_COMMIT && hc && hc.slice(0, Math.min(hc.length, SOURCE_COMMIT.length)) === SOURCE_COMMIT.slice(0, Math.min(hc.length, SOURCE_COMMIT.length))) break;
       await new Promise((res) => setTimeout(res, 5000));
       const again = await readNewest();
       if (again.d) { r = again.r; d = again.d; }
@@ -182,7 +194,19 @@ if (FROM_HOST) {
      recording, and the dedupe below keeps it to one line per deployment. Every other caller is a run claiming
      this deployment, and that claim is what the comparison tests. */
   const n = HOST_WATCH ? 0 : Math.min(hostCommit.length, commit.length);
-  if (!HOST_WATCH && hostCommit.slice(0, n) !== commit.slice(0, n)) {
+  /* A VENDORED SURFACE'S HOST NAMES THE PRODUCT TREE, NOT THE DEPLOYING COMMIT. Measured 2026-12-18 on
+     alhayat-789: the pointer site is deployed by running aethongroup/bench-alhayat's own deploy script, so the
+     host records bench-alhayat's commit (2e63b9ef) while the run that made the deployment is aethon-desktop's
+     (52ce60b3). The line named a commit that exists in no aethon-desktop history, and provenance called the
+     record false (surface provenance run 50395177525). When a vendored surface's host names exactly the source
+     commit this run was told to record, the host has named the product tree: the deploying commit is the one
+     this run is for, and the source commit is the one the host named. */
+  const hostIsSource = !!(VENDORED && SOURCE_COMMIT && hostCommit
+    && hostCommit.slice(0, Math.min(hostCommit.length, SOURCE_COMMIT.length)) === SOURCE_COMMIT.slice(0, Math.min(hostCommit.length, SOURCE_COMMIT.length)));
+  if (hostIsSource) {
+    console.log(`note: the host names ${hostCommit.slice(0, 12)}, which is this run's source commit, so the deployment was made from the product tree and the deploying commit is ${String(commit).slice(0, 12)}`);
+  }
+  if (!HOST_WATCH && !hostIsSource && hostCommit.slice(0, n) !== commit.slice(0, n)) {
     const created = d.created_on || '';
     const inWindow = RUN_STARTED && RUN_FINISHED && created && created >= RUN_STARTED && created <= RUN_FINISHED;
     if (!inWindow) {
@@ -200,7 +224,7 @@ if (FROM_HOST) {
     STAMPED = true;
   }
   deploymentId = d.id;
-  deploymentCommit = hostCommit;
+  deploymentCommit = hostIsSource ? commit : hostCommit;
 }
 
 let WORKER_BUILD = '';

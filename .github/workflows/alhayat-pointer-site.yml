@@ -294,7 +294,8 @@ jobs:
           set -e
           rc=0
           node tools/ci/record-deployment.mjs --surface alhayat-789 --project alhayat --from-host \
-            --commit "$(git -C ../site-repo rev-parse HEAD)" --run-id "$GITHUB_RUN_ID" \
+            --commit "$GITHUB_SHA" --source-commit "$(git -C ../site-repo rev-parse HEAD)" \
+            --run-id "$GITHUB_RUN_ID" \
             --workflow alhayat-pointer-site.yml > /tmp/record.txt 2>&1 || rc=$?
           cat /tmp/record.txt
           # Through the adapter, like every other gate in this repository: the recorder answers 0 (a line

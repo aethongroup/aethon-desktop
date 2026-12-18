@@ -79,7 +79,9 @@
    "repo": "aethongroup/aethon-desktop",
    "workflow": "alhayat-pointer-site.yml",
    "host": "alhayat-789.pages.dev",
-   "doc": "https://alhayat-789.pages.dev/version.json"
+   "doc": "https://alhayat-789.pages.dev/version.json",
+   "vendored": true,
+   "_vendored_note": "Measured 2026-12-18: this workflow checks out aethongroup/bench-alhayat into site-repo and runs that tree's own deploy script, so Cloudflare records bench-alhayat's commit as the deployment's commit while the run that made it is aethon-desktop's. The line therefore needs both: the deploying commit (this repository's, which the run is for) and the source commit (the site tree the host names). Without it the record named 2e63b9ef, a commit in no aethon-desktop history, and surface provenance run 50395177525 called the record false."
   },
   {
    "surface": "nur-bpc",
@@ -88,7 +90,10 @@
    "workflow": "",
    "host": "nur-bpc.pages.dev",
    "doc": "https://nur-bpc.pages.dev/version.json",
-   "recorded_by": "this repository's surface-record.yml watch job: it reads the host on a clock and appends the line here, because the workflow_run listener cannot see another repository's workflows at all"
+   "recorded_by": "this repository's surface-record.yml watch job: it reads the host on a clock and appends the line here, because the workflow_run listener cannot see another repository's workflows at all",
+   "unverified_accepted_by": "the release lane owner (accepted in this file, 2026-12-18)",
+   "unverified_until": "2026-12-25",
+   "_unverified_note": "Measured 2026-12-18: aethongroup/nur-web has run zero Actions jobs (actions/runs total_count 0) and its deployments are published outside Actions, so no run id can ever be named for this surface. The clock's own run ids were being written into its lines (50304067105, 50338081189, both Surface record runs) and provenance read that as a deploy whose run failed; the recorder no longer writes the reader's id. Until the deploy moves into a workflow, this surface is unverified by declaration, like datum-legal."
   },
   {
    "surface": "almahdy-store",
