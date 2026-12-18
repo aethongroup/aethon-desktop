@@ -37,6 +37,18 @@ if [ "${1:-}" = "--self-test" ]; then
 fi
 
 TAG="${1:-}"; shift || true
+# THE VERSION GUARD, IN THE ONE PLACE THAT DECIDES PUBLICATION. This script is the publisher for the hub and for
+# every lane that routes through it, so the check belongs here rather than in each caller: a guard that each lane
+# has to remember to call is the guard we did not have on 2026-12-18, when cortex-desktop v5.87.3 went public four
+# days after v5.87.4 and the downloads gate then refused the deploy that followed.
+if [ -n "$TAG" ]; then
+  _guard_rc=0
+  node "$(dirname "$0")/assert-version-forward.mjs" "$TAG" --repo "${GITHUB_REPOSITORY:-aethongroup/aethon-desktop}" || _guard_rc=$?
+  if [ "$_guard_rc" -ne 0 ]; then
+    echo "REFUSED: $TAG will not be published. The version check above says why; the release stays a draft."
+    exit "$_guard_rc"
+  fi
+fi
 [ -n "$TAG" ] || { echo "FAIL: usage: publish-platforms.sh <tag> [--repo owner/repo] [--verify-only]"; exit 1; }
 REPO="${GITHUB_REPOSITORY:-aethongroup/aethon-desktop}"
 VERIFY=false
