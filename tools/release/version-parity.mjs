@@ -97,7 +97,12 @@ export const PRODUCTS = {
   // repository - a product is read from where it releases - and the "v" prefix is safe only because a
   // candidate release has to name the product before it counts (belongsTo): aethon-desktop carries a real
   // v1.8.5 whose assets are Sentrix builds, and a version comparison alone read it as REDLINE 1.8.5.
-  redline: { desk: ['v'], mac: ['v'], android: ['v'] },
+  // REDLINE moved off the bare "v" on 2026-12-18: the family now names the kind, and "v" stays listed
+  // while the seven v0.8.* releases are still the newest anything can serve. This table is compared
+  // against the router's own PRODUCTS by derive-downloads --self-test, so it has to move in the same push
+  // as the router - it did not, and the page generation refused on redline/desk, redline/mac and
+  // redline/android until it did.
+  redline: { desk: ['redline-desktop-v', 'v'], mac: ['redline-mac-v', 'v', 'redline-desktop-v'], android: ['redline-android-v', 'v'] },
 };
 
 /* What this table does not read, and why, in one place so the gap is named rather than implied:
