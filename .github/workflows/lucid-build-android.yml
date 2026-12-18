@@ -8,7 +8,10 @@ name: LUCID Android build and publish
 # the artifact so nobody can mistake it for a release, and fails the publish step: a debug APK is a
 # build you can install and test, not a build you ship.
 concurrency:
-  group: release-${{ github.workflow }}-${{ github.run_id }}
+  # The job as well as the run: a called workflow takes the CALLER's workflow name and run id, so two
+  # legs of one family computed the same group and GitHub kept one running and one pending. Measured
+  # 2026-12-18 on run 50204675312, where the linux leg was cancelled the second the run was created.
+  group: release-${{ github.workflow }}-${{ github.job }}-${{ github.run_id }}
   cancel-in-progress: false
 
 permissions:
