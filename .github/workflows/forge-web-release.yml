@@ -245,7 +245,13 @@ jobs:
           ID: ${{ steps.id.outputs.id }}
         run: |
           set -euo pipefail
-          TAG="forge-web-v$ID"
+          # THE TAG IS THE FAMILY PREFIX PLUS THE ID, AND THE ID ALREADY CARRIES ITS OWN "v".
+          # build-id.py prints vaacfd55, not aacfd55, so "forge-web-v$ID" cut forge-web-vvaacfd55 - two
+          # v's. The router's familyMatch reads what follows the prefix: "vaacfd55" is not hex and not a
+          # digit, so that tag belonged to no forge-web family, the feed's resolver never chose it, and
+          # the row stayed on the release before it while the feed-newest gate - which matched on a string
+          # prefix - redded every page deploy for four hours. Measured 2026-12-18 on forge-web-vvaacfd55.
+          TAG="forge-web-$ID"
           N=$(gh api --paginate --slurp "repos/${{ github.repository }}/releases?per_page=100" | jq "[.[][] | select(.tag_name == \"$TAG\")] | length")
           if [ "$N" != "0" ]; then
             echo "FAIL: $TAG already has $N release(s), draft or published. A build id is published once, and a second publisher on one tag wins silently."
@@ -268,7 +274,13 @@ jobs:
           UPLOAD_SET: ${{ steps.pack.outputs.upload_set }}
         run: |
           set -euo pipefail
-          TAG="forge-web-v$ID"
+          # THE TAG IS THE FAMILY PREFIX PLUS THE ID, AND THE ID ALREADY CARRIES ITS OWN "v".
+          # build-id.py prints vaacfd55, not aacfd55, so "forge-web-v$ID" cut forge-web-vvaacfd55 - two
+          # v's. The router's familyMatch reads what follows the prefix: "vaacfd55" is not hex and not a
+          # digit, so that tag belonged to no forge-web family, the feed's resolver never chose it, and
+          # the row stayed on the release before it while the feed-newest gate - which matched on a string
+          # prefix - redded every page deploy for four hours. Measured 2026-12-18 on forge-web-vvaacfd55.
+          TAG="forge-web-$ID"
           # Draft, then upload, then publish: a public release must never exist while an asset is still being
           # written (forge-mac-v1.0.39 was public for 26 seconds with its dmgs half-written).
           # The target is THIS repository's commit, not the forge commit that was packed. Measured on run
