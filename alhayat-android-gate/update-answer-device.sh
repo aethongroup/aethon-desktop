@@ -112,6 +112,15 @@ open_menu() { # <label> -> 0 the menu came up, 1 nothing moved, 2 the app was no
 SIZE=$(screen_size); W=${SIZE%x*}; H=${SIZE#*x}
 note "screen ${W}x${H}"
 
+# WHAT THE SHELL SAID, KEPT. The page's silence has two possible owners - the page or the bridge - and
+# the shell's own log names which one. It is dumped before anything is read from the screen, so a run
+# that finds no line still says whether the check ran at all.
+dump_shell_log() {
+  adb logcat -d -s AlHayatUpd > "ev/shell-$1.txt" 2>/dev/null || true
+  echo "  shell log ($1): $(wc -l < "ev/shell-$1.txt" 2>/dev/null || echo 0) line(s)"
+  sed -n '1,8p' "ev/shell-$1.txt" 2>/dev/null | sed 's/^/    /'
+}
+
 echo "=== the answer on a reachable feed"
 if ! launch; then unmeasured "the app was not the window in front after five attempts, so nothing on its screen was read"
 else
@@ -123,8 +132,10 @@ elif [ "$RC" = 0 ]; then
   echo "  the screen says: $(printf '%s' "$T" | tr '\n' ' ' | cut -c1-200)"
   V=$(verdict_uptodate "$T" "${VNAME:-}")
   case "$V" in PASS:*) echo "  $V" ;; *) fail "$V" ;; esac
+  dump_shell_log reachable
 else
   unmeasured "the app's menu never came up, so the answer the check gave is not established"
+  dump_shell_log reachable
 fi
 fi
 
@@ -164,6 +175,7 @@ elif [ "$RC" = 0 ]; then
   echo "  the screen says: $(printf '%s' "$T" | tr '\n' ' ' | cut -c1-200)"
   V=$(verdict_failed "$T")
   case "$V" in PASS:*) echo "  $V" ;; *) fail "$V" ;; esac
+  dump_shell_log offline
 else
   unmeasured "the app's menu never came up with the feed unreachable, so whether it said anything is not established"
 fi

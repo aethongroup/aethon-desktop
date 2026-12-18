@@ -441,6 +441,10 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void checkUpdate(final String feedUrl) {
+            /* ONE LINE PER STEP OF THE HANDSHAKE, on the phone's own log. The page drew nothing when the
+               check found no newer build on 2.7.8 and 2.7.9 while the same page answers in a browser, so
+               the question is which side stopped talking. adb logcat -s AlHayatUpd answers it. */
+            android.util.Log.i("AlHayatUpd", "checkUpdate called, feed=" + feedUrl);
             new Thread(new Runnable() {
                 @Override public void run() { Updater.check(MainActivity.this, feedUrl); }
             }).start();

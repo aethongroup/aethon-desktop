@@ -114,6 +114,7 @@ final class Updater {
                     c.setRequestProperty("Accept", "application/json");
                     c.setInstanceFollowRedirects(true);
                     int code = c.getResponseCode();
+                    android.util.Log.i("AlHayatUpd", "feed answered HTTP " + code);
                     if (code < 200 || code >= 300) {
                         MainActivity.js("window.__upd&&window.__upd('nofeed','HTTP " + code + "')");
                         return;
@@ -125,6 +126,7 @@ final class Updater {
                     while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
                     try { in.close(); } catch (Throwable e) {}
                     String body = bo.toString("UTF-8");
+                    android.util.Log.i("AlHayatUpd", "feed body " + body.length() + " bytes: " + body.substring(0, Math.min(160, body.length())));
                     feedTrusted = trustedFeed(feedUrl);
                     /* A pointer is not a build. The update feed lives on a shared site that any
                        deploy can overwrite, so before the page is told an update exists, the package
@@ -132,6 +134,7 @@ final class Updater {
                        size the pointer claims. If that cannot be established the page is told
                        nothing, because a banner that leads a phone to nothing is worse than no
                        banner. */
+                    android.util.Log.i("AlHayatUpd", "publishedAsset=" + publishedAsset(act, body) + " trustedFeed=" + feedTrusted);
                     if (!publishedAsset(act, body)) {
                         MainActivity.js("window.__upd&&window.__upd('nofeed','pointer names no published build')");
                         return;
