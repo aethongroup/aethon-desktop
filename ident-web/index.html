@@ -919,6 +919,29 @@ html[data-theme] button:not(.g):not(.tabs *)[aria-disabled="true"] {
     content: ''; position: absolute; left: 0; right: 0; top: -7px; bottom: -7px;
   }
 }
+/* ---- PHONE HEADER: the same controls, less height ----
+   Measured on the served page at 390 wide before this: the header was 223px and the Programs heading began
+   at 287. It was three rows - the brand 34, the sign-in box 113 in three rows (the email and password inputs
+   37 tall, then two rows of buttons), then the theme and language row 30 - inside 10px of padding with 12px
+   gaps. Every control stays, in its own order and its own row group; what changes is the space around them
+   and the height of the controls themselves. Measured after: header 156px, heading at 205, the page 1440 tall instead of 1507,
+   all nine controls present (email, password, Log in, Create account, Owner code, Continue with GitHub, the
+   theme toggle, Install app, the language select). Desktop is untouched: this block is inside max-width:800px
+   and 1598 measures 60px before and after. */
+@media (max-width: 800px) {
+  header { gap: 8px; padding: 8px 10px }
+  header .br img { width: 26px; height: 26px }
+  #authbox { gap: 6px }
+  #authbox input { height: 30px; padding: 3px 8px }
+  /* A header button keeps its 30px box and its 44px thumb area; the type drops one step so the three
+     secondary sign-in buttons share a row instead of taking two - that row is 30px of the header. */
+  header button { font-size: 12px; padding: 5px 10px; white-space: nowrap }
+  /* The tab row is a sideways scroller at this width (measured 360 visible of 721), and it clipped
+     "Dash..." at the edge with nothing saying more tabs were there. The fade is drawn only while there is
+     something further right: tabCue toggles .more from scrollWidth - clientWidth - scrollLeft. */
+  .tabs.more { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent);
+               mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent) }
+}
 </style><script src="./config.js"></script><script src="./catalog.js"></script>
 <script>
 /* The API base, installed before the app runs.
@@ -1313,7 +1336,9 @@ let TABS=['Workflows','Templates','Programs','Nodes','Dashboard','Runs','Approva
    it is taken without editing the boot to get there. */
 function wantedTab(dflt){try{const q=new URLSearchParams(location.search).get('tab');if(q&&TABS.includes(q))return q}catch(e){}return dflt}
 
-function drawTabs(){const t=$('#tabs');t.replaceChildren(...TABS.map(n=>el('button',{class:(n===tab?'on':'')+(tabsLocked?' off':''),title:tabsLocked?T('Log in first.'):'',onclick:()=>{tab=n;show()}},n)))}
+function tabCue(){const t=$('#tabs');if(!t)return;t.classList.toggle('more',t.scrollWidth-t.clientWidth-t.scrollLeft>2)}
+function drawTabs(){const t=$('#tabs');t.replaceChildren(...TABS.map(n=>el('button',{class:(n===tab?'on':'')+(tabsLocked?' off':''),title:tabsLocked?T('Log in first.'):'',onclick:()=>{tab=n;show()}},n)));t.onscroll=tabCue;requestAnimationFrame(tabCue)}
+addEventListener('resize',tabCue);
 async function show(){const wt=wantedTab('');if(wt&&!show.adopted){show.adopted=true;tab=wt}drawTabs();const v=$('#view');$('main').style.display=tab==='Workflows'?'':'none';v.style.display=tab==='Workflows'?'none':'block';if(tab==='Workflows')return;if(tabsLocked){
   /* Signed out is the first screen a stranger sees, so it is not a blank page: the built-in template
      library ships beside the page, and it is what the product actually does. Anything that needs an
@@ -1387,6 +1412,14 @@ function programsStyle(doc){
   if(doc.getElementById('pg-style'))return;
   const s=doc.createElement('style');s.id='pg-style';s.textContent=[
     '.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-top:12px}',
+    /* FIVE ACROSS, THEN THREE, NEVER A LONE CARD. auto-fill at minmax(250px,1fr) put a fourth column in
+       the band where five 250px cards no longer fit, so 1300 and 1100 read 4+1 with EON alone on the
+       last row. Five equal columns hold down to 1356 wide (1320 of content, 5x250 + 4x14 = 1306), so
+       the count is stated rather than left to auto-fill; between 880 and 1355 the row is three, which
+       makes the five cards 3+2. Below 880 auto-fill still decides, so 800 keeps its 2+2+1 and the
+       phone keeps one per row. */
+    '@media(min-width:1356px){.pgrid{grid-template-columns:repeat(5,minmax(0,1fr))}}',
+    '@media(min-width:880px) and (max-width:1355px){.pgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}',
     '.pcard{display:grid;gap:10px;padding:16px;border-radius:16px;align-content:start}',
     '.pcard img,.pfeat img{width:48px;height:48px;object-fit:contain;display:block}',
     '.pname{font-weight:700;letter-spacing:.06em}',
