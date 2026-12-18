@@ -82,20 +82,41 @@ SCRIPT_REF = re.compile(r'(tools/[A-Za-z0-9_./-]+\.(?:sh|mjs|py))')
 DYNAMIC_CALL = re.compile(r'\b(?:bash|sh|node|python3?)\s+"?\$\{?[A-Za-z_][A-Za-z0-9_]*')
 
 
+JOB_KEY = re.compile(r'^  [A-Za-z0-9_-]+:\s*$')
+
+
 def step_bodies(text):
-    """(first line index, body) for each step, split where a step starts."""
+    """(first line index, body) for each step, split where a step starts OR a job starts.
+
+    A step's body used to run to the next `- name:` line, which on the last step of a job meant it swallowed
+    everything below - the next job's comments, its steps, and any script path named there. Measured
+    2026-12-18: the last step of the scheduled-freshness job was reported as dispatching, and the script it
+    was blamed for was tools/release/dispatch.sh, named only in the comment of the job that follows it. A
+    rule that reads past the job it is judging is measuring somebody else's file."""
     lines = text.split('\n')
     starts = [i for i, l in enumerate(lines) if re.match(r'^\s*- (?:name|uses):', l)]
+    jobs = [i for i, l in enumerate(lines) if JOB_KEY.match(l)]
     out = []
     for k, s in enumerate(starts):
-        e = starts[k + 1] if k + 1 < len(starts) else len(lines)
+        nxt = starts[k + 1] if k + 1 < len(starts) else len(lines)
+        # The first job key after this step closes it, if one comes before the next step.
+        boundary = next((j for j in jobs if j > s), nxt)
+        e = min(nxt, boundary)
         out.append((s, '\n'.join(lines[s:e])))
     return out
 
 
+PATTERN_DEF = re.compile(r'^\s*(?:[A-Za-z_][A-Za-z0-9_]*\s*=\s*)?re\.compile\(')
+
+
 def live(text):
-    """The lines that are not comments. A comment that mentions a dispatch is not a dispatch."""
-    return '\n'.join(l for l in text.split('\n') if not l.lstrip().startswith('#'))
+    """The lines that are not comments and not a regular expression. A comment that mentions a dispatch is
+    not a dispatch, and neither is a pattern that describes one: on 2026-12-18 this rule read
+    tools/ci/lint-dispatch-through-guard.py, saw `re.compile(r"actions/workflows/[^ ]*/dispatches|gh workflow
+    run")`, and reported the step that runs that lint as a dispatch with no actions: write. A rule that counts
+    the pattern another rule matches on is the same defect as a check that reports its own documentation."""
+    return '\n'.join(l for l in text.split('\n')
+                     if not l.lstrip().startswith('#') and not PATTERN_DEF.match(l))
 
 
 def dispatch_here(body, root):

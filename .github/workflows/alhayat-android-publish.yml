@@ -276,6 +276,15 @@ jobs:
           retention-days: 7
 
   finalize:
+    # This job dispatches: the feed ask runs `gh workflow run` through tools/release/ask-feed-rebuild.sh, and
+    # the step falls back to the repository token when RELEASE_TOKEN is absent - which cannot dispatch a
+    # workflow without actions: write. The grant is on this job and not on the workflow, because the build
+    # job publishes a release and needs none of it. Measured 2026-12-18 by tools/ci/lint-dispatch-permission.py:
+    # both call sites here (the publish step and the feed ask) were red for a permission this job never asked
+    # for, which is the shape where a refusal looks like a step with nothing to do.
+    permissions:
+      contents: write
+      actions: write
     # It creates and edits the release: two gh release steps below.
     name: Publish the release and its digest
     # The one job that creates the release, and it runs only after the build leg has uploaded.
