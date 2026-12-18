@@ -1124,6 +1124,7 @@ jobs:
           echo "$TAG is a draft carrying its apk, waiting on the control gate; it becomes latest only when the gate passes"
 
       - name: Hand the green draft to the control gate, which is what publishes it
+        id: handoff
         # Publishing is not this workflow's to do: the draft becomes visible when lucid-control-gate.yml
         # passes, and until tonight nothing dispatched that gate, so a draft could sit green and unpublished
         # forever - a slower version of the drift this is meant to close. Dispatched only when a signed APK
@@ -1190,6 +1191,11 @@ jobs:
             echo "    1. lucid-signin-gate.yml  -f tag=$TAG -f asset=$ASSET -f sha256=$SHA"
             echo "    2. lucid-control-gate.yml -f tag=$TAG -f asset=$ASSET -f sha256=$SHA -f control_tag=$CONTROL_TAG -f control_asset=$CONTROL_ASSET -f control_sha256=$CONTROL_SHA -f publish=true"
             echo "::warning title=control gate not dispatched::$TAG has no green sign-in gate, so the control gate was not dispatched. Run lucid-signin-gate.yml for these bytes first, then lucid-control-gate.yml with publish=true. The APK is built and attached; the release stays a draft."
+            # The end of this job reads this. A hold is a real ending and it is not a success: nothing is
+            # running that will publish this release, so the run must not conclude green.
+            echo "outcome=held" >> "$GITHUB_OUTPUT"
+            echo "asset=$ASSET" >> "$GITHUB_OUTPUT"
+            echo "sha=$SHA" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           echo "handing $TAG / $ASSET ($SHA) to the control gate, control $CONTROL_TAG / $CONTROL_ASSET ($CSHA)"
@@ -1216,6 +1222,10 @@ jobs:
             ''|'null null') echo "FAIL: the dispatch was accepted but no control-gate run appeared within 60s; $TAG is a green draft nothing will publish. Read the workflow's run list before cutting again."; exit 1;;
           esac
           echo "queued control gate ${FOUND%% *} (${FOUND#* }) for $TAG asset=$ASSET sha256=$SHA"
+          echo "outcome=handed-off" >> "$GITHUB_OUTPUT"
+          echo "control-run=${FOUND%% *}" >> "$GITHUB_OUTPUT"
+          echo "asset=$ASSET" >> "$GITHUB_OUTPUT"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
 
       - name: The release's provenance, read back from the release itself
         shell: bash
@@ -1266,6 +1276,28 @@ jobs:
           compression-level: 0
 
           retention-days: 3
+      - name: What this run did, and a publish that published nothing is not a success
+        if: always() && steps.build.outputs.signed == 'release'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          # Measured 2026-12-18: run 50226788475 built 1.10.73, verified it, attached it to the draft and
+          # concluded SUCCESS with nothing published and nothing running to publish it. The hold was right;
+          # the conclusion was not - it reported success for work it did not do, and the draft sat there
+          # until somebody read the log. The rule lives in tools/release/publish-verdict.sh so it can be
+          # proven without a runner: published, or handed to a named control-gate run, or not asked to
+          # publish. Anything else fails and names the two runs to start.
+          bash tools/release/publish-verdict.sh \
+            --tag "${{ inputs.tag }}" \
+            --requested "${{ inputs.publish }}" \
+            --outcome "${{ steps.handoff.outputs.outcome }}" \
+            --control-run "${{ steps.handoff.outputs.control-run }}" \
+            --asset "${{ steps.handoff.outputs.asset }}" \
+            --sha256 "${{ steps.handoff.outputs.sha }}" \
+            --repo "${{ github.repository }}"
+      - name: The rule itself, on fixtures
+        run: bash tools/release/publish-verdict.sh --self-test
       - name: Every secret this job needed was read through the guard
         working-directory: harness
         shell: bash

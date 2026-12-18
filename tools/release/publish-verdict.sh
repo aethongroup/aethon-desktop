@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+# publish-verdict.sh - a run that asked to publish has to end with something published, or say plainly why not.
+#
+# Why: run 50226788475 built LUCID 1.10.73, verified it, attached it to the draft lucid-android-v1.10.73 and
+# concluded SUCCESS. The hold was right - a release stays a draft until the control gate passes, so a build
+# cannot become the file a person downloads before it has been gated. What was wrong is the conclusion: the
+# release was still a draft, nothing was running that would publish it, and the only signal was a warning
+# buried in the log. A green run that published nothing is worse than a red one, because it reports success
+# for work it did not do.
+#
+# Endings, from tools/gate/codes.json:
+#   0 published; or handed to a named control-gate run that will publish or fail on its own; or nothing was
+#     asked to be published
+#   1 publish was asked and the release is still a draft with nothing running to publish it
+#   3 nothing was measured: the release's own state could not be read
+#
+#   bash tools/release/publish-verdict.sh --tag TAG --requested true|false --outcome held|handed-off|"" \
+#        [--control-run ID] [--asset NAME] [--sha256 SHA] [--repo owner/repo]
+#   bash tools/release/publish-verdict.sh --self-test
+set -uo pipefail
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)
+. "$HERE/../gate/verdict.sh" || { echo "COULD-NOT-RUN: the gate exit codes could not be read, so this gate does not know what to exit with"; exit 3; }
+
+TAG=; REQUESTED=false; OUTCOME=; CONTROL_RUN=; ASSET=; SHA=; REPO=${GITHUB_REPOSITORY:-}
+while [ $# -gt 0 ]; do
+  case $1 in
+    --tag) TAG=$2; shift 2 ;;
+    --requested) REQUESTED=$2; shift 2 ;;
+    --outcome) OUTCOME=$2; shift 2 ;;
+    --control-run) CONTROL_RUN=$2; shift 2 ;;
+    --asset) ASSET=$2; shift 2 ;;
+    --sha256) SHA=$2; shift 2 ;;
+    --repo) REPO=$2; shift 2 ;;
+    --self-test) SELF_TEST=1; shift ;;
+    *) echo "unknown argument: $1"; exit 2 ;;
+  esac
+done
+
+# judge <isDraft:true|false|unreadable> <requested> <outcome> <control-run> : prints the verdict, returns 0/1/3
+judge() {
+  local draft=$1 requested=$2 outcome=$3 crun=$4
+  if [ "$draft" = "unreadable" ] || [ -z "$draft" ]; then
+    echo "COULD NOT MEASURE: the release's own isDraft could not be read, so whether this run published was not measured"
+    return 3
+  fi
+  if [ "$draft" = "false" ]; then
+    echo "PUBLISHED: $TAG is not a draft"
+    return 0
+  fi
+  if [ "$requested" != "true" ]; then
+    echo "BUILD ONLY: publish was not asked for, so $TAG stays a draft and that is what this run did"
+    return 0
+  fi
+  if [ "$outcome" = "handed-off" ] && [ -n "$crun" ]; then
+    echo "HANDED OFF, NOT PUBLISHED HERE: control gate run $crun will publish $TAG or fail on its own, and its own conclusion is the verdict"
+    return 0
+  fi
+  if [ "$outcome" = "held" ]; then
+    echo "FAILED: publish=true was asked and $TAG is still a draft, and nothing is running that will publish it - the control gate was not dispatched because no green sign-in gate exists for these bytes. The APK is built and attached to the draft, so nothing is lost."
+    if [ -n "$ASSET" ] && [ -n "$SHA" ]; then
+      echo "  Run these two, in this order, and the release publishes on the second:"
+      echo "    gh workflow run lucid-signin-gate.yml --repo $REPO -f tag=$TAG -f asset=$ASSET -f sha256=$SHA"
+      echo "    gh workflow run lucid-control-gate.yml --repo $REPO -f tag=$TAG -f asset=$ASSET -f sha256=$SHA -f publish=true"
+    else
+      echo "  This run did not record the asset and sha256 it built, so it cannot name the two runs to start: read the draft's assets."
+    fi
+    return 1
+  fi
+  echo "FAILED: publish=true was asked and $TAG is still a draft, and this run recorded no handoff outcome, so whether anything is running to publish it was not recorded - COULD-NOT-RUN on that half, and a draft nobody is publishing is still a publish that did not happen"
+  return 1
+}
+
+self_test() {
+  local fails=0 want got out
+  t() {  # t <name> <draft> <requested> <outcome> <crun> <want-rc> <want-text>
+    out=$(judge "$2" "$3" "$4" "$5" 2>&1); got=$?
+    if [ "$got" != "$6" ] || ! printf '%s' "$out" | grep -q "$7"; then
+      echo "SELF-TEST FAIL: $1 -> exit $got (wanted $6) saying '$(printf '%s' "$out" | head -1)' (wanted /$7/)"; fails=$((fails+1))
+    else echo "PASS self-test: $1"; fi
+  }
+  TAG=t
+  t "a published release passes" false true held "" 0 "PUBLISHED"
+  t "a build-only run passes and says so" true false "" "" 0 "BUILD ONLY"
+  t "a handoff to a named control run passes" true true handed-off 999 0 "HANDED OFF, NOT PUBLISHED HERE"
+  t "a handoff with no run id is not a handoff" true true handed-off "" 1 "recorded no handoff outcome"
+  t "a held draft fails" true true held "" 1 "nothing is running that will publish it"
+  t "an unrecorded outcome on a draft fails" true true "" "" 1 "recorded no handoff outcome"
+  t "an unreadable release is could-not-measure" unreadable true held "" 3 "COULD NOT MEASURE"
+  ASSET=LUCID-1.10.73-release.apk; SHA=d53a72f7; REPO=o/n
+  out=$(judge true true held "" 2>&1)
+  printf '%s' "$out" | grep -q "lucid-signin-gate.yml" && printf '%s' "$out" | grep -q "lucid-control-gate.yml" \
+    && echo "PASS self-test: a held draft names both runs to start" || { echo "SELF-TEST FAIL: a held draft did not name both runs"; fails=$((fails+1)); }
+  ASSET=; SHA=
+  rm -rf "${T:-}"
+  if [ $fails -gt 0 ]; then echo "SELF-TEST FAIL: $fails case(s)"; return 1; fi
+  echo "selftest: 8/8 case(s) behaved"
+  return 0
+}
+if [ "${SELF_TEST:-0}" = "1" ]; then self_test; exit $?; fi
+
+[ -n "$TAG" ] || { echo "COULD NOT MEASURE: no --tag, so there is no release to judge"; exit 3; }
+DRAFT=$(gh release view "$TAG" --repo "${REPO:-.}" --json isDraft --jq .isDraft 2>/dev/null || true)
+judge "${DRAFT:-unreadable}" "$REQUESTED" "$OUTCOME" "$CONTROL_RUN"
+exit $?
