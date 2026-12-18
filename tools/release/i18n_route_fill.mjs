@@ -335,13 +335,24 @@ for (const code of (list.length ? list : codes)) {
 // invariant must pass after every locale, not only at the end: a run killed halfway must not leave a
 // product describing bytes it no longer has. This runs, it is not a note.
 const guard = spawnSync('node', ['tools/release/i18n_write_guard.mjs', '--only', dir], { encoding: 'utf8' });
+if (guard.status !== 0) {
+  // The guard's reason used to be one line of stdout, and a guard that dies before printing leaves that line
+  // empty: run 50334674329 printed "restamp/invariant failed" and nothing else, which is the shape of failure
+  // this fleet keeps paying for. Both streams are printed, in full, when it fails.
+  process.stdout.write('restamp/invariant guard output:\n' + (guard.stdout || '') + (guard.stderr || '') + '\n');
+  console.error('restamp/invariant failed - do not commit this fill');
+  process.exit(1);
+}
 process.stdout.write((guard.stdout || '').split('\n').slice(-1)[0] + '\n');
-if (guard.status !== 0) { console.error('restamp/invariant failed - do not commit this fill'); process.exit(1); }
   console.log(`${code}: filled ${filled}, short-label ${slp.length}, kept English ${kept.length}`);
 }
 fs.writeFileSync(`/tmp/filllog-${name.replace(/\W/g, '')}.json`, JSON.stringify(log, null, 1));
 // A fill changes the bytes a content-addressed build id derives from, so the tree must be restamped
 // and the invariant must pass before anything is committed. This runs, it is not a note.
 const guard = spawnSync('node', ['tools/release/i18n_write_guard.mjs', '--only', dir], { encoding: 'utf8' });
+if (guard.status !== 0) {
+  process.stdout.write('restamp/invariant guard output:\n' + (guard.stdout || '') + (guard.stderr || '') + '\n');
+  console.error('restamp/invariant failed - do not commit this fill');
+  process.exit(1);
+}
 process.stdout.write(guard.stdout || '');
-if (guard.status !== 0) { console.error('restamp/invariant failed - do not commit this fill'); process.exit(1); }
