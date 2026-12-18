@@ -38,7 +38,15 @@ async function drive(modPath, geminiDelay) {
   const saved = globalThis.fetch;
   globalThis.fetch = async (url) => {
     const u = String(url);
-    const model = (u.match(/models\/([^:?]+)/) || [])[1] || 'groq';
+    /* A hop is labelled by the host it asked, not by the shape of its URL. Workers AI used to be called
+       directly, so "no /models/ in the URL" meant "not Gemini, therefore groq". On 18 December 9bb5d1a
+       routed every Workers AI call through datum-tr, whose URL carries no /models/ either, and this reader
+       then labelled the Workers AI hop "groq" - a harness defect reported as a worker defect, which is what
+       stopped the 1.10.73 deploy from shipping the corrected build id. */
+    const host = (u.match(/^https?:\/\/([^\/]+)/) || [])[1] || '';
+    const model = /generativelanguage/.test(host)
+      ? ((u.match(/models\/([^:?]+)/) || [])[1] || 'gemini-unknown')
+      : (/groq\.com$/.test(host) ? 'groq' : 'workersai');
     calls.push(model);
     if (u.includes('generativelanguage')) {
       await new Promise(r => setTimeout(r, geminiDelay));
