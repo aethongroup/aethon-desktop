@@ -43,7 +43,7 @@ window.sxCatalogSection=function(v){
     var runOut=document.createElement('div'); runOut.className='mut'; runOut.style.fontSize='12px';
     var runBtn=null;
     if(dvc&&dvc.ok){
-      runBtn=document.createElement('button'); runBtn.className='g'; runBtn.textContent='Run here';
+      runBtn=document.createElement('button'); runBtn.className='g sx-lift'; runBtn.textContent='Run here';
       runBtn.onclick=function(){ window.sxRunHere(t,runOut); };
     }
     var btn=document.createElement('button'); btn.className='g'; btn.textContent='Use on this device';
@@ -426,7 +426,7 @@ window.SX_LOCAL_AUTHORING=(function(){
       var out=doc.createElement('p');
       out.className='sx-local-out';
       var btn=doc.createElement('button');
-      btn.className='g';
+      btn.className='g sx-lift';
       btn.textContent='Run here';
       (function(workflow,output){
         btn.onclick=function(){
