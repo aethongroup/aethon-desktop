@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+# Is the tag this dispatch is about to cut really empty?
+#
+# Why this exists: GitHub's "get a release by tag name" endpoint answers 404 for a DRAFT. Measured
+# 2026-12-18: after cancelling a LUCID run I asked that endpoint, got 404, concluded the draft was gone
+# and dispatched three legs into a tag that still held all ten of its assets. Every leg then refused -
+# correctly - with "already on lucid-desktop-v1.10.73 with different bytes", and the run's own log said
+# "release already existed ... so this run created nothing", which no by-tag check could ever have seen.
+# A reader that answers 404 for something that exists makes every decision after it wrong, so the
+# question is asked the only way that can see a draft: list the releases and look.
+#
+# Usage: assert-tag-is-free.sh <tag> [--repo owner/name]
+#   0 the tag is free: no release with it, draft or published, and no tag ref
+#   1 something is there, and it is named - a draft with its asset count, a published release, or a ref
+#   3 nothing was measured: the API could not be read, so "free" would be a guess
+#
+# Fixtures, for the self-test and for a tree with no network: RELEASES_LIST_CMD prints the JSON the
+# releases list returns, TAG_REF_CMD prints "yes" or "no" for the ref.
+set -uo pipefail
+
+SELF_TEST=no
+[ "${1:-}" = "--self-test" ] && SELF_TEST=yes
+
+TAG=${1:-}
+[ -n "$TAG" ] || { echo "usage: assert-tag-is-free.sh <tag> [--repo owner/name] | --self-test"; exit 3; }
+shift || true
+REPO=aethongroup/aethon-desktop
+while [ $# -gt 0 ]; do case "$1" in --repo) REPO=${2:-}; shift 2 ;; *) shift ;; esac; done
+
+# One page per line, because three pages concatenated are not one JSON document - that mistake answered
+# COULD-NOT-RUN on the first live call, which is at least the honest ending for a reader that broke.
+list_releases() {
+  if [ -n "${RELEASES_LIST_CMD:-}" ]; then $RELEASES_LIST_CMD; return; fi
+  local page=1
+  while [ "$page" -le 3 ]; do
+    local body
+    body=$(curl -sS -m 30 -H "Authorization: Bearer ${GH_TOKEN:-}" \
+      "https://api.github.com/repos/$REPO/releases?per_page=100&page=$page") || return 1
+    printf '%s' "$body" | python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if isinstance(d,list) else 1)' || return 1
+    printf '%s' "$body" | python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin)))'
+    printf '%s' "$body" | python3 -c 'import json,sys; sys.exit(0 if len(json.load(sys.stdin))<100 else 1)' && return 0
+    page=$((page+1))
+  done
+  return 0
+}
+
+ref_exists() {
+  if [ -n "${TAG_REF_CMD:-}" ]; then [ "$($TAG_REF_CMD)" = "yes" ]; return; fi
+  local code
+  code=$(curl -s -o /dev/null -w '%{http_code}' -m 30 -H "Authorization: Bearer ${GH_TOKEN:-}" \
+    "https://api.github.com/repos/$REPO/git/ref/tags/$TAG") || return 2
+  case "$code" in
+    200) return 0 ;;
+    404) return 1 ;;
+    *) return 2 ;;
+  esac
+}
+
+if [ "$SELF_TEST" = yes ]; then
+  T=$(mktemp -d); F=0
+  ok()  { echo "PASS self-test: $*"; }
+  bad() { echo "SELF-TEST FAIL: $*"; F=$((F+1)); }
+  run() { # <list-json> <ref yes|no>  -> prints verdict, returns exit
+    printf '%s' "$1" > "$T/list.json"
+    printf '%s' "$2" > "$T/ref.txt"
+    RELEASES_LIST_CMD="cat $T/list.json" TAG_REF_CMD="cat $T/ref.txt" bash "$0" lucid-desktop-v1.10.73 2>&1
+  }
+  out=$(run '[]' no); rc=$?
+  [ "$rc" = 0 ] && ok "no release and no ref is free" || bad "empty repo wanted 0, got $rc: $out"
+  # THE CASE THAT FOOLED US: a draft exists, and the by-tag endpoint would answer 404 for it.
+  out=$(run '[{"id":487284324,"tag_name":"lucid-desktop-v1.10.73","draft":true,"assets":[{"name":"a"},{"name":"b"}]}]' no); rc=$?
+  if [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'draft'; then
+    ok "a DRAFT with the tag is refused and named, though the by-tag lookup answers 404 for it"
+  else bad "a draft wanted 1 naming it, got $rc: $out"; fi
+  out=$(run '[{"id":1,"tag_name":"lucid-desktop-v1.10.73","draft":false,"assets":[]}]' no); rc=$?
+  if [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'published'; then ok "a published release with the tag is refused and named"
+  else bad "a published release wanted 1, got $rc: $out"; fi
+  out=$(run '[]' yes); rc=$?
+  if [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'ref'; then ok "a tag ref with no release is refused - a number that is spent is spent"
+  else bad "a bare tag ref wanted 1, got $rc: $out"; fi
+  out=$(run '[{"id":9,"tag_name":"lucid-desktop-v1.10.72","draft":false,"assets":[]}]' no); rc=$?
+  [ "$rc" = 0 ] && ok "another tag's release does not block this one" || bad "a different tag wanted 0, got $rc: $out"
+  out=$(printf 'not json' > "$T/bad.json"; RELEASES_LIST_CMD="cat $T/bad.json" TAG_REF_CMD="printf no" bash "$0" lucid-desktop-v1.10.73 2>&1); rc=$?
+  if [ "$rc" = 3 ] && printf '%s' "$out" | grep -q 'COULD-NOT-RUN'; then ok "an unreadable list answers 3, not a verdict"
+  else bad "an unreadable list wanted 3, got $rc: $out"; fi
+  rm -rf "$T"
+  if [ "$F" = 0 ]; then echo "selftest passed: 6 cases"; exit 0; fi
+  echo "SELF-TEST FAIL: $F case(s)"; exit 1
+fi
+
+LIST=$(list_releases) || { echo "COULD-NOT-RUN: the releases list for $REPO could not be read, so whether $TAG is free was not measured"; exit 3; }
+printf '%s\n' "$LIST" | python3 -c 'import json,sys
+for line in sys.stdin:
+    line = line.strip()
+    if line:
+        json.loads(line)' 2>/dev/null || {
+  echo "COULD-NOT-RUN: the releases list for $REPO did not parse as JSON, so whether $TAG is free was not measured"; exit 3; }
+
+FOUND=$(printf '%s\n' "$LIST" | TAG="$TAG" python3 -c '
+import json, os, sys
+tag = os.environ["TAG"]
+d = []
+for line in sys.stdin:
+    line = line.strip()
+    if line:
+        d.extend(json.loads(line))
+for r in d:
+    if r.get("tag_name") == tag:
+        n = len(r.get("assets") or [])
+        print("%s:%d:%d" % ("draft" if r.get("draft") else "published", r.get("id") or 0, n))
+' )
+if [ -n "$FOUND" ]; then
+  KIND=${FOUND%%:*}; REST=${FOUND#*:}; RID=${REST%%:*}; N=${REST##*:}
+  if [ "$KIND" = draft ]; then
+    echo "FAIL: $TAG already has a DRAFT release (id $RID) carrying $N asset(s), so a dispatch now would build into a tag that already holds someone else's bytes and every leg would refuse. A draft is invisible to the by-tag release lookup - that is how 1.10.73 was dispatched into a full draft on 2026-12-18. Delete the draft by id, or cut a new version."
+  else
+    echo "FAIL: $TAG already has a published release (id $RID) carrying $N asset(s). A published release's assets are immutable and a spent number stays spent; cut a new version."
+  fi
+  exit 1
+fi
+ref_exists; r=$?
+case "$r" in
+  0) echo "FAIL: the tag ref $TAG exists though no release does, so the number is spent; cut a new version rather than reusing it."; exit 1 ;;
+  1) echo "PASS: $TAG is free - no release, draft or published, and no tag ref."; exit 0 ;;
+  *) echo "COULD-NOT-RUN: whether the tag ref $TAG exists could not be read, so 'free' would be a guess"; exit 3 ;;
+esac
