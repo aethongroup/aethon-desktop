@@ -250,3 +250,4 @@
 {"surface":"datum-dl","deployment_id":"085854a8-e7cc-42d6-ba69-ceb0f98b4ae0","commit":"68bddfc0c2264f99d74d95ed2f198e4cf9043fa3","run_id":50229614883,"workflow":"downloads-page.yml","at":"2026-12-18T05:47:12.964Z"}
 {"surface":"lucid-aethon","deployment_id":"f480d0f5-9217-4c72-a8f5-80f00253cb02","commit":"726c80f4504cc07df104d95238c9e56da7ba2eaf","run_id":50236005297,"workflow":"lucid-web-deploy.yml","at":"2026-12-18T06:01:02.181Z"}
 {"surface":"datum-dl","deployment_id":"73b5644a-113c-4eb6-b9f1-13723e3a6d7c","commit":"cee6ba1f1a759dee523ac8da44980b5144284e07","run_id":50233440108,"run_conclusion":"failure","failed_step":"Deploy the site from the tree it holds, then read the alias back","workflow":"downloads-page.yml","at":"2026-12-18T06:14:52.018Z"}
+{"surface":"datum-dl","deployment_id":"35325046-35e1-41ac-a73c-e5e38cb5fd1e","commit":"726c80f4504cc07df104d95238c9e56da7ba2eaf","run_id":50236376853,"workflow":"downloads-page.yml","at":"2026-12-18T06:48:24.854Z"}
