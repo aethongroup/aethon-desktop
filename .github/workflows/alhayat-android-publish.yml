@@ -45,7 +45,7 @@ on:
         default: 'https://alhayat-789.pages.dev/'
         type: string
       page_repo_sha:
-        description: 'commit in aethongroup/bench-alhayat whose committed build (app/app.html) is the page to wrap. Set this when production cannot serve the page; page_sha still has to match it.'
+        description: 'full 40-character commit sha in aethongroup/bench-alhayat whose committed build (app/app.html) is the page to wrap. A short sha is fetched as a branch name and fails. Set this when production cannot serve the page; page_sha still has to match it.'
         required: false
         default: ''
         type: string
