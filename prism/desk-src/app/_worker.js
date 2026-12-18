@@ -11,8 +11,9 @@
  * written anywhere: no R2, no queue, and nothing about the bytes or the transcript is logged.
  * The binding carries the account's own authority, so there is no token to hold.
  *
- * The one thing written down is a count. Workers AI allows the account 10,000 neurons a day and
- * resets at 00:00 UTC, so a day's captions can be refused for a reason the reader cannot see or fix.
+ * The one thing written down is a count. Workers AI allows the account 10,000 neurons a day, documented
+ * as resetting at 00:00 UTC - measured on 2026-12-18 it did not return at that boundary, so treat the time
+ * as usual rather than promised. A day's captions can be refused for a reason the reader cannot see or fix.
  * /api/spend reports the day's minutes and neurons so the budget can be a subtraction rather than an
  * inference. Four integers and the name of the last error: no audio, no transcript, nothing about a
  * person. The KV binding is optional - without it every booking is a no-op and the endpoint says so,
@@ -27,6 +28,25 @@ const MAX_AUDIO_BYTES = 12 * 1024 * 1024;
 const NEURONS_PER_AUDIO_MINUTE = 46.63;
 /* The client sends 16 kHz mono 16-bit PCM, so a byte count is a duration without parsing a WAV. */
 const BYTES_PER_AUDIO_MINUTE = 32000 * 60;
+/* One door for Workers AI. Captions used to call the binding directly, which meant they spent the
+ * account's shared daily allocation with no floor protecting anyone else's use of it. The relay
+ * (datum-tr) applies one accounting rule to every product, and records which product asked, which
+ * model ran and how many neurons it used - never the audio, the transcript or the prompt. */
+const RELAY = 'https://datum-tr.aethongroup.workers.dev';
+async function relayAI(env, model, inputs) {
+  const r = await fetch(RELAY + '/ai/run', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ product: 'prism', purpose: 'interactive', model, inputs })
+  });
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok || body.error) {
+    const e = new Error(body.message || body.error || ('relay http ' + r.status));
+    e.code = body.code || r.status;
+    throw e;
+  }
+  return body.result;
+}
 
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -113,7 +133,7 @@ async function captions(request, env) {
   const minutes = bytes.length / BYTES_PER_AUDIO_MINUTE;
   await bookSpend(env, { started: 1, minutes, neurons: minutes * NEURONS_PER_AUDIO_MINUTE });
   try {
-    const out = await env.AI.run(CAPTION_MODEL, { audio: toBase64(bytes) });
+    const out = await relayAI(env, CAPTION_MODEL, { audio: toBase64(bytes) });
     await bookSpend(env, { runs: 1 });
     const segments = Array.isArray(out && out.segments)
       ? out.segments.map((s) => ({
