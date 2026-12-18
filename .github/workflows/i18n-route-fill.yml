@@ -129,6 +129,50 @@ jobs:
           echo "fill: node tools/release/i18n_route_fill.mjs ${args[*]}"
           node tools/release/i18n_route_fill.mjs "${args[@]}"
 
+      - name: The product's own check, run on the product's own tree
+        # The fleet's bar for a fill is the product's own check-tree, not a count this workflow makes up. NUR's
+        # is tools/i18n-chrome.mjs check: a pack may only claim "complete" when every chrome key is filled, none
+        # is left as bare English, and every string deliberately left untranslated is named with its reason.
+        # A repository that has no such check says so by name rather than passing quietly.
+        if: inputs.repo != ''
+        run: |
+          set -uo pipefail
+          if [ -f site-repo/tools/i18n-chrome.mjs ]; then
+            node site-repo/tools/i18n-chrome.mjs check 2>&1 | tee /tmp/product-check.txt | tail -30
+            echo "product check exit: ${PIPESTATUS[0]}"
+            test "${PIPESTATUS[0]}" = "0" || { echo "FAIL: the product's own check refused the filled packs, so they are not committed"; exit 1; }
+          else
+            echo "COULD-NOT-RUN: $FILL_REPO has no tools/i18n-chrome.mjs, so the filled packs were not measured by the product's own check. Not a pass."
+          fi
+
+      - name: The filled packs go back to the repository that holds them
+        # The fill writes into a checkout on a runner, and a runner's checkout is thrown away: run 50335207744
+        # filled NUR's packs and left them there, so the money bought bytes nobody kept. This commits and pushes
+        # them to the product's repository, which is the only place they survive.
+        if: inputs.repo != ''
+        run: |
+          set -uo pipefail
+          cd site-repo
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "nothing changed in $FILL_REPO: the fill wrote no pack, so there is nothing to commit"
+            exit 0
+          fi
+          N=$(git status --porcelain | wc -l)
+          git config user.name "i18n fill"
+          git config user.email "ci@aethongroup.dev"
+          git add -A
+          {
+            echo "i18n: packs filled by the route ${{ inputs.route }}, budget ${{ inputs.budget_minutes }}m"
+            echo
+            echo "Filled by .github/workflows/i18n-route-fill.yml run ${{ github.run_id }} in aethongroup/aethon-desktop,"
+            echo "against ${{ inputs.dir }} in this repository. $N path(s) changed. A cell whose back-translation"
+            echo "disagreed with its key keeps the English and is named in the run's record rather than being"
+            echo "written and forgotten."
+          } > /tmp/fill-msg.txt
+          git commit -q -F /tmp/fill-msg.txt
+          git push origin "HEAD:${{ inputs.branch || 'main' }}" 2>&1 | tail -3
+          echo "committed $N path(s) to $FILL_REPO"
+
       - name: What this run spent, by product and route
         if: always()
         run: |
