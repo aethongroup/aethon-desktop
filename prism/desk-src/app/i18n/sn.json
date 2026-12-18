@@ -634,7 +634,7 @@
  "Permissions": "Mvumo"
 ,
 "Words per card": "Words per card",
-"What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
-"This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
+"What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": "Zviri kwenhango ndizvo zita racho: kadi dzinopfuura mashoko mamwe maviri, yakapararira kwenhango. .srt ndiyo inoshandiswa na vapiñeri vangavashande, kwete kwa vanhu, kutova zvinhu zvose kwa chikwata chimwe chokutaura.",
+"This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": "Projekti riyo rine {n} makati ematrekki, kwa hiyo, kubuda kunyora .srt imwe chete kwa trekki, inonziwa kwa trekki. Player ikapiwa faili imwe ine mavhoti maviri atadisaiva zvese kwa wakati mmoja.",
 "Refresh": "Refresh",
 "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed."}

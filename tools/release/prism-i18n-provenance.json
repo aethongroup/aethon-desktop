@@ -971,10 +971,11 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -1544,16 +1545,18 @@
    "source": "fallback"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -1985,10 +1988,11 @@
    "source": "fallback"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
    "source": "fallback",
@@ -2495,10 +2499,11 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
    "source": "fallback",
@@ -2992,10 +2997,11 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -3476,10 +3482,11 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -3956,10 +3963,11 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
    "source": "fallback",
@@ -4737,16 +4745,18 @@
    "stamped_at": "2026-12-12"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -5214,10 +5224,11 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -5709,16 +5720,18 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -6358,10 +6371,11 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -6864,10 +6878,11 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
    "source": "fallback",
@@ -7399,10 +7414,11 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
    "source": "fallback",
@@ -8113,10 +8129,11 @@
    "stamped_at": "2026-12-17"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -8629,22 +8646,25 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -9117,10 +9137,11 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
    "source": "fallback",
@@ -9752,10 +9773,11 @@
    "stamped_at": "2026-12-17"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
    "source": "fallback",
@@ -10245,10 +10267,11 @@
    "source": "fallback"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
    "source": "fallback",
@@ -10729,10 +10752,11 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
    "source": "fallback",
@@ -11229,22 +11253,25 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -11717,10 +11744,11 @@
    "stamped_at": "2026-12-12"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
    "source": "fallback",
@@ -12235,22 +12263,25 @@
    "stamped_at": "2026-12-12"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -12731,22 +12762,25 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -13221,16 +13255,18 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
    "source": "fallback",
@@ -13716,22 +13752,25 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -14457,16 +14496,18 @@
    "stamped_at": "2026-12-17"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -14957,10 +14998,11 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
    "source": "fallback",
@@ -15446,10 +15488,11 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
    "source": "fallback",
@@ -15935,22 +15978,25 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -16427,22 +16473,25 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -16918,22 +16967,25 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -17434,16 +17486,18 @@
    "stamped_at": "2026-12-12"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
    "source": "fallback",
@@ -17919,16 +17973,18 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
    "source": "fallback",
@@ -18592,22 +18648,25 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -19108,22 +19167,25 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -19595,10 +19657,11 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
    "source": "fallback",
@@ -20120,10 +20183,11 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
    "source": "fallback",
@@ -20132,10 +20196,11 @@
    "stamped_at": "2026-12-17"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -20661,10 +20726,11 @@
    "stamped_at": "2026-12-12"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
    "source": "fallback",
@@ -21171,16 +21237,18 @@
    "source": "fallback"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
    "source": "fallback",
@@ -21699,10 +21767,11 @@
    "source": "fallback"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
    "source": "fallback",
@@ -21711,10 +21780,11 @@
    "stamped_at": "2026-12-17"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -22199,22 +22269,25 @@
    "back_translation_note": "back-translation attempted 2026-12-12 and not made: the translation worker did not answer (mixed_script)"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -22704,10 +22777,11 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
    "source": "fallback",
@@ -23442,16 +23516,18 @@
    "stamped_at": "2026-12-17"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -24854,10 +24930,11 @@
    "stamped_at": "2026-12-17"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
    "source": "fallback",
@@ -25337,22 +25414,25 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -25896,10 +25976,11 @@
    "stamped_at": "2026-12-17"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
    "source": "fallback",
@@ -26379,22 +26460,25 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -26869,10 +26953,11 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
    "source": "fallback",
@@ -26881,10 +26966,11 @@
    "stamped_at": "2026-12-17"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -27342,22 +27428,25 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -27835,10 +27924,11 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
    "source": "fallback",
@@ -28345,10 +28435,11 @@
    "stamped_at": "2026-12-12"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
    "source": "fallback",
@@ -28357,10 +28448,11 @@
    "stamped_at": "2026-12-17"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -28868,10 +28960,11 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
    "source": "fallback",
@@ -29358,10 +29451,11 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
    "source": "fallback",
@@ -29370,10 +29464,11 @@
    "stamped_at": "2026-12-17"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -29851,22 +29946,25 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -30559,16 +30657,18 @@
    "stamped_at": "2026-12-17"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Test": {
    "source": "fallback",
@@ -31120,10 +31220,11 @@
    "stamped_at": "2026-12-17"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
    "source": "fallback",
@@ -31632,10 +31733,11 @@
    "source": "fallback"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
    "source": "fallback",
@@ -32107,10 +32209,11 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
    "source": "fallback",
@@ -32119,10 +32222,11 @@
    "stamped_at": "2026-12-17"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -32590,16 +32694,18 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
    "source": "fallback",
@@ -33342,16 +33448,18 @@
    "stamped_at": "2026-12-17"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -33832,16 +33940,18 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
    "source": "fallback",
@@ -34317,10 +34427,11 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
    "source": "fallback",
@@ -34329,10 +34440,11 @@
    "stamped_at": "2026-12-17"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -34825,16 +34937,18 @@
    "source": "fallback"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
    "source": "fallback",
@@ -35321,22 +35435,25 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -35813,22 +35930,25 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -36306,10 +36426,11 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
    "source": "fallback",
@@ -37021,16 +37142,18 @@
    "stamped_at": "2026-12-17"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -37524,10 +37647,11 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
    "source": "fallback",
@@ -38041,10 +38165,11 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
    "source": "fallback",
@@ -38532,22 +38657,25 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -39021,22 +39149,25 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -39622,16 +39753,18 @@
    "stamped_at": "2026-12-17"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -40306,16 +40439,18 @@
    "stamped_at": "2026-12-17"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Refresh": {
    "source": "fallback",
@@ -40808,22 +40943,25 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -41291,22 +41429,25 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -41825,10 +41966,11 @@
    "stamped_at": "2026-12-17"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
    "source": "fallback",
@@ -42460,10 +42602,11 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
    "source": "fallback",
@@ -42472,10 +42615,11 @@
    "stamped_at": "2026-12-17"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -42947,22 +43091,25 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -43472,10 +43619,11 @@
    "stamped_at": "2026-12-12"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
    "source": "fallback",
@@ -46073,10 +46221,11 @@
    "stamped_at": "2026-12-17"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -47536,10 +47685,11 @@
    "stamped_at": "2026-12-17"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
    "source": "fallback",
@@ -48035,10 +48185,11 @@
    "stamped_at": "2026-12-17"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
@@ -48521,10 +48672,11 @@
    "at": "2026-12-10"
   },
   "Words per card": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
    "source": "fallback",
@@ -49022,10 +49174,11 @@
    "stamped_at": "2026-12-17"
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
    "source": "fallback",
@@ -51563,10 +51716,11 @@
    "stamped_at": "2026-12-17"
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
-   "source": "fallback",
-   "reason": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
    "note": "English fallback so the caption keys ship tonight; the 02:00 fill replaces it with a translated value",
-   "stamped_at": "2026-12-17"
+   "stamped_at": "2026-12-18",
+   "route": "datum-tr /translate-instruct (llama-3.3-70b)"
   },
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": {
    "source": "fallback",
