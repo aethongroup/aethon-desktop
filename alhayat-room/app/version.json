@@ -2,8 +2,8 @@
   "version": "1.5.27",
   "date": "2026-12-19",
   "notes": {
-    "ar": "التحديث بقى يكمّل حتى لو التثبيت العادي مارضيش يشتغل: الملف بيتحفظ وتقدر تثبّته من مدير الملفات.\nمفيش حاجة تانية في الشكل اتغيرت.",
-    "en": "The update now finishes even when the usual install refuses: the file is saved and you can install it from your file manager.\nNothing else looks different."
+    "ar": "لو التحديث ماشتغلش لوحده، البرنامج بيحفظ لك الملف وتثبته بنفسك من مدير الملفات.\nمفيش حاجة تانية في الشكل اتغيرت.",
+    "en": "If the update does not go through on its own, the app saves the file so you can install it yourself from your file manager.\nNothing else looks different."
   },
   "versionCode": 10527,
   "versionName": "1.5.27",
