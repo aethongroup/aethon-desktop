@@ -50,19 +50,21 @@ tree, or one that has learned CORS - never a way to skip `_worker.js`.
 
 ## Build id
 
-The id is `tools/release/build-id.py ident --from-tree ident-web`: a hash of the tree's served bytes with
-`version.json` and `_`-prefixed host files left out, mixed with the product version (definition 3). It is
-stamped into `sw.js`'s cache name and carried into `index.html` and `version.json` from there, so the three
-carriers cannot disagree:
+`node ident-web/build.mjs` stages the web files it generates and derives their ID with the same
+`tools/release/build-id.py ident --from-tree` command used by the deploy guard. It hashes the tracked
+paths and uses the version in `sentrix-desk-src/package.json`. It writes one ID to the service worker
+cache name, page meta tag and version document. No ID is copied from the previous build.
 
-```
+```sh
 node ident-web/build.mjs
-B=$(python3 tools/release/build-id.py ident --from-tree ident-web)
-# write $B into sw.js's `const C = "..."`, then:
-node tools/release/stamp-build.mjs --src ident-web --product ident
-node ident-web/build.mjs          # carries the stamp into the page and version.json
+node tools/release/build-phone-page.mjs
+node ident-web/build.mjs --check
 node tools/release/web-tree-stamp.mjs --tree ident-web
 ```
+
+Run `--check` to verify without changing the checkout. If a generator adds a new file, add the file to
+git, then rerun the build so it and the deploy derive from the same tracked paths. A new local version
+document has no deployment attribution; the deploy writes its own source commit and time.
 
 ## Publishing
 
