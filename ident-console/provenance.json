@@ -523,13 +523,9 @@
   }
  ],
  "page": {
-  "bytes": 418354,
-  "sha256": "19e7c2a6466f766c1e48fd3884c06f174b221d23c41312668d64948afad94cc6",
-  "fetched_at": "2026-12-17T12:52:18Z",
-  "fetched_by": "read from the deployed host by ident-console-deploy.yml after the page check passed",
-  "verified": true,
-  "declared_sha256": "19e7c2a6466f766c1e48fd3884c06f174b221d23c41312668d64948afad94cc6",
-  "served_sha256": "19e7c2a6466f766c1e48fd3884c06f174b221d23c41312668d64948afad94cc6",
-  "note": "the page the host answers with, as the deploy's read-back left it on 17 Dec. The tree's page lives in worker.page.declared_bytes/declared_sha256, written by tools/release/console-id-stamp.mjs from the tree; this pair is the host's, and a deploy rewrites it after it reads the host back."
+  "bytes": 421159,
+  "sha256": "1aae1cd8a0f815eb5c90528b89be237752ee3a3a755ca7303042bd010f1892b8",
+  "fetched_at": "2026-12-18T07:42:53Z",
+  "fetched_by": "read from the deployed host by ident-console-deploy.yml after the page check passed"
  }
 }
