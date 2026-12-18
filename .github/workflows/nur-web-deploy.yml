@@ -1,0 +1,71 @@
+name: NUR site deploy
+# Why this workflow exists: nur-web's own deploy.sh is the publisher for nur-bpc, and it needs a Cloudflare
+# Pages token. A person's machine reads that token from a vault file; a workflow gets it from the repository's
+# own secret, which is how every other web surface in this fleet publishes. On 2026-12-18 the vault file was
+# absent from the sandbox, so deploy.sh was handed an empty token and died at "deploy pass 1" with no reason
+# printed - the site stayed on v271 while the tree was already committed.
+#
+# The deploy is the site's OWN script, not a wrangler command written here: deploy.sh is what stamps the tree,
+# regenerates nur-files.json from the published directory, writes version.json, records the deployment and
+# commits the stamp back. A workflow that uploaded the directory itself would skip all of that and publish a
+# tree that disagrees with the manifest the Android wrapper mirrors.
+#
+# CLOUDFLARE_API_TOKEN is passed in the environment, which deploy.sh prefers over the vault file (it was
+# changed in the same motion, so its absence is named instead of silent).
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Branch of aethongroup/nur-web to publish. main is production.
+        required: false
+        default: main
+        type: string
+permissions:
+  contents: read
+concurrency:
+  # A deploy is never superseded: a cancelled deploy that never re-runs leaves the tree ahead of the site.
+  group: nur-web-deploy-${{ inputs.branch }}
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: The site's own tree, with the token that can write the stamp back to it
+        uses: actions/checkout@v4
+        with:
+          repository: aethongroup/nur-web
+          path: site-repo
+          token: ${{ secrets.RELEASE_TOKEN }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The deploy can push its own record
+        shell: bash
+        run: |
+          set -euo pipefail
+          # deploy.sh commits the published stamp and pushes it. Its own push uses an SSH key that exists on a
+          # person's machine and not on a runner, so the push is given a credential that reaches this repository
+          # instead of silently becoming the "SKIP: committed locally" branch it takes when it cannot push.
+          git -C site-repo config --local http.https://github.com/.extraheader \
+            "AUTHORIZATION: basic $(printf 'x-access-token:%s' "${{ secrets.RELEASE_TOKEN }}" | base64 -w0)"
+          git -C site-repo log -1 --format='deploying %h %s'
+      - name: Publish, stamp, regenerate the manifest and record the deployment
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          NUR_DEPLOY_DETACHED: '1'
+          NUR_DEPLOY_LOG: ${{ runner.temp }}/nur-deploy.log
+        run: |
+          set -euo pipefail
+          cd site-repo
+          # Not detached: the call is what keeps it alive, and a detached child on a runner is a child whose
+          # output nobody reads.
+          bash deploy.sh "${{ inputs.branch }}"
+      - name: What the host says it serves, read after the deploy
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "build.json:"; curl -fsSL https://nur-bpc.pages.dev/build.json | head -c 400; echo
+          echo "version.json:"; curl -fsSL https://nur-bpc.pages.dev/version.json | head -c 400; echo
