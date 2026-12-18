@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""The fleet's failures and its could-not-measures, counted on separate lines.
+
+Ruled 2026-12-18: a could-not-measure is its own verdict, never a failure and never a pass. A red means the
+thing was measured and it is wrong; UNMEASURED means nobody knows yet, and collapsing the two is how a fleet
+looks monitored while nothing is measured.
+
+GitHub has no third run conclusion, so the distinction lives in the failing job's own annotations: a run whose
+failed jobs say COULD-NOT-RUN or COULD-NOT-MEASURE is counted as UNMEASURED, not as a failure. Anything older
+than a day is printed as a defect in the instrument rather than in the product.
+
+Usage: fleet-verdicts.py [--hours 6] [--repos a,b,c]
+Exit: 0 always - this is a report. It never decides that anything is fine.
+"""
+import datetime
+import json
+import os
+import sys
+import urllib.error
+import urllib.request
+
+DEFAULT_REPOS = ["aethon-desktop", "site-datum", "eon", "orion-web", "forge", "ident", "lucid", "prism", "cortex"]
+UNMEASURED = ("COULD-NOT-RUN", "COULD-NOT-MEASURE", "UNMEASURED")
+
+
+def api(url, tok):
+    req = urllib.request.Request(url, headers={
+        "Authorization": "Bearer " + tok,
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "fleet-verdicts",
+    })
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.load(r)
+
+
+def annotations(job, tok):
+    url = job.get("check_run_url")
+    if not url:
+        return []
+    try:
+        return [a.get("message") or "" for a in api(url + "/annotations", tok)]
+    except (urllib.error.HTTPError, urllib.error.URLError, ValueError):
+        return []
+
+
+def main(argv):
+    tok = os.environ.get("GITHUB_TOKEN") or ""
+    hours = 6.0
+    repos = DEFAULT_REPOS
+    i = 0
+    while i < len(argv):
+        if argv[i] == "--hours":
+            hours = float(argv[i + 1]); i += 2
+        elif argv[i] == "--repos":
+            repos = [r for r in argv[i + 1].split(",") if r]; i += 2
+        else:
+            print("unknown argument %s" % argv[i], file=sys.stderr); return 2
+    if not tok:
+        print("COULD-NOT-RUN: GITHUB_TOKEN is not set, so nothing was read")
+        return 0
+
+    now = datetime.datetime.now(datetime.timezone.utc)
+    since = (now - datetime.timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    fails, unmeasured, stale, in_flight, cancelled = [], [], [], 0, 0
+    for repo in repos:
+        try:
+            d = api("https://api.github.com/repos/aethongroup/%s/actions/runs?created=>%s&per_page=100" % (repo, since), tok)
+        except (urllib.error.HTTPError, urllib.error.URLError, ValueError) as e:
+            print("COULD-NOT-RUN: %s could not be listed (%s)" % (repo, e))
+            continue
+        runs = d.get("workflow_runs") or []
+        cancelled += sum(1 for r in runs if r.get("conclusion") == "cancelled")
+        in_flight += sum(1 for r in runs if r.get("status") in ("in_progress", "queued", "pending"))
+        for r in runs:
+            if r.get("conclusion") != "failure":
+                continue
+            row = (repo, r["id"], r["name"], r["head_sha"][:7], r["created_at"])
+            try:
+                jobs = api("https://api.github.com/repos/aethongroup/%s/actions/runs/%s/jobs?per_page=100" % (repo, r["id"]), tok)
+            except (urllib.error.HTTPError, urllib.error.URLError, ValueError):
+                jobs = {"jobs": []}
+            failed = [j for j in (jobs.get("jobs") or []) if j.get("conclusion") == "failure"]
+            said = []
+            for j in failed:
+                said.extend(annotations(j, tok))
+            text = "\n".join(said)
+            if failed and any(w in text for w in UNMEASURED):
+                unmeasured.append(row + (said,))
+            else:
+                fails.append(row + (said,))
+
+    def first_cause(said):
+        for line in said:
+            flat = line.replace("\n", " | ")
+            # The runner's own deprecation notices sit on every job and name nothing about the failure.
+            if "Node.js 20" in flat or "deprecated" in flat or "Retention days" in flat:
+                continue
+            for w in ("FAIL:", "RED:", "COULD-NOT-RUN", "COULD-NOT-MEASURE", "Error:"):
+                if w in flat:
+                    return flat[flat.index(w):][:200]
+        for line in said:
+            flat = line.replace("\n", " | ")
+            if "Node.js 20" not in flat and "deprecated" not in flat and "Retention days" not in flat:
+                return flat[:200]
+        return ""
+
+    print("WINDOW: last %gh to %s" % (hours, now.strftime("%Y-%m-%dT%H:%M:%SZ")))
+    print("FAILURES: %d (measured, and wrong)" % len(fails))
+    for repo, rid, name, sha, created, said in fails:
+        print("  %s %s %-40s %s  %s" % (repo, rid, name[:40], sha, first_cause(said)))
+    print("UNMEASURED: %d (nobody knows yet - not a failure, and not a pass)" % len(unmeasured))
+    for repo, rid, name, sha, created, said in unmeasured:
+        age = (now - datetime.datetime.fromisoformat(created.replace("Z", "+00:00"))).total_seconds() / 3600.0
+        flag = "  STALE-INSTRUMENT" if age > 24 else ""
+        print("  %s %s %-40s %s  %.1fh  %s%s" % (repo, rid, name[:40], sha, age, first_cause(said), flag))
+    print("IN FLIGHT: %d | CANCELLED: %d" % (in_flight, cancelled))
+    if not fails and not unmeasured:
+        print("PASS: nothing failed and nothing was left unmeasured in the window")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
