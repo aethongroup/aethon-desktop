@@ -44,6 +44,11 @@ on:
         required: true
         default: 'https://alhayat-789.pages.dev/'
         type: string
+      page_repo_sha:
+        description: 'commit in aethongroup/bench-alhayat whose committed build (app/app.html) is the page to wrap. Set this when production cannot serve the page; page_sha still has to match it.'
+        required: false
+        default: ''
+        type: string
       publish:
         # true  - create the release and publish it
         # false - create it and leave it a verified draft
@@ -77,6 +82,14 @@ jobs:
         with:
           ref: ${{ github.sha }}
           path: harness
+      - uses: actions/checkout@v4
+        if: inputs.page_repo_sha != ''
+        with:
+          repository: aethongroup/bench-alhayat
+          ref: ${{ inputs.page_repo_sha }}
+          path: page-src
+          token: ${{ secrets.RELEASE_TOKEN }}
+
       - name: The page this run wraps, and nothing else
         shell: bash
         run: |
@@ -84,7 +97,19 @@ jobs:
           # A URL is not a page: the site can change between the moment someone reviews it and the
           # moment this job runs. So the page is fetched, hashed, and refused unless it is the one
           # this run was asked for.
-          curl -fsSL --retry 3 -o /tmp/page.html "$SITE"
+          #
+          # WHEN PRODUCTION CANNOT SERVE IT, THE PAGE COMES FROM A NAMED COMMIT. The page is an asset
+          # inside the APK, not something the app fetches at runtime, so a site deploy that cannot run
+          # does not stop a phone build - but the page is still refused unless its sha256 is the one
+          # this run was asked for, and it is read from a commit rather than from whatever a host
+          # answers today. page_sha is not weakened by this path: it is the same check on other bytes.
+          if [ -n "${{ inputs.page_repo_sha }}" ]; then
+            [ -f page-src/app/app.html ] || { echo "FAIL: bench-alhayat ${{ inputs.page_repo_sha }} carries no app/app.html, so there is no committed page to wrap"; exit 1; }
+            cp page-src/app/app.html /tmp/page.html
+            echo "the page comes from bench-alhayat ${{ inputs.page_repo_sha }}, the committed build"
+          else
+            curl -fsSL --retry 3 -o /tmp/page.html "$SITE"
+          fi
           GOT=$(sha256sum /tmp/page.html | cut -d' ' -f1)
           echo "the site serves $GOT ($(wc -c </tmp/page.html) bytes)"
           case "$GOT" in
@@ -93,6 +118,17 @@ jobs:
                echo "      Nothing was built. A build that wraps a page nobody reviewed is the fault this check removes."
                exit 1 ;;
           esac
+          # A PAGE THAT CANNOT SAY ITS ANSWER CANNOT SHIP. The 2.7.7 package wrapped a page whose check
+          # ended with nothing on screen when it found no newer build, and with nothing when the feed
+          # could not be read; from the outside both are a dead button. bench-alhayat answers both
+          # (upd.uptodate, upd.checkFailed, and the shell's own 'uptodate' word), and this refuses to
+          # wrap a page that does not. test/upd-answer.test.py there proves the answers are drawn.
+          for want in "upd.uptodate" "upd.checkFailed" "kind === 'uptodate'"; do
+            grep -qF -- "$want" /tmp/page.html \
+              || { echo "FAIL: the page this run would wrap does not answer the update check ('$want' is missing),"; \
+                   echo "      so a phone built on it would show nothing when the check finds no newer build."; exit 1; }
+          done
+          echo "the page answers the update check: newest-version, failed, and the shell's own word"
           cp /tmp/page.html alhayat-android-src/app/src/main/assets/app.html
           # The version comes from the page, now that the page is the one this run was asked for.
           read -r VCODE VERSION <<VER
