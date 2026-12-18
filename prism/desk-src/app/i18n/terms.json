@@ -1,17 +1,1 @@
-{
-  "note": "PRISM's own vocabulary, in the place the copy lives. A term here is passed to the translator as a required rendering for that locale, and the translator still refuses an answer that leaves the English term in place - a term list says which word to use, never that English is acceptable. A locale with no rendering gets no term list: an empty string would read as 'this language borrows the word', which is a decision and has to be made deliberately. Renderings must be written by someone who can check them; they are not machine-filled. A rendering of \"borrowed\" means this language keeps the English word: the translator is exempted from that one term by name and every other English word is still refused.",
-  "terms": {
-    "cue": {
-      "af": "borrowed"
-    },
-    "caption": {
-      "af": "borrowed"
-    },
-    "caption track": {
-      "af": "borrowed"
-    },
-    "srt": {
-      "af": "borrowed"
-    }
-  }
-}
+{"Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.":"Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.","PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.":"PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.","note":"PRISM's own vocabulary, in the place the copy lives. A term here is passed to the translator as a required rendering for that locale, and the translator still refuses an answer that leaves the English term in place - a term list says which word to use, never that English is acceptable. A locale with no rendering gets no term list: an empty string would read as 'this language borrows the word', which is a decision and has to be made deliberately. Renderings must be written by someone who can check them; they are not machine-filled. A rendering of \"borrowed\" means this language keeps the English word: the translator is exempted from that one term by name and every other English word is still refused.","terms":{"cue":{"af":"borrowed"},"caption":{"af":"borrowed"},"caption track":{"af":"borrowed"},"srt":{"af":"borrowed"}}}

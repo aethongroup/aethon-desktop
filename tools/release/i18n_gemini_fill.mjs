@@ -53,6 +53,69 @@ const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const exists = (p) => fs.existsSync(path.join(ROOT, p));
 const loadJSON = (p) => JSON.parse(read(p));
 
+/* ---------- declaration mode: a statement about a cell, not a translation of it ----------
+ * A cell that is meant to read English until it is translated needs a RECORD, not a model call. Before this mode
+ * existed the only way to declare one was to run a fill, so a release waited on neurons it did not have - and the
+ * declaration landed in a record the served gate does not read, which is the same defect in a different shape.
+ * This writes the pack value and the provenance entry the gate reads (source: 'fallback', with a date and a
+ * reason), and it calls nothing.
+ */
+if (has('declare')) {
+  const keysFile = opt('declare-keys', '');
+  /* --declare-english takes no list: it declares every cell that is currently reading English, which is the state
+     a release ships today and the state the gate must be able to see. Each declaration is dated, so it is a
+     statement with an end rather than a permanent excuse. */
+  const ALL_ENGLISH = has('declare-english');
+  let keys = null;
+  if (!ALL_ENGLISH) {
+    if (!keysFile) { console.error('FAIL: --declare needs --declare-keys <json array of keys>, or --declare-english'); process.exit(2); }
+    keys = JSON.parse(fs.readFileSync(keysFile, 'utf8'));
+    if (!Array.isArray(keys) || !keys.length) { console.error('FAIL: --declare-keys read no key'); process.exit(2); }
+  }
+  const reason = opt('declare-reason', 'declared English fallback: this cell ships in English until it is translated');
+  const today = new Date().toISOString().slice(0, 10);
+  let declared = 0, already = 0, kept = 0, refFiles = 0;
+  for (const [name, dir] of PRODUCTS) {
+    if (ONLY_PRODUCT && !name.toLowerCase().includes(ONLY_PRODUCT.toLowerCase())) continue;
+    if (!exists(dir)) continue;
+    const enPath = path.join(dir, 'en.json');
+    if (!exists(enPath)) continue;
+    const en = loadJSON(enPath);
+    /* the reference must carry the key first: a pack cannot be declared against a string the English source
+       does not have, and the served gate builds its asked list from the app, not from this file */
+    let enTouched = false;
+    for (const k of (keys || [])) if (en[k] === undefined) { en[k] = k; enTouched = true; refFiles++; }
+    if (enTouched && !DRY) fs.writeFileSync(path.join(ROOT, enPath), JSON.stringify(Object.fromEntries(Object.entries(en).sort((a, b) => (a[0] < b[0] ? -1 : 1))), null, 2) + '\n');
+    const prov = { file: provPath(name), data: {} };
+    try { prov.data = loadJSON(prov.file); } catch (e) { prov.data = {}; }
+    for (const f of fs.readdirSync(path.join(ROOT, dir))) {
+      if (!f.endsWith('.json') || f === 'en.json' || f === 'index.json') continue;
+      const code = f.slice(0, -5);
+      if (ONLY_LOCALES.length && !ONLY_LOCALES.includes(code)) continue;
+      const packPath = path.join(dir, f);
+      const pack = loadJSON(packPath);
+      let touched = false;
+      const todo = ALL_ENGLISH ? Object.keys(en).filter((k) => typeof pack[k] === 'string' && pack[k].trim() && pack[k].trim() === String(en[k]).trim()) : keys;
+      for (const k of todo) {
+        const want = en[k] === undefined ? k : en[k];
+        const have = pack[k];
+        if (typeof have === 'string' && have.trim() && have.trim() !== String(want).trim()) { kept++; continue; }
+        const rec = prov.data[code] && prov.data[code][k];
+        if (have === want && rec && rec.source === 'fallback') { already++; continue; }
+        pack[k] = want; touched = true; declared++;
+        provWrite(prov, code, k, { at: today, source: 'fallback', reason, route: 'declaration' });
+      }
+      if (touched && !DRY) fs.writeFileSync(path.join(ROOT, packPath), JSON.stringify(Object.fromEntries(Object.entries(pack).sort((a, b) => (a[0] < b[0] ? -1 : 1)))) + '\n');
+    }
+    if (!DRY) provSave(prov);
+  }
+  console.log('declared ' + declared + ' cell(s) with a date and a reason, ' + already + ' already declared, '
+    + kept + ' left alone because a translation is there, ' + refFiles + ' added to an English reference'
+    + (DRY ? ' (dry run, nothing written)' : ''));
+  process.exit(declared || already ? 0 : 3);
+}
+
+
 /* ---------- the filters: what must never be sent ---------- */
 
 const TOKEN = /\{[A-Za-z0-9_]{1,20}\}/g;
