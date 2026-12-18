@@ -3946,3 +3946,18 @@ else was standing next to it".
 The audit that followed is the reason this is written down as a rule rather than an incident: of the 39 removal
 commits in that sweep, exactly one deleted anything besides the guard and its assertion - this one. A rule that
 is checked by reading 39 diffs once is worth writing down; a rule that is assumed is worth nothing.
+
+## A patch that will not apply may already be applied
+
+Three times on 2026-12-18 a patch was called missing or needing a rebase while its content was already on main:
+stash-phase3-safe-cancel (its cleanupStreams call sits at Engine.java:320 and :330, its assertion at
+tests/Tests.java:872), stash-resume-part-name and stash-web-decision, the last two applying to no diff at all.
+
+A patch that conflicts is saying "these lines are not where I expected". It is not saying "this work is not here".
+Those are different claims, and only one of them means someone has to do something.
+
+So before deciding a patch needs re-cutting: apply it and look at the diff. If the diff is empty the work is
+already in. If it is not empty, grep main for the function or assertion the patch adds - `git grep -n cleanupStreams`
+answers in a second and costs nothing. The queue rule follows: order patches by what depends on what, not by which
+one happens to apply, because a patch that fits cleanly into lines another patch is queued behind will land first
+and leave that one to be re-cut.
