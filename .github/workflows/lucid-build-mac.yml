@@ -38,6 +38,11 @@ on:
         description: Commit on main to build (git rev-parse main). The run names it, prints it, and refuses a sha that is not on main.
         required: true
         type: string
+      announce:
+        description: "Whether this leg announces to the download feed. The publisher passes false, because a leg builds and reports while the publisher publishes and announces in one act. Only a run that knows the release is already public sets this true; a leg cannot publish one."
+        required: false
+        type: string
+        default: 'false'
   # CALLABLE AS A JOB, so one publisher can need every leg. See lucid-build-win.yml for the reason.
   workflow_call:
     inputs:
@@ -57,6 +62,11 @@ on:
         description: Commit on main to build (git rev-parse main). The run names it, prints it, and refuses a sha that is not on main.
         required: true
         type: string
+      announce:
+        description: "Whether this leg announces to the download feed. The publisher passes false, because a leg builds and reports while the publisher publishes and announces in one act. Only a run that knows the release is already public sets this true; a leg cannot publish one."
+        required: false
+        type: string
+        default: 'false'
 jobs:
   mac:
     runs-on: macos-15-intel
@@ -521,20 +531,23 @@ jobs:
             *"$_prov"*) : ;;
             *) printf '%s\n\n%s\n' "$_body" "$_prov" | gh release edit "$TAG" --repo aethongroup/aethon-desktop --notes-file - >/dev/null && echo "provenance recorded: $_prov" ;;
           esac
-          echo "$TAG is published"
-          # THE ANNOUNCEMENT AND THE ROUTE ARE ONE ACT. Until 17 December they were two jobs: this step
-          # published the release, and a separate feed job rebuilt the rows minutes later. On 1.10.68 the
-          # release was public at 12:38:18Z and the rows still said 1.10.67 until 12:42:09Z, so for four
-          # minutes a client could be told 1.10.68 and handed nothing - and no status anywhere was red,
-          # because publishing and feed regeneration were different jobs and nothing in this path could
-          # fail when the feed disagreed. Three products hit that window in one day; a guaranteed window
-          # is what produces that. So the rebuild is asked for and the feed is read back HERE, before this
-          # job can report success, and a feed that will not name what was published turns this step red.
-          bash tools/release/feed-ask-step.sh "whether the download feed carries $TAG" --
-          bash tools/release/feed-readback-step.sh "whether the download feed names the version this run published, before this job reports success" -- --product lucid --os mac --version "${VERSION}" --wait 300
-          echo "SHIPPED: $TAG is public, published by run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}, and the feed was read back naming it before this job reported success." >> "$GITHUB_STEP_SUMMARY"
+          # THIS LEG DOES NOT ANNOUNCE, AND CANNOT. Publishing moved to the one job that needs every leg
+          # (lucid-desktop-release.yml), and the announcement stayed behind: every leg still asked the feed
+          # to name a tag that was a draft, waited out its bound, and red. Measured 2026-12-18 on
+          # lucid-desktop-v1.10.73: the linux leg waited 900s for the feed to carry a release it had not
+          # published, and the same line killed 1.10.72's linux leg at 17:55Z. A leg builds and reports; the
+          # publisher publishes and announces; nothing else claims shipped.
+          if [ "${{ inputs.announce }}" = "true" ]; then
+            bash tools/release/feed-ask-step.sh "whether the download feed carries $TAG" --
+            bash tools/release/feed-readback-step.sh "whether the download feed names the version this run published, before this job reports success" -- --product lucid --os mac --version "${VERSION}" --wait 300
+            echo "SHIPPED: $TAG is public, and the feed was read back naming it before this job reported success." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "LEG DONE, NOTHING PUBLISHED: this leg built and uploaded its assets to $TAG. The release is the publisher's to publish and announce, and this run published nothing."
+            echo "LEG DONE, NOTHING PUBLISHED: $TAG is a draft this leg filled, not a release this leg shipped. The publisher in lucid-desktop-release.yml publishes it once every leg's assets and identity documents are present, and announces it in the same act." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
   mac-feed:
+    if: ${{ inputs.announce == 'true' }}
     # The feed and the route are checked HERE, after the publish job, and not in it. A release that is
     # public cannot be made un-public by a red step, so a step that can still fail must not live in the
     # job that publishes: on 1.10.26 all three legs published a complete set and then went red on

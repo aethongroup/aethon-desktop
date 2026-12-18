@@ -58,6 +58,7 @@ jobs:
       tag: ${{ inputs.tag }}
       version: ${{ inputs.version }}
       source_sha: ${{ inputs.source_sha }}
+      announce: 'false'
 
   linux:
     if: inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',linux,')
@@ -68,6 +69,7 @@ jobs:
       tag: ${{ inputs.tag }}
       version: ${{ inputs.version }}
       source_sha: ${{ inputs.source_sha }}
+      announce: 'false'
 
   mac:
     if: inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',mac,')
@@ -78,6 +80,7 @@ jobs:
       tag: ${{ inputs.tag }}
       version: ${{ inputs.version }}
       source_sha: ${{ inputs.source_sha }}
+      announce: 'false'
 
   publish:
     name: publish (needs every leg)
@@ -120,3 +123,27 @@ jobs:
           PY
           cat /tmp/expect.json
           bash tools/release/publish-gate.sh --tag "$TAG" --version "$VERSION" --expect /tmp/expect.json --apply
+      # THE ANNOUNCEMENT AND THE ROUTE ARE ONE ACT, and this is the one job that may make it. Until
+      # 2026-12-18 the three legs each asked the feed to name the tag and waited for it - a tag that was a
+      # draft until this job ran - so a full-family dispatch could not pass: lucid-desktop-v1.10.73's linux
+      # leg waited 900s for a release it had not published and went red, and the publisher, which needs
+      # every leg, never ran. A leg builds and reports; this job publishes and announces; nothing else
+      # claims shipped.
+      - name: "Announce: the feed names this version, or this is not shipped"
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          VERSION: ${{ inputs.version }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -uo pipefail
+          bash tools/release/feed-ask-step.sh "whether the download feed carries $TAG" --
+          # Every platform the family publishes, not one of them: a release is shipped when each of its
+          # routes names the version, and reading one would let the other two be stale and green.
+          # STRICT, because this job has already published and waited: a pointer still behind here is the
+          # 1.10.68 window, a release that is public and hands a client nothing.
+          for _os in linux windows mac; do
+            FEED_READBACK_STRICT=1 bash tools/release/feed-readback-step.sh \
+              "whether the download feed names $VERSION for $_os, before this publisher reports success" -- \
+              --product lucid --os "$_os" --version "${VERSION}" --wait 300
+          done
+          echo "SHIPPED: $TAG is public, published by run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}, and the feed was read back naming it on linux, windows and mac before this job reported success." >> "$GITHUB_STEP_SUMMARY"
