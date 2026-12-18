@@ -72,12 +72,43 @@ const newerThan = (a, b) => {
   return String(a.tag || '') > String(b.tag || '');
 };
 
+/* A LATER PUBLISH IS NOT A NEWER BUILD IF ITS VERSION IS LOWER.
+ *
+ * Measured 2026-12-18: cortex-desktop-v5.87.4 was published first, then cortex-desktop-v5.87.3 at 14:41:00Z - a
+ * version going backwards - and this gate refused the two cortex linux rows for naming 5.87.4, the higher version,
+ * because 5.87.3 was published later. The rows were right and the red sent its reader to the wrong place.
+ *
+ * The rule, in one sentence: a row is behind when a release published after it carries a file for that same
+ * platform AND a version that is not lower than the row's. A later publish with a lower version is a version
+ * regression, which is reported as its own finding rather than as a row that is behind - the two need different
+ * people.
+ *
+ * Only dotted numeric versions are compared. Half the families are tagged with a content hash (prism-web-v140bd5d),
+ * and a hash has no ordering: for those the date remains the only rule, which is why this returns null rather than
+ * guessing.
+ */
+export function versionOf(tag) {
+  const m = String(tag || '').match(/[vV]?(\d+(?:\.\d+)+)$/);
+  if (!m) return null;
+  return m[1].split('.').map((n) => Number(n));
+}
+export function versionIsLower(a, b) {
+  const va = versionOf(a), vb = versionOf(b);
+  if (!va || !vb) return false;
+  for (let i = 0; i < Math.max(va.length, vb.length); i++) {
+    const x = va[i] ?? 0, y = vb[i] ?? 0;
+    if (x !== y) return x < y;
+  }
+  return false;
+}
+
 /* The whole judgement, as a function of three documents, so a fixture can drive it in both directions
    with no network. Returns { failures, skipped } and never throws on a row it cannot judge. */
 export function check(feed, releasesByRepo, families, sources = {}, defaultRepo = REPO, webServes = null) {
   const failures = [];
   const late = [];
   const skipped = [];
+  const out = { regressions: [] };
   const unseen = [];
   /* A web row's file is a site tree, not a program, and a zip that cannot serve a site is not a release that
      can serve that row. Kept apart from `failures` because the two send a reader to different places: a
@@ -135,7 +166,17 @@ export function check(feed, releasesByRepo, families, sources = {}, defaultRepo 
         });
       }
       if (!judged.length) { skipped.push(`${product}/${platform}`); continue; }
-      const newest = judged.reduce((best, c) => (newerThan(c, best) ? c : best), judged[0]);
+      /* A candidate published later with a lower version is a regression, not a newer build: it is set aside
+         here and reported on its own list, so the row is judged only against releases that could legitimately
+         replace it. */
+      const regressions = judged.filter((c) => newerThan(c, { tag: row.tag, published: row.published || '' })
+        && versionIsLower(c.tag, row.tag));
+      for (const r of regressions) {
+        out.regressions.push({ row: `${product}/${platform}`, names: row.tag, later: r.tag, published: r.published, file: r.asset });
+      }
+      const eligible = judged.filter((c) => !regressions.includes(c));
+      if (!eligible.length) continue;
+      const newest = eligible.reduce((best, c) => (newerThan(c, best) ? c : best), eligible[0]);
       if (newerThan(newest, { tag: row.tag, published: row.published || '' })) {
         const entry = {
           row: `${product}/${platform}`, names: row.tag, file: row.file || '',
@@ -147,7 +188,7 @@ export function check(feed, releasesByRepo, families, sources = {}, defaultRepo 
       }
     }
   }
-  return { failures, late, skipped, unseen, unservable, unmeasured };
+  return { failures, late, skipped, unseen, unservable, unmeasured, regressions: out.regressions };
 }
 
 async function readRepoReleases(repo) {
@@ -331,6 +372,43 @@ function selfTest() {
   ok(r.failures.length === 1 && r.unmeasured.length === 1 && /403/.test(r.unmeasured[0].why),
     'a zip that could not be read is recorded as unmeasured, and does not quietly become a pass');
 
+  /* The two sides of the rule the 2026-12-18 cortex case forced, plus the regression it was hiding.
+     1. A release published later that carries a file for the same platform, with a HIGHER version, makes the row
+        behind. This is the side that must still fail.
+     2. A release published later that carries a file for the same platform, with a LOWER version, does NOT make
+        the row behind: it is a version regression, reported on its own list. This is the cortex 5.87.4-then-5.87.3
+        shape, and before this case existed the gate refused two rows that were right.
+     3. A release published later that carries no file for the platform does not touch the row - the lucid mac
+        case, which already had its own case above and keeps it. */
+  {
+    const fam = { cortex: { linux: ['cortex-desktop-v'], 'linux-deb': ['cortex-desktop-v'] } };
+    const feed = { generated: '2026-12-18T14:43:10Z', products: { cortex: { platforms: {
+      linux: { tag: 'cortex-desktop-v5.87.4', file: 'CORTEX-Linux-5.87.4-x86_64.AppImage', published: '2026-12-18T12:00:00Z' },
+      'linux-deb': { tag: 'cortex-desktop-v5.87.4', file: 'CORTEX-Linux-5.87.4-amd64.deb', published: '2026-12-18T12:00:00Z' },
+    } } } };
+    const rel = (tag, published, assets) => ({ tag_name: tag, published_at: published, draft: false, assets: assets.map((name) => ({ name })) });
+    // 1. a later publish with a HIGHER version and the platform's file: the row is behind.
+    const higher = { [REPO]: [rel('cortex-desktop-v5.87.4', '2026-12-18T12:00:00Z', ['CORTEX-Linux-5.87.4-x86_64.AppImage', 'CORTEX-Linux-5.87.4-amd64.deb']),
+                              rel('cortex-desktop-v5.87.5', '2026-12-18T14:00:00Z', ['CORTEX-Linux-5.87.5-x86_64.AppImage', 'CORTEX-Linux-5.87.5-amd64.deb'])] };
+    const r1 = check(feed, higher, fam, {}, REPO);
+    ok(r1.failures.length === 2, 'a later publish with a higher version and the platform file makes the row behind');
+    ok(r1.regressions.length === 0, 'and it is not counted as a regression');
+    // 2. a later publish with a LOWER version and the platform's file: the row is right, and the regression is named.
+    const lower = { [REPO]: [rel('cortex-desktop-v5.87.4', '2026-12-18T12:00:00Z', ['CORTEX-Linux-5.87.4-x86_64.AppImage', 'CORTEX-Linux-5.87.4-amd64.deb']),
+                             rel('cortex-desktop-v5.87.3', '2026-12-18T14:41:00Z', ['CORTEX-Linux-5.87.3-x86_64.AppImage', 'CORTEX-Linux-5.87.3-amd64.deb'])] };
+    const r2 = check(feed, lower, fam, {}, REPO);
+    ok(r2.failures.length === 0, 'a later publish with a LOWER version does not make the row behind - the cortex case');
+    ok(r2.regressions.length === 2, 'and it is reported as a version regression, once per row');
+    ok(/5\.87\.3/.test(r2.regressions[0].later) && /5\.87\.4/.test(r2.regressions[0].names), 'the regression names both versions');
+    // 3. a hash tag has no order: the date is still the only rule, and no regression is invented.
+    const hashFam = { prism: { web: ['prism-web-v'] } };
+    const hashFeed = { generated: '2026-12-18T14:43:10Z', products: { prism: { platforms: { web: { tag: 'prism-web-v140bd5d', file: 'prism-v140bd5d-web.zip', published: '2026-12-18T12:00:00Z' } } } } };
+    const hashRel = { [REPO]: [rel('prism-web-v140bd5d', '2026-12-18T12:00:00Z', ['prism-v140bd5d-web.zip']), rel('prism-web-v242b36f', '2026-12-18T14:00:00Z', ['prism-v242b36f-web.zip'])] };
+    const r3 = check(hashFeed, hashRel, hashFam, {}, REPO, { 'prism-web-v242b36f': { state: 'serves' } });
+    ok(r3.regressions.length === 0, 'a hash tag is never called a regression - it has no ordering');
+    ok(r3.failures.length === 1, 'and a later hash tag with the platform file still makes the row behind');
+  }
+
   console.log(`\nself-test: ${n} checks passed`);
 }
 
@@ -416,6 +494,14 @@ if (late.length) {
 }
 if (skipped.length) console.log('  skipped (the family was read and carries no file for that platform): ' + skipped.join(', '));
 if (unseen.length) console.error('COULD-NOT-JUDGE: no release in the family of these rows was in the release list that was read: ' + unseen.join(', '));
+/* A version that went backwards is printed whether or not anything failed, because it is the reason a red here
+   could otherwise send its reader to the wrong row - measured 2026-12-18 on cortex, where 5.87.3 was published
+   after 5.87.4 and this gate refused two rows that were right. It is a note, not a failure: the feed is not the
+   thing that has to change. */
+if (regressions.length) {
+  console.log(`  NOTE: ${regressions.length} row(s) have a release published after them with a LOWER version. That is a version regression, not a row that is behind, and the feed is right to keep the higher one:`);
+  for (const r of regressions) console.log(`    ${r.row}: names ${r.names}, and ${r.later} was published later (${r.published}) with ${r.file}`);
+}
 if (failures.length) {
   for (const f of failures) {
     console.error(`FAIL ${f.row}: the feed names ${f.names} (${f.file}), but ${f.newest} carries ${f.newest_file} and is newer (published ${f.published}).`);
