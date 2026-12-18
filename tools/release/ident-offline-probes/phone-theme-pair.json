@@ -1,0 +1,32 @@
+{
+  "about": "Compare the existing appearances on Programs in the shipped Android app without changing its code. The initial checkpoint uses the visible Light / dark button to start from Dark regardless of system preference. The next presses use the same control. Read-only checkpoints verify theme, visible Programs cards and scroll before recording each frame. Capture 03 is Dark, 05 Light, 07 Aurora (dark), 09 Aurora Light; capture 02 is setup only. No workflows or account data are touched.",
+  "actions": [
+    {
+      "press": "Programs"
+    },
+    {
+      "js": "const b=document.querySelector('#thm'); if(!b || !b.getBoundingClientRect().width) return {ok:false,reason:'The Light / dark button is not visible'}; for(let i=0;i<4 && document.documentElement.dataset.theme!=='dark';i++) b.click(); return {ok:document.documentElement.dataset.theme==='dark',reason:'Starting from Dark via the shipped theme toggle'};"
+    },
+    {
+      "js": "const root=document.documentElement; const grid=document.querySelector('.pgrid'); const view=document.querySelector('#view'); const title=view?.querySelector('h2')?.textContent; const current=root.dataset.theme; const names=Array.from(grid?.querySelectorAll('.pname')||[]).map(e=>e.textContent).join(', '); const y=document.scrollingElement?.scrollTop; const same=title==='Programs' && grid?.getBoundingClientRect().width>0 && names==='LUCID, PRISM, FORGE, CORTEX, EON' && y===0; return {ok:current==='dark' && !!same,reason:`${current}; ${title}; y=${y}; ${names}; stamp=${document.querySelector('meta[name=build]')?.content}`};"
+    },
+    {
+      "press": "Light / dark"
+    },
+    {
+      "js": "const root=document.documentElement; const grid=document.querySelector('.pgrid'); const view=document.querySelector('#view'); const title=view?.querySelector('h2')?.textContent; const current=root.dataset.theme; const names=Array.from(grid?.querySelectorAll('.pname')||[]).map(e=>e.textContent).join(', '); const y=document.scrollingElement?.scrollTop; const same=title==='Programs' && grid?.getBoundingClientRect().width>0 && names==='LUCID, PRISM, FORGE, CORTEX, EON' && y===0; return {ok:current==='light' && !!same,reason:`${current}; ${title}; y=${y}; ${names}; stamp=${document.querySelector('meta[name=build]')?.content}`};"
+    },
+    {
+      "press": "Light / dark"
+    },
+    {
+      "js": "const root=document.documentElement; const grid=document.querySelector('.pgrid'); const view=document.querySelector('#view'); const title=view?.querySelector('h2')?.textContent; const current=root.dataset.theme; const names=Array.from(grid?.querySelectorAll('.pname')||[]).map(e=>e.textContent).join(', '); const y=document.scrollingElement?.scrollTop; const same=title==='Programs' && grid?.getBoundingClientRect().width>0 && names==='LUCID, PRISM, FORGE, CORTEX, EON' && y===0; return {ok:current==='aurora' && !!same,reason:`${current}; ${title}; y=${y}; ${names}; stamp=${document.querySelector('meta[name=build]')?.content}`};"
+    },
+    {
+      "press": "Light / dark"
+    },
+    {
+      "js": "const root=document.documentElement; const grid=document.querySelector('.pgrid'); const view=document.querySelector('#view'); const title=view?.querySelector('h2')?.textContent; const current=root.dataset.theme; const names=Array.from(grid?.querySelectorAll('.pname')||[]).map(e=>e.textContent).join(', '); const y=document.scrollingElement?.scrollTop; const same=title==='Programs' && grid?.getBoundingClientRect().width>0 && names==='LUCID, PRISM, FORGE, CORTEX, EON' && y===0; return {ok:current==='aurora-light' && !!same,reason:`${current}; ${title}; y=${y}; ${names}; stamp=${document.querySelector('meta[name=build]')?.content}`};"
+    }
+  ]
+}
