@@ -2678,6 +2678,24 @@ jobs:
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
         run: bash tools/ci/require-secret.sh CF_API_TOKEN --why "the Cloudflare token this job deploys with"
+      # THE SITE REPOSITORY'S OWN GATES RUN HERE, BECAUSE THEY CANNOT RUN THERE.
+      # site-datum is private and the account's Actions minutes are exhausted, so every workflow in it is
+      # skipped: its three test suites have not run on a push in weeks, and two of them were red on main
+      # when this step was written - one died on a renamed pins key and graded nothing, the other expected a
+      # live route to answer a version that had moved on. A gate nobody runs is not a gate, and the site is
+      # the surface he shows people. They run in this job, in a public repository, against the same checkout
+      # the deploy is about to use, so the look guard is proved on the bytes it is about to judge.
+      - name: The site's own gates are proved before they are used
+        working-directory: site-datum
+        run: |
+          set -uo pipefail
+          rc=0
+          for t in tests/look-digest-guard.mjs tests/check-versions-sides.mjs tests/account-translation.mjs; do
+            echo "== $t"
+            node "$t" || rc=1
+          done
+          exit "$rc"
+
       - name: Deploy the site from the tree it holds, then read the alias back
         # site-datum, not datumhq: datumhq is the Pages project's name, site-datum is the repository that
         # owns it. The datumhq repository's own deploy.sh refuses for exactly that reason - "site-datum
