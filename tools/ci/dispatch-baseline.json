@@ -1,0 +1,12 @@
+{
+  "note": "Dispatch call sites that predate tools/release/dispatch.sh (2026-12-18). A file named here is a debt, not an amnesty: the sweep reports a NEW direct caller the moment one appears, and a named file that stops dispatching is reported as stale so the list can only shrink. The reason beside each name is the review, and 'asks the question itself' is only written where the file's own code reads the queue before it dispatches.",
+  "named": {
+    "tools/alhayat-publish.sh": "not migrated: it dispatches alhayat-android-publish and has no queue read of its own. Migrate to tools/release/dispatch.sh when this lane is next touched.",
+    "tools/release/ask-feed-rebuild.sh": "asks the question itself: it reads the downloads-page group and, when a rebuild is already queued or running, adds no arrival and relies on that run instead (line ~110). Candidate for the wrapper, not a caller that skipped the check.",
+    "tools/release/ask-router-deploy.sh": "not migrated: three call sites (dispatch, wait, re-dispatch on a refused proof). Migrate with the router lane.",
+    "tools/release/check-cortex-routes.sh": "not migrated: dispatches a proving run of the CORTEX gate. No queue read of its own.",
+    "tools/release/cortex-gate-verdict.sh": "not migrated: dispatches cortex-device-gate. No queue read of its own.",
+    "tools/release/deploy-prism.sh": "not migrated: dispatches prism-web-release with the build and source commit. No queue read of its own.",
+    "tools/release/push-then-dispatch.sh": "not migrated: its own comment records a dispatch that carried no inputs and a second call that carried them, and it does both shapes in one script. The clearest candidate for the wrapper after ask-feed-rebuild.sh."
+  }
+}

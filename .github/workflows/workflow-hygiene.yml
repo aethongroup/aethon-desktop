@@ -2142,6 +2142,25 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 tools/ci/check-scheduled-freshness.py
 
+  dispatch-through-guard:
+    name: Every dispatch asks whether a run is already waiting
+    # On 2026-12-18 two dispatches of one workflow were created nine seconds apart; the concurrency group
+    # cancelled one silently and the survivor was windowed, so the caller waited on a run that was never
+    # doing the work it asked for while every run in sight was green. tools/ci/dispatch-guard.mjs answers
+    # that question and tools/release/dispatch.sh is the command that asks it before dispatching. You cannot
+    # stop a person typing curl; this job makes the wrong path visible.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+      - name: The rule still behaves on all four planted shapes
+        run: python3 tools/ci/lint-dispatch-through-guard.py --self-test
+      - name: Every dispatch in this tree goes through the wrapper, or is named with a reason
+        run: python3 tools/ci/lint-dispatch-through-guard.py
+
   zero-job-runs:
     name: No run was created and given no jobs
     # A workflow file GitHub refuses to load does not fail like a workflow: it produces a run with zero jobs
