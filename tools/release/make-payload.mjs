@@ -311,7 +311,18 @@ if (stageAnd) stampCache(path.join(stageAnd, CFG.android.web_dir));
  * JSON object, fails: a payload that cannot say what it is should not be cut. */
 const stampVersion = (dir, version) => {
   const f = path.join(dir, 'version.json');
-  if (!fs.existsSync(f)) fail(`${dir} has no version.json, so this payload could not say which version it is`);
+  if (!fs.existsSync(f)) {
+    /* A TREE THAT DOES NOT CARRY ONE GETS ONE WRITTEN HERE. CORTEX's site tree does not: build.mjs writes
+     * version.json and deploy-cortex.sh stamps it, and .gitignore says nothing commits it. Committing a
+     * placeholder was tried on 2026-12-18 and reverted the same hour, because version.json IS inside the tree's
+     * own hash despite products.json listing it as excluded (with it the tree derives v87f006a, without it
+     * vebc445b, which is what sw.js carries) - so a committed copy makes the source stale the moment it lands.
+     * The payload owns the bytes it ships, so it writes the file into its own staged trees instead of refusing
+     * to be cut: this tool already knows the version and the build, which are the two facts the file exists for. */
+    const made = { product: P, build: BUILD, version };
+    fs.writeFileSync(f, JSON.stringify(made, null, 1) + '\n');
+    console.log(`${f}: the tree carried no version.json, so the payload wrote one (build ${BUILD}, version ${version})`);
+  }
   let doc;
   try { doc = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { fail(`${f} is not JSON: ${e.message}`); }
   if (!doc || typeof doc !== 'object' || Array.isArray(doc)) fail(`${f} is not a JSON object: ${JSON.stringify(doc)}`);
