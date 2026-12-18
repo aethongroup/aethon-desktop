@@ -59,7 +59,62 @@ def get(url, tok):
     return json.load(urllib.request.urlopen(req, timeout=20))
 
 
+def jobs_never_started(jobs):
+    """The jobs that concluded a failure without running a single step.
+
+    A workflow file GitHub refuses produces a run with zero jobs, and that is what this script was written for.
+    There is a second shape one level down: the workflow loads, the run is created, and a JOB is refused before
+    it starts - zero steps, an empty log archive (22 bytes, an empty zip), and a conclusion of failure. It reads
+    in the run list exactly like a red gate, and nothing in it says that nothing ran.
+
+    Measured 2026-12-18 on aethongroup/majlis: eight consecutive failures of the `pages` workflow since 17 Dec
+    16:47Z, each under a minute, each with a `deploy` job that has no steps and no log. The repository is private,
+    so the likely cause is the account's Actions minutes rather than anything in the workflow - which is exactly
+    why the scan has to name the shape instead of leaving a person to debug a workflow that never ran.
+    """
+    out = []
+    for j in jobs or []:
+        if j.get('conclusion') != 'failure':
+            continue
+        if j.get('steps'):
+            continue
+        out.append({'name': j.get('name') or '(unnamed job)', 'started_at': j.get('started_at')})
+    return out
+
+
+def self_test():
+    cases = [
+        ('a failed job with no steps never started', [{'name': 'deploy', 'conclusion': 'failure', 'steps': []}], 1),
+        ('a failed job with no steps key never started', [{'name': 'deploy', 'conclusion': 'failure'}], 1),
+        ('a failed job that ran a step and failed it is a real red', [{'name': 'deploy', 'conclusion': 'failure', 'steps': [{'name': 'x', 'conclusion': 'failure'}]}], 0),
+        ('a successful job with no steps is not this class', [{'name': 'deploy', 'conclusion': 'success', 'steps': []}], 0),
+        ('a skipped job with no steps is not this class', [{'name': 'deploy', 'conclusion': 'skipped', 'steps': []}], 0),
+        ('a cancelled job with no steps is not this class', [{'name': 'deploy', 'conclusion': 'cancelled', 'steps': []}], 0),
+        ('one never-started job among healthy ones is still found', [
+            {'name': 'a', 'conclusion': 'success', 'steps': [{'name': 'x', 'conclusion': 'success'}]},
+            {'name': 'b', 'conclusion': 'failure', 'steps': []},
+            {'name': 'c', 'conclusion': 'failure', 'steps': [{'name': 'y', 'conclusion': 'failure'}]},
+        ], 1),
+        ('no jobs at all is the zero-job shape, not this one', [], 0),
+    ]
+    bad = 0
+    for label, jobs, want in cases:
+        got = jobs_never_started(jobs)
+        if len(got) == want:
+            print('PASS self-test: ' + label)
+        else:
+            bad += 1
+            print('FAIL self-test: %s (found %d, wanted %d)' % (label, len(got), want))
+    if bad:
+        print('FAIL: %d self-test case(s)' % bad)
+        return 1
+    print('PASS: the never-started shape behaves on all %d planted cases' % len(cases))
+    return 0
+
+
 def main():
+    if '--self-test' in sys.argv:
+        return self_test()
     hours = int(sys.argv[1]) if len(sys.argv) > 1 else 24
     # The scope is a parameter because the token decides how much of the org this scan can see. A
     # repository-scoped token - the one a workflow gets by default - reads its own repository and
@@ -79,7 +134,7 @@ def main():
         print('COULD-NOT-RUN: no GitHub token found (GH_TOKEN, GITHUB_TOKEN or ~/.git-credentials)', file=sys.stderr)
         return 2
     cutoff = datetime.datetime.utcnow() - datetime.timedelta(hours=hours)
-    scanned, candidates, errors = 0, [], []
+    scanned, candidates, errors, fast_failures = 0, [], [], []
     for repo in repos:
         # Paginate: a busy morning puts more than a hundred runs inside a day, and a one-page scan would
         # quietly miss the oldest of them - the same "a window that does not cover what it claims" defect
@@ -103,6 +158,17 @@ def main():
                 scanned += 1
                 if r['name'] == r['path']:
                     candidates.append((repo, r['id'], r['name'], r['path'], r['head_sha'][:7], r['created_at']))
+                elif r.get('conclusion') == 'failure':
+                    # A job refused before it starts fails fast, so a short duration is the cheap discriminator
+                    # that keeps this from costing one jobs call per failed run. The shape is confirmed by the
+                    # jobs call below, never by the duration.
+                    try:
+                        started = datetime.datetime.strptime(r.get('run_started_at') or r['created_at'], '%Y-%m-%dT%H:%M:%SZ')
+                        ended = datetime.datetime.strptime(r['updated_at'], '%Y-%m-%dT%H:%M:%SZ')
+                        if (ended - started).total_seconds() <= 150:
+                            fast_failures.append((repo, r['id'], r['name'], r['path'], r['head_sha'][:7], r['created_at']))
+                    except (KeyError, ValueError):
+                        pass
             if oldest is not None and oldest < cutoff:
                 break
     # Only the newest run of each workflow path is judged. A file that was broken and then fixed
@@ -140,6 +206,25 @@ def main():
                 skipped_dead.append((repo, rid, path, created, fixed_at))
                 continue
             found.append((repo, rid, name, path, sha, created))
+    # The second shape: a run that was created and a job that never started.
+    never_started = []
+    for repo, rid, name, path, sha, created in fast_failures:
+        try:
+            jobs = get('https://api.github.com/repos/aethongroup/%s/actions/runs/%d/jobs' % (repo, rid), tok).get('jobs', [])
+        except urllib.error.HTTPError as e:
+            errors.append('%s run %d jobs (HTTP %s)' % (repo, rid, e.code))
+            continue
+        for j in jobs_never_started(jobs):
+            never_started.append((repo, rid, name, path, sha, created, j['name']))
+    # Newest per (repo, path): a run whose job never started is only news while the file has not moved on, the
+    # same rule the zero-job pass applies, because a fixed workflow leaves its refused runs in the window.
+    newest_ns = {}
+    for row in never_started:
+        key = (row[0], row[3])
+        if key not in newest_ns or row[5] > newest_ns[key][5]:
+            newest_ns[key] = row
+    never_started = list(newest_ns.values())
+
     print('scope: %s' % scope)
     print('scanned %d run(s) from the last %dh across %s; %d workflow path(s) judged by their newest run'
           % (scanned, hours, ', '.join(repos), len(candidates)))
@@ -160,9 +245,31 @@ def main():
         print('COULD-NOT-RUN: no run was read in any of the %d repositories in scope, so nothing was measured'
               % len(repos))
         return 2
-    if not found:
-        print('PASS: no zero-job runs - every workflow that ran in the %d repositories in scope loaded' % len(repos))
+    if never_started:
+        # A private repository whose jobs never start is one cause, not one finding per repository: the account's
+        # Actions minutes. Saying it once is what stops the same account-level blocker being debugged workflow by
+        # workflow, which is what eight consecutive majlis failures would otherwise invite.
+        private = set()
+        for repo in sorted({row[0] for row in never_started}):
+            try:
+                private.add(repo) if get('https://api.github.com/repos/aethongroup/%s' % repo, tok).get('private') else None
+            except urllib.error.HTTPError:
+                pass
+        print('JOBS THAT NEVER STARTED: %d run(s) - the workflow loaded and a job was refused before its first '
+              'step, so nothing ran and nothing was measured:' % len(never_started))
+        for repo, rid, name, path, sha, created, job in sorted(never_started, key=lambda x: x[5]):
+            where = ' [private repository]' if repo in private else ''
+            print('  %s  run %s  %s  %s  job %r, 0 steps, empty log%s' % (repo, rid, created, sha, job, where))
+            print('     https://github.com/aethongroup/%s/actions/runs/%d' % (repo, rid))
+        if private:
+            print('  %d of these are private repositories: that is one account-level cause (Actions minutes or the '
+                  'spending limit), not one defect per repository - do not debug the workflows.' % len(private))
+    if not found and not never_started:
+        print('PASS: no zero-job runs and no job that never started - every workflow that ran in the %d '
+              'repositories in scope loaded and every job began' % len(repos))
         return 0
+    if never_started and not found:
+        return 1
     print('FAIL: %d zero-job run(s) - a workflow file GitHub refused, not a failing gate:' % len(found))
     for repo, rid, name, path, sha, created in sorted(found, key=lambda x: x[5]):
         print('  %s  run %s  %s  %s  %s' % (repo, rid, created, sha, path))

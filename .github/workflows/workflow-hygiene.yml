@@ -2254,7 +2254,11 @@ jobs:
         # scan is the hourly watch, which holds a token with org read.
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python3 tools/ci/zero-job-runs.py 24 --repos "${GITHUB_REPOSITORY#*/}"
+        # The planted cases first, then the scan: a shape nobody has seen fire is a shape nobody knows the scan
+        # can see, and this one was invisible until a private repository's job refused to start eight times.
+        run: |
+          python3 tools/ci/zero-job-runs.py --self-test
+          python3 tools/ci/zero-job-runs.py 24 --repos "${GITHUB_REPOSITORY#*/}"
 
   web-payload-is-a-zip:
     name: Every published web payload is a zip, read from the bytes
