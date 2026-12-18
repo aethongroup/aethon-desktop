@@ -411,7 +411,13 @@ jobs:
           # while the page served another. So the record carries the page too, read over HTTPS.
           curl -sS -m 30 "$SITE/" -o /tmp/served-page.html
           # what the commit declared, before this step overwrites it with what the host serves
-          python3 -c "import json;print(json.load(open('ident-console/provenance.json'))['page']['sha256'])" > /tmp/declared-page-sha.txt
+          # THE DECLARED PAIR, NOT THE SERVED ONE. worker.page.declared_sha256 is the page this tree builds,
+          # written by tools/release/console-id-stamp.mjs; .page is what the host answered with, written by
+          # the deploy's own read-back below. Reading .page here made this comparison ask the host to already
+          # be what the run is making it, so it failed on the first deploy of every intentional page change
+          # and the two record-writing steps after it were skipped - measured 2026-12-18 on run 50250256949,
+          # which deployed the page correctly and then failed this step against the record's old host pair.
+          python3 -c "import json;print(json.load(open('ident-console/provenance.json'))['worker']['page']['declared_sha256'])" > /tmp/declared-page-sha.txt
           node tools/release/console-record-page.mjs /tmp/served-page.html ident-console/provenance.json
           git add ident-console/provenance.json
           git -c user.name='Instinct CI' -c user.email='ci@datum.local' commit -q -m "ident console: the record names the page this run serves" || true
@@ -425,8 +431,9 @@ jobs:
           # thing we said we were shipping". Declaring a page ahead of a deploy is how an approved page
           # change goes out (2026-12-14), and without this comparison a host serving something else would
           # simply have its bytes written into the record - the declaration attesting itself. So the served
-          # page is compared with the digest the commit declared, the record is marked unverified when they
-          # differ, and this step fails the run. Its --selftest plants a declaration the host does not serve
+          # page is compared with the digest the tree declared, the record is marked unverified when they
+          # differ, and this step fails the run. A gate may ask the host what is true; it may not require the
+          # host to already be what this run is making it. Its --selftest plants a declaration the host does not serve
           # and requires exit 1, so the check has a receipt rather than a claim.
           node tools/release/console-page-verify.mjs --selftest
           node tools/release/console-page-verify.mjs /tmp/served-page.html "$(cat /tmp/declared-page-sha.txt)" ident-console/provenance.json
