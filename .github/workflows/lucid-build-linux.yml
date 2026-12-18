@@ -6,7 +6,13 @@ concurrency:
   # GitHub keeps only one pending run per concurrency group, so a shared group would silently
   # drop a queued release when a second push lands. A per-run group means nothing cancels and
   # nothing is superseded; a cancelled release must be visible as cancelled, not as a gap.
-  group: release-${{ github.workflow }}-${{ github.run_id }}
+  # AND THE JOB, because the three legs share a caller. In a workflow called by another workflow,
+  # github.workflow is the CALLER's name and github.run_id is the CALLER's run, so all three legs of one
+  # LUCID release computed the same group - and GitHub keeps one running and one pending per group, so a
+  # full-family dispatch cancelled its own legs. Measured 2026-12-18 on run 50204675312: linux cancelled at
+  # 01:51:54, the second the run was created, while mac ran and win sat pending. github.job is the leg's own
+  # job id (linux, mac, win), so the group stays per-run and each leg gets its own.
+  group: release-${{ github.workflow }}-${{ github.job }}-${{ github.run_id }}
   cancel-in-progress: false
 
 permissions:
