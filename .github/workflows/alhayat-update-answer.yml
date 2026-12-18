@@ -1,0 +1,81 @@
+name: Al-Hayat update answer, read off the phone
+# The check's answer is the thing he could not see: pressing Update on the 2.7.7 package did nothing.
+# This installs an ALREADY BUILT APK - an artifact from a named run, so the bytes measured are the bytes
+# that would ship and no rebuild can change them - opens the app's menu, and reads what the screen says
+# with the feed reachable and with it unreachable.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'the run whose artifact holds the APK to measure'
+        required: true
+        type: string
+      artifact:
+        description: 'artifact name in that run'
+        required: true
+        default: 'alhayat-apk'
+        type: string
+      want_sha256:
+        description: 'sha256 the APK must have (a prefix is enough). This is the pin: no rebuild happens here.'
+        required: true
+        type: string
+      settle_seconds:
+        description: 'how long the app gets after each launch before its menu is tapped'
+        required: true
+        default: '12'
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: alhayat-update-answer-${{ inputs.run_id }}-${{ inputs.want_sha256 }}
+  cancel-in-progress: true
+jobs:
+  answer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: The bytes this run measures, and nothing else
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          D=$(mktemp -d)
+          gh run download "${{ inputs.run_id }}" --repo "${{ github.repository }}" -n "${{ inputs.artifact }}" -D "$D"
+          APK=$(find "$D" -name '*.apk' -type f | head -1)
+          [ -n "$APK" ] || { echo "FAIL: the artifact ${{ inputs.artifact }} in run ${{ inputs.run_id }} holds no APK"; exit 1; }
+          GOT=$(sha256sum "$APK" | cut -d' ' -f1)
+          echo "the artifact carries $(basename "$APK"), $(stat -c%s "$APK") bytes, sha256 $GOT"
+          case "$GOT" in
+            "${{ inputs.want_sha256 }}"*) echo "PASS: this is the build asked for" ;;
+            *) echo "FAIL: the artifact is $GOT and this run was asked for ${{ inputs.want_sha256 }} - nothing is installed"; exit 1 ;;
+          esac
+          cp "$APK" "$GITHUB_WORKSPACE/AlHayat-under-test.apk"
+          echo "APK=$GITHUB_WORKSPACE/AlHayat-under-test.apk" >> "$GITHUB_ENV"
+      - name: Read what is painted on the screen, not only what ships in the bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-ara
+          tesseract --list-langs 2>&1 | tr '\n' ' '; echo
+      - name: The reader's own verdicts, planted before any emulator is spent
+        shell: bash
+        run: bash alhayat-android-gate/update-answer.sh --self-test
+      - name: Install it, open its menu, read the answer
+        uses: ./.github/actions/android-emu
+        env:
+          APK: ${{ env.APK }}
+          SETTLE_SECONDS: ${{ inputs.settle_seconds }}
+        with:
+          script: bash alhayat-android-gate/update-answer-device.sh
+          api-level: '33'
+      - name: Save the frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alhayat-update-answer-frames
+          path: ev/
+          if-no-files-found: warn

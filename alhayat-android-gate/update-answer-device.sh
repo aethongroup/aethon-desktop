@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# Open the app, open its menu, and read the update check's answer off the screen.
+#
+# The 2.7.7 package answered nothing: pressing the check on a current build drew no line at all, and a
+# check that could not reach the feed drew nothing either. A release build closes the WebView's devtools
+# socket on purpose, so the answer is read the way a person reads it - the menu is tapped, the screen is
+# photographed, and the words are read with tesseract in both languages.
+#
+# Verdicts are PASS, FAIL and NOT MEASURED, and NOT MEASURED fails the run: a menu this script could not
+# open, or a screen it could not read, is not a phone that stayed silent.
+set -uo pipefail
+HERE=$(cd "$(dirname "$0")" && pwd)
+. "$HERE/update-answer.sh"   # the reader's verdicts, self-tested on planted screens
+
+APK=${APK:?the caller must name the APK this run installs}
+SETTLE=${SETTLE_SECONDS:-12}
+mkdir -p ev
+FAILS=0; UNMEASURED=0
+fail() { echo "FAIL: $1"; FAILS=$((FAILS+1)); }
+unmeasured() { echo "NOT MEASURED: $1"; UNMEASURED=$((UNMEASURED+1)); }
+note() { echo "  $*"; }
+
+command -v adb >/dev/null 2>&1 || { echo "NOT MEASURED: adb is not on PATH, so nothing on the phone was read"; exit 3; }
+command -v tesseract >/dev/null 2>&1 || { echo "NOT MEASURED: tesseract is not on PATH, so no screen could be read"; exit 3; }
+
+shot() { # <name>
+  adb exec-out screencap -p > "ev/$1.png" 2>/dev/null
+  local sz; sz=$(stat -c%s "ev/$1.png" 2>/dev/null || echo 0)
+  echo "  shot ev/$1.png ($sz bytes)"
+  [ "$sz" -ge 1000 ] || fail "the screenshot $1 came back empty ($sz bytes)"
+}
+ocr_text() { # <name> -> prints what the screen says
+  tesseract "ev/$1.png" "ev/$1" -l ara+eng >/dev/null 2>&1 || true
+  cat "ev/$1.txt" 2>/dev/null
+}
+screen_size() { adb shell wm size 2>/dev/null | tr -d '\r' | grep -oE '[0-9]+x[0-9]+' | tail -1; }
+
+PKG=$(adb shell dumpsys package com.datum.alhayat >/dev/null 2>&1 && echo com.datum.alhayat)
+echo "=== the file"; ls -l "$APK" || { echo "FAIL: no APK at $APK"; exit 1; }; sha256sum "$APK"
+adb install -r "$APK" | tail -2 || { echo "NOT MEASURED: the APK did not install, so nothing below was measured"; exit 3; }
+VNAME=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | sed -n 's/^ *versionName=//p' | head -1)
+VCODE=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | sed -n 's/^ *versionCode=//p' | head -1)
+note "installed $PKG versionName ${VNAME:-unread} versionCode ${VCODE:-unread}"
+[ -n "${VNAME:-}" ] || unmeasured "the installed versionName could not be read, so an answer cannot be held to it"
+
+adb shell svc power stayon true >/dev/null 2>&1 || true
+adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+
+launch() { adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true; }
+open_menu() { # <label> -> 0 when the menu came up, 1 when nothing moved
+  local label=$1 before after x y
+  shot "$label-before"
+  before=$(sha256sum "ev/$label-before.png" | cut -d' ' -f1)
+  # the menu control is the last button in the app's top bar: the top-right corner. A tap that changes
+  # nothing is tried again at the next place, and a menu that never appears is reported, not assumed.
+  for cand in "0.94 0.045" "0.92 0.055" "0.96 0.04" "0.88 0.05" "0.94 0.08"; do
+    set -- $cand; x=$(awk -v f="$1" -v w="${W:-1080}" 'BEGIN{printf "%d", f*w}')
+    y=$(awk -v f="$2" -v h="${H:-1920}" 'BEGIN{printf "%d", f*h}')
+    adb shell input tap "$x" "$y" >/dev/null 2>&1 || true
+    sleep 2
+    shot "$label-after"
+    after=$(sha256sum "ev/$label-after.png" | cut -d' ' -f1)
+    if [ "$after" != "$before" ]; then note "the menu opened after a tap at $x,$y"; return 0; fi
+  done
+  return 1
+}
+
+SIZE=$(screen_size); W=${SIZE%x*}; H=${SIZE#*x}
+note "screen ${W}x${H}"
+
+echo "=== the answer on a reachable feed"
+launch; sleep "$SETTLE"
+if open_menu 01-menu; then
+  T=$(ocr_text 01-menu-after)
+  echo "  the screen says: $(printf '%s' "$T" | tr '\n' ' ' | cut -c1-200)"
+  V=$(verdict_uptodate "$T" "${VNAME:-}")
+  case "$V" in PASS:*) echo "  $V" ;; *) fail "$V" ;; esac
+else
+  unmeasured "the app's menu never came up, so the answer the check gave is not established"
+fi
+
+echo "=== the answer with the feed unreachable"
+adb shell cmd connectivity airplane-mode enable >/dev/null 2>&1 || adb shell settings put global airplane_mode_on 1 >/dev/null 2>&1 || true
+sleep 3
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+launch; sleep "$SETTLE"
+if open_menu 02-offline; then
+  T=$(ocr_text 02-offline-after)
+  echo "  the screen says: $(printf '%s' "$T" | tr '\n' ' ' | cut -c1-200)"
+  V=$(verdict_failed "$T")
+  case "$V" in PASS:*) echo "  $V" ;; *) fail "$V" ;; esac
+else
+  unmeasured "the app's menu never came up with the feed unreachable, so whether it said anything is not established"
+fi
+adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || adb shell settings put global airplane_mode_on 0 >/dev/null 2>&1 || true
+
+echo "  failures: $FAILS, not measured: $UNMEASURED"
+[ "$FAILS" -gt 0 ] && exit 1
+[ "$UNMEASURED" -gt 0 ] && exit 3
+echo "PASS: the update check answers on screen, with the feed reachable and with it unreachable"
+exit 0
