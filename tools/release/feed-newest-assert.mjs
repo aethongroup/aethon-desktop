@@ -33,7 +33,10 @@
  * EXIT: 0 every row is the newest it can be; 1 a row names an older release than one that can serve it;
  *       3 the release list could not be read, so nothing was asserted (could-not-run, never a pass).
  */
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join as joinPath } from 'node:path';
 import { tagIsInFamily, doubledPrefix } from './tag-family.mjs';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
@@ -409,6 +412,34 @@ function selfTest() {
     ok(r3.failures.length === 1, 'and a later hash tag with the platform file still makes the row behind');
   }
 
+  /* THE WHOLE CLI, not just check(). Measured 2026-12-18 on run 50321735686: the gate found 0 rows behind and then
+     threw "regressions is not defined" from the print block, so a correct tree was refused by the printer - and the
+     self-test could not see it, because every case above calls check() and never the file. This case writes three
+     fixture documents and runs this file as the workflow runs it. */
+  {
+    const dir = mkdtempSync(joinPath(tmpdir(), 'fna-'));
+    const feedPath = joinPath(dir, 'feed.json');
+    const relPath = joinPath(dir, 'releases.json');
+    const famPath = joinPath(dir, 'families.json');
+    writeFileSync(feedPath, JSON.stringify({
+      generated: '2026-12-18T15:03:23Z',
+      products: { cortex: { platforms: {
+        linux: { tag: 'cortex-desktop-v5.87.4', file: 'CORTEX-Linux-5.87.4-x86_64.AppImage', published: '2026-12-18T12:00:00Z' },
+      } } },
+    }));
+    writeFileSync(relPath, JSON.stringify({ [REPO]: [
+      { tag_name: 'cortex-desktop-v5.87.4', published_at: '2026-12-18T12:00:00Z', draft: false, assets: [{ name: 'CORTEX-Linux-5.87.4-x86_64.AppImage' }] },
+      { tag_name: 'cortex-desktop-v5.87.3', published_at: '2026-12-18T14:41:00Z', draft: false, assets: [{ name: 'CORTEX-Linux-5.87.3-x86_64.AppImage' }] },
+    ] }));
+    writeFileSync(famPath, JSON.stringify({ families: { cortex: { linux: ['cortex-desktop-v'] } } }));
+    const run = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--feed', feedPath, '--releases-json', relPath, '--families', famPath], { encoding: 'utf8' });
+    const outText = (run.stdout || '') + (run.stderr || '');
+    ok(run.status === 0, 'the whole CLI exits 0 on a feed whose only later release is a version regression (status ' + run.status + ')');
+    ok(/0 row\(s\) behind/.test(outText), 'and it says no row is behind');
+    ok(/version regression/.test(outText), 'and it names the regression it set aside');
+    ok(!/is not defined/.test(outText), 'and nothing in its output is a ReferenceError from the printer');
+  }
+
   console.log(`\nself-test: ${n} checks passed`);
 }
 
@@ -479,7 +510,12 @@ for (const list of Object.values(releases)) {
   }
 }
 
-const { failures, late, skipped, unseen, unservable, unmeasured } = check(feed, releases, record.families, record.raw, REPO, webServes);
+/* `regressions` is destructured here, and it is destructured because leaving it out is not a cosmetic slip: the
+   print block below reads it, and a missing binding is a ReferenceError at run time - measured 2026-12-18 on run
+   50321735686, where the gate found 0 rows behind and then threw "regressions is not defined", so a correct tree
+   was refused by the printer. A self-test that only drives check() cannot see that; the fixture below runs the
+   whole CLI over a feed and asserts it exits 0. */
+const { failures, late, skipped, unseen, unservable, unmeasured, regressions } = check(feed, releases, record.families, record.raw, REPO, webServes);
 if (unservable.length) {
   for (const u of unservable) console.log(`NOT A WEB RELEASE ${u.tag}: ${u.why}, so it cannot serve ${u.row} and the row is not stale behind it. A packaging defect, not a feed that is behind: repack and publish the same build.`);
 }
