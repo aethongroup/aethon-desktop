@@ -2,6 +2,10 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.69 - 2026-12-18
+- Aurora casts a soft, fixed light from the bottom edge. Its full colour cycle still runs, including gunmetal, while the rest of the interface stays steady. The appearance choices are unchanged.
+- Primary actions use Lift: a raised gradient that drops 3 pixels and loses its shadow when pressed. The fill follows Aurora’s colour cycle in both Aurora themes, including gunmetal. Plain Dark and Light retain a static blue accent; secondary controls keep their own treatment.
+
 ## 2.2.68 - 2026-12-18
 - 2.2.68 removes the Programs tab. The console no longer lists or launches the other DATUM products; the eight remaining tabs keep their order, and an old ?tab=Programs address opens Templates. // ٢.٢.٦٨ بيشيل تبويب البرامج. الكونسول مابقاش بيعرض أو بيفتح منتجات DATUM التانية؛ التمانية تبويبات الباقيين بيفضلوا بنفس الترتيب، وأي عنوان قديم ?tab=Programs بيفتح القوالب.
 ## 2.2.66 - 2026-12-18
