@@ -195,6 +195,14 @@ forward_only_verdict(){ # live-build live-commit head tree-build
 
 if [ "${1:-}" = "--self-test" ]; then
   ST=0; OK=0
+  # The deployment record is off for every case here, and the reason is what the one case that reaches it was
+  # measuring. deploy_step writes the record at 3a, before it asks the deployment anything at 3b, and a fixture
+  # has no checked-out repository, no GITHUB_SHA and no token, so the record step returned 1 and the case about
+  # the read-back's ending never got there - /tmp/prism-readback.txt did not exist because the line that writes
+  # it never ran. Measured 2026-12-18: "unreachable-endpoint wanted exit 3, got 1" was this, not the read-back.
+  # With the record off the same case is exit 3 and the suite is 17 of 17. The record gate keeps its own cases;
+  # what it must not do is answer a question about a different step.
+  export PRISM_RECORD=0
   st_case() { OK=$((OK+1)); echo "PASS self-test: $*"; }
   st_bad() { echo "SELF-TEST FAIL: $*"; ST=$((ST+1)); }
   printf 'Deployment complete!\n' > /tmp/st-noaddr.txt
