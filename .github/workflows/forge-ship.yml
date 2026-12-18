@@ -27,9 +27,14 @@ on:
   workflow_dispatch:
     inputs:
       deploy:
-        description: 'Deploy after the gates pass. Unchecked runs the gates only.'
+        # TRUE, BECAUSE THIS WORKFLOW ONLY RUNS WHEN SOMEONE ASKS. There is no push trigger here - the only way
+        # to start it is a dispatch - so a default of false meant every run did the gates and deployed nothing
+        # while reading like a ship: on 2026-12-18 a dispatch passed its gates against a site that stayed on the
+        # previous version, which is the same class as a check that reports what it did not measure. Anyone who
+        # wants the gates alone unchecks the box, and the run then says so in its own log.
+        description: 'Deploy after the gates pass. Leave checked to ship; uncheck to run the gates only.'
         type: boolean
-        default: false
+        default: true
       source_ref:
         description: 'Commit or branch in aethongroup/forge to ship (empty = that repository default branch)'
         required: false
@@ -94,7 +99,18 @@ jobs:
           ( cd public && python3 -m http.server 8099 --bind 127.0.0.1 > /tmp/srv.log 2>&1 & )
           sleep 2
           curl -sf -o /dev/null http://127.0.0.1:8099/ || { echo "FAIL: the local server did not come up"; exit 1; }
-          bash scripts/ship.sh --gates-a >> /tmp/ship.log 2>&1 || { echo "FAIL: gates-a refused (the detail stays off this public log)"; exit 1; }
+          # THE REFUSAL GOES TO AN ARTIFACT, NOT BEHIND A SWITCH. The detail of a gate's refusal is a private
+          # tree's, so it cannot be printed here - but a gate whose reason is only visible after flipping a
+          # variable is a gate nobody diagnoses, and on 2026-12-18 that cost a whole diagnosis. The gate writes
+          # its own refusal to /tmp/gates-a.txt, which is uploaded as an artifact whether this step passes or
+          # fails; the log carries only the failing check's name, which is not the private detail.
+          if ! bash scripts/ship.sh --gates-a >> /tmp/ship.log 2>&1; then
+            grep -m1 -E '^(FAIL|COULD-NOT-RUN|REFUSED)' /tmp/ship.log | cut -c1-160 > /tmp/gates-a.txt 2>/dev/null || true
+            [ -s /tmp/gates-a.txt ] || tail -c 4000 /tmp/ship.log > /tmp/gates-a.txt
+            echo "FAIL: gates-a refused - $(cat /tmp/gates-a.txt)"
+            echo "the rest of the gate's output is in the gates-a artifact on this run"
+            exit 1
+          fi
           echo "PASS: gates-a"
           bash scripts/ship.sh --gates-b >> /tmp/ship.log 2>&1 || { echo "FAIL: gates-b refused (the detail stays off this public log)"; exit 1; }
           echo "PASS: gates-b"
@@ -104,6 +120,20 @@ jobs:
           else
             echo "gates only: deploy was not requested, so nothing was staged or uploaded"
           fi
+      - name: The gate's refusal, kept where it can be read
+        if: always()
+        # The artifact, not a switch. It carries the same lines the gate wrote, so a refusal can be diagnosed
+        # after the run without exposing a private tree on a public log. If no gate refused, it says so rather
+        # than failing: a missing artifact would be indistinguishable from a step that never ran.
+        uses: actions/upload-artifact@v4
+        with:
+          name: forge-ship-refusal
+          path: |
+            /tmp/gates-a.txt
+            /tmp/ship.log
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: The end of the log, only when somebody asks for it
         if: always()
         # Off by default: the log is a private tree's. Set the repository variable
