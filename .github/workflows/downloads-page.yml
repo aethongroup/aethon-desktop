@@ -1772,9 +1772,32 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
-          RC=0
-          node tools/release/check-version-docs.mjs > /tmp/version-docs.txt 2>&1 || RC=$?
+          # A DOCUMENT THIS DEPLOY WROTE IS COMPARED AT ONCE. A DOCUMENT ANOTHER WRITER WROTE IS COMPARED WITH A WAIT.
+          #
+          # This check compares two things that are not written by the same run: the page and the feed rows are
+          # this generation's own output, and /version is answered by the Worker, a separate deploy. On
+          # 2026-12-18 run 50267495720 went red with "3 of 95 check(s) disagree with the feed - IDENT/windows,
+          # IDENT/linux, IDENT/linux-deb" and the same three agreed minutes later; nothing had been wrong with the
+          # deploy, the Worker was simply behind the feed. A gate that cannot pass until a different system has
+          # run fails on ordering, not on a defect, and it will do it every time the two writers are seconds apart.
+          #
+          # So the re-read is bounded and named, and the failure names the writer: a real, permanent disagreement
+          # still fails, and it fails at the end of the window with a line saying which side is this generation
+          # and which side is the Worker. What this does NOT do is excuse a disagreement - it only stops calling
+          # a lagging writer a defect.
+          WINDOW=120; START=$(date +%s); ELAPSED=0; RC=1
+          while :; do
+            RC=0
+            node tools/release/check-version-docs.mjs > /tmp/version-docs.txt 2>&1 || RC=$?
+            ELAPSED=$(( $(date +%s) - START ))
+            if [ "$RC" = "0" ]; then break; fi
+            if [ "$ELAPSED" -ge "$WINDOW" ]; then break; fi
+            sleep 10
+          done
           tail -40 /tmp/version-docs.txt
+          if [ "$RC" != "0" ]; then
+            echo "the disagreement held for ${ELAPSED}s, re-read every 10s up to a ${WINDOW}s window. The page and the feed rows are written by THIS generation; the /version documents are answered by the Worker, a separate deploy. The lines above say which side moved and which is behind."
+          fi
           bash tools/release/gate-exit.sh "the version documents the feed describes" "$RC" /tmp/version-docs.txt
 
       - name: Every product's version and its download link name the same build
