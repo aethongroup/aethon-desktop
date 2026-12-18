@@ -79,6 +79,15 @@ const EXCLUDED = {
   carried_at: 'clock',
   carried_count: 'flag',
   carried_reason: 'flag',
+  // A regression block records when the detector last saw the regression, not what the release is: its
+  // `detected` is the generation's own clock, written fresh by every generation, so two documents that
+  // agree on the version, the tag and the published date still differ there. Measured 2026-12-18: the
+  // freshness job reddened on products.cortex.platforms.linux.regression.detected, live 21:51:29 against
+  // a release feed generated at 22:03:24 (runs 50397737207 and 50393088402), and the row it names - same
+  // version 5.87.3, same tag, same published date - was the same release both times. The rest of the
+  // block stays in the comparison: a different version, tag or published date under `regression` is a
+  // real difference and the self-test proves it still reds.
+  detected: 'clock',
 };
 const STRIP = new Set(Object.keys(EXCLUDED));
 
@@ -245,6 +254,14 @@ function selfTest() {
   const reordered = JSON.stringify({ products: JSON.parse(doc()).products, generated: '2026-12-12T06:47:11Z' });
   r = behind(reordered, doc());
   ok(r.behind === false, 'key order alone is not a difference');
+
+  // The regression block's clock is not content; the rest of that block still is.
+  const reg = (o) => JSON.stringify({ products: { lucid: { platforms: { web: { version: '1.10.19', tag: 't1', regression: { version: '1.10.18', tag: 'r0', published: '2026-12-18T14:41:00Z', ...o } } } } } });
+  r = behind(reg({ detected: '2026-12-18T21:51:29.479Z' }), reg({ detected: '2026-12-18T22:03:24.830Z' }));
+  ok(r.behind === false, 'two generations that differ only in when the regression was detected are not behind');
+  r = behind(reg({ detected: 'x', tag: 'r1' }), reg({ detected: 'y', tag: 'r0' }));
+  ok(r.behind === true, 'but a regression block that names a different tag is behind');
+  ok(/regression\.tag names "r1"/.test(r.why), 'and it names the regression row that differs');
 
   // A real difference in a build row must be caught, in each direction.
   r = behind(doc({ version: '1.10.18' }), doc());
