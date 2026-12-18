@@ -48,6 +48,15 @@ public final class Store {
         public volatile boolean stop = false;
         /** True when the app was closed with this download in flight: the queue can say why it is not moving. */
         public boolean interrupted = false;
+        /**
+         * Set the moment the work is finished and the file exists, before anything else can read the task.
+         *
+         * A stop that arrives after this point cannot undo finished work: the person pressed stop on a
+         * download, not on a file they already have. Nothing is deleted and the task reads complete.
+         */
+        public volatile boolean complete = false;
+        /** A stop that arrived after complete: recorded, and deliberately not obeyed. Not saved. */
+        public boolean stopLate = false;
 
         public JSONObject toJson() {
             JSONObject o = new JSONObject();
@@ -124,6 +133,25 @@ public final class Store {
         t.state = QUEUED;
         t.interrupted = true;
         return true;
+    }
+
+    /**
+     * Stops a task: the state the queue will show, and the engine process, in that order.
+     *
+     * This lived in two screens, and the two copies had to stay in step by hand: the queue row and the
+     * sheet both set the state and killed the process, and a third caller that set only one of them would
+     * leave a row that says stopped while a process is still writing bytes. One place now.
+     */
+    public static void stop(Task t) {
+        if (t == null) return;
+        if (t.complete) {
+            // The file is written and checked. Record that the stop came too late and leave the work alone.
+            t.stopLate = true;
+            return;
+        }
+        t.state = STOPPED;
+        t.error = "";
+        Engine.stop(t);
     }
 
     public static Task byId(String id) {

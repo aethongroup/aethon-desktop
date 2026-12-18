@@ -115,6 +115,8 @@ public class DownloadService extends Service {
             running.add(t.id);
             t.stop = false;
             t.interrupted = false;
+            // A saved percentage only means something if the part file it counted is still on disk.
+            t.pct = Resume.startingPercent(new File(t.dir), t.base, t.pct);
             t.state = Store.RUNNING;
             Store.save();
             pool.execute(new Runnable() {
@@ -181,7 +183,7 @@ public class DownloadService extends Service {
                     if (found != null) t.path = found.getAbsolutePath();
                 }
             }
-            if (t.stop) throw new Exception("stopped");
+            if (t.stop && !t.complete) throw new Exception("stopped");
             if (t.audio && t.path != null && t.path.length() > 0) {
                 File af = new File(t.path);
                 Log.d("STASH", "audio check: " + af.getName() + " " + af.length() + " bytes, file says " + Remux.describe(af));
@@ -190,7 +192,7 @@ public class DownloadService extends Service {
             // finished one, and the queue then reported a file that was never written. Checked again here,
             // after the last thing that can take time, so the only way to reach DONE is to be unstopped at
             // the moment the task is marked done.
-            if (t.stop) throw new Exception("stopped");
+            if (t.stop && !t.complete) throw new Exception("stopped");
             t.pct = 100;
             t.attempts = 0;
             t.state = Store.DONE;

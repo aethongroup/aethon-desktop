@@ -190,8 +190,7 @@ public class QueueScreen {
                 TextView stop = UI.button(a, L10n.t("queue.pause"), false);
                 stop.setOnClickListener(new View.OnClickListener() {
                     public void onClick(View v) {
-                        t.state = Store.STOPPED;
-                        Engine.stop(t);
+                        Store.stop(t);
                         Store.save();
                         lastSig = null;
                         render();

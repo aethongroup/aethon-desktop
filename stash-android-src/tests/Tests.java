@@ -879,6 +879,47 @@ public class Tests {
         for (int i = 0; i < leftovers.length; i++) leftovers[i].delete();
         mdir.delete();
 
+        // Stopping is one function now: the state the queue shows and the flag every download path reads.
+        Store.Task st1 = new Store.Task();
+        st1.state = Store.RUNNING;
+        st1.error = "engine said something";
+        Store.stop(st1);
+        ok("stop-sets-the-state-the-queue-shows", st1.state == Store.STOPPED, "state=" + st1.state);
+        ok("stop-clears-a-stale-error", st1.error.length() == 0, "error=[" + st1.error + "]");
+        ok("stop-tells-every-download-path", st1.stop, "the stop flag was not set");
+        Store.Task st2 = new Store.Task();
+        st2.state = Store.QUEUED;
+        Store.stop(st2);
+        ok("stop-from-the-queue-does-not-finish-it", st2.state == Store.STOPPED && !st2.interrupted,
+                "state=" + st2.state + " interrupted=" + st2.interrupted);
+        // A stop that lands after the work is complete keeps the file and the task stays complete.
+        Store.Task late = new Store.Task();
+        late.state = Store.RUNNING;
+        late.complete = true;
+        Store.stop(late);
+        ok("late-stop-keeps-the-task-running", late.state == Store.RUNNING, "state=" + late.state);
+        ok("late-stop-does-not-flag-a-stop", !late.stop, "the engine was told to stop finished work");
+        ok("late-stop-is-recorded", late.stopLate, "the late stop was not recorded");
+        Store.Task early = new Store.Task();
+        early.state = Store.RUNNING;
+        Store.stop(early);
+        ok("early-stop-still-stops", early.state == Store.STOPPED && early.stop && !early.stopLate,
+                "state=" + early.state + " stop=" + early.stop + " late=" + early.stopLate);
+        // A percentage only survives a restart if the bytes it counted survived too.
+        File pdir = new File(System.getProperty("java.io.tmpdir"), "stash-pct-" + System.nanoTime());
+        pdir.mkdirs();
+        ok("percent-zero-when-no-part", Resume.startingPercent(pdir, "Clip", 60f) == 0f, "a saved 60% survived with no file");
+        java.io.FileOutputStream pfo = new java.io.FileOutputStream(new File(pdir, "Clip.mp4.part"));
+        pfo.write(new byte[2048]);
+        pfo.close();
+        ok("percent-kept-when-the-part-is-there", Resume.startingPercent(pdir, "Clip", 60f) == 60f, "the saved percentage was dropped");
+        new File(pdir, "Clip.mp4.part").delete();
+        java.io.FileOutputStream efo2 = new java.io.FileOutputStream(new File(pdir, "Clip.mp4.part"));
+        efo2.close();
+        ok("percent-zero-when-the-part-is-empty", Resume.startingPercent(pdir, "Clip", 60f) == 0f, "an empty part kept a percentage");
+        new File(pdir, "Clip.mp4.part").delete();
+        pdir.delete();
+
         System.out.println("\nRESULT pass=" + pass + " fail=" + fail);
         if (fail > 0) System.exit(1);
     }

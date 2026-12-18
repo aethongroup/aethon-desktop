@@ -359,6 +359,9 @@ public final class Engine {
         v.delete();
         a.delete();
         Log.d(TAG, "merged ok: " + out.getName() + " " + out.length() + " bytes, file says " + Remux.describe(out));
+        // Named here, at the only place that knows the joined file exists and is non-empty, and before the
+        // tick and the return: a stop that arrives after this line has nothing left to cancel.
+        t.complete = true;
         if (tick != null) tick.onTick(100f, -1L, "joined " + out.getName());
         return out;
     }

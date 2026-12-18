@@ -76,6 +76,20 @@ public final class Resume {
         return part != null && part.length() > 0;
     }
 
+    /**
+     * The percentage a task starts at: the one it was saved with, but only if the bytes it describes are
+     * still there.
+     *
+     * A percentage survives a restart because the queue is saved, but the file it was counting is not saved
+     * with it - somebody can clear the download folder, or a cleaner can take the part - and the queue would
+     * then show 60% over a download that is starting at zero. A number describing bytes that are gone is a
+     * lie the person has no way to check.
+     */
+    public static float startingPercent(File dir, String base, float kept) {
+        if (kept <= 0f) return 0f;
+        return continuesPartial(dir, base) ? kept : 0f;
+    }
+
     /** For a person reading a log line: what the next attempt will do with what is on disk. */
     public static String describe(File dir, String base) {
         File part = partFor(dir, base);
