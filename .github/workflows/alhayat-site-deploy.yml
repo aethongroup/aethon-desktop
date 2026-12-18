@@ -27,7 +27,7 @@ on:
         required: true
         type: string
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: alhayat-site-deploy-${{ inputs.site_repo_sha }}
   cancel-in-progress: false
@@ -96,6 +96,41 @@ jobs:
           : "${CLOUDFLARE_ACCOUNT_ID:?CLOUDFLARE_ACCOUNT_ID is not set, so the account is unknown}"
           cd site-src
           npx --yes wrangler@4 pages deploy site --project-name alhayat --branch main --commit-dirty=false 2>&1 | tee /tmp/wrangler.log
+      - name: The deployment record line, written by the run that made the deployment
+        # THE DEPLOY IS REAL WHETHER OR NOT THIS LINE EXISTS, and a real deployment with no line is what makes a
+        # provenance check noise: surface provenance (22:46 on f0a0360) named alhayat-789 as "a surface serving a
+        # deployment no workflow recorded" for the 2.7.14 ship, which was this workflow's own deploy. The line is
+        # written here, by the run, after its upload returned - never by hand and never before the upload.
+        #
+        # This surface is vendored: bench-alhayat's tree is what the host records, while the run that deployed is
+        # this repository's. record-deployment.mjs knows that case and takes both commits, so the line names the
+        # deploying commit and the source commit rather than letting one read as the other.
+        #
+        # A refusal is reported and does not fail a deploy that already landed: the next provenance run is what
+        # turns a missing line into a red that names it, and that red is the honest place for it.
+        env:
+          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -uo pipefail
+          rc=0
+          node tools/ci/record-deployment.mjs --surface alhayat-789 \
+            --from-host \
+            --commit "$GITHUB_SHA" \
+            --source-commit "${{ inputs.site_repo_sha }}" \
+            --run-id "$GITHUB_RUN_ID" \
+            --workflow alhayat-site-deploy.yml || rc=$?
+          echo "record rc=$rc"
+          exit 0
+
+      - name: Commit the record line
+        # A line that only ever existed on a runner is not a record. commit-record.sh asks the remote whether its
+        # own line is already there and treats its own line as done rather than a conflict.
+        shell: bash
+        run: bash tools/ci/commit-record.sh alhayat-789
+
       - name: The live pointer is the one this run published
         shell: bash
         run: |
