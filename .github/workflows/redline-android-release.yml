@@ -163,6 +163,38 @@ jobs:
           test -s "$RUNNER_TEMP/redline-release.jks" || { echo "FAIL: the keystore secret did not decode to a file"; exit 1; }
           echo "keystore decoded: $(stat -c%s "$RUNNER_TEMP/redline-release.jks") bytes"
 
+      - name: Write the identity the package will carry
+        shell: bash
+        run: |
+          set -e
+          # assets/version.json, the fleet's one path and one set of names (tools/release/APK-IDENTITY-SCHEMA.md).
+          # Written before gradle runs so it is packaged and signed like any other asset rather than injected
+          # into a signed file afterwards, which would need a second signing pass and would let the document
+          # and the signature disagree.
+          #
+          # build is null on purpose: REDLINE packages no web payload, so there is no web build id to name, and
+          # the schema allows a null build only when the document says why. payload names the bytes it does
+          # carry, derived from the commit - the same shape STASH uses for the same reason.
+          cd redline
+          # The commit this run already wrote down, not a second read of it: one source for the fact, so the
+          # document and the provenance line cannot name two different commits.
+          SRC=$(cat "$GITHUB_WORKSPACE/source-sha.txt" 2>/dev/null || git rev-parse HEAD)
+          test -n "$SRC" || { echo "FAIL: the checkout has no commit, so the identity cannot name one"; exit 1; }
+          mkdir -p android/app/src/main/assets
+          python3 - "$SRC" "${{ inputs.version }}" > android/app/src/main/assets/version.json <<'PY'
+          import json, sys
+          src, version = sys.argv[1], sys.argv[2]
+          print(json.dumps({
+              "product": "redline",
+              "version": version,
+              "build": None,
+              "note": "REDLINE packages no web page: the app is the payload, so there is no web build id for this package to be behind. payload names the bytes it carries.",
+              "commit": src,
+              "payload": "v" + src[:7],
+          }, indent=2))
+          PY
+          cat android/app/src/main/assets/version.json
+
       - name: Build the release APK
         shell: bash
         env:

@@ -206,8 +206,14 @@ jobs:
           # document ends up disagreeing with the package it sits in.
           SRC=$(cat "$GITHUB_WORKSPACE/source-sha.txt")
           test -n "$SRC" || { echo "FAIL: source-sha.txt is empty, so the identity cannot name its commit"; exit 1; }
-          printf '{"product":"ferry","version":"%s","versionCode":%s,"build":"v%s","commit":"%s","builtAt":"%s","runId":"%s"}\n' \
-            "$VERSION" "$VERSION_CODE" "${SRC:0:7}" "$SRC" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$GITHUB_RUN_ID" \
+          # The five names are the fleet's schema (tools/release/APK-IDENTITY-SCHEMA.md): product, version,
+          # build, commit, payload. versionCode, builtAt and runId stay because a reader already uses them;
+          # the schema names the fields it requires, not the fields it forbids. build is null on purpose -
+          # FERRY packages no web page, so there is no web build id to name - and the note says so in words,
+          # which is the only form of null the schema accepts. payload is derived from the commit, the same
+          # shape STASH and REDLINE use for the same reason.
+          printf '{"product":"ferry","version":"%s","build":null,"note":"FERRY packages no web page: the app is the payload, so there is no web build id for this package to be behind. payload names the bytes it carries.","commit":"%s","payload":"v%s","versionCode":%s,"builtAt":"%s","runId":"%s"}\n' \
+            "$VERSION" "$SRC" "${SRC:0:7}" "$VERSION_CODE" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$GITHUB_RUN_ID" \
             > "$GITHUB_WORKSPACE/ferry-build-identity.json"
           cat "$GITHUB_WORKSPACE/ferry-build-identity.json"
 
