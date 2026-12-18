@@ -638,10 +638,6 @@ jobs:
           echo "the uploaded asset is the bytes this run measured: $GOT"
           cp "$ASSET" site-src/site/AlHayat.apk
           cd site-src
-          # The site's own refusals, run on the machine doing the upload: dirty tree, file set, build
-          # reproduces the committed page, sw.js names this build's cache, and the pointer against the
-          # page and the APK it ships beside. A deploy that cannot pass them does not leave this step.
-          sh tools/gate-site.sh
           git add site/version.json site/AlHayat.apk
           if git diff --cached --quiet; then
             echo "FAIL: the pointer and the APK this run derived are already what the site's main carries, so"
@@ -650,6 +646,13 @@ jobs:
             exit 1
           fi
           git -c user.name=aethon-ci-agent -c user.email=aethontechgroup@gmail.com commit -q -m "pointer: $VERSION from $TAG ($(printf '%s' "$SHA" | cut -c1-16))"
+          # THE GATE JUDGES THE COMMIT, NOT A TREE NOBODY COMMITTED. gate-site.sh's first refusal is a
+          # clean site/, and this step used to call it while the pointer and the APK were still
+          # uncommitted - so it refused every release at that first refusal and the release stayed a
+          # draft: run 50373466295, "FAIL(2): uncommitted changes in site ... M site/AlHayat.apk
+          # M site/version.json". The commit is what would be deployed, so the gate is run on it; a
+          # refusal here leaves the commit local and pushes nothing, which is the same protection.
+          sh tools/gate-site.sh
           SITE_COMMIT=$(git rev-parse HEAD)
           git push origin HEAD:main
           echo "the site's main now carries the pointer: $SITE_COMMIT"
