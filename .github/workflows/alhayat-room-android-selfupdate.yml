@@ -150,9 +150,26 @@ jobs:
           tap "تحديث" || tap "Update" || { fail "FAIL: an offer naming $WANT_VERSION was on screen but its Update button could not be pressed"; exit 1; }
           sleep 3
           shot 02-after-press
-          say "pressed Update; waiting for the download and the installer"
-          sleep 15
-          shot 03-after-download
+          say "pressed Update; waiting for the download"
+          # THE INSTALLER IS ANDROID'S, AND IT NEEDS ITS OWN PRESS. Updater.install() commits a session and the
+          # system draws "Do you want to update this app?"; until that is answered nothing installs, which is
+          # correct and is not a dead button. Run 50410107014 stopped here and called the update a no-op while
+          # its own frame showed that dialog. So the walk waits for the dialog and presses its own word.
+          PRESSED=0
+          for i in $(seq 1 12); do
+            sleep 5
+            T=$(texts)
+            case "$T" in
+              *Update*|*Install*|*تحديث*|*تثبيت*)
+                say "the system installer is up (attempt $i)"
+                tap "Install" >/dev/null 2>&1 || tap "Update" >/dev/null 2>&1 || tap "تثبيت" >/dev/null 2>&1 || tap "تحديث" >/dev/null 2>&1 || true
+                PRESSED=1; break ;;
+            esac
+            echo "  attempt $i: no installer dialog yet"
+          done
+          [ "$PRESSED" = "1" ] || { shot 03-no-installer; fail "FAIL: the press downloaded but no system installer dialog appeared within 60s, so the install step is the one that does not start - that is what a person sees as nothing happening"; exit 1; }
+          sleep 10
+          shot 03-after-install-press
 
           DONE=0
           for i in $(seq 1 12); do
