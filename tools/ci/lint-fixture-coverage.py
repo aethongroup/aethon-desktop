@@ -80,9 +80,13 @@ VERDICT_LINE = re.compile(r'(?:line|why|message|detail|reason)\s*:\s*[`\'"][^`\'
 # counting the wrong words. A file's own case count disagreeing with the number this gate records is the same
 # defect as a refusal nobody has watched fire, one layer down: the thing measuring was wrong, not the thing
 # measured. The spellings below are the ones the tree actually uses, taken from the files, not invented here.
+# expectFail was in this pattern until 2026-12-18 and no file in the tree counts on it any more: removing it
+# changed nothing in the whole-tree run, which is the measurement that makes it safe to delete rather than the
+# claim that it was unused. It is gone so that the next file written with it is counted as having no case, which
+# is the truth - the gate does not read that word.
 ASSERT = re.compile(r'(?:PASS self-test|selftest|PASS\b.*self|SELF-TEST FAIL|SELFTEST FAIL|self-test:|'
                     r'self_test|assert |problems\.append|failures\.push|st_case|st_bad|ap_case|st_ok|'
-                    r'expectFail|expectPass)', re.I)
+                    r'expectPass)', re.I)
 # A suite that exists but prints nothing the record recognises is not a suite with no cases: it is one whose
 # count could not be read. That is the same blindness-as-absence defect the gates spent a night clearing,
 # sitting inside the thing that counts the fixtures.
@@ -929,11 +933,17 @@ def self_test():
     # st_case counts, and a line that mentions neither does not.
     for spelling in ('st_case "a wrangler that exits non-zero refuses"', 'st_bad "no address wanted exit 1"',
                      'ap_case "an API that cannot be reached"', 'st_ok "a case that passed"',
-                     'expectFail("a refusal is refused", r, "FAIL")', 'expectPass("a good tree assembles", r)'):
+                     'expectPass("a good tree assembles", r)'):
         if not ASSERT.search(spelling):
             problems.append('the assertion pattern does not count a case recorded with %r' % spelling.split()[0])
     if ASSERT.search('echo "this line records no case at all"'):
         problems.append('the assertion pattern counts a line that records no case')
+    # The removed spelling stays removed, and this is the direction that keeps it removed: a line whose only case
+    # marker is expectFail must NOT count. Without this case the deletion is unproven in the direction that
+    # matters - the next file written with it would be counted as covered by a gate that no longer reads it,
+    # which is exactly how four spellings were discovered in one evening.
+    if ASSERT.search('expectFail("a refusal is refused", r, "FAIL")'):
+        problems.append('the assertion pattern still counts a case recorded with expectFail, a spelling no file in the tree uses any more')
     # A delegation subtracts only when the file it names exists and has cases. Both directions, on real files.
     del_dir = tempfile.mkdtemp()
     try:
