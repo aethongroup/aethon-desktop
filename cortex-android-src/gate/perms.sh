@@ -267,7 +267,13 @@ for i in $(seq 1 30); do
   # A tree with a handful of nodes is the shell mid-boot, not the page: run #9 accepted 5 nodes at 2 s, and
   # the next step then found no Settings tile because the dashboard had not been drawn yet. So the tree has
   # to be substantial AND stable across two dumps before anything is measured against it.
+  # THE TREE HAS TO BE THE APP'S. Measured 2026-12-18 in run 50348429909: this loop reported "the page is
+  # painted: 31 nodes in the tree, 32.1% of the frame lit" and the dump it read carried
+  # package="com.google.android.apps.nexuslauncher" - the launcher's icon grid, counted as the app's page, while
+  # the focus check two lines later correctly said the launcher was in front. A node count and a brightness are
+  # properties of whatever is on the glass; only the package attribute says whose it is.
   if [ "${NODES:-0}" -ge 15 ] && [ "${PREV:-0}" -ge 15 ] && [ $(( NODES - PREV )) -le 2 ] && [ $(( PREV - NODES )) -le 2 ] \
+     && grep -q "package=\"$PKG\"" ev/ui-open.xml 2>/dev/null \
      && ! grep -qiE 'swipe up to unlock|slide up to unlock' ev/ui-open.xml 2>/dev/null; then
     note "the page is painted: ${NODES} nodes in the tree, ${LIT}% of the frame lit (brightness is a note, not a verdict), $(( i * 2 ))s after the probe"
     PAINTED=yes; break
@@ -279,6 +285,11 @@ if [ "$PAINTED" != yes ]; then
   fail "the page never painted a stable, readable tree in 60 s (last: ${LIT:-0}% lit, ${NODES:-0} nodes; a lock screen counts as neither), so nothing about the permission UI was measured"
 fi
 sleep 1; shot 02-page
+# The app is brought forward once more before it is judged to be in front. It painted and then lost the
+# foreground in 50348429909, and nothing in this script had asked for it back: a home-candidate package that
+# receives a HOME key, a system overlay or a launcher refresh can hand the screen back without the app dying.
+am start -n "$ACT" >/dev/null 2>&1 || true
+sleep 2
 FOCUS=$(adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m1 "mCurrentFocus" || true)
 case "$FOCUS" in
   *"$PKG"*) note "the app is the focused window: $FOCUS" ;;
