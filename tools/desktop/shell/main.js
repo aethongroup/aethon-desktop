@@ -510,7 +510,13 @@ function downloadTo(url, dest, redirects) {
 async function applyUpdate(entry) {
   const url = String(entry.url || '');
   const want = String(entry.sha256 || '').toLowerCase();
-  const name = String(entry.file || path.basename(url) || (SLUG + '-update'));
+  const name = String(entry.file || '');
+  // A release asset has a simple basename. Do not let a path or command syntax reach a file write or launch.
+  if (!/^[A-Za-z0-9][A-Za-z0-9 ._-]{0,198}[A-Za-z0-9]$/.test(name) ||
+      /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9]) *(?:\.|$)/i.test(name) ||
+      (process.platform === 'win32' && !/\.exe$/i.test(name))) {
+    throw new Error('the update feed does not name a safe installer filename');
+  }
   if (!/^https:\/\//.test(url)) throw new Error('the feed row names no https url to download');
   if (!/^[0-9a-f]{64}$/.test(want)) throw new Error('the feed row carries no sha256, so the bytes could not be checked - nothing was installed');
   const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), SLUG + '-update-'));
@@ -547,7 +553,8 @@ async function applyUpdate(entry) {
   }
   // macOS and Linux packages are not silent-installable the same way, so the verified file is opened
   // for the person instead of being run under them - the hash check still happened.
-  await shell.openPath(dest);
+  const openError = await shell.openPath(dest);
+  if (openError) throw new Error(openError);
 }
 
 /* The updater's own record. A packaged Windows app has no stdout anyone can read, and "it did not
@@ -617,14 +624,25 @@ ipcMain.handle('update:ask', async () => {
   if (!newerVersion(r.entry.version, current)) return { state: 'uptodate', current, checkUrl: r.checkUrl, version: r.entry.version, entry: r.entry };
   return { state: 'available', current, checkUrl: r.checkUrl, entry: r.entry };
 });
-ipcMain.handle('update:apply', async (ev, entry) => {
-  const row = entry && typeof entry === 'object' ? entry : {};
-  if (!/^https:\/\//.test(String(row.url || ''))) throw new Error('the update the page asked for names no https url');
-  await applyUpdate(row);
-  return { ok: true };
+// Only the top frame may ask the main process to open its own update confirmation.
+// IPC arguments are deliberately ignored. The renderer never authorizes or describes an install.
+ipcMain.handle('update:apply', async (event) => {
+  if (!win || win.isDestroyed() || event.sender !== win.webContents ||
+      !event.senderFrame || event.senderFrame !== win.webContents.mainFrame) {
+    throw new Error('update requests must come from the main window');
+  }
+  return checkForUpdate({ quiet: false });
 });
 
+let updateInProgress = false;
 async function checkForUpdate(opts) {
+  if (updateInProgress) return { ok: false, state: 'busy' };
+  updateInProgress = true;
+  try { return await checkForUpdateOnce(opts); }
+  finally { updateInProgress = false; }
+}
+
+async function checkForUpdateOnce(opts) {
   const quiet = !opts || opts.quiet !== false;
   const say = (o) => (quiet ? Promise.resolve() : dialog.showMessageBox(win, o));
   if (!UPDATE_BASE || !SLUG) {
@@ -659,7 +677,7 @@ async function checkForUpdate(opts) {
   const r = await dialog.showMessageBox(win, {
     type: 'info',
     buttons: [selfInstalls ? 'Update now' : 'Open the download', 'Later'],
-    defaultId: 0,
+    defaultId: 1,
     cancelId: 1,
     noLink: true,
     message: PRODUCT + ' ' + entry.version + ' is ready. You are on ' + current + '.',
@@ -670,6 +688,7 @@ async function checkForUpdate(opts) {
   if (r.response === 0) {
     try {
       await applyUpdate(entry);
+      return { ok: true, state: 'handed-off' };
     } catch (e) {
       console.log('[update] failed: ' + e.message);
       await dialog.showMessageBox(win, {
@@ -677,8 +696,10 @@ async function checkForUpdate(opts) {
         message: PRODUCT + ' could not update itself.',
         detail: e.message + '\n\nYour ' + current + ' install is untouched. The release is at ' + url
       });
+      return { ok: false, state: 'failed', detail: e.message };
     }
   } else if (r.response === 1) rememberDismissed(String(entry.version));
+  return { ok: false, state: 'declined' };
 }
 
 const lock = app.requestSingleInstanceLock();

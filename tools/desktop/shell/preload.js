@@ -40,14 +40,11 @@ function report(kind, a, b, c) {
   try { if (typeof window.__upd === 'function') window.__upd(kind, a, b, c); } catch (e) { /* the page's own error, not the shell's */ }
 }
 const ready = ipcRenderer.invoke('app:info').then((i) => { CURRENT_VERSION = (i && i.version) || ''; }).catch(() => {});
-let armedAt = 0;
-
 window.AlHayatNative = {
   versionCode: () => verCode(CURRENT_VERSION),
   versionName: () => CURRENT_VERSION,
-  /* The page's install button arms the shell first: an install that was not asked for from a press is
-     refused, which is the same rule the phone half carries. */
-  armUpdate: () => { armedAt = Date.now(); },
+  // Kept for page compatibility. Only the main-process dialog authorizes installation.
+  armUpdate: () => {},
   checkUpdate: async () => {
     await ready;
     let r = null;
@@ -75,11 +72,15 @@ window.AlHayatNative = {
     }
     return r;
   },
-  installUpdate: async (apk, sha256, size, version) => {
-    if (!armedAt || Date.now() - armedAt > 60000) throw new Error('this install was not asked for from the update row');
-    armedAt = 0;
-    await ipcRenderer.invoke('update:apply', { url: apk, sha256: sha256, size: size, version: version });
-    return true;
+  installUpdate: async () => {
+    try {
+      const result = await ipcRenderer.invoke('update:apply');
+      if (result && result.state === 'failed') report('failed', result.detail);
+      return !!(result && result.ok);
+    } catch (error) {
+      report('failed', error && error.message);
+      return false;
+    }
   }
 };
 

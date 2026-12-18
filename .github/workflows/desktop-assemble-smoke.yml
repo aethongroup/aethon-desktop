@@ -71,6 +71,11 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
 
+      - name: Renderer update requests do not choose what the shell installs
+        run: |
+          node --test tools/desktop/shell/test/update-install-authority.test.mjs
+          node tools/desktop/shell/test/update-bridge.test.mjs
+
       # Every refusal in assemble.mjs, fired. The file carried seven of them with no case at all until
       # 12 December: a refusal nobody has watched fail is a refusal that may never have worked. Each
       # case assembles from a tree broken in exactly one way and requires that exact message back, and

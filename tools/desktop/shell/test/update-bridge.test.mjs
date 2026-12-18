@@ -106,12 +106,18 @@ for (const [name, answer] of Object.entries(answers)) {
     'got ' + JSON.stringify(c).slice(0, 200));
 }
 
-// 3. An install that was not asked for from the row is refused.
+// 3. Page-supplied metadata does not cross the IPC boundary.
 {
-  const { win } = loadPreload({ invoke: async () => answers.available, on() {} });
-  let threw = false;
-  try { await win.AlHayatNative.installUpdate(row.url, row.sha256, row.size, row.version); } catch { threw = true; }
-  ok('an install nobody pressed for is refused', threw, 'installUpdate ran without armUpdate()');
+  const invocations = [];
+  const { win } = loadPreload({ invoke: async (...args) => {
+    invocations.push(args);
+    return { ok: false, state: 'declined' };
+  }, on() {} });
+  win.AlHayatNative.armUpdate();
+  const accepted = await win.AlHayatNative.installUpdate(row.url, row.sha256, row.size, row.version);
+  const sent = invocations.find(([channel]) => channel === 'update:apply');
+  ok('preload sends only an install request, not renderer data', sent && sent.length === 1);
+  ok('declining the native dialog does not report success', accepted === false);
 }
 
 // 4. The page answers both desktop-only answers instead of ignoring them.
