@@ -26,6 +26,8 @@ on:
     branches: [main]
     paths:
       - 'tools/desktop/**'
+      - 'tools/release/verify-desktop-updater-assets.py'
+      - 'tools/tests/desktop-updater-assets.sh'
       - '.github/workflows/desktop-release.yml'
       - '.github/workflows/desktop-assemble-smoke.yml'
       # A product's own caller can reintroduce the same faults - a caller's grant block, or the shape in
@@ -37,6 +39,8 @@ on:
     # publishes, deploys or dispatches, and its permissions block is contents: read.
     paths:
       - 'tools/desktop/**'
+      - 'tools/release/verify-desktop-updater-assets.py'
+      - 'tools/tests/desktop-updater-assets.sh'
       - '.github/workflows/desktop-release.yml'
       - '.github/workflows/desktop-assemble-smoke.yml'
       - '.github/workflows/*-desktop.yml'
@@ -75,6 +79,7 @@ jobs:
         run: |
           node --test tools/desktop/shell/test/update-install-authority.test.mjs
           node tools/desktop/shell/test/update-bridge.test.mjs
+          bash tools/tests/desktop-updater-assets.sh
 
       # Every refusal in assemble.mjs, fired. The file carried seven of them with no case at all until
       # 12 December: a refusal nobody has watched fail is a refusal that may never have worked. Each

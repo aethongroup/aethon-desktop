@@ -153,6 +153,9 @@ jobs:
           ls -l "$RUNNER_TEMP/draft"
           bash tools/release/verify-existing-draft.sh files "$RUNNER_TEMP/draft" "$RUNNER_TEMP/digests.txt"
 
+      - name: The updater manifest names the installer bytes attached to this draft
+        run: python3 tools/release/verify-desktop-updater-assets.py "$RUNNER_TEMP/draft" "$VERSION"
+
       - name: Every platform this release owes is on it
         shell: bash
         env:
