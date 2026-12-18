@@ -1332,7 +1332,12 @@ public class MainActivity extends Activity {
         settings.setSupportMultipleWindows(true);
         settings.setJavaScriptCanOpenWindowsAutomatically(true);
         this.web.addJavascriptInterface(new Bridge(), "OmniApp");
-        Native r0 = "full".equals(BuildConfig.FLAVOR) ? new NativeFull() : new Native();
+        // The notification centre is only declared by the sideload edition now (see
+        // app/src/sideload/AndroidManifest.xml). The bridge follows the manifest rather than the other way
+        // round: a build that registers NativeFull without the service declared would tell the page it has a
+        // panel that can never fill.
+        Native r0 = ("full".equals(BuildConfig.FLAVOR) || "sideload".equals(BuildConfig.FLAVOR))
+                ? new NativeFull() : new Native();
         this.nativeRef = r0;
         this.web.addJavascriptInterface(r0, "OmniNative");
         this.web.addJavascriptInterface(new UpdateBridge(this), "AethonUpdater");

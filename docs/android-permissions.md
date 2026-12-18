@@ -4,6 +4,54 @@ Every APK we publish, the permissions it actually declares, and the ones Google'
 guidance names. Read this before changing a manifest because a phone showed a warning, and update it
 when a product ships a new permission.
 
+## 2026-12-18: the CORTEX edition split, and a re-run of every row
+
+**The split, and why it must not be re-merged.** CORTEX ships in three editions from one source tree
+(`cortex-android-src/`), and the notification listener lives in exactly one of them:
+
+| edition | package id | notification listener | published? |
+| --- | --- | --- | --- |
+| `plain` | `com.aethon.omniverse` | no | yes - the feed row `cortex/android` |
+| `full` | `com.aethon.omniverse.full` | **no, since 2026-12-18** | yes - the feed row `cortex-full/android` |
+| `sideload` | `com.aethon.omniverse.sideload` | yes | **no** - no feed row, no install-page row |
+
+`BIND_NOTIFICATION_LISTENER_SERVICE` is one of the four permissions Google's Play Protect text names for
+"can request access to sensitive data", and the `full` edition - the one the feed serves - was measured
+carrying it on 5.87.3, as a uses-permission *and* as an exported `NotificationListenerService`
+(`com.aethon.omniverse.OmniNotifications`). The capability is real, so it was moved rather than deleted:
+the manifest now lives at `cortex-android-src/app/src/sideload/AndroidManifest.xml`, and
+`cortex-android-build.yml` fails any published edition that declares it again. Re-merging the two means
+putting a Play Protect block back in front of a browser install, which is the thing the 7 December report
+was about.
+
+**Every Android row re-read on 2026-12-18** from the artifacts with pyaxmlparser (feed
+`2026-12-18T14:17:44Z`). targetSdk 34 everywhere except both Al-Hayat builds at 33.
+
+| product | package | version | targetSdk | Play Protect's four | REQUEST_INSTALL_PACKAGES | MANAGE_EXTERNAL_STORAGE |
+| --- | --- | --- | --- | --- | --- | --- |
+| ALHAYAT | `com.datum.alhayat` | 2.7.7 | 33 | none | yes | no |
+| ALHAYAT-ROOM | `com.alhayat.room` | 1.5.26 | 33 | none | yes | no |
+| ALMAHDY | `com.aethon.almahdy` | 1.0.26 | 34 | none | yes | no |
+| CORTEX | `com.aethon.omniverse` | 5.87.7 | 34 | none | yes | yes |
+| CORTEX full | `com.aethon.omniverse.full` | 5.87.3 | 34 | **notification listener** | no | yes |
+| DATUM TV | `com.datum.tv` | 1.0.4 | 34 | none | no | no |
+| EON | `com.aethon.eon` | 1.12.28 | 34 | none | yes | no |
+| FERRY | `app.ferry` | 0.1.17 | 34 | none | yes | no |
+| FORGE | `dev.aethongroup.forge` | 1.0.44 | 34 | none | yes | no |
+| HUB | `group.datum.hub` | 1.1.20 | 34 | none | yes | no |
+| HUB 1.1.10 | `group.datum.hub` | 1.1.10 | 34 | none | no | no |
+| IDENT | `app.sentrix` | 2.2.71 | 34 | none | yes | no |
+| LUCID | `com.aethon.lucid` | 1.10.73 | 34 | none | yes | no |
+| NOUR | `com.aethon.nur` | 1.0.13 | 34 | none | yes | no |
+| ORION | `com.aethon.orion` | 0.5.2 | 34 | none | yes | no |
+| PRISM | `dev.aethongroup.prism` | 1.0.140 | 34 | none | yes | no |
+| REDLINE | `group.aethon.overdrive` | 0.8.43 | 34 | none | yes | no |
+| STASH | `com.aethon.stash` | 1.1.5 | 34 | none | yes | yes |
+
+RECEIVE_SMS, READ_SMS and ACCESSIBILITY appear in no build. The table below is the 10 December snapshot,
+kept because the numbers in it are what that day's artifacts carried; where it disagrees with the table
+above, the table above is the one read from a package.
+
 ## Where the numbers come from
 
 Read from the shipped artifact, not from source: `pyaxmlparser` on the release asset, which parses the

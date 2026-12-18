@@ -1,0 +1,32 @@
+# Permissions CORTEX (edition sideload) ships. Committed here so the expectation is reviewable in a diff.
+# source-of-record: this file. It is aethon-desktop's copy of what CORTEX (edition sideload) declares, read out of the
+#   APK named below, not out of the source tree - the two are different files because library
+#   manifests are merged in at build time. If CORTEX (edition sideload) has a repo of its own, that repo's manifest is
+#   the product's decision and this file is the copy; the guard prints the difference instead of
+#   settling it, and nobody edits this list to match an APK without the product saying so.
+# note: removed android.permission.POST_NOTIFICATIONS 725ff4e9 the owner's rule that nothing of ours appears in a notification: postNotification() posts nothing and returns false, the channel and the call that created it at start-up are gone, so the permission had nothing left to grant. Removed with the code in that commit, not on its own - this line is why the baseline no longer carries it.
+# baseline: cortex-full-android-v5.16.16, CORTEX-Full-Android-5.16.16-release.apk, 5,186,836 bytes, published 2026-12-09
+# 2026-12-18: BIND_NOTIFICATION_LISTENER_SERVICE removed from this edition. It is one of the four permissions
+# Google's Play Protect text names for "can request access to sensitive data", and this is the edition the feed
+# serves - measured carrying it on cortex-full 5.87.3. The capability moved to the sideload edition, which is
+# never published (app/src/sideload/AndroidManifest.xml, docs/android-permissions.md). This list is now the same
+# as the plain edition's apart from the package id.
+# package: com.aethon.omniverse.sideload
+# This edition is NOT published: no feed row, no install-page row. It carries the notification centre and the
+# one permission that goes with it, which is why it is kept out of anything a person is offered.
+
+android.permission.ACCESS_COARSE_LOCATION
+android.permission.ACCESS_FINE_LOCATION
+android.permission.ACCESS_WIFI_STATE
+android.permission.CAMERA
+android.permission.EXPAND_STATUS_BAR
+android.permission.FLASHLIGHT
+android.permission.INTERNET
+android.permission.MANAGE_EXTERNAL_STORAGE
+android.permission.READ_EXTERNAL_STORAGE
+android.permission.RECORD_AUDIO
+android.permission.REQUEST_DELETE_PACKAGES
+android.permission.REQUEST_INSTALL_PACKAGES
+android.permission.WRITE_EXTERNAL_STORAGE
+android.permission.WRITE_SETTINGS
+android.permission.BIND_NOTIFICATION_LISTENER_SERVICE

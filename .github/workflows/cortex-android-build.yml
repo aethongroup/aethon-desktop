@@ -37,7 +37,7 @@ on:
         default: 'https://cortex-datum.pages.dev'
         type: string
       edition:
-        description: 'plain (no notification listener, installs from a browser) or full (notification centre, own package id)'
+        description: 'plain or full - both publishable editions, neither declaring the notification listener. sideload carries the notification centre and is never published from this workflow.'
         required: true
         default: 'plain'
         type: string
@@ -466,7 +466,10 @@ jobs:
           # declared: an undeclared runtime permission is refused with no dialog at all. This is the build
           # half of "any permission requested at runtime must be declared in the manifest".
           WANT="INTERNET ACCESS_WIFI_STATE WRITE_SETTINGS EXPAND_STATUS_BAR FLASHLIGHT RECORD_AUDIO MANAGE_EXTERNAL_STORAGE READ_EXTERNAL_STORAGE WRITE_EXTERNAL_STORAGE REQUEST_DELETE_PACKAGES CAMERA ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION"
-          if [ "$EDITION" = "full" ]; then WANT="$WANT BIND_NOTIFICATION_LISTENER_SERVICE"; fi
+          # The notification listener is not in the published editions any more: it is declared by the
+          # sideload edition only (app/src/sideload/AndroidManifest.xml), which this workflow never publishes.
+          # BIND_NOTIFICATION_LISTENER_SERVICE is one of the four permissions Google's Play Protect text names
+          # for "can request access to sensitive data", and cortex-full 5.87.3 was measured carrying it.
           for p in $WANT; do
             grep -q "android.permission.$p" /tmp/badging.txt || { echo "FAIL: $p was dropped from the manifest"; exit 1; }
           done
@@ -479,19 +482,17 @@ jobs:
           MANIFEST_TXT=$(mktemp)
           "$AAPT" dump xmltree --file AndroidManifest.xml "$APK" > "$MANIFEST_TXT" 2>/dev/null \
             || { echo "COULD-NOT-RUN: aapt2 could not read the manifest out of $(basename "$APK"), so whether it declares the notification listener was not measured"; exit 3; }
-          if [ "$EDITION" = "plain" ]; then
-            if grep -q 'BIND_NOTIFICATION_LISTENER_SERVICE' /tmp/badging.txt; then
-              echo "FAIL: the plain build declares the notification listener; Play Protect blocks browser installs over it"; exit 1
-            fi
-            if grep -q 'OmniNotifications' "$MANIFEST_TXT"; then
-              echo "FAIL: the plain build still declares the notification listener service"; exit 1
-            fi
-            echo "plain: no notification listener, so no Play Protect block"
-          else
-            grep -q 'com.aethon.omniverse.OmniNotifications' "$MANIFEST_TXT" \
-              || { echo "FAIL: the full build lost the notification listener service"; exit 1; }
-            echo "full: notification listener present"
+          # Both published editions are held to the same bar now, and the assertion is inverted from what it
+          # was: until 2026-12-18 the full edition was REQUIRED to carry the listener, which is how the package
+          # the feed serves came to declare a permission Play Protect blocks browser installs over. A build
+          # that declares it again fails here rather than at somebody's phone.
+          if grep -q 'BIND_NOTIFICATION_LISTENER_SERVICE' /tmp/badging.txt; then
+            echo "FAIL: the $EDITION build declares the notification listener; Play Protect blocks browser installs over it, and the capability belongs in the sideload edition"; exit 1
           fi
+          if grep -q 'OmniNotifications' "$MANIFEST_TXT"; then
+            echo "FAIL: the $EDITION build still declares the notification listener service"; exit 1
+          fi
+          echo "$EDITION: no notification listener, so no Play Protect block"
           unzip -l "$APK" | grep -q 'assets/index.html' || { echo "FAIL: the APK carries no web layer"; exit 1; }
           if "$AAPT" dump xmltree --file AndroidManifest.xml "$APK" | grep -qi debuggable; then echo "FAIL: debuggable"; exit 1; fi
           python3 almahdy-android-src/gate/splashsize.py cortex-android-src/app/src/main/res

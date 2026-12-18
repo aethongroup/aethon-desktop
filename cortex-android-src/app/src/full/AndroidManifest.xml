@@ -1,21 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- The notification centre is a real feature, and the one declaration in
-         CORTEX that makes Google Play Protect block a browser install. Only the
-         Full build carries it, and only the Full build's bridge answers for it. -->
-    <!-- Only the full build declares the listener, so only it names the
-         permission that goes with it. -->
-    <uses-permission android:name="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" />
+    <!-- The notification centre moved out of this edition on 2026-12-18.
 
-    <application>
-        <service
-            android:name=".OmniNotifications"
-            android:exported="true"
-            android:label="@string/app_name"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService" />
-            </intent-filter>
-        </service>
-    </application>
+         It is a real feature - OmniNotifications mirrors arrivals into the shell - and the permission it
+         needs is one of the four Google's Play Protect text names for "can request access to sensitive
+         data". Measured on the published package, not inferred: cortex-full 5.87.3 carried
+         BIND_NOTIFICATION_LISTENER_SERVICE as a uses-permission and as an exported
+         NotificationListenerService, which is what makes a browser install of this edition trip that
+         warning. The plain edition never had it, so only the full one was affected.
+
+         So the edition split is now three, not two:
+           plain     what a browser install gets. No listener, no notification centre.
+           full      still its own package (com.aethon.omniverse.full) and still the edition the feed
+                     serves, with no listener: the capability that needed the sensitive permission is
+                     gone from anything a person is offered.
+           sideload  carries the listener, its own package id, and is not published to the feed or the
+                     install page. Built on request, for a device that is already ours to put things on.
+
+         Nothing in this file declares a permission any more. It stays as a file because the edition's
+         build needs a manifest source set to exist, and because the next person to read the tree should
+         find the reason here rather than in a commit message.
+    -->
 </manifest>

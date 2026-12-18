@@ -30,10 +30,14 @@ android {
                 "\"${project.findProperty('feedBase') ?: 'https://datum-dl.pages.dev'}\""
     }
 
-    // Two editions from one source. plain is what everyone installs from a
-    // browser: no notification listener, so Play Protect does not block it.
-    // full keeps the notification centre and carries its own id and label so
-    // the two can live side by side and update independently.
+    // Three editions from one source, since 2026-12-18.
+    // plain is what everyone installs from a browser: no notification listener, so Play Protect does not
+    // block it. full is the edition the feed serves: it carries its own id and label so the two can live
+    // side by side and update independently, and it no longer declares the notification listener - the
+    // permission that goes with it is one of the four Play Protect names for "sensitive data", and it has
+    // no business in a package a person is offered. sideload carries that capability, has its own id, and
+    // is never published to the feed or the install page. The split is written down in
+    // docs/android-permissions.md so nobody re-merges them by accident.
     flavorDimensions "edition"
     productFlavors {
         plain {
@@ -42,6 +46,10 @@ android {
         full {
             dimension "edition"
             applicationIdSuffix ".full"
+        }
+        sideload {
+            dimension "edition"
+            applicationIdSuffix ".sideload"
         }
     }
 
