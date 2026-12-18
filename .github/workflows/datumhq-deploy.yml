@@ -48,13 +48,6 @@ jobs:
           token: ${{ secrets.RELEASE_TOKEN }}
           path: datumhq
           fetch-depth: 0
-      - name: The token this job needs, read before it is used
-        # A lane that cannot read its token must refuse, not report clean. tools/ci/require-secret.sh
-        # exits 3 naming the secret and this reason when the value is empty or its probe fails, and
-        # leaves a marker the last step of this run asserts.
-        env:
-          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job publishes"
       - uses: actions/checkout@v4
         with:
           # THE HARNESS, FROM THIS RUN'S OWN COMMIT, NEVER FROM THE PRODUCT'S BRANCH. A check must not be
@@ -69,6 +62,18 @@ jobs:
           rm -rf tools
           cp -a harness/tools tools
           echo "tools/ is the harness copy from ${{ github.sha }}"
+      # THE TOKEN GUARD RUNS AFTER THE HARNESS LANDS, NOT BEFORE IT. It used to sit above the harness
+      # checkout and call tools/ci/require-secret.sh from a workspace that held only the product's tree, so
+      # run 50260385379 died with "bash: tools/ci/require-secret.sh: No such file or directory", exit 127 -
+      # a step naming a file that is not in the tree it runs in. The harness copy above creates tools/, and
+      # the first thing this job does with the token is the deploy, which is many steps below.
+      - name: The token this job needs, read before it is used
+        # A lane that cannot read its token must refuse, not report clean. tools/ci/require-secret.sh
+        # exits 3 naming the secret and this reason when the value is empty or its probe fails, and
+        # leaves a marker the last step of this run asserts.
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job publishes"
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
