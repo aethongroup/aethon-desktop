@@ -2100,13 +2100,26 @@ jobs:
           # last one so the reader can see whether the file is missing or merely late.
           for f in "IDENT-Setup-$WANT.exe" "IDENT-Linux-x64-$WANT.AppImage" "IDENT-Linux-x64-$WANT.deb"; do
             URL="https://github.com/${{ github.repository }}/releases/download/$t/$f"
+            # THE API IS ASKED FIRST, because it is the authority on whether the file exists and the download
+            # route is only the authority on whether it serves yet. On 2026-12-18 run 50264765580 asked the route
+            # six times over a minute and got 404 every time, and by the time I read the release the same file
+            # answered 200 - the asset was published the whole time. So: if the release lists the file, a 404
+            # from the route is propagation and the wait is long; if the release does not list it, that is a
+            # real absence and it fails at once, with no waiting.
+            LISTED=$(gh release view "$t" --repo "${{ github.repository }}" --json assets \
+              --jq ".assets[].name" 2>/dev/null | grep -Fx "$f" || true)
             CODE=""
-            for attempt in 1 2 3 4 5 6; do
-              CODE=$(curl -s -o /dev/null -w '%{http_code}' -L --max-time 60 "$URL" || echo 000)
-              echo "$f -> $CODE (ask $attempt)"
-              [ "$CODE" = "200" ] && break
-              sleep 10
-            done
+            if [ -n "$LISTED" ]; then
+              for attempt in $(seq 1 24); do
+                CODE=$(curl -s -o /dev/null -w '%{http_code}' -L --max-time 60 "$URL" || echo 000)
+                echo "$f -> $CODE (ask $attempt of 24; the release lists it, so this is the route catching up)"
+                [ "$CODE" = "200" ] && break
+                sleep 15
+              done
+            else
+              echo "$f is not in the release's asset list, so the route has nothing to serve and no wait will change that"
+              CODE="absent-from-release"
+            fi
             if [ "$CODE" != "200" ]; then
               echo "FAIL: $f answers $CODE from $t after six asks over a minute, so the release does not hold the file a person downloads"
               echo "the release's own asset list, so a missing file can be told from a route that is late:"
