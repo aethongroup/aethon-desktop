@@ -631,11 +631,16 @@ jobs:
           # The body is the release notes plus, when this run could not build it, the sentence that says the
           # phone package is missing and where it comes from.
           cat "$NOTES" /tmp/android-note.md > /tmp/release-notes.md
+          # --draft, because `gh release create <tag> <files>` creates the release first and uploads after: a
+          # published release becomes a place to finish an upload, and anyone who read it in that window got a
+          # hash for a file that was still being written. Measured on FORGE's mac 1.0.39 on 12 December - created
+          # public at 15:08:51Z, dmgs written at 15:09:16 and 15:09:17. The publish happens below, through the one
+          # script that counts non-empty assets against the family this tag belongs to.
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" artifacts/* --clobber
             gh release edit "$TAG" --notes-file /tmp/release-notes.md
           else
-            gh release create "$TAG" artifacts/* \
+            gh release create "$TAG" artifacts/* --draft \
               --title "DATUM hub $VERSION" \
               --notes-file /tmp/release-notes.md
           fi
@@ -658,8 +663,13 @@ jobs:
               "false "*) break ;;
             esac
             if [ "$attempt" = 1 ]; then
-              echo "the release exists but is not public ($STATE); publishing the draft"
-              gh release edit "$TAG" --draft=false || echo "gh release edit --draft=false refused; reading the state again"
+              echo "the release exists but is not public ($STATE); handing it to the publisher"
+              # THE PUBLISHER, NOT A BARE DRAFT FLIP. tools/release/publish-platforms.sh reads the platforms this
+              # tag family must carry out of tools/release/products.json, counts the assets that actually have
+              # bytes, and refuses - leaving the release a draft - when one is missing or empty. A bare
+              # `gh release edit --draft=false` publishes whatever happens to be attached, which is the same
+              # defect one step later.
+              bash tools/release/publish-platforms.sh "$TAG" || echo "publish-platforms refused; reading the state again"
             fi
             sleep 5
           done
