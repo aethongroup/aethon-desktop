@@ -286,7 +286,8 @@ jobs:
         run: |
           set -euo pipefail
           bash tools/release/ask-feed-rebuild.sh --self-test
-          bash tools/release/ask-feed-rebuild.sh
+          # Through the wrapper: exit 4 is lateness and must not read as a failed build.
+          bash tools/release/feed-ask-step.sh "whether the download feed carries the release this run published" --
           for os in windows linux mac; do
             if [ "$os" = mac ] && [ -n "${ALLOW_MISSING:-}" ]; then
               echo "note: allow_missing is ${ALLOW_MISSING}, so the feed is not expected to carry a new macOS row"

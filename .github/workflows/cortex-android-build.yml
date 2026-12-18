@@ -920,7 +920,8 @@ jobs:
           # never catches up are different problems, and only the row tells them apart. The ask is allowed
           # to fail here and say so; what decides this step is the row read below.
           set +e
-          bash tools/release/ask-feed-rebuild.sh
+          # Through the wrapper: exit 4 is lateness and must not read as a failed build.
+          bash tools/release/feed-ask-step.sh "whether the download feed names the CORTEX release this run published" --
           ask=$?
           set -e
           echo "the ask to rebuild exited $ask; the verdict below is the row's, not the ask's"

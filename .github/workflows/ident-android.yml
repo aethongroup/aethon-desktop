@@ -820,7 +820,10 @@ jobs:
           # number exists to make impossible.
           FEED_REBUILD_WAIT_SECONDS: 900
           FEED_WAIT_SECONDS: 600
-        run: bash tools/release/ask-feed-rebuild.sh
+        # Through the wrapper: ask-feed-rebuild.sh's exit 4 is "the feed is readable and still names an older
+        # release", which is lateness, not a wrong publish. Called directly, GitHub reads that as a failed step
+        # and a build goes red for being behind. The wrapper emits ::warning:: and exits 0 for it.
+        run: bash tools/release/feed-ask-step.sh "whether the download feed names the IDENT release this run published" --
 
       - name: The feed names the version the APK carries
         shell: bash

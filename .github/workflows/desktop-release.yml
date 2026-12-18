@@ -2230,7 +2230,8 @@ jobs:
           # row stayed on 2.6.17. The finish asks for the full list itself rather than leaving it to whoever
           # remembers.
           if [ "${{ inputs.platforms }}" != "all" ]; then export FULL_RELEASE_LIST=1; fi
-          bash tools/release/ask-feed-rebuild.sh
+          # Through the wrapper: exit 4 is lateness and must not read as a failed build.
+          bash tools/release/feed-ask-step.sh "whether the download feed carries the release this run published" --
           # The ask proves a request was made; this proves the feed agrees afterwards, for each platform
           # that should be on it. A release that is public and a feed that still names the previous
           # version is the failure that cost three agents a night with every status green.
