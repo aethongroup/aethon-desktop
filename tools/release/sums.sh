@@ -12,6 +12,18 @@ TAG=${1:?usage: sums.sh <tag> [repo]}
 REPO=${2:-aethongroup/redline-downloads}
 : "${GH_TOKEN:?no token: set GH_TOKEN to a token that can read and write $REPO}"
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
+# A RELEASE THAT DOES NOT EXIST YET IS A DIFFERENT FACT FROM A BROKEN LIST, and gh's own answer for it is a
+# bare "gh: Not Found (HTTP 404)". Measured 2026-12-18 on REDLINE Android release run 50402092780: the
+# combined-sums step asked for v0.8.47, the shared release did not exist because the desktop lane that
+# creates it was red on its own accent gate, and the run reported a 404 with no tag and no reason. The
+# lanes publish into one release per version - this step runs after both - so the honest answer names the
+# tag, the repository, and which lane has to have published first.
+if ! gh api "repos/$REPO/releases/tags/$TAG" >/dev/null 2>&1; then
+  echo "FAIL: $REPO has no release tagged $TAG, so there is nothing to write a combined SHA256SUMS.txt into."
+  echo "      This step runs after both lanes have published into that one release; if it is missing, the lane"
+  echo "      that creates it has not published for this version yet, and this is an ordering fact, not a bad list."
+  exit 1
+fi
 gh api "repos/$REPO/releases/tags/$TAG" \
   --jq '.assets[]|select(.name|test("\\.sha256$")|not)|select(.name!="SHA256SUMS.txt")|"\(.digest // "none")  \(.name)"' \
   > "$TMP/list.txt"
