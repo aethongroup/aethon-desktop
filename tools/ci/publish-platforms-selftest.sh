@@ -31,6 +31,13 @@ case "${1:-} ${2:-}" in
   "api "*) cat "${RELJSON:?}"; exit 0 ;;
   "release edit")
     printf '%s\n' "$*" >> "${EDITS:?}"; exit 0 ;;
+  "release list")
+    # The version-forward guard, added inside publish-platforms.sh on 2026-12-18, reads the product's newest
+    # public release before it will publish anything. The stub did not answer that call, so every case below
+    # exited 2 with "stub gh: unhandled" - the guard was in the file and its fixture could not see it. The
+    # fixtures declare no public release of their own family, which is the honest default (nothing older than
+    # the tag under test), and a case that needs a newer release sets RELEASELIST to a JSON array.
+    if [ -n "${RELEASELIST:-}" ]; then cat "$RELEASELIST"; else printf '[]\n'; fi; exit 0 ;;
 esac
 echo "stub gh: unhandled: $*" >&2; exit 1
 STUB

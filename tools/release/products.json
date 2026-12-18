@@ -94,7 +94,30 @@
      ".apk.sha256"
     ]
    },
-   "_note": "The Android edition of CORTEX, tag cortex-android-v<version>. Declared 2026-12-17: until then cortex-android-build.yml created its release with no --draft, so it was public the moment the APK was attached and no gate was ever asked. The desktop side of CORTEX is NOT this family and is not declared here: cortex-desktop-v releases are decided by tools/release/publish-gate.sh through cortex-desk-publish.yml, a different gate on a different tag, and the per-version desk workflows (cortex-desk-578/579/581/584) publish on tags of their own."
+   "_note": "The Android edition of CORTEX, tag cortex-android-v<version>. Declared 2026-12-17: until then cortex-android-build.yml created its release with no --draft, so it was public the moment the APK was attached and no gate was ever asked. The desktop side of CORTEX is NOT this family and is not declared here: cortex-desktop-v releases are their own family (see cortex-desktop in this file) and are published by tools/release/publish-platforms.sh through cortex-desk-publish.yml, a different gate on a different tag, and the per-version desk workflows (cortex-desk-578/579/581/584) publish on tags of their own."
+  },
+  "cortex-desktop": {
+    "platforms": [
+      "windows",
+      "linux",
+      "mac"
+    ],
+    "assets": {
+      "windows": [
+        ".exe",
+        ".exe.sha256"
+      ],
+      "linux": [
+        ".AppImage",
+        ".AppImage.sha256",
+        ".deb",
+        ".deb.sha256"
+      ],
+      "mac": [
+        ".dmg"
+      ]
+    },
+    "_note": "The CORTEX desktop family, tag cortex-desktop-v<version>. Declared 2026-12-18 from the releases themselves: cortex-desktop-v5.87.2 carries CORTEX-Setup-5.87.2-37.exe and its .sha256, CORTEX-Linux-5.87.2-amd64.deb and -x86_64.AppImage each with a .sha256, CORTEX-macOS-arm64.dmg and CORTEX-macOS-x64.dmg. The mac sidecar is ONE file for the whole set (CORTEX-<version>-mac.sha256), so mac declares the .dmg alone; requiring a .dmg.sha256 suffix would refuse every release of this family. Until today this family had no declaration at all, and its publisher was tools/release/publish-gate.sh called with three positional arguments by a gate that takes --tag/--version/--expect - a permanent exit 64. 5.87.3 and 5.87.4 went public anyway, each carrying the linux files only, because nothing read this line: a declaration is what makes that impossible."
   },
   "cortex-full-android": {
    "platforms": [

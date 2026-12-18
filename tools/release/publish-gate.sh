@@ -25,6 +25,17 @@
 #                             "identity":"build-identity-win.json"}, ...]
 # Without --apply it measures and prints the verdict; nothing is published. With --apply it publishes only
 # on a pass. Both endings print one line per container and a final verdict line.
+#
+# WHICH CONTRACT THIS FILE SERVES, said here so the next person does not bend the other one. This gate is for
+# the families whose lanes write build-identity-<container>.json and whose caller can name each container's
+# exact asset: it asserts identity, not just presence, and it needs an expectations file written by a caller
+# that runs after every leg. It is NOT the fleet's publisher. tools/release/publish-platforms.sh is, and it is
+# the one to reach for first: it takes the tag positionally, reads the platforms and file suffixes the family
+# declares in tools/release/products.json, checks that each platform's files carry bytes, and carries the
+# version-forward guard. On 2026-12-18 CORTEX desktop was moved from here to that script: no CORTEX desk leg
+# writes an identity file, and cortex-desk-publish.yml passed three positional arguments to a gate that takes
+# --tag/--version/--expect, so the call exited 64 every time and that family's desktop had never been published.
+# If a family has no identity files, it belongs on publish-platforms.sh, not here.
 set -u
 
 TAG=""; VERSION=""; EXPECT=""; APPLY=0; JSON=0

@@ -385,20 +385,15 @@ jobs:
             echo "the release body already carries the macOS provenance block"
           fi
 
-      - name: Publish the release only when every platform is on it
+      # The mac leg no longer publishes, and must not: cortex-desk-publish.yml is the one publisher for this
+      # family, and a second caller is how two legs each decided a release was complete from what they could
+      # see. Removed 2026-12-18 with the move to tools/release/publish-platforms.sh, whose own header says why
+      # one writer decides "is this release complete". This leg uploads its dmg and its sha256, and stops.
+      - name: This leg does not publish
         if: inputs.publish == true
         shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          FEED_BASE: https://datum-dl.pages.dev
         run: |
-          set -euo pipefail
-          # The gate is one script, called here and from cortex-desk-publish.yml, so a release has one
-          # publisher rather than one per platform. Exit 0 published, 3 waiting for a leg, 1 this gate
-          # cannot pass - never 0 on a refusal.
-          : "${GITHUB_WORKSPACE:?GITHUB_WORKSPACE is required - Actions sets it; outside CI export it to the repo root (git rev-parse --show-toplevel)}"
-          bash "$GITHUB_WORKSPACE/tools/release/publish-gate.sh" \
-            "$TAG" "$VERSION" "${{ inputs.allow_missing }}"
+          echo "the dmg and its sha256 are on $TAG; publishing is cortex-desk-publish.yml's decision, not this leg's"
 
       - uses: actions/upload-artifact@v4
         with:

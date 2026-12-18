@@ -86,21 +86,52 @@ jobs:
           TAG="${{ inputs.tag }}"
           [ -n "$TAG" ] || TAG="cortex-desktop-v$VERSION"
           echo "$TAG / $VERSION / allow_missing=${ALLOW:-none}"
-          # Exit 0 published, 3 waiting for a leg, 1 this gate cannot pass. A refusal never exits 0.
+          # THE PUBLISHER, NOT A BARE DRAFT FLIP. tools/release/publish-platforms.sh reads the platforms this
+          # tag's family declares in tools/release/products.json, reads the release's own assets, and publishes
+          # only when every one of them is there with bytes. It replaced tools/release/publish-gate.sh here on
+          # 2026-12-18: that gate asserts build-identity-<container>.json on every leg, and no CORTEX desk leg
+          # writes one, so the call was a permanent exit 64 (it took --tag/--version/--expect while this file
+          # passed three positionals) and CORTEX desktop could never be published through it. What is not lost:
+          # the declaration still decides which platforms must ship together, a missing platform is still
+          # refused, and the version-forward guard now runs inside publish-platforms.sh.
+          #
+          # allow_missing keeps its meaning as data rather than as an override: when a person names a platform,
+          # the release's own platform set is written from the assets it actually carries, and only then may a
+          # release go public with that platform absent - the page says what it does not have.
           rc=0
-          bash tools/release/publish-gate.sh "$TAG" "$VERSION" "$ALLOW" > /tmp/publish-gate.txt 2>&1 || rc=$?
+          if [ -n "${ALLOW:-}" ]; then
+            echo "allow_missing=${ALLOW}: writing the release's platform set from the assets it carries, so the page names what it does not have"
+            bash tools/release/annotate-platforms.sh "$TAG" --repo "$GITHUB_REPOSITORY" >/tmp/annotate.txt 2>&1 || rc=$?
+            cat /tmp/annotate.txt
+            [ "$rc" = "0" ] || { echo "::error::FAIL: the platform set could not be written onto $TAG (annotate-platforms.sh exit $rc), so nothing was published"; exit "$rc"; }
+            rc=0
+          fi
+          if [ "${VERIFY_ONLY:-}" = "true" ]; then
+            bash tools/release/publish-platforms.sh "$TAG" --repo "$GITHUB_REPOSITORY" --verify-only > /tmp/publish-gate.txt 2>&1 || rc=$?
+          else
+            bash tools/release/publish-platforms.sh "$TAG" --repo "$GITHUB_REPOSITORY" > /tmp/publish-gate.txt 2>&1 || rc=$?
+          fi
           cat /tmp/publish-gate.txt
-          # Through the adapter. The gate's own comment says 3 means "waiting for a leg" - it has not
-          # judged the publish, it has said it cannot yet. Read as a runner red, that became "the CORTEX
-          # desktop publish failed" when the truth was one leg had not landed.
-          bash tools/release/gate-exit.sh "the publish gate for $TAG" "$rc" /tmp/publish-gate.txt || exit $?
+          case "$rc" in
+            0) echo "the release is public with every platform its family declares" ;;
+            # 3 is the publisher saying a declared platform is missing and the release does not name it. That is
+            # not a pass and not a crash: the release stays a draft, and the run says which of the two it was.
+            3) echo "::error::title=$TAG stays a draft::a platform the cortex-desktop family declares is missing from $TAG and the release's platform set does not name it, so nothing was published. Run annotate-platforms.sh with allow_missing, or wait for the missing leg."; exit 3 ;;
+            *) echo "::error::FAIL: publish-platforms refused to publish $TAG (exit $rc), so it stays a draft rather than going public with an incomplete set"; exit "$rc" ;;
+          esac
 
       - name: The routes agree with what was just published
         shell: bash
         env:
           ALLOW: ${{ inputs.allow_missing }}
-          WIN_TAG: ${{ steps.gate.outputs.windows_tag }}
-          REDRAFT_ON_FAIL: ${{ steps.gate.outputs.undrafted_by_run }}
+          # The publisher verified THIS tag, and the Windows installer is uploaded to this tag (cortex-desk-584.yml
+          # creates cortex-desktop-v<version> as a draft carrying the .exe). The old gate reported a separate
+          # windows tag because it sampled the -r<N> releases; publish-platforms.sh does not, so the tag the route
+          # check is held to is the tag that was published.
+          WIN_TAG: ${{ inputs.tag || format('cortex-desktop-v{0}', inputs.version) }}
+          # Nothing pulls a release back to draft on a route readback any more: the release is the authority for
+          # whether the bytes are downloadable, and the feed is confirmed afterwards (ruling, 2026-12-18).
+          REDRAFT_ON_FAIL: ''
           GH_REPO: ${{ github.repository }}
           ROUTE_HOST: ${{ vars.DL_WORKER_HOST }}
           VERIFY_ONLY: ${{ inputs.verify_only }}
