@@ -62,8 +62,13 @@ excluded, report_exclusions = _fetch_rules()
 # The previous pin was alhayat-web-2.6.13 (911,174 bytes, f1d44e3f...). It was correct for its cut;
 # the page has moved four cuts since, and a build against the old pin would have packaged a page
 # nobody had tested, which is the guard working.
-PINNED_SHA256 = 'e1f98e257bc233e4908635a22b36b73a1c8ce9b9e685dae95c8865cd88e11c79'
-PINNED_BYTES = 896057
+#   Re-pinned 2026-12-18 for the update row: the page now says its answer when a check finds nothing newer,
+#   with the version it compared. https://alhayat-789.pages.dev/ answered 200, 899,974 bytes,
+#   sha256 3779624525049890ece2ed339af0105b0d1f70a12b2d03fd1a427d0e2d551d98 at 19:44 EET, its stamp still
+#   reads alhayat-web-2.7.7, and those are the bytes of site/index.html at bench-alhayat 2e63b9e. The deploy
+#   that served them is run 50352448967, and the host readback in that run is what makes the two the same.
+PINNED_SHA256 = '3779624525049890ece2ed339af0105b0d1f70a12b2d03fd1a427d0e2d551d98'
+PINNED_BYTES = 899974
 PINNED_STAMP = 'alhayat-web-2.7.7'
 PRODUCT = 'Al-Hayat'
 UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
