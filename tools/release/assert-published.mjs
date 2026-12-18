@@ -8,7 +8,9 @@
  * repo: the tag is there, the assets are there, the build log is green.
  *
  * So after every publish step: the release must not be a draft, it must have a published_at, every
- * asset must answer with bytes from outside, and every asset must carry its .sha256 sibling.
+ * asset must answer with bytes from outside, and every payload must be covered by a digest file that
+ * names it. Not every file on a release is a payload: a build identity document, a build log or an
+ * updater manifest is evidence or a feed document, and is exempt by name (see isEvidence below).
  *
  * Usage
  *   node tools/release/assert-published.mjs --tag forge-desktop-v1.0.16 \
@@ -27,7 +29,7 @@ const tag = arg('tag');
 const repo = arg('repo', process.env.GITHUB_REPOSITORY || 'aethongroup/aethon-desktop');
 const routes = all('route');
 const requireList = (arg('require', '') || '').split(',').map((s) => s.trim()).filter(Boolean);
-if (!tag) { console.log('usage: assert-published.mjs --tag <tag> [--repo o/n] [--route url]... [--require a,b]'); process.exit(2); }
+if (!tag && !argv.includes('--self-test')) { console.log('usage: assert-published.mjs --tag <tag> [--repo o/n] [--route url]... [--require a,b]'); process.exit(2); }
 
 const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '';
 const api = (path, withToken) => {
@@ -49,6 +51,73 @@ const probe = (url, withToken) => {
 let bad = 0;
 const fail = (m) => { console.log('FAIL: ' + m); bad = 1; };
 const ok = (m) => console.log('PASS: ' + m);
+
+/* What counts as a payload, and what does not.
+   A digest file makes a payload checkable. A checksum file is not itself a payload: older releases ship
+   it as sha256.txt or SHA256SUMS.txt rather than as <asset>.sha256. And three shapes on a release are
+   evidence or a feed document rather than something a person downloads and runs:
+     build-identity-<os>.json     the identity document the release is read back from
+     *.log, *.build.txt           build diagnostics kept beside the release
+     latest.yml / latest-<x>.yml  electron-updater's manifest, which carries the installer's own sha512
+   The default stays "a digest is required": a name matching nothing here is a payload until proven
+   otherwise, so a new installer type still has to ship its digest.
+   Measured 2026-12-18: lucid-desktop-v1.10.73 (three identity documents and a windows probe log) and
+   eon-desktop-v1.12.29 (latest.yml and a windows build note) were both failed by the old rule while all
+   fourteen and eight of their assets answered 206 from outside and every installer was covered. */
+const isSum = (n) => /\.sha256$/i.test(n) || /^(sha-?256sums?|sha256)\.txt$/i.test(n);
+const isEvidence = (n) => /^build-identity-[a-z0-9._-]*\.json$/i.test(n)
+  || /\.log$/i.test(n) || /\.build\.txt$/i.test(n)
+  || /^latest(-[a-z0-9._-]+)?\.ya?ml$/i.test(n);
+const digestRequired = (n) => !isSum(n) && !isEvidence(n);
+const digestGaps = (assets, sumText) => {
+  const sums = assets.filter((a) => isSum(a.name));
+  const payloads = assets.filter((a) => digestRequired(a.name));
+  const gaps = [];
+  for (const a of payloads) {
+    const exact = assets.some((x) => x.name === a.name + '.sha256');
+    const listed = sumText.includes(a.name);
+    if (!exact && !listed) gaps.push({ name: a.name, sums: sums.map((x) => x.name) });
+  }
+  return { gaps, payloads, sums };
+};
+
+if (argv.includes('--self-test')) {
+  /* Fixtures, no network: the rule has to fail on a payload without a digest and pass on evidence
+     without one, or it is not a gate but a shape nobody can satisfy. */
+  const cases = [];
+  const check = (name, assets, sumText, wantGaps) => {
+    const got = digestGaps(assets, sumText).gaps.map((g) => g.name);
+    const okCase = JSON.stringify(got) === JSON.stringify(wantGaps);
+    console.log((okCase ? 'PASS self-test: ' : 'SELF-TEST FAIL: ') + name
+      + (okCase ? '' : ` - gaps ${JSON.stringify(got)}, expected ${JSON.stringify(wantGaps)}`));
+    cases.push(okCase);
+  };
+  const inst = (n) => ({ name: n, size: 1000, browser_download_url: 'https://example.invalid/' + n });
+  check('an installer with no digest fails',
+    [inst('LUCID-1.10.73.AppImage')], '', ['LUCID-1.10.73.AppImage']);
+  check('an installer with its own .sha256 sibling passes',
+    [inst('LUCID-1.10.73.AppImage'), inst('LUCID-1.10.73.AppImage.sha256')], 'abc  LUCID-1.10.73.AppImage', []);
+  check('an installer named inside SHA256SUMS.txt passes',
+    [inst('LUCID-1.10.73.AppImage'), inst('SHA256SUMS.txt')], 'abc  LUCID-1.10.73.AppImage', []);
+  check('an installer a digest file does not name still fails',
+    [inst('LUCID-1.10.73.AppImage'), inst('LUCID.Setup.1.10.73.exe.sha256')], 'abc  LUCID.Setup.1.10.73.exe',
+    ['LUCID-1.10.73.AppImage']);
+  check('a build identity document needs no digest',
+    [inst('build-identity-linux.json'), inst('build-identity-mac.json')], '', []);
+  check('a windows probe log needs no digest',
+    [inst('LUCID-1.10.73-windows-probe.log')], '', []);
+  check('a windows build note needs no digest',
+    [inst('EON-1.12.29-windows.build.txt')], '', []);
+  check('the updater manifest needs no digest',
+    [inst('latest.yml'), inst('latest-linux.yml')], '', []);
+  check('an installer type nobody has shipped yet still needs one',
+    [inst('LUCID-1.10.73.msi')], '', ['LUCID-1.10.73.msi']);
+  check('a release of evidence only has no gaps',
+    [inst('build-identity-win.json'), inst('latest.yml')], '', []);
+  if (cases.some((c) => !c)) { console.log(`SELF-TEST FAIL: ${cases.filter((c) => !c).length} of ${cases.length} case(s)`); process.exit(1); }
+  console.log(`selftest: ${cases.length}/${cases.length} case(s) behaved`);
+  process.exit(0);
+}
 
 let rel;
 try {
@@ -90,35 +159,25 @@ for (const want of requireList) {
   if (!names.includes(want)) fail(tag + ' is missing the required asset ' + want);
 }
 
-// A checksum file is not a payload: it is the thing that makes the payload checkable, and older
-// releases ship it as sha256.txt or SHA256SUMS.txt rather than as <asset>.sha256.
-const isSum = (n) => /\.sha256$/i.test(n) || /^(sha-?256sums?|sha256)\.txt$/i.test(n);
 const fetchText = (url) => {
   try { return execFileSync('curl', ['-sSL', '--max-time', '25', url], { encoding: 'utf8' }); } catch { return ''; }
 };
-
-/* Every payload has to be covered by a digest file that actually names it.
-   Counting alone is not enough in either direction: one SHA256SUMS.txt beside three APKs is a correct
-   release whose counts disagree, and three APKs beside two digests is an unservable one whose counts
-   almost agree. What decides is whether the digest file names the payload - the old check accepted any
-   sum file as a sibling for every asset, so a release could pass with one artifact of three covered.
-   Measured 2026-12-16 on datum-tv-android-v1.0.2: one APK and no digest at all. */
-const payloads = assets.filter((a) => !isSum(a.name));
 const sums = assets.filter((a) => isSum(a.name));
 const sumText = sums.map((x) => fetchText(x.browser_download_url)).join('\n');
-for (const a of payloads) {
-  const exact = names.includes(a.name + '.sha256');
-  const listed = sumText.includes(a.name);
-  if (!exact && !listed) {
-    fail(a.name + ' has no digest naming it' + (sums.length
-      ? ` (the release carries ${sums.length} digest file(s): ${sums.map((x) => x.name).join(', ')}, and none names this artifact)`
-      : ' (the release carries no digest file at all)')
-      + ', so its download route would serve a digest nobody can check');
-  }
+const graded = digestGaps(assets, sumText);
+for (const g of graded.gaps) {
+  fail(g.name + ' has no digest naming it' + (g.sums.length
+    ? ` (the release carries ${g.sums.length} digest file(s): ${g.sums.join(', ')}, and none names this artifact)`
+    : ' (the release carries no digest file at all)')
+    + ', so its download route would serve a digest nobody can check');
 }
-if (payloads.length && sums.length) {
-  console.log(`  ${payloads.length} artifact(s), ${sums.length} digest file(s); each artifact is checked against the digest files that name it`);
-  if (sums.some((x) => x.size > 0) && !sumText.trim()) fail('the digest file(s) could not be read, so whether each artifact is covered by one was not measured - COULD-NOT-MEASURE, not a pass');
+const evidence = assets.filter((a) => isEvidence(a.name));
+if (evidence.length) {
+  console.log(`  ${evidence.length} file(s) are evidence or feed documents, not payloads, so no digest is asked of them: ${evidence.map((x) => x.name).join(', ')}`);
+}
+if (graded.payloads.length && sums.length) {
+  console.log(`  ${graded.payloads.length} payload(s), ${sums.length} digest file(s); each payload is checked against the digest files that name it`);
+  if (sums.some((x) => x.size > 0) && !sumText.trim()) fail('the digest file(s) could not be read, so whether each payload is covered by one was not measured - COULD-NOT-MEASURE, not a pass');
 }
 for (const a of assets) {
   if (a.size < 1) fail(a.name + ' is uploaded with zero bytes');

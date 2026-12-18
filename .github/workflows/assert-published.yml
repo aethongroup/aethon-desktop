@@ -54,6 +54,8 @@ jobs:
           fi
           echo "asserting $TAG"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+      - name: The rule itself, on fixtures
+        run: node tools/release/assert-published.mjs --self-test
       - name: The release is published and its bytes answer from outside
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
