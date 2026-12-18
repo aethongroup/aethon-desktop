@@ -224,9 +224,18 @@ jobs:
           [ -n "$have" ] || {
             echo "FAIL: $TAG carries no $ASSET. The tag is published and the zip is not on it, so prism/web resolves to a release with nothing to download - that is the state that left the install page with no rows on 2026-12-12. Nothing in this job uploaded a file onto $TAG."; exit 1; }
           WANT=$(sha256sum "$ZIP" | cut -d' ' -f1)
-          [ "${have#sha256:}" = "$WANT" ] || {
-            echo "FAIL: $TAG carries $ASSET with digest $have, and the zip this job built is $WANT"; exit 1; }
-          echo "PASS: $TAG carries $ASSET (${have#sha256:})"
+          # What is compared is the content, not the archive's digest. A zip's sha256 carries every entry's
+          # mtime and the order the entries were written, so a rebuild of an unchanged tree hours later has
+          # a different digest and identical content - and on 2026-12-18 that refused an honest rebuild of
+          # vc92c1c2 whose only difference was version.json's source_commit. tools/release/zip-same-content.sh
+          # compares every entry's name and its own sha256 plus the fields that say what this artifact is
+          # (build, version, server, id_def); a changed entry or a changed identity still refuses, and a
+          # differing source_commit alone is printed as a divergence rather than swallowed or refused.
+          rm -rf /tmp/pubzip && mkdir -p /tmp/pubzip
+          gh release download "$TAG" --repo ${{ github.repository }} --pattern "$ASSET" --dir /tmp/pubzip \
+            || { echo "COULD-NOT-RUN: $TAG lists $ASSET and it could not be downloaded, so nothing about its content was compared"; exit 3; }
+          bash tools/release/zip-same-content.sh "/tmp/pubzip/$ASSET" "$ZIP"
+          echo "PASS: $TAG carries $ASSET, and its content is this build's (${have#sha256:})"
           # The route is what a person's download follows, so the route is what gets read: cold, with the
           # edge cache bypassed. A tag page that exists is not a file that downloads.
           #
