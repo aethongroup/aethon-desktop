@@ -69,6 +69,11 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Every generated copy is the one its source builds
+        # On 2026-12-18 this was the only thing that noticed: ident-web/index.html had been restamped and
+        # android/sentrix/assets/index.html had not, so the APK would have shipped a page claiming a build the
+        # tree did not have. The check existed and nothing ran it on that push. It runs here now.
+        run: node tools/release/generated-copies.mjs
       - name: The tree is what the console at HEAD builds
         # 16 Dec: the native-dialog sweep landed in ident-console/src and regenerated ident-web/index.html in
         # the same commit, so a stamp written before that sweep described the pre-sweep page. The deploy's own

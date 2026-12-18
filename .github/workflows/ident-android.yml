@@ -216,6 +216,10 @@ jobs:
         run: |
           set -euo pipefail
           sh tools/release/gate/web-parity.sh --own-page android/sentrix/assets
+          # The page this APK packages is generated from the console's own page, and on 2026-12-18 the
+          # web copy was restamped while this one still claimed the old build. Nothing ran this check on
+          # that push, so it runs here, before anything is compiled.
+          node tools/release/generated-copies.mjs
 
       - name: The marks are the console's own, not copies somebody made once
         shell: bash
