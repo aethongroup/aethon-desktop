@@ -1766,7 +1766,18 @@ public class MainActivity extends Activity {
         @Override
         @JavascriptInterface
         public boolean hasNotificationCentre() {
-            return true;
+            /* ANSWERED FROM THE MANIFEST, NOT FROM THE CLASS. Until 2026-12-18 this returned true because this
+               class existed - and the class exists in every edition. When the listener moved to the sideload
+               edition, the full edition kept the bridge and lost the service, so it told the page it had a
+               notification centre, the page called into a listener that was never declared, and its JS died
+               before it painted: run 50322644818, "the page never ran its own JS", while the plain edition on
+               the same gate passed that row. A build that declares no service must answer false. */
+            try {
+                return MainActivity.this.getPackageManager().getServiceInfo(
+                        new android.content.ComponentName(MainActivity.this, OmniNotifications.class), 0) != null;
+            } catch (Exception e) {
+                return false;
+            }
         }
 
         @JavascriptInterface
