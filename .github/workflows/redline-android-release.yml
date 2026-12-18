@@ -364,7 +364,12 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-        run: bash tools/release/sums.sh "v${{ inputs.version }}"
+        # THE TAG THIS LANE PUBLISHED, NOT A SHARED ONE. Every lane publishes into its own release -
+        # redline-android-v<version> is set at the top of this file and used by the publish step - so asking
+        # sums.sh for "v<version>" asked for a release that never exists: measured 2026-12-18, release run
+        # 50402092780 died with a bare "gh: Not Found (HTTP 404)" after the build and gate had both passed.
+        # The list is still built from the release API after publication and still proved against it.
+        run: bash tools/release/sums.sh "redline-android-v${{ inputs.version }}"
 
 
       - name: Say in the release body what these bytes are and where they came from

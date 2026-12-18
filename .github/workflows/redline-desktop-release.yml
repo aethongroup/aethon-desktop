@@ -380,7 +380,11 @@ jobs:
         if: inputs.publish == 'true'
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-        run: bash tooling/tools/release/sums.sh "v${{ inputs.version }}"
+        # The tag this lane published, for the same reason as the Android lane: the release is
+        # redline-desktop-v<version> (set above and used by publish-platforms.sh), and asking for "v<version>"
+        # asked for a release that never exists - measured 2026-12-18, run 50403073338, all three builds green
+        # and the release job red on a bare "gh: Not Found (HTTP 404)".
+        run: bash tooling/tools/release/sums.sh "redline-desktop-v${{ inputs.version }}"
       - name: Every secret this run needed was read through the guard
         if: always()
         # The half that survives the next workflow: a run that never called the guard cannot report
