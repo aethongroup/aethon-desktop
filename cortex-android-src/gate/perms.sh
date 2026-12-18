@@ -202,6 +202,19 @@ for p in CAMERA ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION RECORD_AUDIO; do
 done
 
 echo "=== cold start"; adb logcat -c
+# THE HOME CHOOSER IS NOT THE APP. CORTEX declares android.intent.category.HOME on purpose (it is a kiosk),
+# so on a fresh emulator that has no default home there are two candidates and Android asks "Select a Home
+# app" the moment anything presses HOME. Run 50333677740 failed every page row because the screen was that
+# chooser: ev-perms/ui-open.xml reads 'Select a Home app / CORTEX Full / Pixel Launcher / Just once / Always'
+# while the gate was waiting for the app's own JS. Set the default home before anything can ask, so the
+# question never appears, and dismiss it if it appears anyway.
+adb shell cmd package set-home-activity com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity >/dev/null 2>&1 || true
+ui_dump chooser-guard
+if grep -q 'Select a Home app' "ev/ui-chooser-guard.xml" 2>/dev/null; then
+  tap_by_text "ev/ui-chooser-guard.xml" "Pixel Launcher" || true
+  sleep 2
+  note "dismissed the home-app chooser by picking the launcher, so what follows is the app and not a dialog"
+fi
 # The launch time Android itself measured, kept and printed: a comparison that only counts stalls cannot
 # say whether a stall is a 5 s wait on one launch or a build that is slow every time. TotalTime is the
 # activity's own first draw; WaitTime includes the wait before it. Neither replaces the paint probe below,

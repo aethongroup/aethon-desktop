@@ -271,7 +271,11 @@ app_in_front() {
     if grep -qiE 'swipe up to unlock|slide up to unlock' ev/ui-front.xml 2>/dev/null; then
       note "the lock screen is up (attempt $i): unlocking and bringing the app back to the front"
       device_ready
-      adb shell am start -W -n "$ACT" >/dev/null 2>&1 || true
+      # The home-app chooser first: CORTEX declares HOME (kiosk), and a fresh emulator with no default home asks
+  # "Select a Home app" whenever something presses HOME. A dialog in front is not the app, and the frame
+  # measurements below would be measuring Android's chooser.
+  adb shell cmd package set-home-activity com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity >/dev/null 2>&1 || true
+  adb shell am start -W -n "$ACT" >/dev/null 2>&1 || true
       sleep 3
       continue
     fi
