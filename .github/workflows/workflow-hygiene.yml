@@ -2157,10 +2157,16 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 1
       - name: No run in the last day was given no jobs
-        # A run list this job cannot read is exit 3, never a pass: the tool says COULD-NOT-RUN and names it.
+        # A run list this job cannot read is exit 2, never a pass: the tool says COULD-NOT-RUN and names
+        # the repository it could not read.
+        # The scope is named here because the token decides what this job can see. A workflow's default
+        # token is scoped to its own repository and a repository-scoped token cannot read another
+        # repository's runs, so carrying the org-wide list would mean seventeen unreadable repositories
+        # on every run - a gate that cannot pass. This job is the backstop for this tree; the org-wide
+        # scan is the hourly watch, which holds a token with org read.
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python3 tools/ci/zero-job-runs.py 24
+        run: python3 tools/ci/zero-job-runs.py 24 --repos "${GITHUB_REPOSITORY#*/}"
 
   web-payload-is-a-zip:
     name: Every published web payload is a zip, read from the bytes

@@ -8,8 +8,9 @@ that reads exactly like a red gate, which is how a gate that never ran stays inv
 The cheap discriminator is name == path, which needs no extra API call. Only those candidates get a jobs
 call to confirm the count, so a scan of four repositories costs four requests plus a handful.
 
-Usage: zero-job-scan.py [hours]      default 24
-Exit:  0 nothing found, 1 zero-job run(s) found, 2 could not read the API.
+Usage: zero-job-runs.py [hours] [--repos a,b,c]    default 24 hours, the 18 enumerated repositories
+Exit:  0 nothing found, 1 zero-job run(s) found, 2 COULD-NOT-RUN (no token, or a repository that could
+       not be read - a scan that could not see is never a pass and never borrows the word FAIL)
 """
 import datetime, json, os, re, sys, urllib.error, urllib.request
 
@@ -32,16 +33,21 @@ REPOS = [
 
 
 def token():
-    # A runner has GITHUB_TOKEN; an agent box has the store helper. Both are read, and neither is printed.
-    if os.environ.get('GITHUB_TOKEN'):
-        return os.environ['GITHUB_TOKEN']
+    # GH_TOKEN first: that is the name every workflow in this tree sets, and the only token a runner has.
+    # Reading GITHUB_TOKEN alone meant this script ran in CI with no token at all from the day it was
+    # wired in until 2026-12-18 - exit 2 on every Workflow hygiene run, "COULD-NOT-RUN: no GitHub token
+    # found", while the same script answered cleanly from an agent box that has the store helper. A gate
+    # that cannot find its token has not looked, and the job that runs it must say so.
+    for name in ('GH_TOKEN', 'GITHUB_TOKEN'):
+        if os.environ.get(name):
+            return os.environ[name]
     path = os.path.expanduser('~/.git-credentials')
     if os.path.exists(path):
         for line in open(path):
             m = re.match(r'https://([^:]+):([^@]+)@github\.com', line.strip())
             if m:
                 return m.group(2)
-    return os.environ.get('GITHUB_TOKEN')
+    return None
 
 
 def get(url, tok):
@@ -55,13 +61,26 @@ def get(url, tok):
 
 def main():
     hours = int(sys.argv[1]) if len(sys.argv) > 1 else 24
+    # The scope is a parameter because the token decides how much of the org this scan can see. A
+    # repository-scoped token - the one a workflow gets by default - reads its own repository and
+    # nothing else, so a scan that carries the full list anyway reports seventeen unreadable
+    # repositories on every run. Naming the scope is what makes the smaller number honest; the org-wide
+    # scan belongs to the caller that holds a token with org read (the hourly watch does).
+    repos, scope = REPOS, 'the %d enumerated repositories' % len(REPOS)
+    if '--repos' in sys.argv:
+        named = [r.strip() for r in sys.argv[sys.argv.index('--repos') + 1].split(',') if r.strip()]
+        if not named:
+            print('COULD-NOT-RUN: --repos named no repository', file=sys.stderr)
+            return 2
+        repos = named
+        scope = 'the %d repository(ies) named by --repos: %s' % (len(repos), ', '.join(repos))
     tok = token()
     if not tok:
-        print('COULD-NOT-RUN: no GitHub token found', file=sys.stderr)
+        print('COULD-NOT-RUN: no GitHub token found (GH_TOKEN, GITHUB_TOKEN or ~/.git-credentials)', file=sys.stderr)
         return 2
     cutoff = datetime.datetime.utcnow() - datetime.timedelta(hours=hours)
-    scanned, candidates, errors = 0, [], 0
-    for repo in REPOS:
+    scanned, candidates, errors = 0, [], []
+    for repo in repos:
         # Paginate: a busy morning puts more than a hundred runs inside a day, and a one-page scan would
         # quietly miss the oldest of them - the same "a window that does not cover what it claims" defect
         # this script exists to catch.
@@ -70,7 +89,7 @@ def main():
                 runs = get('https://api.github.com/repos/aethongroup/%s/actions/runs?per_page=100&page=%d' % (repo, page), tok)
             except urllib.error.HTTPError as e:
                 print('could not read %s runs page %d: HTTP %s' % (repo, page, e.code), file=sys.stderr)
-                errors += 1
+                errors.append('%s runs page %d (HTTP %s)' % (repo, page, e.code))
                 break
             batch = runs.get('workflow_runs', [])
             if not batch:
@@ -104,8 +123,8 @@ def main():
     for repo, rid, name, path, sha, created in candidates:
         try:
             n = len(get('https://api.github.com/repos/aethongroup/%s/actions/runs/%d/jobs' % (repo, rid), tok).get('jobs', []))
-        except urllib.error.HTTPError:
-            errors += 1
+        except urllib.error.HTTPError as e:
+            errors.append('%s run %d jobs (HTTP %s)' % (repo, rid, e.code))
             continue
         if n == 0:
             # A run with no jobs is only news if the file has not been changed since. A broken file
@@ -121,15 +140,30 @@ def main():
                 skipped_dead.append((repo, rid, path, created, fixed_at))
                 continue
             found.append((repo, rid, name, path, sha, created))
+    print('scope: %s' % scope)
     print('scanned %d run(s) from the last %dh across %s; %d workflow path(s) judged by their newest run'
-          % (scanned, hours, ', '.join(REPOS), len(candidates)))
+          % (scanned, hours, ', '.join(repos), len(candidates)))
     for repo, rid, path, created, fixed_at in skipped_dead:
         print('known-dead: run %s of %s reads 0 jobs and the file was changed at %s, after the run'
               % (rid, path, fixed_at))
+    # A repository this run could not read is a hole the size of that repository, and a scan that prints
+    # a clean line over it is the defect this script exists to catch, one level up: until 2026-12-18 it
+    # returned exit 1 and printed "no zero-job runs" in the same breath as its own "could not read"
+    # line, so a hole read as a red gate that could not say why. COULD-NOT-RUN is exit 2 and names the
+    # repositories; it never borrows the word FAIL, because nothing was measured there.
+    if errors:
+        print('COULD-NOT-RUN: %d repository read(s) failed, so the scan does not cover them: %s'
+              % (len(errors), '; '.join(errors)))
+        print('%d zero-job run(s) were found in the repositories that were read' % len(found))
+        return 2
+    if not scanned:
+        print('COULD-NOT-RUN: no run was read in any of the %d repositories in scope, so nothing was measured'
+              % len(repos))
+        return 2
     if not found:
-        print('no zero-job runs: every workflow that ran, loaded')
-        return 1 if errors else 0
-    print('ZERO-JOB RUNS (%d) - a workflow file GitHub refused, not a failing gate:' % len(found))
+        print('PASS: no zero-job runs - every workflow that ran in the %d repositories in scope loaded' % len(repos))
+        return 0
+    print('FAIL: %d zero-job run(s) - a workflow file GitHub refused, not a failing gate:' % len(found))
     for repo, rid, name, path, sha, created in sorted(found, key=lambda x: x[5]):
         print('  %s  run %s  %s  %s  %s' % (repo, rid, created, sha, path))
         print('     https://github.com/aethongroup/%s/actions/runs/%d' % (repo, rid))
