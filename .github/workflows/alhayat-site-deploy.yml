@@ -1,0 +1,111 @@
+name: Al-Hayat site deploy (gated tree, Pages)
+# WHY THIS EXISTS. The Al-Hayat pointer and the page it points at live on the `alhayat` Pages project,
+# and until now the only thing that could publish them was bench-alhayat's own deploy workflow. That
+# workflow has been dying with a job that gets no runner at all (runs 50370337357, 50370269912: zero
+# steps, no runner, unreadable log), so the pointer has been frozen while the app kept working - which
+# is exactly the defect the person reported: his phone checks, is told it is current, and never sees
+# the fix.
+#
+# This publishes the SAME committed tree through the Pages API, and it does not invent a gate: it runs
+# bench-alhayat's own tools/gate-site.sh on the commit, and refuses unless that commit is the one it was
+# asked for and its pointer names the APK whose sha256 it was given. A deployment is atomic, so the
+# whole directory goes up: version.json, index.html, sw.js and AlHayat.apk are one publish, as they are
+# in the lane that owns them.
+on:
+  workflow_dispatch:
+    inputs:
+      site_repo_sha:
+        description: 'full 40-character commit sha in aethongroup/bench-alhayat whose committed site/ is published'
+        required: true
+        type: string
+      want_version:
+        description: 'versionName the committed pointer must name, e.g. 2.7.12'
+        required: true
+        type: string
+      want_sha256:
+        description: 'sha256 the committed site/AlHayat.apk must have (a prefix is enough)'
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: alhayat-site-deploy-${{ inputs.site_repo_sha }}
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: aethongroup/bench-alhayat
+          ref: ${{ inputs.site_repo_sha }}
+          token: ${{ secrets.RELEASE_TOKEN }}
+          path: site-src
+      - name: The tree is the commit this run was asked for
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd site-src
+          HEAD=$(git rev-parse HEAD)
+          [ "$HEAD" = "${{ inputs.site_repo_sha }}" ] || { echo "FAIL: the tree is $HEAD and this run was asked for ${{ inputs.site_repo_sha }}"; exit 1; }
+          echo "the tree is the commit this run was asked for: $HEAD"
+      - name: The pointer names the build it was told about, and that build is the bytes it ships
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd site-src
+          [ -f site/version.json ] || { echo "FAIL: the committed tree carries no site/version.json"; exit 1; }
+          [ -f site/AlHayat.apk ] || { echo "FAIL: the committed tree carries no site/AlHayat.apk"; exit 1; }
+          GOT_NAME=$(python3 -c "import json;print(json.load(open('site/version.json')).get('versionName',''))")
+          GOT_CODE=$(python3 -c "import json;print(json.load(open('site/version.json')).get('versionCode',''))")
+          GOT_STAMP=$(python3 -c "import json;print(json.load(open('site/version.json')).get('pageStamp',''))")
+          GOT_SHA=$(sha256sum site/AlHayat.apk | cut -d' ' -f1)
+          echo "pointer: versionName $GOT_NAME versionCode $GOT_CODE pageStamp $GOT_STAMP"
+          echo "the APK beside it: $GOT_SHA ($(stat -c%s site/AlHayat.apk) bytes)"
+          [ "$GOT_NAME" = "${{ inputs.want_version }}" ] || { echo "FAIL: the pointer names $GOT_NAME and this run was asked to publish ${{ inputs.want_version }}"; exit 1; }
+          case "$GOT_SHA" in
+            "${{ inputs.want_sha256 }}"*) echo "PASS: the APK the pointer ships is the build asked for" ;;
+            *) echo "FAIL: the APK beside the pointer is $GOT_SHA, not ${{ inputs.want_sha256 }} - nothing is published"; exit 1 ;;
+          esac
+          [ "$GOT_STAMP" = "$GOT_NAME" ] || { echo "FAIL: the pointer's pageStamp is $GOT_STAMP and its versionName is $GOT_NAME, so the page inside the APK cannot be compared with the page it wraps"; exit 1; }
+      - name: The site's own gate, on this commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd site-src
+          # The repo's gate, unchanged: dirty tree, file set, build reproduces the committed page, sw.js
+          # names this build's cache, and the pointer agrees with the page and the APK it ships beside.
+          sh tools/gate-site.sh
+      - name: Publish the gated tree to the alhayat Pages project
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          : "${CLOUDFLARE_API_TOKEN:?CLOUDFLARE_API_TOKEN is not set, so nothing can be published}"
+          : "${CLOUDFLARE_ACCOUNT_ID:?CLOUDFLARE_ACCOUNT_ID is not set, so the account is unknown}"
+          cd site-src
+          npx --yes wrangler@4 pages deploy site --project-name alhayat --branch main --commit-dirty=false 2>&1 | tee /tmp/wrangler.log
+      - name: The live pointer is the one this run published
+        shell: bash
+        run: |
+          set -euo pipefail
+          for i in 1 2 3 4 5 6; do
+            CODE=$(curl -sS -o /tmp/live.json -w '%{http_code}' --max-time 20 "https://alhayat-789.pages.dev/version.json" || echo 000)
+            if [ "$CODE" = "200" ]; then
+              N=$(python3 -c "import json;print(json.load(open('/tmp/live.json')).get('versionName',''))" 2>/dev/null || echo '')
+              if [ "$N" = "${{ inputs.want_version }}" ]; then
+                echo "PASS: the live pointer now names $N"
+                python3 -c "import json;d=json.load(open('/tmp/live.json'));print(json.dumps({k:d.get(k) for k in ('versionCode','versionName','pageStamp','size','sha256')}, indent=2))"
+                exit 0
+              fi
+              echo "attempt $i: the live pointer names '${N:-nothing}'"
+            else
+              echo "attempt $i: version.json answered $CODE"
+            fi
+            sleep 15
+          done
+          echo "FAIL: the live pointer never named ${{ inputs.want_version }} after the deployment, so the publish did not take"
+          exit 1
