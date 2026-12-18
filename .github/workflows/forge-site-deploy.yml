@@ -339,14 +339,28 @@ jobs:
           # upload log said "Uploading Functions bundle" and /api/health answered 404 one second later, then
           # 200 when asked again. So this waits, and it names how long it waited - a single sample here reads a
           # propagation delay as a broken deploy, which is the instrument reporting on itself.
-          H=''
+          # THE SHARED ASSERT, NOT A STATUS-CODE POLL. This used to poll /api/health for HTTP 200 and fail on
+          # anything else, which catches a 404 and passes the shape this repository keeps paying for: a site
+          # deployed without its Functions bundle answers /api/health with its own index.html, a 200 whose body
+          # is the page. tools/release/assert-pages-api.sh fails on a 5xx, on a text/html content-type and on a
+          # body that opens like an HTML document, so the fail-open answer is a red here rather than a green.
+          # The wait stays, because the bundle propagates after the assets do (measured 2026-12-16: the upload
+          # log said "Uploading Functions bundle" and /api/health answered 404 one second later, then 200 when
+          # asked again) - a single sample reads a propagation delay as a broken deploy.
+          API_RC=1
           for i in $(seq 1 15); do
-            H=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/health")
-            [ "$H" = '200' ] && break
+            API_RC=0
+            ASSERT_PAGES_API_CONTROL="${{ vars.ASSERT_PAGES_API_CONTROL }}" \
+              bash tools/release/assert-pages-api.sh "$BASE" /api/health --expect-json > /tmp/forge-api.txt 2>&1 || API_RC=$?
+            [ "$API_RC" = '0' ] && break
+            # 3 is could-not-measure (the account, a throttle, no curl). It is not this deploy's verdict, and
+            # retrying is the right answer to it - but it must never end as a pass, which the final test below
+            # keeps true.
             sleep 6
           done
-          echo "/api/health -> $H after $i sample(s)"
-          [ "$H" = '200' ] || { echo "RED: /api/health still answers HTTP $H after $i samples over ~$((i*6))s, so Pages Functions did not publish"; exit 1; }
+          cat /tmp/forge-api.txt
+          echo "assert-pages-api: exit $API_RC after $i sample(s)"
+          [ "$API_RC" = '0' ] || { echo "RED: /api/health did not answer as data after $i samples over ~$((i*6))s (exit $API_RC), so the Functions bundle did not publish or the site answered its own HTML"; exit "$API_RC"; }
 
       - name: Record it, so provenance can trace this surface to this run
         if: inputs.publish == 'true' && inputs.branch == 'main'
