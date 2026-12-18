@@ -47,7 +47,26 @@ adb shell svc power stayon true >/dev/null 2>&1 || true
 adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
 adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
 
-launch() { adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true; }
+# THE LAUNCH IS RESOLVED FROM THE DEVICE AND ASSERTED. `monkey -c LAUNCHER` exits 0 having started
+# nothing on this package (measured 2026-12-18: the frames showed the launcher, and the menu tap then
+# opened a launcher surface whose OCR read "6 © © © ©"), so the component is asked for and the app has
+# to be the window in front before anything is read from the screen.
+COMP=$(adb shell cmd package resolve-activity --brief "$PKG" 2>/dev/null | tr -d '\r' | tail -1)
+case "$COMP" in
+  */*) note "the app's launcher component is $COMP" ;;
+  *) echo "NOT MEASURED: the device resolved no launcher component for $PKG (got '${COMP:-nothing}'), so the app cannot be opened"; exit 3 ;;
+esac
+launch() {
+  adb shell am start -W -n "$COMP" >/dev/null 2>&1 || true
+  local i
+  for i in 1 2 3 4 5; do
+    case "$(adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m1 mCurrentFocus)" in
+      *"$PKG"*) return 0 ;;
+    esac
+    sleep 2
+  done
+  return 1
+}
 open_menu() { # <label> -> 0 when the menu came up, 1 when nothing moved
   local label=$1 before after x y
   shot "$label-before"
@@ -70,7 +89,9 @@ SIZE=$(screen_size); W=${SIZE%x*}; H=${SIZE#*x}
 note "screen ${W}x${H}"
 
 echo "=== the answer on a reachable feed"
-launch; sleep "$SETTLE"
+if ! launch; then unmeasured "the app was not the window in front after five attempts, so nothing on its screen was read"
+else
+sleep "$SETTLE"
 if open_menu 01-menu; then
   T=$(ocr_text 01-menu-after)
   echo "  the screen says: $(printf '%s' "$T" | tr '\n' ' ' | cut -c1-200)"
@@ -79,12 +100,15 @@ if open_menu 01-menu; then
 else
   unmeasured "the app's menu never came up, so the answer the check gave is not established"
 fi
+fi
 
 echo "=== the answer with the feed unreachable"
 adb shell cmd connectivity airplane-mode enable >/dev/null 2>&1 || adb shell settings put global airplane_mode_on 1 >/dev/null 2>&1 || true
 sleep 3
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-launch; sleep "$SETTLE"
+if ! launch; then unmeasured "the app did not come back in front with the feed unreachable, so nothing on its screen was read"
+else
+sleep "$SETTLE"
 if open_menu 02-offline; then
   T=$(ocr_text 02-offline-after)
   echo "  the screen says: $(printf '%s' "$T" | tr '\n' ' ' | cut -c1-200)"
@@ -92,6 +116,7 @@ if open_menu 02-offline; then
   case "$V" in PASS:*) echo "  $V" ;; *) fail "$V" ;; esac
 else
   unmeasured "the app's menu never came up with the feed unreachable, so whether it said anything is not established"
+fi
 fi
 adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || adb shell settings put global airplane_mode_on 0 >/dev/null 2>&1 || true
 
