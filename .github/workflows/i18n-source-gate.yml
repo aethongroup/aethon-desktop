@@ -101,6 +101,22 @@ jobs:
         # Exit 3 is could-not-run and stays distinct from a pass: a gate that cannot read the packs must not
         # arrive at the runner as a green step.
         run: node tools/release/i18n-script-gate.mjs --gate
+      - name: A fallback that cannot run is named
+        # A translator that answers a missing key with a bracketed placeholder answers with something truthy, so
+        # `t('k') || 'fallback'` never reaches its fallback and the reader sees brackets. Invisible to every
+        # coverage number: the key is missing and the string is present. Measured 2026-12-18 at 47e7506: 8 such
+        # call sites in this tree, 3 of them dead, all three in site.html, whose translator answers "[[key]]";
+        # PRISM's and ALHAYAT's translators answer nothing, so their four sites are live and correct.
+        #
+        # REPORT ONLY for the same reason the count gate is: a red that lands on the whole fleet at once stops
+        # three mid-release products for a defect that predates the step.
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          echo "NOT BLOCKING YET: this step names dead fallbacks and does not fail the job."
+          node tools/release/i18n-fallback-scan.mjs --tree . || true
+          node tools/release/i18n-fallback-scan.mjs --selftest
+
       - name: A count string carries every form its language needs
         # A count is a phrase in several states, and the states belong to the language: Arabic has six, Polish
         # three, Slovenian four, Irish five. A pack with one English-shaped form passes every key count and is
