@@ -1,5 +1,5 @@
-/* PRISM's action buttons carry Lift: a gradient fill, a 3px drop under a held press, the shadow
- * tightening rather than vanishing, and a label that stays legible across the whole gradient.
+/* PRISM Export carries Lift: a gradient fill, neutral depth at rest, a 3px drop with no shadow
+ * under a held press, and a label that stays legible across the whole gradient.
  *
  * Run: node tools/release/lift-prism.test.mjs            (the tree in this checkout)
  *      node tools/release/lift-prism.test.mjs --plant-failure   (the same page with the rule removed;
@@ -31,7 +31,8 @@ try {
     const ok = !plant;
     cases.push({ name: label + ': rests level', ok: m.rest.transform === 'matrix(1, 0, 0, 1, 0, 0)', detail: m.rest.transform });
     cases.push({ name: label + ': drops exactly 3px held', ok: Math.abs(m.travel - 3) < 0.05, detail: 'travel ' + m.travel });
-    cases.push({ name: label + ': shadow tightens to 2px 6px', ok: /2px 6px/.test(m.pressed.shadow), detail: m.pressed.shadow });
+    // Export intentionally uses neutral depth at rest. A held press removes it, not replaces it with an accent glow.
+    cases.push({ name: label + ': held Export has no shadow', ok: m.pressed.shadow === 'none', detail: m.pressed.shadow });
     cases.push({ name: label + ': shadow is not the rest shadow', ok: m.rest.shadow !== m.pressed.shadow, detail: m.rest.shadow + ' -> ' + m.pressed.shadow });
     cases.push({ name: label + ': label contrast at least 4.5:1', ok: m.contrast >= 4.5, detail: 'contrast ' + m.contrast });
     cases.push({ name: label + ': the button keeps its size', ok: Math.abs(m.pressed.w - m.rest.w) < 0.1 && Math.abs(m.pressed.h - m.rest.h) < 0.1, detail: m.rest.w + 'x' + m.rest.h + ' -> ' + m.pressed.w + 'x' + m.pressed.h });
