@@ -843,6 +843,16 @@ body.is-desktop #modeBar{-webkit-app-region:no-drag}
    rather than in the first block. It sits above the tool area, and its text is white on its own fill. */
 #toast{color:#fff;background:#120d14;border:1px solid var(--acc1);text-transform:none;letter-spacing:0;font-size:13px;line-height:1.4;max-width:calc(100vw - 24px);box-sizing:border-box;text-align:center;padding:10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.55)}
 @media (max-width:560px){#toast{bottom:calc(var(--toast-lift,56px) + var(--sab) + 12px)!important}}
+</style>
+<style id="prismLiftStyle">
+/* LIFT: the button treatment he asked for across every program (2026-12-15, app chat: a gradient button
+   that drops 3px and loses its shadow when pressed). PRISM's face is the accent gradient it already uses;
+   what this adds is the depth and the press. It has to live in the late cascade, after #prismToastStyle,
+   because that block flattens buttons (button:active{transform:none} and accent box-shadow:none) and wins
+   by order; inside the boot markers it would be regenerated away by tools/prism-open-mark.py. */
+button.accent,button.on{box-shadow:0 3px 0 rgba(0,0,0,.38),0 7px 16px rgba(0,0,0,.30);transition:transform .07s ease,box-shadow .07s ease}
+button.accent:active,button.on:active{transform:translateY(3px);box-shadow:none}
+html[data-theme=light] button.accent,html[data-theme=light] button.on{box-shadow:0 3px 0 rgba(0,0,0,.20),0 7px 16px rgba(0,0,0,.14)}
 </style><link rel="stylesheet" href="soft-glass.css">
 </head>
 <body style="background:var(--bg,#07040A)">
