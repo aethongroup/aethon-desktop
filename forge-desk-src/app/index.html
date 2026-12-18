@@ -138,7 +138,43 @@ publish:"<svg class='ic' viewBox='0 0 24 24' aria-hidden='true'><path d='M12 16.
 .ov .sub.can-scroll.at-end,#cxtools.can-scroll.at-end{-webkit-mask-image:linear-gradient(to right,rgba(0,0,0,0),#000 34px);mask-image:linear-gradient(to right,rgba(0,0,0,0),#000 34px)}
 [dir=rtl] .ov .sub.can-scroll:not(.at-end):not(.scrolled),[dir=rtl] #cxtools.can-scroll:not(.at-end):not(.scrolled){-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 34px),rgba(0,0,0,0));mask-image:linear-gradient(to left,#000 calc(100% - 34px),rgba(0,0,0,0))}
 [dir=rtl] .ov .sub.can-scroll.scrolled:not(.at-end),[dir=rtl] #cxtools.can-scroll.scrolled:not(.at-end){-webkit-mask-image:linear-gradient(to left,rgba(0,0,0,0),#000 34px,#000 calc(100% - 34px),rgba(0,0,0,0));mask-image:linear-gradient(to left,rgba(0,0,0,0),#000 34px,#000 calc(100% - 34px),rgba(0,0,0,0))}
-[dir=rtl] .ov .sub.can-scroll.at-end,[dir=rtl] #cxtools.can-scroll.at-end{-webkit-mask-image:linear-gradient(to left,rgba(0,0,0,0),#000 34px);mask-image:linear-gradient(to left,rgba(0,0,0,0),#000 34px)}</style></head>
+[dir=rtl] .ov .sub.can-scroll.at-end,[dir=rtl] #cxtools.can-scroll.at-end{-webkit-mask-image:linear-gradient(to left,rgba(0,0,0,0),#000 34px);mask-image:linear-gradient(to left,rgba(0,0,0,0),#000 34px)}</style><style id="forge-lift">
+/* Al-Hayat treatment 5, in FORGE's own lime. Only the generator and send actions lift.
+   Keep the editor chips, GitHub controls and the colours of generated sites as they were. */
+:root{--forge-lift-ink:#10140a}
+:root[data-th=light]{--forge-lift-ink:#fff}
+html :is(#gen,#chatsend,#cxbar #cxsend):not(:disabled):not([aria-disabled="true"]){
+  background:linear-gradient(135deg,var(--acc),var(--acc2))!important;
+  color:var(--forge-lift-ink)!important;
+  box-shadow:0 8px 20px color-mix(in srgb,var(--acc) 45%,transparent)!important;
+  transform:translateY(0)!important;
+  transition:transform .09s ease,box-shadow .09s ease,filter .09s ease!important;
+}
+html :is(#gen,#chatsend,#cxbar #cxsend):active:not(:disabled):not([aria-disabled="true"]){
+  transform:translateY(3px)!important;
+  box-shadow:0 2px 6px color-mix(in srgb,var(--acc) 38%,transparent)!important;
+  filter:brightness(.96);
+}
+html :is(#gen,#chatsend,#cxbar #cxsend):is(:disabled,[aria-disabled="true"]){
+  background:var(--card)!important;color:var(--mut)!important;
+  box-shadow:none!important;transform:none!important;
+}
+@media(prefers-reduced-motion:reduce){
+  html :is(#gen,#chatsend,#cxbar #cxsend){transition:none!important;}
+  html :is(#gen,#chatsend,#cxbar #cxsend):active:not(:disabled):not([aria-disabled="true"]){transform:none!important;}
+}
+</style><script id="forge-lift-js">
+/* The phone's send key carries its own inline background with !important (the glass pass sets it),
+   and an inline !important declaration beats any stylesheet, so the Lift fill for that one control
+   has to be written the same way the page writes its own. The gradient keeps var(--acc)/var(--acc2),
+   so it follows the theme without being rewritten; this only re-applies it when the theme flips. */
+(function(){
+  function paint(){var e=document.getElementById('cxsend');if(e)e.style.setProperty('background','linear-gradient(135deg,var(--acc),var(--acc2))','important');}
+  function go(){paint();setTimeout(paint,400);setTimeout(paint,1500);}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else go();
+  try{new MutationObserver(paint).observe(document.documentElement,{attributes:true,attributeFilter:['data-th']});}catch(e){}
+})();
+</script></head>
 <body>
 <div id="gt" translate="no" aria-hidden="true" style="display:none"></div>
 <div class="w">
