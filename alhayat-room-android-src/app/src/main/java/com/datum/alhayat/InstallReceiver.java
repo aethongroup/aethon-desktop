@@ -28,8 +28,13 @@ public class InstallReceiver extends BroadcastReceiver {
             MainActivity.js("window.__upd&&window.__upd('installed','')");
             Updater.note("installed", "", "");
         } else {
-            MainActivity.js("window.__upd&&window.__upd('failed','install','" + codeFor(status, msg) + "')");
-            Updater.note("failed", "install", codeFor(status, msg));
+            String code = codeFor(status, msg);
+            /* A CANCELLED INSTALL IS THE PERSON'S CHOICE AND IS NOT RE-OPENED; anything else that failed is
+               handed to the file opener, so a phone whose session path cannot commit still has a way to
+               install. The status the system gave us is kept in the message either way. */
+            boolean opened = !"cancelled".equals(code) && Updater.fallbackOpen(c);
+            MainActivity.js("window.__upd&&window.__upd('failed','install','" + code + "')");
+            Updater.note("failed", "install", code + (opened ? "+openfile" : ""));
         }
     }
 

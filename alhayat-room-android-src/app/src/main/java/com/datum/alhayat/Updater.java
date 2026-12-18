@@ -226,11 +226,17 @@ public final class Updater {
                     try {
                         install(act, tmp, name);
                     } catch (Throwable e) {
-                        tmp.delete();
                         String m = e.getMessage() == null ? "" : e.getMessage();
                         String code = (m.contains("ENOSPC") || m.contains("space")) ? "storage" : "session";
+                        /* THE SESSION FAILED, SO THE FILE IS NOT THROWN AWAY: it is opened by the phone's own
+                           installer instead. A phone that refuses the session path shows the person a dead
+                           button and no reason, and this is the version of the update that survives a phone we
+                           cannot see. The file stays in the cache until that install is answered, and the
+                           provider serves it and nothing else. */
+                        boolean opened = fallbackOpen(act);
                         MainActivity.js("window.__upd&&window.__upd('failed','install','" + code + "')");
-                        note("failed", "install", code);
+                        note("failed", "install", code + (opened ? "+openfile" : ""));
+                        if (!opened) tmp.delete();
                         running = false;
                     }
                 } catch (Throwable e) {
@@ -294,6 +300,26 @@ public final class Updater {
     private static void progress(int pct, long got, long total) {
         MainActivity.js("window.__upd&&window.__upd('progress','" + pct + "','" + got + "','" + total + "')");
         note("progress", String.valueOf(pct), "");
+    }
+
+    /* THE OPEN-FILE FALLBACK. When the session cannot commit, hand the same downloaded, hash-checked package to
+       the phone's own file opener: a person taps it and Android installs it, whatever the session did. It is
+       reached only from an install the person already pressed - the arm window is unchanged - and it is logged
+       with its own word so a gate can tell which path ran. */
+    static boolean fallbackOpen(android.content.Context c) {
+        try {
+            java.io.File f = ApkProvider.file(c);
+            if (!f.exists() || f.length() <= 0) return false;
+            android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_VIEW);
+            i.setDataAndType(ApkProvider.uriFor(c), "application/vnd.android.package-archive");
+            i.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION | android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            c.startActivity(i);
+            android.util.Log.i("AlHayatUpdate", "update fallback: open-file");
+            return true;
+        } catch (Throwable e) {
+            android.util.Log.i("AlHayatUpdate", "update fallback: open-file failed " + e.getClass().getSimpleName());
+            return false;
+        }
     }
 
     /* The installer, not our own file handling, decides where the package lives, so the app never

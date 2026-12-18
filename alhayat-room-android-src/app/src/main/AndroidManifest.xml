@@ -31,6 +31,10 @@
         <data android:scheme="https" android:host="alhayat-room.aethongroup.workers.dev"/>
       </intent-filter>
     </activity>
+    <!-- Serves the downloaded update to the phone's own installer when the session path cannot commit. One
+         file, this app's cache, not exported, every URI granted per press. -->
+    <provider android:name=".ApkProvider" android:authorities="com.alhayat.room.apk"
+              android:exported="false" android:grantUriPermissions="true" />
     <receiver android:name=".InstallReceiver" android:exported="false">
       <intent-filter><action android:name="com.datum.alhayat.INSTALL_STATUS"/></intent-filter>
     </receiver>

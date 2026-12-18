@@ -1,13 +1,13 @@
 {
-  "version": "1.5.26",
-  "date": "2026-12-17",
+  "version": "1.5.27",
+  "date": "2026-12-19",
   "notes": {
-    "ar": "شريط التنقل تحت بقى فوق منطقة الإيماءة بدل ما يكون جواها: الحواف بقت بتزحزح الصندوق نفسه مش بتتحط كـ padding جواه. ولما فتحنا الصفحة اتشالت منها نسخ مكررة من نفس ملف الخط، فالصفحة بقت أصغر بحوالي 456 كيلوبايت.",
-    "en": "The bottom bar now sits above the gesture area instead of inside it: the insets move the box rather than being written into its padding. The bundled page also carries each font file once instead of once per weight, which takes about 456 KB off the page and the APK."
+    "ar": "التحديث بقى يكمّل حتى لو التثبيت العادي مارضيش يشتغل: الملف بيتحفظ وتقدر تثبّته من مدير الملفات.\nمفيش حاجة تانية في الشكل اتغيرت.",
+    "en": "The update now finishes even when the usual install refuses: the file is saved and you can install it from your file manager.\nNothing else looks different."
   },
-  "versionCode": 10526,
-  "versionName": "1.5.26",
-  "webVersion": "1.5.26",
+  "versionCode": 10527,
+  "versionName": "1.5.27",
+  "webVersion": "1.5.27",
   "size": 3312148,
   "sha256": "26dba8f7984328b50867d55ecb567a2035bc0104860632ef6f8fbb0373bfc76a",
   "apk": "https://github.com/aethongroup/aethon-desktop/releases/download/alhayat-room-android-v1.5.26/AlHayat-Room-1.5.26.apk"
