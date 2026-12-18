@@ -20,9 +20,14 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: 'true publishes; anything else runs the gates and uploads nothing'
+        # TRUE, because a deploy workflow that publishes nothing when it is dispatched is a run that reads as a
+        # deploy and is not one. Measured 2026-12-18: run 50264433042 concluded success with the Publish step
+        # skipped, because the default was 'false' and the dispatch did not say otherwise - and aethonforge went
+        # on serving the old build while the run page was green. A dry run has to say so out loud, so it says
+        # 'false' on purpose and the last step names what did not happen.
+        description: 'true publishes; false runs the gates and uploads nothing, and the run says so'
         required: false
-        default: 'false'
+        default: 'true'
         type: string
       branch:
         description: 'Pages branch to publish to. gate = a preview URL; main = production'
@@ -406,3 +411,13 @@ jobs:
       - name: Commit the line
         if: inputs.publish == 'true' && inputs.branch == 'main' && steps.rec.outputs.rc == '0'
         run: bash tools/ci/commit-record.sh aethonforge
+
+      - name: Say plainly when this run published nothing
+        # THE RUN PAGE IS WHAT A PERSON READS. A green tick over a run whose Publish step never ran says "the site
+        # is deployed" and is wrong: on 2026-12-18 run 50264433042 concluded success while aethonforge kept
+        # serving the previous build. A dry run is a legitimate thing to do, so it is not a failure - but it
+        # announces itself, in the run's own annotations, rather than passing as a deploy.
+        if: inputs.publish != 'true'
+        run: |
+          echo "::warning title=published nothing::this run staged and verified the tree and published nothing (publish=${{ inputs.publish }}), so the host still serves whatever it served before"
+          echo "NOT PUBLISHED: publish=${{ inputs.publish }} - the gates ran and nothing was uploaded"
