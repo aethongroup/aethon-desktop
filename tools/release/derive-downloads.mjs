@@ -615,6 +615,27 @@ if (process.argv.includes('--self-test')) {
     const whole = await readBodyAndHash(new Response(new Uint8Array(1024)).body, 1024);
     if (whole.error || !whole.gotSha) failures.push('a body that ended exactly on its declared length was not read: ' + JSON.stringify(whole));
   }
+  /* The freshness block: the document names the newest release it actually saw, so a reader with the release
+     list can decide whether it is behind - which is the only way that question can be answered, because a
+     document cannot see a release it was not built with. Three cases: the newest wins by published time and not
+     by product order, a row without a published stamp is skipped rather than guessed, and no rows means no
+     claim rather than a claim of "current". */
+  {
+    const got = newestReleaseOf({
+      eon: { platforms: { windows: { tag: 'eon-desktop-v1.12.11', published: '2026-12-09T09:07:35Z' } } },
+      ident: { platforms: {
+        windows: { tag: 'ident-v2.2.69', published: '2026-12-18T11:08:43Z' },
+        mac: { tag: 'ident-mac-v2.2.52', published: '2026-12-10T08:00:00Z' },
+        linux: { tag: 'no-stamp-here' },
+      } },
+    });
+    if (!got || got.tag !== 'ident-v2.2.69' || got.published !== '2026-12-18T11:08:43Z' || got.product !== 'ident') {
+      failures.push('the newest release was not the one with the latest published stamp: ' + JSON.stringify(got));
+    }
+    const none = newestReleaseOf({ eon: { platforms: { windows: { tag: 'x', published: 'not-a-date' } } } });
+    if (none !== null) failures.push('a row with no readable published stamp was read as a release: ' + JSON.stringify(none));
+    if (newestReleaseOf({}) !== null) failures.push('an empty product table produced a newest release instead of no claim');
+  }
   // 1. the EON incident replayed: the release list offers 1.11.9, the previous feed served 1.12.11.
   const r1 = { eon: { windows: { ok: true, product: 'eon', os: 'windows', version: '1.11.9', tag: 'eon-desktop-v1.11.9', file: 'EON-1.11.9-x64.exe', url: 'u1', size: 11, published: '2026-12-09T12:21:16Z', sha256: 'a' } } };
   const p1 = { products: { eon: { platforms: { windows: { version: '1.12.11', tag: 'eon-desktop-v1.12.11', file: 'EON-1.12.11-x64.exe', url: 'u2', size: 12, published: '2026-12-09T09:07:35Z', sha256: 'b' } } } } };
@@ -2621,7 +2642,11 @@ function esc(s) {
 // being a plausible reason for the same answers. The page reads this and says so when the moment passes,
 // because a stale feed does not fail: every link on it still resolves, to an older build.
 const STALE_AFTER_MINUTES = 90;
-/* staleAfter is CONSUMER TOLERANCE, not a deploy SLA. It says how old this document may be before a consumer
+/* staleAfter is a BACKSTOP, not a freshness claim. Read the freshness block written beside it: a document is
+   behind when the release list holds a release published after the newest one it names, and only a reader with
+   the release list can know that. This number can say "may be behind" and can never say "current".
+
+   staleAfter is CONSUMER TOLERANCE, not a deploy SLA. It says how old this document may be before a consumer
    should treat it as broken rather than merely old, and it is sized to how long this generator may
    legitimately go between runs - the cron floor measured at one and a half to two hours - not to how fast a
    deploy propagates. Those are separate numbers answering separate questions: max-age=60 is the cache's
@@ -2847,7 +2872,7 @@ html.feed-stale #feedstale{display:block}
 <body>
 <main>
 <h1>DATUM downloads</h1>
-<div id="feedstale" role="alert"><strong>This list was last rebuilt on <span id="feedstale-at">an unknown date</span>.</strong> It is meant to be rebuilt every half hour, so a build published since then may be missing here. The links below still work; they just may not be the newest.</div>
+<div id="feedstale" role="alert"><strong>This list may be behind: it was last rebuilt on <span id="feedstale-at">an unknown date</span>.</strong> "Behind" is not a guess from the clock - it is what the document itself says: it names the newest release it was built from, and if a release has been published since that one, this list is behind it. The links below still work; they may not be the newest.</div>
 <div id="routerdown" role="alert"><strong>The download router is not answering.</strong> Every link below points at it, so none of them will work right now. This page is the list, not the files, and there is no mirror behind it. Try again in a few minutes.</div>
 <p class="lead">Every link below is the newest published build for that platform, read from the release feed when this page was generated (${esc(generatedHuman)}). Nothing here is typed by hand.</p>
 ${visible.map(productSection).join('\n')}
@@ -4185,8 +4210,44 @@ async function verifiedParts() {
   }
   return out;
 }
+/* WHAT THIS DOCUMENT ACTUALLY MEASURED, SAID IN THE DOCUMENT.
+ *
+ * staleAfter was a timer, and a timer is a claim about elapsed time rather than about the world: on 2026-12-18
+ * this document said it was current at 10:43Z and was wrong by 12:48Z, because a release landed inside the
+ * window and nothing in the document could notice. A thing that declares itself fresh on a timer is declaring
+ * something it never measured.
+ *
+ * So the document now names what it read: the newest release it saw, by its own published timestamp, taken from
+ * the rows it just wrote. A reader that holds the release list compares that against the newest release that
+ * exists, and THAT is the freshness question - the document is behind when the release list has a release newer
+ * than the one it names. The time backstop stays, demoted: it can only ever say "I may be behind", never "I am
+ * current", because a document cannot see a release it was not built with.
+ */
+export function newestReleaseOf(products) {
+  let best = null;
+  for (const [product, row] of Object.entries(products || {})) {
+    for (const [os, p] of Object.entries((row && row.platforms) || {})) {
+      if (!p || !p.published || !p.tag) continue;
+      const at = Date.parse(p.published);
+      if (!Number.isFinite(at)) continue;
+      if (!best || at > best.at) best = { at, tag: p.tag, published: p.published, product, os };
+    }
+  }
+  if (!best) return null;
+  return { tag: best.tag, published: best.published, product: best.product, os: best.os };
+}
 const parts = await verifiedParts();
-const versionsBody = JSON.stringify({ generated, staleAfter, generator: GENERATOR, version_parity: parity, products: all, parts }, null, 2) + '\n';
+const newestRelease = newestReleaseOf(all);
+const freshness = {
+  claim: newestRelease
+    ? `built from the release list as of ${generated}; the newest release it saw is ${newestRelease.tag} at ${newestRelease.published}`
+    : `built at ${generated} from no release this run could read, so it names no newest release`,
+  measured: newestRelease,
+  behind_when: 'the release list holds a release published after measured.published - that is the only way to know this document is behind, and it is a comparison a reader with the release list can make',
+  time_backstop: staleAfter,
+  time_backstop_means: 'may be behind. It cannot mean "current": a document cannot see a release it was not built with',
+};
+const versionsBody = JSON.stringify({ generated, staleAfter, freshness, generator: GENERATOR, version_parity: parity, products: all, parts }, null, 2) + '\n';
 // A windowed generation cannot write the served report, but the tree it deploys must still carry one:
 // the last full read travels with it, or the site answers 404 for /duplicate-names.json (measured
 // 2026-12-14 11:00, after the first version of this fix shipped the windowed-only tree).
@@ -5119,7 +5180,7 @@ if (ASSETS_OUT) {
        the write that runs when --edge-from-worker is passed, which is exactly what the publisher passes.
        Two writers of one document is the shape that lets a field exist in the generation and vanish from
        the artifact; both write the same body now. */
-    writeFileSync(join(OUT, 'versions.json'), JSON.stringify({ generated, staleAfter, generator: GENERATOR, version_parity: parity, products: all, parts }, null, 2) + '\n');
+    writeFileSync(join(OUT, 'versions.json'), JSON.stringify({ generated, staleAfter, freshness, generator: GENERATOR, version_parity: parity, products: all, parts }, null, 2) + '\n');
     /* The page was rendered before the Worker was asked, so it offered rows the feed had not judged yet:
        on 2026-12-12 one generation's page advertised the FORGE 1.0.38 installer eleven times while its
        own versions.json withheld windows, linux and linux-deb for that product. Two projections of one
