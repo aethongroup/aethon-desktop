@@ -2974,6 +2974,11 @@ jobs:
     permissions:
       contents: read
       actions: read
+      # checks: read is what the UNMEASURED branch reads. Without it the annotations call answers 403, ANS comes
+      # back empty, nothing matches, and the FAIL branches below run exactly as they did before the branch existed
+      # - which is what happened on run 50308943276 on 2026-12-18: the deploy answered exit 3 "at least one pair
+      # was not measured" and this job red'd it anyway. A permission the branch needs is part of the branch.
+      checks: read
     needs: [decide, page, deploy, site, alias]
     # Unchanged on a normal run: the second clause is only ever false when a restore skipped the page job.
     if: always() && inputs.skip_deploy != 'true' && (inputs.restore_from_run == '' || needs.page.result == 'success')
