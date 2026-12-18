@@ -267,7 +267,7 @@ jobs:
           # is wrong when the truth is that the feed was never asked. A permission is could-not-measure, so
           # it leaves as exit 3 and says so; anything else the script refuses keeps its own exit code.
           set +e
-          ASK_OUT=$(bash tools/release/ask-feed-rebuild.sh 2>&1); ASK_RC=$?
+          ASK_OUT=$(bash tools/release/feed-ask-step.sh "whether the download feed carries the release this run published" -- 2>&1); ASK_RC=$?
           set -e
           printf '%s\n' "$ASK_OUT"
           if [ "$ASK_RC" -ne 0 ]; then

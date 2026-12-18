@@ -279,7 +279,7 @@ jobs:
             echo "COULD-NOT-RUN: DL_WORKER_HOST is not set, so the host that answers /version for this release was not named. Nothing was dispatched and nothing was measured."
             exit 3
           fi
-          bash tools/release/ask-feed-rebuild.sh
+          bash tools/release/feed-ask-step.sh "whether the download feed carries the release this run published" --
       - name: Download the published dmg and prove it still carries the payload
         run: |
           set -euo pipefail

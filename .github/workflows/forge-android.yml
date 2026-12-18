@@ -754,7 +754,7 @@ jobs:
             echo "COULD-NOT-RUN: DL_WORKER_HOST is not set, so the host that answers /version for this release was not named. Nothing was dispatched and nothing was measured."
             exit 3
           fi
-          bash tools/release/ask-feed-rebuild.sh
+          bash tools/release/feed-ask-step.sh "whether the download feed carries the release this run published" --
           # The ask proves a request was made; this proves the feed agrees afterwards. A step that
           # dispatches and reports success while the document still names the previous version is the
           # failure this exists for, and it is the gap every "the update never works" report came from.

@@ -120,7 +120,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash tools/release/ask-feed-rebuild.sh
+        run: bash tools/release/feed-ask-step.sh "whether the download feed carries the release this run published" --
       - uses: actions/upload-artifact@v4
         if: always()
         with:

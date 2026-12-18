@@ -530,4 +530,4 @@ jobs:
           # and mac legs all ended red here while the release was public and the feed already answered
           # the new version; a red everyone learns to ignore is how a real one gets missed.
           FEED_REBUILD_WAIT: '0'
-        run: bash tools/release/ask-feed-rebuild.sh
+        run: bash tools/release/feed-ask-step.sh "whether the download feed carries the release this run published" --
