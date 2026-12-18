@@ -636,6 +636,23 @@ if (process.argv.includes('--self-test')) {
     if (none !== null) failures.push('a row with no readable published stamp was read as a release: ' + JSON.stringify(none));
     if (newestReleaseOf({}) !== null) failures.push('an empty product table produced a newest release instead of no claim');
   }
+  /* The route gate, driven both ways. A gate nobody has seen fire is a gate nobody knows works, and the shape it
+     exists for is exactly the one that shipped: a feed row with a file and no rule. */
+  {
+    const feed = {
+      ferry: { platforms: { android: { tag: 'ferry-v0.1.17', file: 'FERRY-0.1.17.apk' }, windows: { tag: 'ferry-v0.1.14', file: 'FERRY-0.1.14-x64.exe' } } },
+      prism: { platforms: { web: { tag: 'prism-web-v1', file: 'p.zip' }, mac: { state: 'withheld' } } },
+    };
+    const caught = rowsWithoutDlRules(feed, ['/dl/ferry/windows', '/dl/prism/web']);
+    if (caught.length !== 1 || caught[0].src !== '/dl/ferry/android')
+      failures.push('a feed row with a file and no /dl rule was not named: ' + JSON.stringify(caught));
+    const silent = rowsWithoutDlRules(feed, ['/dl/ferry/windows', '/dl/ferry/android', '/dl/prism/web']);
+    if (silent.length !== 0) failures.push('a complete set of rules was reported as missing rows: ' + JSON.stringify(silent));
+    const withheld = rowsWithoutDlRules({ prism: { platforms: { mac: { state: 'withheld' } } } }, []);
+    if (withheld.length !== 0) failures.push('a withheld row was counted as a missing route: ' + JSON.stringify(withheld));
+    const nothing = rowsWithoutDlRules({}, []);
+    if (nothing.length !== 0) failures.push('an empty feed reported missing routes');
+  }
   /* The two lines the page gained: the sentence from the feed's own map, and the reason in place of an empty
      card. Both are asserted as markup, so deleting either one fails here rather than being found in a screenshot
      by whoever happens to look at the page next. */
@@ -2713,6 +2730,28 @@ if (!COMMIT) {
   process.exit(1);
 }
 const generatedHuman = generated.slice(0, 16).replace('T', ' ') + ' UTC';
+
+/* Every build row the feed carries must have a /dl rule, and this is the comparison, pure so a fixture can drive
+ * it in both directions. Measured 2026-12-18: /dl/ferry/android answered the site's HTML 404 while the feed carried
+ * ferry/android as a build row, the release asset served 200 and /version/ferry/android named it. The feed and the
+ * rules are built from different sets - `all` holds every row written, the rules are built from `resolved` - so a
+ * row can be in the feed and in no rule and nothing said so.
+ *
+ * A withheld row is not a route: it carries a reason instead of a file and is answered by its own document. A row
+ * with a file and no rule is a download that exists and cannot be reached, which is worse than a missing row: the
+ * page offers it, /version names it, and the link answers the 404 page. */
+export function rowsWithoutDlRules(all, sources) {
+  const written = sources instanceof Set ? sources : new Set(sources);
+  const missing = [];
+  for (const [product, body] of Object.entries(all || {})) {
+    for (const [os, row] of Object.entries((body && body.platforms) || {})) {
+      if (!row || !row.tag || !row.file) continue;
+      const src = `/dl/${product}/${os}`;
+      if (!written.has(src)) missing.push({ src, product, os, tag: row.tag, file: row.file });
+    }
+  }
+  return missing;
+}
 
 /* The two lines the page gained on 2026-12-18, pure so the self-test drives them instead of a screenshot.
  *
@@ -5402,19 +5441,11 @@ const ordered = [
  * So this compares the two sets and refuses the generation. It is a comparison, not a repair - a row missing from
  * `resolved` is a fact about that row's link check, and inventing a rule for it here would hide it. */
 {
-  const writtenSources = new Set(lines.map(sourceOf));
-  const missingRules = [];
-  for (const [product, body] of Object.entries(all)) {
-    for (const [os, row] of Object.entries(body.platforms || {})) {
-      // A withheld row carries a reason rather than a file, and is answered by its own document, not a rule.
-      if (!row || !row.tag || !row.file) continue;
-      const src = `/dl/${product}/${os}`;
-      if (!writtenSources.has(src)) missingRules.push(`${src} (the feed names ${row.tag} ${row.file})`);
-    }
-  }
+  const missingRules = rowsWithoutDlRules(all, lines.map(sourceOf));
   if (missingRules.length) {
     throw new Error('refusing to write the route table: ' + missingRules.length + ' feed row(s) have no /dl rule, so the download exists and cannot be reached - '
-      + missingRules.slice(0, 8).join(', ') + (missingRules.length > 8 ? `, and ${missingRules.length - 8} more` : ''));
+      + missingRules.slice(0, 8).map((m) => `${m.src} (the feed names ${m.tag} ${m.file})`).join(', ')
+      + (missingRules.length > 8 ? `, and ${missingRules.length - 8} more` : ''));
   }
 }
 writeFileSync(join(OUT, '_redirects'), ordered.map(doorLine).join('\n') + '\n');

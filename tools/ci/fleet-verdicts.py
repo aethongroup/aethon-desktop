@@ -33,6 +33,47 @@ def api(url, tok):
         return json.load(r)
 
 
+def classify(said):
+    """failure or unmeasured, from the failing jobs' own annotations.
+
+    The rule is 2026-12-18's: a could-not-measure is its own verdict, never a failure and never a pass. A run
+    whose failed jobs say COULD-NOT-RUN or COULD-NOT-MEASURE is UNMEASURED; anything else that failed is a
+    failure. The runner's own deprecation notices are ignored - they sit on every job and name nothing.
+    """
+    text = "\n".join(l for l in (said or [])
+                      if "Node.js 20" not in l and "deprecated" not in l and "Retention days" not in l)
+    for w in UNMEASURED:
+        if w in text:
+            return "unmeasured"
+    return "failure"
+
+
+def self_test():
+    cases = [
+        ("a job that said it could not run is unmeasured", ["COULD-NOT-RUN: the site did not answer"], "unmeasured"),
+        ("a job that said it could not measure is unmeasured", ["COULD-NOT-MEASURE: both hosts silent"], "unmeasured"),
+        ("a job that said UNMEASURED is unmeasured", ["UNMEASURED: the alias record and the route disagree"], "unmeasured"),
+        ("a job whose annotation names a disagreement is a failure", ["FAIL: served id v1, this run named v2"], "failure"),
+        ("an empty annotation set is a failure, not an unmeasured", [], "failure"),
+        ("a deprecation notice alone is a failure, not an unmeasured", ["Node.js 20 is deprecated"], "failure"),
+        ("a deprecation notice beside a real failure does not hide it", ["Node.js 20 is deprecated", "FAIL: two rows disagree"], "failure"),
+        ("a deprecation notice beside a could-not-run still reads unmeasured", ["Node.js 20 is deprecated", "COULD-NOT-RUN: nothing was read"], "unmeasured"),
+    ]
+    bad = 0
+    for label, said, want in cases:
+        got = classify(said)
+        if got == want:
+            print("PASS self-test: " + label)
+        else:
+            bad += 1
+            print("FAIL self-test: %s (got %s, wanted %s)" % (label, got, want))
+    if bad:
+        print("FAIL: %d self-test case(s)" % bad)
+        return 1
+    print("PASS: the failure/unmeasured split behaves on all %d planted shapes" % len(cases))
+    return 0
+
+
 def annotations(job, tok):
     url = job.get("check_run_url")
     if not url:
@@ -51,10 +92,14 @@ def main(argv):
     while i < len(argv):
         if argv[i] == "--hours":
             hours = float(argv[i + 1]); i += 2
+        elif argv[i] == "--self-test":
+            i += 1
         elif argv[i] == "--repos":
             repos = [r for r in argv[i + 1].split(",") if r]; i += 2
         else:
             print("unknown argument %s" % argv[i], file=sys.stderr); return 2
+    if "--self-test" in argv:
+        return self_test()
     if not tok:
         print("COULD-NOT-RUN: GITHUB_TOKEN is not set, so nothing was read")
         return 0
@@ -84,7 +129,7 @@ def main(argv):
             for j in failed:
                 said.extend(annotations(j, tok))
             text = "\n".join(said)
-            if failed and any(w in text for w in UNMEASURED):
+            if failed and classify(said) == "unmeasured":
                 unmeasured.append(row + (said,))
             else:
                 fails.append(row + (said,))
