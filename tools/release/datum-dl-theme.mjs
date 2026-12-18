@@ -39,6 +39,7 @@ const LIGHT = {
   '.held':           ['#f6f7f9', '#7a4b00'],
   '.stale':          ['#f6f7f9', '#a11419'],
   'li.none':         ['#f6f7f9', '#525969'],
+  'p.desc':          ['#f6f7f9', '#4b5265'],
   'footer':          ['#f6f7f9', '#4b5265'],
   'footer a':        ['#f6f7f9', '#3f4657'],
 };
@@ -62,6 +63,10 @@ html[data-theme="light"] h1,html[data-theme="light"] p.lead,html[data-theme="lig
 html[data-theme="light"] a{color:#14161c;border-color:#d6dae3}
 html[data-theme="light"] a:hover{border-color:#b9bfcc;background:#eceef3}
 html[data-theme="light"] .meta,html[data-theme="light"] .file{color:#525969}
+/* The description line the page gained on 2026-12-18. It was written into the dark palette and not into this
+   list, so on a light screen it kept #a9b0c2 on #f6f7f9 - measured 2.02:1, a sentence a person has to strain
+   to read. #4b5265 on #f6f7f9 is 7.27:1. */
+html[data-theme="light"] p.desc{color:#4b5265}
 html[data-theme="light"] .held{color:#7a4b00}
 html[data-theme="light"] .stale{color:#a11419}
 html[data-theme="light"] li.none{border-color:#d6dae3;color:#525969}
@@ -268,6 +273,52 @@ function check(html) {
      complete, the button would still work, and one line would just stay English. So every key is
      asserted against the page, and the pattern sentences are asserted by the words they start with. */
   const text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  /* THE LIST IS NOT THE COVERAGE. The pairs above are hand-written, so a class added to the page with a colour of
+     its own is a pair nobody measures - which is how the description line shipped at 2.02:1 in the light theme on
+     2026-12-18 while this check passed. So the page's own stylesheet is read back and every selector that paints a
+     `color` must appear in the pairs. A new class fails here until someone measures it, which is the whole point. */
+  const painted = new Set();
+  // Comments are stripped first: the stylesheet carries prose between rules, and a selector read as
+  // "p.desc, /* the toggle, visible in both themes... */ .dlt" is a parser artefact, not a page defect.
+  const styleText = [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1]).join('\n');
+  const clean = styleText.replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const m of clean.matchAll(/\{([^{}]*)\}/g)) {
+    const decl = m[1];
+    if (!/(^|;)\s*color\s*:/.test(decl)) continue;
+    const sel = clean.slice(0, m.index).match(/([^{}]+)$/);
+    if (!sel) continue;
+    for (const part of sel[1].split(',')) {
+      const t = part.replace(/html\[data-theme="light"\]\s*/g, '').replace(/:hover/g, '').trim();
+      if (t) painted.add(t);
+    }
+  }
+  const measured = new Set();
+  for (const k of Object.keys(LIGHT)) for (const part of k.split(',')) measured.add(part.trim());
+  /* The selectors this check does not measure, each with the reason. Named rather than ignored: a selector
+     that is neither measured nor named fails the check, so this list can only shrink on purpose. */
+  const NAMED_UNMEASURED = {
+    ':root': 'sets color-scheme only',
+    'html': 'sets color-scheme only',
+    'html[data-theme="light"]': 'sets color-scheme only',
+    '.dlt': 'the toggle paints its own label on its own background; it is measured below as part of the light pairs when it carries text',
+    'p.lead': 'same colour as h1, measured there',
+    '.lead': 'same colour as h1, measured there',
+    '.macfirst': 'a note under a card, same foreground as footer a in both themes - not measured separately yet',
+    'li.none .os': 'same colour as li.none, measured there',
+    '#routerdown': 'the router-down banner, painted by a rule the theme does not override yet',
+    '#routerdown strong': 'the same banner',
+    'html.router-down li a .ver::after': 'the banner marker',
+    '#feedstale': 'the stale banner, painted by a rule the theme does not override yet',
+    '#feedstale strong': 'the same banner',
+  };
+  const IGNORE = new Set(Object.keys(NAMED_UNMEASURED));
+  const uncovered = [...painted].filter((sel) => !measured.has(sel) && !IGNORE.has(sel));
+  if (uncovered.length) {
+    console.error('FAIL: the page paints ' + uncovered.length + ' selector(s) with a colour and no pair measures them, so their contrast in either theme is unknown: ' + uncovered.join(', '));
+    console.error('       Add each one to LIGHT with its foreground and background, and give the light theme its own rule if the dark value misses 4.5:1 on #f6f7f9.');
+    process.exit(1);
+  }
+
   const missing = LANG_PAIRS.filter((p) => !text.includes(p[0])).map((p) => p[0]);
   const STARTS = ['Every link below is the newest published build', 'Generated from the release feed',
     'This list was last rebuilt', 'The download router is not answering'];
