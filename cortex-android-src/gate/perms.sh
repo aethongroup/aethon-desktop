@@ -221,7 +221,17 @@ gate_home_settle ev || exit 1
 adb shell am start -W -n "$ACT" --ez aethon_console_probe true > ev/start-W.txt 2>&1 || true
 awk -F': ' '/^TotalTime|^WaitTime/{printf "  %s: %s ms\n", $1, $2}' ev/start-W.txt 2>/dev/null || true
 sleep 3; shot 01-open
-if wait_page; then :; else fail "the page never ran its own JS within a minute, so nothing about permissions was tested"; fi
+if wait_page; then :; else
+  # THE LAUNCH ITSELF, KEPT. Five runs on 2026-12-18 ended at this line with "the page never ran its own JS" and
+  # nothing in the evidence said whether the app crashed, never started, or started behind something: the gate
+  # kept screenshots and a UI dump but not the log the app writes when it dies. One dump of the log, and what
+  # the process actually did is a fact in the bundle instead of a question for the next run.
+  adb logcat -d -v threadtime > ev/logcat-launch.txt 2>/dev/null || true
+  adb shell pidof "$PKG" > ev/pid-after-launch.txt 2>/dev/null || true
+  echo "  kept ev/logcat-launch.txt ($(wc -l < ev/logcat-launch.txt 2>/dev/null || echo 0) lines) and ev/pid-after-launch.txt (pid: $(cat ev/pid-after-launch.txt 2>/dev/null || echo none))"
+  grep -m3 -E "FATAL EXCEPTION|AndroidRuntime|has died|ANR in" ev/logcat-launch.txt 2>/dev/null | sed 's/^/  /' || true
+  fail "the page never ran its own JS within a minute, so nothing about permissions was tested"
+fi
 clear_system_hint
 # The page's JS runs seconds before the page paints: run 48013268947 dumped an empty tree and a 12 KB black
 # frame four seconds after the probe, while the same app rendered its dashboard a minute later. Nothing is
