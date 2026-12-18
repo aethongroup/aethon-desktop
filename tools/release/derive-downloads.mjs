@@ -5387,6 +5387,36 @@ const ordered = [
       + ' are in CRITICAL_FIRST and no rule is written for them, so the head of the table is ordered around a path nothing answers');
   }
 }
+/* EVERY BUILD ROW THE FEED CARRIES HAS A /dl RULE, OR THE GENERATION STOPS.
+ *
+ * Measured 2026-12-18 by the store lane's click-path check: /dl/ferry/android and /latest/ferry/android answered
+ * the site's HTML 404 while the feed carried ferry/android as a build row, the release asset served 200, and
+ * /version/ferry/android named that tag and URL. Every other Android row served at both paths.
+ *
+ * The cause is that the feed and the route table are built from different sets: `all` holds every row this run
+ * wrote, and the rules are built from `resolved` - the rows the link check resolved. A row can therefore be in
+ * the feed and in no rule, and nothing said so, because the rule writer only ever looked at `resolved`.
+ *
+ * The rules are what a person clicks. A feed row with no rule is a download that exists and cannot be reached,
+ * which is worse than a missing row: the page offers it, /version names it, and the link answers the site's 404.
+ * So this compares the two sets and refuses the generation. It is a comparison, not a repair - a row missing from
+ * `resolved` is a fact about that row's link check, and inventing a rule for it here would hide it. */
+{
+  const writtenSources = new Set(lines.map(sourceOf));
+  const missingRules = [];
+  for (const [product, body] of Object.entries(all)) {
+    for (const [os, row] of Object.entries(body.platforms || {})) {
+      // A withheld row carries a reason rather than a file, and is answered by its own document, not a rule.
+      if (!row || !row.tag || !row.file) continue;
+      const src = `/dl/${product}/${os}`;
+      if (!writtenSources.has(src)) missingRules.push(`${src} (the feed names ${row.tag} ${row.file})`);
+    }
+  }
+  if (missingRules.length) {
+    throw new Error('refusing to write the route table: ' + missingRules.length + ' feed row(s) have no /dl rule, so the download exists and cannot be reached - '
+      + missingRules.slice(0, 8).join(', ') + (missingRules.length > 8 ? `, and ${missingRules.length - 8} more` : ''));
+  }
+}
 writeFileSync(join(OUT, '_redirects'), ordered.map(doorLine).join('\n') + '\n');
 
 // ---- the router's own static rules ---------------------------------------------------------
