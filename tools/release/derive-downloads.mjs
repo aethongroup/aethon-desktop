@@ -636,6 +636,24 @@ if (process.argv.includes('--self-test')) {
     if (none !== null) failures.push('a row with no readable published stamp was read as a release: ' + JSON.stringify(none));
     if (newestReleaseOf({}) !== null) failures.push('an empty product table produced a newest release instead of no claim');
   }
+  /* The two lines the page gained: the sentence from the feed's own map, and the reason in place of an empty
+     card. Both are asserted as markup, so deleting either one fails here rather than being found in a screenshot
+     by whoever happens to look at the page next. */
+  {
+    /* A fixture map, not the real DESCRIPTION: this block runs before that const is initialised, so reading it
+       here would be a ReferenceError rather than a test. The wiring to the real map is asserted where it can be -
+       the descriptions report at the end of a generation counts the products that carry one. */
+    const MAP = { forge: 'FORGE turns a description of what you want into a multi-page website you can edit.', ident: 'IDENT is <not> plain.' };
+    const d = descLine('forge', MAP);
+    if (!d.startsWith('<p class="desc">') || !d.includes('multi-page website')) failures.push('the description line did not render a sentence from the map: ' + d);
+    if (descLine('no-such-product', MAP) !== '') failures.push('a product with no sentence rendered an empty paragraph instead of nothing');
+    if (!descLine('ident', MAP).includes('&lt;not&gt;')) failures.push('the description line did not escape the sentence: ' + descLine('ident', MAP));
+    const withReason = emptyLine(false, ['The hub publishes Linux and Windows packages. No macOS image has been built for it yet.']);
+    if (!withReason.includes('Nothing downloadable today:') || !withReason.includes('No macOS image')) failures.push('a product with no build did not say why: ' + withReason);
+    const withoutReason = emptyLine(false, []);
+    if (!withoutReason.includes('No release published yet.')) failures.push('a product with no build and no reason lost its fallback sentence: ' + withoutReason);
+    if (emptyLine(true, ['x']) !== '') failures.push('a product with a build rendered an empty-card line anyway');
+  }
   // 1. the EON incident replayed: the release list offers 1.11.9, the previous feed served 1.12.11.
   const r1 = { eon: { windows: { ok: true, product: 'eon', os: 'windows', version: '1.11.9', tag: 'eon-desktop-v1.11.9', file: 'EON-1.11.9-x64.exe', url: 'u1', size: 11, published: '2026-12-09T12:21:16Z', sha256: 'a' } } };
   const p1 = { products: { eon: { platforms: { windows: { version: '1.12.11', tag: 'eon-desktop-v1.12.11', file: 'EON-1.12.11-x64.exe', url: 'u2', size: 12, published: '2026-12-09T09:07:35Z', sha256: 'b' } } } } };
@@ -2696,6 +2714,27 @@ if (!COMMIT) {
 }
 const generatedHuman = generated.slice(0, 16).replace('T', ' ') + ' UTC';
 
+/* The two lines the page gained on 2026-12-18, pure so the self-test drives them instead of a screenshot.
+ *
+ * descLine renders DESCRIPTION[product] - the same map that becomes body.description in versions.json, so the page
+ * and the feed cannot disagree about what a product is. It was written for fourteen products and rendered nowhere:
+ * the feed carried it, the page had no element for it, and a visitor got a name and a button.
+ *
+ * emptyLine is what a product with nothing downloadable says. It used to say "No release published yet." to every
+ * gap, which is true of all of them and explains none: the reason is already in the feed's unavailable entry, and
+ * the sentence a person needs is that one. */
+/* Declarations, not const arrow functions: the self-test runs near the top of this file, before the section
+   renderer is reached, and a const would be in its temporal dead zone there - the case would fail with a
+   ReferenceError instead of testing anything. */
+function descLine(product, map = DESCRIPTION) {
+  const desc = String((map || {})[product] || '').trim();
+  return desc ? `<p class="desc">${esc(desc)}</p>` : '';
+}
+function emptyLine(any, reasons) {
+  if (any) return '';
+  const first = (reasons || []).map((r) => String(r || '').trim()).filter(Boolean)[0];
+  return first ? `<p class="empty">Nothing downloadable today: ${esc(first)}</p>` : '<p class="empty">No release published yet.</p>';
+}
 function productSection(product) {
   const label = LABEL[product] || product;
   const rows = PAGE_PLATFORMS.map((os) => [os, resolved[product][os]]).filter(([os, r]) => {
@@ -2745,7 +2784,20 @@ function productSection(product) {
     const fallback = directHref((PRODUCTS[product] && PRODUCTS[product].repo) || REPO_DEFAULT, r.tag, r.file, r) || '';
     return `<li><a href="${esc(doorHref(r, (PRODUCTS[product] && PRODUCTS[product].repo) || REPO_DEFAULT))}"${fallback ? ` data-fallback="${esc(fallback)}"` : ''} rel="noopener"><span class="os">${esc(OS_LABEL[os] || os)}</span><span class="ver">${esc(shown)}</span><span class="meta" dir="ltr">${esc(meta)}</span><span class="file">${esc(r.file)}</span></a>${macNote}${staleNote}${heldNote}</li>`;
   }).join('\n');
-  return `<section><h2>${esc(label)}</h2>${any ? '' : '<p class="empty">No release published yet.</p>'}<ul>${items}</ul></section>`;
+  /* THE SENTENCE AND THE REASON, both from the feed.
+   *
+   * The description is DESCRIPTION[product] - the same map that becomes body.description in versions.json, so the
+   * page and the feed cannot disagree about what a product is. It was written for fourteen products and rendered
+   * nowhere: the feed carried it, the page had no element for it, and a visitor got a name and a button.
+   *
+   * A product with nothing downloadable today says why, in the reasons the feed already carries, instead of an
+   * empty card with "No release published yet." - a sentence that is true of every gap and explains none of them.
+   */
+  const reasons = rows.filter(([, r]) => !r.ok)
+    .map(([os]) => (AVAILABILITY[product] || {})[os])
+    .map((why) => String((why && why.reason) || '').trim())
+    .filter(Boolean);
+  return `<section><h2>${esc(label)}</h2>${descLine(product)}${emptyLine(any, reasons)}<ul>${items}</ul></section>`;
 }
 
 /* The store page's list is a decision, not a derivation.
@@ -2837,6 +2889,10 @@ h1{font-size:15px;letter-spacing:.28em;text-transform:uppercase;font-weight:600;
 p.lead{color:#8f95a6;margin:0 0 36px;font-size:14px}
 section{margin:0 0 34px}
 h2{font-size:20px;font-weight:600;margin:0 0 10px;letter-spacing:.01em}
+/* One true sentence per product, rendered from the same DESCRIPTION map the feed carries as body.description.
+   Until 2026-12-18 the map existed, the feed carried it, and no template emitted it: fourteen products had a
+   sentence and a visitor got a name and a button. The line is the sentence, not a second copy of it. */
+p.desc{color:#a9b0c2;margin:0 0 12px;font-size:13.5px;line-height:1.55;max-width:62ch}
 ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
 li{display:block}
 a{display:block;padding:9px 13px;border:1px solid #232734;border-radius:10px;color:#e8eaf0;text-decoration:none;min-width:210px}
