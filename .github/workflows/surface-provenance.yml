@@ -28,7 +28,10 @@ on:
         type: string
 
 permissions:
-  contents: read
+  # contents: write is for one thing only: publishing the table at a committed path, so the newest one is always
+  # readable by someone who is not signed in to this repository. The check itself writes nothing else, and it
+  # never writes a surface's record - that belongs to the ship that deployed it.
+  contents: write
   actions: read
 
 concurrency:
@@ -65,6 +68,21 @@ jobs:
           cat /tmp/served-doc.txt
           bash tools/release/gate-exit.sh "every surface's document names the commit it was built from" "$rc" /tmp/served-doc.txt
 
+      - name: Every surface entry says how its build is read and where its record is written
+        # The declaration fails here, by name, rather than at the audit as "could not read the host" - a missing
+        # declaration is not Cloudflare having a bad day, and reporting it as one sends the reader to the wrong
+        # place. Measured 2026-12-18: majlis sat in every table that way while its own entry already said why it
+        # serves no document.
+        run: |
+          rc=0
+          node tools/ci/lint-surface-declarations.mjs --self-test > /tmp/surface-decl-selftest.txt 2>&1 || rc=$?
+          cat /tmp/surface-decl-selftest.txt
+          bash tools/release/gate-exit.sh "the declaration check's own planted cases" "$rc" /tmp/surface-decl-selftest.txt || exit $?
+          rc=0
+          node tools/ci/lint-surface-declarations.mjs > /tmp/surface-decl.txt 2>&1 || rc=$?
+          cat /tmp/surface-decl.txt
+          bash tools/release/gate-exit.sh "every surface entry declares how it is read and recorded" "$rc" /tmp/surface-decl.txt
+
       - name: Read every surface's newest production deployment and its record
         id: check
         # No continue-on-error: it swallowed the adapter's 3. Every step after this one is `if: always()`.
@@ -89,6 +107,50 @@ jobs:
           cat /tmp/provenance.txt
           echo "rc=$rc" >> "$GITHUB_OUTPUT"
           bash tools/release/gate-exit.sh "every surface's live deployment traces to a workflow run" "$rc" /tmp/provenance.txt
+
+      - name: Publish the table at a known path, for people who are not signed in
+        # A table that only exists in the job summary can only be read by somebody who can already open the run,
+        # which is the opposite of an audit. This writes the same table to a committed file, so the newest one is
+        # at a fixed path on main and the file's history is the record of what every surface was serving.
+        # It cannot fail the run: a table that could not be published is worth saying, not worth reddening a
+        # verdict about the fleet over.
+        if: always()
+        run: |
+          set -u
+          TABLE=tools/ci/surface-provenance-table.md
+          {
+            echo '# Surface provenance'
+            echo ''
+            echo "Written by .github/workflows/surface-provenance.yml, run ${{ github.run_id }} on ${{ github.sha }}, ${{ github.event_name }}, at $(date -u +%Y-%m-%dT%H:%M:%SZ)."
+            echo ''
+            echo 'If that run id is old, this table is old: a publishing failure is reported as a failed step, and the header is how a reader tells a fresh table from a stale one.'
+            echo 'Each row is one declared surface: the build the host is serving, the commit it was built from, the run that produced it, and the verdict.'
+            echo ''
+            echo '```'
+            cat /tmp/provenance.txt 2>/dev/null || echo 'the check produced no output'
+            echo '```'
+          } > "$TABLE"
+          if git diff --quiet -- "$TABLE" && git diff --cached --quiet -- "$TABLE"; then
+            echo "unchanged since the last run"
+            exit 0
+          fi
+          git add "$TABLE"
+          git -c user.name='surface provenance' -c user.email='provenance@aethongroup.invalid' \
+            commit -m "surface provenance: the table for run ${{ github.run_id }} on ${{ github.sha }}"
+          # The push races every other lane. Retry with autostash, and say so plainly if it never lands: a table
+          # that silently failed to publish is exactly the kind of quiet nothing this file exists to remove.
+          for i in 1 2 3; do
+            if git push origin HEAD:main; then echo "published $TABLE"; exit 0; fi
+            git pull --rebase --autostash origin main || true
+            sleep $((i * 5))
+          done
+          # A CHECK THAT PRINTS COULD-NOT-RUN AND PASSES CAN STOP PUBLISHING FOR A WEEK AND NOBODY NOTICES. So this
+          # is a failure, not a note: the fleet's verdict was measured and printed above, and this step failing says
+          # the table - the artefact that makes those verdicts auditable - did not reach main. The annotation puts it
+          # in the run's own list, where a person scanning runs sees it without opening a log.
+          echo "::error title=the provenance table was not published::$TABLE could not be pushed to main after three attempts; the fleet verdict above was measured but the committed table is now stale"
+          echo "FAIL: $TABLE could not be pushed after three attempts. The table on main is stale, and its header names the run that wrote it - so a reader can see how stale it is - but this run did not publish."
+          exit 1
 
       - name: Say what the run found, in the place a person reads
         if: always()
