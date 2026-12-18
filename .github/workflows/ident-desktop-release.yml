@@ -147,7 +147,19 @@ jobs:
         run: |
           set -e
           want='${{ inputs.version }}'
-          pv=$(node -p "require('./sentrix-desk-src/package.json').version")
+          # A TREE THIS STEP CANNOT READ IS NOT A VERSION THAT DISAGREES. On 2026-12-18 run 50270386211 left this
+          # step with exit 3 and the annotation carried only the number, so the lane read "the version disagrees"
+          # when the truth was "the tree's number could not be read". Those are two different jobs for whoever has
+          # to fix it, so the read says which file it could not read before anything is compared.
+          if ! pv=$(node -p "require('./sentrix-desk-src/package.json').version" 2>/tmp/version-read.txt); then
+            echo "COULD-NOT-RUN: sentrix-desk-src/package.json could not be read, so the version this tree declares is unknown and nothing was compared:"
+            sed -n '1,6p' /tmp/version-read.txt
+            exit 3
+          fi
+          if [ -z "$pv" ]; then
+            echo "COULD-NOT-RUN: sentrix-desk-src/package.json declares no version, so the tree's number is unknown and nothing was compared."
+            exit 3
+          fi
           echo "tree package.json says $pv, this run was asked for $want"
           if [ "$pv" != "$want" ]; then
             echo "FAIL: sentrix-desk-src/package.json says $pv and this run was asked for $want."

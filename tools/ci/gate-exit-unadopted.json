@@ -1,0 +1,44 @@
+{
+ "_note": "Steps that capture a gate's exit code and re-exit it without going through tools/release/gate-exit.sh. A 3 arriving that way reaches the runner as a plain red whose annotation carries only the number, so a lane reads 'the thing is wrong' when the truth may be 'the gate could not look'. The list may only shrink: convert a step by routing its code through gate-exit.sh with the gate's own log, or by printing a COULD-NOT-RUN sentence before it exits 3. Named 2026-12-18 from the tree, after IDENT's run 50270386211 showed the symptom.",
+ "unadopted": {
+  "almahdy-site-deploy.yml": [
+   "Record it, so provenance can trace this surface to this run"
+  ],
+  "cortex-desk-583-linux.yml": [
+   "Everything the packaged app loads is in the package, and its update self-test runs"
+  ],
+  "cortex-desk-mac.yml": [
+   "Everything the packaged app loads is in the app bundle"
+  ],
+  "desktop-release.yml": [
+   "The updater manifest does not name a version the feed cannot serve"
+  ],
+  "downloads-page.yml": [
+   "Deploy the site from the tree it holds, then read the alias back"
+  ],
+  "lucid-build-linux.yml": [
+   "The window dots carry no glyph in any state"
+  ],
+  "lucid-control-gate.yml": [
+   "What this run is evidence of"
+  ],
+  "lucid-web-deploy.yml": [
+   "Refuse to publish a build older than the one the site serves"
+  ],
+  "pages-sources.yml": [
+   "Read every project's source"
+  ],
+  "policies-deploy.yml": [
+   "Refuse to publish a build older than the one the site serves"
+  ],
+  "prism-export-clean.yml": [
+   "Control - the same check on a file that does carry the mark must fail"
+  ],
+  "surface-record.yml": [
+   "Record it, from the host's own answer"
+  ],
+  "workflow-hygiene.yml": [
+   "No check can be skipped by an input that never arrived"
+  ]
+ }
+}
