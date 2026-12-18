@@ -219,6 +219,10 @@ jobs:
           # The page this APK packages is generated from the console's own page, and on 2026-12-18 the
           # web copy was restamped while this one still claimed the old build. Nothing ran this check on
           # that push, so it runs here, before anything is compiled.
+          #
+          # The bundle is built first, by name: generated-copies stopped building it that same day, because a
+          # gate that repairs its own finding has no verdict, and this leg had been leaning on that build.
+          node ident-console/build.mjs
           node tools/release/generated-copies.mjs
 
       - name: The marks are the console's own, not copies somebody made once
