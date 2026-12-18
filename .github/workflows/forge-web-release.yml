@@ -122,17 +122,84 @@ jobs:
           # own assertion proves the root rather than discovering it afterwards.
           ( cd public && tar -czf "/tmp/out/forge-web-v$ID.tar.gz" . )
           ( cd public && python3 -m zipfile -c "/tmp/out/forge-web-v$ID.zip" . )
-          python3 - "/tmp/out/forge-web-v$ID.json" "$ID" "$SRC_SHA" <<'PY'
+          # THE ZIP IS OPENED BEFORE IT IS PUBLISHED. On 2026-12-17 this step packed public/ as a directory, so
+          # every file sat one level down, the feed's reader found no version.json at the root and the row
+          # stayed on the older release - and the first thing to notice was a gate two lanes away, four hours
+          # and five red runs later. These assertions say it here, in the job that makes the bytes.
+          rm -rf /tmp/zipcheck && mkdir -p /tmp/zipcheck
+          python3 -m zipfile -e "/tmp/out/forge-web-v$ID.zip" /tmp/zipcheck
+          test -f /tmp/zipcheck/index.html || { echo "FAIL: the zip this release would publish carries no index.html at its root, so it is not a site a static host can serve - its files are one level down."; exit 1; }
+          test -f /tmp/zipcheck/version.json || { echo "FAIL: the zip this release would publish carries no version.json at its root, so the download row cannot state the version of the file it hands out and keeps the previous release."; exit 1; }
+          # The zip has to hold exactly what public/ holds: a file the packer dropped or added makes an
+          # artifact that is not the tree its manifest names.
+          python3 - /tmp/forge-src/public /tmp/zipcheck <<'PY'
+          import hashlib, os, sys
+          src, zipped = sys.argv[1], sys.argv[2]
+          def tree(root):
+              out = {}
+              for base, _dirs, files in os.walk(root):
+                  for f in files:
+                      p = os.path.join(base, f)
+                      out[os.path.relpath(p, root)] = hashlib.sha256(open(p, 'rb').read()).hexdigest()
+              return out
+          a, b = tree(src), tree(zipped)
+          missing = sorted(set(a) - set(b))
+          extra = sorted(set(b) - set(a))
+          differ = sorted(k for k in set(a) & set(b) if a[k] != b[k])
+          if missing or extra or differ:
+              print("FAIL: the zip is not the tree it packs - missing %d, extra %d, different %d: %s" % (len(missing), len(extra), len(differ), ", ".join((missing + extra + differ)[:6])))
+              raise SystemExit(1)
+          print("the zip holds public/ exactly: %d file(s), every digest equal" % len(a))
+          PY
+          python3 - "/tmp/out/forge-web-v$ID.json" "$ID" "$SRC_SHA" /tmp/zipcheck/version.json <<'PY'
           import json, sys, datetime
-          path, build, sha = sys.argv[1], sys.argv[2], sys.argv[3]
-          json.dump({
+          path, packed_id, sha, record = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+          rec = json.load(open(record))
+          # ONE ARTIFACT, ONE BUILD. This manifest used to state the id derived from the tree's bytes as
+          # "build", while the zip it ships states its own build inside version.json: on 2026-12-17 those read
+          # vaacfd55 and forge-vaa85e2c, two different builds named for one artifact, and neither a reader nor
+          # a check could tell which build the download was. "build", "version" and "source_commit" below are
+          # copied from the record inside the published zip; the id the tag names has its own field.
+          out = {
               "product": "forge",
               "surface": "web",
-              "build": build,
-              "source_commit": sha,
+              "build": str(rec.get("build") or ""),
+              "version": str(rec.get("version") or ""),
+              "source_commit": str(rec.get("source_commit") or ""),
+              "packed_tree_id": packed_id,
+              "packed_from": sha,
               "packed_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-              "packed_from": "aethongroup/forge public/, packed by aethon-desktop/.github/workflows/forge-web-release.yml",
-          }, open(path, "w"), indent=1, ensure_ascii=False)
+              "packed_by": "aethon-desktop/.github/workflows/forge-web-release.yml",
+          }
+          for k in ("build", "version", "source_commit"):
+              if not out[k]:
+                  raise SystemExit("FAIL: the tree's version.json carries no %s, so this release would publish an artifact with nothing saying what it is" % k)
+          json.dump(out, open(path, "w"), indent=1, ensure_ascii=False)
+          open(path, "a").write("\n")
+          print("manifest: build %s version %s source_commit %s; the tag names packed_tree_id %s" % (out["build"], out["version"], out["source_commit"], out["packed_tree_id"]))
+          PY
+          # A tree whose record names an older commit is not automatically wrong - a site stamp names the last
+          # commit that changed the site, so commits that touched nothing under public/ leave it where it was.
+          # What would be wrong is packing a tree whose public/ HAS changed since that record was written: the
+          # release would ship a site describing bytes it is not. Say which of the two this is, in the log and
+          # in the manifest.
+          TREE_SHA=$(python3 -c 'import json;print(json.load(open("/tmp/zipcheck/version.json")).get("source_commit",""))')
+          STAMP_NOTE="the tree's own record names the commit packed ($SRC_SHA)"
+          if [ "$TREE_SHA" != "$SRC_SHA" ]; then
+            if git -C /tmp/forge-src diff --quiet "$TREE_SHA" "$SRC_SHA" -- public/; then
+              STAMP_NOTE="public/ is unchanged between the tree's own record ($TREE_SHA) and the commit packed ($SRC_SHA), so the stamp is older than the pack and says so"
+            else
+              echo "FAIL: the tree's version.json names source_commit $TREE_SHA, and public/ changed between it and $SRC_SHA. This release would ship a site stamped with a commit that does not describe its bytes. Rebuild the site at $SRC_SHA, or pack $TREE_SHA."
+              exit 1
+            fi
+          fi
+          echo "stamp: $STAMP_NOTE"
+          python3 - "/tmp/out/forge-web-v$ID.json" "$STAMP_NOTE" <<'PY'
+          import json, sys
+          path, note = sys.argv[1], sys.argv[2]
+          d = json.load(open(path))
+          d["stamp_check"] = note
+          json.dump(d, open(path, "w"), indent=1, ensure_ascii=False)
           open(path, "a").write("\n")
           PY
           # THE MANIFEST IS WRITTEN HERE, from exactly the files that will be uploaded, and it does not list
@@ -201,7 +268,7 @@ jobs:
           test -n "$CUT_SHA" || { echo "FAIL: this run has no commit of this repository to attach the tag to"; exit 1; }
           gh release create "$TAG" --draft --target "${CUT_SHA}" --repo "${{ github.repository }}" \
             --title "FORGE web $ID" \
-            --notes "FORGE web, packed from aethongroup/forge at ${SRC_SHA:0:7} and named by the id its own bytes derive. The tarball and the zip both hold public/ as it stands, the json names the build and the commit it came from, and SHA256SUMS.txt lists every asset in this release except itself - written in the same step that uploaded them."
+            --notes "FORGE web, packed from aethongroup/forge at ${SRC_SHA:0:7}. The tarball and the zip both hold the contents of public/ at their root; the json names the build, version and source_commit the zip itself states, and the id the tag names in its own field (packed_tree_id); SHA256SUMS.txt lists every asset in this release except itself - written in the same step that uploaded them."
           gh release upload "$TAG" /tmp/out/* --repo "${{ github.repository }}"
           GOT=$(gh release view "$TAG" --repo "${{ github.repository }}" --json assets --jq '[.assets[] | select(.size > 0)] | length')
           echo "assets written: $GOT of $UPLOAD_SET expected"
@@ -214,6 +281,20 @@ jobs:
           # the published set had never been green and would have refused every publish.
           gh release download "$TAG" --repo "${{ github.repository }}" --dir /tmp/back --clobber
           ( cd /tmp/back && sha256sum -c SHA256SUMS.txt ) || { echo "FAIL: the manifest published on $TAG does not verify against the files it names."; exit 1; }
+          # THE PUBLISHED MANIFEST DESCRIBES THE PUBLISHED ZIP. This is the check that would have caught
+          # forge-web-vvaacfd55, whose manifest named one build over a zip whose own version.json named
+          # another - read from the bytes on the release, not from the runner's /tmp.
+          rm -rf /tmp/backzip && mkdir -p /tmp/backzip
+          python3 -m zipfile -e "/tmp/back/forge-web-v$ID.zip" /tmp/backzip
+          python3 - "/tmp/back/forge-web-v$ID.json" /tmp/backzip/version.json <<'PY'
+          import json, sys
+          man, rec = json.load(open(sys.argv[1])), json.load(open(sys.argv[2]))
+          bad = [k for k in ("build", "version", "source_commit") if str(man.get(k)) != str(rec.get(k))]
+          if bad:
+              print("FAIL: the published manifest and the zip it ships disagree on %s - manifest %s, zip %s" % (", ".join(bad), {k: man.get(k) for k in bad}, {k: rec.get(k) for k in bad}))
+              raise SystemExit(1)
+          print("the published manifest describes the published zip: build %s, version %s, source_commit %s" % (man["build"], man["version"], man["source_commit"]))
+          PY
           # The draft becomes public in one place, and this is not it. The gate reads the platforms the tag's
           # family builds for from tools/release/products.json - forge-web builds web - and what the release
           # actually carries, and publishes only when every one is there.
