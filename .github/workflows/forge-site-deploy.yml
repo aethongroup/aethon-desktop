@@ -30,9 +30,13 @@ on:
         default: 'true'
         type: string
       branch:
-        description: 'Pages branch to publish to. gate = a preview URL; main = production'
+        # MAIN, for the same reason publish is true: a dispatched deploy is a deploy. The default was 'gate', so
+        # run 50267271987 published a preview at gate.aethonforge.pages.dev, passed its gates against that preview,
+        # and concluded success while aethonforge.pages.dev still served the old build. A preview is a real thing
+        # to want and it now has to be asked for by name.
+        description: 'Pages branch to publish to. main = production; gate = a preview URL'
         required: false
-        default: 'gate'
+        default: 'main'
         type: string
       note:
         description: 'what this deploy is for, recorded in the run log'
