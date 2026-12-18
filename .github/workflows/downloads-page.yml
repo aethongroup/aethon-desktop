@@ -239,7 +239,17 @@ concurrency:
   # ${{ github.workflow }} is still constant for THIS workflow, which is the defect being fixed - a push deploy
   # and a manual dispatch of the same workflow sharing one lane - without making unrelated workflows queue
   # behind each other.
-  group: ${{ github.workflow }}-${{ github.event.release.tag_name || 'shared' }}
+  # A FULL READ GETS ITS OWN LANE, BECAUSE IT IS THE ONE ARRIVAL WHOSE RESULT NOTHING ELSE REPLACES.
+  # Every other arrival is superseded by a newer one: a push deploy and a schedule deploy answer the same
+  # question about a newer tree. A full-release-list read is different - it is the only thing that resets
+  # the served report's source age, it takes about half an hour, and a windowed run that arrives after it
+  # does NOT do its work: it carries the previous duplicate-names.json forward with its old generated stamp.
+  # Measured 2026-12-18: two dispatches nine seconds apart, this lane cancelled one of them silently, the
+  # other ran windowed and looked like success - so the read that was being waited for was never in the run
+  # anybody watched, twice in one morning. Keyed on the input, a full read can neither be cancelled by an
+  # ordinary arrival nor cancel one. The deploy jobs keep their own groups, so deployments still serialise
+  # where it matters.
+  group: ${{ github.workflow }}-${{ inputs.full_release_list == 'true' && 'full-read' || (github.event.release.tag_name || 'shared') }}
   cancel-in-progress: false
 
 env:
