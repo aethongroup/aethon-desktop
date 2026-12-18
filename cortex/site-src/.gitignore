@@ -17,7 +17,12 @@ public/i18n/*.js
 public/build.json
 
 # version.json is written by build.mjs and stamped by deploy-cortex.sh, and build-id.py leaves it out of
-# the tree hash for exactly that reason. Committed, it is stale by construction: the copy in the tree
-# carried a source_commit from a build two commits back, and only something rewriting it later kept that
-# from being a lie. The build writes it; the deploy stamps it; nothing commits it.
-public/version.json
+# the tree hash for exactly that reason. It USED to be ignored here, and the reason was sound for a tree that
+# only ever gets built: a committed copy went stale and carried a source_commit two commits back.
+#
+# The payload chain builds this tree from a fresh checkout and does not run build.mjs (it needs esbuild, and
+# the pack job installs nothing), so on 2026-12-18 the pack died with "the web build has no version.json" and
+# no CORTEX desktop release could be cut at all. The tree now carries the same unstamped placeholder PRISM's
+# tree carries: build, version and source_commit read "unstamped", so a copy that was never stamped cannot
+# claim a commit it does not have, and the deploy writes the real values into it. It is listed in
+# products.json's web.build.excluded, so it takes no part in the build id.
