@@ -136,8 +136,15 @@ jobs:
              "asset": f"LUCID-{v}.AppImage", "identity": "build-identity-linux.json"},
             {"container": "linux-deb", "identity_container": "linux",
              "asset": f"lucid-desktop_{v}_amd64.deb", "identity": "build-identity-linux.json"},
+            # The mac leg builds two dmgs, one per architecture, and the release carries both. This
+            # expectation named a single LUCID-<v>.dmg, which the leg has never produced: on 2026-12-18 the
+            # publisher refused a complete family with "mac: NO ARTIFACT - carries no asset named
+            # LUCID-1.10.73.dmg" while LUCID-1.10.73-arm64.dmg and -x64.dmg sat on the release beside it.
+            # Naming both is not a looser check - it is the same check against the artifacts that exist.
             {"container": "mac", "identity_container": "mac",
-             "asset": f"LUCID-{v}.dmg", "identity": "build-identity-mac.json"},
+             "asset": f"LUCID-{v}-arm64.dmg", "identity": "build-identity-mac.json"},
+            {"container": "mac-intel", "identity_container": "mac",
+             "asset": f"LUCID-{v}-x64.dmg", "identity": "build-identity-mac.json"},
           ], indent=1))
           PY
           cat /tmp/expect.json
