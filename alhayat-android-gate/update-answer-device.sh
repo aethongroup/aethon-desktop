@@ -14,6 +14,20 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 
 APK=${APK:?the caller must name the APK this run installs}
 SETTLE=${SETTLE_SECONDS:-12}
+# WHICH SENTENCE THIS BUILD IS MEANT TO SAY. The shipped build says "you are on the newest version" because
+# the feed names it; a candidate whose feed points at a dead host says "could not check", and that sentence
+# is proven on a screen rather than inferred. One reader, told which answer to expect.
+EXPECT=${EXPECT_LINE:-uptodate}
+case "$EXPECT" in
+  uptodate|failed) ;;
+  *) echo "NOT MEASURED: EXPECT_LINE is '$EXPECT', which is neither uptodate nor failed, so there is no sentence to hold the screen to"; exit 3 ;;
+esac
+verdict_expected() { # <ocr text>
+  case "$EXPECT" in
+    uptodate) verdict_uptodate "${1-}" "${VNAME:-}" ;;
+    failed)   verdict_failed "${1-}" ;;
+  esac
+}
 mkdir -p ev
 FAILS=0; UNMEASURED=0
 fail() { echo "FAIL: $1"; FAILS=$((FAILS+1)); }
@@ -162,7 +176,7 @@ if [ "$RC" = 2 ]; then unmeasured "the app was not the screen when the menu was 
 elif [ "$RC" = 0 ]; then
   T=$(ocr_text 01-menu-after)
   echo "  the screen says: $(printf '%s' "$T" | tr '\n' ' ' | cut -c1-200)"
-  V=$(verdict_uptodate "$T" "${VNAME:-}")
+  V=$(verdict_expected "$T")
   case "$V" in PASS:*) echo "  $V" ;; *) fail "$V" ;; esac
   dump_shell_log reachable
 else
@@ -186,13 +200,14 @@ elif [ "$RC" = 0 ]; then
   shot 03-early-settled
   T=$(ocr_text 03-early-settled)
   echo "  the screen says, with the menu opened before the answer: $(printf '%s' "$T" | tr '\n' ' ' | cut -c1-200)"
-  V=$(verdict_uptodate "$T" "${VNAME:-}")
+  V=$(verdict_expected "$T")
   case "$V" in PASS:*) echo "  $V" ;; *) fail "$V" ;; esac
 else
   unmeasured "the menu could not be opened early, so whether an answer lands in an open menu is not established"
 fi
 fi
 
+[ "$EXPECT" = "failed" ] && { echo "=== the failure sentence is the answer this build is meant to give: the offline case below is the same sentence under a dead network, so it is not required again"; }
 echo "=== the answer with the feed unreachable"
 adb shell cmd connectivity airplane-mode enable >/dev/null 2>&1 || adb shell settings put global airplane_mode_on 1 >/dev/null 2>&1 || true
 sleep 3

@@ -24,6 +24,12 @@ on:
         required: true
         default: '12'
         type: string
+      expect_line:
+        description: 'which sentence this build is meant to say: uptodate (the feed names the installed build) or failed (the feed cannot be read)'
+        required: true
+        default: 'uptodate'
+        type: choice
+        options: [uptodate, failed]
 permissions:
   contents: read
   actions: read
@@ -75,6 +81,7 @@ jobs:
         env:
           APK: ${{ env.APK }}
           SETTLE_SECONDS: ${{ inputs.settle_seconds }}
+          EXPECT_LINE: ${{ inputs.expect_line }}
         with:
           script: bash alhayat-android-gate/update-answer-device.sh
           api-level: '33'
