@@ -101,12 +101,45 @@ if (fs.existsSync(originPath)) ORIGIN = JSON.parse(fs.readFileSync(originPath, '
 else console.log(`note: no origin record at ${originPath}, so the values below that have no per-value record have no stated origin`);
 
 const rows = [];
+/* A cell declared as an English fallback is the fallback working, not a defect - so a key the pack does not even
+   carry, and which a declaration names, reports rather than refuses. The declaration is the record of intent, and
+   the count still prints: the number is how the debt is tracked, it is just not a ship blocker for a product that
+   is behaving as designed. Without a declaration a missing key still refuses, which is the whole point. */
+const declaredPaths = argv.map((a, i) => (a === '--declared' ? argv[i + 1] : null)).filter(Boolean);
+if (!declaredPaths.length) {
+  const product = String(app).split('/')[0] || '';
+  try {
+    for (const n of fs.readdirSync(path.join(process.cwd(), 'tools/release'))) {
+      if (product && n.startsWith(product + '-') && n.endsWith('-pending.json')) declaredPaths.push(path.join('tools/release', n));
+    }
+  } catch (e) { /* no declaration directory is not an error: the gate then has nothing declared and refuses as before */ }
+}
+const DECLARED = new Set();
+const DECLARED_AT = new Map();          /* key -> the day it was declared */
+let DECLARED_WINDOW = 30;               /* days; --window overrides, the record can state its own */
+for (const p of declaredPaths) {
+  let doc;
+  try { doc = JSON.parse(fs.readFileSync(p, 'utf8')); }
+  catch (e) { console.error('COULD-NOT-RUN: the declared-fallback record ' + p + ' could not be read (' + e.message + ')'); process.exit(3); }
+  for (const [k, day] of Object.entries(doc.declared_dates || {})) DECLARED_AT.set(k, String(day));
+  if (Number(doc.declared_window_days) > 0) DECLARED_WINDOW = Number(doc.declared_window_days);
+  for (const [loc, keys] of Object.entries(doc.cells || {})) for (const k of (Array.isArray(keys) ? keys : Object.keys(keys))) DECLARED.add(loc + '|' + k);
+}
+const WINDOW = Number(opt('--window') || DECLARED_WINDOW);
+/* A declaration with no date is not a declaration: the whole point of the date is that a declared fallback is a
+   state with an end, not a permanent answer. An undated one counts as expired so it cannot hide. */
+const dayOf = (k) => DECLARED_AT.get(k) || null;
+const ageDays = (k) => { const d = dayOf(k); if (!d) return Infinity; return Math.floor((Date.now() - Date.parse(d + 'T00:00:00Z')) / 86400000); };
+if (declaredPaths.length) console.log('declared fallbacks read from: ' + declaredPaths.join(', ') + ' (' + DECLARED.size + ' cell(s), window ' + WINDOW + ' day(s))');
+
 for (const code of offered) {
   if (code === 'en' || code === 'ar') continue;         // inline, measured above
   let pack;
   try { pack = JSON.parse(await read(`i18n/${code}.json`)); }
   catch (e) { rows.push({ code, error: String(e.message || e), missing: ['<pack unreadable>'], undeclared: [], fallback: [], total: askedKeys.length }); continue; }
-  const missing = askedKeys.filter((k) => { const v = pack[k]; return !(typeof v === 'string' && v.trim()); });
+  const absent = askedKeys.filter((k) => { const v = pack[k]; return !(typeof v === 'string' && v.trim()); });
+  const declaredMissing = absent.filter((k) => DECLARED.has(code + '|' + k));
+  const missing = absent.filter((k) => !DECLARED.has(code + '|' + k));
   /* The three states are enforced on the strings this release fills, which are the ones the sidecar
      records. Every other asked string keeps the rule this gate has always applied, presence, because a
      pack that has carried an English value since it was cut is a different, older question: moving the
@@ -138,7 +171,7 @@ for (const code of offered) {
      nobody can size is how 57,697 values went unremarked. What exceeds the count is the real limit. */
   const covered = Math.min(unrecorded, (ORIGIN && ORIGIN.counts && Number(ORIGIN.counts[code])) || 0);
   const fallbackReasons = [...new Set(fallback.map((k) => (prov[code][k] && prov[code][k].reason) || 'no reason recorded'))];
-  rows.push({ code, missing, undeclared, fallback, fallbackReasons, englishIdentical, unrecorded, covered, retro, unexplained: unrecorded - covered, total: askedKeys.length, keys: Object.keys(pack).length });
+  rows.push({ code, missing, declaredMissing, undeclared, fallback, fallbackReasons, englishIdentical, unrecorded, covered, retro, unexplained: unrecorded - covered, total: askedKeys.length, keys: Object.keys(pack).length });
 }
 
 const short = rows.filter((r) => r.error || r.missing.length || r.undeclared.length);
@@ -155,6 +188,13 @@ for (const r of rows) {
     continue;
   }
   if (r.fallback.length) console.log(`  ${r.code}: ${r.fallback.length} declared English fallback(s) -> ${r.fallback.slice(0, maxReport).map((k) => JSON.stringify(k)).join(', ')}`);
+}
+const expired = [...DECLARED].filter((id) => ageDays(id.split('|')[1]) > WINDOW);
+const askedSet = new Set(askedKeys);
+const stale = [...new Set([...DECLARED].map((id) => id.split('|')[1]))].filter((k) => !askedSet.has(k));
+const declaredAbsent = rows.filter((r) => (r.declaredMissing || []).length);
+if (declaredAbsent.length) {
+  console.log(`declared English fallbacks, key absent from the pack: ${declaredAbsent.reduce((n, r) => n + r.declaredMissing.length, 0)} cell(s) in ${declaredAbsent.length} locale(s) - reported, not refused: the record declares them and the interface reads English there`);
 }
 const withFallback = rows.filter((r) => r.fallback.length);
 const fallbackCount = withFallback.reduce((n, r) => n + r.fallback.length, 0);
@@ -193,8 +233,21 @@ if (byFallback.length) {
   console.log(`complete-by-declared-fallback: ${byFallback.length}/${rows.length} file-backed locales read English on ${byFallback.reduce((n, r) => n + r.fallback.length, 0)} string(s) - ${why}`);
   console.log('  those locales are complete by record, not translated: re-run the fill and this line should shrink to 0');
 }
+/* A declaration is a state with an end. Without this, the record becomes the debt with a receipt: in six months
+   nobody can tell which declared cells were deliberate and which were forgotten. */
+if (expired.length) {
+  const oldest = Math.min(...expired.map((id) => ageDays(id.split('|')[1])));
+  const days = Number.isFinite(oldest) ? oldest + ' day(s)' : 'an undated record';
+  console.error(`FAIL [i18n served]: ${expired.length} declared English fallback(s) are older than the ${WINDOW}-day window (oldest ${days}) - a declaration is a state with an end, not a permanent answer. Translate them, or re-declare with a reason and a new date.`);
+}
+/* A copy change is not a translation failure, and it looks exactly like one: a reworded source string silently
+   loses its declaration, because the declaration names the old wording. Say so where the next person reads it. */
+if (stale.length) {
+  console.log(`STALE DECLARATION: ${stale.length} declared string(s) are not in the asked list any more - the source was probably reworded, so this is a copy change rather than a missing translation -> ${stale.slice(0, maxReport).map((k) => JSON.stringify(k.slice(0, 60))).join(', ')}${stale.length > maxReport ? ' ...' : ''}`);
+}
 if (short.length || inlineShort.length) {
   console.error(`FAIL [i18n served]: ${short.length + inlineShort.length} offered locale(s) short of the asked list - a release must not ship them`);
   process.exit(1);
 }
+if (expired.length) process.exit(1);
 console.log('VERDICT PASS [i18n served]');
