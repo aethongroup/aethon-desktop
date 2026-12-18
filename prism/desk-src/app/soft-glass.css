@@ -302,3 +302,30 @@ header#topbar>button{height:40px!important;min-height:40px!important;box-sizing:
   #modeBar button.on::before{content:none !important}
   #app{height:calc(100dvh - 64px - var(--sab)) !important}
 }
+
+/* Lift (Al-Hayat treatment 5), limited to PRISM's action buttons. The editor's geometry,
+   navigation, and focus rings are unchanged. Existing accent colors determine the fill. */
+html { --prism-lift-ink:#14060d; }
+html[data-theme=light] { --prism-lift-ink:#fff; }
+html :is(#topbar #btnExport, #transport #btnPlay, button.accent):not(:disabled):not([aria-disabled="true"]) {
+  background:linear-gradient(135deg,var(--acc1),var(--acc2))!important;
+  color:var(--prism-lift-ink)!important;
+  transform:translateY(0)!important;
+  box-shadow:0 8px 20px color-mix(in srgb,var(--acc1) 45%,transparent)!important;
+  transition:transform .09s ease,box-shadow .09s ease,filter .09s ease!important;
+}
+html :is(#topbar #btnExport, #transport #btnPlay, button.accent):active:not(:disabled):not([aria-disabled="true"]) {
+  transform:translateY(3px)!important;
+  box-shadow:0 2px 6px color-mix(in srgb,var(--acc1) 38%,transparent)!important;
+  filter:brightness(.96);
+}
+html :is(#topbar #btnExport, #transport #btnPlay, button.accent):is(:disabled,[aria-disabled="true"]) {
+  background:var(--sg-well)!important;
+  color:var(--dim)!important;
+  box-shadow:none!important;
+  transform:none!important;
+}
+@media (prefers-reduced-motion:reduce) {
+  html :is(#topbar #btnExport, #transport #btnPlay, button.accent) {transition:none!important;}
+  html :is(#topbar #btnExport, #transport #btnPlay, button.accent):active:not(:disabled):not([aria-disabled="true"]) {transform:none!important;}
+}

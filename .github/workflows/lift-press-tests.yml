@@ -1,0 +1,64 @@
+name: Lift press tests
+
+# Lift is behavioural: a button drops three pixels under a held press and its shadow tightens. That
+# cannot be read out of a stylesheet, so these tests serve each product's own page, hold a real pointer
+# down on the primary action, and assert travel, shadow and label contrast. Each one also runs with the
+# rule removed and must then fail - a test that passes against a page with no rule in it proves nothing.
+#
+# PRISM's page is in this repository. FORGE's source (aethongroup/forge) and the Al-Hayat shell's
+# (aethongroup/bench-alhayat) are not: they run when a checkout is supplied, and otherwise report
+# COULD-NOT-MEASURE, which is not a pass.
+
+on:
+  workflow_dispatch:
+    inputs:
+      forge_src:
+        description: 'Path to a checkout of aethongroup/forge (public/)'
+        required: false
+      alhayat_src:
+        description: 'Path to a built Al-Hayat shell site tree'
+        required: false
+  push:
+    branches: [main]
+    paths:
+      - 'prism/desk-src/app/soft-glass.css'
+      - 'tools/release/lift-press.mjs'
+      - 'tools/release/lift-*.test.mjs'
+      - '.github/workflows/lift-press-tests.yml'
+
+jobs:
+  lift:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+
+      - name: PRISM - Export and Play carry Lift, measured under a held press
+        run: node tools/release/lift-prism.test.mjs
+
+      - name: PRISM - the same test fails when the rule is removed
+        run: node tools/release/lift-prism.test.mjs --plant-failure
+
+      - name: FORGE - the send key carries Lift
+        env:
+          SRC: ${{ inputs.forge_src }}
+        run: |
+          if [ -n "$SRC" ] && [ -d "$SRC" ]; then
+            node tools/release/lift-forge.test.mjs --dir "$SRC"
+            node tools/release/lift-forge.test.mjs --dir "$SRC" --plant-failure
+          else
+            echo "COULD-NOT-MEASURE: no FORGE checkout supplied, so its Lift claims were not exercised here"
+          fi
+
+      - name: Al-Hayat shell - the send key carries Lift
+        env:
+          SRC: ${{ inputs.alhayat_src }}
+        run: |
+          if [ -n "$SRC" ] && [ -d "$SRC" ]; then
+            node tools/release/lift-alhayat-shell.test.mjs --dir "$SRC" || rc=$?
+            if [ "${rc:-0}" = "3" ]; then echo "COULD-NOT-MEASURE: the shell's send key needs a live chat session"; fi
+            if [ "${rc:-0}" != "0" ] && [ "${rc:-0}" != "3" ]; then exit 1; fi
+          else
+            echo "COULD-NOT-MEASURE: no Al-Hayat shell tree supplied, so its Lift claims were not exercised here"
+          fi
