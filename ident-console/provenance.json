@@ -532,12 +532,21 @@
    "bytes": 6423261,
    "sha256": "c47beafb2de2e677b6a827e86b8e74278cdd01f276d0bfb299147ba06a801037",
    "note": "recorded at upload time by deploy run 50262824571"
+  },
+  {
+   "at": "2026-12-18T09:06:55Z",
+   "bytes": 421363,
+   "sha256": "c020676bdd5baef04e2a4cdd4e5a674e5b32d57489034d9103fe562330c9316b",
+   "note": "verified: the host serves the page the commit declared"
   }
  ],
  "page": {
   "bytes": 421363,
   "sha256": "c020676bdd5baef04e2a4cdd4e5a674e5b32d57489034d9103fe562330c9316b",
   "fetched_at": "2026-12-18T09:06:52Z",
-  "fetched_by": "read from the deployed host by ident-console-deploy.yml after the page check passed"
+  "fetched_by": "read from the deployed host by ident-console-deploy.yml after the page check passed",
+  "verified": true,
+  "declared_sha256": "c020676bdd5baef04e2a4cdd4e5a674e5b32d57489034d9103fe562330c9316b",
+  "served_sha256": "c020676bdd5baef04e2a4cdd4e5a674e5b32d57489034d9103fe562330c9316b"
  }
 }
