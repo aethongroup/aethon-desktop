@@ -231,7 +231,7 @@ jobs:
           set -uo pipefail
           bash tools/release/web-bytes-guard.sh forge --tree /tmp/forge-src/public --site https://aethonforge.pages.dev
 
-      - name: The version document names this deploy's commit
+      - name: The tree's version document names the commit being deployed
         shell: bash
         # IT RUNS AFTER THE BYTES GUARD AND BEFORE THE PUBLISH, and that order is the whole design:
         # - the stamp writes source_commit into public/version.json, which moves bytes under a version that did
@@ -314,16 +314,38 @@ jobs:
             --commit-hash "${{ steps.forge.outputs.sha }}" \
             --commit-message "forge $(cat /tmp/forge-src/VERSION) from aethongroup/forge@${{ steps.forge.outputs.sha }}"
 
-      - name: The served version document names the commit that was deployed
+      - name: The host serves the version document this deploy wrote
         if: inputs.publish == 'true'
         shell: bash
-        # The document the deploy wrote is the only provenance a reader can trust, so it is read back from the
-        # host rather than from the tree that made it. A publish that succeeded and a document that says
-        # something else is exactly how the site came to be attributed to a commit that never deployed it.
+        # A READBACK, NOT A PRECONDITION, AND IT WAITS.
+        #
+        # Two rules meet here. The first is that a gate must judge the bytes about to go live and not the host:
+        # a check that reads the live site before a deploy cannot pass while the host is stale, and only a
+        # deploy can unstale it, so it refuses every deploy until it agrees - a deadlock dressed as a check.
+        # That is what "The tree's version document names the commit being deployed" above does, on the tree.
+        #
+        # The second is that a readback must wait for the thing it reads. Measured 2026-12-18 on run
+        # 50267675462: the deploy published, this step read the host immediately, and the documents it fetched
+        # were the previous deploy's. The run went red for a deploy that had worked; four minutes later the same
+        # four checks pass against the same host (R1 page/build id, R2 commit, R3 version, R4 /api/health).
+        # So the window is named, the wait is bounded, and the verdict says which window it waited.
         run: |
-          set -euo pipefail
+          set -uo pipefail
           if [ "${{ inputs.branch }}" = 'main' ]; then BASE=https://aethonforge.pages.dev; else BASE="https://${{ inputs.branch }}.aethonforge.pages.dev"; fi
-          node /tmp/forge-src/tools/check-served-provenance.mjs --url "$BASE" --commit "${{ steps.forge.outputs.sha }}"
+          WINDOW=180; START=$(date +%s); ELAPSED=0; RC=1; OUT=""
+          while :; do
+            OUT="$(node /tmp/forge-src/tools/check-served-provenance.mjs --url "$BASE" --commit "${{ steps.forge.outputs.sha }}" 2>&1)"; RC=$?
+            ELAPSED=$(( $(date +%s) - START ))
+            if [ "$RC" = "0" ]; then break; fi
+            if [ "$ELAPSED" -ge "$WINDOW" ]; then break; fi
+            sleep 10
+          done
+          printf '%s\n' "$OUT"
+          if [ "$RC" != "0" ]; then
+            echo "RED: the host did not serve this deploy's documents within ${WINDOW}s (exit $RC: 0 agree, 1 disagree, 3 could not measure), read ${ELAPSED}s after the upload. The deploy itself completed; this is the host's answer about it."
+            exit 1
+          fi
+          echo "PASS: the host serves the documents this deploy wrote, read ${ELAPSED}s after the upload"
 
       - name: The deployment serves the bytes that were named, and its API answers
         if: inputs.publish == 'true'
