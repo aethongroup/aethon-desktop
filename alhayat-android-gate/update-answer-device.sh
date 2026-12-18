@@ -67,17 +67,41 @@ launch() {
   done
   return 1
 }
-open_menu() { # <label> -> 0 when the menu came up, 1 when nothing moved
+# IS THE APP THE THING ON THE SCREEN, RIGHT NOW. Measured on run 50380132490: the app was in front when
+# it was launched, and fourteen seconds later the frames were the launcher - so a tap at the top-right
+# corner opened a launcher surface, OCR read it as "6 © © © ©", and the gate called the app silent. A
+# screen that is not the app is an instrument that measured nothing, not an app that said nothing.
+in_front() {
+  case "$(adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m1 mCurrentFocus)" in
+    *"$PKG"*) return 0 ;;
+  esac
+  return 1
+}
+ensure_front() { # 0 the app is in front, 1 it could not be brought back
+  local i
+  for i in 1 2 3; do
+    in_front && return 0
+    note "the app is not in front (attempt $i): bringing it back"
+    adb shell am start -W -n "$COMP" >/dev/null 2>&1 || true
+    sleep 4
+  done
+  in_front
+}
+
+open_menu() { # <label> -> 0 the menu came up, 1 nothing moved, 2 the app was not on screen
   local label=$1 before after x y
+  ensure_front || return 2
   shot "$label-before"
   before=$(sha256sum "ev/$label-before.png" | cut -d' ' -f1)
   # the menu control is the last button in the app's top bar: the top-right corner. A tap that changes
   # nothing is tried again at the next place, and a menu that never appears is reported, not assumed.
   for cand in "0.94 0.045" "0.92 0.055" "0.96 0.04" "0.88 0.05" "0.94 0.08"; do
+    ensure_front || return 2
     set -- $cand; x=$(awk -v f="$1" -v w="${W:-1080}" 'BEGIN{printf "%d", f*w}')
     y=$(awk -v f="$2" -v h="${H:-1920}" 'BEGIN{printf "%d", f*h}')
     adb shell input tap "$x" "$y" >/dev/null 2>&1 || true
     sleep 2
+    ensure_front || return 2
     shot "$label-after"
     after=$(sha256sum "ev/$label-after.png" | cut -d' ' -f1)
     if [ "$after" != "$before" ]; then note "the menu opened after a tap at $x,$y"; return 0; fi
@@ -92,7 +116,9 @@ echo "=== the answer on a reachable feed"
 if ! launch; then unmeasured "the app was not the window in front after five attempts, so nothing on its screen was read"
 else
 sleep "$SETTLE"
-if open_menu 01-menu; then
+open_menu 01-menu; RC=$?
+if [ "$RC" = 2 ]; then unmeasured "the app was not the screen when the menu was to be opened, so nothing on its screen was read"
+elif [ "$RC" = 0 ]; then
   T=$(ocr_text 01-menu-after)
   echo "  the screen says: $(printf '%s' "$T" | tr '\n' ' ' | cut -c1-200)"
   V=$(verdict_uptodate "$T" "${VNAME:-}")
@@ -110,7 +136,9 @@ echo "=== the answer when the menu is opened before the answer lands"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 if ! launch; then unmeasured "the app did not come back in front for the early-menu case, so nothing on its screen was read"
 else
-if open_menu 03-early; then
+open_menu 03-early; RC=$?
+if [ "$RC" = 2 ]; then unmeasured "the app was not the screen for the early-menu case, so nothing on its screen was read"
+elif [ "$RC" = 0 ]; then
   sleep "$SETTLE"
   shot 03-early-settled
   T=$(ocr_text 03-early-settled)
@@ -129,7 +157,9 @@ adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 if ! launch; then unmeasured "the app did not come back in front with the feed unreachable, so nothing on its screen was read"
 else
 sleep "$SETTLE"
-if open_menu 02-offline; then
+open_menu 02-offline; RC=$?
+if [ "$RC" = 2 ]; then unmeasured "the app was not the screen with the feed unreachable, so nothing on its screen was read"
+elif [ "$RC" = 0 ]; then
   T=$(ocr_text 02-offline-after)
   echo "  the screen says: $(printf '%s' "$T" | tr '\n' ' ' | cut -c1-200)"
   V=$(verdict_failed "$T")
