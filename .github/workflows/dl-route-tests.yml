@@ -13,6 +13,7 @@ on:
     paths:
       - 'tools/release/datum-dl-worker/**'
       - 'tests/dl-route-families.mjs'
+      - 'tests/dl-sentrix-fallback.mjs'
       - 'tests/dl-asset-binding.mjs'
       - 'tests/dl-asset-preference.mjs'
       - 'tests/dl-rebuild-suffix.mjs'
@@ -25,6 +26,7 @@ on:
     paths:
       - 'tools/release/datum-dl-worker/**'
       - 'tests/dl-route-families.mjs'
+      - 'tests/dl-sentrix-fallback.mjs'
       - 'tests/dl-asset-binding.mjs'
       - 'tests/dl-asset-preference.mjs'
       - 'tests/dl-rebuild-suffix.mjs'
@@ -61,6 +63,8 @@ jobs:
           node-version: '20'
       - name: Ask the worker about the products it must not confuse
         run: node tests/dl-route-families.mjs
+      - name: Legacy SENTRIX checks and downloads stay on the published IDENT row
+        run: node tests/dl-sentrix-fallback.mjs
       - name: The versions table must stay well inside the subrequest ceiling
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

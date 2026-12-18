@@ -1428,7 +1428,7 @@ import { parityFromRows, PRODUCTS as PARITY_PRODUCTS, RENAMES as PARITY_RENAMES 
    so any run that reached the asset-read branch with these flags died with "Cannot access 'generated'
    before initialization" instead of generating. */
 const generated = new Date().toISOString();
-const ALIASES = R.ALIASES;        // historical product keys, the worker's own table (sentrix -> ident)
+const ALIASES = R.ALIASES;        // permanent names only; timed compatibility is routed through the Worker
 const canonical = R.canonical;    // old key -> the key the routes use today
 
 // Labels are what a person reads. The tag families still say sentrix; the product is IDENT.
@@ -5198,6 +5198,10 @@ for (const productKey of Object.keys(PRODUCTS)) {
   if (productKey.includes('/')) throw new Error('refusing to write the feed: product key ' + productKey + ' names a part path, so a part and a product have bled into each other');
   if (ISO_PARTS.some((p) => p.path === productKey)) throw new Error('refusing to write the feed: product key ' + productKey + ' is an ISO part, and a part must not be a product');
 }
+// Keep the old updater name up to the Worker so the same response labels and sunset apply on Pages.
+// /latest for the old name reaches /dl via the mirror's splat, then goes through the generic rule.
+const timedCompatibilityRules = R.sentrixPagesRules(PUBLIC_BASE);
+lines.push(...timedCompatibilityRules);
 lines.push('/dl/* https://aethon-dl.aethongroup.workers.dev/dl/:splat 302');
 lines.push('/latest/* https://aethon-dl.aethongroup.workers.dev/latest/:splat 302');
 lines.push('/latest/:product https://aethon-dl.aethongroup.workers.dev/latest/:product 302');
@@ -5240,7 +5244,8 @@ function writeExtensionlessSiblings() {
    hundredth did not, on two deployments - and a table that stops partway drops its TAIL. So the rules
    that must never be the ones dropped go first, and the per-product download rules follow. */
 const CRITICAL_FIRST = ['/latest/*', '/versions', '/versions/', '/build', '/build/', '/dl/versions',
-  '/dl/versions.json', '/gh/*', '/artifacts/*', '/latest/:product', '/sha256/:product'];
+  '/dl/versions.json', '/gh/*', '/artifacts/*', '/latest/:product', '/sha256/:product',
+  ...timedCompatibilityRules.map((rule) => rule.split(' ')[0])];
 /* The eight paths a person was actually given a link to come next, ahead of every other download rule.
    A cut takes the tail, and on 2026-12-14 a 193-rule table lost 26 of its 74 /dl pairs that way -
    four of them held paths, so a saved link answered 404 while the deploy reported the rows it kept.

@@ -387,23 +387,30 @@ var PRODUCTS = {
 };
 
 
-// The product is IDENT, and that is the name every list shows: its releases already say so
-// (sentrix-v2.2.13 carries IDENT-Setup-2.2.13.exe, sentrix-mac-v2.2.16 carries
-// IDENT-macOS-arm64.dmg). The tags still say sentrix, and every install shipped before the rename
-// asks with that name, so sentrix is an alias of ident: both names resolve to one family, and the
-// alias is not dropped while an installed copy might still be calling it. The label and the
-// resolution are separate things and are allowed to differ - the table says ident, the tags say
-// sentrix, and an update check keeps working either way.
-var ALIASES = { sentrix: "ident" };
-
-function canonical(product) {
-  var k = String(product || "").toLowerCase();
-  return ALIASES[k] || k;
+// SENTRIX tags belong to IDENT's historical family, not to a second updater feed. While old
+// installs still ask with the old name, use the same currently published IDENT rows they can fetch.
+// End earlier only with evidence no installed copy still asks; 30 June 2027 UTC is the long-stop.
+const SENTRIX_COMPAT_UNTIL = Date.parse("2027-06-30T00:00:00Z");
+const SENTRIX_COMPAT_ROUTE = /^\/(?:dl\/)?(?:version|sha256)\/sentrix(?=\/|$)|^\/(?:latest|dl)\/sentrix(?=\/|$)/;
+const SENTRIX_COMPAT_REASON = "SENTRIX is the legacy updater name; this answer is from IDENT's compatibility feed";
+// The Pages host must forward timed aliases without changing the product segment. A static redirect
+// straight to IDENT's file or document hides provenance and survives the worker's cutoff.
+var ALIASES = {};
+function sentrixPagesRules(origin) {
+  return ["version", "sha256"].flatMap(function (family) {
+    var p = "/" + family + "/sentrix";
+    return [p + "/* " + origin + p + "/:splat 302", p + " " + origin + p + " 302"];
+  });
 }
 
-// Every name a caller may use, so an unknown_product answer lists the aliases too.
+
+function canonical(product) {
+  var key = String(product || "").toLowerCase();
+  return Object.prototype.hasOwnProperty.call(ALIASES, key) ? ALIASES[key] : key;
+}
+
 function productNames() {
-  return Object.keys(PRODUCTS).concat(Object.keys(ALIASES));
+  return Object.keys(PRODUCTS).concat(Object.keys(ALIASES), Date.now() < SENTRIX_COMPAT_UNTIL ? ["sentrix"] : []);
 }
 
 var PLATFORMS = ["windows", "linux", "linux-deb", "mac", "mac-intel", "android", "web"];
@@ -1965,7 +1972,49 @@ async function productPage(request, env, product, refresh) {
   return pageOut(pageShell(label + " downloads", body));
 }
 
-async function handle(request, env) {
+// Use only a published, bound IDENT row for old updaters. The download, version and digest all
+// name that same file, even if an old SENTRIX row still exists or the upstream release list moves.
+async function compatibilitySelection(env, os, refresh) {
+  var read = await documentRows(env, refresh);
+  var staleAt = read.ok ? Date.parse(String(read.doc.staleAfter || "")) : NaN;
+  if (Number.isFinite(staleAt) && Date.now() > staleAt) {
+    return { status: 503, body: { error: "document_stale", product: "ident", os: os,
+      message: "The IDENT download document is past its own staleAfter; no compatibility build is offered." } };
+  }
+  var selected = latestFromDocument(read, "ident", os, repoFor("ident"));
+  if (selected.row && !hasTaggedAsset(selected.row)) {
+    return { status: 502, body: { error: "unbound_asset", product: "ident", os: os,
+      message: "The IDENT compatibility row does not bind a release tag and filename." } };
+  }
+  return selected;
+}
+
+async function compatibilityResponse(request, env) {
+  if (Date.now() >= SENTRIX_COMPAT_UNTIL) {
+    return jsonOut({ error: "unknown_product", product: "sentrix", products: productNames(),
+      message: "The SENTRIX compatibility route has ended. Use the IDENT route." }, 404, "no-store");
+  }
+  var u = new URL(request.url);
+  u.pathname = u.pathname.replace(/\/sentrix(?=\/|$)/, "/ident");
+  if (/^\/(?:dl\/)?version\//.test(u.pathname)) u.pathname = u.pathname.replace(/\.json$/, "");
+  if (/^\/(?:dl\/)?sha256\//.test(u.pathname)) u.pathname = u.pathname.replace(/\.txt$/, "");
+  var answer = await handle(new Request(u.toString(), request), env, true);
+  var headers = new Headers(answer.headers);
+  headers.set("x-dl-fallback-of", "ident");
+  headers.set("x-dl-requested-product", "sentrix");
+  headers.set("access-control-expose-headers", [headers.get("access-control-expose-headers"), "x-dl-fallback-of, x-dl-requested-product"].filter(Boolean).join(", "));
+  // An edge hit under the old name could ignore the sunset or replay the previous alias response.
+  headers.set("cache-control", "no-store");
+  var body = answer.body;
+  if ((headers.get("content-type") || "").indexOf("application/json") === 0 && body) {
+    var json = await answer.json();
+    body = JSON.stringify(Object.assign({}, json, { requested_product: "sentrix", fallback_of: "ident", fallback_reason: SENTRIX_COMPAT_REASON }), null, 2);
+    headers.delete("content-length");
+  }
+  return new Response(body, { status: answer.status, statusText: answer.statusText, headers: headers });
+}
+
+async function handle(request, env, sentrixCompat) {
     var url = new URL(request.url);
     var refresh = url.searchParams.get("refresh") === "1";
     var origin = url.origin;
@@ -2020,7 +2069,7 @@ async function handle(request, env) {
         var docOut = {}, absent = [];
         PLATFORMS.forEach(function (pl) {
           var row = rowFromDocument(read.doc, product, pl, repoFor(product));
-          if (row) docOut[pl] = row; else absent.push(pl);
+          if (row && (!sentrixCompat || hasTaggedAsset(row))) docOut[pl] = row; else absent.push(pl);
         });
         var staleAt = Date.parse(String(read.doc.staleAfter || ""));
         if (Number.isFinite(staleAt) && Date.now() > staleAt) {
@@ -2044,6 +2093,10 @@ async function handle(request, env) {
         };
         await writeLastGood(env, "product", product, docBody);
         return jsonOut(docBody, 200);
+      }
+      if (sentrixCompat) {
+        var selection = await compatibilitySelection(env, os, refresh);
+        return jsonOut(selection.row || selection.body, selection.status);
       }
       var one = await describe(product, os, env, origin, refresh);
       var oneJson = null;
@@ -2219,6 +2272,16 @@ async function handle(request, env) {
       if (PLATFORMS.indexOf(ho) === -1) {
         return jsonOut({ error: "unknown_os", product: hp, os: ho, platforms: PLATFORMS }, 404);
       }
+      if (sentrixCompat) {
+        var hashSelection = await compatibilitySelection(env, ho, refresh);
+        if (!hashSelection.row) return jsonOut(hashSelection.body, hashSelection.status);
+        var row = hashSelection.row;
+        if (!hasTaggedAsset(row) || !/^[a-f0-9]{64}$/i.test(row.sha256 || "")) {
+          return jsonOut({ error: "no_hash", product: "ident", os: ho, tag: row.tag, file: row.file,
+            message: "The published IDENT row does not carry a bound SHA-256 for this file." }, 404);
+        }
+        return textOut(row.sha256.toLowerCase() + "  " + row.file + "\n", 200);
+      }
       var hr = await hashLine(env, hp, ho, refresh);
       // The hash has to age with the version answer, or an updater can read the new version and verify the
       // old hash. The binary itself keeps its five minutes; this is metadata, so a minute is enough.
@@ -2257,7 +2320,7 @@ async function handle(request, env) {
          a person should get the newest file we can establish - and when we cannot establish it, the
          newest one we know, rather than an error page. /version is the opposite by design: an app gets an
          honest failure rather than a wrong answer. */
-      var isLatest = /^\/latest\//.test(path);
+      var isLatest = sentrixCompat || /^\/latest\//.test(path);
       /* WHICH WRITER CHANGES THIS ANSWER, because it is not the one everybody assumes. The document names
          the file; the walk below is a second guess. So /latest moves when the PAGE deploy publishes
          versions.json, not when the router deploy lands a new table - a router deploy can go green with
@@ -2295,7 +2358,8 @@ async function handle(request, env) {
 
            The generation reads the releases, validates them and writes the row, so verification happens
            once, where a failure is a red run rather than a wrong file. This route only reads that row. */
-        var latest = latestFromDocument(await documentRows(env, refresh), canonical(product2), os2, repoFor(product2));
+        var latest = sentrixCompat ? await compatibilitySelection(env, os2, refresh)
+          : latestFromDocument(await documentRows(env, refresh), canonical(product2), os2, repoFor(product2));
         if (latest.row) {
           resolved = jsonOut(latest.row, 200);
           reader = 'document';
@@ -2586,7 +2650,9 @@ function cdnCache(path, res, method) {
 export default {
   async fetch(request, env, ctx) {
     var started = Date.now();
-    var res = await edgeCached(request, ctx, function () { return handle(request, env); });
+    var oldName = SENTRIX_COMPAT_ROUTE.test(new URL(request.url).pathname);
+    var res = oldName ? await compatibilityResponse(request, env)
+      : await edgeCached(request, ctx, function () { return handle(request, env); });
     try { res = cdnCache(new URL(request.url).pathname, res, request.method); } catch (e) {}
     try { countRequest(env, request, res, started); } catch (e) {}
     return res;
@@ -2596,4 +2662,4 @@ export default {
 
 // Named for the tests: the family boundary is the rule that keeps one product's tags out of
 // another's route, and a rule with no test is a rule that comes back.
-export { familyMatch, routerUrl, githubAssetUrl, boundAsset, unboundUrlIn, staleJson, cdnCache, edgeCached };
+export { familyMatch, routerUrl, githubAssetUrl, boundAsset, unboundUrlIn, staleJson, cdnCache, edgeCached, sentrixPagesRules };

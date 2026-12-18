@@ -39,6 +39,7 @@ on:
       - 'tools/release/iso-parts.mjs'
       - 'tools/release/tag-families.mjs'
       - 'tests/dl-route-families.mjs'
+      - 'tests/dl-sentrix-fallback.mjs'
       - 'tests/dl-asset-binding.mjs'
       - 'tests/dl-asset-preference.mjs'
       - 'tests/dl-rebuild-suffix.mjs'
@@ -199,6 +200,8 @@ jobs:
           node-version: '22'
       - name: The resolver does not confuse ORION with the Simulator
         run: node tests/dl-route-families.mjs
+      - name: Legacy SENTRIX checks and downloads stay on the published IDENT row
+        run: node tests/dl-sentrix-fallback.mjs
       - name: The versions table stays inside the subrequest ceiling
         # The test answers three things and this read them as two: 0 inside the ceiling, 1 over it, and
         # 3 could-not-run - it could not read the release feed, which on this account is usually the

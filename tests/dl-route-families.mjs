@@ -215,11 +215,17 @@ ok(!simWin.location, 'and issues no redirect to the prerelease build', simWin.lo
 const identWin = await ask('/version/ident/windows');
 ok(identWin.status === 200 && identWin.json && identWin.json.version === '2.2.14', '/version/ident/windows answers the newest build of the family', identWin.status + ' ' + JSON.stringify(identWin.json && identWin.json.version));
 ok(/^IDENT-/.test((identWin.json && identWin.json.file) || ''), '/version/ident/windows names an IDENT file, not a Sentrix one', identWin.json && identWin.json.file);
-const sentrixWin = await ask('/version/sentrix/windows');
+// Freeze only the legacy route cases before its declared sunset.
+const beforeCompatCutoff = async (p) => {
+  const realNow = Date.now;
+  Date.now = () => Date.parse('2026-12-18T10:00:00Z');
+  try { return await ask(p); } finally { Date.now = realNow; }
+};
+const sentrixWin = await beforeCompatCutoff('/version/sentrix/windows');
 ok(sentrixWin.status === 200 && sentrixWin.json && sentrixWin.json.tag === identWin.json.tag, '/version/sentrix/windows still answers, from the same family', sentrixWin.status + ' ' + JSON.stringify(sentrixWin.json && sentrixWin.json.tag));
 const identLatest = await ask('/latest/ident/windows');
 ok(identLatest.status === 302 && /IDENT-Setup-2\.2\.14\.exe$/.test(identLatest.location), '/latest/ident/windows ends in a real IDENT-named file', identLatest.status + ' ' + identLatest.location);
-const sentrixLatest = await ask('/latest/sentrix/windows');
+const sentrixLatest = await beforeCompatCutoff('/latest/sentrix/windows');
 ok(sentrixLatest.status === 302 && /IDENT-Setup-2\.2\.14\.exe$/.test(sentrixLatest.location), '/latest/sentrix/windows ends in the same IDENT-named file', sentrixLatest.status + ' ' + sentrixLatest.location);
 ok(sentrixLatest.location === identLatest.location, 'the old name and the new name resolve to the same bytes', sentrixLatest.location + ' vs ' + identLatest.location);
 const identLinux = await ask('/version/ident/linux');
