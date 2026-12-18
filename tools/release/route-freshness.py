@@ -18,10 +18,11 @@ Exit 2 = at least one route is behind, or at least one name is duplicated (both
          printed with the evidence).
 Exit 3 = the feed or the release list could not be read.
 
-Matching is by name, which is the only link between a release and a product:
-  * a release belongs to a product when its tag or an asset filename starts with
-    the product's own name, or with a known former name (sentrix -> ident,
-    lucide -> lucid). Longest match wins, so cortex-full is not cortex.
+Matching asks the router's own rule (tools/release/tag-family.mjs), not a name shape:
+  * a release belongs to a product when its tag parses into that product's family
+    prefix for that platform, by the same familyMatch the download router reads out
+    of its Worker. A string prefix is a weaker question and gave a different answer
+    on forge-web-vaacfd55 on 2026-12-18, which is why it is no longer asked.
   * a platform comes from the asset extension, with the dmg arm/x64 split.
 A product whose releases do not carry its name shows as NO-RELEASES rather than
 a false ok, so a silent gap in the matcher stays visible.
@@ -39,7 +40,7 @@ after its web release and would otherwise read as staleness every time.
 Duplicate names are compared on the digest GitHub reports for each asset, and on
 size when an asset reports no digest; the report says which basis a row used.
 """
-import hashlib, json, os, re, sys, tempfile, time, urllib.request, urllib.parse, urllib.error, collections
+import hashlib, json, os, re, subprocess, sys, tempfile, time, urllib.request, urllib.parse, urllib.error, collections
 from datetime import datetime, timezone
 
 FEED = "https://datum-dl.pages.dev/versions.json"
@@ -205,22 +206,77 @@ def platform(name, siblings=()):
     return None
 
 
-def family(products, tag, fname=""):
-    for src in (tag, fname):
-        t = src.lower()
-        best = None
-        for prod in products:
-            if t.startswith(prod) and (best is None or len(prod) > len(best)):
-                best = prod
-        if best:
-            return ALIAS.get(best, best)
-        head = re.match(r"([a-z][a-z0-9]*)", t)
-        if head:
-            h = head.group(1)
-            if h in products:
-                return h
-            if h in ALIAS:
-                return ALIAS[h]
+HERE = os.path.dirname(os.path.abspath(__file__))
+_TAG_FAMILIES = None
+
+
+def tag_families(tags):
+    """Ask the family rule which product and platform claim each tag.
+
+    The rule is tools/release/tag-family.mjs, which reads the router's own familyMatch out of the Worker's
+    source - the same function the download router uses to decide what a release belongs to. This tool used
+    to answer the question itself with a string prefix ("does the tag start with the product's name"), and
+    on 2026-12-18 the two answers differed on forge-web-vaacfd55: the prefix said forge, and every row that
+    depended on the family was reported as NO-RELEASES. Two instruments with two ideas of what a valid tag
+    is, over one fact. There is one rule now, and it is asked, not restated.
+
+    None means the rule could not be asked - which is not "no family", and the caller says so.
+    """
+    global _TAG_FAMILIES
+    if _TAG_FAMILIES is None:
+        _TAG_FAMILIES = {}
+    # Asked per tag set, and remembered: a caller that meets one new tag later must not get "no family"
+    # from a cache that was filled before that tag existed. Measured on this file's own self-test - the
+    # mac-pair case answered "no family" because an earlier case had primed the cache with other tags.
+    want = {t for t in tags if t}
+    missing = sorted(want - set(_TAG_FAMILIES))
+    if missing:
+        try:
+            proc = subprocess.run([os.environ.get("NODE", "node"), os.path.join(HERE, "tag-family.mjs"), "--batch"],
+                                  input="\n".join(missing), capture_output=True, text=True, timeout=120)
+        except (OSError, subprocess.SubprocessError):
+            return None
+        if proc.returncode != 0:
+            return None
+        try:
+            _TAG_FAMILIES.update(json.loads(proc.stdout or "{}"))
+        except ValueError:
+            return None
+    return _TAG_FAMILIES
+
+
+def family(products, tag, fname="", plat=None):
+    """The product a tag belongs to, by the router's rule; longest matched prefix wins."""
+    idx = tag_families([tag])
+    if idx is None:
+        return None
+    hit = (idx.get(tag) or {})
+    best, best_len = None, -1
+    for prod, plats in hit.items():
+        if products and prod not in products:
+            continue
+        if plat:
+            prefix = plats.get(plat)
+            if not prefix:
+                continue
+        else:
+            prefix = max(plats.values(), key=len) if plats else ""
+        if len(prefix) > best_len:
+            best, best_len = prod, len(prefix)
+    if best:
+        return ALIAS.get(best, best)
+    # The tag parsed into no family, so the FILE is asked next - and that is a different question, about an
+    # asset name rather than a tag, so it keeps the older prefix reading: a payload-tagged release that
+    # carries prism-v9999999-web.zip is a real web route and must be counted, which this file's self-test
+    # asserts. The family rule answers what a TAG belongs to; a file name is not a tag.
+    t = (fname or "").lower()
+    if t:
+        b, b_len = None, -1
+        for prod in products or []:
+            if t.startswith(prod) and len(prod) > b_len:
+                b, b_len = prod, len(prod)
+        if b:
+            return ALIAS.get(b, b)
     return None
 
 
@@ -862,6 +918,7 @@ def is_route_asset(name):
 def compute_newest(products, rels):
     """Newest published release per product and platform, counting only releases that carry a route asset."""
     newest = collections.defaultdict(lambda: None)
+    tag_families([r.get("tag_name", "") for r in rels])
     for r in rels:
         if r.get("draft") or r.get("prerelease"):
             continue
@@ -872,7 +929,7 @@ def compute_newest(products, rels):
             if not is_route_asset(a.get("name", "")):
                 continue
             pl = platform(a["name"], names)
-            fam = family(products, r["tag_name"], a["name"])
+            fam = family(products, r["tag_name"], a["name"], pl)
             if not pl or not fam:
                 continue
             key = (fam, pl)

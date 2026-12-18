@@ -50,6 +50,28 @@ export function doubledPrefix(tag, prefixes) {
   return null;
 }
 
+/* Batch mode, for a caller with many tags and one process: `--batch` reads a tag per line on stdin and
+   prints one JSON object, tag -> { product: { platform: prefix } }. The rule is asked here, once, so a
+   Python tool does not restate it and cannot drift from it. */
+function batch() {
+  const doc = JSON.parse(readFileSync(fileURLToPath(new URL('./router-families.json', import.meta.url)), 'utf8'));
+  const families = doc.families || doc;
+  const tags = readFileSync(0, 'utf8').split('\n').map((s) => s.trim()).filter(Boolean);
+  const out = {};
+  for (const tag of tags) {
+    const hit = {};
+    for (const [product, plats] of Object.entries(families)) {
+      for (const [plat, prefixes] of Object.entries(plats || {})) {
+        const p = (prefixes || []).find((pr) => familyMatch(tag, pr));
+        if (p) { hit[product] = hit[product] || {}; hit[product][plat] = p; }
+      }
+    }
+    out[tag] = hit;
+  }
+  process.stdout.write(JSON.stringify(out));
+  return 0;
+}
+
 function selfTest() {
   let n = 0;
   const ok = (c, what) => { if (!c) { console.error('FAIL: ' + what); process.exit(1); } console.log('  ok ' + what); n++; };
@@ -71,6 +93,7 @@ function selfTest() {
 const isEntry = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 
 if (isEntry && process.argv.includes('--self-test')) { selfTest(); process.exit(0); }
+if (isEntry && process.argv.includes('--batch')) { process.exit(batch()); }
 const argv = isEntry ? process.argv.slice(2) : [];
 if (argv.length >= 2) {
   const [tag, ...prefixes] = argv;
