@@ -287,7 +287,11 @@ header#topbar>button{height:40px!important;min-height:40px!important;box-sizing:
     color:#14060d !important;
     box-shadow:0 4px 14px rgba(214,23,122,.45) !important;
   }
-  html[data-theme=light] #modeBar button.on{color:#14060d !important}
+  /* The label flips ink with the fill rather than the fill changing colour. The light theme's
+     accent pair is deep (#c2156b to #b84a08) and carries white at 5.56:1 at its worst point;
+     the dark theme's pair is bright and carries the near-black ink at 6.22:1 at its worst. So
+     the pill keeps the colour he picked in both themes and only the ink follows the fill. */
+  html[data-theme=light] #modeBar button.on{color:#fff !important}
   #modeBar button.on::before{content:none !important}
   #app{height:calc(100dvh - 64px - var(--sab)) !important}
 }
