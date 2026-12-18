@@ -34,6 +34,7 @@
  *       3 the release list could not be read, so nothing was asserted (could-not-run, never a pass).
  */
 import { readFileSync, existsSync } from 'node:fs';
+import { tagIsInFamily, doubledPrefix } from './tag-family.mjs';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 
@@ -100,7 +101,12 @@ export function check(feed, releasesByRepo, families, sources = {}, defaultRepo 
       /* The comparison is by publication date, so a row without one cannot be judged - and guessing from
          the tag alone is how a hash-tagged family gets called stale. Counted, not passed. */
       if (!row.published) { unseen.push(`${product}/${platform} (the row carries no published date)`); continue; }
-      const inFamily = published.filter((r) => prefixes.some((p) => String(r.tag_name || '').startsWith(p)));
+      /* THE ROUTER'S RULE, NOT A STRING PREFIX. On 2026-12-18 forge-web-vvaacfd55 matched "forge-web-v" by
+         string prefix here and redded every page deploy, while the router's familyMatch put it in no family
+         at all because "vaacfd55" is neither hex nor a digit - so the row could never move and this gate
+         could never pass. One rule for one fact: the family question is answered by the Worker's own
+         familyMatch, taken from its source. */
+      const inFamily = published.filter((r) => tagIsInFamily(String(r.tag_name || ''), prefixes));
       const candidates = inFamily
         .filter((r) => (r.assets || []).some((a) => serves(a.name)))
         .map((r) => {
@@ -285,23 +291,37 @@ function selfTest() {
   ok(r.failures.length === 1 && r.failures[0].newest === next.tag_name, 'a newer serving release in the recorded REDLINE repository does make its row stale');
   r = check(redline, { [REPO]: [base] }, rf, sources);
   ok(r.unseen.length === 1 && r.failures.length === 0, 'an unread REDLINE repository leaves the row unjudged even if another repository has its tag');
+  // 2026-12-18: a tag whose id already carries the prefix letter does not belong to the family, and the
+  // assertion has to ask the router's question rather than a string prefix - this is the case that redded
+  // every page deploy for four hours while the row could not move.
+  const dupFeed = { products: { forge: { platforms: { web: { tag: 'forge-web-vf17b3cd', file: 'forge-web-vf17b3cd.zip', published: '2026-12-12T04:19:20Z' } } } } };
+  const dupFamilies = { forge: { web: ['forge-web-v'] } };
+  const dupReleases = [
+    rel('forge-web-vf17b3cd', '2026-12-12T04:19:20Z', ['forge-web-vf17b3cd.zip']),
+    rel('forge-web-vvaacfd55', '2026-12-18T01:55:18Z', ['forge-web-vvaacfd55.zip'])
+  ];
+  r = check(dupFeed, dupReleases, dupFamilies);
+  ok(r.failures.length === 0, 'a tag that does not parse into its family is not counted as a newer release in it (forge-web-vvaacfd55)');
+  r = check(dupFeed, [dupReleases[0], rel('forge-web-vaacfd55', '2026-12-18T01:55:18Z', ['forge-web-vaacfd55.zip'])], dupFamilies);
+  ok(r.failures.length === 1 && r.failures[0].newest === 'forge-web-vaacfd55', 'the same release under a tag that DOES parse is counted, so the rule is not a blanket pass');
+
   // 2026-12-17: a web row behind a release whose zip cannot serve a site is not a row that is behind.
   const webFeed = { products: { forge: { platforms: { web: { tag: 'forge-web-vf17b3cd', file: 'forge-web-vf17b3cd.zip', published: '2026-12-12T04:19:20Z' } } } } };
   const webFamilies = { forge: { web: ['forge-web-v'] } };
   const webReleases = [
     rel('forge-web-vf17b3cd', '2026-12-12T04:19:20Z', ['forge-web-vf17b3cd.zip']),
-    rel('forge-web-vvaacfd55', '2026-12-17T18:11:09Z', ['forge-web-vvaacfd55.zip'])
+    rel('forge-web-vaacfd55', '2026-12-17T18:11:09Z', ['forge-web-vaacfd55.zip'])
   ];
   r = check(webFeed, webReleases, webFamilies);
   ok(r.failures.length === 1 && r.failures[0].row === 'forge/web',
     'with nothing measured, a newer zip still makes the web row stale (the predicate is not loosened by default)');
-  r = check(webFeed, webReleases, webFamilies, {}, REPO, { 'forge-web-vvaacfd55': { state: 'does-not-serve', why: 'the zip carries no index.html and no version.json at its root' } });
-  ok(r.failures.length === 0 && r.unservable.length === 1 && r.unservable[0].tag === 'forge-web-vvaacfd55',
+  r = check(webFeed, webReleases, webFamilies, {}, REPO, { 'forge-web-vaacfd55': { state: 'does-not-serve', why: 'the zip carries no index.html and no version.json at its root' } });
+  ok(r.failures.length === 0 && r.unservable.length === 1 && r.unservable[0].tag === 'forge-web-vaacfd55',
     'a newer zip whose tree is one level down does NOT make the web row stale, and the pack is named instead');
-  r = check(webFeed, webReleases, webFamilies, {}, REPO, { 'forge-web-vvaacfd55': { state: 'serves' } });
-  ok(r.failures.length === 1 && r.failures[0].newest === 'forge-web-vvaacfd55',
+  r = check(webFeed, webReleases, webFamilies, {}, REPO, { 'forge-web-vaacfd55': { state: 'serves' } });
+  ok(r.failures.length === 1 && r.failures[0].newest === 'forge-web-vaacfd55',
     'a newer zip that DOES carry the site at its root still makes the row stale - the fix cannot be used to hide a real one');
-  r = check(webFeed, webReleases, webFamilies, {}, REPO, { 'forge-web-vvaacfd55': { state: 'could-not-measure', why: 'the zip answered 403' } });
+  r = check(webFeed, webReleases, webFamilies, {}, REPO, { 'forge-web-vaacfd55': { state: 'could-not-measure', why: 'the zip answered 403' } });
   ok(r.failures.length === 1 && r.unmeasured.length === 1 && /403/.test(r.unmeasured[0].why),
     'a zip that could not be read is recorded as unmeasured, and does not quietly become a pass');
 
@@ -368,7 +388,7 @@ const webServes = {};
 for (const list of Object.values(releases)) {
   for (const r of (Array.isArray(list) ? list : [])) {
     const tag = String(r.tag_name || '');
-    if (r.draft || r.prerelease || ![...webPrefixes].some((p) => tag.startsWith(p))) continue;
+    if (r.draft || r.prerelease || !tagIsInFamily(tag, [...webPrefixes])) continue;
     const z = (r.assets || []).find((a) => /\.zip$/i.test(a.name));
     if (!z || !z.url) continue;
     webServes[tag] = await webZipState(z.url);

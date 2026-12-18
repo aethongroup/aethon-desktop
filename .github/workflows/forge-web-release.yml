@@ -102,6 +102,14 @@ jobs:
           [ -n "$ID" ] || { echo "FAIL: the derivation printed no build id"; exit 1; }
           echo "id=$ID" >> "$GITHUB_OUTPUT"
           echo "forge's public/ derives: $ID"
+          # THE TAG MUST PARSE BACK INTO ITS FAMILY BEFORE ANYTHING IS PACKED. On 2026-12-18 this workflow cut
+          # forge-web-vvaacfd55 - the template prefixed a "v" to an id that already carried one - and the
+          # router's familyMatch read "vaacfd55" after "forge-web-v", found neither hex nor a digit, and put
+          # the release in no family at all. The feed never chose it and the page stayed four hours behind
+          # while a gate that matched on a string prefix redded every run. The question is asked here, of the
+          # router's own rule, so a tag that cannot be routed is refused before the pack rather than found by
+          # a gate two lanes away.
+          node tools/release/tag-family.mjs "forge-web-$ID" forge-web-v || { echo "FAIL: the tag this workflow would cut, forge-web-$ID, does not parse back into its family forge-web-v - see the sentence above for the prefix it doubles. Nothing was packed and nothing was published."; exit 1; }
           grep -o '<meta name="build" content="[^"]*"' /tmp/forge-src/public/index.html || echo "(the page declares no build id of its own)"
 
       - name: Stamp the copy that will be packed, the way the site's own deploy stamps it
