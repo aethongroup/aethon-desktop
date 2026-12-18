@@ -377,7 +377,13 @@ const PACK_DIR = 'i18n';   // the directory packsIn() reads, named relative to t
 const packsStaged = packsWeb.packs.map((n) => PACK_DIR + '/' + n);
 const expectedWeb = [...webFiles, ...packsStaged].sort();
 const notStaged = expectedWeb.filter((rel) => !stagedWeb.includes(rel));
-const notExpected = stagedWeb.filter((rel) => !expectedWeb.includes(rel));
+/* version.json IS THE PAYLOAD'S OWN FILE, NOT THE TREE'S. The writer above puts one into every staged tree,
+   because CORTEX's source tree cannot carry one (it is inside the tree's own hash despite products.json listing
+   it as excluded). This comparison then counted that file as "unexpected" and refused the payload - the same
+   shape as the required-files check one layer earlier: a check that does not know the payload writes that file.
+   products.json already says it, by listing version.json under web.build.excluded. */
+const OWN = new Set(['version.json']);
+const notExpected = stagedWeb.filter((rel) => !expectedWeb.includes(rel) && !OWN.has(rel));
 if (notStaged.length || notExpected.length) {
   fail(`the staged web tree is not the tree plus its generated packs: ${notStaged.length} missing (${notStaged.slice(0, 5).join(', ') || '-'}), ${notExpected.length} unexpected (${notExpected.slice(0, 5).join(', ') || '-'}). ${webFiles.length} in the tree, ${packsWeb.packs.length} pack(s) generated, ${stagedWeb.length} staged`);
 }
