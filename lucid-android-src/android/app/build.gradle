@@ -7,11 +7,11 @@ android {
         applicationId "com.aethon.lucid"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        // The next number after the published 19097, because the host build number decides which return
-        // scheme this APK may ask for: the DATUM
-        // handoff refuses lucid://, so any build at or above the bridge's AUTH_SCHEME_MIN_BUILD asks for
-        // aethonlucid://, and the bridge reads this number through the App plugin. Not a cosmetic bump, and
-        // never below the published 19097: a lower number cannot install over the app already on his phone.
+        // What the stamped number must clear: the host build number decides which return scheme this APK may
+        // ask for. The DATUM handoff refuses lucid://, so any build at or above the bridge's
+        // AUTH_SCHEME_MIN_BUILD asks for aethonlucid://, and the bridge reads the number through the App
+        // plugin. That is why the stamp is never below the published one - the number is behaviour, not a
+        // label - and why the placeholder below is 0 rather than something that could be mistaken for it.
         // STAMPED AT BUILD. The values here are not the version and must never be read as one: the
         // android leg rewrites both from the web tree inside the payload (sed on this file, then a
         // grep that fails if they did not land), so what ships is what the tree says, not what this
