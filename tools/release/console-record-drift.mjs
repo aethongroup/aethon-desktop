@@ -57,6 +57,12 @@ export function compare(served, record) {
       why: `the page declaration has not been verified (${state}); declared ${p.declared_sha256 || p.sha256}; served ${served.bytes} bytes / ${served.sha256}`,
     };
   }
+  /* TWO PAIRS, TWO QUESTIONS, and this gate asks the host's one. .page is the page the host answered with,
+     written by the deploy's own read-back; worker.page.declared_* is the page the tree builds, written by
+     console-id-stamp. This gate compares .page against the host, because that is the fact it owns. The
+     deploy's page gate compares the tree against the declared pair, because that is the fact IT owns.
+     Neither may ask the host to already be what a change is trying to make it: measured 2026-12-18, when
+     both gates demanded a different pair and no single value could satisfy both. */
   if (served.bytes === p.bytes && served.sha256 === p.sha256) {
     return { verdict: 'PASS', why: `the record names the served page: ${served.bytes} bytes, sha256 ${served.sha256}` };
   }

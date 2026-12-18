@@ -168,7 +168,15 @@ jobs:
           # page the user was looking at with it. The record holds the digest of the page the host actually
           # answers with, so the tree has to reproduce that digest before it may deploy. The escapes resolve
           # here the way the worker resolves them, which is what makes the comparison exact.
-          want=$(python3 -c "import json;print(json.load(open('ident-console/provenance.json'))['page']['sha256'])")
+          # TWO PAIRS, TWO QUESTIONS. worker.page.declared_* is the page this tree builds, written by
+          # tools/release/console-id-stamp.mjs; .page is the page the host answered with, written by the
+          # deploy's own read-back. This gate asks whether the tree is the page the record DECLARES, because
+          # it is judging the bytes about to go live. Asking .page here made the gate refuse every intentional
+          # page change: the host cannot serve the new page until this deploy runs, so a gate that requires
+          # the host to already be what the deploy is trying to make it is a wall, not a gate. Measured
+          # 2026-12-18 on the Programs header/grid patch, where the deploy gate and the drift gate each
+          # demanded a different pair and no single value could satisfy both.
+          want=$(python3 -c "import json;print(json.load(open('ident-console/provenance.json'))['worker']['page']['declared_sha256'])")
           node tools/release/console-page-digest.mjs ident-console/dist/worker.mjs --expect "$want"
 
       - name: The bundle this run would upload is the one the record names
