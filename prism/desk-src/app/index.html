@@ -850,9 +850,14 @@ body.is-desktop #modeBar{-webkit-app-region:no-drag}
    what this adds is the depth and the press. It has to live in the late cascade, after #prismToastStyle,
    because that block flattens buttons (button:active{transform:none} and accent box-shadow:none) and wins
    by order; inside the boot markers it would be regenerated away by tools/prism-open-mark.py. */
-button.accent,button.on{box-shadow:0 3px 0 rgba(0,0,0,.38),0 7px 16px rgba(0,0,0,.30);transition:transform .07s ease,box-shadow .07s ease}
-button.accent:active,button.on:active{transform:translateY(3px);box-shadow:none}
-html[data-theme=light] button.accent,html[data-theme=light] button.on{box-shadow:0 3px 0 rgba(0,0,0,.20),0 7px 16px rgba(0,0,0,.14)}
+/* The containers are named on purpose. A bare button.accent loses to #topbar button and #transport button,
+   which outrank it on specificity, and the first version of this rule shipped exactly that way: the depth was
+   in the file, the button never painted it, and the live Export button still carried the app's old glow. Any
+   accent button added inside one of these containers inherits the depth from here instead of re-discovering
+   this. No !important: the fix is the selector, not a louder one. */
+#topbar button.accent,#topbar button.on,#transport button.accent,#transport button.on,#panel button.accent,#panel button.on,#tlHead button.accent,#tlHead button.on,button.accent,button.on{box-shadow:0 3px 0 rgba(0,0,0,.38),0 7px 16px rgba(0,0,0,.30);transition:transform .07s ease,box-shadow .07s ease}
+#topbar button.accent:active,#topbar button.on:active,#transport button.accent:active,#transport button.on:active,#panel button.accent:active,#panel button.on:active,#tlHead button.accent:active,#tlHead button.on:active,button.accent:active,button.on:active{transform:translateY(3px);box-shadow:none}
+html[data-theme=light] #topbar button.accent:where(:not(#btnExport:active)),html[data-theme=light] #topbar button.on,html[data-theme=light] #transport button.accent,html[data-theme=light] #transport button.on,html[data-theme=light] #panel button.accent,html[data-theme=light] #panel button.on,html[data-theme=light] button.accent,html[data-theme=light] button.on{box-shadow:0 3px 0 rgba(0,0,0,.20),0 7px 16px rgba(0,0,0,.14)}
 </style><link rel="stylesheet" href="soft-glass.css">
 </head>
 <body style="background:var(--bg,#07040A)">

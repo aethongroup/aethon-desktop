@@ -62,13 +62,16 @@ body{font-feature-settings:"tnum"}
 #tabs{background:transparent!important;backdrop-filter:none;-webkit-backdrop-filter:none;padding:10px 12px 6px!important;gap:8px!important}
 
 /* ---------- controls: panes, not extrusions ---------- */
+/* Export's lift shadows are defined in index.html. Keep the rest of soft glass for Export,
+   and keep these shadows on the other buttons. Disabled and reduced-motion rules stay in place. */
 #topbar button,#transport button,#tlHead button,#tabs button,#tabBody button,#xbox button,#pmbox button,#about button,#morePop button,#tlOverPop button,#musicBox button,#sfxBox button,#permDlg button,#recm button{
   background:var(--sg-glass-2)!important;color:var(--txt)!important;
   border:1px solid var(--sg-glass-b)!important;border-radius:12px!important;
-  box-shadow:inset 0 1px 0 var(--sg-glass-hi),0 6px 16px -10px var(--sg-glass-sh)!important;
+
   -webkit-backdrop-filter:blur(12px) saturate(1.2);backdrop-filter:blur(12px) saturate(1.2);
   transition:background .16s ease,box-shadow .16s ease,transform .12s ease;text-shadow:none!important;
 }
+#topbar button:where(:not(#topbar #btnExport)),#transport button:where(:not(#topbar #btnExport)),#tlHead button:where(:not(#topbar #btnExport)),#tabs button:where(:not(#topbar #btnExport)),#tabBody button:where(:not(#topbar #btnExport)),#xbox button:where(:not(#topbar #btnExport)),#pmbox button:where(:not(#topbar #btnExport)),#about button:where(:not(#topbar #btnExport)),#morePop button:where(:not(#topbar #btnExport)),#tlOverPop button:where(:not(#topbar #btnExport)),#musicBox button:where(:not(#topbar #btnExport)),#sfxBox button:where(:not(#topbar #btnExport)),#permDlg button:where(:not(#topbar #btnExport)),#recm button:where(:not(#topbar #btnExport)){box-shadow:inset 0 1px 0 var(--sg-glass-hi),0 6px 16px -10px var(--sg-glass-sh)!important;}
 #topbar button:hover,#transport button:hover,#tlHead button:hover,#tabs button:hover,#tabBody button:hover{
   background:color-mix(in srgb,var(--sg-glass-2) 78%,#fff 22%)!important;
 }
@@ -87,8 +90,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,.clip:focus-visibl
 #btnExport,button.accent{
   background:linear-gradient(135deg,var(--acc1),var(--acc2))!important;color:#fff!important;font-weight:800!important;
   border:1px solid color-mix(in srgb,#fff 30%,transparent)!important;
-  box-shadow:0 10px 26px -12px color-mix(in srgb,var(--acc1) 65%,transparent)!important;
+
 }
+#btnExport:where(:not(#topbar #btnExport)),button.accent:where(:not(#topbar #btnExport)){box-shadow:0 10px 26px -12px color-mix(in srgb,var(--acc1) 65%,transparent)!important;}
 #btnTheme,#btnAbout,#btnUndo,#btnRedo,#btnPlay{border-radius:50%!important}
 #btnPlay{
   width:44px;height:44px;color:#fff!important;
@@ -192,16 +196,18 @@ html[data-theme=dark]{--sg-dp-1:0 2px 4px rgba(0,0,0,.45);--sg-dp-2:0 1px 2px rg
  --sg-dp-hi:inset 0 1px 0 rgba(255,255,255,.12);--sg-dp-ed:inset 0 -1px 0 rgba(0,0,0,.45);
  --sg-dp-hover:0 4px 10px rgba(0,0,0,.50),0 2px 4px rgba(0,0,0,.35);--sg-dp-in:inset 0 2px 4px rgba(0,0,0,.45)}
 #topbar button,#transport button,#tlHead button,#tabs button,#tabBody button,#xbox button,#pmbox button,#about button,#morePop button,#tlOverPop button,#musicBox button,#sfxBox button,#permDlg button,#recm button,#modeBar button,#dlOv button,.chips button,.pill,button{
- box-shadow:var(--sg-dp-1),var(--sg-dp-2),var(--sg-dp-hi),var(--sg-dp-ed)!important;
+
  transition:background .16s ease,box-shadow .16s ease,transform .12s ease!important}
+#topbar button:where(:not(#topbar #btnExport)),#transport button:where(:not(#topbar #btnExport)),#tlHead button:where(:not(#topbar #btnExport)),#tabs button:where(:not(#topbar #btnExport)),#tabBody button:where(:not(#topbar #btnExport)),#xbox button:where(:not(#topbar #btnExport)),#pmbox button:where(:not(#topbar #btnExport)),#about button:where(:not(#topbar #btnExport)),#morePop button:where(:not(#topbar #btnExport)),#tlOverPop button:where(:not(#topbar #btnExport)),#musicBox button:where(:not(#topbar #btnExport)),#sfxBox button:where(:not(#topbar #btnExport)),#permDlg button:where(:not(#topbar #btnExport)),#recm button:where(:not(#topbar #btnExport)),#modeBar button:where(:not(#topbar #btnExport)),#dlOv button:where(:not(#topbar #btnExport)),.chips button:where(:not(#topbar #btnExport)),.pill:where(:not(#topbar #btnExport)),button:where(:not(#topbar #btnExport)){box-shadow:var(--sg-dp-1),var(--sg-dp-2),var(--sg-dp-hi),var(--sg-dp-ed)!important;}
 #tabs button.on,.chips button.on,#tabBody button.on,.pill.on,#modeBar button.on{
  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc1) 22%,transparent),var(--sg-dp-1),var(--sg-dp-2),var(--sg-dp-hi),var(--sg-dp-ed)!important}
-#btnExport,button.accent,#btnPlay{
- box-shadow:0 6px 16px -8px color-mix(in srgb,var(--acc1) 55%,transparent),var(--sg-dp-1),var(--sg-dp-2),var(--sg-dp-hi),var(--sg-dp-ed)!important}
+#btnExport:where(:not(#topbar #btnExport)),button.accent:where(:not(#topbar #btnExport)),#btnPlay:where(:not(#topbar #btnExport)){box-shadow:0 6px 16px -8px color-mix(in srgb,var(--acc1) 55%,transparent),var(--sg-dp-1),var(--sg-dp-2),var(--sg-dp-hi),var(--sg-dp-ed)!important}
 #topbar button:hover,#transport button:hover,#tlHead button:hover,#tabs button:hover,#tabBody button:hover,#modeBar button:hover,.chips button:hover,.pill:hover,button:hover{
- transform:translateY(-1px)!important;box-shadow:var(--sg-dp-hover),var(--sg-dp-hi),var(--sg-dp-ed)!important}
+ transform:translateY(-1px)!important;}
+#topbar button:hover:where(:not(#topbar #btnExport)),#transport button:hover:where(:not(#topbar #btnExport)),#tlHead button:hover:where(:not(#topbar #btnExport)),#tabs button:hover:where(:not(#topbar #btnExport)),#tabBody button:hover:where(:not(#topbar #btnExport)),#modeBar button:hover:where(:not(#topbar #btnExport)),.chips button:hover:where(:not(#topbar #btnExport)),.pill:hover:where(:not(#topbar #btnExport)),button:hover:where(:not(#topbar #btnExport)){box-shadow:var(--sg-dp-hover),var(--sg-dp-hi),var(--sg-dp-ed)!important}
 #topbar button:active,#transport button:active,#tlHead button:active,#tabs button:active,#tabBody button:active,#modeBar button:active,.chips button:active,.pill:active,button:active{
- transform:translateY(1px)!important;box-shadow:var(--sg-dp-in)!important}
+ transform:translateY(1px)!important;}
+#topbar button:active:where(:not(#topbar #btnExport)),#transport button:active:where(:not(#topbar #btnExport)),#tlHead button:active:where(:not(#topbar #btnExport)),#tabs button:active:where(:not(#topbar #btnExport)),#tabBody button:active:where(:not(#topbar #btnExport)),#modeBar button:active:where(:not(#topbar #btnExport)),.chips button:active:where(:not(#topbar #btnExport)),.pill:active:where(:not(#topbar #btnExport)),button:active:where(:not(#topbar #btnExport)){box-shadow:var(--sg-dp-in)!important}
 button:disabled,button[aria-disabled=true]{box-shadow:none!important;transform:none!important}
 @media (prefers-reduced-motion:reduce){button:hover,button:active{transform:none!important}}
 
@@ -311,14 +317,16 @@ html :is(#topbar #btnExport, #transport #btnPlay, button.accent):not(:disabled):
   background:linear-gradient(135deg,var(--acc1),var(--acc2))!important;
   color:var(--prism-lift-ink)!important;
   transform:translateY(0)!important;
-  box-shadow:0 8px 20px color-mix(in srgb,var(--acc1) 45%,transparent)!important;
+
   transition:transform .09s ease,box-shadow .09s ease,filter .09s ease!important;
 }
+html :is(#topbar #btnExport, #transport #btnPlay, button.accent):not(:disabled):not([aria-disabled="true"]):where(:not(#topbar #btnExport)){box-shadow:0 8px 20px color-mix(in srgb,var(--acc1) 45%,transparent)!important;}
 html :is(#topbar #btnExport, #transport #btnPlay, button.accent):active:not(:disabled):not([aria-disabled="true"]) {
   transform:translateY(3px)!important;
-  box-shadow:0 2px 6px color-mix(in srgb,var(--acc1) 38%,transparent)!important;
+
   filter:brightness(.96);
 }
+html :is(#topbar #btnExport, #transport #btnPlay, button.accent):active:not(:disabled):not([aria-disabled="true"]):where(:not(#topbar #btnExport)){box-shadow:0 2px 6px color-mix(in srgb,var(--acc1) 38%,transparent)!important;}
 html :is(#topbar #btnExport, #transport #btnPlay, button.accent):is(:disabled,[aria-disabled="true"]) {
   background:var(--sg-well)!important;
   color:var(--dim)!important;
