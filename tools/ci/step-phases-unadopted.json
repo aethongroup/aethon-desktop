@@ -1,0 +1,26 @@
+{
+ "_note": "Steps whose body performs more than one phase - upload, push, live proof, deployment record. A step that does two of those can only report that one of them failed, which is what ORBIT's ship step and FORGE's 'Gates, and the ship when it was asked for' have both been doing. The list may only shrink: a step leaves it in the commit that splits it into one step per phase, each with its own name so the red names the phase.",
+ "unadopted": {
+  "alhayat-android-publish.yml": [
+   "Commit the pointer this run derived, and deploy that commit"
+  ],
+  "cortex-desk-584.yml": [
+   "Attach the Windows build to the version's tag, as a draft"
+  ],
+  "desktop-release.yml": [
+   "Create the release once, and attach every leg"
+  ],
+  "ferry-android-release.yml": [
+   "Publish the audited file"
+  ],
+  "lucid-build-android.yml": [
+   "Attach the APK to the release as a draft"
+  ],
+  "prism-build-android.yml": [
+   "Publish, then read the published file back"
+  ],
+  "prism-build-desktop.yml": [
+   "Publish the web build the download router reads"
+  ]
+ }
+}
