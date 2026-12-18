@@ -138,6 +138,13 @@ jobs:
                  could "neither the screen nor the app's log names $WANT_VERSION after $SETTLE s on the entry screen, so the instrument never saw an offer - that is not a verdict about the update"; fi ;;
           esac
 
+          # WHAT THE BANNER IS, not only what it says. A press that opens nothing can mean the view has no
+          # listener, or that the listener ran and the dialog never came up, and those are two different
+          # repairs. The node's own attributes - class, clickable, bounds - separate them, and the frame alone
+          # cannot: run 50410107014's two frames are identical and the tap landed on the button.
+          timeout 30 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+          timeout 30 adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' | grep -E '1\.5\.26|تحديث' | sed 's/^/  node: /' | head -6
+
           # The button the person presses, by its own label.
           tap "$WANT_VERSION" >/dev/null 2>&1 || true
           tap "تحديث" || tap "Update" || { fail "FAIL: an offer naming $WANT_VERSION was on screen but its Update button could not be pressed"; exit 1; }
