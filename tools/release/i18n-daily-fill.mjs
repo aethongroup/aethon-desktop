@@ -151,6 +151,43 @@ const codes = fs.readdirSync(C.dir).filter((f) => f.endsWith(C.ext))
   .map((f) => f.slice(0, -C.ext.length))
   .filter((c) => !NOT_A_PACK.has(c) && LOCALE.test(c));
 
+/* ---- the pre-flight: what the account itself says about today, before a cell is spent ----
+   Two background jobs on one allocation cannot be sequenced by hoping, and the clock is not evidence: on
+   2026-12-18 the run fired at 00:10Z into a day whose every recorded call was refused. So the run reads the
+   account's own day from tools/ci/ai-day-total.jsonl before it spends, and refuses on either of two facts:
+   a day with calls and no neurons (everything refused), or headroom under the floor. A day with no reading is
+   refused too: unknown headroom is not ample headroom. */
+const ALLOWANCE = Number(opt('allowance', '10000'));
+const FLOOR = Number(opt('floor', '500'));
+const DAY_LOG = opt('day-log', path.join(ROOT, 'tools/ci/ai-day-total.jsonl'));
+const NO_PREFLIGHT = argv.includes('--no-preflight');
+const TODAY_UTC = new Date().toISOString().slice(0, 10);
+let dayReading = null;
+if (!NO_PREFLIGHT) {
+  let lines = [];
+  try { lines = fs.readFileSync(DAY_LOG, 'utf8').split('\n').filter(Boolean); } catch (e) {
+    fail(3, 'the account\'s day total cannot be read (' + DAY_LOG + '), so headroom is unknown and this run will not spend');
+  }
+  for (const line of lines) {
+    let r; try { r = JSON.parse(line); } catch (e) { continue; }
+    if (r.day === TODAY_UTC) dayReading = r;
+  }
+  if (!dayReading) {
+    fail(3, 'no account reading for ' + TODAY_UTC + ' in ' + DAY_LOG + ': headroom is unknown, and unknown is not ample. Run ai-day-total.mjs first, or pass --no-preflight to spend without it');
+  }
+  const spent = Number(dayReading.totalNeurons) || 0;
+  const calls = Number(dayReading.calls) || 0;
+  const headroom = ALLOWANCE - spent;
+  console.log('pre-flight: the account recorded ' + spent + ' neuron(s) over ' + calls + ' call(s) on ' + TODAY_UTC
+    + ' (read ' + String(dayReading.at || '?') + '); headroom ' + headroom + ' of ' + ALLOWANCE + ', floor ' + FLOOR);
+  if (calls > 0 && spent === 0) {
+    fail(3, 'the account refused every call it recorded today (' + calls + ' call(s), 0 neuron(s)): the allocation is spent, so this run will not ask again');
+  }
+  if (headroom < FLOOR) {
+    fail(3, 'headroom ' + headroom + ' is under the floor ' + FLOOR + ': this run will not spend the tail of the day');
+  }
+}
+
 /* ---- the packs, read once: the slice is measured from them, not from a record ----
    The parity record's `packs` field counts how many packs CARRY a key, not how many lack it, so ordering by it
    puts the keys every pack already has at the top and offers nothing to fill. Measured here instead: every pack
