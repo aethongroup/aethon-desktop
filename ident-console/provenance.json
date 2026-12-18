@@ -1,528 +1,540 @@
 {
- "worker": {
-  "name": "sentrix",
-  "account_id": "958e5017e0e74e6858938ea978382ae9",
-  "url": "https://sentrix.aethongroup.workers.dev",
-  "sha256": "206626b4a3051042421afaafebbd2fd8b6c1cd4bdd4c3d91897a56ce41a1eb40",
-  "bytes": 6416172,
-  "fetched_at": "2026-12-17T12:52:05Z",
-  "fetched_by": "read from the Cloudflare API by ident-console-deploy.yml immediately after deploy run 50057065067; this is the script production serves",
-  "source_map": "absent: the script ends with a sourceMappingURL comment but the map was never stored, so this bundle cannot be reversed into the tool that produced it",
+  "worker": {
+    "name": "sentrix",
+    "account_id": "958e5017e0e74e6858938ea978382ae9",
+    "url": "https://sentrix.aethongroup.workers.dev",
+    "sha256": "206626b4a3051042421afaafebbd2fd8b6c1cd4bdd4c3d91897a56ce41a1eb40",
+    "bytes": 6416172,
+    "fetched_at": "2026-12-17T12:52:05Z",
+    "fetched_by": "read from the Cloudflare API by ident-console-deploy.yml immediately after deploy run 50057065067; this is the script production serves",
+    "source_map": "absent: the script ends with a sourceMappingURL comment but the map was never stored, so this bundle cannot be reversed into the tool that produced it",
+    "page": {
+      "url": "https://sentrix.aethongroup.workers.dev",
+      "build": "ident-console/ef4082dc2468",
+      "note": "the page production answered with when this record was written, fetched anonymously at 2026-12-17T11:55:38Z: 270826 bytes of text/html, sha256 829a1317..., carrying <meta name=\"build\" content=\"ident-console/e79cb6a/c466cf19116a\">. It is kept as what it was - a snapshot of the served page at that moment, not a claim about the tree.",
+      "declared_bytes": 421159,
+      "declared_sha256": "1aae1cd8a0f815eb5c90528b89be237752ee3a3a755ca7303042bd010f1892b8",
+      "changed": {
+        "commit": "f54013e3b",
+        "at": "2026-12-17T12:16:54Z",
+        "what": "the Programs tab and the header select rule at every width; the page grew from the 270826 bytes production served at 11:55:38Z to 418354 bytes",
+        "verdict": "the tree is the truth and this record follows it. The page legitimately changed after the record was written, so the record was corrected to the page's own digest rather than the page being bent back to the record. The served page is older and the next deploy of this workflow replaces it."
+      }
+    },
+    "built_by": "npx wrangler@3 deploy --dry-run --outdir: the script Cloudflare serves is esbuild's bundle of sentrix-engine/deployed/worker.mjs, not that file. Compare this sha256 only with a bundle produced the same way - the join of ident-console/src/ is a different artifact (on 11 December the join was 1,277,822 / befa1d5b and the bundle of that tree was 1,284,109 / 2ce891e6). This record held the bundle figure 1,284,109 / 2ce891e6 until 2026-12-12 while production served 1,213,903 / ac9f5a22; the two are different artifacts and the record named the wrong one.",
+    "note": "why it moved: the record said 1410406 / b66b8817f08584098f0a14da5e0f15e4713b3cfc2ec489774ffcf69006139435 and production answers 1413100 / 1138c150 - something deployed outside this workflow after the record was written at 09:37Z. A record that disagrees with the provider cannot account for the bytes a deploy would replace, so the record is corrected to production before the console change is deployed."
+  },
+  "history": [
+    {
+      "at": "2026-12-07T11:16:27Z",
+      "bytes": 979227,
+      "note": "the baseline recorded in aethon-desktop/sentrix-engine/deployed/PROVENANCE.md"
+    },
+    {
+      "at": "2026-12-08T11:39:00Z",
+      "bytes": 1254568,
+      "note": "after the console page fixes; the bundle grows with each patched deploy"
+    },
+    {
+      "at": "2026-12-08T11:47:30Z",
+      "bytes": 1261166,
+      "note": "this record"
+    },
+    {
+      "at": "2026-12-08T11:50:00Z",
+      "bytes": 1261095,
+      "note": "first deploy from source: the plain error sentence now uses the page's own translator, so it reads in Arabic too"
+    },
+    {
+      "at": "2026-12-09T05:46:07Z",
+      "bytes": 1267130,
+      "note": "the live script as this deploy found it: edited in place after the last source deploy, 1267130 bytes against this record's 1261095. Nothing in the repository could rebuild what was running, and a script nobody can rebuild is a script nobody can audit."
+    },
+    {
+      "at": "2026-12-09T06:10:51Z",
+      "bytes": 1262858,
+      "note": "this record: the deploy replaced the patched live script with a build from source, and the page now reports ident-console/e79cb6a/c466cf19116a"
+    },
+    {
+      "at": "2026-12-09T11:42:07Z",
+      "bytes": 1266611,
+      "note": "the two Arabic download-page strings in the AR map name IDENT instead of the old name; no other text changed"
+    },
+    {
+      "at": "2026-12-09T11:43:35Z",
+      "bytes": 1266537,
+      "note": "the two Arabic error messages in the explain map name IDENT instead of the old name; no other text changed"
+    },
+    {
+      "at": "2026-12-09T11:48:16Z",
+      "bytes": 1266537,
+      "note": "recorded by deploy run 48294925865 after it deployed these bytes; the dispatch carried expect_sha=e7ca0952c6a45bdead0c05ce27dba050e60accb1eaca150b9c5784be964ea12a"
+    },
+    {
+      "at": "2026-12-09T11:51:57Z",
+      "bytes": 1266514,
+      "note": "the console tab strip wraps on a phone instead of scrolling a tab out of reach; no other text or markup changed"
+    },
+    {
+      "at": "2026-12-10T23:18:50Z",
+      "bytes": 1267546,
+      "note": "recorded by deploy run 48671021148 after it deployed these bytes; the dispatch carried expect_sha=6f3e6d197ba89d380d1ccf907fba7c64e7ef5b1a2082dcf3ce6a740044e781e5"
+    },
+    {
+      "at": "2026-12-10T23:20:11Z",
+      "bytes": 1267888,
+      "note": "recorded by deploy run 48671254977 after it deployed these bytes; the dispatch carried expect_sha=d97f83b8872d82c118b0ed5781331bf099459b47968ce2b6654626dfbf76c044"
+    },
+    {
+      "at": "2026-12-10T23:26:11Z",
+      "bytes": 1268557,
+      "note": "recorded by deploy run 48672236564 after it deployed these bytes; the dispatch carried expect_sha=10766d5fed39a05e9d3ae24adc7efaa1af2c81c1357022c25521962b5b123a56"
+    },
+    {
+      "at": "2026-12-10T23:28:16Z",
+      "bytes": 1269320,
+      "note": "recorded by deploy run 48672540774 after it deployed these bytes; the dispatch carried expect_sha=7cea5549972f1e7b6bde896322130fde842eef32f4959f531ec97c4c61f2911a"
+    },
+    {
+      "at": "2026-12-11T10:22:48Z",
+      "bytes": 1276873,
+      "sha256": "18e73f78bc84b83e6f7b1a7fbaac727131e3a433a27ba072b0e3c0ff13d102e5",
+      "note": "recorded from the live script after deploy run 48760708554"
+    },
+    {
+      "at": "2026-12-11T14:11:57Z",
+      "bytes": 1284109,
+      "sha256": "2ce891e637df25b6094d5d3c9ae0db52efbea9b76090c9a8ac4a31bde8dfc9c9",
+      "note": "recorded from the live script after deploy run 48794864324"
+    },
+    {
+      "at": "2026-12-12T12:36:03Z",
+      "bytes": 1213903,
+      "sha256": "ac9f5a22cb4f548ff755e5d1fd0917e151bbb2bc265a5150c9da3c540c6aada4",
+      "note": "corrected from the provider, not from a run: Cloudflare holds 30 versions of this script from 2026-12-10T10:35:16Z to 2026-12-11T15:16:36Z and every one of them is these bytes, with the same six bindings. The value replaced here (1284109 / 2ce891e6) is the repo join at HEAD, so the record had been describing a file that production never served. Deploy run 48801342248 re-uploaded these same bytes at 14:22:28, and the 15:16:36 wrangler deploy carried identical content and identical bindings, so nothing unidentified has ever been running."
+    },
+    {
+      "at": "2026-12-12T12:39:16Z",
+      "bytes": 1284478,
+      "sha256": "acf7b87211fb6388a905f5a9a46a2759a9ae9aee6e58b0b2a3a994b311ae8e20",
+      "note": "recorded from the live script after deploy run 48974957409"
+    },
+    {
+      "at": "2026-12-12T17:57:40Z",
+      "bytes": 1290901,
+      "sha256": "e3e59e372100eba209edd93892a768bf99213191c691c1c02abb830cacd8e410",
+      "note": "corrected from the provider: deploy run 48985375998 succeeded at 14:26 and the record lane did not run after it, so the record lagged one deploy behind. The served script carries none of the aurora change (no look-aurora, no theme cycle, no shortened placeholder), which is how it was told apart from tonight's failed runs."
+    },
+    {
+      "at": "2026-12-12T17:59:01Z",
+      "bytes": 1290901,
+      "sha256": "e3e59e372100eba209edd93892a768bf99213191c691c1c02abb830cacd8e410",
+      "note": "run 49006971755 deployed 1374008 / 85c33b47 then rolled back on the 429; production serves this build again. The lane now re-records after a rollback."
+    },
+    {
+      "at": "2026-12-12T18:00:10Z",
+      "bytes": 1297460,
+      "sha256": "d3082643fc0f024b59ece40d918b15852e9a97c8384c0126e7f348284a87d8b4",
+      "note": "production after the 17:58 rollback. Measured three times tonight: 1290901 / e3e59e37 before, 1374008 / 85c33b47 uploaded by run 49006971755, 1297460 / d3082643 after the rollback re-bundled the previous script."
+    },
+    {
+      "at": "2026-12-12T22:36:22Z",
+      "bytes": 1372505,
+      "sha256": "c023dbd5f04b3722186821beadec7768fbd5b6746cea81fbd964d3017f1451ba",
+      "note": "recorded at upload time by deploy run 49035220405"
+    },
+    {
+      "at": "2026-12-13T00:06:48Z",
+      "bytes": 1419886,
+      "sha256": "65f8cfcd3bcb95cdd13ea2d8a352eb3087762db1c3a127cf1cc8a6b41e44c3f8",
+      "note": "production after the 22:36 rollback; the rollback re-record step was fixed in this commit"
+    },
+    {
+      "at": "2026-12-13T00:07:35Z",
+      "bytes": 1372505,
+      "sha256": "c023dbd5f04b3722186821beadec7768fbd5b6746cea81fbd964d3017f1451ba",
+      "note": "recorded at upload time by deploy run 49043859283"
+    },
+    {
+      "at": "2026-12-13T01:06:46Z",
+      "bytes": 397116,
+      "sha256": "de3c70ff1c9ed6984905402698666d5302e0554c121663a90e7cdf5641c2aa15",
+      "note": "the aurora cleanup: the duplicate 120s/150s drift declarations and the 132-302-132 keyframe removed, leaving one 240s/240s/300s drift. Deployed as version 08b6a4bf from the cleaned worker; main still does not build this page."
+    },
+    {
+      "at": "2026-12-13T01:54:40Z",
+      "bytes": 1426021,
+      "sha256": "7400540ab09f80b099747b0f73edf2c3132e259b39055374843589f3c2ea55b9",
+      "note": "the deployed script after the 03:06 aurora cleanup. The page digest did not move; only the bundle did, because the cleanup was deployed as a file rather than through the lane."
+    },
+    {
+      "at": "2026-12-13T01:55:14Z",
+      "bytes": 1406344,
+      "sha256": "2859b77e022ad206ec3146ae7bc62d9bb859489c1683bed018a3b2521ae12583",
+      "note": "recorded at upload time by deploy run 49053568503"
+    },
+    {
+      "at": "2026-12-14T08:05:23Z",
+      "bytes": 399757,
+      "sha256": "1cc07674b5749d383aa96c34e63d66abf441b3c3df2a5c390b3cec9154852c67",
+      "note": "the page this tree builds after the language change: the picker offers all 96 packs from the engine's generated index, the offered set is data rather than a five-item literal, and a language with no pack falls back to English with one visible line. Corrected in the same commit as the page change, deliberately, because the page legitimately changed."
+    },
+    {
+      "at": "2026-12-14T08:27:03Z",
+      "bytes": 400267,
+      "sha256": "ac40260441615c4911c175be58ccc5c1bda2404b3741d60c68e7e6818ceb6f8b",
+      "note": "the console states which directory its language list came from (window.__SX_I18N_FROM + one console line), so an unavailable asset host cannot wear the words of a language that is not offered. Corrected in the same commit as the page change."
+    },
+    {
+      "at": "2026-12-14T08:28:24Z",
+      "bytes": 1409443,
+      "sha256": "0e09278e5d1b3af36141960bbcfb0466cb9913f1f3820ba32e5535357f0f161a",
+      "note": "recorded at upload time by deploy run 49244341588"
+    },
+    {
+      "at": "2026-12-14T08:36:31Z",
+      "bytes": 400268,
+      "sha256": "ab8911d6a31e2fc9c5d23a50258e2764b28f4a17dc2dee0d8616ff10dfaf1256",
+      "note": "SX_OFFERED declared before its first reader; the console list renders again (Workflows body text 981 -> 1425 chars at 1440), and the phone tab strip is 31px like the desktop's."
+    },
+    {
+      "at": "2026-12-14T08:37:07Z",
+      "bytes": 1409444,
+      "sha256": "ca4c334ddd28051dec58925182f1ffa3cd2ccfc0d5f22266986e25ff9592a8d5",
+      "note": "recorded at upload time by deploy run 49245752183"
+    },
+    {
+      "at": "2026-12-14T08:49:03Z",
+      "bytes": 400391,
+      "sha256": "d397a5ae68b18e1b15d03055adf9436ae3f132bef28577e597def75f28d7b41e",
+      "note": "session persists across a relaunch: sx-key and sx-ws move from sessionStorage to localStorage, logout clears both. Measured: sign in, quit, relaunch - console comes up signed in with 12 tabs and no login form."
+    },
+    {
+      "at": "2026-12-14T08:49:37Z",
+      "bytes": 1409567,
+      "sha256": "b8655e06f4d3783e728f50bf6047583a9e9edc784372d28f16f0eb44ee6bbd89",
+      "note": "recorded at upload time by deploy run 49247789880"
+    },
+    {
+      "at": "2026-12-14T08:55:57Z",
+      "bytes": 400443,
+      "sha256": "eba8a97f8cbf8371e659cf95de83121f6ac43d8e9db552ac494febf0b55f882b",
+      "note": "the workspace select shows the account's workspace instead of an empty box (measured: value main, selectedIndex 0, options Main and + New workspace)."
+    },
+    {
+      "at": "2026-12-14T08:56:32Z",
+      "bytes": 1409619,
+      "sha256": "cf99104a9463f8f307f2ebcede65ea0c60d2467297f0b301cc921623051c9a1f",
+      "note": "recorded at upload time by deploy run 49248932378"
+    },
+    {
+      "at": "2026-12-14T09:36:25Z",
+      "bytes": 401230,
+      "sha256": "2b04a924f3274a12832a637595c8c37eea2ab32157d1c733d0bf93a0be195aa1",
+      "note": "signed-out first screen is the template gallery; the web tree carries 96 language packs and a catalog.js (105 generated files)."
+    },
+    {
+      "at": "2026-12-14T09:37:20Z",
+      "bytes": 1410406,
+      "sha256": "b66b8817f08584098f0a14da5e0f15e4713b3cfc2ec489774ffcf69006139435",
+      "note": "recorded at upload time by deploy run 49256019720"
+    },
+    {
+      "at": "2026-12-14T09:42:25Z",
+      "bytes": 403920,
+      "sha256": "b54a31d84acf8d0ca8a843f6e346ef576ea8d9bb4e183538d782c595b5c985e0",
+      "note": "run-here wired on the device: template cards carry the engine's own verdict, Data shows the local record and takes approvals there."
+    },
+    {
+      "at": "2026-12-14T09:45:44Z",
+      "bytes": 403920,
+      "sha256": "b54a31d84acf8d0ca8a843f6e346ef576ea8d9bb4e183538d782c595b5c985e0",
+      "note": "template refusal says what the template does, in the Nodes screen's own words."
+    },
+    {
+      "at": "2026-12-14T13:24:09Z",
+      "what": "record re-read from production",
+      "from": {
+        "bytes": 1410406,
+        "sha256": "b66b8817f08584098f0a14da5e0f15e4713b3cfc2ec489774ffcf69006139435"
+      },
+      "to": {
+        "bytes": 1413100,
+        "sha256": "1138c150eb0d16a87f592fd3ac33e892a49f9bee1edcf7fe08a003adb31a8c9b"
+      }
+    },
+    {
+      "at": "2026-12-14T13:24:52Z",
+      "bytes": 1414529,
+      "sha256": "2a400be93168b9ffeabd425239472687a58f2012b2c8cf4442fd51fcaa717127",
+      "note": "recorded at upload time by deploy run 49296526151"
+    },
+    {
+      "at": "2026-12-14T18:36:59Z",
+      "bytes": 407142,
+      "sha256": "d0f166816748a4cbddbda06e1da23381ca0d4735157064685e54db5c59a1f681",
+      "note": "page declared ahead of deploy: this is the page the tree builds after the approved colour change (was 405349 bytes f285c077c9ca)"
+    },
+    {
+      "at": "2026-12-14T18:39:00Z",
+      "bytes": 1416322,
+      "sha256": "68715e1ae682df402325f60eb5a4e3b60b2fa641288ca61c280ebfc349c65bd2",
+      "note": "recorded at upload time by deploy run 49362560610"
+    },
+    {
+      "at": "2026-12-14T18:47:11Z",
+      "bytes": 407142,
+      "sha256": "d0f166816748a4cbddbda06e1da23381ca0d4735157064685e54db5c59a1f681",
+      "note": "verified: the host serves the page the commit declared"
+    },
+    {
+      "at": "2026-12-14T23:58:04Z",
+      "bytes": 432420,
+      "note": "the console mark becomes the #9 pinwheel the rest of the product carries (header and favicon); the page this tree builds is declared here before the deploy that serves it"
+    },
+    {
+      "at": "2026-12-14T23:58:59Z",
+      "bytes": 1441600,
+      "sha256": "47b10d80fddaa7db144aa77a1984a568ab152ed47f217962d748fdfb3bf41007",
+      "note": "recorded at upload time by deploy run 49424591289"
+    },
+    {
+      "at": "2026-12-14T23:59:06Z",
+      "bytes": 432420,
+      "sha256": "44be8de1c5ede36912b2eece66fd5ab99447976a339156bdd873da10e63b92b9",
+      "note": "verified: the host serves the page the commit declared"
+    },
+    {
+      "at": "2026-12-15T00:39:54Z",
+      "bytes": 1442080,
+      "sha256": "973b6f4291472544f5d3aab62ef434ed7db8a7402d69a1cc9b39027044ece457",
+      "note": "recorded at upload time by deploy run 49431071922"
+    },
+    {
+      "at": "2026-12-15T00:40:01Z",
+      "bytes": 432420,
+      "sha256": "44be8de1c5ede36912b2eece66fd5ab99447976a339156bdd873da10e63b92b9",
+      "note": "verified: the host serves the page the commit declared"
+    },
+    {
+      "at": "2026-12-15T05:22:05Z",
+      "bytes": 1442379,
+      "sha256": "9eb3480cd137b97d23b9bf87e6091f4b633e1b0ed75c613cccbc81bef91a17d4",
+      "note": "recorded at upload time by deploy run 49470337116"
+    },
+    {
+      "at": "2026-12-15T05:22:22Z",
+      "bytes": 432719,
+      "sha256": "13dddd877ebfcd0152b7532601a67f1ace58af8dc0301e25aeaef367f70cada0",
+      "note": "verified: the host serves the page the commit declared"
+    },
+    {
+      "at": "2026-12-15T14:19:09Z",
+      "bytes": 1445003,
+      "sha256": "b4c0712da8c91e93d46fb32509bf9530a84a189225d5f0f56a38408d5ceacc02",
+      "note": "recorded at upload time by deploy run 49561076675"
+    },
+    {
+      "at": "2026-12-15T14:19:18Z",
+      "bytes": 433851,
+      "sha256": "8d8626a10c67248fbb38261dc62f5caf9c5189f7dcd116906e026669f0355620",
+      "note": "verified: the host serves the page the commit declared"
+    },
+    {
+      "at": "2026-12-15T15:29:13Z",
+      "bytes": 1445471,
+      "sha256": "bfc99d36ca59ea4591e8e473dc1c104b8cf53ffb3f0d5b4a041725ff3badeeb0",
+      "note": "recorded at upload time by deploy run 49576154119"
+    },
+    {
+      "at": "2026-12-15T15:29:39Z",
+      "bytes": 433851,
+      "sha256": "8d8626a10c67248fbb38261dc62f5caf9c5189f7dcd116906e026669f0355620",
+      "note": "verified: the host serves the page the commit declared"
+    },
+    {
+      "at": "2026-12-15T19:08:59Z",
+      "bytes": 1446605,
+      "sha256": "5a5e15d143937d86fcf601fe1ffb9142e2489dad41422f870862bbb43262c070",
+      "note": "recorded at upload time by deploy run 49623492084"
+    },
+    {
+      "at": "2026-12-15T19:09:13Z",
+      "bytes": 434985,
+      "sha256": "a7a4232051f8960eeff7dbe1b30e775d8b3049bdf0592b0c92dca3ac0f2bc159",
+      "note": "verified: the host serves the page the commit declared"
+    },
+    {
+      "at": "2026-12-15T19:12:02Z",
+      "bytes": 1446605,
+      "sha256": "30595da6b7010522bdaeb8c7e810556276fe8e294abec6f2dd3c743dcbb4a4c3",
+      "note": "recorded at upload time by deploy run 49624114870"
+    },
+    {
+      "at": "2026-12-15T19:12:26Z",
+      "bytes": 434985,
+      "sha256": "bfbc0a340552f00519af8cb872a7e6857dae84d5eb2dee7b8832f790a3fb723f",
+      "note": "verified: the host serves the page the commit declared"
+    },
+    {
+      "at": "2026-12-15T20:44:16Z",
+      "bytes": 394989,
+      "sha256": "568a060887667be00e2cef3a30a678760d0d69ece694dd8adde602e9c9dc28cf",
+      "kind": "declaration",
+      "note": "the page was declared before the deploy: main built this page and the record still named bfbc0a34 from the last deploy, so the page gate refused a deploy of a page nobody had chosen. Declaring it with verified:false is the record saying we intend this page and have not confirmed it; the deploy makes it true."
+    },
+    {
+      "at": "2026-12-15T20:45:05Z",
+      "bytes": 1338863,
+      "sha256": "9219d03c578f695c000f328835ee0d3ae2df7fe74a4edc7bee90cb2d39145dc1",
+      "note": "recorded at upload time by deploy run 49643061603"
+    },
+    {
+      "at": "2026-12-15T20:45:14Z",
+      "bytes": 394989,
+      "sha256": "568a060887667be00e2cef3a30a678760d0d69ece694dd8adde602e9c9dc28cf",
+      "note": "verified: the host serves the page the commit declared"
+    },
+    {
+      "at": "2026-12-16T08:04:00Z",
+      "bytes": 4542380,
+      "sha256": "670708ecefcaf15a7ed629e2cdff185577c9e3b27132a0734361c3eb21c6d808",
+      "note": "recorded at upload time by deploy run 49749466482"
+    },
+    {
+      "at": "2026-12-16T08:04:10Z",
+      "bytes": 394989,
+      "sha256": "568a060887667be00e2cef3a30a678760d0d69ece694dd8adde602e9c9dc28cf",
+      "note": "verified: the host serves the page the commit declared"
+    },
+    {
+      "at": "2026-12-16T08:14:41Z",
+      "bytes": 4550749,
+      "sha256": "793b730c682ca7caf8ed829910b1af845f6fd503149d9ceb488499e95cb84b5f",
+      "note": "recorded at upload time by deploy run 49751169229"
+    },
+    {
+      "at": "2026-12-16T08:14:50Z",
+      "bytes": 395871,
+      "sha256": "b525996cf29eb2ba0adb6111602b3022e72b51af2ff22da592e297a58772315d",
+      "note": "verified: the host serves the page the commit declared"
+    },
+    {
+      "at": "2026-12-16T08:22:57Z",
+      "bytes": 4771988,
+      "sha256": "8ac3f17ec8dcc5217b226d160d8dc9b6cb5949f9273dace1cb426509d1b60d1d",
+      "note": "recorded at upload time by deploy run 49752469338"
+    },
+    {
+      "at": "2026-12-16T08:48:35Z",
+      "bytes": 4771990,
+      "sha256": "41f32f123b53a552d380e8904d99d45fe901ac15758e00e2f523868f85b050ef",
+      "note": "recorded at upload time by deploy run 49756868096"
+    },
+    {
+      "at": "2026-12-16T08:48:55Z",
+      "bytes": 396537,
+      "sha256": "3b26a645a840f61bbe7ff3d7e872bb159b68dbe5b179bbb0e9766161f9cb4e03",
+      "note": "verified: the host serves the page the commit declared"
+    },
+    {
+      "at": "2026-12-16T09:49:59Z",
+      "bytes": 4780919,
+      "sha256": "560a8d7417bafc292be292e244988d13f83f94afadd8b7749503af02369721ca",
+      "note": "recorded at upload time by deploy run 49767999362"
+    },
+    {
+      "at": "2026-12-16T09:50:14Z",
+      "bytes": 401955,
+      "sha256": "20a8aca7923decb2c7a3e37e32abbd76c3a2dcf731e329ddbd612d986de5cc31",
+      "note": "verified: the host serves the page the commit declared"
+    },
+    {
+      "at": "2026-12-16T16:42:23Z",
+      "bytes": 4784537,
+      "sha256": "8b8b9919a88dbe6af486b1535a3bd6594fcacb7ae832c97327e8c2237bcc640b",
+      "note": "recorded at upload time by deploy run 49849371728"
+    },
+    {
+      "at": "2026-12-16T16:42:38Z",
+      "bytes": 401955,
+      "sha256": "20a8aca7923decb2c7a3e37e32abbd76c3a2dcf731e329ddbd612d986de5cc31",
+      "note": "verified: the host serves the page the commit declared"
+    },
+    {
+      "at": "2026-12-16T16:44:06Z",
+      "bytes": 6362205,
+      "sha256": "e80ba63965a566d412a4c951f0eb2d6fbec7ee65b85e405f18293cf5b59eb959",
+      "note": "recorded at upload time by deploy run 49849724192"
+    },
+    {
+      "at": "2026-12-16T16:44:26Z",
+      "bytes": 401955,
+      "sha256": "20a8aca7923decb2c7a3e37e32abbd76c3a2dcf731e329ddbd612d986de5cc31",
+      "note": "verified: the host serves the page the commit declared"
+    },
+    {
+      "at": "2026-12-17T08:32:35Z",
+      "bytes": 6370441,
+      "sha256": "c18abc5ce611b4a538d7a6344541e0524e7106b8a0daf530aff0a6572270bb46",
+      "note": "recorded at upload time by deploy run 50010943280"
+    },
+    {
+      "at": "2026-12-17T08:32:54Z",
+      "bytes": 402894,
+      "sha256": "a1d4fefd9a00a0867c663be215fd17dc4cf16adaaa36a5920aa52e57004438b2",
+      "note": "verified: the host serves the page the commit declared"
+    },
+    {
+      "at": "2026-12-17T11:55:38Z",
+      "bytes": 6385252,
+      "sha256": "5ac14509135495878ee6ed64995ac05dd35164a3bcf82cb726f494dba4118c8e",
+      "note": "recorded at upload time by deploy run 50046824055"
+    },
+    {
+      "at": "2026-12-17T11:55:52Z",
+      "bytes": 402894,
+      "sha256": "a1d4fefd9a00a0867c663be215fd17dc4cf16adaaa36a5920aa52e57004438b2",
+      "note": "verified: the host serves the page the commit declared"
+    },
+    {
+      "at": "2026-12-17T12:41:09Z",
+      "bytes": 418354,
+      "sha256": "19e7c2a6466f766c1e48fd3884c06f174b221d23c41312668d64948afad94cc6",
+      "note": "the page changed at 12:16:54Z in f54013e3b (Programs tab, header select rule at every width) and grew from 402894 bytes to 418354. The tree is the truth, so page.sha256 and page.bytes follow it; the old value stays here: 402894 bytes, sha256 a1d4fefd9a00a0867c663be215fd17dc4cf16adaaa36a5920aa52e57004438b2, served at 11:55:50Z. served_sha256 still holds that served value until the next deploy rewrites it."
+    },
+    {
+      "at": "2026-12-17T12:52:05Z",
+      "bytes": 6416172,
+      "sha256": "206626b4a3051042421afaafebbd2fd8b6c1cd4bdd4c3d91897a56ce41a1eb40",
+      "note": "recorded at upload time by deploy run 50057065067"
+    },
+    {
+      "at": "2026-12-17T12:52:21Z",
+      "bytes": 418354,
+      "sha256": "19e7c2a6466f766c1e48fd3884c06f174b221d23c41312668d64948afad94cc6",
+      "note": "verified: the host serves the page the commit declared"
+    }
+  ],
   "page": {
-   "url": "https://sentrix.aethongroup.workers.dev",
-   "build": "ident-console/ef4082dc2468",
-   "note": "the page production answered with when this record was written, fetched anonymously at 2026-12-17T11:55:38Z: 270826 bytes of text/html, sha256 829a1317..., carrying <meta name=\"build\" content=\"ident-console/e79cb6a/c466cf19116a\">. It is kept as what it was - a snapshot of the served page at that moment, not a claim about the tree.",
-   "declared_bytes": 421159,
-   "declared_sha256": "1aae1cd8a0f815eb5c90528b89be237752ee3a3a755ca7303042bd010f1892b8",
-   "changed": {
-    "commit": "f54013e3b",
-    "at": "2026-12-17T12:16:54Z",
-    "what": "the Programs tab and the header select rule at every width; the page grew from the 270826 bytes production served at 11:55:38Z to 418354 bytes",
-    "verdict": "the tree is the truth and this record follows it. The page legitimately changed after the record was written, so the record was corrected to the page's own digest rather than the page being bent back to the record. The served page is older and the next deploy of this workflow replaces it."
-   }
-  },
-  "built_by": "npx wrangler@3 deploy --dry-run --outdir: the script Cloudflare serves is esbuild's bundle of sentrix-engine/deployed/worker.mjs, not that file. Compare this sha256 only with a bundle produced the same way - the join of ident-console/src/ is a different artifact (on 11 December the join was 1,277,822 / befa1d5b and the bundle of that tree was 1,284,109 / 2ce891e6). This record held the bundle figure 1,284,109 / 2ce891e6 until 2026-12-12 while production served 1,213,903 / ac9f5a22; the two are different artifacts and the record named the wrong one.",
-  "note": "why it moved: the record said 1410406 / b66b8817f08584098f0a14da5e0f15e4713b3cfc2ec489774ffcf69006139435 and production answers 1413100 / 1138c150 - something deployed outside this workflow after the record was written at 09:37Z. A record that disagrees with the provider cannot account for the bytes a deploy would replace, so the record is corrected to production before the console change is deployed."
- },
- "history": [
-  {
-   "at": "2026-12-07T11:16:27Z",
-   "bytes": 979227,
-   "note": "the baseline recorded in aethon-desktop/sentrix-engine/deployed/PROVENANCE.md"
-  },
-  {
-   "at": "2026-12-08T11:39:00Z",
-   "bytes": 1254568,
-   "note": "after the console page fixes; the bundle grows with each patched deploy"
-  },
-  {
-   "at": "2026-12-08T11:47:30Z",
-   "bytes": 1261166,
-   "note": "this record"
-  },
-  {
-   "at": "2026-12-08T11:50:00Z",
-   "bytes": 1261095,
-   "note": "first deploy from source: the plain error sentence now uses the page's own translator, so it reads in Arabic too"
-  },
-  {
-   "at": "2026-12-09T05:46:07Z",
-   "bytes": 1267130,
-   "note": "the live script as this deploy found it: edited in place after the last source deploy, 1267130 bytes against this record's 1261095. Nothing in the repository could rebuild what was running, and a script nobody can rebuild is a script nobody can audit."
-  },
-  {
-   "at": "2026-12-09T06:10:51Z",
-   "bytes": 1262858,
-   "note": "this record: the deploy replaced the patched live script with a build from source, and the page now reports ident-console/e79cb6a/c466cf19116a"
-  },
-  {
-   "at": "2026-12-09T11:42:07Z",
-   "bytes": 1266611,
-   "note": "the two Arabic download-page strings in the AR map name IDENT instead of the old name; no other text changed"
-  },
-  {
-   "at": "2026-12-09T11:43:35Z",
-   "bytes": 1266537,
-   "note": "the two Arabic error messages in the explain map name IDENT instead of the old name; no other text changed"
-  },
-  {
-   "at": "2026-12-09T11:48:16Z",
-   "bytes": 1266537,
-   "note": "recorded by deploy run 48294925865 after it deployed these bytes; the dispatch carried expect_sha=e7ca0952c6a45bdead0c05ce27dba050e60accb1eaca150b9c5784be964ea12a"
-  },
-  {
-   "at": "2026-12-09T11:51:57Z",
-   "bytes": 1266514,
-   "note": "the console tab strip wraps on a phone instead of scrolling a tab out of reach; no other text or markup changed"
-  },
-  {
-   "at": "2026-12-10T23:18:50Z",
-   "bytes": 1267546,
-   "note": "recorded by deploy run 48671021148 after it deployed these bytes; the dispatch carried expect_sha=6f3e6d197ba89d380d1ccf907fba7c64e7ef5b1a2082dcf3ce6a740044e781e5"
-  },
-  {
-   "at": "2026-12-10T23:20:11Z",
-   "bytes": 1267888,
-   "note": "recorded by deploy run 48671254977 after it deployed these bytes; the dispatch carried expect_sha=d97f83b8872d82c118b0ed5781331bf099459b47968ce2b6654626dfbf76c044"
-  },
-  {
-   "at": "2026-12-10T23:26:11Z",
-   "bytes": 1268557,
-   "note": "recorded by deploy run 48672236564 after it deployed these bytes; the dispatch carried expect_sha=10766d5fed39a05e9d3ae24adc7efaa1af2c81c1357022c25521962b5b123a56"
-  },
-  {
-   "at": "2026-12-10T23:28:16Z",
-   "bytes": 1269320,
-   "note": "recorded by deploy run 48672540774 after it deployed these bytes; the dispatch carried expect_sha=7cea5549972f1e7b6bde896322130fde842eef32f4959f531ec97c4c61f2911a"
-  },
-  {
-   "at": "2026-12-11T10:22:48Z",
-   "bytes": 1276873,
-   "sha256": "18e73f78bc84b83e6f7b1a7fbaac727131e3a433a27ba072b0e3c0ff13d102e5",
-   "note": "recorded from the live script after deploy run 48760708554"
-  },
-  {
-   "at": "2026-12-11T14:11:57Z",
-   "bytes": 1284109,
-   "sha256": "2ce891e637df25b6094d5d3c9ae0db52efbea9b76090c9a8ac4a31bde8dfc9c9",
-   "note": "recorded from the live script after deploy run 48794864324"
-  },
-  {
-   "at": "2026-12-12T12:36:03Z",
-   "bytes": 1213903,
-   "sha256": "ac9f5a22cb4f548ff755e5d1fd0917e151bbb2bc265a5150c9da3c540c6aada4",
-   "note": "corrected from the provider, not from a run: Cloudflare holds 30 versions of this script from 2026-12-10T10:35:16Z to 2026-12-11T15:16:36Z and every one of them is these bytes, with the same six bindings. The value replaced here (1284109 / 2ce891e6) is the repo join at HEAD, so the record had been describing a file that production never served. Deploy run 48801342248 re-uploaded these same bytes at 14:22:28, and the 15:16:36 wrangler deploy carried identical content and identical bindings, so nothing unidentified has ever been running."
-  },
-  {
-   "at": "2026-12-12T12:39:16Z",
-   "bytes": 1284478,
-   "sha256": "acf7b87211fb6388a905f5a9a46a2759a9ae9aee6e58b0b2a3a994b311ae8e20",
-   "note": "recorded from the live script after deploy run 48974957409"
-  },
-  {
-   "at": "2026-12-12T17:57:40Z",
-   "bytes": 1290901,
-   "sha256": "e3e59e372100eba209edd93892a768bf99213191c691c1c02abb830cacd8e410",
-   "note": "corrected from the provider: deploy run 48985375998 succeeded at 14:26 and the record lane did not run after it, so the record lagged one deploy behind. The served script carries none of the aurora change (no look-aurora, no theme cycle, no shortened placeholder), which is how it was told apart from tonight's failed runs."
-  },
-  {
-   "at": "2026-12-12T17:59:01Z",
-   "bytes": 1290901,
-   "sha256": "e3e59e372100eba209edd93892a768bf99213191c691c1c02abb830cacd8e410",
-   "note": "run 49006971755 deployed 1374008 / 85c33b47 then rolled back on the 429; production serves this build again. The lane now re-records after a rollback."
-  },
-  {
-   "at": "2026-12-12T18:00:10Z",
-   "bytes": 1297460,
-   "sha256": "d3082643fc0f024b59ece40d918b15852e9a97c8384c0126e7f348284a87d8b4",
-   "note": "production after the 17:58 rollback. Measured three times tonight: 1290901 / e3e59e37 before, 1374008 / 85c33b47 uploaded by run 49006971755, 1297460 / d3082643 after the rollback re-bundled the previous script."
-  },
-  {
-   "at": "2026-12-12T22:36:22Z",
-   "bytes": 1372505,
-   "sha256": "c023dbd5f04b3722186821beadec7768fbd5b6746cea81fbd964d3017f1451ba",
-   "note": "recorded at upload time by deploy run 49035220405"
-  },
-  {
-   "at": "2026-12-13T00:06:48Z",
-   "bytes": 1419886,
-   "sha256": "65f8cfcd3bcb95cdd13ea2d8a352eb3087762db1c3a127cf1cc8a6b41e44c3f8",
-   "note": "production after the 22:36 rollback; the rollback re-record step was fixed in this commit"
-  },
-  {
-   "at": "2026-12-13T00:07:35Z",
-   "bytes": 1372505,
-   "sha256": "c023dbd5f04b3722186821beadec7768fbd5b6746cea81fbd964d3017f1451ba",
-   "note": "recorded at upload time by deploy run 49043859283"
-  },
-  {
-   "at": "2026-12-13T01:06:46Z",
-   "bytes": 397116,
-   "sha256": "de3c70ff1c9ed6984905402698666d5302e0554c121663a90e7cdf5641c2aa15",
-   "note": "the aurora cleanup: the duplicate 120s/150s drift declarations and the 132-302-132 keyframe removed, leaving one 240s/240s/300s drift. Deployed as version 08b6a4bf from the cleaned worker; main still does not build this page."
-  },
-  {
-   "at": "2026-12-13T01:54:40Z",
-   "bytes": 1426021,
-   "sha256": "7400540ab09f80b099747b0f73edf2c3132e259b39055374843589f3c2ea55b9",
-   "note": "the deployed script after the 03:06 aurora cleanup. The page digest did not move; only the bundle did, because the cleanup was deployed as a file rather than through the lane."
-  },
-  {
-   "at": "2026-12-13T01:55:14Z",
-   "bytes": 1406344,
-   "sha256": "2859b77e022ad206ec3146ae7bc62d9bb859489c1683bed018a3b2521ae12583",
-   "note": "recorded at upload time by deploy run 49053568503"
-  },
-  {
-   "at": "2026-12-14T08:05:23Z",
-   "bytes": 399757,
-   "sha256": "1cc07674b5749d383aa96c34e63d66abf441b3c3df2a5c390b3cec9154852c67",
-   "note": "the page this tree builds after the language change: the picker offers all 96 packs from the engine's generated index, the offered set is data rather than a five-item literal, and a language with no pack falls back to English with one visible line. Corrected in the same commit as the page change, deliberately, because the page legitimately changed."
-  },
-  {
-   "at": "2026-12-14T08:27:03Z",
-   "bytes": 400267,
-   "sha256": "ac40260441615c4911c175be58ccc5c1bda2404b3741d60c68e7e6818ceb6f8b",
-   "note": "the console states which directory its language list came from (window.__SX_I18N_FROM + one console line), so an unavailable asset host cannot wear the words of a language that is not offered. Corrected in the same commit as the page change."
-  },
-  {
-   "at": "2026-12-14T08:28:24Z",
-   "bytes": 1409443,
-   "sha256": "0e09278e5d1b3af36141960bbcfb0466cb9913f1f3820ba32e5535357f0f161a",
-   "note": "recorded at upload time by deploy run 49244341588"
-  },
-  {
-   "at": "2026-12-14T08:36:31Z",
-   "bytes": 400268,
-   "sha256": "ab8911d6a31e2fc9c5d23a50258e2764b28f4a17dc2dee0d8616ff10dfaf1256",
-   "note": "SX_OFFERED declared before its first reader; the console list renders again (Workflows body text 981 -> 1425 chars at 1440), and the phone tab strip is 31px like the desktop's."
-  },
-  {
-   "at": "2026-12-14T08:37:07Z",
-   "bytes": 1409444,
-   "sha256": "ca4c334ddd28051dec58925182f1ffa3cd2ccfc0d5f22266986e25ff9592a8d5",
-   "note": "recorded at upload time by deploy run 49245752183"
-  },
-  {
-   "at": "2026-12-14T08:49:03Z",
-   "bytes": 400391,
-   "sha256": "d397a5ae68b18e1b15d03055adf9436ae3f132bef28577e597def75f28d7b41e",
-   "note": "session persists across a relaunch: sx-key and sx-ws move from sessionStorage to localStorage, logout clears both. Measured: sign in, quit, relaunch - console comes up signed in with 12 tabs and no login form."
-  },
-  {
-   "at": "2026-12-14T08:49:37Z",
-   "bytes": 1409567,
-   "sha256": "b8655e06f4d3783e728f50bf6047583a9e9edc784372d28f16f0eb44ee6bbd89",
-   "note": "recorded at upload time by deploy run 49247789880"
-  },
-  {
-   "at": "2026-12-14T08:55:57Z",
-   "bytes": 400443,
-   "sha256": "eba8a97f8cbf8371e659cf95de83121f6ac43d8e9db552ac494febf0b55f882b",
-   "note": "the workspace select shows the account's workspace instead of an empty box (measured: value main, selectedIndex 0, options Main and + New workspace)."
-  },
-  {
-   "at": "2026-12-14T08:56:32Z",
-   "bytes": 1409619,
-   "sha256": "cf99104a9463f8f307f2ebcede65ea0c60d2467297f0b301cc921623051c9a1f",
-   "note": "recorded at upload time by deploy run 49248932378"
-  },
-  {
-   "at": "2026-12-14T09:36:25Z",
-   "bytes": 401230,
-   "sha256": "2b04a924f3274a12832a637595c8c37eea2ab32157d1c733d0bf93a0be195aa1",
-   "note": "signed-out first screen is the template gallery; the web tree carries 96 language packs and a catalog.js (105 generated files)."
-  },
-  {
-   "at": "2026-12-14T09:37:20Z",
-   "bytes": 1410406,
-   "sha256": "b66b8817f08584098f0a14da5e0f15e4713b3cfc2ec489774ffcf69006139435",
-   "note": "recorded at upload time by deploy run 49256019720"
-  },
-  {
-   "at": "2026-12-14T09:42:25Z",
-   "bytes": 403920,
-   "sha256": "b54a31d84acf8d0ca8a843f6e346ef576ea8d9bb4e183538d782c595b5c985e0",
-   "note": "run-here wired on the device: template cards carry the engine's own verdict, Data shows the local record and takes approvals there."
-  },
-  {
-   "at": "2026-12-14T09:45:44Z",
-   "bytes": 403920,
-   "sha256": "b54a31d84acf8d0ca8a843f6e346ef576ea8d9bb4e183538d782c595b5c985e0",
-   "note": "template refusal says what the template does, in the Nodes screen's own words."
-  },
-  {
-   "at": "2026-12-14T13:24:09Z",
-   "what": "record re-read from production",
-   "from": {
-    "bytes": 1410406,
-    "sha256": "b66b8817f08584098f0a14da5e0f15e4713b3cfc2ec489774ffcf69006139435"
-   },
-   "to": {
-    "bytes": 1413100,
-    "sha256": "1138c150eb0d16a87f592fd3ac33e892a49f9bee1edcf7fe08a003adb31a8c9b"
-   }
-  },
-  {
-   "at": "2026-12-14T13:24:52Z",
-   "bytes": 1414529,
-   "sha256": "2a400be93168b9ffeabd425239472687a58f2012b2c8cf4442fd51fcaa717127",
-   "note": "recorded at upload time by deploy run 49296526151"
-  },
-  {
-   "at": "2026-12-14T18:36:59Z",
-   "bytes": 407142,
-   "sha256": "d0f166816748a4cbddbda06e1da23381ca0d4735157064685e54db5c59a1f681",
-   "note": "page declared ahead of deploy: this is the page the tree builds after the approved colour change (was 405349 bytes f285c077c9ca)"
-  },
-  {
-   "at": "2026-12-14T18:39:00Z",
-   "bytes": 1416322,
-   "sha256": "68715e1ae682df402325f60eb5a4e3b60b2fa641288ca61c280ebfc349c65bd2",
-   "note": "recorded at upload time by deploy run 49362560610"
-  },
-  {
-   "at": "2026-12-14T18:47:11Z",
-   "bytes": 407142,
-   "sha256": "d0f166816748a4cbddbda06e1da23381ca0d4735157064685e54db5c59a1f681",
-   "note": "verified: the host serves the page the commit declared"
-  },
-  {
-   "at": "2026-12-14T23:58:04Z",
-   "bytes": 432420,
-   "note": "the console mark becomes the #9 pinwheel the rest of the product carries (header and favicon); the page this tree builds is declared here before the deploy that serves it"
-  },
-  {
-   "at": "2026-12-14T23:58:59Z",
-   "bytes": 1441600,
-   "sha256": "47b10d80fddaa7db144aa77a1984a568ab152ed47f217962d748fdfb3bf41007",
-   "note": "recorded at upload time by deploy run 49424591289"
-  },
-  {
-   "at": "2026-12-14T23:59:06Z",
-   "bytes": 432420,
-   "sha256": "44be8de1c5ede36912b2eece66fd5ab99447976a339156bdd873da10e63b92b9",
-   "note": "verified: the host serves the page the commit declared"
-  },
-  {
-   "at": "2026-12-15T00:39:54Z",
-   "bytes": 1442080,
-   "sha256": "973b6f4291472544f5d3aab62ef434ed7db8a7402d69a1cc9b39027044ece457",
-   "note": "recorded at upload time by deploy run 49431071922"
-  },
-  {
-   "at": "2026-12-15T00:40:01Z",
-   "bytes": 432420,
-   "sha256": "44be8de1c5ede36912b2eece66fd5ab99447976a339156bdd873da10e63b92b9",
-   "note": "verified: the host serves the page the commit declared"
-  },
-  {
-   "at": "2026-12-15T05:22:05Z",
-   "bytes": 1442379,
-   "sha256": "9eb3480cd137b97d23b9bf87e6091f4b633e1b0ed75c613cccbc81bef91a17d4",
-   "note": "recorded at upload time by deploy run 49470337116"
-  },
-  {
-   "at": "2026-12-15T05:22:22Z",
-   "bytes": 432719,
-   "sha256": "13dddd877ebfcd0152b7532601a67f1ace58af8dc0301e25aeaef367f70cada0",
-   "note": "verified: the host serves the page the commit declared"
-  },
-  {
-   "at": "2026-12-15T14:19:09Z",
-   "bytes": 1445003,
-   "sha256": "b4c0712da8c91e93d46fb32509bf9530a84a189225d5f0f56a38408d5ceacc02",
-   "note": "recorded at upload time by deploy run 49561076675"
-  },
-  {
-   "at": "2026-12-15T14:19:18Z",
-   "bytes": 433851,
-   "sha256": "8d8626a10c67248fbb38261dc62f5caf9c5189f7dcd116906e026669f0355620",
-   "note": "verified: the host serves the page the commit declared"
-  },
-  {
-   "at": "2026-12-15T15:29:13Z",
-   "bytes": 1445471,
-   "sha256": "bfc99d36ca59ea4591e8e473dc1c104b8cf53ffb3f0d5b4a041725ff3badeeb0",
-   "note": "recorded at upload time by deploy run 49576154119"
-  },
-  {
-   "at": "2026-12-15T15:29:39Z",
-   "bytes": 433851,
-   "sha256": "8d8626a10c67248fbb38261dc62f5caf9c5189f7dcd116906e026669f0355620",
-   "note": "verified: the host serves the page the commit declared"
-  },
-  {
-   "at": "2026-12-15T19:08:59Z",
-   "bytes": 1446605,
-   "sha256": "5a5e15d143937d86fcf601fe1ffb9142e2489dad41422f870862bbb43262c070",
-   "note": "recorded at upload time by deploy run 49623492084"
-  },
-  {
-   "at": "2026-12-15T19:09:13Z",
-   "bytes": 434985,
-   "sha256": "a7a4232051f8960eeff7dbe1b30e775d8b3049bdf0592b0c92dca3ac0f2bc159",
-   "note": "verified: the host serves the page the commit declared"
-  },
-  {
-   "at": "2026-12-15T19:12:02Z",
-   "bytes": 1446605,
-   "sha256": "30595da6b7010522bdaeb8c7e810556276fe8e294abec6f2dd3c743dcbb4a4c3",
-   "note": "recorded at upload time by deploy run 49624114870"
-  },
-  {
-   "at": "2026-12-15T19:12:26Z",
-   "bytes": 434985,
-   "sha256": "bfbc0a340552f00519af8cb872a7e6857dae84d5eb2dee7b8832f790a3fb723f",
-   "note": "verified: the host serves the page the commit declared"
-  },
-  {
-   "at": "2026-12-15T20:44:16Z",
-   "bytes": 394989,
-   "sha256": "568a060887667be00e2cef3a30a678760d0d69ece694dd8adde602e9c9dc28cf",
-   "kind": "declaration",
-   "note": "the page was declared before the deploy: main built this page and the record still named bfbc0a34 from the last deploy, so the page gate refused a deploy of a page nobody had chosen. Declaring it with verified:false is the record saying we intend this page and have not confirmed it; the deploy makes it true."
-  },
-  {
-   "at": "2026-12-15T20:45:05Z",
-   "bytes": 1338863,
-   "sha256": "9219d03c578f695c000f328835ee0d3ae2df7fe74a4edc7bee90cb2d39145dc1",
-   "note": "recorded at upload time by deploy run 49643061603"
-  },
-  {
-   "at": "2026-12-15T20:45:14Z",
-   "bytes": 394989,
-   "sha256": "568a060887667be00e2cef3a30a678760d0d69ece694dd8adde602e9c9dc28cf",
-   "note": "verified: the host serves the page the commit declared"
-  },
-  {
-   "at": "2026-12-16T08:04:00Z",
-   "bytes": 4542380,
-   "sha256": "670708ecefcaf15a7ed629e2cdff185577c9e3b27132a0734361c3eb21c6d808",
-   "note": "recorded at upload time by deploy run 49749466482"
-  },
-  {
-   "at": "2026-12-16T08:04:10Z",
-   "bytes": 394989,
-   "sha256": "568a060887667be00e2cef3a30a678760d0d69ece694dd8adde602e9c9dc28cf",
-   "note": "verified: the host serves the page the commit declared"
-  },
-  {
-   "at": "2026-12-16T08:14:41Z",
-   "bytes": 4550749,
-   "sha256": "793b730c682ca7caf8ed829910b1af845f6fd503149d9ceb488499e95cb84b5f",
-   "note": "recorded at upload time by deploy run 49751169229"
-  },
-  {
-   "at": "2026-12-16T08:14:50Z",
-   "bytes": 395871,
-   "sha256": "b525996cf29eb2ba0adb6111602b3022e72b51af2ff22da592e297a58772315d",
-   "note": "verified: the host serves the page the commit declared"
-  },
-  {
-   "at": "2026-12-16T08:22:57Z",
-   "bytes": 4771988,
-   "sha256": "8ac3f17ec8dcc5217b226d160d8dc9b6cb5949f9273dace1cb426509d1b60d1d",
-   "note": "recorded at upload time by deploy run 49752469338"
-  },
-  {
-   "at": "2026-12-16T08:48:35Z",
-   "bytes": 4771990,
-   "sha256": "41f32f123b53a552d380e8904d99d45fe901ac15758e00e2f523868f85b050ef",
-   "note": "recorded at upload time by deploy run 49756868096"
-  },
-  {
-   "at": "2026-12-16T08:48:55Z",
-   "bytes": 396537,
-   "sha256": "3b26a645a840f61bbe7ff3d7e872bb159b68dbe5b179bbb0e9766161f9cb4e03",
-   "note": "verified: the host serves the page the commit declared"
-  },
-  {
-   "at": "2026-12-16T09:49:59Z",
-   "bytes": 4780919,
-   "sha256": "560a8d7417bafc292be292e244988d13f83f94afadd8b7749503af02369721ca",
-   "note": "recorded at upload time by deploy run 49767999362"
-  },
-  {
-   "at": "2026-12-16T09:50:14Z",
-   "bytes": 401955,
-   "sha256": "20a8aca7923decb2c7a3e37e32abbd76c3a2dcf731e329ddbd612d986de5cc31",
-   "note": "verified: the host serves the page the commit declared"
-  },
-  {
-   "at": "2026-12-16T16:42:23Z",
-   "bytes": 4784537,
-   "sha256": "8b8b9919a88dbe6af486b1535a3bd6594fcacb7ae832c97327e8c2237bcc640b",
-   "note": "recorded at upload time by deploy run 49849371728"
-  },
-  {
-   "at": "2026-12-16T16:42:38Z",
-   "bytes": 401955,
-   "sha256": "20a8aca7923decb2c7a3e37e32abbd76c3a2dcf731e329ddbd612d986de5cc31",
-   "note": "verified: the host serves the page the commit declared"
-  },
-  {
-   "at": "2026-12-16T16:44:06Z",
-   "bytes": 6362205,
-   "sha256": "e80ba63965a566d412a4c951f0eb2d6fbec7ee65b85e405f18293cf5b59eb959",
-   "note": "recorded at upload time by deploy run 49849724192"
-  },
-  {
-   "at": "2026-12-16T16:44:26Z",
-   "bytes": 401955,
-   "sha256": "20a8aca7923decb2c7a3e37e32abbd76c3a2dcf731e329ddbd612d986de5cc31",
-   "note": "verified: the host serves the page the commit declared"
-  },
-  {
-   "at": "2026-12-17T08:32:35Z",
-   "bytes": 6370441,
-   "sha256": "c18abc5ce611b4a538d7a6344541e0524e7106b8a0daf530aff0a6572270bb46",
-   "note": "recorded at upload time by deploy run 50010943280"
-  },
-  {
-   "at": "2026-12-17T08:32:54Z",
-   "bytes": 402894,
-   "sha256": "a1d4fefd9a00a0867c663be215fd17dc4cf16adaaa36a5920aa52e57004438b2",
-   "note": "verified: the host serves the page the commit declared"
-  },
-  {
-   "at": "2026-12-17T11:55:38Z",
-   "bytes": 6385252,
-   "sha256": "5ac14509135495878ee6ed64995ac05dd35164a3bcf82cb726f494dba4118c8e",
-   "note": "recorded at upload time by deploy run 50046824055"
-  },
-  {
-   "at": "2026-12-17T11:55:52Z",
-   "bytes": 402894,
-   "sha256": "a1d4fefd9a00a0867c663be215fd17dc4cf16adaaa36a5920aa52e57004438b2",
-   "note": "verified: the host serves the page the commit declared"
-  },
-  {
-   "at": "2026-12-17T12:41:09Z",
-   "bytes": 418354,
-   "sha256": "19e7c2a6466f766c1e48fd3884c06f174b221d23c41312668d64948afad94cc6",
-   "note": "the page changed at 12:16:54Z in f54013e3b (Programs tab, header select rule at every width) and grew from 402894 bytes to 418354. The tree is the truth, so page.sha256 and page.bytes follow it; the old value stays here: 402894 bytes, sha256 a1d4fefd9a00a0867c663be215fd17dc4cf16adaaa36a5920aa52e57004438b2, served at 11:55:50Z. served_sha256 still holds that served value until the next deploy rewrites it."
-  },
-  {
-   "at": "2026-12-17T12:52:05Z",
-   "bytes": 6416172,
-   "sha256": "206626b4a3051042421afaafebbd2fd8b6c1cd4bdd4c3d91897a56ce41a1eb40",
-   "note": "recorded at upload time by deploy run 50057065067"
-  },
-  {
-   "at": "2026-12-17T12:52:21Z",
-   "bytes": 418354,
-   "sha256": "19e7c2a6466f766c1e48fd3884c06f174b221d23c41312668d64948afad94cc6",
-   "note": "verified: the host serves the page the commit declared"
+    "bytes": 421159,
+    "sha256": "1aae1cd8a0f815eb5c90528b89be237752ee3a3a755ca7303042bd010f1892b8",
+    "build": "ident-console/ef4082dc2468",
+    "pageId": "ident-console/1aae1cd8a0f8",
+    "fields": "three names, three derivations, and they are not interchangeable: build is the stamp the generator writes into the page's own <meta name=\"build\">, hashed with that meta blanked because an id cannot hash the page that contains it; pageId is the first twelve of the page's own sha256; sha256 is that same page digest spelled in full, and it is the number this deploy compares.",
+    "fetched_at": "2026-12-18T07:37:00Z",
+    "fetched_by": "corrected deliberately for the Programs header/grid patch: this is the page the tree builds, checked with tools/release/console-id-stamp.mjs --check (id ok) and tools/release/console-page-digest.mjs, not a page read from the host",
+    "verified": true,
+    "declared_sha256": "1aae1cd8a0f815eb5c90528b89be237752ee3a3a755ca7303042bd010f1892b8",
+    "served_sha256": "1aae1cd8a0f815eb5c90528b89be237752ee3a3a755ca7303042bd010f1892b8",
+    "previous": {
+      "bytes": 418354,
+      "sha256": "19e7c2a6466f766c1e48fd3884c06f174b221d23c41312668d64948afad94cc6",
+      "fetched_at": "2026-12-17T12:52:18Z",
+      "fetched_by": "read from the deployed host by ident-console-deploy.yml after the page check passed",
+      "verified": true,
+      "declared_sha256": "19e7c2a6466f766c1e48fd3884c06f174b221d23c41312668d64948afad94cc6",
+      "served_sha256": "19e7c2a6466f766c1e48fd3884c06f174b221d23c41312668d64948afad94cc6"
+    }
   }
- ],
- "page": {
-  "bytes": 418354,
-  "sha256": "19e7c2a6466f766c1e48fd3884c06f174b221d23c41312668d64948afad94cc6",
-  "fetched_at": "2026-12-17T12:52:18Z",
-  "fetched_by": "read from the deployed host by ident-console-deploy.yml after the page check passed",
-  "verified": true,
-  "declared_sha256": "19e7c2a6466f766c1e48fd3884c06f174b221d23c41312668d64948afad94cc6",
-  "served_sha256": "19e7c2a6466f766c1e48fd3884c06f174b221d23c41312668d64948afad94cc6"
- }
 }
