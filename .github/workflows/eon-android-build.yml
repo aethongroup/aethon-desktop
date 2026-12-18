@@ -920,7 +920,7 @@ jobs:
           STATE=$(gh release view "eon-android-v$VERSION" --repo "${{ github.repository }}" --json isDraft --jq '.isDraft' 2>/dev/null) \
             || { echo "COULD-NOT-RUN: could not read whether eon-android-v$VERSION is a draft, so nothing was published"; exit 3; }
           if [ "$STATE" = "true" ]; then
-            gh release edit "eon-android-v$VERSION" --repo "${{ github.repository }}" --draft=false
+            bash tools/release/promote-release.sh "eon-android-v$VERSION" --repo "${{ github.repository }}"
             echo "published the draft eon-android-v$VERSION"
           else
             echo "eon-android-v$VERSION was already public (isDraft=$STATE); nothing to publish"

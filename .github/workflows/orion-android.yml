@@ -990,7 +990,7 @@ jobs:
                 # and the feed assertion both read a published release by design, and the release-gate job
                 # reverts this to a draft if either fails - automatically, because a revert that needs
                 # somebody to notice is not a revert.
-                gh release edit "$TAG" --repo ${{ github.repository }} --draft=false
+                bash tools/release/promote-release.sh "$TAG" --repo ${{ github.repository }}
                 echo "PUBLIC WINDOW OPENED: $TAG is public at $(date -u +%Y-%m-%dT%H:%M:%SZ), for the length of one proof"
                 exit 0
               fi
@@ -1640,7 +1640,7 @@ jobs:
           set -e
           TAG="orion-android-v$VERSION"
           if [ "$UPDATER" = "success" ]; then
-            gh release edit "$TAG" --repo ${{ github.repository }} --draft=false
+            bash tools/release/promote-release.sh "$TAG" --repo ${{ github.repository }}
             echo "PUBLIC WINDOW KEPT: $TAG stays published, the updater proof was success, at $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           else
             # The android job opens the window before the updater runs, because the updater reads a

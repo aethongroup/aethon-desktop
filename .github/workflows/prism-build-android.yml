@@ -826,7 +826,7 @@ jobs:
           TAG_SHA=$(gh api "repos/${{ github.repository }}/commits/${{ inputs.tag }}" --jq .sha)
           test "$TAG_SHA" = "${{ github.sha }}" \
             || { echo "FAIL: refusing to promote: the tag names $TAG_SHA and this run built ${{ github.sha }}"; exit 1; }
-          gh release edit "${{ inputs.tag }}" --repo ${{ github.repository }} --draft=false
+          bash tools/release/promote-release.sh "${{ inputs.tag }}" --repo ${{ github.repository }}
           DRAFT=$(gh release view "${{ inputs.tag }}" --repo ${{ github.repository }} --json isDraft --jq .isDraft)
           test "$DRAFT" = "false" || { echo "FAIL: the release is still a draft after promotion"; exit 1; }
           rm -rf /tmp/pub && mkdir -p /tmp/pub

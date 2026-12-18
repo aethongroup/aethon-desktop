@@ -1357,7 +1357,7 @@ jobs:
           # Named here as well as exported above: a step that reaches gh with an empty tag would fail on
           # gh's own argument error, which reads like a release problem instead of the wiring problem it is.
           test -n "${TAG:-}" || { echo "COULD-NOT-RUN: no tag reached this step, so which release to publish was not known here"; exit 3; }
-          gh release edit "$TAG" --repo "${{ github.repository }}" --draft=false
+          bash tools/release/promote-release.sh "$TAG" --repo "${{ github.repository }}"
           STATE=$(gh release view "$TAG" --repo "${{ github.repository }}" --json isDraft --jq '.isDraft')
           if [ "$STATE" != "false" ]; then
             echo "FAIL: the release is still a draft after the publish step (isDraft=$STATE), so the feed below would not see it"

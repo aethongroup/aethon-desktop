@@ -674,7 +674,7 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          gh release edit "$TAG" --repo "${{ github.repository }}" --draft=false
+          bash tools/release/promote-release.sh "$TAG" --repo "${{ github.repository }}"
           D=$(gh release view "$TAG" --repo "${{ github.repository }}" --json isDraft --jq .isDraft)
           [ "$D" = "false" ] || { echo "FAIL: $TAG is still a draft after publishing (isDraft=$D)"; exit 1; }
           N=$(gh release view "$TAG" --repo "${{ github.repository }}" --json assets --jq '[.assets[].name]|join(" ")')
