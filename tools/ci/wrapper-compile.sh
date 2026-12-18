@@ -219,7 +219,24 @@ run cortex   compile_gradle cortex   cortex-android-src no :app:compilePlainRele
 run orion    compile_gradle orion    orion-android-src no :app:compileReleaseJavaWithJavac
 run prism    compile_gradle prism    prism-android-src no :app:compileReleaseJavaWithJavac
 run eon      compile_gradle eon      eon-android-src/android node :app:compileReleaseJavaWithJavac
-run lucid    compile_gradle lucid    lucid-android-src/android node :app:compileDirectReleaseJavaWithJavac :app:compileStoreReleaseJavaWithJavac
+# LUCID's wrapper keeps versionCode 0 on purpose: the android leg stamps the real number into this file
+# before it builds, and 0 is chosen so a build that skips the stamp cannot install over anything. Gradle
+# refuses versionCode 0 at configuration time, so compiling the tree as it sits measures "an unstamped tree
+# cannot configure", not "the wrapper compiles" - and that is what this leg reported twice on 2026-12-18
+# (run 50323011953, exit 1 with no compiler diagnostic, because gradle never reached the compiler). The
+# stamp below writes the same two fields the release writes, with a value that is not a release, into the
+# runner's checkout only.
+compile_lucid() {
+  local g=lucid-android-src/android/app/build.gradle
+  # Anchored to a line that is the setting, not a comment that talks about it: an unanchored pattern also
+  # rewrites the paragraph above, and a stamped copy whose own comment contradicts it is a trap for the next
+  # reader of a CI log.
+  sed -i -E 's/^([[:space:]]*)versionCode [0-9]+/\1versionCode 1/' "$g"
+  sed -i -E 's/^([[:space:]]*)versionName "[^"]*"/\1versionName "0.0.0-compile-check"/' "$g"
+  grep -q 'versionCode 1' "$g" || { echo "COULD-NOT-RUN: the compile check could not stamp lucid's versionCode, so gradle would refuse the tree for a reason that is not the wrapper"; return 3; }
+  compile_gradle lucid lucid-android-src/android node :app:compileDirectReleaseJavaWithJavac :app:compileStoreReleaseJavaWithJavac
+}
+run lucid    compile_lucid
 run forge    compile_javac  forge    forge-android-src/src/dev/aethongroup/forge/*.java
 run sentrix  compile_javac  sentrix  android/sentrix/src/app/sentrix/*.java
 run nur      compile_gradle nur      nur-android-src no :app:compileReleaseJavaWithJavac
