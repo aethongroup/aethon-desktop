@@ -61,8 +61,28 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set +e
-          node tools/release/assert-published.mjs --tag "${{ steps.which.outputs.tag }}" > /tmp/published.txt 2>&1
-          RC=$?
+          # THE ASSETS ARE READ WITH A WINDOW, NOT ONCE. This runs on `release: published`, which fires the moment
+          # the release is published - measured 2026-12-18 on nur-desktop-v0.1.9: the run started at 14:41:01Z,
+          # two seconds after published_at 14:40:59Z, and reported "the release is not servable as published"
+          # while all seven assets answered 200 from outside eight minutes later. A release-assets host that has
+          # not published the files yet is a fact about timing, not about the release.
+          #
+          # The window is named and bounded, and the verdict says which window it waited. A release that really
+          # is not servable still fails - at the end of the window, with the same sentence it printed before.
+          WINDOW=180; START=$(date +%s); ELAPSED=0; RC=1
+          while :; do
+            node tools/release/assert-published.mjs --tag "${{ steps.which.outputs.tag }}" > /tmp/published.txt 2>&1
+            RC=$?
+            ELAPSED=$(( $(date +%s) - START ))
+            if [ "$RC" = "0" ]; then break; fi
+            if [ "$ELAPSED" -ge "$WINDOW" ]; then break; fi
+            sleep 15
+          done
           cat /tmp/published.txt
+          if [ "$RC" = "0" ]; then
+            echo "PASS: the release is servable, read ${ELAPSED}s after this run started (window ${WINDOW}s)"
+          else
+            echo "the release was still not servable after ${ELAPSED}s of re-reading, up to a ${WINDOW}s window. The lines above are the last read."
+          fi
           set -e
           bash tools/release/gate-exit.sh "release ${{ steps.which.outputs.tag }} being servable" "$RC" /tmp/published.txt
