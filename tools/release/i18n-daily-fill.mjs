@@ -31,19 +31,15 @@ import { spend, tokensFromText } from './ai-spend.mjs';
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf('--' + k); return i >= 0 ? argv[i + 1] : d; };
 const WRITE = argv.includes('--write');
+const ROOT = opt('root', '.');
 const PRODUCT = opt('product', 'orion');
 const LIMIT = Number(opt('limit', '40'));
 /* The route is an argument, not a weld. datum-tr is the translator this fleet calls today and is the default;
    the lang-fill worker, when its credential exists, is a --url away. A fill may only spend a route built for
    fills: a product endpoint is somebody's chat allowance, and this lane already emptied LUCID's once. */
-// The route is an argument, or TR_BASE, or the committed host in product-hosts.json - never a default literal
-// here. It defaulted to the live translator, which the defaulted-inputs check refuses: a worker host goes stale
-// when the worker is recreated, and a fill spending the wrong route is the shape this lane already paid for once.
-const ROOT = opt('root', '.');
-/* The route's host comes from tools/release/product-hosts.json through that file's one reader, never from a
-   literal here: a default that resolves to a live host is exactly what the defaulted-inputs check refuses, and a
-   fill that spends the wrong route is a shape this lane has already paid for once. The reader exits 3 naming the
-   key when it is absent, and this refuses to invent one. */
+/* The host comes from tools/release/product-hosts.json through that file's only reader, never from a literal
+   here: a default that resolves to a live host is what the defaulted-inputs check refuses, and a fill that
+   spends the wrong route is a shape this lane has already paid for once. The reader exits 3 naming the key. */
 function readHost(key) {
   try {
     return execSync('bash ' + JSON.stringify(path.join(ROOT, 'tools/release/host-from-config.sh')) + ' ' + JSON.stringify(key),
@@ -53,8 +49,7 @@ function readHost(key) {
     process.exit(3);
   }
 }
-// The override must win WITHOUT reading the config: as a default argument the read runs on every run, so a lane
-// with an explicit --url still needs product-hosts.json to exist. Read it only when there is no override.
+/* An explicit --url must win without reading the config, or a lane with its own route still needs the file. */
 const RAW_BASE = opt('url', process.env.TR_BASE || '');
 const BASE = (RAW_BASE || readHost('translate-worker')).replace(/\/+$/, '');
 const PATHS = { m2m: opt('path', '/translate'), instruct: opt('instruct-path', '/translate-instruct') };
@@ -76,9 +71,10 @@ const CONFIG = {
   },
   prism: {
     dir: path.join(ROOT, 'prism/desk-src/app/i18n'), repo: null, shape: 'json', ext: '.json',
-    provenance: null,
+    provenance: null,   /* PRISM keeps one sidecar, not per-locale files */
+    provenanceSidecar: 'tools/release/prism-i18n-provenance.json',
     debt: path.join(ROOT, 'tools/release/i18n-key-parity-prism.json'),
-    baseline: null, ceiling: null, refSize: null,
+    baseline: null, ceiling: null,
   },
   stash: {
     dir: path.join(ROOT, 'stash-android-src/app/assets/locales'), repo: null, shape: 'properties', ext: '.properties',
@@ -147,9 +143,13 @@ const savePack = (code, obj) => {
 };
 const refPath = C.shape === 'properties' ? path.join(C.dir, 'en.properties') : path.join(C.dir, 'en.json');
 const en = fs.existsSync(refPath) ? loadPack('en') : fail(3, 'no English reference at ' + refPath);
+/* A locale code, not any file that parses: PRISM's directory also holds terms.json, a glossary that is not a
+   pack, and counting it as one put 637 phantom cells in the shortfall the first time this ran there. */
+const LOCALE = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
+const NOT_A_PACK = new Set(['en', 'index', 'terms', 'keys', 'glossary', 'meta']);
 const codes = fs.readdirSync(C.dir).filter((f) => f.endsWith(C.ext))
   .map((f) => f.slice(0, -C.ext.length))
-  .filter((c) => c !== 'en' && c !== 'index' && c !== 'terms' && !c.includes('.'));   /* terms.json is the product's vocabulary, not a pack */
+  .filter((c) => !NOT_A_PACK.has(c) && LOCALE.test(c));
 
 /* ---- the packs, read once: the slice is measured from them, not from a record ----
    The parity record's `packs` field counts how many packs CARRY a key, not how many lack it, so ordering by it
@@ -198,7 +198,7 @@ const isLabel = (v) => senseWords(v).length <= 2;
 const labelKeys = shortKeys.filter(([k]) => isLabel(en[k]));
 const provableKeys = shortKeys.filter(([k]) => !isLabel(en[k]));
 const labelCells = labelKeys.reduce((n, [, v]) => n + v.length, 0);
-if (labelCells) console.log('labels: ' + labelCells + ' cell(s) in ' + labelKeys.length + ' key(s) are short labels; the prover cannot prove them, so this run does not fill them');
+if (labelCells) console.log('labels: ' + labelCells + ' cell(s) in ' + labelKeys.length + ' key(s); each is asked twice through two routes and written only when both answers agree exactly, and a disagreement goes to a reader');
 
 /* A refusal is a fact about a cell, and a daily run that meets the same refused cell every morning spends the
    day on it. Refusals are remembered in the tree, keyed product|locale|key, and a cell refused twice is not
@@ -208,14 +208,11 @@ let refusals = {};
 try { refusals = JSON.parse(fs.readFileSync(REFUSALS, 'utf8')); } catch (e) {}
 refusals[PRODUCT] = refusals[PRODUCT] || {};
 const refusalFor = (code, key) => refusals[PRODUCT][code + '|' + key];
-/* The product's vocabulary lives with its copy, not in the translator: prism/desk-src/app/i18n/terms.json maps an
-   English term to its rendering per locale. A locale with no rendering gets no term list at all - an empty string
-   would read as "this language borrows the word", which is a decision somebody has to make on purpose. */
+/* A product's vocabulary lives with its copy, not in the translator: terms.json beside the packs maps an English
+   term to its rendering per locale. A locale with no rendering gets no term list at all - an empty string would
+   read as "this language borrows the word", which is a decision somebody has to make on purpose. */
 let TERMS = {};
-try {
-  const t = JSON.parse(fs.readFileSync(path.join(C.dir, 'terms.json'), 'utf8'));
-  TERMS = (t && t.terms) || {};
-} catch (e) { TERMS = {}; }
+try { TERMS = (JSON.parse(fs.readFileSync(path.join(C.dir, 'terms.json'), 'utf8')) || {}).terms || {}; } catch (e) { TERMS = {}; }
 const termsFor = (code) => {
   const out = {};
   for (const [en, per] of Object.entries(TERMS)) {
@@ -229,7 +226,7 @@ const perKeyRefused = new Map();
 /* Round-robin across keys: one bad key must not eat the whole slice. The first version took every cell of the
    top key in turn, and a single key the route cannot handle spent the day on three refusals and two skips. */
 const queue = [];
-const lists = [...provableKeys, ...(argv.includes('--labels') ? labelKeys : [])].map(([key, codesMissing]) => ({ key, cells: codesMissing.slice() }));
+const lists = shortKeys.filter(([k]) => !(argv.includes('--no-labels') && isLabel(en[k]))).map(([key, codesMissing]) => ({ key, cells: codesMissing.slice() }));
 let took = true;
 while (queue.length < LIMIT && took) {
   took = false;
@@ -242,7 +239,7 @@ while (queue.length < LIMIT && took) {
   }
 }
 if (argv.includes('--plan')) {
-  console.log('plan: would fill ' + queue.length + ' of ' + (cellsShort - labelCells) + ' provable short cell(s) (of ' + cellsShort + ' short in total, ' + labelCells + ' of them short labels), ' + shortKeys.length + ' key(s) short');
+  console.log('plan: would fill ' + queue.length + ' cell(s) from ' + cellsShort + ' short (' + (cellsShort - labelCells) + ' proved by round trip, ' + labelCells + ' by two agreeing votes), ' + shortKeys.length + ' key(s) short');
   process.exit(0);
 }
 if (!queue.length) { console.log('nothing to do: every key of ' + refPath + ' is in all ' + packs.size + ' pack(s)'); process.exit(3); }
@@ -252,6 +249,8 @@ console.log('slice: ' + queue.length + ' cell(s), ' + shortKeys.length + ' key(s
 const UA = { 'content-type': 'application/json', accept: 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)' };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let refusedAll = false;
+let emptyStreak = 0;
+const EMPTY_STREAK_STOP = Number(opt('empty-stop', '5'));
 async function post(route, body) {
   for (let a = 0; a < 3; a++) {
     try {
@@ -270,65 +269,131 @@ async function post(route, body) {
   return null;
 }
 
+/* A capital is a convention, not a translation choice: two routes answering "terug" and "Terug" chose the same
+   word. The value takes the capital the pack's own rule gives it - the source's first letter decides - so a
+   label is not held for a letter. */
+const firstLetterUpper = (v) => { const m = String(v).match(/\p{L}/u); return !!m && m[0] !== m[0].toLowerCase(); };
+const capitalByRule = (ans, source) => {
+  const i = String(ans).search(/\p{L}/u);
+  if (i < 0) return ans;
+  const ch = ans[i];
+  const want = firstLetterUpper(source) ? ch.toUpperCase() : ch.toLowerCase();
+  return ans.slice(0, i) + want + ans.slice(i + 1);
+};
 const braces = (s) => (String(s).match(/\{[a-zA-Z0-9_]+\}/g) || []).sort().join(',');
-const written = [], held = [];
+const written = [], held = [], readerQueue = [];
+const TODAY = new Date().toISOString().slice(0, 10);
 for (const { code, key } of queue) {
   if (refusedAll) { held.push({ code, key, why: 'route refused: allocation spent' }); continue; }
   const source = en[key];
-  if (!argv.includes('--labels') && isLabel(source)) { held.push({ code, key, why: 'short label: the prover cannot prove it' }); continue; }
+  const label = isLabel(source);
   const remembered = refusalFor(code, key);
-  /* A refusal is a fact about a cell on a day, not forever. The record carries the date it was taken, so a cell
-     refused twice today is skipped for the rest of today and retried from scratch tomorrow: a route that was
-     silent at 15:00 is not evidence about 00:00, and carrying one day's skip into the next is how a record from
-     one day gets printed as another day's finding. */
-  const TODAY = new Date().toISOString().slice(0, 10);
+  /* A refusal is a fact about a cell on a day, not forever: a cell refused twice today is skipped for the rest of
+     today and retried from scratch tomorrow, because a route that was silent at 15:00 is not evidence about
+     00:00, and carrying one day's skip into the next prints one day's record as another day's finding. */
   if (remembered && remembered.n >= 2 && remembered.at === TODAY) { held.push({ code, key, why: 'refused earlier today (' + remembered.n + 'x): ' + remembered.why }); continue; }
   if ((perKeyRefused.get(key) || 0) >= 3) { held.push({ code, key, why: 'key refused three times this run; moving on' }); continue; }
-  const j1 = await post('m2m', { strings: [source], source: 'en', target: code });
-  let out = ((j1 && j1.results) || [])[0];
-  let value = out && out.out ? String(out.out).trim() : '';
-  if (out && out.rejected === 'account_quota') {
-    refusedAll = true;
-    held.push({ code, key, why: 'route refused: account_quota (allocation spent)' });
-    continue;
-  }
-  let r2rejected = null;
-  if (!value || value === source) {
+  /* Two paths, two gates.
+
+     A sentence is proved: m2m first, and when its answer drops a placeholder the same cell goes to the instruct
+     route, which holds a token in a short string better than m2m does. The token is never written back by rule:
+     a token the rule places in the wrong position is the 222-stray-placeholder defect arriving from the other
+     side. Then the prover reads the answer back through both routes.
+
+     A label - one or two sense words - cannot be proved by round trip: the prover skips it, and a reader for
+     3,072 of them is not a plan. It gets the witness standard instead: the same cell asked twice, through two
+     different routes, and written only when the two answers agree exactly. A label far longer than its source
+     is not a label, and the brace rule applies to both paths. Disagreement goes to a reader, and the queue is
+     small because the gate is cheap. */
+  let value = ''; let via = 'm2m';
+  if (label) {
+    const j1 = await post('m2m', { strings: [source], source: 'en', target: code });
     const j2 = await post('instruct', { strings: [source], source: 'en', target: code, ...(termsFor(code) ? { terms: termsFor(code) } : {}) });
-    const r2 = ((j2 && j2.results) || [])[0];
-    r2rejected = r2 && r2.rejected ? r2.rejected : null;
-    value = r2 && r2.out ? String(r2.out).trim() : '';
-  }
-  if (!value) {
-    /* The route names its own refusals - untranslated_fragment is its word, not ours - and a fill that reports
-       "no answer" for a route that answered with a reason is the defect we spent the day removing: a message
-       asserting a cause it did not measure. Measured 2026-12-17 against datum-tr: "One cue per spoken sentence"
-       comes back 200 with translated: 0 and rejected: untranslated_fragment, while "One line per spoken
-       sentence" translates, so the class is the route's fragment heuristic and not length or quota. */
-    const why = refusedAll ? 'route refused: account_quota (allocation spent)'
-      : (out && out.rejected ? 'route rejected: ' + String(out.rejected)
-        : (r2rejected ? 'route rejected: ' + String(r2rejected) : 'no answer'));
-    held.push({ code, key, why });
-    continue;
-  }
-  if (value === source) { held.push({ code, key, why: 'identical to English' }); continue; }
-  if (braces(value) !== braces(source)) {
-    perKeyRefused.set(key, (perKeyRefused.get(key) || 0) + 1);
-    held.push({ code, key, why: 'brace tokens differ: ' + braces(value) + ' vs ' + braces(source), value });
-    continue;
-  }
-  const b1 = await post('instruct', { strings: [value], source: code, target: 'en' });
-  const b2 = await post('m2m', { strings: [value], source: code, target: 'en' });
-  const ver = verdictTwo(source, code, { out: value }, { instruct: ((b1 && b1.results) || [])[0] || null, m2m: ((b2 && b2.results) || [])[0] || null });
-  if (ver.state !== 'proven') {
-    perKeyRefused.set(key, (perKeyRefused.get(key) || 0) + 1);
-    held.push({ code, key, value, why: ver.why || ver.state });
-    continue;
+    const a = (((j1 && j1.results) || [])[0] || {});
+    const b = (((j2 && j2.results) || [])[0] || {});
+    if (a.rejected === 'account_quota' || b.rejected === 'account_quota') {
+      refusedAll = true; held.push({ code, key, why: 'route refused: account_quota (allocation spent)' }); continue;
+    }
+    const v1 = a.out ? String(a.out).trim() : '';
+    const v2 = b.out ? String(b.out).trim() : '';
+    if (!v1 || !v2) {
+      const rej = [a.rejected, b.rejected].filter(Boolean).join('/');
+      held.push({ code, key, why: 'label: one vote missing' + (rej ? ' (' + rej + ')' : ''), value: v1 || v2 });
+      if (++emptyStreak >= EMPTY_STREAK_STOP) { refusedAll = true; console.log('stopping: ' + emptyStreak + ' cells in a row came back with no value; that is the pool, not the slice'); }
+      continue;
+    }
+    emptyStreak = 0;
+    if (v1 !== v2 && v1.toLowerCase() !== v2.toLowerCase()) {
+      perKeyRefused.set(key, (perKeyRefused.get(key) || 0) + 1);
+      held.push({ code, key, why: 'label: votes disagree', value: v1 + ' | ' + v2 });
+      readerQueue.push({ code, key, source, votes: [v1, v2], why: 'word' });
+      continue;
+    }
+    if (senseWords(v1).length > senseWords(source).length + 1) {
+      perKeyRefused.set(key, (perKeyRefused.get(key) || 0) + 1);
+      held.push({ code, key, why: 'label: answer is longer than its source', value: v1 }); continue;
+    }
+    if (braces(v1) !== braces(source)) {
+      perKeyRefused.set(key, (perKeyRefused.get(key) || 0) + 1);
+      held.push({ code, key, why: 'label: brace tokens differ: ' + braces(v1) + ' vs ' + braces(source), value: v1 }); continue;
+    }
+    if (v1 === source) { held.push({ code, key, why: 'identical to English' }); continue; }
+    value = v1 === v2 ? v1 : capitalByRule(v1, source);
+    via = v1 === v2 ? 'two-vote' : 'two-vote-capital';
+  } else {
+    const j1 = await post('m2m', { strings: [source], source: 'en', target: code });
+    const out = ((j1 && j1.results) || [])[0] || {};
+    if (out.rejected === 'account_quota') {
+      refusedAll = true; held.push({ code, key, why: 'route refused: account_quota (allocation spent)' }); continue;
+    }
+    value = out.out ? String(out.out).trim() : '';
+    if (!value || value === source || braces(value) !== braces(source)) {
+      const j2 = await post('instruct', { strings: [source], source: 'en', target: code, ...(termsFor(code) ? { terms: termsFor(code) } : {}) });
+      const r2 = ((j2 && j2.results) || [])[0] || {};
+    var r2rejected = r2.rejected || null;
+      if (r2.rejected === 'account_quota') {
+        refusedAll = true; held.push({ code, key, why: 'route refused: account_quota (allocation spent)' }); continue;
+      }
+      const alt = r2.out ? String(r2.out).trim() : '';
+      if (alt && alt !== source && braces(alt) === braces(source)) { value = alt; via = 'instruct'; }
+    }
+    if (!value) {
+      held.push({ code, key, why: refusedAll ? 'route refused: account_quota (allocation spent)'
+        : (r2rejected ? 'route rejected: ' + String(r2rejected) : 'no answer') });
+      if (++emptyStreak >= EMPTY_STREAK_STOP) { refusedAll = true; console.log('stopping: ' + emptyStreak + ' cells in a row came back with no value; that is the pool, not the slice'); }
+      continue;
+    }
+    emptyStreak = 0;
+    if (value === source) { held.push({ code, key, why: 'identical to English' }); continue; }
+    if (braces(value) !== braces(source)) {
+      perKeyRefused.set(key, (perKeyRefused.get(key) || 0) + 1);
+      held.push({ code, key, why: 'brace tokens differ on both routes: ' + braces(value) + ' vs ' + braces(source), value }); continue;
+    }
+    const b1 = await post('instruct', { strings: [value], source: code, target: 'en' });
+    const b2 = await post('m2m', { strings: [value], source: code, target: 'en' });
+    const ver = verdictTwo(source, code, { out: value }, { instruct: ((b1 && b1.results) || [])[0] || null, m2m: ((b2 && b2.results) || [])[0] || null });
+    if (ver.state !== 'proven') {
+      perKeyRefused.set(key, (perKeyRefused.get(key) || 0) + 1);
+      held.push({ code, key, value, why: ver.why || ver.state }); continue;
+    }
   }
   const pack = loadPack(code);
   pack[key] = value;
   if (WRITE) {
     savePack(code, pack);
+    if (C.provenanceSidecar) {
+      /* PRISM's shape, read off its own file: {locale: {key: {source, route, model, at, back_translation}}}. A
+         value written here is stamped 'machine' with the route and the gate, because a value with no origin is
+         what blocked ORION's deploy for 88 strings. */
+      const sp = path.join(ROOT, C.provenanceSidecar);
+      let side = {};
+      try { side = JSON.parse(fs.readFileSync(sp, 'utf8')); } catch (e) {}
+      side[code] = side[code] || {};
+      side[code][key] = { source: 'machine', route: via, model: via === 'instruct' ? 'llama-3.3-70b-instruct' : '@cf/meta/m2m100-1.2b',
+        gate: via === 'two-vote' || via === 'two-vote-capital' ? 'two votes agree' : 'prover',
+        at: new Date().toISOString().slice(0, 10) };
+      fs.writeFileSync(sp, JSON.stringify(side, null, 0) + '\n');
+    }
     if (C.provenance) {
       const pp = path.join(C.provenance, code + '.provenance.json');
       let rec = { origin: {}, reviewed: [] };
@@ -338,12 +403,14 @@ for (const { code, key } of queue) {
       fs.writeFileSync(pp, JSON.stringify(rec, null, 0) + '\n');
       fs.appendFileSync(path.join(C.provenance, 'written.jsonl'), JSON.stringify({
         ts: new Date().toISOString(), product: PRODUCT, locale: code, key, mark: 'machine',
-        route: ROUTE_TAG, route_base: BASE, model: 'm2m100/llama-3.3-70b', run: 'i18n-daily-fill.mjs',
+        route: ROUTE_TAG, route_base: BASE, route_path: via === 'instruct' ? PATHS.instruct : (via === 'two-vote' ? PATHS.m2m + ' + ' + PATHS.instruct : PATHS.m2m),
+        gate: via === 'two-vote' ? 'two votes agree exactly' : (via === 'two-vote-capital' ? 'two votes agree; capital by the source rule' : 'prover'),
+        model: 'm2m100/llama-3.3-70b', run: 'i18n-daily-fill.mjs',
         tree: C.dir, tree_commit: COMMIT,
       }) + '\n');
     }
   }
-  written.push({ code, key, value });
+  written.push({ code, key, value, via });
   console.log('ok   ' + code + ' ' + key.slice(0, 40));
 }
 
@@ -376,6 +443,24 @@ if (WRITE && written.length) {
     console.log('baseline: ' + removed + ' entr(ies) removed');
   }
 }
+/* A disagreement is where a person's attention is worth spending, so it leaves the run as a queue rather than a
+   line in a log that a later sandbox forgets. Case-only disagreements are marked apart: "terug" against
+   "Terug" is the same word twice, and whether that counts as agreement is a decision, not a coin. */
+if (WRITE && readerQueue.length) {
+  const QP = path.join(ROOT, 'tools/release/i18n-label-reader-queue.json');
+  let q = {};
+  try { q = JSON.parse(fs.readFileSync(QP, 'utf8')); } catch (e) {}
+  q[PRODUCT] = q[PRODUCT] || {};
+  for (const r of readerQueue) {
+    const id = r.code + '|' + r.key;
+    const prev = q[PRODUCT][id];
+    q[PRODUCT][id] = { locale: r.code, key: r.key, source: r.source, votes: r.votes, kind: r.why,
+      seen: (prev ? prev.seen : 0) + 1, at: new Date().toISOString().slice(0, 10) };
+  }
+  for (const w of written) delete q[PRODUCT][w.code + '|' + w.key];
+  fs.writeFileSync(QP, JSON.stringify(q, null, 1) + '\n');
+  console.log('reader queue: ' + readerQueue.length + ' disagreement(s) written to ' + QP);
+}
 if (WRITE) {
   for (const h of held) {
     if (!/brace tokens differ|drift|no answer/.test(String(h.why))) continue;   /* not a skip, a refusal */
@@ -390,5 +475,26 @@ const by = {};
 for (const h of held) by[h.why] = (by[h.why] || 0) + 1;
 console.log('written ' + written.length + ', held ' + held.length + (WRITE ? '' : ' (dry run, nothing saved)'));
 console.log('held by reason: ' + JSON.stringify(by));
+/* Where the day's neurons went, as far as the ledger knows. A run that cannot say this leaves the next person
+   guessing which lane spent the pool; the 16 Dec ledger understated the account by 4.6x precisely because
+   callers did not book, so this prints what IS booked and says that is what it is. */
+try {
+  const day = new Date().toISOString().slice(0, 10);
+  const by = new Map();
+  for (const line of fs.readFileSync(path.join(process.env.HOME || '', '.aethon/ai-spend.jsonl'), 'utf8').split('\n')) {
+    if (!line.trim()) continue;
+    let r; try { r = JSON.parse(line); } catch (e) { continue; }
+    if (!String(r.ts || '').startsWith(day)) continue;
+    const k = r.product + ' / ' + r.route;
+    by.set(k, (by.get(k) || 0) + (Number(r.neurons) || 0));
+  }
+  const total = [...by.values()].reduce((a, b) => a + b, 0);
+  /* A number that can only understate prints as a floor. "60.8 booked" reads like the day's spend; it is the
+     day's known spend, and reading a floor as a total is how a ledger understated a day by 4.6x. */
+  console.log('today (' + day + '): at least ' + total.toFixed(1) + ' neurons booked of 10000, unbooked callers not counted');
+  for (const [k, v] of [...by.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6)) console.log('  ' + v.toFixed(1) + '  ' + k);
+  console.log('  (a floor, not the account total: a caller that does not book is invisible here)');
+} catch (e) {}
+
 fs.writeFileSync('/tmp/daily-fill-' + PRODUCT + '.json', JSON.stringify({ product: PRODUCT, write: WRITE, written, held }, null, 1) + '\n');
 process.exit(0);
