@@ -274,7 +274,12 @@ app_in_front() {
       # The home-app chooser first, through the shared helper: CORTEX declares HOME (kiosk) and a fresh emulator
   # with no default home asks "Select a Home app" whenever something presses HOME. A dialog in front is not
   # the app, and the frame measurements below would be measuring Android's chooser.
-  . "$(dirname "$0")/../../../tools/android/gate-home.sh"
+  GATE_HOME_LIB="$(cd "$(dirname "$0")/../.." && pwd)/tools/android/gate-home.sh"
+# A sourced file that is not there is a line that does nothing and a gate that continues without its guard -
+# run 50336850578 did exactly that ("No such file or directory", "gate_home_settle: command not found") and then
+# measured the chooser again. The path is resolved from this script's own location, and its absence is a FAIL.
+[ -f "$GATE_HOME_LIB" ] || { echo "FAIL: the shared gate helper is not at $GATE_HOME_LIB, so the home-app chooser cannot be settled and nothing after this would be measuring the app"; exit 1; }
+. "$GATE_HOME_LIB"
   gate_home_settle ev || exit 1
   adb shell am start -W -n "$ACT" >/dev/null 2>&1 || true
       sleep 3

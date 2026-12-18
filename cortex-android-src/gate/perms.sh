@@ -207,7 +207,12 @@ echo "=== cold start"; adb logcat -c
 # presses HOME - and run 50333677740 measured that dialog for an hour and reported it as the app's page never
 # running. The helper is shared because every kiosk product in the fleet declares HOME and the next one must
 # not be born with the same bug: tools/android/gate-home.sh.
-. "$(dirname "$0")/../../../tools/android/gate-home.sh"
+GATE_HOME_LIB="$(cd "$(dirname "$0")/../.." && pwd)/tools/android/gate-home.sh"
+# A sourced file that is not there is a line that does nothing and a gate that continues without its guard -
+# run 50336850578 did exactly that ("No such file or directory", "gate_home_settle: command not found") and then
+# measured the chooser again. The path is resolved from this script's own location, and its absence is a FAIL.
+[ -f "$GATE_HOME_LIB" ] || { echo "FAIL: the shared gate helper is not at $GATE_HOME_LIB, so the home-app chooser cannot be settled and nothing after this would be measuring the app"; exit 1; }
+. "$GATE_HOME_LIB"
 gate_home_settle ev || exit 1
 # The launch time Android itself measured, kept and printed: a comparison that only counts stalls cannot
 # say whether a stall is a 5 s wait on one launch or a build that is slow every time. TotalTime is the
