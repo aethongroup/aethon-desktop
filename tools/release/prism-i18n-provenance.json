@@ -20,9 +20,9 @@
   },
   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "Boing": {
    "at": "2026-12-18",
@@ -268,9 +268,9 @@
   },
   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "B&W": {
    "at": "2026-12-18",
@@ -736,9 +736,9 @@
   },
   "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "Reels intro": {
    "at": "2026-12-18",
@@ -902,9 +902,9 @@
   },
   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "B&W": {
    "at": "2026-12-18",
@@ -1000,9 +1000,9 @@
   },
   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "B&W": {
    "at": "2026-12-18",
@@ -1248,9 +1248,9 @@
   },
   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "Boing": {
    "at": "2026-12-18",
@@ -1690,9 +1690,9 @@
   },
   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "B&W": {
    "at": "2026-12-18",
@@ -1962,9 +1962,9 @@
   },
   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "B&W": {
    "at": "2026-12-18",
@@ -2180,9 +2180,9 @@
   },
   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "Boing": {
    "at": "2026-12-18",
@@ -2404,9 +2404,9 @@
   },
   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "Block": {
    "at": "2026-12-18",
@@ -2920,9 +2920,9 @@
   },
   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "Boing": {
    "at": "2026-12-18",
@@ -3078,9 +3078,9 @@
   },
   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "B&W": {
    "at": "2026-12-18",
@@ -3546,9 +3546,9 @@
   },
   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "B&W": {
    "at": "2026-12-18",
@@ -3764,9 +3764,9 @@
   },
   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "Boing": {
    "at": "2026-12-18",
@@ -4586,9 +4586,9 @@
   },
   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "Boing": {
    "at": "2026-12-18",
@@ -5580,9 +5580,9 @@
   },
   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "B&W": {
    "at": "2026-12-18",
@@ -5684,9 +5684,9 @@
   },
   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "Boing": {
    "at": "2026-12-18",
@@ -5932,9 +5932,9 @@
   },
   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "B&W": {
    "at": "2026-12-18",
@@ -6282,9 +6282,9 @@
   },
   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "B&W": {
    "at": "2026-12-18",
@@ -6912,9 +6912,9 @@
   },
   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "Blur": {
    "at": "2026-12-18",
@@ -6992,9 +6992,9 @@
   },
   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "B&W": {
    "at": "2026-12-18",
@@ -7174,9 +7174,9 @@
   },
   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "Boing": {
    "at": "2026-12-18",
@@ -7660,9 +7660,9 @@
   },
   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "B&W": {
    "at": "2026-12-18",
@@ -7690,9 +7690,9 @@
   },
   "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "Reels intro": {
    "at": "2026-12-18",
@@ -7886,9 +7886,9 @@
   },
   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "B&W": {
    "at": "2026-12-18",
@@ -7916,9 +7916,9 @@
   },
   "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "Reels intro": {
    "at": "2026-12-18",
@@ -8454,9 +8454,9 @@
   },
   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "B&W": {
    "at": "2026-12-18",
@@ -8852,9 +8852,9 @@
   },
   "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "Product promotion": {
    "at": "2026-12-18",
@@ -8956,9 +8956,9 @@
   },
   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "B&W": {
    "at": "2026-12-18",
@@ -9242,9 +9242,9 @@
   },
   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "B&W": {
    "at": "2026-12-18",
@@ -9802,9 +9802,9 @@
   },
   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "B&W": {
    "at": "2026-12-18",
@@ -9912,9 +9912,9 @@
   },
   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "B&W": {
    "at": "2026-12-18",
@@ -10342,9 +10342,9 @@
   },
   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "B&W": {
    "at": "2026-12-18",
@@ -10548,9 +10548,9 @@
   },
   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "B&W": {
    "at": "2026-12-18",
@@ -10584,9 +10584,9 @@
   },
   "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "PRISM was updated": {
    "at": "2026-12-18",
@@ -10688,9 +10688,9 @@
   },
   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "Boing": {
    "at": "2026-12-18",
@@ -10966,9 +10966,9 @@
   },
   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "B&W": {
    "at": "2026-12-18",
@@ -11578,9 +11578,9 @@
   },
   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "Boing": {
    "at": "2026-12-18",
@@ -11900,9 +11900,9 @@
   },
   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "Boing": {
    "at": "2026-12-18",
@@ -12094,9 +12094,9 @@
   },
   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "Boing": {
    "at": "2026-12-18",
@@ -12980,9 +12980,9 @@
   },
   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "B&W": {
    "at": "2026-12-18",
@@ -13294,9 +13294,9 @@
   },
   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "Boing": {
    "at": "2026-12-18",
@@ -14922,9 +14922,9 @@
   },
   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "B&W": {
    "at": "2026-12-18",
@@ -15134,9 +15134,9 @@
   },
   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "DATUM PRESENTS": {
    "at": "2026-12-18",
@@ -15316,9 +15316,9 @@
   },
   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "Boing": {
    "at": "2026-12-18",
@@ -15752,9 +15752,9 @@
   },
   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "DATUM PRESENTS": {
    "at": "2026-12-18",
@@ -15902,9 +15902,9 @@
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "YouTube Short": {
    "at": "2026-12-18",
@@ -16366,9 +16366,9 @@
   },
   "Words per card": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "YouTube Short": {
    "at": "2026-12-18",
@@ -16452,9 +16452,9 @@
   },
   "Words per card": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "العربية": {
    "at": "2026-12-18",
@@ -16484,9 +16484,9 @@
   },
   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "Boing": {
    "at": "2026-12-18",
@@ -16574,9 +16574,9 @@
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "TikTok hook": {
    "at": "2026-12-18",
@@ -16586,15 +16586,15 @@
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "Words per card": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "YouTube Short": {
    "at": "2026-12-18",
@@ -16684,9 +16684,9 @@
   },
   "Words per card": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "YouTube Short": {
    "at": "2026-12-18",
@@ -16794,9 +16794,9 @@
   },
   "Words per card": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "YouTube Short": {
    "at": "2026-12-18",
@@ -17060,15 +17060,15 @@
   },
   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "Words per card": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "YouTube Short": {
    "at": "2026-12-18",
@@ -17116,9 +17116,9 @@
   },
   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "Boing": {
    "at": "2026-12-18",
@@ -17194,9 +17194,9 @@
   },
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "TikTok hook": {
    "at": "2026-12-18",
@@ -17466,9 +17466,9 @@
   },
   "Words per card": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "YouTube Short": {
    "at": "2026-12-18",
@@ -18110,9 +18110,9 @@
   },
   "Words per card": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "YouTube Short": {
    "at": "2026-12-18",
@@ -18352,9 +18352,9 @@
   },
   "Words per card": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "machine",
+   "reason": "machine translation from the route, brace-checked",
+   "route": "datum-tr /translate (m2m100-1.2b)"
   },
   "YouTube Short": {
    "at": "2026-12-18",
