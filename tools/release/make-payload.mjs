@@ -106,7 +106,15 @@ fs.mkdirSync(OUT, { recursive: true });
 
 // 1. The web build must be a complete build, and it names itself. The build id is read here, never
 //    passed in, so a payload label cannot disagree with the bytes inside it.
+/* version.json IS THE ONE REQUIRED FILE THE PAYLOAD WRITES ITSELF, so it is not required of the source.
+ * CORTEX's site tree does not carry one - build.mjs writes it, deploy-cortex.sh stamps it, and .gitignore says
+ * nothing commits it - and it cannot be committed: it is inside the tree's own hash despite products.json listing
+ * it as excluded (with it the tree derives v87f006a, without it vebc445b, which is what sw.js carries). This
+ * check ran before the payload's own writer and refused every CORTEX cut with "the web build has no
+ * version.json", which is why two runs died seventeen seconds in. Everything else in the list is still required
+ * of the source, and the writer below fills the version in. */
 for (const must of CFG.web.required) {
+  if (must === 'version.json') continue;
   if (!fs.existsSync(path.join(WEB, must))) fail(`the web build has no ${must}`);
 }
 
