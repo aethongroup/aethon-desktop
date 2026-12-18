@@ -92,8 +92,18 @@ ensure_front() { # 0 the app is in front, 1 it could not be brought back
 # app's own content because the sheet had not come up yet, and the airplane case read the app's connection
 # sheet. The marker is a word only the menu carries, so "the menu is up" is read from the screen.
 menu_marker() { # <ocr text> -> 0 when the words on screen are the menu's
+  # NOT "Courses": the app's own "server cannot be reached" sheet carries a Courses button, and on run
+  # 50393001663 that word made the gate call the connection sheet a menu. Only the menu has these.
   case "${1-}" in
-    *Settings*|*الإعدادات*|*Courses*|*الكورسات*|*Mentor*|*المرشد*|*"My name"*|*"اسمي"*) return 0 ;;
+    *Settings*|*الإعدادات*|*Mentor*|*المرشد*|*"My name"*|*"اسمي"*) return 0 ;;
+  esac
+  return 1
+}
+
+# The app's connection sheet, which covers the screen when the network is off.
+connection_sheet() {
+  case "${1-}" in
+    *"cannot be reached"*|*"لا يمكن الوصول"*|*"تعذر الاتصال"*|*"تعذّر الاتصال"*) return 0 ;;
   esac
   return 1
 }
@@ -190,6 +200,17 @@ adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 if ! launch; then unmeasured "the app did not come back in front with the feed unreachable, so nothing on its screen was read"
 else
 sleep "$SETTLE"
+# THE CONNECTION SHEET IS NOT THE APP'S ANSWER, AND IT IS NOT THE MENU EITHER. With the network off the
+# app puts up "The server cannot be reached ... Retry" over everything. Retry is tapped once, the sheet is
+# given a moment, and the menu is looked for behind it; a sheet that stays is reported by name.
+for i in 1 2 3; do
+  shot "02-offline-try$i"
+  T0=$(ocr_text "02-offline-try$i")
+  connection_sheet "$T0" || break
+  note "the app's connection sheet is up (attempt $i): tapping Retry to clear it"
+  adb shell input tap $((W/2)) $((H*58/100)) >/dev/null 2>&1 || true
+  sleep 4
+done
 open_menu 02-offline; RC=$?
 if [ "$RC" = 2 ]; then unmeasured "the app was not the screen with the feed unreachable, so nothing on its screen was read"
 elif [ "$RC" = 0 ]; then
