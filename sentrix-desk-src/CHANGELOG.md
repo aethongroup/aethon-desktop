@@ -2,6 +2,8 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.70 - 2026-12-18
+- Log in now carries Lift like the other primary actions, so the front door behaves like the rest of the console. Nothing else changes. // زرار تسجيل الدخول بقى شايل Lift زي باقي الأزرار الأساسية، فباب الدخول بقى بيتصرف زي باقي الكونسول. مفيش أي تغيير تاني.
 ## 2.2.69 - 2026-12-18
 - Aurora casts a soft, fixed light from the bottom edge. Its full colour cycle still runs, including gunmetal, while the rest of the interface stays steady. The appearance choices are unchanged.
 - Primary actions use Lift: a raised gradient that drops 3 pixels and loses its shadow when pressed. The fill follows Aurora’s colour cycle in both Aurora themes, including gunmetal. Plain Dark and Light retain a static blue accent; secondary controls keep their own treatment.
