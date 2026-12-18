@@ -2,6 +2,8 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.68 - 2026-12-18
+- 2.2.68 removes the Programs tab. The console no longer lists or launches the other DATUM products; the eight remaining tabs keep their order, and an old ?tab=Programs address opens Templates. // ٢.٢.٦٨ بيشيل تبويب البرامج. الكونسول مابقاش بيعرض أو بيفتح منتجات DATUM التانية؛ التمانية تبويبات الباقيين بيفضلوا بنفس الترتيب، وأي عنوان قديم ?tab=Programs بيفتح القوالب.
 ## 2.2.66 - 2026-12-18
 - No change on the desktop itself: this release brings the desk number in line with the console and the phone, which are both 2.2.66, and nothing on the desk screen behaves differently. // مفيش تغيير في تطبيق الكمبيوتر نفسه: الإصدار ده بيوحّد رقم الديسك مع الكونسول والموبايل، والاتنين على ٢.٢.٦٦، ومفيش حاجة على شاشة الديسك بتشتغل بشكل مختلف.
 ## 2.2.55 - 2026-12-15
