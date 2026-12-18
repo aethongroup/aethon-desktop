@@ -55,6 +55,9 @@ jobs:
             site: https://orion-2t5.pages.dev
             tag_prefix: orion-android-v
             workflow: orion-android.yml
+            # Read before any dispatch: a published tag can sit behind the tree, and the version the
+            # dispatcher would ask for is derived from that tag. See the guard in the compare step.
+            tree: orion-android-src/app/build.gradle
           - product: forge
             auto: false
             site: https://aethonforge.pages.dev
@@ -68,6 +71,7 @@ jobs:
             site: https://cortex-datum.pages.dev
             tag_prefix: cortex-android-v
             workflow: cortex-android-build.yml
+            tree: cortex-android-src/app/build.gradle
           - product: lucid
             # auto is on: the drift is closed by a build from the newest payload, which the control gate then
             # publishes. An unattended dispatch cannot publish an APK that failed its gate - the build leaves a
@@ -76,6 +80,9 @@ jobs:
             site: https://lucid-aethon.pages.dev
             tag_prefix: lucid-android-v
             workflow: lucid-build-android.yml
+            # LUCID stamps its version at build time, so this file carries a placeholder and the guard
+            # says it could not measure - out loud, rather than reading the placeholder as a version.
+            tree: lucid-android-src/android/app/build.gradle
             # LUCID's build takes a payload tag and a release tag, not a site, so it cannot be dispatched
             # with the ORION/CORTEX input set: an auto dispatch would fail at once with "Required input
             # 'payload_tag' not provided", which is run 48777661824's failure in a new place.
@@ -218,6 +225,8 @@ jobs:
           REBUILD: ${{ inputs.rebuild || 'true' }}
           AUTO: ${{ matrix.auto }}
           STYLE: ${{ matrix.inputs_style || '' }}
+          TREE: ${{ matrix.tree || '' }}
+          PRODUCT: ${{ matrix.product }}
         run: |
           set -e
           echo "packaged $PKG | live $LIVE"
@@ -254,6 +263,33 @@ jobs:
           test -n "$V" || { echo "FAIL: could not read a version out of $TAG"; exit 1; }
           MAJOR=$(echo "$V" | cut -d. -f1); MINOR=$(echo "$V" | cut -d. -f2); PATCH=$(echo "$V" | cut -d. -f3)
           NEXT="$MAJOR.$MINOR.$((PATCH + 1))"; VCODE=$((MAJOR * 10000 + MINOR * 100 + PATCH + 1))
+          # The next version is "the newest PUBLISHED tag, plus one", and a published tag can be behind the
+          # tree. Measured 2026-12-18: ORION's document named orion-android-v0.5.2 while
+          # orion-android-src/app/build.gradle declared 0.5.8, because 0.5.3, 0.5.4 and 0.5.7 were drafts.
+          # This step then asked a 0.5.8 tree to publish 0.5.3 and the version-agreement gate refused it
+          # (run 50391930139) - correctly. Publishing the drafts to make the arithmetic work would put a
+          # lower version live than the tree, which is the lie that gate exists to stop, so the pointer is
+          # reported here instead of obeyed. The drift still reads as DRIFT; only the dispatch is withheld.
+          if [ -z "${TREE:-}" ]; then
+            echo "COULD-NOT-RUN: this row names no tree file, so whether $NEXT is above the tree's versionName was not measured; the dispatch goes ahead as it did before this guard existed"
+          else
+            GUARD_RC=0
+            GUARD_VN=$(bash tools/release/next-above-tree.sh "$TREE" "$NEXT" 2>&1) || GUARD_RC=$?
+            case "$GUARD_RC" in
+              0)
+                echo "next version $NEXT is above the tree's versionName $GUARD_VN ($TREE)"
+                ;;
+              4)
+                echo "SKIPPED: $PRODUCT's newest published tag is $TAG, so the next version would be $NEXT, and the tree at $TREE is already at $GUARD_VN. A dispatch now would ask the version gate to publish $NEXT from a $GUARD_VN tree, which it refuses by design, so nothing was dispatched. The published pointer is behind the tree; this is not the drift being closed."
+                echo "action=nothing was dispatched: the next version from the published tag ($NEXT) is not above the tree's versionName ($GUARD_VN), so the version gate would refuse it; the published pointer is behind the tree" >> "$GITHUB_OUTPUT"
+                exit 0
+                ;;
+              *)
+                echo "$GUARD_VN"
+                echo "action=nothing was measured about whether $NEXT is above the tree's versionName, so the dispatch goes ahead as it did before this guard existed" >> "$GITHUB_OUTPUT"
+                ;;
+            esac
+          fi
           if [ "${STYLE:-}" = "lucid" ]; then
             # LUCID packs from a payload release and attaches to a lucid-android-v tag. The payload is the
             # newest one for the product: a build from an older payload would package a web tree the site
