@@ -36,6 +36,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - name: This repository, for the tooling and the deployment record
+        # The record is written by tools/ci/record-deployment.mjs and committed by tools/ci/commit-record.sh, and
+        # neither exists in the site tree. Until this step the job checked out only bench-alhayat, so the recorder
+        # was a path that did not exist: node answered "Cannot find module", and then "cd: tooling: No such file".
+        uses: actions/checkout@v4
+        with:
+          path: tooling
+          ref: ${{ github.sha }}
       - uses: actions/checkout@v4
         with:
           repository: aethongroup/bench-alhayat
