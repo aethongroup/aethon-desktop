@@ -5327,8 +5327,10 @@ const doorLine = (line) => line;
    answers JSON. A `404` rule cannot: measured on a preview deployment, a 404 rule serves the project's
    404.html and not its target, so a caller expecting a document would get a page. */
 lines.push('/versions/ /versions.json 302');
-lines.push('/dl/versions /versions.json 302');
-lines.push('/dl/versions.json /versions.json 302');
+// Both aliases name one document. A single prefix redirect preserves both spellings without adding
+// another entry ahead of the actual download rows. The live table served entries 1 through 100,
+// but FERRY Android at 101 returned HTML 404 although its target in this artifact was valid.
+lines.push('/dl/versions* /versions.json 302');
 /* /latest is one splat, written here so the tree is complete on its own: the mirror script replaces it
    with the same line, and the guard below refuses a tree that resolves rows and carries no /latest rule
    at all. A per-product /latest line would beat it on this host, which is why none is written. */
@@ -5399,8 +5401,8 @@ function writeExtensionlessSiblings() {
 /* The table holds about a hundred entries on this project - measured, not assumed: 99 applied and the
    hundredth did not, on two deployments - and a table that stops partway drops its TAIL. So the rules
    that must never be the ones dropped go first, and the per-product download rules follow. */
-const CRITICAL_FIRST = ['/latest/*', '/versions', '/versions/', '/build', '/build/', '/dl/versions',
-  '/dl/versions.json', '/gh/*', '/artifacts/*', '/latest/:product', '/sha256/:product',
+const CRITICAL_FIRST = ['/latest/*', '/versions', '/versions/', '/build', '/build/', '/dl/versions*',
+  '/gh/*', '/artifacts/*', '/latest/:product', '/sha256/:product',
   ...timedCompatibilityRules.map((rule) => rule.split(' ')[0])];
 /* The eight paths a person was actually given a link to come next, ahead of every other download rule.
    A cut takes the tail, and on 2026-12-14 a 193-rule table lost 26 of its 74 /dl pairs that way -
