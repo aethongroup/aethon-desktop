@@ -559,12 +559,9 @@
   }
  ],
  "page": {
-  "bytes": 421159,
-  "sha256": "1aae1cd8a0f815eb5c90528b89be237752ee3a3a755ca7303042bd010f1892b8",
-  "fetched_at": "2026-12-18T09:09:17Z",
-  "fetched_by": "read from the deployed host by ident-console-deploy.yml after the page check passed",
-  "verified": true,
-  "declared_sha256": "1aae1cd8a0f815eb5c90528b89be237752ee3a3a755ca7303042bd010f1892b8",
-  "served_sha256": "1aae1cd8a0f815eb5c90528b89be237752ee3a3a755ca7303042bd010f1892b8"
+  "bytes": 405954,
+  "sha256": "a2313938e7488767ce8ef1932ddc8dd11f4298f77e19d69cfc8851006857fc0a",
+  "fetched_at": "2026-12-18T09:12:09Z",
+  "fetched_by": "read from the deployed host by ident-console-deploy.yml after the page check passed"
  }
 }
