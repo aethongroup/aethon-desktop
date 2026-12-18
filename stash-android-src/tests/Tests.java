@@ -14,7 +14,57 @@ public class Tests {
         ok(name, want.equals(got), "got [" + got + "] want [" + want + "]");
     }
 
+    /* Counts are one phrase in several states, and the states belong to the language. These prove the selection
+       and the fallbacks on a plain JDK; the categories themselves come from android.icu on the device, which is
+       the platform's own CLDR data, so the test injects categories rather than reimplementing them. */
+    static void pluralTests() {
+        Properties enp = new Properties();
+        enp.setProperty("files_one", "%d file");
+        enp.setProperty("files_other", "%d files");
+        Properties arp = new Properties();
+        arp.setProperty("files_zero", "zero-form");
+        arp.setProperty("files_one", "one-form");
+        arp.setProperty("files_two", "two-form");
+        arp.setProperty("files_few", "few-form");
+        arp.setProperty("files_many", "many-form");
+        arp.setProperty("files_other", "other-form");
+        Properties bare = new Properties();
+        bare.setProperty("files", "%d files");
+
+        L10n.usePackForTest(arp, enp);
+        L10n.useCategoriesForTest(new L10n.Categories() {
+            public String of(long n) {
+                if (n == 0) return "zero";
+                if (n == 1) return "one";
+                if (n == 2) return "two";
+                if (n >= 3 && n <= 10) return "few";
+                if (n >= 11 && n <= 99) return "many";
+                return "other";
+            }
+        });
+        eq("plural-ar-zero", L10n.t("files", 0), "zero-form");
+        eq("plural-ar-two", L10n.t("files", 2), "two-form");
+        eq("plural-ar-few", L10n.t("files", 7), "few-form");
+        eq("plural-ar-many", L10n.t("files", 42), "many-form");
+        eq("plural-ar-other", L10n.t("files", 100), "other-form");
+
+        /* a language with two categories, on a pack that has only the ones it needs */
+        L10n.usePackForTest(enp, enp);
+        eq("plural-en-one", L10n.t("files", 1), "1 file");
+        eq("plural-en-other", L10n.t("files", 5), "5 files");
+
+        /* a pack that has no form keys keeps the old single string: safe before a conversion reaches it */
+        L10n.usePackForTest(bare, bare);
+        eq("plural-unconverted", L10n.t("files", 3), "3 files");
+
+        /* no count argument: no form selection, so a key that happens to end in a form word still resolves */
+        L10n.usePackForTest(enp, enp);
+        eq("plural-not-a-count", L10n.t("files_one", "x"), "%d file");   /* a non-numeric arg cannot be formatted; the raw string is the existing behaviour */
+        L10n.useCategoriesForTest(null);
+    }
+
     public static void main(String[] a) throws Exception {
+        pluralTests();
         // 1. file names
         // The two failures that are about the site, not the app: the person must read a sentence in their
         // own language rather than the engine's English, and the sentences live in the locale files.

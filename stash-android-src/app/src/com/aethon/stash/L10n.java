@@ -4,7 +4,9 @@ import android.content.Context;
 import android.content.res.Configuration;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Properties;
 
 public final class L10n {
@@ -124,15 +126,82 @@ public final class L10n {
 
     public static String code() { return code; }
 
+    /**
+     * One count formatter for the whole app, and the forms belong to the language.
+     *
+     * English says "1 files" because a single English-shaped string cannot say anything else; Arabic needs six
+     * states, Polish three, Slovenian four, Irish five. Two shapes are read here and no call site has to know
+     * which one a pack uses:
+     *
+     *   1. A plural block inside the value: "{count, plural, one {# file} other {# files}}". This adds no keys,
+     *      so no pack owes another pack a key, and the translator writes their own categories.
+     *   2. Key-per-form siblings: "files_one", "files_few", "files_other", chosen by the language's own CLDR
+     *      categories through the platform's android.icu. A pack with neither keeps the old single string, so
+     *      this is safe on every pack before a conversion reaches it.
+     */
     public static String t(String k, Object... a) {
-        String v = cur.getProperty(k);
-        if (v == null) v = en.getProperty(k);
+        String key = k;
+        if (a != null && a.length > 0 && a[0] instanceof Number) key = formKey(k, ((Number) a[0]).longValue());
+        String v = cur.getProperty(key);
+        if (v == null) v = en.getProperty(key);
+        if (v == null && !key.equals(k)) {
+            v = cur.getProperty(k);
+            if (v == null) v = en.getProperty(k);
+        }
         if (v == null) v = k;
         if (a != null && a.length > 0) {
+            if (v.indexOf(", plural,") >= 0 || v.indexOf(",plural,") >= 0) {
+                String m = plural(v, a);
+                if (m != null) return m;
+            }
             try { v = String.format(v, a); } catch (Exception e) { }
         }
         return v;
     }
+
+    /** A pack that carries one key per plural form is read through the language's own categories. */
+    private static String formKey(String k, long n) {
+        String cat = categoryOf(n);
+        if (cat == null) return k;
+        String[] order = new String[]{ k + "_" + cat, k + "_other", k };
+        for (int i = 0; i < order.length; i++) {
+            if (cur.getProperty(order[i]) != null || en.getProperty(order[i]) != null) return order[i];
+        }
+        return k;
+    }
+
+    /** android.icu carries the CLDR categories on the device; reached by name so this class still compiles and
+     *  is testable on a plain JDK, where that package does not exist. */
+    private static String categoryOf(long n) {
+        if (categories != null) return categories.of(n);
+        try {
+            Class<?> pr = Class.forName("android.icu.text.PluralRules");
+            Object rules = pr.getMethod("forLocale", Locale.class).invoke(null, locale(code));
+            Object sel = pr.getMethod("select", double.class).invoke(rules, (double) n);
+            return sel == null ? null : String.valueOf(sel);
+        } catch (Throwable t) { return null; }
+    }
+
+    private static String plural(String pattern, Object[] a) {
+        try {
+            Class<?> mf = Class.forName("android.icu.text.MessageFormat");
+            Map<String, Object> args = new HashMap<String, Object>();
+            args.put("count", a[0]);
+            args.put("n", a[0]);
+            for (int i = 1; i < a.length; i++) args.put(String.valueOf(i), a[i]);
+            Object f = mf.getConstructor(String.class, Map.class).newInstance(pattern, args);
+            Object out = mf.getMethod("format", Object.class).invoke(f, (Object) args);
+            return out == null ? null : String.valueOf(out);
+        } catch (Throwable t) { return null; }
+    }
+
+    /** A count category, for tests and for any future caller that must choose a form itself. */
+    public interface Categories { String of(long n); }
+
+    private static Categories categories = null;
+
+    /** Test seam: the CLDR categories a language uses, injected so a plain JDK can prove the selection. */
+    public static void useCategoriesForTest(Categories c) { categories = c; }
 
     public static String nativeName(String cc) {
         for (int i = 0; i < LANGS.length; i++) if (LANGS[i][0].equals(cc)) return LANGS[i][1];

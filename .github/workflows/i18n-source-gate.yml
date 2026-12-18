@@ -101,6 +101,44 @@ jobs:
         # Exit 3 is could-not-run and stays distinct from a pass: a gate that cannot read the packs must not
         # arrive at the runner as a green step.
         run: node tools/release/i18n-script-gate.mjs --gate
+      - name: A count string carries every form its language needs
+        # A count is a phrase in several states, and the states belong to the language: Arabic has six, Polish
+        # three, Slovenian four, Irish five. A pack with one English-shaped form passes every key count and is
+        # wrong in Arabic on the first screen a person opens - the defect a coverage number cannot see.
+        #
+        # Two shapes are refused, and they are different defects: a pack whose forms are identical where its
+        # language needs several, and a source that carries a bare count template ("%d files") which no pack can
+        # give forms to. The second is fixed once in the source, not ninety-six times in the packs. STASH's
+        # .properties packs are read by the same instrument; before that reader existed this product could not be
+        # measured at all and the tool threw "no object in <file>", which reads as nothing to see.
+        #
+        # Measured 2026-12-18 at 47e7506: STASH 15 source count strings, PRISM 7, LUCID 4, CORTEX site 2,
+        # CORTEX desk 2, SENTRIX console 0 - 30 in all, and the gate is green only on SENTRIX until they carry
+        # ICU forms or key-per-form families.
+        #
+        # REPORT ONLY until the last of the 30 is converted, and then it blocks in the same commit that converts
+        # it: three products are mid-release and a gate that turns red on the whole fleet at once would stop them
+        # for a defect that predates this step. The count is printed either way, so a quiet week cannot read as a
+        # green one - the step says NOT BLOCKING and names the numbers it found.
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          echo "NOT BLOCKING YET: this step reports the count and does not fail the job. It flips to blocking in the commit that converts the last count string."
+          rc=0
+          for pair in \
+            "stash-android-src/app/assets/locales:en.properties" \
+            "prism/desk-src/app/i18n:en.json" \
+            "cortex/site-src/public/i18n:en.json" \
+            "cortex/desk-src/app/i18n:en.json" \
+            "lucid-web/i18n:../i18n-src.json" \
+            "sentrix-desk-src/public/i18n:en.json"; do
+            d=${pair%%:*}; f=${pair##*:}
+            en="$d/$f"
+            echo "== $d"
+            node tools/release/i18n_plural_forms.mjs --dir "$d" --en "$en" --all || rc=1
+          done
+          exit "$rc"
+
       - name: No pack carries a placeholder its English string does not
         # FERRY's fill turned "{when}" into "{متى}" and the page printed the stray token to the reader. The same
         # defect was in the tree 70 times in SENTRIX's console packs, in 48 languages, and in no product was the

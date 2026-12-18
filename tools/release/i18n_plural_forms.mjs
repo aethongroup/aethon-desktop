@@ -265,7 +265,22 @@ export const dropCompactMany = (cats) => (cats.length === 3 && cats.includes('ma
   ? cats.filter((c) => c !== 'many') : cats);
 
 /* ---- readers -------------------------------------------------------------------------------------------- */
+/* A pack is not always JSON. STASH's Android packs are .properties, and the instrument used to throw "no object
+   in <file>" on them - which reads as "nothing to see" in a log and left the product that raised this subject
+   unmeasurable. The reader follows the file's own shape. */
+function readPropertiesPack(file) {
+  const out = {};
+  for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+    const t = line.trim();
+    if (!t || t[0] === '#' || t[0] === '!') continue;
+    const i = line.indexOf('=');
+    if (i < 0) continue;
+    out[line.slice(0, i).trim()] = line.slice(i + 1).trim();
+  }
+  return out;
+}
 function readJsonPack(file) {
+  if (/\.properties$/i.test(file)) return readPropertiesPack(file);
   const s = fs.readFileSync(file, 'utf8');
   try { return JSON.parse(s); } catch (e) {}
   const i = s.search(/\]\s*=\s*\{|\{\s*\n/);
