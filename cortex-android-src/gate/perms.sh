@@ -175,9 +175,11 @@ echo "=== a fresh install, so no grant can be inherited"
 # started com.aethon.omniverse/.MainActivity - "Error type 3 / Activity class does not exist", kept in
 # ev/start-W.txt of run 50342522716. Six runs today read that as "the page never ran its own JS". Which
 # package to drive is a fact about the APK, and the APK is right there.
-APK_PKG=$(aapt2 dump badging "$APK" 2>/dev/null | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -1)
-if [ -z "$APK_PKG" ]; then
-  APK_PKG=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1 | xargs -r -I{} {} dump badging "$APK" 2>/dev/null | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -1)
+SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+AAPT_PKG=$(ls "$SDK"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1)
+APK_PKG=""
+if [ -n "${AAPT_PKG:-}" ]; then
+  APK_PKG=$("$AAPT_PKG" dump badging "$APK" 2>/dev/null | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -1)
 fi
 if [ -z "$APK_PKG" ]; then
   echo "FAIL: the APK's package id could not be read, so nothing here can say which package to install or drive"
@@ -197,8 +199,7 @@ device_ready
 # said CAMERA was missing on an APK whose manifest carries it. The device's own view is printed beside it
 # for the record.
 echo "=== declared in the manifest"
-SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-AAPT=$(ls "$SDK"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1)
+AAPT="${AAPT_PKG:-}"
 DECLARED=""
 if [ -n "${AAPT:-}" ]; then
   "$AAPT" dump permissions "$APK" 2>/dev/null | grep -o "android\.permission\.[A-Z_]*" | sort -u > ev/declared.txt || true

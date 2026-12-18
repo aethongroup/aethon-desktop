@@ -24,7 +24,10 @@ APK=$(ls CORTEX-*Android-*.apk 2>/dev/null | head -1)
 # Read from the artifact, not assumed: CORTEX ships plain, .full and .sideload from one tree, and a hardcoded
 # plain id made this gate start an activity that does not exist in the other two (run 50342522716: "Error type
 # 3 / Activity class does not exist", reported as the app never painting).
-PKG=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1 | xargs -r -I{} {} dump badging "$APK" 2>/dev/null | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -1)
+SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+AAPT_PKG=$(ls "$SDK"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1)
+PKG=""
+[ -n "${AAPT_PKG:-}" ] && PKG=$("$AAPT_PKG" dump badging "$APK" 2>/dev/null | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -1)
 [ -n "$PKG" ] || { echo "FAIL: the APK's package id could not be read, so nothing here can say which package to drive"; exit 1; }
 ACT="$PKG/.MainActivity"
 FAILS=0
