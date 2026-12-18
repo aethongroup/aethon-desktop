@@ -2092,11 +2092,27 @@ jobs:
         run: |
           set -uo pipefail
           t="${TAGINPUT:-}"; [ -n "$t" ] || t="ident-v$WANT"
+          # Asked more than once, because the download route lags the upload: on 2026-12-18 run 50256516884
+          # failed here with "IDENT-Setup-2.2.66.exe answers 404 from ident-v2.2.66" while the release already
+          # held that exact file and answered 200 minutes later - the assets were published, the CDN had not
+          # caught up. A single ask cannot tell that race from an absent file, and a red that means "wait a
+          # moment" is a red nobody can act on. Six asks over a minute, and the release's own asset list on the
+          # last one so the reader can see whether the file is missing or merely late.
           for f in "IDENT-Setup-$WANT.exe" "IDENT-Linux-x64-$WANT.AppImage" "IDENT-Linux-x64-$WANT.deb"; do
             URL="https://github.com/${{ github.repository }}/releases/download/$t/$f"
-            CODE=$(curl -s -o /dev/null -w '%{http_code}' -L --max-time 60 "$URL" || echo 000)
-            echo "$f -> $CODE"
-            [ "$CODE" = "200" ] || { echo "FAIL: $f answers $CODE from $t, so the release does not hold the file a person downloads"; exit 1; }
+            CODE=""
+            for attempt in 1 2 3 4 5 6; do
+              CODE=$(curl -s -o /dev/null -w '%{http_code}' -L --max-time 60 "$URL" || echo 000)
+              echo "$f -> $CODE (ask $attempt)"
+              [ "$CODE" = "200" ] && break
+              sleep 10
+            done
+            if [ "$CODE" != "200" ]; then
+              echo "FAIL: $f answers $CODE from $t after six asks over a minute, so the release does not hold the file a person downloads"
+              echo "the release's own asset list, so a missing file can be told from a route that is late:"
+              gh release view "$t" --repo "${{ github.repository }}" --json assets --jq '.assets[].name' 2>/dev/null || echo "  (could not read the release's assets)"
+              exit 1
+            fi
           done
           echo "all three published files answer 200 from $t"
       - name: The route the shipped AppImage asks answers
