@@ -1,0 +1,168 @@
+name: Al-Hayat Room Android - the update, end to end, on a real guest
+# WHAT THIS PROVES AND WHAT IT DOES NOT.
+#
+# The native-build lane already walks the update row against a feed it serves itself: the offer appears, the
+# confirmation names the build, Later downloads nothing, Update starts the download, and the dead address is
+# reported in words. All of that is true and none of it is an update. The last step - the package really
+# arriving and the phone really carrying the new versionCode - has never been measured on this app, so
+# "press Update and nothing happens" could not be confirmed or denied from this repository.
+#
+# This lane measures exactly that last step, with nothing faked: it installs an ALREADY PUBLISHED older
+# build, lets the shipped app read the REAL production feed, presses the row, presses Update, and then asks
+# the package manager which versionCode is installed. The app never grades its own work here: the number
+# that decides is read from `dumpsys package`, not from anything the app says.
+#
+# Three outcomes, never two: PASS (the phone carries the offered build), FAIL (named step), COULD-NOT-RUN
+# (no guest, no offer, no installer screen - the instrument could not look, which is not a pass).
+on:
+  workflow_dispatch:
+    inputs:
+      from_tag:
+        description: 'published release tag to install first (the OLD build)'
+        required: true
+        default: 'alhayat-room-android-v1.5.25'
+      want_version:
+        description: 'versionName the production feed must offer (the NEW build)'
+        required: true
+        default: '1.5.26'
+      settle_seconds:
+        description: 'how long the guest gets after each launch before its screen is read'
+        required: true
+        default: '14'
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: alhayat-room-selfupdate-${{ inputs.from_tag }}
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The harness the guest walk calls
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f tools/android/tap-text.py || { echo "FAIL: tools/android/tap-text.py is not in this tree, so the walk cannot press a control by its own label"; exit 1; }
+          echo "harness present: $(wc -l < tools/android/tap-text.py) lines of tap-text"
+      - name: The old build, and the feed's own word on the new one
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p apk
+          gh release download "${{ inputs.from_tag }}" -R aethongroup/aethon-desktop \
+            -p 'AlHayat-Room-*.apk' -D apk
+          APK=$(ls apk/*.apk | head -1)
+          echo "APK=$APK" >> "$GITHUB_ENV"
+          echo "installing $(basename "$APK") ($(stat -c%s "$APK") bytes, sha256 $(sha256sum "$APK" | cut -d' ' -f1))"
+          curl -fsS --max-time 30 https://alhayat-room.aethongroup.workers.dev/version.json -o /tmp/feed.json \
+            || { echo "COULD-NOT-RUN: the production feed could not be read from this runner, so there is nothing to offer and nothing is measured"; exit 3; }
+          CODE=$(python3 -c "import json;print(json.load(open('/tmp/feed.json'))['versionCode'])")
+          echo "WANT_CODE=$CODE" >> "$GITHUB_ENV"
+      - name: The walk the guest runs
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$GITHUB_WORKSPACE/update.sh" <<'WALK'
+          set -uo pipefail
+          PKG=com.alhayat.room
+          OUT="$GITHUB_WORKSPACE/shots"; mkdir -p "$OUT"
+          say() { echo "=== $*"; }
+          could() { echo "COULD-NOT-RUN: $*"; exit 3; }
+          fail() { local m="$*"; case "$m" in FAIL:*) ;; *) m="FAIL: $m" ;; esac; echo "::error::$m"; }
+          texts() {
+            timeout 30 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+            timeout 30 adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' | sed -n 's/.*text="\([^"]\{1,\}\)".*/\1/p' | grep -v '^$' | sort -u | head -40 | tr '\n' '|'
+          }
+          shot() {
+            timeout 40 adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null
+            echo "  $1: $(stat -c%s "$OUT/$1.png" 2>/dev/null || echo 0) bytes | focus: $(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')"
+            echo "  $1 on screen: $(texts)"
+          }
+          tap() { local o rc; o=$(timeout 30 python3 tools/android/tap-text.py "$1" --timeout 15 2>&1); rc=$?; echo "    tap '$1' -> exit $rc${o:+: $o}"; return $rc; }
+          version_code() { adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | sed -n 's/.*versionCode=\([0-9]*\).*/\1/p' | head -1; }
+
+          adb get-state 2>/dev/null | grep -qx device || could "the emulator is not answering adb, so nothing was installed and no press happened - that is the runner, not the app"
+          adb install -r "$APK" > /tmp/i.txt 2>&1 || { cat /tmp/i.txt; fail "FAIL: the published old build did not install on the guest, so the update was never offered"; exit 1; }
+          say "installed the old build: $(tail -1 /tmp/i.txt)"
+          BEFORE=$(version_code)
+          say "the guest carries versionCode $BEFORE before the update; the feed offers $WANT_CODE"
+          [ -n "$BEFORE" ] || could "the package manager reported no versionCode for $PKG, so there is no baseline to compare against"
+          [ "$BEFORE" -lt "$WANT_CODE" ] || could "the installed build ($BEFORE) is not older than the feed ($WANT_CODE), so this walk cannot show an update - pick an older tag"
+
+          # The one switch a person would turn on a phone, turned here so the walk measures the update and not
+          # the settings screen. It is the app's own switch, not a global one.
+          adb shell appops set "$PKG" REQUEST_INSTALL_PACKAGES allow >/dev/null 2>&1 || say "appops could not set REQUEST_INSTALL_PACKAGES; the installer screen may be what answers"
+
+          LAUNCHER=$(adb shell cmd package resolve-activity --brief "$PKG" 2>/dev/null | tail -1 | tr -d '\r')
+          [ -n "$LAUNCHER" ] || could "the device resolves no launchable activity for $PKG"
+          adb logcat -c >/dev/null 2>&1 || true
+          adb shell am start -W -n "$LAUNCHER" >/dev/null 2>&1
+          sleep "$SETTLE"
+          shot 01-after-launch
+
+          OFFER=$(timeout 40 adb logcat -d 2>/dev/null | grep -m1 "AlHayatUpdate.*update offered" || true)
+          echo "the app's own check said: ${OFFER:-<nothing>}"
+          [ -n "$OFFER" ] || { fail "FAIL: the app never offered the build the feed names ($WANT_VERSION / $WANT_CODE), so the row a person is told to press was never drawn"; exit 1; }
+          echo "$OFFER" | grep -q "$WANT_VERSION" || fail "FAIL: the offer names a build that is not $WANT_VERSION: $OFFER"
+
+          tap "update-row" || { fail "FAIL: no update-row control answered on the screen, so the offer could not be pressed"; exit 1; }
+          sleep 2
+          shot 02-confirm
+          texts | grep -q "$WANT_VERSION" || fail "FAIL: pressing the row opened nothing that names $WANT_VERSION; the screen shows: $(texts)"
+          say "the confirmation names the build before anything is downloaded"
+
+          tap "Update" || tap "تحديث" || { fail "FAIL: the confirmation was open but its Update button could not be pressed"; exit 1; }
+          say "pressed Update; waiting for the download and the installer"
+          sleep 20
+          shot 03-after-press
+
+          DONE=0
+          for i in $(seq 1 12); do
+            NOW=$(version_code)
+            if [ -n "$NOW" ] && [ "$NOW" = "$WANT_CODE" ]; then DONE=1; break; fi
+            sleep 5
+          done
+          AFTER=$(version_code)
+          timeout 20 adb logcat -d 2>/dev/null | grep -E "AlHayatUpdate" | tail -25 | sed 's/^/  log: /' || true
+          if [ "$DONE" = "1" ]; then
+            shot 04-updated
+            echo "PASS: the guest carries versionCode $AFTER ($WANT_VERSION) after pressing Update - the update is not a no-op"
+            exit 0
+          fi
+          shot 05-not-updated
+          if timeout 20 adb logcat -d 2>/dev/null | grep -q "update failed"; then
+            fail "FAIL: the press started the update and it failed at $(timeout 20 adb logcat -d | grep -m1 'update failed' | sed 's/.*update failed: //') - the guest still carries $AFTER"
+          elif timeout 20 adb logcat -d 2>/dev/null | grep -q "update download started"; then
+            fail "FAIL: the download started and the guest still carries $AFTER after 60s - the install step is the one that does not finish"
+          else
+            fail "FAIL: pressing Update started nothing at all - no 'update download started' in the log and the guest still carries $AFTER. That is the no-op a person reports as 'nothing happens'."
+          fi
+          exit 1
+          WALK
+          bash -n "$GITHUB_WORKSPACE/update.sh"
+          echo "the walk parses"
+      - name: Boot a guest, install the old build, and press Update on the real feed
+        uses: ./.github/actions/android-emu
+        env:
+          APK: ${{ env.APK }}
+          WANT_CODE: ${{ env.WANT_CODE }}
+          WANT_VERSION: ${{ inputs.want_version }}
+          SETTLE: ${{ inputs.settle_seconds }}
+        with:
+          app-id: com.alhayat.room
+          panel: 720x1280@280
+          script: bash "$GITHUB_WORKSPACE/update.sh"
+      - name: Keep the frames and the log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alhayat-room-selfupdate-frames
+          path: shots/
+          if-no-files-found: error
