@@ -15,6 +15,9 @@
 #   <product>-v<digits>              cortex-desktop-v5.87.4
 #   <product>-v<digits>-<suffix>     cortex-desktop-v5.87.4-r51, eon-desktop-v1.12.25-mac
 #   <product>-<digits>.<digits>...   alhayat-desktop-2.6.21
+#   <product>-v<build id>            prism-web-vf26f658 - a build id is not a version, so this shape is judged
+#                                    on the version.json inside the zip being published against the one inside
+#                                    the newest published sibling, and a missing version.json is could-not-measure
 # A tag with no readable version is refused with a message naming the tag, because a guard that silently blocks a
 # product with an unusual tag shape is indistinguishable from a broken one.
 #

@@ -12,14 +12,27 @@
  * what to do about a sequence that cannot happen.
  *
  * Usage: node tools/release/assert-version-forward.mjs <tag> [--repo OWNER/NAME]
+ *        [--zip PATH] [--sibling-zip PATH]
  *   exit 0 the tag is newer than, or equal to, the newest published release of its product
  *   exit 1 the tag is OLDER - name it and stop
- *   exit 2 could not measure (the release list could not be read)
+ *   exit 2 could not measure (the release list could not be read, or a build's version.json is missing)
+ *
+ * A BUILD ID IS NOT A VERSION. Every web family here tags by build - prism-web-vf26f658, and a hex build
+ * has no number to compare - so on 2026-12-18 prism-web-vf26f658 was refused as could-not-measure and stayed
+ * a draft with its zip answering 404 while the site served the same build. The property is still measurable:
+ * a web build states its own version in the version.json it ships, which is the number the site and the feed
+ * compare. So a tag whose suffix is not a version is judged on the version inside the artifact being
+ * published against the version inside the newest published sibling - the same question, asked of the field
+ * that answers it. Nothing is loosened: a missing or unreadable version.json is could-not-measure, never a
+ * pass, and a tag that does carry a version keeps the tag path it has always had.
  *
  * The product is the tag with its version stripped: cortex-desktop-v5.87.3 -> cortex-desktop. The comparison
  * is numeric per component, so 5.87.10 is newer than 5.87.9 rather than older as a string sort would have it.
  */
 import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
 const args = process.argv.slice(2);
 const tag = args.find((a) => !a.startsWith('--'));
@@ -31,9 +44,91 @@ if (!tag) {
 }
 
 const m = tag.match(/^(.*?)-v?(\d+(?:\.\d+)*)(?:-.*)?$/);
+const zipIdx = args.indexOf('--zip');
+const siblingZipIdx = args.indexOf('--sibling-zip');
+const localZip = zipIdx >= 0 ? args[zipIdx + 1] : '';
+const localSiblingZip = siblingZipIdx >= 0 ? args[siblingZipIdx + 1] : '';
+
+/* The version inside a build, read from the artifact rather than from its name. The zip is the thing that
+   ships; version.json inside it is what the product will say it is once installed, and it is what the site
+   and the feed compare. A file that cannot be read is could-not-measure with the reason, never a pass. */
+function versionInZip(file, what) {
+  let json = '';
+  try {
+    json = execFileSync('unzip', ['-p', file, 'version.json'], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
+  } catch (e) {
+    console.error('COULD-NOT-MEASURE: ' + what + ' (' + file + ') carries no readable version.json, so this check cannot say whether publishing it moves the product backwards.');
+    process.exit(2);
+  }
+  let v = '';
+  try { v = String(JSON.parse(json).version || '').trim(); } catch (e) { v = ''; }
+  if (!/^\d+(\.\d+)*$/.test(v)) {
+    console.error('COULD-NOT-MEASURE: ' + what + "'s version.json says " + JSON.stringify(v || json.slice(0, 80)) + ', which is not a version this check can compare.');
+    process.exit(2);
+  }
+  return v;
+}
+
+function downloadZip(tagName, into) {
+  const dir = into || fs.mkdtempSync(path.join(os.tmpdir(), 'vf-'));
+  try {
+    execFileSync('gh', ['release', 'download', tagName, '--repo', repo, '--pattern', '*.zip', '--dir', dir, '--clobber'],
+      { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+  } catch (e) {
+    console.error('COULD-NOT-MEASURE: ' + tagName + "'s zip could not be downloaded (" + String(e.message || e).split('\n')[0] + '), so its version.json was never read.');
+    process.exit(2);
+  }
+  const zip = fs.readdirSync(dir).filter((f) => /\.zip$/i.test(f))[0];
+  if (!zip) {
+    console.error('COULD-NOT-MEASURE: ' + tagName + ' carries no zip, so its version.json was never read.');
+    process.exit(2);
+  }
+  return path.join(dir, zip);
+}
+
 if (!m) {
-  console.error('COULD-NOT-MEASURE: ' + tag + ' carries no version this check can read, so it cannot say whether publishing it moves the product backwards.');
-  process.exit(2);
+  /* A build id: measure the artifact instead of the name. */
+  const bm = tag.match(/^(.*?)-v([0-9A-Za-z][0-9A-Za-z._-]*)$/);
+  if (!bm) {
+    console.error('COULD-NOT-MEASURE: ' + tag + ' carries neither a version nor a build id this check can read, so it cannot say whether publishing it moves the product backwards.');
+    process.exit(2);
+  }
+  const bProduct = bm[1];
+  const mine = versionInZip(localZip || downloadZip(tag), tag);
+  if (localSiblingZip) {
+    const theirs = versionInZip(localSiblingZip, 'the newest published sibling');
+    const c2 = cmp(mine, theirs);
+    if (c2 < 0) {
+      console.error('FAIL: ' + tag + "'s version.json says " + mine + ', and ' + bProduct + ' already publishes ' + theirs + '. Publishing this would move the product backwards.');
+      process.exit(1);
+    }
+    console.log('version-forward: ' + tag + ' (version.json ' + mine + ') is at or above ' + bProduct + "'s newest published release (" + theirs + ')');
+    process.exit(0);
+  }
+  let blist;
+  try {
+    blist = JSON.parse(execFileSync('gh', ['release', 'list', '--repo', repo, '--limit', '300', '--json', 'tagName,isDraft,publishedAt'],
+      { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 }));
+  } catch (e) {
+    console.error('COULD-NOT-MEASURE: the release list for ' + repo + ' could not be read (' + String(e.message || e).split('\n')[0] + '), so this check did not run.');
+    process.exit(2);
+  }
+  const published = blist
+    .filter((r) => !r.isDraft && r.tagName !== tag && r.tagName.startsWith(bProduct + '-v'))
+    .sort((a, b) => String(a.publishedAt).localeCompare(String(b.publishedAt)));
+  if (!published.length) {
+    console.log('version-forward: ' + tag + ' is the first published release of ' + bProduct + ', so there is nothing to move backwards from');
+    process.exit(0);
+  }
+  const sib = published[published.length - 1];
+  const theirs = versionInZip(downloadZip(sib.tagName), sib.tagName);
+  const c2 = cmp(mine, theirs);
+  if (c2 < 0) {
+    console.error('FAIL: ' + tag + "'s version.json says " + mine + ', and ' + bProduct + ' already publishes ' + theirs + ' (' + sib.tagName + ', ' + sib.publishedAt + '). Publishing this would move the product backwards.');
+    process.exit(1);
+  }
+  console.log('version-forward: ' + tag + ' (version.json ' + mine + ') is at or above ' + bProduct + "'s newest published release, " + sib.tagName + ' (version.json ' + theirs + ')');
+  process.exit(0);
 }
 const product = m[1];
 const version = m[2];

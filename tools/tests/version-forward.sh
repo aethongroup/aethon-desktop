@@ -12,6 +12,32 @@ run() { node tools/release/assert-version-forward.mjs "$@" >/dev/null 2>&1; echo
 [ "$(run cortex-desktop-v5.87.4)" = "0" ] && echo "PASS: the newest published version itself passes" || { echo "FAIL: 5.87.4 was refused"; ok=0; }
 [ "$(run nonsense-tag)" = "2" ] && echo "PASS: a tag with no readable version is could-not-measure, not a pass" || { echo "FAIL: an unreadable tag was not refused"; ok=0; }
 
+# A BUILD ID IS NOT A VERSION, and the artifact still is one. Measured 2026-12-18: prism-web-vf26f658 was
+# refused as could-not-measure because its tag ends in a hex build, so the release stayed a draft with its zip
+# answering 404 while the site served the same build. A tag with a build id is judged on the version.json
+# inside the zip it is publishing against the one inside the newest published sibling. These four cases are the
+# guard's own proof, and they are local zips so they need no releases to exist.
+mkzip() { local d; d=$(mktemp -d); printf '%s' "$2" > "$d/version.json"; (cd "$d" && zip -q "$1" version.json); }
+mkzip /tmp/vf-fwd.zip '{"product":"prism","version":"1.0.142"}'
+mkzip /tmp/vf-back.zip '{"product":"prism","version":"1.0.140"}'
+mkzip /tmp/vf-nover.zip '{"product":"prism","build":"vf26f658"}'
+mkzip /tmp/vf-sib.zip '{"product":"prism","version":"1.0.141"}'
+
+[ "$(run prism-web-vf26f658 --zip /tmp/vf-back.zip --sibling-zip /tmp/vf-sib.zip)" = "1" ]   && echo "PASS: a build whose version.json goes backwards is refused"   || { echo "FAIL: a build-id release at 1.0.140 was not refused against 1.0.141"; ok=0; }
+[ "$(run prism-web-vf26f658 --zip /tmp/vf-fwd.zip --sibling-zip /tmp/vf-sib.zip)" = "0" ]   && echo "PASS: a build whose version.json moves forward passes"   || { echo "FAIL: a build-id release at 1.0.142 was refused"; ok=0; }
+out=$(node tools/release/assert-version-forward.mjs prism-web-vf26f658 --zip /tmp/vf-nover.zip --sibling-zip /tmp/vf-sib.zip 2>&1) || true
+case "$out" in
+  *COULD-NOT-MEASURE*version.json*) echo "PASS: a zip with no version is could-not-measure, never a pass" ;;
+  *) echo "FAIL: a zip with no version.json did not refuse as unmeasured: $out"; ok=0 ;;
+esac
+out=$(node tools/release/assert-version-forward.mjs prism-web-vf26f658 --zip /tmp/vf-does-not-exist.zip --sibling-zip /tmp/vf-sib.zip 2>&1) || true
+case "$out" in
+  *COULD-NOT-MEASURE*) echo "PASS: a zip that is not there is could-not-measure" ;;
+  *) echo "FAIL: a missing zip did not refuse as unmeasured: $out"; ok=0 ;;
+esac
+# And a tag that carries a real version must not change behaviour: the tag path stays the tag path.
+[ "$(run cortex-desktop-v5.87.3)" = "1" ] && echo "PASS: a versioned tag is still judged on its tag" || { echo "FAIL: the tag path changed"; ok=0; }
+
 # The wrapper must read the tag in both documented forms and must not hand OWNER/NAME to gh as a positional.
 # It is exercised with a tag the guard refuses, so it never reaches the gh call that would change anything.
 out=$(bash tools/release/promote-release.sh cortex-desktop-v5.87.3 2>&1) || true
