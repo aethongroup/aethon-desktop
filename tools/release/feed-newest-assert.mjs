@@ -172,7 +172,13 @@ async function readRepoReleases(repo) {
 
 /* CAN THIS ZIP SERVE A WEB ROW. Read from the artifact's own central directory: the row hands out the site
    tree, so what matters is whether the tree is at the zip's root, not what the file is called. */
-const WEB_ROOT = ['index.html', 'version.json'];
+/* index.html IS THE WHOLE TEST. Measured 2026-12-18 on the two shapes: FORGE's bad pack put every file one
+   level down (public/index.html), which is a tree no static host can serve, while LUCID's lucid-v816-web.zip
+   and PRISM's prism-v271-web.zip are flat with index.html at the root and carry NO version.json at all -
+   their rows take the version from the live app, which is what the generator does when the asset has none.
+   Requiring version.json as well marked five correct packs as unable to serve, which is the same mistake as
+   the string-prefix family match: a test that asks for something the row does not need. */
+const WEB_ROOT = ['index.html'];
 
 function zipRootNames(buf) {
   let eocd = -1;
@@ -204,7 +210,7 @@ async function webZipState(assetUrl) {
     const names = zipRootNames(Buffer.from(await res.arrayBuffer()));
     if (!names) return { state: 'could-not-measure', why: 'the zip central directory could not be read' };
     const missing = WEB_ROOT.filter((n) => !names.includes(n));
-    if (missing.length) return { state: 'does-not-serve', why: `the zip carries no ${missing.join(' and no ')} at its root` };
+    if (missing.length) return { state: 'does-not-serve', why: `the zip carries no ${missing.join(' and no ')} at its root, so it is not a tree a static host can serve` };
     return { state: 'serves' };
   } catch (e) {
     return { state: 'could-not-measure', why: String((e && e.message) || e) };
