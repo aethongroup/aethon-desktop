@@ -11,9 +11,9 @@ production moves, so the note describes whatever is here now, not only the first
      Do not edit by hand: the gate provenance-block.mjs --check fails when this block and the file
      disagree. Everything outside these markers is written by a person and is never touched here. -->
 - File: `sentrix-engine/deployed/worker.mjs`
-- Size: 6423261 bytes
-- SHA-256: `c47beafb2de2e677b6a827e86b8e74278cdd01f276d0bfb299147ba06a801037`
-- Block written at: 2026-12-18T09:07:16Z
+- Size: 6422853 bytes
+- SHA-256: `ed6a03ed5edc05ee2a2d4c0cc69a3255d8ff2c6cb2fc4f7e1e74d24e33f3549b`
+- Block written at: 2026-12-18T09:10:05Z
 <!-- measured:end -->
 
 - `worker.mjs` - the deployed script, byte for byte.
