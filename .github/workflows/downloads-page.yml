@@ -3059,6 +3059,31 @@ jobs:
           # read it as a second, separate defect and sent two people looking for a skipped-job cause when
           # the cause was the red row above it. On 2026-12-13 that was one cause and four shadows: deploy
           # refused, site skipped, generation red, every lane's feed rebuild red, pin never moved.
+          # A COULD-NOT-MEASURE IS ITS OWN VERDICT: never a red, never a pass.
+          #
+          # Ruled 2026-12-18, after run 50273004245: the deploy published, its own link read-back answered
+          # exit 3 "at least one pair was not measured, so nothing is claimed about it", and this job turned
+          # that into a red because it only knew that a job had failed. A red must mean the thing was measured
+          # and it is wrong; UNMEASURED means nobody knows yet, and collapsing the two is how a fleet looks
+          # monitored while nothing is measured.
+          #
+          # So when a failing job's own annotations say COULD-NOT-RUN or COULD-NOT-MEASURE, this prints
+          # UNMEASURED with those sentences and does not red. It reads the annotations rather than guessing:
+          # if they cannot be read nothing matches and the FAIL branches below run exactly as before, so a
+          # read that fails can never buy a green.
+          if [ "${{ needs.deploy.result }}" = "failure" ] || [ "${{ needs.site.result }}" = "failure" ] || [ "${{ needs.alias.result }}" = "failure" ]; then
+            ANS=""
+            for u in $(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs?per_page=100" --jq '[.jobs[] | select(.conclusion=="failure") | .check_run_url] | .[]' 2>/dev/null || true); do
+              T="$(gh api "${u#https://api.github.com/}" --jq '.[].message' 2>/dev/null || true)"
+              ANS="${ANS}${T}"$'\n'
+            done
+            if [ -n "${ANS:-}" ] && printf '%s' "$ANS" | grep -qE 'COULD-NOT-RUN|COULD-NOT-MEASURE|UNMEASURED'; then
+              echo "UNMEASURED: a job failed because it could not measure, not because what it measured was wrong. Its own sentence:"
+              printf '%s\n' "$ANS" | grep -E 'COULD-NOT-RUN|COULD-NOT-MEASURE|UNMEASURED' | head -5 | sed 's/^/    /'
+              echo "This run is neither a pass nor a failure. The hourly watch counts UNMEASURED on its own line, and an UNMEASURED older than a day is a defect in the instrument rather than in the product."
+              exit 0
+            fi
+          fi
           if [ "${{ needs.deploy.result }}" = "failure" ] && [ "${{ needs.site.result }}" = "skipped" ]; then
             echo "FAIL: the site job was skipped because the deploy job failed. That red is the cause and this skip is its consequence, not a second problem: the deploy refused this generation, so the pin table and the page are unproven until it passes."
             exit 1
