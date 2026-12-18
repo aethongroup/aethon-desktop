@@ -96,12 +96,11 @@
     "stash": {
       "unavailable": {
         "web": {
-          "status": "not_published",
-          "code": "not_published",
-          "kind": "missing_build",
-          "reason": "No build is published for this platform.",
-          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/stash/web",
-          "route_error": "not_available"
+          "status": "not_available",
+          "code": "no_web_package",
+          "kind": "product_decision",
+          "reason": "STASH ships as an Android app. There is no browser build to download, and that is the product rather than a missing release.",
+          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/stash/web"
         },
         "windows": {
           "status": "not_published",
@@ -417,5 +416,6 @@
       "result": "alhayat-room: seven declarations removed (four answered builds); the three cells that are still not downloads now carry their own answers - mac and mac-intel say the 1.5.22 desktop release carries no macOS build (route no_asset), and web says the room runs at its own site. stash: six kept (five answered no_release, web answered not_available)."
     },
     "alhayat-room_mac_2026-12-16": "mac and mac-intel declarations removed: run 49758325567 resolved alhayat-room 1.5.23 for mac and mac-intel and withheld both because these declarations still described 1.5.22. A record outliving the fact it recorded withholds something current, which is the inverse of publishing something stale and the same defect. The web product decision is untouched."
-  }
+  },
+  "_note_stash_web": "STASH's web cell said not_published/missing_build until 2026-12-18, and the sentence it printed - \"No build is published for this platform.\" - read as a gap. The router's own product table has said web: null for STASH since it was written (tools/release/datum-dl-worker/worker.js: web: null, android only), the tree carries no STASH web build at all (stash-android-src and stash-android-gate only), and the six-hourly download-route walk failed its coverage assertion on exactly this contradiction: the router declaring a decision while the feed called it a missing build. So the cell is reclassified to not_available/no_web_package/product_decision on 2026-12-18, which is what the router and the tree have both been saying. check-availability-declarations.mjs passes with it: 41 cells, 0 false, 0 unread."
 }
