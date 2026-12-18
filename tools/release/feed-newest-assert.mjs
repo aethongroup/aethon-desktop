@@ -117,6 +117,10 @@ export function check(feed, releasesByRepo, families, sources = {}, defaultRepo 
      can serve that row. Kept apart from `failures` because the two send a reader to different places: a
      failure is a feed that has to be regenerated, and this is a pack that has to be repacked. */
   const unservable = [];
+  /* Web releases OLDER than the row they would serve. They cannot make any row behind, so they are not defects to
+     act on - but their absence from the judgement is still named, so a reader knows they were opened and set aside
+     rather than never looked at. */
+  const superseded = [];
   const unmeasured = [];
   /* When the feed itself was generated. A row cannot name a file that did not exist yet, so an asset
      attached after this stamp is a fact about the ORDER of two jobs, not a stale row - and saying
@@ -163,7 +167,19 @@ export function check(feed, releasesByRepo, families, sources = {}, defaultRepo 
         judged = candidates.filter((c) => {
           const s = webServes[c.tag];
           if (!s) return true;
-          if (s.state === 'does-not-serve') { unservable.push({ row: `${product}/${platform}`, tag: c.tag, file: c.asset, why: s.why }); return false; }
+          if (s.state === 'does-not-serve') {
+            /* MEASURED 2026-12-18, run 50322218734: this line named forge-web-v242b36f - published 2026-12-11, a
+               week older than the row's own 2026-12-18 build - as "a packaging defect ... repack and publish the
+               same build". Nothing was wrong with it: a superseded release cannot make a row behind, and its
+               public/ root was the packing convention of its day. A note that sends its reader to repack a
+               seven-day-old release is noise that will never clear, and noise that never clears is how a real
+               line gets skipped. Only a release published after the row can withhold an update from it; the
+               older ones are counted and named in one line, not raised as a defect. */
+            const later = newerThan(c, { tag: row.tag, published: row.published || '' });
+            if (later) unservable.push({ row: `${product}/${platform}`, tag: c.tag, file: c.asset, why: s.why });
+            else if (!superseded.some((x) => x.tag === c.tag)) superseded.push({ row: `${product}/${platform}`, tag: c.tag, published: c.published, why: s.why });
+            return false;
+          }
           if (s.state === 'could-not-measure') { unmeasured.push({ row: `${product}/${platform}`, tag: c.tag, file: c.asset, why: s.why }); }
           return true;
         });
@@ -191,7 +207,7 @@ export function check(feed, releasesByRepo, families, sources = {}, defaultRepo 
       }
     }
   }
-  return { failures, late, skipped, unseen, unservable, unmeasured, regressions: out.regressions };
+  return { failures, late, skipped, unseen, unservable, superseded, unmeasured, regressions: out.regressions };
 }
 
 async function readRepoReleases(repo) {
@@ -375,6 +391,29 @@ function selfTest() {
   ok(r.failures.length === 1 && r.unmeasured.length === 1 && /403/.test(r.unmeasured[0].why),
     'a zip that could not be read is recorded as unmeasured, and does not quietly become a pass');
 
+  /* THE AGE OF THE UNSERVABLE ZIP, which is the other half of that case. Run 50322218734 (2026-12-18) named
+     forge-web-v242b36f - a release from a week earlier, already superseded - as a packaging defect to repack.
+     A release older than the row cannot withhold an update from it, so it must not be raised; it must still be
+     named, so its absence from the judgement is not silent. */
+  const oldWebReleases = [
+    rel('forge-web-v242b36f', '2026-12-11T12:52:13Z', ['forge-web-v242b36f.zip']),
+    rel('forge-web-vf17b3cd', '2026-12-12T04:19:20Z', ['forge-web-vf17b3cd.zip'])
+  ];
+  const oldWebFeed = { products: { forge: { platforms: { web: { tag: 'forge-web-vf17b3cd', file: 'forge-web-vf17b3cd.zip', published: '2026-12-12T04:19:20Z' } } } } };
+  r = check(oldWebFeed, oldWebReleases, webFamilies, {}, REPO, { 'forge-web-v242b36f': { state: 'does-not-serve', why: 'the zip carries no index.html at its root' } });
+  ok(r.failures.length === 0 && r.unservable.length === 0 && r.superseded.length === 1 && r.superseded[0].tag === 'forge-web-v242b36f',
+    'a not-servable zip OLDER than the row is set aside as superseded, not raised as a defect');
+  {
+    const lines = webPackNotes(r.unservable, r.superseded);
+    ok(!lines.some((l) => /^NOT A WEB RELEASE/.test(l)), 'and no line tells its reader to repack it');
+    ok(lines.some((l) => /^note: 1 web release\(s\) older/.test(l) && /forge-web-v242b36f/.test(l)), 'and it is still named in one line, so it is not silently dropped');
+  }
+  {
+    const lines = webPackNotes([{ row: 'forge/web', tag: 'forge-web-vaacfd55', why: 'the zip carries no index.html at its root' }], []);
+    ok(lines.length === 1 && /^NOT A WEB RELEASE forge-web-vaacfd55/.test(lines[0]) && /repack and publish the same build/.test(lines[0]),
+      'a not-servable zip NEWER than the row still gets the repack sentence - the fix cannot silence a real one');
+  }
+
   /* The two sides of the rule the 2026-12-18 cortex case forced, plus the regression it was hiding.
      1. A release published later that carries a file for the same platform, with a HIGHER version, makes the row
         behind. This is the side that must still fail.
@@ -515,10 +554,18 @@ for (const list of Object.values(releases)) {
    50321735686, where the gate found 0 rows behind and then threw "regressions is not defined", so a correct tree
    was refused by the printer. A self-test that only drives check() cannot see that; the fixture below runs the
    whole CLI over a feed and asserts it exits 0. */
-const { failures, late, skipped, unseen, unservable, unmeasured, regressions } = check(feed, releases, record.families, record.raw, REPO, webServes);
-if (unservable.length) {
-  for (const u of unservable) console.log(`NOT A WEB RELEASE ${u.tag}: ${u.why}, so it cannot serve ${u.row} and the row is not stale behind it. A packaging defect, not a feed that is behind: repack and publish the same build.`);
+const { failures, late, skipped, unseen, unservable, superseded, unmeasured, regressions } = check(feed, releases, record.families, record.raw, REPO, webServes);
+/* The lines about web zips, as a function, because the line a reader acts on is part of the behaviour: run
+   50322218734 sent its reader to repack a release from a week earlier. Testable output, not a console.log. */
+export function webPackNotes(unservable, superseded) {
+  const lines = [];
+  for (const u of (unservable || [])) lines.push(`NOT A WEB RELEASE ${u.tag}: ${u.why}, so it cannot serve ${u.row} and the row is not stale behind it. A packaging defect, not a feed that is behind: repack and publish the same build.`);
+  if (superseded && superseded.length) {
+    lines.push(`note: ${superseded.length} web release(s) older than the row they would serve carry no site at their root, so none of them can make a row behind and none is a defect to act on: ${superseded.map((s) => `${s.tag} (${s.published || 'no date'})`).join(', ')}`);
+  }
+  return lines;
 }
+for (const line of webPackNotes(unservable, superseded)) console.log(line);
 if (unmeasured.length) {
   for (const u of unmeasured) console.error(`COULD-NOT-MEASURE ${u.tag}: ${u.why}, so whether it can serve ${u.row} was not measured; the row is judged as if it can.`);
 }
