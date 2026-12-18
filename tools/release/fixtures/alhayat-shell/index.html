@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Al-Hayat shell: the send key, in the shell's own cascade</title>
+<!-- A fixture, and only that: the shell's real stylesheet (shell.css, extracted verbatim) with the real
+     chat composer markup around a real .primary.send button, so the Lift rule is measured against the
+     cascade that actually ships instead of against a page built to make it pass. The live page cannot be
+     driven headlessly because the composer only exists inside a chat session. -->
+<link rel="stylesheet" href="shell.css">
+<style id="alhayat-lift">
+/* Lift (Al-Hayat treatment 5) on the shell's send key - the one control the shell already treats as
+   primary. Ghost, icon and chip controls keep their own treatment and no action is promoted.
+   The fill is the shell's amber, lifted to the light end of the same family so the dark label keeps
+   its contrast in both colour schemes rather than only in the one it was built in. */
+.primary.send:not(:disabled):not([aria-disabled="true"]) {
+  background: linear-gradient(135deg, #ffcf8a, #e79b3c);
+  color: #14100a;
+  border: 0;
+  box-shadow: 0 8px 20px rgba(255, 180, 84, .45);
+  transform: translateY(0);
+  transition: transform .09s ease, box-shadow .09s ease, filter .09s ease;
+}
+.primary.send:active:not(:disabled):not([aria-disabled="true"]) {
+  transform: translateY(3px);
+  box-shadow: 0 2px 6px rgba(255, 180, 84, .38);
+  filter: brightness(.96);
+}
+.primary.send:disabled, .primary.send[aria-disabled="true"] {
+  background: var(--panel2);
+  color: var(--dim);
+  box-shadow: none;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .primary.send { transition: none; }
+  .primary.send:active:not(:disabled) { transform: none; }
+}
+</style>
+</head>
+<body>
+<main id="app">
+<div id="pane-chat" class="pane active">
+        <div id="chat-list" class="chat-list"></div>
+        <div id="fmt-card" class="fmt-card hidden"></div>
+        <form id="chat-form" class="chat-form">
+          <!-- The composer's + is out until one of its three paths actually delivers
+               something to the other phone: today a picked file only raises a toast, and
+               the voice note and the screen capture are native calls with no transport.
+               A button that is there and does nothing is the defect this project keeps
+               finding. The code stays, the button does not. -->
+          <button id="chat-plus" class="plus hidden" type="button" aria-label="ارفق أو سجّل">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+          </button>
+          <textarea id="chat-input" rows="1" placeholder="اكتب رسالة" autocomplete="off" maxlength="2000" aria-label="اكتب رسالة"></textarea>
+          <button id="chat-send" class="primary send" type="submit" aria-label="ابعت">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15"/><path d="M13 6l6 6-6 6"/></svg>
+          </button>
+        </form>
+</main>
+</body>
+</html>

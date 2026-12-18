@@ -51,14 +51,8 @@ jobs:
             echo "COULD-NOT-MEASURE: no FORGE checkout supplied, so its Lift claims were not exercised here"
           fi
 
-      - name: Al-Hayat shell - the send key carries Lift
-        env:
-          SRC: ${{ inputs.alhayat_src }}
-        run: |
-          if [ -n "$SRC" ] && [ -d "$SRC" ]; then
-            node tools/release/lift-alhayat-shell.test.mjs --dir "$SRC" || rc=$?
-            if [ "${rc:-0}" = "3" ]; then echo "COULD-NOT-MEASURE: the shell's send key needs a live chat session"; fi
-            if [ "${rc:-0}" != "0" ] && [ "${rc:-0}" != "3" ]; then exit 1; fi
-          else
-            echo "COULD-NOT-MEASURE: no Al-Hayat shell tree supplied, so its Lift claims were not exercised here"
-          fi
+      - name: Al-Hayat shell - the send key carries Lift, against the shell's own stylesheet
+        run: node tools/release/lift-alhayat-shell.test.mjs
+
+      - name: Al-Hayat shell - the same test fails when the rule is removed
+        run: node tools/release/lift-alhayat-shell.test.mjs --plant-failure

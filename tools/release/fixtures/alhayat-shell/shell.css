@@ -1,0 +1,677 @@
+/* The Al-Hayat shell's own stylesheet, extracted verbatim from the built page (alhayat-789.pages.dev,
+   page stamp alhayat-web-2.7.7) with the blocks kept in their original order, because the order is what
+   decides which !important wins. Nothing in this file is edited: it is the cascade the product ships. */
+/* Al-Hayat - workbench look: charcoal, amber lamp light, monospace code. */
+:root {
+  --bg: #080b10;
+  --panel: #10161f;
+  --panel2: #151d28;
+  --line: #1f2a37;
+  --ink: #e6edf5;
+  --dim: #8ea0b4;
+  --amber: #ffb454;
+  --teal: #3fd6c0;
+  --red: #ff6b6b;
+  --radius: 16px;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Naskh Arabic", "Noto Sans Arabic", sans-serif;
+
+  /* surfaces and inks that are not the two accent colours. One theme is the workshop at
+     night (below); the light block further down is the same workshop in daylight. */
+  --sky: #121a24;
+  --code-bg: #0b1016;
+  --code-ink: #c8d4e2;
+  --code-dim: #9fb3c8;
+  --code-num: #3f4d5c;
+  --raised: #2a3441;
+  --rule: #141c26;
+  --foot-ink: #45525f;
+  --tab-bg: #0a0f15;
+  --tab-ink: #6b7c8f;
+  --soft: #1b1408;
+  --soft-line: #4a3410;
+  --soft-ink: #ffd8a0;
+  --mine-bg: #17130a;
+  --mine-line: #3a2c12;
+  --hl-k: #ff9d6b; --hl-s: #9ae6b4; --hl-n: #8fd3ff; --hl-c: #55636f;
+  --hl-f: #ffd479; --hl-o: #d7a2ff; --hl-t: #7fd7ff;
+}
+
+/* the same room in daylight: the OS setting picks it, and the look stays the workshop's -
+   warm paper, ink, the same amber lamp - not a different app. */
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #f4f1ea;
+    --panel: #fffdf8;
+    --panel2: #f7f3ec;
+    --line: #ddd6c9;
+    --ink: #1e232a;
+    --dim: #5f6b78;
+    --amber: #a8620a;
+    --teal: #0f7d70;
+    --red: #b3261e;
+    --sky: #fdfaf4;
+    --code-bg: #fffdf8;
+    --code-ink: #1e232a;
+    --code-dim: #4c5966;
+    --code-num: #9aa5b1;
+    --raised: #cfc7b8;
+    --rule: #e8e2d7;
+    --foot-ink: #7c8894;
+    --tab-bg: #faf7f1;
+    --tab-ink: #5f6b78;
+    --soft: #fdf1dc;
+    --soft-line: #e2c391;
+    --soft-ink: #7a4a06;
+    --mine-bg: #fdf1dc;
+    --mine-line: #e2c391;
+    --hl-k: #b4521b; --hl-s: #1a7f45; --hl-n: #0b62a8; --hl-c: #8a939c;
+    --hl-f: #8a5a00; --hl-o: #7a3fa8; --hl-t: #0a6b7c;
+  }
+  body { background: radial-gradient(120% 80% at 50% 0%, var(--sky) 0%, var(--bg) 55%) fixed; }
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+:root {
+  --inset-top: env(safe-area-inset-top, 0px);
+  --inset-right: env(safe-area-inset-right, 0px);
+  --inset-bottom: env(safe-area-inset-bottom, 0px);
+  --inset-left: env(safe-area-inset-left, 0px);
+  --ime-bottom: 0px;
+}
+html, body { height: 100%; margin: 0; }
+body {
+  background: radial-gradient(120% 80% at 50% 0%, var(--sky) 0%, var(--bg) 55%) fixed;
+  color: var(--ink);
+  font: 16px/1.45 var(--sans);
+  overscroll-behavior: none;
+}
+/* the fallback line is not decoration: dvh does not exist before Chrome 108, and an older
+   WebView drops the whole declaration, which leaves the app with no height and the composer
+   unpinned. A WebView that knows dvh takes the second line. */
+.app { height: calc(100vh - var(--ime-bottom, 0px)); height: calc(100dvh - var(--ime-bottom, 0px)); display: flex; flex-direction: column; }
+.screen { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.hidden { display: none !important; }
+button { font: inherit; color: inherit; cursor: pointer; }
+input, textarea, select { font: inherit; color: inherit; }
+
+#screen-join { display: flex; flex-direction: column; padding: calc(18px + var(--inset-top)) 18px calc(18px + max(var(--inset-bottom), 12px)); overflow-y: auto; }
+/* When the connection has given up, the splash stops being a welcome: the tagline goes, the error
+   line is the message, and the retry is the primary control. Courses stay, because they are
+   offline content and they work when nothing else does. */
+#screen-join[data-state="offline"] #join-tagline { display: none; }
+#screen-join[data-state="offline"] .joinmsg { color: var(--warn, #ffb4a2); }
+#screen-join .join-top { margin-top: auto; }
+#screen-join .join-card { margin-bottom: auto; }
+#screen-join .foot { margin-top: 0; }
+.join-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 22px; }
+.brand { display: flex; gap: 12px; align-items: center; }
+.mark { width: 46px; height: 46px; flex: none; object-fit: contain; }
+.brand h1 { font-size: 26px; letter-spacing: .16em; margin: 0; font-weight: 800; }
+.tag { margin: 2px 0 0; color: var(--dim); font-size: 13px; }
+.join-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--dim); }
+.field input, .field textarea { background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 14px; font-size: 17px; color: var(--ink); outline: none; }
+.field input:focus, .field textarea:focus { border-color: var(--amber); }
+/* a code is not prose: it is six latin letters and digits, centred, in a mono face, always
+   left-to-right even on an Arabic screen. This is the one deliberate direction on the page. */
+.code-input { font-family: var(--mono); letter-spacing: .28em; text-align: center; font-size: 22px !important; direction: ltr; }
+/* The sample in the code box must not read as a code somebody already typed: a student would
+   press دخول and nothing would happen. It is drawn in the interface font, at text size, and
+   lighter than the name field's placeholder next to it - so the only thing in the code face is
+   a code the person typed themselves. */
+#in-code::placeholder { font-family: var(--sans); font-size: 15px; letter-spacing: 0; font-weight: 400; color: var(--dim); opacity: .45; }
+#in-code:focus::placeholder { opacity: .25; }
+.roles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.role { background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 12px; color: var(--dim); }
+.role.active { border-color: var(--amber); color: var(--ink); background: var(--soft); }
+.primary { background: var(--amber); color: #14100a; border: 0; border-radius: 14px; padding: 15px; font-weight: 700; font-size: 17px; }
+.primary:active { transform: translateY(1px); }
+.primary.small { padding: 10px 16px; font-size: 15px; border-radius: 12px; }
+.ghost { background: transparent; border: 1px solid var(--line); border-radius: 12px; padding: 13px; color: var(--dim); }
+.ghost.small { padding: 8px 12px; font-size: 13px; border-radius: 10px; }
+.ghost.icon { border: 0; font-size: 20px; padding: 4px 10px; }
+.ghost.accent { color: var(--amber); border-color: var(--soft-line); }
+.ghost.danger { color: var(--red); border-color: #4a1f1f; }
+/* ---- depth: one treatment, every button ----------------------------------------
+   He asked for depth and shadow, not a choice of how much: the button reads as raised off the
+   surface - a light edge at the top, a darker edge at the bottom, a soft low drop shadow under
+   it - and the press travels down instead of only changing colour. One definition, so nothing
+   in the app looks like it came from a different app, and it is defined for the dark theme and
+   the daylight theme separately because a shadow tuned for one is a smudge in the other. */
+html {
+  --btn-hi: rgba(255,255,255,.24);
+  --btn-lo: rgba(0,0,0,.46);
+  /* On a near-black page a soft drop shadow has nothing to fall on: it is invisible, which is the
+     same as absent. So the dark theme takes its depth from the face itself - a face brighter at
+     the top than the bottom, a bright top edge, a dark bottom edge - and keeps only a tight dark
+     line under the button to seat it. The soft wide shadow belongs to the daylight theme, where
+     there is paper for it to fall on. */
+  --btn-lift: 0 1px 0 rgba(0,0,0,.55), 0 2px 3px rgba(0,0,0,.42);
+  --btn-lift-down: 0 0 0 rgba(0,0,0,0);
+  --btn-gloss: linear-gradient(180deg, rgba(255,255,255,.26), rgba(255,255,255,.05) 44%, rgba(0,0,0,.18));
+}
+@media (prefers-color-scheme: light) {
+  html {
+    --btn-hi: rgba(255,255,255,.95);
+    --btn-lo: rgba(62,50,34,.24);
+    --btn-lift: 0 1px 1px rgba(46,38,26,.12), 0 2px 4px rgba(46,38,26,.14), 0 7px 15px rgba(46,38,26,.11);
+    --btn-lift-down: 0 1px 1px rgba(46,38,26,.08);
+    --btn-gloss: linear-gradient(180deg, rgba(255,255,255,.62), rgba(255,255,255,.06) 46%, rgba(0,0,0,.06));
+  }
+}
+/* The selector names the classes on purpose: `.primary` sets the `background` shorthand, which
+   resets background-image, and a class beats a bare element selector - so a plain `button` rule
+   left the two buttons that matter most with no face at all. Measured on the live page: the
+   computed background-image was `none` in both themes until these classes were named. */
+button, .primary, .ghost {
+  background-image: var(--btn-gloss);
+  /* One light from above: a white 1px inset along the top and the drop shadows below it. The
+     dark 2px inset that used to sit along the bottom edge read as a second rounded edge - a
+     stacked element rather than depth - on a 55px button with a gradient face. */
+  box-shadow: inset 0 1px 0 var(--btn-hi), var(--btn-lift);
+  transition: transform .07s ease, box-shadow .07s ease;
+}
+button:active, .primary:active, .ghost:active {
+  transform: translateY(2px);
+  background-image: linear-gradient(180deg, rgba(0,0,0,.16), rgba(255,255,255,.04));
+  box-shadow: inset 0 2px 4px var(--btn-lo), inset 0 -1px 0 rgba(255,255,255,.06), var(--btn-lift-down);
+}
+button:focus-visible {
+  outline: none;
+  box-shadow: inset 0 1px 0 var(--btn-hi), var(--btn-lift), 0 0 0 3px var(--focus-ring, rgba(168,98,10,.40));
+}
+.msg { min-height: 18px; margin: 0; color: var(--amber); font-size: 13px; text-align: center; }
+.recent { margin-top: 18px; }
+.recent h2 { font-size: 13px; color: var(--dim); font-weight: 500; margin: 0 0 8px; }
+.recent-list { display: flex; gap: 8px; flex-wrap: wrap; }
+.recent-item { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; display: flex; flex-direction: column; gap: 2px; }
+.recent-item b { font-family: var(--mono); letter-spacing: .12em; }
+.recent-item span { font-size: 11px; color: var(--dim); }
+/* a link is a tap target: these two were 19px tall, which is half a finger */
+
+/* ---- the courses: an overlay that owns the screen, because a lesson is read, not glanced at ---- */
+.course { position: fixed; inset: 0; z-index: 70; background: var(--bg); display: flex; flex-direction: column; padding-top: var(--inset-top); padding-bottom: var(--inset-bottom); }
+.course.hidden { display: none; }
+.course-head { flex: none; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.course-head b { font-size: 15px; overflow: hidden; text-overflow: clip; }
+.course-body { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px 16px 40px; }
+.course-blurb { margin: 0 0 10px; font-size: 14px; line-height: 1.7; color: var(--dim); }
+.course-progress { margin: 0 0 8px; font-size: 13px; color: var(--amber); }
+.course-honest { margin: 0 0 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; line-height: 1.7; color: var(--dim); }
+.lesson-list { display: flex; flex-direction: column; gap: 8px; }
+.lesson-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel2); color: var(--ink); font: 15px var(--sans, system-ui); text-align: start; }
+.lesson-row .ln { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--line); font: 700 13px var(--mono); color: var(--amber); }
+.lesson-row.done .ln { background: var(--amber); color: #10130f; border-color: var(--amber); }
+.lesson-row .lt { flex: 1; min-width: 0; white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
+.course-card { align-items: flex-start; }
+.course-card .lt { display: flex; flex-direction: column; gap: 4px; }
+.course-card-blurb { font-size: 13px; line-height: 1.6; color: var(--dim); }
+.lesson-acts { position: sticky; top: 0; z-index: 3; background: var(--bg); padding: 4px 0 8px; display: flex; gap: 8px; align-items: center; justify-content: flex-start; flex-wrap: wrap; }
+.lesson-complete { font-size: 13px; color: var(--dim); }
+.lesson-ex.code { padding-inline-start: 0; }
+.lesson-ex.code li { direction: ltr; text-align: left; list-style-position: inside; font-family: var(--mono); font-size: 13px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.lesson-h { margin: 0 0 10px; font-size: 19px; line-height: 1.4; }
+.lesson-body p { margin: 0 0 12px; font-size: 15px; line-height: 1.85; }
+.lesson-sub { margin: 18px 0 8px; font-size: 14px; color: var(--amber); }
+.lesson-ex { margin: 0; padding-inline-start: 22px; font-size: 15px; line-height: 1.85; }
+.lesson-ex li { margin-bottom: 6px; }
+.ex-prompt { margin: 0 0 10px; font-size: 15px; line-height: 1.8; }
+.ex-opts { display: flex; flex-direction: column; gap: 8px; }
+.ex-opt { min-height: 48px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel2); color: var(--ink); font: 14px var(--sans, system-ui); text-align: start; line-height: 1.5; white-space: normal; overflow-wrap: anywhere; }
+.ex-opt.right { border-color: var(--amber); background: rgba(255, 190, 60, .12); }
+.ex-opt.wrong { border-color: #b3423a; background: rgba(179, 66, 58, .12); }
+.ex-type { display: flex; gap: 8px; align-items: center; }
+.ex-type input { flex: 1; min-width: 0; min-height: 46px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel2); color: var(--ink); font: 15px var(--sans, system-ui); }
+.ex-fb { min-height: 22px; margin: 12px 0 0; font-size: 14px; line-height: 1.7; }
+.ex-fb.good { color: var(--amber); }
+.ex-fb.bad { color: #e0857d; }
+.lesson-done { margin: 14px 0 0; font-size: 14px; color: var(--amber); }
+.lesson-acts { margin-top: 18px; }
+
+.foot-link { color: inherit; text-decoration: underline; text-underline-offset: 2px; display: inline-block; padding: 13px 4px; min-height: 44px; }
+.micbtn { padding: 0; width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center; }
+.micbtn svg { width: 20px; height: 20px; }
+.micbtn.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+.voice-strip { display: flex; align-items: center; gap: 10px; padding: 6px 10px 6px; border-top: 1px solid var(--line); background: var(--panel); }
+.voice-strip .ptt { flex: 1; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); color: inherit; font: inherit; font-weight: 700; }
+.voice-strip .ptt.live { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.voice-level { width: 6px; height: 30px; border-radius: 3px; background: var(--line); overflow: hidden; display: flex; align-items: flex-end; }
+.voice-level i { display: block; width: 100%; height: calc(var(--lv, 0) * 100%); background: var(--accent); transition: height .08s linear; }
+.foot { margin-top: auto; padding-top: 20px; text-align: center; color: var(--foot-ink); font-size: 11.5px; letter-spacing: .02em; white-space: nowrap; }
+
+#screen-room { padding-top: var(--inset-top); }
+.topbar { display: flex; align-items: center; gap: 8px; padding: 10px 12px 6px; padding-top: calc(10px + var(--inset-top)); padding-inline: calc(12px + var(--inset-right)) calc(12px + var(--inset-left)); min-width: 0; }
+.chip.code { min-width: 0; max-width: 46%; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--sans); letter-spacing: 0; background: var(--soft); border: 1px solid var(--soft-line); color: var(--amber); border-radius: 999px; padding: 6px 14px; font-size: 15px; }
+.grow { flex: 1; min-width: 0; }
+.conn { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--dim); flex: none; white-space: nowrap; }
+#people { flex: none; }
+.conn i { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); }
+.conn.ok i { background: var(--teal); box-shadow: 0 0 8px var(--teal); }
+.conn.bad i { background: var(--red); }
+.pill { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font-size: 12px; color: var(--dim); }
+.pill b { color: var(--ink); }
+.stagebar { margin: 4px 12px 0; background: var(--soft); border: 1px solid var(--soft-line); border-radius: 12px; padding: 8px 12px; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--soft-ink); }
+.stagebar span { flex: 1; }
+.main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 8px 0 0; padding-inline: calc(12px + var(--inset-right)) calc(12px + var(--inset-left)); }
+.pane { display: none; flex: 1; min-width: 0; min-height: 0; flex-direction: column; }
+.pane.active { display: flex; }
+.toolbar { display: flex; gap: 6px; align-items: center; padding: 6px 0; overflow-x: auto; }
+.toolbar .lang { background: var(--panel2); border: 1px solid var(--line); color: var(--ink); border-radius: 10px; padding: 8px 10px; font-size: 13px; }
+
+.editor { flex: 1; min-height: 0; display: flex; direction: ltr; background: var(--code-bg); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.editor.readonly { border-color: var(--raised); }
+
+/* each token is its own direction island, so Arabic text inside code keeps its place and the
+   explanation panel shows a line exactly the way the editor shows it */
+.hl code span, .hl code bdi, .live-line code span, .live-line code bdi, .ln code span, .ln code bdi { unicode-bidi: isolate; }
+
+/* CodeMirror carries its own line and token elements, so the rule above never reached it: that
+   is why sum(درجات) showed as (درجات)sum and the colon in print("المتوسط:", ...) jumped to the
+   far side of its quote. A code line is left-to-right in its base direction whatever the page's
+   direction, and every token inside it is an island, so brackets and quotes stay attached where
+   they were typed. The panel and the editor now lay a line out the same way. */
+.cm-editor, .cm-content, .cm-line { direction: ltr; }
+.cm-line { unicode-bidi: isolate; }
+.cm-line span { unicode-bidi: isolate; }
+.live-line code, .ln code, .help-out code { direction: ltr; unicode-bidi: isolate; }
+
+/* every token in the panel is a <bdi>, and a bdi defaults to dir=auto: that is what put the
+   brackets on the wrong side of sum(درجات) and the colon on the wrong side of "المتوسط:".
+   The token islands are left-to-right; the Arabic letters inside them still shape right-to-left. */
+.live-line code bdi, .ln code bdi, .help-out code bdi, .hl code bdi { direction: ltr; }
+
+/* the live explanation under the editor: what the code does, line by line, as it is written */
+.live { border: 1px solid var(--line); border-radius: 14px; margin-top: 8px; background: var(--code-bg); display: flex; flex-direction: column; min-height: 0; max-height: 36%; }
+.live-head { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--line); }
+.live-head b { color: var(--amber); font-size: 12px; font-weight: 700; flex: none; }
+.live-head span { color: var(--dim); flex: 1; font-size: 11px; }
+.live-head button { flex: none; }
+.live-sum { margin: 0; padding: 8px 10px 2px; font-size: 13px; color: var(--ink); }
+.live-vars { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 10px 6px; }
+.live-vars span { font-size: 11px; color: var(--dim); border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; }
+.live-vars b { color: var(--teal); font-family: var(--mono); font-weight: 600; margin-inline-end: 2px; }
+.live-body { overflow-y: auto; padding: 0 10px 8px; display: flex; flex-direction: column; gap: 6px; }
+.live-line { display: grid; grid-template-columns: 24px 1fr; gap: 8px; align-items: start; }
+.live-line .n { font: 11px/1.7 var(--mono); color: var(--code-num); text-align: end; }
+.live-line code { font: 11px/1.5 var(--mono); color: var(--code-dim); direction: ltr; text-align: left; white-space: pre-wrap; word-break: break-word; display: block; }
+.live-line p { margin: 2px 0 0; font-size: 12.5px; color: var(--dim); }
+.live-line.fresh .n { color: var(--amber); }
+.live-line.fresh p { color: var(--ink); }
+.gutter { width: 40px; flex: none; overflow: hidden; padding: 10px 6px 10px 0; direction: ltr; text-align: right; white-space: pre; color: var(--code-num); font: 13px/22px var(--mono); user-select: none; border-inline-end: 1px solid var(--rule); }
+.code { position: relative; flex: 1; min-width: 0; }
+.code .hl, .code .ta { position: absolute; inset: 0; margin: 0; padding: 10px 12px; font: 14px/22px var(--mono); white-space: pre; tab-size: 4; border: 0; outline: none; overflow: auto; direction: ltr; text-align: left; }
+.code .hl { pointer-events: none; color: var(--code-ink); overflow: hidden; unicode-bidi: isolate; }
+.code .ta { background: transparent; color: transparent; caret-color: var(--amber); resize: none; -webkit-text-fill-color: transparent; }
+.code .ta::selection { background: rgba(255, 180, 84, .28); }
+.code .hl .k { color: var(--hl-k); }
+.code .hl .s { color: var(--hl-s); }
+.code .hl .n { color: var(--hl-n); }
+.code .hl .c { color: var(--hl-c); font-style: italic; }
+.code .hl .f { color: var(--hl-f); }
+.code .hl .o { color: var(--hl-o); }
+.code .hl .t { color: var(--hl-t); }
+
+.runbox { border: 1px solid var(--line); border-radius: 14px; margin-top: 8px; background: var(--code-bg); max-height: 46%; display: flex; flex-direction: column; }
+.runbox-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; font-size: 12px; color: var(--dim); border-bottom: 1px solid var(--line); }
+.runbox pre { margin: 0; padding: 10px; font: 13px/1.5 var(--mono); white-space: pre-wrap; overflow: auto; direction: ltr; text-align: left; }
+.runbox iframe { width: 100%; height: 180px; border: 0; background: #fff; border-radius: 0 0 14px 14px; }
+
+.roster { overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; }
+.card { display: flex; gap: 12px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
+.card.me { border-color: var(--raised); }
+.avatar { width: 42px; height: 42px; flex: none; border-radius: 12px; display: grid; place-items: center; font-weight: 700; font-size: 15px; background: hsl(var(--h, 40) 60% 18%); color: hsl(var(--h, 40) 80% 78%); border: 1px solid hsl(var(--h, 40) 40% 28%); }
+.who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.who b { font-size: 15px; font-weight: 600; }
+.who .sub { font-size: 11px; color: var(--dim); }
+.who .prev { font: 11px/1.4 var(--mono); color: var(--code-dim); white-space: pre; overflow: hidden; text-overflow: ellipsis; max-height: 32px; direction: ltr; text-align: left; }
+.acts { display: flex; gap: 6px; flex-direction: column; }
+.you { color: var(--dim); font-weight: 400; font-size: 12px; }
+.tagm { font-size: 10px; background: var(--soft); color: var(--amber); border: 1px solid var(--soft-line); border-radius: 999px; padding: 1px 7px; vertical-align: middle; }
+.hand { font-size: 14px; }
+.empty { color: var(--dim); text-align: center; padding: 24px 8px; font-size: 14px; }
+
+.voice { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 12px; }
+.orbs { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+.orb { width: 84px; display: flex; flex-direction: column; align-items: center; gap: 4px; opacity: .5; }
+.orb.on { opacity: 1; }
+.orb span { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: hsl(var(--h, 40) 60% 16%); color: hsl(var(--h, 40) 80% 76%); border: 2px solid hsl(var(--h, 40) 40% 26%); }
+.orb.on span { box-shadow: 0 0 0 3px rgba(63, 214, 192, .18); border-color: var(--teal); }
+.orb b { font-size: 11px; font-weight: 500; text-align: center; }
+.orb i { font-size: 10px; color: var(--dim); font-style: normal; }
+.ptt { width: 100%; padding: 22px; border-radius: 18px; border: 1px solid var(--line); background: var(--panel2); font-size: 17px; font-weight: 600; }
+.ptt.live { background: var(--soft); border-color: var(--teal); color: var(--teal); box-shadow: 0 0 calc(10px + var(--lv, 0) * 40px) rgba(63, 214, 192, .45); }
+.note { color: var(--dim); font-size: 12px; text-align: center; max-width: 300px; }
+
+.chat-list { flex: 1; min-width: 0; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 8px; padding: 6px 0; }
+.msg { align-self: flex-start; width: fit-content; max-width: 86%; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; display: flex; flex-direction: column; gap: 2px; }
+.msg.mine { align-self: flex-end; background: var(--mine-bg); border-color: var(--mine-line); }
+.msg b { font-size: 11px; color: hsl(var(--h, 40) 70% 70%); font-weight: 600; }
+.msg span { font-size: 15px; overflow-wrap: anywhere; }
+.msg img, .msg video, .msg iframe, .msg table { max-width: 100%; }
+.chat-form { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 100%; min-width: 0; padding: 8px 0; }
+/* the focused composer is a designed state: a warm border and a soft ring in the palette's own
+   colours, never the browser's black outline */
+.chat-form input:focus, .chat-form textarea:focus, #in-name:focus, .chat-form input:focus-visible, .chat-form textarea:focus-visible { outline: none; border-color: var(--amber); box-shadow: 0 0 0 3px var(--focus-ring, rgba(168, 98, 10, .24)); }
+.chat-form input, .chat-form textarea { flex: 1 1 auto; min-width: 0; width: 100%; background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 12px; font-size: 15px; font-family: inherit; color: var(--ink); }
+/* the composer grows with what is typed, up to four lines, then scrolls: code needs newlines */
+.chat-form textarea { resize: none; line-height: 1.45; max-height: 132px; overflow-y: auto; }
+.chat-form .send { flex: none; width: 44px; height: 44px; padding: 0; border-radius: 14px; display: grid; place-items: center; }
+.chat-form .send svg { width: 22px; height: 22px; }
+[dir="rtl"] .chat-form .send svg { transform: scaleX(-1); }
+
+.help { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.seg { display: flex; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 4px; gap: 4px; }
+.seg-btn { flex: 1; background: transparent; border: 0; padding: 9px; border-radius: 9px; color: var(--dim); font-size: 13px; }
+.seg-btn.active { background: var(--panel2); color: var(--ink); }
+.help-body { flex: 1; overflow-y: auto; padding-bottom: 16px; }
+.help-body h3 { font-size: 13px; color: var(--amber); margin: 14px 0 6px; font-weight: 600; }
+.help-body p { margin: 4px 0; font-size: 14px; }
+.help-body .why { color: var(--soft-ink); }
+.help-body .where { color: var(--dim); font-size: 12px; }
+.help-body ul { margin: 6px 0; padding-inline-start: 20px; font-size: 14px; }
+.help-body li { margin: 4px 0; }
+.ln { border-bottom: 1px solid var(--rule); padding: 8px 0; display: grid; grid-template-columns: 28px 1fr; gap: 6px; }
+.ln .n { color: var(--code-num); font: 12px/1.6 var(--mono); text-align: center; }
+.ln code { font: 12px/1.5 var(--mono); color: var(--code-dim); white-space: pre-wrap; direction: ltr; text-align: left; }
+.ln p { grid-column: 2; margin: 2px 0 0; font-size: 14px; color: var(--ink); }
+.vars .v { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--rule); font-size: 14px; }
+.vars .v b { font-family: var(--mono); color: var(--hl-s); }
+.vars .v span { color: var(--dim); font-size: 13px; }
+.hints ul { color: var(--soft-ink); }
+.err { width: 100%; background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 12px; font: 13px/1.5 var(--mono); direction: ltr; text-align: left; }
+#btn-err { margin-top: 10px; width: 100%; }
+
+/* with the keyboard up the gesture bar is covered anyway, so the bottom inset is not added a
+   second time: the composer sits on the keyboard, not 24px above it */
+html.kbd .tabs { display: none; }
+.editor-dead { margin: 24px 8px; padding: 16px; border: 1px solid var(--red); border-radius: 14px; color: var(--ink); font-size: 14px; line-height: 1.7; background: var(--panel); }
+/* the type card: what the app decided, in the person's words, with the way out right there */
+.fmt-card { display: flex; align-items: center; gap: 10px; margin-top: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel2); font-size: 13px; }
+.fmt-card .fi { width: 20px; height: 20px; flex: none; color: var(--amber); }
+.fmt-card .fi svg { width: 20px; height: 20px; }
+.fmt-card .fl { flex: 1; min-width: 0; color: var(--ink); }
+.fmt-card .fl b { font-weight: 600; }
+.fmt-card .fl span { color: var(--dim); }
+.fmt-card .fx { flex: none; background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 5px 10px; font-size: 12px; color: var(--dim); }
+.fmt-card.plain-on { border-color: var(--amber); }
+/* the bubbles: one shape per type, each with the same corner radius and the same icon family */
+.b-code { margin: 0; padding: 10px; border-radius: 10px; background: var(--code-bg); color: var(--code-ink); font: 12.5px/1.55 var(--mono); direction: ltr; text-align: left; overflow-x: auto; max-width: 100%; }
+/* the composer takes the code block's own direction while the person types code: same two
+   declarations, so what he sees and what he sends agree */
+#chat-input.code-mode { direction: ltr; text-align: left; font-family: var(--mono); }
+.b-lang { font-size: 10px; color: var(--code-dim); margin-bottom: 4px; direction: ltr; text-align: left; }
+.b-table { border-collapse: collapse; font-size: 13px; max-width: 100%; display: block; overflow-x: auto; }
+.b-table td, .b-table th { border: 1px solid var(--line); padding: 4px 8px; text-align: start; }
+.b-link, .b-file { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); font-size: 13px; word-break: break-all; }
+.b-link .bi, .b-file .bi { width: 18px; height: 18px; flex: none; color: var(--amber); }
+.b-img { display: block; max-width: 100%; border-radius: 10px; border: 1px solid var(--line); }
+.b-value { font: 600 18px/1.3 var(--mono); color: var(--amber); }
+.b-audio { width: 100%; max-width: 260px; }
+.msg .b-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.chat-form .plus { flex: none; width: 44px; height: 44px; padding: 0; border-radius: 14px; display: grid; place-items: center; background: var(--panel2); border: 1px solid var(--line); color: var(--ink); }
+.chat-form .plus svg { width: 20px; height: 20px; }
+.perm-back { position: fixed; inset: 0; background: rgba(10, 10, 12, .52); display: grid; place-items: center; padding: 20px; z-index: 60; }
+.perm { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px; width: 100%; max-width: 340px; box-shadow: 0 18px 40px rgba(0,0,0,.28); }
+.perm h3 { margin: 0 0 8px; font-size: 17px; }
+.perm p { margin: 0 0 16px; font-size: 14px; line-height: 1.65; color: var(--dim); }
+.perm-acts { display: flex; gap: 8px; }
+.perm-acts button { flex: 1; }
+.send-sheet { display: flex; flex-direction: column; gap: 8px; }
+.send-head { font-size: 15px; margin-bottom: 4px; }
+.send-row { display: flex; align-items: center; gap: 12px; background: var(--panel2); border: 1px solid var(--line); border-radius: 14px; padding: 12px; color: var(--ink); font-size: 15px; text-align: start; width: 100%; }
+.send-row .si { width: 22px; height: 22px; flex: none; color: var(--amber); }
+.send-row .si svg { width: 22px; height: 22px; }
+.send-row .st { flex: 1; }
+.send-row.off { border-color: var(--red); }
+.send-row .off-tag { font-size: 11px; color: var(--red); }
+.perm-note b { display: block; font-size: 16px; margin-bottom: 6px; }
+.perm-note p { margin: 0 0 14px; font-size: 14px; line-height: 1.65; color: var(--dim); }
+.tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border-top: 1px solid var(--line); background: var(--tab-bg); padding-bottom: max(var(--inset-bottom), 10px); padding-inline: var(--inset-right) var(--inset-left); }
+.tab { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 4px; background: transparent; border: 0; padding: 11px 4px 12px; color: var(--tab-ink); font-size: 12px; white-space: nowrap; }
+.tab.active { color: var(--amber); }
+.tab.active::before { content: ''; position: absolute; top: 0; left: 22%; right: 22%; height: 2px; background: var(--amber); border-radius: 0 0 2px 2px; }
+/* the badge used to be positioned on top of the label and covered its last letter ("Cha2"),
+   which is the one strip a student looks at without meaning to. It sits in the row now and
+   the label and the badge are laid out side by side, so neither can land on the other. */
+.badge { position: static; flex: none; min-width: 16px; height: 16px; padding: 0 5px; background: var(--red); color: #fff; border-radius: 999px; font-size: 10px; line-height: 16px; text-align: center; }
+
+.sheet { position: fixed; inset: 0; background: rgba(3, 6, 10, .66); display: flex; align-items: flex-end; z-index: 40; }
+.sheet-body { width: 100%; background: var(--panel); border-radius: 20px 20px 0 0; padding: 16px 16px calc(28px + max(var(--inset-bottom), 12px)); border-top: 1px solid var(--line); max-height: 92vh; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.sheet-body.tall { max-height: 92vh; }
+/* A toast over an open sheet covers the sheet's own text, and the text it was covering was the
+   paragraph that tells a teacher what removing a device actually does. While a sheet is open the
+   toast moves to the top of the screen instead of sitting on the sheet. */
+body.sheet-open .toast { bottom: auto; top: calc(12px + var(--inset-top)); }
+.settings { direction: inherit; }
+.settings .set-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.settings h4 { margin: 16px 0 4px; font-size: 15px; color: var(--amber); }
+.settings .set-hint { margin: 0 0 10px; color: var(--dim); font-size: 13px; line-height: 1.5; }
+.settings .picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 8px; }
+.settings .pick { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel2); color: var(--ink); font: 14px var(--sans, system-ui); text-align: start; cursor: pointer; }
+.settings .pick.on { border-color: var(--amber); box-shadow: inset 0 0 0 1px var(--amber); }
+.settings .pick b { flex: none; min-width: 20px; font: 700 13px var(--mono); color: var(--amber); }
+/* two lines instead of one cut in the middle of a word: an Arabic name has no short form here,
+     and "الحالي (كر..." is not a label, it is a defect */
+.settings .pick .nm { flex: 1; min-width: 0; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+.settings .pick .sw { flex: none; display: flex; width: 40px; height: 26px; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+.settings .pick .sw i { flex: 1; }
+.settings .pick.text { min-height: 44px; }
+.menu { display: flex; flex-direction: column; gap: 8px; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(76px + var(--inset-bottom)); background: #1d2732; border: 1px solid var(--line); color: var(--ink); border-radius: 14px; padding: 10px 14px; font-size: 13px; line-height: 1.55; z-index: 50; max-width: 88%; width: max-content; text-align: center; overflow-wrap: anywhere; }
+html.kbd .toast { bottom: calc(12px + var(--ime-bottom)); }
+.joinmsg { min-height: 18px; margin: 0; color: var(--amber); font-size: 13px; text-align: center; }
+
+@media (min-width: 720px) {
+  .app { max-width: 620px; margin: 0 auto; border-inline: 1px solid var(--line); }
+}
+
+.pybox { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.pynote { margin: 0; font-size: 13px; color: var(--dim); }
+#py-progress { margin: 0; font: 12px/1.5 var(--mono); color: var(--amber); direction: ltr; text-align: left; }
+
+/* ---- the editor: CodeMirror 6 ------------------------------------------------
+   CM6 paints plain DOM, so it takes the same tokens as the rest of the app and the
+   same one-letter token classes the panel already uses (.k .s .n .c .f .o above).
+   Nothing here matches until the editor is swapped in; it is written first so the
+   swap is a wiring change, not a styling session. Both themes come from the
+   variables, so the light block at the top of this file dresses this too. */
+.cm-editor {
+  height: 100%;
+  background: var(--code-bg);
+  color: var(--code-ink);
+  /* the mono stack first for code, then Arabic-capable families: a student writes Arabic
+     identifiers, and a font that has no Arabic glyphs falls back per character without
+     joining the letters. Naming the Arabic families makes that fallback a known one. */
+  font: 14px/22px var(--mono), "Noto Naskh Arabic", "Noto Sans Arabic", "Droid Arabic Naskh", Tahoma, sans-serif;
+}
+.cm-editor.cm-focused { outline: none; }
+.cm-editor .cm-scroller { font: inherit; line-height: 22px; direction: ltr; }
+.cm-editor .cm-content { padding: 10px 0; caret-color: var(--amber); }
+.cm-editor .cm-line { padding: 0 12px; }
+.cm-editor .cm-cursor,
+.cm-editor .cm-dropCursor { border-left: 2px solid var(--amber); }
+.cm-editor .cm-selectionBackground,
+.cm-editor.cm-focused .cm-selectionBackground,
+.cm-editor ::selection { background: rgba(255, 180, 84, .24) !important; }
+.cm-editor .cm-activeLine { background: rgba(255, 255, 255, .035); }
+.cm-editor .cm-activeLineGutter { background: rgba(255, 255, 255, .05); color: var(--dim); }
+.cm-editor .cm-gutters {
+  background: var(--code-bg);
+  border-right: 1px solid var(--line);
+  color: var(--code-num);
+  font: 12px/22px var(--mono);
+}
+.cm-editor .cm-lineNumbers .cm-gutterElement { padding: 0 8px 0 10px; min-width: 26px; }
+.cm-editor .cm-foldGutter .cm-gutterElement { color: var(--dim); padding: 0 4px; cursor: pointer; }
+.cm-editor .cm-foldPlaceholder {
+  background: var(--panel2); border: 1px solid var(--line); color: var(--dim);
+  border-radius: 6px; padding: 0 6px; margin: 0 2px;
+}
+.cm-editor .cm-matchingBracket { background: rgba(255, 180, 84, .18); outline: 1px solid var(--amber); }
+.cm-editor .cm-selectionMatch { background: rgba(255, 180, 84, .12); }
+.cm-editor .cm-placeholder { color: var(--code-dim); }
+
+/* the find and replace panel: it is the first thing a student sees when they press
+   find, so it wears the app, not the browser's grey */
+.cm-editor .cm-panels {
+  background: var(--panel); color: var(--ink); border-color: var(--line);
+}
+.cm-editor .cm-panels.cm-panels-top { border-bottom: 1px solid var(--line); }
+.cm-editor .cm-panels.cm-panels-bottom { border-top: 1px solid var(--line); }
+.cm-editor .cm-panel.cm-search { padding: 8px 10px; font: 13px/1.6 var(--sans, system-ui); }
+.cm-editor .cm-panel.cm-search label { color: var(--dim); margin-right: 10px; font-size: 13px; }
+.cm-editor .cm-textfield {
+  background: var(--panel2); border: 1px solid var(--line); border-radius: 8px;
+  color: var(--ink); padding: 6px 8px; font: inherit; outline: none;
+}
+.cm-editor .cm-textfield:focus { border-color: var(--amber); }
+.cm-editor .cm-button {
+  background: var(--panel2); border: 1px solid var(--line); border-radius: 8px;
+  color: var(--ink); padding: 6px 10px; font: inherit; cursor: pointer;
+  background-image: none; text-shadow: none;
+}
+.cm-editor .cm-button:hover { border-color: var(--amber); }
+.cm-editor .cm-panel.cm-search [name=close] {
+  color: var(--dim); font-size: 20px; line-height: 1; padding: 2px 6px;
+}
+.cm-editor .cm-panel.cm-search [name=close]:hover { color: var(--ink); }
+.cm-editor .cm-searchMatch { background: rgba(255, 180, 84, .22); }
+.cm-editor .cm-searchMatch-selected { background: rgba(255, 180, 84, .45); }
+
+/* autocomplete. The prefix is .cm-editor on purpose: CodeMirror injects its own tooltip
+   styles into the document at runtime, and an equal-specificity rule of ours loses to them. */
+.cm-editor .cm-tooltip {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  color: var(--ink); font: 13px/1.5 var(--sans, system-ui);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .35); overflow: hidden;
+}
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul { max-height: 220px; }
+.cm-tooltip.cm-tooltip-autocomplete > ul > li { min-height: 40px; display: flex; align-items: center; padding: 6px 12px; font-size: 15px; }
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li {
+  padding: 6px 10px; color: var(--ink);
+}
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected] {
+  background: var(--soft, rgba(255, 180, 84, .16)); color: var(--ink);
+}
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li .cm-completionLabel { font-family: var(--mono); }
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li .cm-completionDetail {
+  color: var(--dim); font-style: normal; margin-left: 8px; font-size: 12px;
+}
+.cm-editor .cm-tooltip .cm-completionMatchedText { color: var(--amber); text-decoration: none; }
+
+/* Bidi inside the editor. The panel wraps every quoted token in <bdi>, so a line of Arabic
+   strings reads in source order there. CodeMirror's tokens are plain spans, and without this
+   the browser treats a run of Arabic strings as one right-to-left block and reorders them:
+   the editor then disagrees with the panel, silently, in Arabic. Each token span is its own
+   bidi island, which is the same guarantee the panel gets from <bdi>. */
+.cm-editor .cm-line span { unicode-bidi: isolate; }
+
+/* the find button: no keyboard on a phone, so find and replace needs a door */
+.editor { position: relative; }
+/* lint: the message sits in a bar (touch has no hover) and the bad range is underlined */
+.ah-lintbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; direction: inherit; padding: 9px 12px; min-height: 44px;
+  font: 14px/1.5 var(--sans, system-ui); border-top: 1px solid var(--line); cursor: pointer; }
+.ah-lintbar.hidden { display: none; }
+.ah-lintbar.err { background: #fde8e6; color: #8a1c14; }
+.ah-lintbar.warn { background: #fff0d6; color: #764600; }
+.ah-lintbar b { font-weight: 700; }
+.ah-lintbar i { opacity: .7; font-style: normal; }
+.cm-editor .cm-lintRange { background-image: none !important; padding-bottom: 1px; }
+.cm-editor .cm-lintRange-error { text-decoration: underline wavy #ff5c5c; text-underline-offset: 3px; }
+.cm-editor .cm-lintRange-warning { text-decoration: underline wavy #ffb454; text-underline-offset: 3px; }
+.cm-editor .cm-gutter-lint { width: 14px; }
+.cm-editor .cm-lint-marker { width: 10px; height: 10px; }
+/* find and replace: one row, 40px targets */
+.cm-editor .cm-panel.cm-search.ah-find { padding: 6px 8px; direction: inherit; font: 14px/1.4 var(--sans, system-ui); }
+.cm-editor .cm-panel.cm-search.ah-find .ah-frow { display: flex; flex-direction: row; flex-wrap: nowrap; gap: 6px; align-items: center; margin: 0; }
+.cm-editor .cm-panel.cm-search.ah-find .ah-frow.chips { flex-wrap: wrap; }
+.cm-editor .cm-panel.cm-search.ah-find [name=close] { position: static; margin: 0; }
+.cm-editor .cm-panel.cm-search.ah-find input, .cm-editor .cm-panel.cm-search.ah-find button, .cm-editor .cm-panel.cm-search.ah-find label { margin: 0; }
+.ah-find .ah-frow + .ah-frow, .ah-find .ah-fmore { margin-top: 6px; }
+.ah-find .ah-fi { flex: 1; min-width: 0; height: 40px; padding: 0 10px; font-size: 16px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); direction: auto; }
+.ah-find .ah-fb { flex: none; width: 40px; height: 40px; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: var(--ink); font-size: 16px; line-height: 1; cursor: pointer; }
+.ah-find .ah-frow:not(.main) .ah-fb { width: auto; padding: 0 12px; font-size: 14px; }
+.ah-find .ah-fb[name=close] { border-color: transparent; font-size: 24px; }
+.ah-find .ah-fcount { display: block; color: var(--dim); font-size: 12px; margin: 4px 4px 0; min-height: 0; }
+.ah-find .ah-fcount:empty { display: none; }
+.ah-find .ah-fmore { display: none; }
+.ah-find.open .ah-fmore { display: block; }
+.ah-find.open .ah-fb[name=more] { border-color: var(--amber); }
+.ah-find .chips { flex-wrap: wrap; }
+.ah-find .ah-fchip { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 20px; font-size: 14px; color: var(--ink); }
+.ah-find .ah-fchip input { width: 20px; height: 20px; margin: 0; }
+/* files: a tab strip above the editor, a one-line form for new/rename, search results across files */
+.filebar { direction: inherit; }
+.roomwait { direction: inherit; margin: 4px 0 8px; padding: 10px 12px; border-radius: 10px; font: 14px/1.5 var(--sans, system-ui); background: #fff4de; color: #6b4a12; border: 1px solid #f0d9a8; }
+.roomwait.hidden { display: none; }
+.roomwait.loading::before { content: '⏳ '; }
+.roomwait.empty { background: #eef3f8; color: #33506b; border-color: #cddce9; }
+.ftabs { display: flex; gap: 6px; overflow-x: auto; padding: 6px 2px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.ftabs::-webkit-scrollbar { display: none; }
+.ftab { flex: none; min-height: 40px; max-width: 180px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: var(--dim); font: 600 14px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; direction: ltr; }
+.ftab.active { color: var(--ink); border-color: var(--amber); background: rgba(255, 180, 84, .12); }
+.ftab.add { width: 44px; padding: 0; font-size: 22px; font-family: var(--sans); }
+.fform { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 2px 2px 8px; }
+.fform .fname { flex: 1; min-width: 120px; height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; font: 16px var(--mono); background: #fff; color: var(--ink); }
+.fform .fbtn { min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: var(--ink); font: 14px var(--sans); cursor: pointer; }
+.fform .fbtn.primary { border-color: var(--amber); }
+.fform .fbtn.danger { color: #b3261e; border-color: #e3a29d; }
+.fform .fmsg { flex-basis: 100%; color: #b3261e; font-size: 13px; }
+.fform .fmsg:empty { display: none; }
+.searchall { direction: inherit; max-height: 220px; overflow-y: auto; margin: 4px 0 8px; border: 1px solid var(--line); border-radius: 10px; }
+.searchall.hidden { display: none; }
+.searchall .sa-head { padding: 8px 12px; color: var(--dim); font-size: 13px; }
+.searchall .sa-hit { display: flex; gap: 10px; width: 100%; min-height: 44px; align-items: center; padding: 6px 12px; border: 0; border-top: 1px solid var(--line); background: transparent; color: var(--ink); text-align: start; cursor: pointer; }
+.searchall .sa-file { flex: none; font: 600 13px var(--mono); color: var(--amber); direction: ltr; }
+.searchall .sa-text { flex: 1; font: 13px var(--mono); direction: ltr; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cm-find {
+  position: absolute; inset-inline-end: 10px; inset-block-end: 10px;
+  width: 40px; height: 40px; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--panel2); color: var(--dim);
+  font: 22px/1 var(--sans, system-ui); cursor: pointer; z-index: 5;
+  display: grid; place-items: center;
+}
+.cm-find:hover, .cm-find:focus-visible { color: var(--amber); border-color: var(--amber); }
+.cm-fmt { inset-block-end: 58px; font-size: 13px; font-weight: 700; font-family: var(--sans, system-ui); }
+
+.rooms-head{display:flex;align-items:center;gap:8px;margin:14px 0 6px;font-size:13px;color:var(--dim)}
+.room-row{display:flex;align-items:center;gap:10px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--panel);width:100%;text-align:start;font:inherit;color:var(--ink)}
+.room-row .nm{flex:0 1 auto;font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.room-row .tagid{flex:none}
+.room-row .ct{font-size:12px;color:var(--dim);display:flex;align-items:center;gap:5px;margin-inline-start:auto}
+.room-row .ct i{width:7px;height:7px;border-radius:50%;background:var(--teal);display:block}
+.room-row .ct.idle i{background:var(--dim)}
+.room-empty{font-size:13px;color:var(--dim);padding:8px 2px;line-height:1.6}
+.room-row .tagid{font-family:var(--mono);letter-spacing:.12em;font-size:12px;color:var(--dim)}
+/* numbers, a user agent string and selector names: laid out left to right on purpose, and
+   wrapped rather than cut, so a narrow phone can still read the whole line */
+.settings .diag{margin:0 0 10px;padding:10px 12px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;font:12px/1.6 var(--mono);color:var(--dim);white-space:pre-wrap;word-break:break-word;direction:ltr;text-align:left}
+
+/* the update sheet: a quiet row, a bar while it downloads, and words that name the state */
+.upd-title { font-weight: 600; margin-bottom: 6px; }
+.upd-body { color: var(--dim); font-size: 14px; line-height: 1.65; margin-bottom: 12px; }
+.upd-body b { color: var(--ink); }
+.upd-dim { color: var(--foot-ink); font-size: 13px; }
+.upd-bar { margin-top: 10px; height: 6px; border-radius: 999px; background: var(--panel2); overflow: hidden; }
+.upd-bar i { display: block; height: 100%; background: var(--amber); border-radius: 999px; transition: width .2s linear; }
+#btn-menu { position: relative; }
+#btn-menu.has-upd::after { content: ''; position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--amber); }
+/* the same offer as the room's menu row, in a place a person reaches without a room */
+.upd-join { display: flex; align-items: center; gap: 8px; width: 100%; text-align: start; background: var(--soft); border: 1px solid var(--soft-line); color: var(--amber); border-radius: 12px; padding: 10px 12px; font-size: 14px; margin: 0 0 14px; }
+.upd-join.quiet { background: transparent; border-color: var(--line); color: var(--dim); }
+.upd-join b { font-weight: 600; }
+.upd-join .sp { flex: 1; }
+.upd-join .go { font-size: 13px; color: var(--amber); }
+.upd-join.quiet .go { color: var(--dim); }
+/* the last two characters of the room code: two rooms made in the same minute share a clock name,
+   and this is what keeps them two different rows without asking anyone to coordinate */
+.tagid { font: 11px/1 var(--mono); color: var(--foot-ink); letter-spacing: .06em; }
+ فوق في الـ head. البلوك أنضف لأنه بيتكتب مرة وبيتطبق على كل العناصر اللي ليها نفس الـ class.',
+           'القاعدة: اختار العنصر بالـ class (زي class="note")، واكتب في الـ style .note { color: #8a6a1f; } - النقطة قبل الاسم معناها "class".'],
+      en: ['CSS goes in two places: inside the tag with style="...", or in a <style> block up in the head. The block is cleaner: write it once and it applies to every element with the same class.',
+           'The rule: give the element a class (class="note") and write .note { color: #8a6a1f; } in the style block - the dot before the name means "class".']
+    },
+    example: {
+      ar: ['<style>.note { color: #8a6a1f; font-size: 18px; }
+.note { color: #8a6a1f; font-size: 18px; }

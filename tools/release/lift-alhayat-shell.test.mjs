@@ -15,9 +15,9 @@ import { chrome, serve, connect, measure, report } from './lift-press.mjs';
 const argv = process.argv.slice(2);
 const opt = (n, d = null) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : d; };
 const plant = argv.includes('--plant-failure');
-const dir = opt('--dir');
-const opener = opt('--open', null);
-if (!dir) { console.log('COULD-NOT-MEASURE: the Al-Hayat shell is not in this checkout; pass --dir at a built site tree'); process.exit(3); }
+/* Default: the fixture that ships with this repository - the shell's real stylesheet with the real
+   composer markup around a real .primary.send button. --dir overrides it with a built site tree. */
+const dir = opt('--dir', 'tools/release/fixtures/alhayat-shell');
 if (!fs.existsSync(path.join(dir, 'index.html'))) { console.log('COULD-NOT-MEASURE: no index.html in ' + dir); process.exit(3); }
 
 const strip = (rel, text) => plant && rel.endsWith('.html')
@@ -34,7 +34,7 @@ try {
      therefore reports COULD-NOT-MEASURE (exit 3) unless the run can reach that state - it never forces
      the pane open with injected styles, because a page state the product cannot reach proves nothing. */
   for (const theme of ['dark', 'light']) {
-    const m = await measure(send, { url, selector: '#chat-send', theme, mount: null });
+    const m = await measure(send, { url, selector: '#chat-send', theme });
     const label = theme + ' send key';
     cases.push({ name: label + ': rests level', ok: m.rest.transform === 'matrix(1, 0, 0, 1, 0, 0)', detail: m.rest.transform });
     cases.push({ name: label + ': drops exactly 3px held', ok: Math.abs(m.travel - 3) < 0.05, detail: 'travel ' + m.travel });
