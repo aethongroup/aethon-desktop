@@ -199,9 +199,33 @@ for (const code of codes) {
 }
 const enKeys = Object.keys(en);
 if (!packs.size) fail(3, 'read no pack in ' + C.dir + ' beside ' + refPath + ': nothing to measure');
+/* A cell identical to its English source is not a translated cell: it is English wearing a locale name, and
+   nothing flags it, which is worse than an absent key. --english-is-missing counts those as short, with two
+   exceptions that are not untranslated work: a value with no letters in it ("{n} ms", "1.0.3") and a value that
+   is the product's own name. */
+/* The prover's own gate, read from the prover: a source of two sense words or fewer is a label to it, and a
+   label's round trip lands on a synonym as often as the word, so it is skipped rather than proven. Asking before
+   the call is the difference between a run that fills cells and a run that spends its slice on holds. */
+const isLabel = (v) => senseWords(v).length <= 2;
+const ENGLISH_IS_MISSING = argv.includes('--english-is-missing');
+const BRANDS = new Set(['cortex', 'lucid', 'prism', 'orion', 'eon', 'sentrix', 'ident', 'stash', 'datum', 'aethon', 'ferry', 'forge', 'almahdy']);
+const isUntranslated = (k, v) => {
+  if (v === undefined) return true;
+  if (!ENGLISH_IS_MISSING) return false;
+  const src = en[k];
+  if (String(v) !== String(src)) return false;
+  if (!/[\p{L}]/u.test(String(v))) return false;
+  if (BRANDS.has(String(v).trim().toLowerCase())) return false;
+  return senseWords(v).length > 0;
+};
 const missing = new Map(enKeys.map((k) => [k, []]));
-for (const [code, pack] of packs) for (const k of enKeys) if (pack[k] === undefined) missing.set(k, missing.get(k).concat(code));
-const shortKeys = [...missing.entries()].filter(([, v]) => v.length).sort((a, b) => b[1].length - a[1].length || (a[0] < b[0] ? -1 : 1));
+for (const [code, pack] of packs) for (const k of enKeys) if (isUntranslated(k, pack[k])) missing.set(k, missing.get(k).concat(code));
+/* Labels first: a label sits on a button and a wrong one is broken, where a bad sentence is embarrassing.
+   Inside each group the keys short in the most packs come first. */
+const shortKeys = [...missing.entries()].filter(([, v]) => v.length).sort((a, b) => {
+  const la = isLabel(en[a[0]]) ? 0 : 1, lb = isLabel(en[b[0]]) ? 0 : 1;
+  return la - lb || b[1].length - a[1].length || (a[0] < b[0] ? -1 : 1);
+});
 const cellsShort = shortKeys.reduce((n, [, v]) => n + v.length, 0);
 const packsShort = new Set(shortKeys.flatMap(([, v]) => v)).size;
 console.log('tree: ' + C.dir + ' @ ' + COMMIT + '; read ' + packs.size + ' of ' + codes.length + ' pack(s) beside '
@@ -228,10 +252,6 @@ if (recEntries.length) {
 /* The prover cannot prove a one-word label: a round trip through another language and back lands on a synonym
    as often as the word itself, so `skipped/short-label` is the verdict and a fill that counted those as filled
    would be claiming proof it does not have. They are counted here and not filled. */
-/* The prover's own gate, read from the prover: a source of two sense words or fewer is a label to it, and a
-   label's round trip lands on a synonym as often as the word, so it is skipped rather than proven. Asking before
-   the call is the difference between a run that fills cells and a run that spends its slice on holds. */
-const isLabel = (v) => senseWords(v).length <= 2;
 const labelKeys = shortKeys.filter(([k]) => isLabel(en[k]));
 const provableKeys = shortKeys.filter(([k]) => !isLabel(en[k]));
 const labelCells = labelKeys.reduce((n, [, v]) => n + v.length, 0);
@@ -287,6 +307,9 @@ const UA = { 'content-type': 'application/json', accept: 'application/json', 'us
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let refusedAll = false;
 let emptyStreak = 0;
+/* The route's own refusal, kept verbatim: a day that produced nothing must say whether it was refused or silent,
+   because a silent zero and a spent allocation look identical in a log. */
+let refusal = null;
 const EMPTY_STREAK_STOP = Number(opt('empty-stop', '5'));
 async function post(route, body) {
   for (let a = 0; a < 3; a++) {
@@ -508,6 +531,11 @@ if (WRITE) {
   for (const w of written) delete refusals[PRODUCT][w.code + '|' + w.key];
   fs.writeFileSync(REFUSALS, JSON.stringify(refusals, null, 1) + '\n');
 }
+if (refusal) {
+  console.log('REFUSED: the route answered ' + refusal.code + ' (' + refusal.reason + ') at ' + refusal.at
+    + ': this run spent nothing and filled nothing. Cloudflare does not tell the worker when the allocation'
+    + ' resets, so the first call that succeeds is the reset signal.');
+}
 const by = {};
 for (const h of held) by[h.why] = (by[h.why] || 0) + 1;
 console.log('written ' + written.length + ', held ' + held.length + (WRITE ? '' : ' (dry run, nothing saved)'));
@@ -533,5 +561,5 @@ try {
   console.log('  (a floor, not the account total: a caller that does not book is invisible here)');
 } catch (e) {}
 
-fs.writeFileSync('/tmp/daily-fill-' + PRODUCT + '.json', JSON.stringify({ product: PRODUCT, write: WRITE, written, held }, null, 1) + '\n');
+fs.writeFileSync('/tmp/daily-fill-' + PRODUCT + '.json', JSON.stringify({ product: PRODUCT, write: WRITE, tree: C.dir, tree_commit: COMMIT, refusal, written, held }, null, 1) + '\n');
 process.exit(0);
