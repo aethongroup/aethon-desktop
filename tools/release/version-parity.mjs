@@ -24,6 +24,8 @@ import { readFileSync, existsSync, mkdtempSync, writeFileSync, rmSync } from 'no
 import { dirname, resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
+import { derive } from './router-families.mjs';
+import { RETIRED_PREFIXES } from './datum-dl-worker/retired-prefixes.mjs';
 
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 
@@ -56,54 +58,47 @@ function belongsTo(product, release) {
 // old table measured a family that stopped carrying the product and reported mac at 1.11.8 while
 // the feed served 1.12.14. derive-downloads --self-test now compares this table against the
 // router's, platform by platform, so the same staleness cannot come back unnoticed.
-export const PRODUCTS = {
-  // mac is the router's answer, not the -mac- family alone: prefixesFor('mac') returns p.mac.concat(p.desk),
-  // because the pipelines put the dmgs in the desktop release. A table that lists only the -mac- family
-  // reads a build two releases old and calls it drift - that was eon at 1.11.8 and prism at 1.0.68 while
-  // the feed served 1.12.17 and 1.0.122.
-  forge: { desk: ['forge-desktop-v'], mac: ['forge-mac-v', 'forge-desktop-v'], android: ['forge-android-v', 'forge-v'], web: ['forge-web-v'] },
-  eon: { desk: ['eon-desktop-v'], mac: ['eon-mac-v', 'eon-desktop-v'], android: ['eon-android-v'], web: ['eon-web-v'] },
-  // lucid-desktop-mac-v joins the mac list here in the same push that added it to the router: the feed's
-  // mac row was resolving from it while parity did not know the family, so the parity self-test refused
-  // the generation and the download page could not deploy. Deriving this table from the router's own
-  // PRODUCTS is the real fix and is parked; this line is what unblocks the page tonight.
-  lucid: { desk: ['lucid-desktop-v'], mac: ['lucid-mac-v', 'lucid-desktop-mac-v', 'lucid-desktop-v'], android: ['lucid-android-v'], web: ['lucid-web-v'] },
-  ident: { desk: ['ident-v', 'sentrix-v'], mac: ['ident-mac-v', 'sentrix-mac-v', 'ident-v', 'sentrix-v'], android: ['ident-android-v', 'sentrix-android-v'], web: ['ident-web-v', 'sentrix-web-v'] },
-  prism: { desk: ['prism-v', 'prism-desktop-v'], mac: ['prism-mac-v', 'prism-v', 'prism-desktop-v'], android: ['prism-android-v'], web: ['prism-web-v'] },
-  // omniverse-desktop-v is here because the router declares it retired for cortex/desk and cortex/mac
-  // (RETIRED_PREFIXES in tools/release/datum-dl-worker/retired-prefixes.mjs, which is tooling data and not part of the shipped script). On 2026-12-14 this prefix was added to parity alone, the two
-  // tables then disagreed, and it was reverted; now both read one declaration, and the generator refuses
-  // a generation where they differ. Without it a cut under the real retired prefix (omniverse-desktop-v,
-  // v3.1.1 on 30 November) was invisible: it read as a lag that never heals.
-  cortex: { desk: ['cortex-desktop-v', 'omniverse-v', 'omniverse-desktop-v'], mac: ['cortex-desktop-v', 'omniverse-v', 'omniverse-desktop-v'], android: ['cortex-android-v'], web: null },
-  almahdy: { android: ['almahdy-android-v'] },
-  // The hub, claimed in the router on 2026-12-16 so its Linux and Windows packages could be served. It is here
-  // for the same reason every other product is: a product nobody enumerates cannot be reported behind, and the
-  // parity self-test compares this table to the router's families on every run. android joins it in the same
-  // push that added it to the router: hub-v1.1.0 carries DATUM-1.1.0.apk on the desktop tag, so the same
-  // family answers the android route and this row has to measure that family rather than omit it.
-  hub: { desk: ['hub-v'], mac: ['hub-v'], android: ['hub-v'] },
-  // Four products had releases and no row here, so they were absent from parity rather than lagging in
-  // it - the quieter fault, because a product nobody enumerates cannot be reported behind. Each family
-  // below is taken from the workflow that creates the tag (nur-desktop.yml, alhayat-desktop.yml, and the
-  // router's own table for ferry), not from a release list.
-  nur: { desk: ['nur-desktop-v'], mac: ['nur-desktop-v'], android: ['nur-android-v'] },
-  alhayat: { desk: ['alhayat-desktop-v'], mac: ['alhayat-desktop-v'], android: ['alhayat-android-v'] },
-  // FERRY is hidden from the site by the owner's rule and its versions are content hashes, so a cut is
-  // unparsed rather than guessed - which is the honest answer for a family whose tags carry no order.
-  ferry: { desk: ['ferry-v'], mac: null, android: ['ferry-android-v', 'ferry-v'] },
-  orion: { android: ['orion-android-v'], desk: ['orion-desktop-v'] },
-  // REDLINE releases from aethongroup/redline-downloads with bare "v" tags. It is measured against that
-  // repository - a product is read from where it releases - and the "v" prefix is safe only because a
-  // candidate release has to name the product before it counts (belongsTo): aethon-desktop carries a real
-  // v1.8.5 whose assets are Sentrix builds, and a version comparison alone read it as REDLINE 1.8.5.
-  // REDLINE moved off the bare "v" on 2026-12-18: the family now names the kind, and "v" stays listed
-  // while the seven v0.8.* releases are still the newest anything can serve. This table is compared
-  // against the router's own PRODUCTS by derive-downloads --self-test, so it has to move in the same push
-  // as the router - it did not, and the page generation refused on redline/desk, redline/mac and
-  // redline/android until it did.
-  redline: { desk: ['redline-desktop-v', 'v'], mac: ['redline-mac-v', 'v', 'redline-desktop-v'], android: ['redline-android-v', 'v'] },
+/* DERIVED FROM THE ROUTER, NOT KEPT BESIDE IT.
+ *
+ * This table used to be hand-written, and on 2026-12-18 that cost the page an hour: REDLINE's prefixes
+ * changed in worker.js and in router-families.json, and this copy still said ["v"], so derive-downloads'
+ * parity self-test refused the generation on all three REDLINE platforms. Three hand-kept copies of one
+ * fact is how the same hour gets lost twice, so the prefixes are now read from the router's own source at
+ * load time through router-families.derive() - the same function its record is written from - and the
+ * retired names come from the one declaration the router and this file share.
+ *
+ * What stays hand-written is the thing that is not a router fact: WHICH products get a parity row. stash,
+ * orion-sim and cortex-full are reachable and unadvertised routes rather than products on a row, and that
+ * is a product decision, not a family. It is the only list left here.
+ *
+ * The drift check stays, one level out: router-families.json is a committed record compared back to the
+ * router by `node tools/release/router-families.mjs --check`, so a stale artifact still fails - and the
+ * prefixes themselves can no longer disagree, because there is only one copy.
+ */
+const ROW_PRODUCTS = ['forge', 'eon', 'lucid', 'ident', 'prism', 'cortex', 'redline', 'almahdy', 'hub', 'nur', 'alhayat', 'ferry', 'orion'];
+
+/* The router's RAW families, not the per-platform answers: the drift control in derive-downloads compares
+   desk against p.desk, android against p.android, web against p.web, and mac against p.mac.concat(p.desk)
+   because the pipelines put the dmgs in the desktop release. Deriving the per-platform answers instead
+   made the two disagree about lucid/desk and read a ferry/mac family the router does not declare - which
+   is the control doing its job on my first attempt at this, not a reason to weaken it. */
+const ROUTER_RAW_FAMILIES = (await derive()).raw;
+const union = (...lists) => {
+  const out = [...new Set(lists.flat().filter(Boolean))];
+  return out.length ? out : null;
 };
+export const PRODUCTS = Object.fromEntries(ROW_PRODUCTS.map((product) => {
+  const f = ROUTER_RAW_FAMILIES[product] || {};
+  const retired = RETIRED_PREFIXES[product] || {};
+  /* A platform the router declares as null stays null here: the control treats a null as "no such family"
+     and a list as a family to compare, so inventing a list for one would fail it. */
+  return [product, {
+    desk: f.desk ? union(f.desk, retired.desk || []) : null,
+    mac: f.mac ? union(f.mac, f.desk || [], retired.mac || []) : null,
+    android: f.android ? union(f.android, retired.android || []) : null,
+    web: f.web ? union(f.web) : null
+  }];
+}));
 
 /* What this table does not read, and why, in one place so the gap is named rather than implied:
    - redline: it releases from aethongroup/redline-downloads, and this file is handed one repository's
