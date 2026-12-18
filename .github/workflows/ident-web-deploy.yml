@@ -69,6 +69,12 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Build the console bundle the pages are derived from
+        # THIS LEG OWNS THE BUNDLE, SO IT BUILDS IT. generated-copies stopped building it on 2026-12-18 - a gate
+        # that repairs its own finding has no verdict - and this leg had been relying on that build to have a
+        # dist/ to compare the pages against. Without this step it reports COULD-NOT-RUN for the bundle and the
+        # desk page, which is honest and useless: the lane that produces the bundle is this one.
+        run: node ident-console/build.mjs
       - name: Every generated copy is the one its source builds
         # On 2026-12-18 this was the only thing that noticed: ident-web/index.html had been restamped and
         # android/sentrix/assets/index.html had not, so the APK would have shipped a page claiming a build the

@@ -247,8 +247,10 @@ jobs:
           # products.json beside itself and __file__ resolved through the symlink into forge's tree, where there
           # is no such file. Linking the directory keeps the tool single-sourced and keeps it able to read its
           # own declaration.
+          rm -rf /tmp/forge-src/tools/release
           mkdir -p /tmp/forge-src/tools
           ln -sfn "$GITHUB_WORKSPACE/tools/release" /tmp/forge-src/tools/release
+          test -f /tmp/forge-src/tools/release/build-id.py || { echo "COULD-NOT-RUN: the link to the harness's tools/release did not land, so the stamp has no build-id tool"; exit 3; }
           BUILD_ID_PY="$GITHUB_WORKSPACE/tools/release/build-id.py" node tools/stamp-version.mjs public "$SHA"
           node tests/check-provenance-docs.mjs "$SHA"
           cp /tmp/forge-src/public/version.json /tmp/stage/public/version.json
