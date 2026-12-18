@@ -1,173 +1,177 @@
 {
-  "why": "Every surface this fleet serves from Cloudflare Pages, and the repository that owns it. The provenance check reads the host and then reads the owner's deployment record; a surface missing from this file is a surface nothing watches, so a new surface is added here in the commit that creates it.",
-  "account_env": "CLOUDFLARE_ACCOUNT_ID",
-  "record_default": "tools/ci/surface-deployments.jsonl",
-  "control": {
-    "route": "https://datumhq.pages.dev/version.json",
-    "why": "The independent route assert-pages-api.sh asks when a target answers HTML or 404, so a Functions outage on the whole account cannot be read as a deployment that carried no bundle. It lives here rather than in a repository variable because a value the gate cannot run without should be reviewable in a diff: until 2026-12-16 it was a variable, and the al-Mahdy gate store run 49848350129 could not measure anything at all because nobody had typed it into a settings page. datumhq is deployed from aethongroup/site-datum, not from this repository, and it answers a JSON version document, so it is a route this fleet's own deploys do not move. ASSERT_PAGES_API_CONTROL overrides it for a run that needs a different control."
+ "why": "Every surface this fleet serves from Cloudflare Pages, and the repository that owns it. The provenance check reads the host and then reads the owner's deployment record; a surface missing from this file is a surface nothing watches, so a new surface is added here in the commit that creates it.",
+ "account_env": "CLOUDFLARE_ACCOUNT_ID",
+ "record_default": "tools/ci/surface-deployments.jsonl",
+ "control": {
+  "route": "https://datumhq.pages.dev/version.json",
+  "why": "The independent route assert-pages-api.sh asks when a target answers HTML or 404, so a Functions outage on the whole account cannot be read as a deployment that carried no bundle. It lives here rather than in a repository variable because a value the gate cannot run without should be reviewable in a diff: until 2026-12-16 it was a variable, and the al-Mahdy gate store run 49848350129 could not measure anything at all because nobody had typed it into a settings page. datumhq is deployed from aethongroup/site-datum, not from this repository, and it answers a JSON version document, so it is a route this fleet's own deploys do not move. ASSERT_PAGES_API_CONTROL overrides it for a run that needs a different control."
+ },
+ "surfaces": [
+  {
+   "surface": "datum-dl",
+   "project": "datum-dl",
+   "repo": "aethongroup/aethon-desktop",
+   "workflow": "downloads-page.yml",
+   "doc": "https://datum-dl.pages.dev/build.json"
   },
-  "surfaces": [
-    {
-      "surface": "datum-dl",
-      "project": "datum-dl",
-      "repo": "aethongroup/aethon-desktop",
-      "workflow": "downloads-page.yml",
-      "doc": "https://datum-dl.pages.dev/build.json"
-    },
-    {
-      "surface": "datumhq",
-      "project": "datumhq",
-      "repo": "aethongroup/site-datum",
-      "workflow": "",
-      "records_itself": true,
-      "records_itself_why": "From 2026-12-16 site-datum writes this surface's line itself: tools/deploy.sh records the deployment immediately after its upload returns and commit-record.sh pushes the line, so the owner's record is the writer. The clock below skips it because a fallback that can also write is how two records start disagreeing about one deployment - it stays here as the surface's declaration, and provenance-check still reads it (the owner's record first, the writer's only if the owner's has no line).",
-      "doc": "https://datumhq.pages.dev/version.json"
-    },
-    {
-      "surface": "lucid-aethon",
-      "project": "lucid-aethon",
-      "repo": "aethongroup/aethon-desktop",
-      "workflow": "lucid-web-deploy.yml",
-      "doc": "https://lucid-aethon.pages.dev/version.json"
-    },
-    {
-      "surface": "prism-axd",
-      "project": "prism",
-      "repo": "aethongroup/aethon-desktop",
-      "workflow": "prism-web-deploy.yml",
-      "host": "prism-axd.pages.dev",
-      "doc": "https://prism-axd.pages.dev/version.json",
-      "_doc_note": "version.json is stamped by the deploy - the tree carries prism/desk-src/app/version.json with build, version and source_commit all 'unstamped' - and the host serves it stamped. But the stamped document names no run and no time, so a reader cannot tell it from a committed copy, which is the property that made FORGE's version.json name the wrong commit. prism serves no build.json, so there is no second document to read; carried in served-doc-commit-debt.txt until the stamp writes the run or the time it wrote it."
-    },
-    {
-      "surface": "cortex-datum",
-      "project": "cortex-datum",
-      "repo": "aethongroup/aethon-desktop",
-      "workflow": "cortex-web-deploy.yml",
-      "doc": "https://cortex-datum.pages.dev/build.json",
-      "_doc_note": "build.json, not version.json: measured 2026-12-17, the tree's cortex/desk-src/app/version.json names source_commit 405224c8 and the host serves one naming 8f2fc028, so the deploy stamps that file - but the stamped document carries no run or time, so a reader cannot tell it from a committed copy. build.json is written by the deploy and names generated.",
-      "note": "The fleet inventory also carried a second entry under `omniverse-6av`, CORTEX's project before it moved, marked not_on_this_account: true with a note that this check cannot see it. That project is deleted and its DNS does not resolve, so the entry declared a surface nothing serves and nothing could ever read, next to this entry that already named the live host. Removed 2026-12-17; the surface list and tools/ci/served-doc-commit-debt.txt carry one entry per surface, and this is CORTEX's."
-    },
-    {
-      "surface": "aethongroup",
-      "project": "aethongroup",
-      "repo": "aethongroup/site-datum",
-      "workflow": "",
-      "note": "measured 2026-12-16 12:39Z: the token DOES read this project - the provenance check reported its newest deployment 8663c204 on 872da494 - so the 2026-12-15 not_on_this_account note was a token that could not see it, and the clock records it like the others"
-    },
-    {
-      "surface": "aethonforge",
-      "project": "aethonforge",
-      "repo": "aethongroup/aethon-desktop",
-      "workflow": "forge-site-deploy.yml",
-      "note": "published from forge-desk-src/app in this repository; measured 2026-12-16 that the project IS on this account (the earlier not_on_this_account note was a token that could not see it)",
-      "doc": "https://aethonforge.pages.dev/build.json",
-      "_doc_note": "build.json, not version.json: measured 2026-12-17, the host serves version.json naming source_commit 4c96fa19 and build.json naming source_commit f069528 with run_id 49750243064. version.json is committed in the tree - the deploy published it, it did not produce it - and 4c96fa19 has no run on it at all, which is what made a first reading call this surface unattributable. build.json is the document the deploy writes, so it is the one that answers where the build came from."
-    },
-    {
-      "surface": "aethon-eon",
-      "project": "aethon-eon",
-      "repo": "aethongroup/eon",
-      "workflow": "",
-      "doc": "https://aethon-eon.pages.dev/version.json"
-    },
-    {
-      "surface": "alhayat-789",
-      "project": "alhayat",
-      "repo": "aethongroup/aethon-desktop",
-      "workflow": "alhayat-pointer-site.yml",
-      "host": "alhayat-789.pages.dev",
-      "doc": "https://alhayat-789.pages.dev/version.json"
-    },
-    {
-      "surface": "nur-bpc",
-      "project": "nur",
-      "repo": "aethongroup/nur-web",
-      "workflow": "",
-      "host": "nur-bpc.pages.dev",
-      "doc": "https://nur-bpc.pages.dev/version.json"
-    },
-    {
-      "surface": "almahdy-store",
-      "project": "almahdy-store",
-      "repo": "aethongroup/aethon-desktop",
-      "workflow": "almahdy-site-deploy.yml",
-      "vendored": true,
-      "source_repo": "aethongroup/almahdy",
-      "not_on_this_account": true,
-      "note": "the product is vendored into aethon-desktop at almahdy-store-src and deployed by almahdy-site-deploy.yml here, which writes the record line into this repository (changed 2026-12-16, was aethongroup/almahdy with no workflow). The host is still not one of the ten projects on the account CF_API_TOKEN reads - measured 2026-12-15 - so this check cannot see its deployments until that account has a token here",
-      "doc": "https://almahdy-store.pages.dev/version.json"
-    },
-    {
-      "surface": "orion-2t5",
-      "project": "orion",
-      "repo": "aethongroup/orion-web",
-      "workflow": "orion-web-deploy.yml",
-      "host": "orion-2t5.pages.dev",
-      "doc": "https://orion-2t5.pages.dev/version.json"
-    },
-    {
-      "surface": "datum-legal",
-      "project": "datum-legal",
-      "repo": "aethongroup/site-datum",
-      "workflow": "",
-      "_cnr_note": "Measured 2026-12-17: the clock records this surface from the host, and the run that deployed it lives in aethongroup/site-datum, which this repository's listener cannot read. So its line can carry no run id, and the check must say that rather than imply a missing run. Owner and date are here because a surface nobody can read needs both, or the run is red.",
-      "_record_note": "The clock records this surface from the host, and the run that deployed it lives in aethongroup/site-datum. Since 2026-12-17 tools/ci/record-deployment.mjs asks that repository for the successful run on the commit the host is serving and names it, so this surface's line carries a run id like every other. No exception is declared: if the run cannot be named the check is red and says so, which is the point of the rule.",
-      "unverified_accepted_by": "the release lane owner (accepted in this file, 2026-12-17)",
-      "unverified_until": "2026-12-24"
-    },
-    {
-      "surface": "alhayat-room",
-      "project": "",
-      "kind": "worker",
-      "repo": "aethongroup/aethon-desktop",
-      "workflow": "alhayat-room-web-deploy.yml",
-      "doc": "https://alhayat-room.aethongroup.workers.dev/version/web.json",
-      "_note": "Not a Pages project: this surface is a Worker, so it has no deployment id to read. The record reads the document the Worker serves (/version/web.json) and carries kind: worker, because its deployment_id is the build the host serves and not a Pages deployment id."
-    },
-    {
-      "surface": "majlis",
-      "project": "",
-      "kind": "worker",
-      "repo": "aethongroup/aethon-desktop",
-      "workflow": "",
-      "doc": "",
-      "_note": "Not a Pages project and not deployed by a workflow: majlis-rooms.aethongroup.workers.dev is a Worker whose web build is uploaded by hand, so there is no run to trace even in principle. Declared here on 2026-12-17 because it was live and serving - rooms, members, messages - and absent from this file, which meant nothing watched it and nothing would ever have said so. It serves no document: every path, /version.json and /build.json included, answers 200 with the app's own HTML from a catch-all route, so a reader that looks at a status code alone would call that a readable document. Until it serves a JSON version document naming its build and the commit it was built from, the only place its build can be read is the Cloudflare Workers deployment list, and that read needs a token with Workers read on this account.",
-      "doc_required": "https://majlis-rooms.aethongroup.workers.dev/version/web.json",
-      "_doc_required_note": "The document this Worker must serve before it can be attributed from the host: build, commit and the time it was written, the same shape alhayat-room serves at /version/web.json. It serves none today - every path answers the app's HTML from a catch-all route - so this is the requirement, not a fact, and tools/ci/served-doc-commit.sh carries it until the Worker serves it."
-    }
-  ],
-  "_note_projects": "The project name is NOT the pages.dev host name: the account lists prism, alhayat, nur and orion, whose hosts are prism-axd, alhayat-789, nur-bpc and orion-2t5. Measured from /accounts/<acct>/pages/projects on 2026-12-15 with --projects; a name that is not a project answers 404 exactly like a token that cannot read one.",
-  "unrecorded_deployments": {
-    "_note": "Deployments that are live and carry no record line, named here so the gap is visible instead of silent. This is a declaration about a deployment, not a record of one: nothing in this file makes a deployment traceable, and provenance-check does not read this key yet - it is here so the next person who opens the check, or asks why a host answers that nothing accounts for, finds the answer already written down. An entry is removed when the deployment it names is gone, not when someone writes a line for it. datumhq's record file is site-datum's own tools/ci/surface-deployments.jsonl, not this repository's. STATE AS OF 2026-12-17: the cause is closed. downloads-page.yml's site job now passes CF_API_TOKEN and CLOUDFLARE_ACCOUNT_ID to site-datum's deploy, which is what record-deployment.mjs reads, so datumhq deployments from that job are recorded from that commit on. The two entries below are the ones that went out before it and stay named as history.",
-    "8dd9d6b2-8871-4316-bc7c-211cf2d4f739": {
-      "surface": "datumhq",
-      "live_url": "https://8dd9d6b2.datumhq.pages.dev",
-      "commit": "dac0013ae4f6ed0b6f4cea304d83ea1c63cfe48b",
-      "created": "2026-12-16T23:16:56Z",
-      "shipped_by_run": 49926113914,
-      "shipped_by_workflow": "downloads-page.yml, job 'site (site-datum main, not this run's commit)'",
-      "why": "The upload succeeded and the record did not. site-datum's tools/deploy.sh ran tools/ci/record-deployment.mjs straight after the upload returned; the recorder refused and the shell captured its answer into a variable, so the run printed 'DEPLOY LANDED, NOT RECORDED: ... (the reason is on the line above)' and the line above was wrangler's 'Deployment complete!'. The reason is known now: site-datum 4d09807 made the deploy print what the recorder said, and the next datumhq deploy from this job (f0788410) printed it - \"COULD-NOT-RUN: the host cannot be asked without CF_API_TOKEN (or CLOUDFLARE_API_TOKEN) and CLOUDFLARE_ACCOUNT_ID, and this run holds neither\". So the recorder refused because the site job does not hand it Cloudflare credentials; it is not a commit mismatch, and it is not this deployment's fault. Every datumhq deploy from that job carries the same gap until the step is given the account and token. The capture is fixed in site-datum 4d09807, which prints both streams into the deploy log. The line is deliberately not written after the fact: a record written by a later run is a provenance claim the shipping run never made, and a hand-written line would look exactly like a verified one.",
-      "record_file": "aethongroup/site-datum/tools/ci/surface-deployments.jsonl"
-    },
-    "f0788410-222a-4f21-8cb1-cc6dc833ad4a": {
-      "surface": "datumhq",
-      "live_url": "https://f0788410.datumhq.pages.dev",
-      "commit": "4d098076f4d27fc94a6e63bd2a558a215f696b07",
-      "created": "2026-12-16T23:38:49Z",
-      "shipped_by_run": 49927920608,
-      "shipped_by_workflow": "downloads-page.yml, job 'site (site-datum main, not this run's commit)'",
-      "why": "Same gap as 8dd9d6b2, and this is the one that named it: the deploy printed the recorder's own sentence, \"COULD-NOT-RUN: the host cannot be asked without CF_API_TOKEN (or CLOUDFLARE_API_TOKEN) and CLOUDFLARE_ACCOUNT_ID, and this run holds neither\". The site job has no Cloudflare credentials for the recorder, so no datumhq deploy from it can be recorded. Not written after the fact, for the same reason as the entry above.",
-      "record_file": "aethongroup/site-datum/tools/ci/surface-deployments.jsonl"
-    },
-    "e80be556-774e-4d4e-8d6e-cfb36426f3a1": {
-      "surface": "datumhq",
-      "live_url": "https://e80be556.datumhq.pages.dev",
-      "commit": "8057205c7461eb88bd2eecab804c05e5f6d2b709",
-      "created": "2026-12-16T22:01:49Z",
-      "record_file": "aethongroup/site-datum/tools/ci/surface-deployments.jsonl",
-      "why": "The one the provenance check names: run 49924469306 reported 'datumhq: the host is serving deployment e80be556 ... which is not in aethongroup/site-datum/tools/ci/surface-deployments.jsonl'. Same cause as the two below - the site job gave the recorder none of the names it reads - and it is listed here because the gate's own line is what a reader will follow. That record file is the one datumhq is recorded in, not this repository's."
-    }
+  {
+   "surface": "datumhq",
+   "project": "datumhq",
+   "repo": "aethongroup/site-datum",
+   "workflow": "",
+   "records_itself": true,
+   "records_itself_why": "From 2026-12-16 site-datum writes this surface's line itself: tools/deploy.sh records the deployment immediately after its upload returns and commit-record.sh pushes the line, so the owner's record is the writer. The clock below skips it because a fallback that can also write is how two records start disagreeing about one deployment - it stays here as the surface's declaration, and provenance-check still reads it (the owner's record first, the writer's only if the owner's has no line).",
+   "doc": "https://datumhq.pages.dev/version.json"
   },
-  "_doc_note": "doc: the URL each surface serves its own build document at, measured 2026-12-17. tools/ci/served-doc-commit.sh reads it and refuses a surface whose document names no commit; a surface with no doc here is one whose host serves no JSON document at all, and those are carried in tools/ci/served-doc-commit-debt.txt by name."
+  {
+   "surface": "lucid-aethon",
+   "project": "lucid-aethon",
+   "repo": "aethongroup/aethon-desktop",
+   "workflow": "lucid-web-deploy.yml",
+   "doc": "https://lucid-aethon.pages.dev/version.json"
+  },
+  {
+   "surface": "prism-axd",
+   "project": "prism",
+   "repo": "aethongroup/aethon-desktop",
+   "workflow": "prism-web-deploy.yml",
+   "host": "prism-axd.pages.dev",
+   "doc": "https://prism-axd.pages.dev/version.json",
+   "_doc_note": "version.json is stamped by the deploy - the tree carries prism/desk-src/app/version.json with build, version and source_commit all 'unstamped' - and the host serves it stamped. But the stamped document names no run and no time, so a reader cannot tell it from a committed copy, which is the property that made FORGE's version.json name the wrong commit. prism serves no build.json, so there is no second document to read; carried in served-doc-commit-debt.txt until the stamp writes the run or the time it wrote it."
+  },
+  {
+   "surface": "cortex-datum",
+   "project": "cortex-datum",
+   "repo": "aethongroup/aethon-desktop",
+   "workflow": "cortex-web-deploy.yml",
+   "doc": "https://cortex-datum.pages.dev/build.json",
+   "_doc_note": "build.json, not version.json: measured 2026-12-17, the tree's cortex/desk-src/app/version.json names source_commit 405224c8 and the host serves one naming 8f2fc028, so the deploy stamps that file - but the stamped document carries no run or time, so a reader cannot tell it from a committed copy. build.json is written by the deploy and names generated.",
+   "note": "The fleet inventory also carried a second entry under `omniverse-6av`, CORTEX's project before it moved, marked not_on_this_account: true with a note that this check cannot see it. That project is deleted and its DNS does not resolve, so the entry declared a surface nothing serves and nothing could ever read, next to this entry that already named the live host. Removed 2026-12-17; the surface list and tools/ci/served-doc-commit-debt.txt carry one entry per surface, and this is CORTEX's."
+  },
+  {
+   "surface": "aethongroup",
+   "project": "aethongroup",
+   "repo": "aethongroup/site-datum",
+   "workflow": "",
+   "note": "measured 2026-12-16 12:39Z: the token DOES read this project - the provenance check reported its newest deployment 8663c204 on 872da494 - so the 2026-12-15 not_on_this_account note was a token that could not see it, and the clock records it like the others",
+   "recorded_by": "this repository's surface-record.yml watch job: it reads the host on a clock and appends the line here, because the workflow_run listener cannot see another repository's workflows at all"
+  },
+  {
+   "surface": "aethonforge",
+   "project": "aethonforge",
+   "repo": "aethongroup/aethon-desktop",
+   "workflow": "forge-site-deploy.yml",
+   "note": "published from forge-desk-src/app in this repository; measured 2026-12-16 that the project IS on this account (the earlier not_on_this_account note was a token that could not see it)",
+   "doc": "https://aethonforge.pages.dev/build.json",
+   "_doc_note": "build.json, not version.json: measured 2026-12-17, the host serves version.json naming source_commit 4c96fa19 and build.json naming source_commit f069528 with run_id 49750243064. version.json is committed in the tree - the deploy published it, it did not produce it - and 4c96fa19 has no run on it at all, which is what made a first reading call this surface unattributable. build.json is the document the deploy writes, so it is the one that answers where the build came from."
+  },
+  {
+   "surface": "aethon-eon",
+   "project": "aethon-eon",
+   "repo": "aethongroup/eon",
+   "workflow": "",
+   "doc": "https://aethon-eon.pages.dev/version.json",
+   "recorded_by": "this repository's surface-record.yml watch job: it reads the host on a clock and appends the line here, because the workflow_run listener cannot see another repository's workflows at all"
+  },
+  {
+   "surface": "alhayat-789",
+   "project": "alhayat",
+   "repo": "aethongroup/aethon-desktop",
+   "workflow": "alhayat-pointer-site.yml",
+   "host": "alhayat-789.pages.dev",
+   "doc": "https://alhayat-789.pages.dev/version.json"
+  },
+  {
+   "surface": "nur-bpc",
+   "project": "nur",
+   "repo": "aethongroup/nur-web",
+   "workflow": "",
+   "host": "nur-bpc.pages.dev",
+   "doc": "https://nur-bpc.pages.dev/version.json",
+   "recorded_by": "this repository's surface-record.yml watch job: it reads the host on a clock and appends the line here, because the workflow_run listener cannot see another repository's workflows at all"
+  },
+  {
+   "surface": "almahdy-store",
+   "project": "almahdy-store",
+   "repo": "aethongroup/aethon-desktop",
+   "workflow": "almahdy-site-deploy.yml",
+   "vendored": true,
+   "source_repo": "aethongroup/almahdy",
+   "not_on_this_account": true,
+   "note": "the product is vendored into aethon-desktop at almahdy-store-src and deployed by almahdy-site-deploy.yml here, which writes the record line into this repository (changed 2026-12-16, was aethongroup/almahdy with no workflow). The host is still not one of the ten projects on the account CF_API_TOKEN reads - measured 2026-12-15 - so this check cannot see its deployments until that account has a token here",
+   "doc": "https://almahdy-store.pages.dev/version.json"
+  },
+  {
+   "surface": "orion-2t5",
+   "project": "orion",
+   "repo": "aethongroup/orion-web",
+   "workflow": "orion-web-deploy.yml",
+   "host": "orion-2t5.pages.dev",
+   "doc": "https://orion-2t5.pages.dev/version.json"
+  },
+  {
+   "surface": "datum-legal",
+   "project": "datum-legal",
+   "repo": "aethongroup/site-datum",
+   "workflow": "",
+   "_cnr_note": "Measured 2026-12-17: the clock records this surface from the host, and the run that deployed it lives in aethongroup/site-datum, which this repository's listener cannot read. So its line can carry no run id, and the check must say that rather than imply a missing run. Owner and date are here because a surface nobody can read needs both, or the run is red.",
+   "_record_note": "The clock records this surface from the host, and the run that deployed it lives in aethongroup/site-datum. Since 2026-12-17 tools/ci/record-deployment.mjs asks that repository for the successful run on the commit the host is serving and names it, so this surface's line carries a run id like every other. No exception is declared: if the run cannot be named the check is red and says so, which is the point of the rule.",
+   "unverified_accepted_by": "the release lane owner (accepted in this file, 2026-12-17)",
+   "unverified_until": "2026-12-24"
+  },
+  {
+   "surface": "alhayat-room",
+   "project": "",
+   "kind": "worker",
+   "repo": "aethongroup/aethon-desktop",
+   "workflow": "alhayat-room-web-deploy.yml",
+   "doc": "https://alhayat-room.aethongroup.workers.dev/version/web.json",
+   "_note": "Not a Pages project: this surface is a Worker, so it has no deployment id to read. The record reads the document the Worker serves (/version/web.json) and carries kind: worker, because its deployment_id is the build the host serves and not a Pages deployment id."
+  },
+  {
+   "surface": "majlis",
+   "project": "",
+   "kind": "worker",
+   "repo": "aethongroup/aethon-desktop",
+   "workflow": "",
+   "doc": "",
+   "_note": "Not a Pages project and not deployed by a workflow: majlis-rooms.aethongroup.workers.dev is a Worker whose web build is uploaded by hand, so there is no run to trace even in principle. Declared here on 2026-12-17 because it was live and serving - rooms, members, messages - and absent from this file, which meant nothing watched it and nothing would ever have said so. It serves no document: every path, /version.json and /build.json included, answers 200 with the app's own HTML from a catch-all route, so a reader that looks at a status code alone would call that a readable document. Until it serves a JSON version document naming its build and the commit it was built from, the only place its build can be read is the Cloudflare Workers deployment list, and that read needs a token with Workers read on this account.",
+   "doc_required": "https://majlis-rooms.aethongroup.workers.dev/version/web.json",
+   "_doc_required_note": "The document this Worker must serve before it can be attributed from the host: build, commit and the time it was written, the same shape alhayat-room serves at /version/web.json. It serves none today - every path answers the app's HTML from a catch-all route - so this is the requirement, not a fact, and tools/ci/served-doc-commit.sh carries it until the Worker serves it.",
+   "recorded_by": "nothing writes a line and nothing can yet: the Worker is uploaded by hand, it has no Pages project, and every path it serves answers the app's own HTML, so there is no document to read a build from and no run to name. The declaration is the requirement at doc_required; until that document exists this surface can be read only from the Workers deployment list"
+  }
+ ],
+ "_note_projects": "The project name is NOT the pages.dev host name: the account lists prism, alhayat, nur and orion, whose hosts are prism-axd, alhayat-789, nur-bpc and orion-2t5. Measured from /accounts/<acct>/pages/projects on 2026-12-15 with --projects; a name that is not a project answers 404 exactly like a token that cannot read one.",
+ "unrecorded_deployments": {
+  "_note": "Deployments that are live and carry no record line, named here so the gap is visible instead of silent. This is a declaration about a deployment, not a record of one: nothing in this file makes a deployment traceable, and provenance-check does not read this key yet - it is here so the next person who opens the check, or asks why a host answers that nothing accounts for, finds the answer already written down. An entry is removed when the deployment it names is gone, not when someone writes a line for it. datumhq's record file is site-datum's own tools/ci/surface-deployments.jsonl, not this repository's. STATE AS OF 2026-12-17: the cause is closed. downloads-page.yml's site job now passes CF_API_TOKEN and CLOUDFLARE_ACCOUNT_ID to site-datum's deploy, which is what record-deployment.mjs reads, so datumhq deployments from that job are recorded from that commit on. The two entries below are the ones that went out before it and stay named as history.",
+  "8dd9d6b2-8871-4316-bc7c-211cf2d4f739": {
+   "surface": "datumhq",
+   "live_url": "https://8dd9d6b2.datumhq.pages.dev",
+   "commit": "dac0013ae4f6ed0b6f4cea304d83ea1c63cfe48b",
+   "created": "2026-12-16T23:16:56Z",
+   "shipped_by_run": 49926113914,
+   "shipped_by_workflow": "downloads-page.yml, job 'site (site-datum main, not this run's commit)'",
+   "why": "The upload succeeded and the record did not. site-datum's tools/deploy.sh ran tools/ci/record-deployment.mjs straight after the upload returned; the recorder refused and the shell captured its answer into a variable, so the run printed 'DEPLOY LANDED, NOT RECORDED: ... (the reason is on the line above)' and the line above was wrangler's 'Deployment complete!'. The reason is known now: site-datum 4d09807 made the deploy print what the recorder said, and the next datumhq deploy from this job (f0788410) printed it - \"COULD-NOT-RUN: the host cannot be asked without CF_API_TOKEN (or CLOUDFLARE_API_TOKEN) and CLOUDFLARE_ACCOUNT_ID, and this run holds neither\". So the recorder refused because the site job does not hand it Cloudflare credentials; it is not a commit mismatch, and it is not this deployment's fault. Every datumhq deploy from that job carries the same gap until the step is given the account and token. The capture is fixed in site-datum 4d09807, which prints both streams into the deploy log. The line is deliberately not written after the fact: a record written by a later run is a provenance claim the shipping run never made, and a hand-written line would look exactly like a verified one.",
+   "record_file": "aethongroup/site-datum/tools/ci/surface-deployments.jsonl"
+  },
+  "f0788410-222a-4f21-8cb1-cc6dc833ad4a": {
+   "surface": "datumhq",
+   "live_url": "https://f0788410.datumhq.pages.dev",
+   "commit": "4d098076f4d27fc94a6e63bd2a558a215f696b07",
+   "created": "2026-12-16T23:38:49Z",
+   "shipped_by_run": 49927920608,
+   "shipped_by_workflow": "downloads-page.yml, job 'site (site-datum main, not this run's commit)'",
+   "why": "Same gap as 8dd9d6b2, and this is the one that named it: the deploy printed the recorder's own sentence, \"COULD-NOT-RUN: the host cannot be asked without CF_API_TOKEN (or CLOUDFLARE_API_TOKEN) and CLOUDFLARE_ACCOUNT_ID, and this run holds neither\". The site job has no Cloudflare credentials for the recorder, so no datumhq deploy from it can be recorded. Not written after the fact, for the same reason as the entry above.",
+   "record_file": "aethongroup/site-datum/tools/ci/surface-deployments.jsonl"
+  },
+  "e80be556-774e-4d4e-8d6e-cfb36426f3a1": {
+   "surface": "datumhq",
+   "live_url": "https://e80be556.datumhq.pages.dev",
+   "commit": "8057205c7461eb88bd2eecab804c05e5f6d2b709",
+   "created": "2026-12-16T22:01:49Z",
+   "record_file": "aethongroup/site-datum/tools/ci/surface-deployments.jsonl",
+   "why": "The one the provenance check names: run 49924469306 reported 'datumhq: the host is serving deployment e80be556 ... which is not in aethongroup/site-datum/tools/ci/surface-deployments.jsonl'. Same cause as the two below - the site job gave the recorder none of the names it reads - and it is listed here because the gate's own line is what a reader will follow. That record file is the one datumhq is recorded in, not this repository's."
+  }
+ },
+ "_doc_note": "doc: the URL each surface serves its own build document at, measured 2026-12-17. tools/ci/served-doc-commit.sh reads it and refuses a surface whose document names no commit; a surface with no doc here is one whose host serves no JSON document at all, and those are carried in tools/ci/served-doc-commit-debt.txt by name."
 }

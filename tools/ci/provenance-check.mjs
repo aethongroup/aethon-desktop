@@ -86,7 +86,19 @@ async function newestDeployment(ctx, project) {
    that is could-not-run rather than a pass or a red. */
 async function workerDoc(ctx, s) {
   const url = s.doc || '';
-  if (!url) return { unreadable: 'tools/ci/surfaces.json marks this surface kind: worker and names no doc, so which build the host serves cannot be read' };
+  /* An entry that names no doc is not the same thing as a host that could not be read, and reporting the two the
+     same way hid a declaration defect inside an audit result. Two endings, and neither is could-not-run:
+       doc_required - the entry says which document the host must serve before it can be attributed, and says the
+                      host does not serve it yet. That is a known, owned gap and its own verdict.
+       defect       - the entry says nothing about how its build can be read. Nothing can be measured because
+                      nothing was declared, and the entry is what has to change.
+     Measured 2026-12-18: majlis sat in every table as "could not read the host" while its own entry already carried
+     doc_required and a note saying every path answers the app's HTML. The declaration was right and the reader was
+     calling it a host failure. */
+  if (!url) {
+    if (s.doc_required) return { doc_required: String(s.doc_required) };
+    return { defect: 'the entry names no doc and no doc_required, so nothing says how its build can be read - add doc (the document the host serves) or doc_required (the document it must serve) with a note saying why it serves none' };
+  }
   const r = await ctx.http(url, { 'cache-control': 'no-cache' });
   if (!r.ok || !r.body || typeof r.body !== 'object') return { unreadable: `the Worker's own document at ${url} answered ${r.status || 'nothing'} and no JSON` };
   const build = String(r.body.build || '');
@@ -109,9 +121,15 @@ async function readRecord(ctx, repo, recordPath) {
   const ref = await ctx.http(`https://api.github.com/repos/${repo}/git/ref/heads/main`,
     { Authorization: `Bearer ${ctx.ghToken}`, Accept: 'application/vnd.github+json', 'cache-control': 'no-cache' });
   const refSha = ref && ref.ok && ref.body && ref.body.object && ref.body.object.sha ? String(ref.body.object.sha) : '';
+  /* THE PIN IS THE POINT, AND A FALLBACK IS NOT A READ. When the ref cannot be resolved the contents request
+     falls back to main, which GitHub answers from a cache - and a cached copy of a record that has since moved
+     reads exactly like a deployment nobody recorded. Measured on 2026-12-16 and again on 2026-12-17, and on
+     2026-12-18 the datumhq red was produced by a read whose own identity line said "@main". So the answer carries
+     whether it was pinned, and an unpinned read is not allowed to produce a red about a missing line: absence
+     cannot be established from a copy that may be stale. */
   const url = `https://api.github.com/repos/${repo}/contents/${recordPath}?ref=${refSha || 'main'}`;
   const r = await ctx.http(url, { Authorization: `Bearer ${ctx.ghToken}`, Accept: 'application/vnd.github.raw', 'cache-control': 'no-cache' });
-  if (r.status === 404) return { missing: `no ${recordPath} in ${repo}` };
+  if (r.status === 404) return { missing: `no ${recordPath} in ${repo}`, pinned: !!refSha };
   if (!r.ok) return { unreadable: `the repository answered ${r.status || 'nothing'}: ${short(r.body)}` };
   /* http() JSON-parses whatever comes back, and a record with exactly ONE line is valid JSON: the body arrives
      as an object, the old reader looked only for a string, and a one-line record read as no entries at all.
@@ -128,7 +146,7 @@ async function readRecord(ctx, repo, recordPath) {
   for (const [i, line] of trimmed.entries()) {
     try { rows.push(JSON.parse(line)); } catch { rows.push({ __bad: i + 1, __raw: line.slice(0, 120) }); }
   }
-  return { rows, blobSha: r.etag || '', ref: refSha || 'main' };
+  return { rows, blobSha: r.etag || '', ref: refSha || 'main', pinned: !!refSha };
 }
 
 /* WHAT THE RECORD READ ACTUALLY WAS. A red that says "not in the record" while the line is in the record is
@@ -349,6 +367,15 @@ async function checkSurface(ctx, s) {
   const subject = isWorker
     ? `the Worker serves build ${host.id} (${(host.commit || 'no commit').slice(0, 12)}, built ${host.created || 'at an unreadable time'})`
     : `the host is serving deployment ${host.id} (${(host.commit || 'no commit').slice(0, 12)}, ${host.created})`;
+  if (host.defect) {
+    /* A declaration that does not say how its build is read is refused here, by name, rather than reported as an
+       unreadable host: the failure belongs at the declaration, and an audit that says "could not read" about it
+       invites the next person to look at Cloudflare instead of at the entry. */
+    return { surface: s.surface, verdict: 'red', line: `${s.surface}: ${host.defect}` };
+  }
+  if (host.doc_required) {
+    return { surface: s.surface, verdict: 'not-applicable', line: `${s.surface}: the entry declares the document it must serve at ${host.doc_required} and the host does not serve it yet, so there is no build to attribute - this is the requirement, not a failure to read one` };
+  }
   if (host.unreadable) {
     /* A surface on another Cloudflare account is not a failure of this check and not a pass either: this token
        cannot see it, and saying so is the only honest answer until that account has a token here. */
@@ -378,6 +405,13 @@ async function checkSurface(ctx, s) {
   const forThis = rows.filter((r) => r.deployment_id === host.id);
   const row = forThis[0];
   if (!row) {
+    /* An unpinned record read cannot establish that a line is absent. It was answered from a cached copy of main,
+       and a cached copy that has since moved looks exactly like a deployment nobody recorded - which is how
+       datumhq was reported as deployed outside its workflow on 2026-12-18 while its line had been in the owner's
+       record for twenty minutes. The honest answer is could-not-run, naming the read, and it never a red. */
+    if (rec.pinned === false) {
+      return { surface: s.surface, verdict: 'could-not-run', line: `${s.surface}: ${subject} and no line for it was found, but the record could not be pinned to a commit - it was answered from a cached copy of ${s.repo}/${s.record || ctx.recordDefault}@main, so a missing line is not established. Read it again once the ref resolves` };
+    }
     const listener = await listenerState(ctx, s.repo, host.commit, s.workflow);
     if (listener && (listener.status === 'queued' || listener.status === 'in_progress')) {
       const who = listener.file === 'surface-record.yml'
@@ -737,6 +771,21 @@ async function main() {
     if (!(pinned.rows || []).some((x) => x && x.deployment_id === 'dep-1')) { bad++; console.log('FAIL the record read was not pinned to the ref it resolved, so a stale ?ref=main copy was used'); }
     if (pinned.blobSha === 'staleblob') { bad++; console.log('FAIL the pinned read came back from the stale copy'); }
     if (pinned.ref !== 'abc123abc123abc123abc123abc123abc123abcd') { bad++; console.log(`FAIL the read does not report the commit it was pinned to (it says ${pinned.ref}), so the identity line cannot tell a fresh read from a stale one`); }
+    /* AN UNPINNED READ CANNOT PRODUCE A RED. The same surface and the same stale ?ref=main copy as the fallback
+       case below, but here the question is the verdict: a line that is absent from a copy that could not be pinned
+       is could-not-run, never "deployed outside the workflow". This is the datumhq red of 2026-12-18, planted. */
+    const staleCtx = {
+      ghToken: 't', account: 'acct', recordDefault: 'rec.jsonl', writerRepo: '',
+      http: async (url) => {
+        if (url.includes('/git/ref/heads/main')) return { ok: false, status: 403, body: { message: 'rate limited' } };
+        if (url.includes('contents/rec.jsonl')) return { ok: true, status: 200, body: JSON.stringify({ surface: 's-unpinned', deployment_id: 'dep-old', at: '2026-12-16T17:07:20Z' }), etag: 'stale' };
+        if (url.includes('/pages/projects/p/')) return { ok: true, status: 200, body: { result: [{ id: 'depnew', created_on: new Date(Date.now() - 30 * 60000).toISOString(), deployment_trigger: { metadata: { commit_hash: 'ffeeddccbbaa' } } }] } };
+        return { ok: false, status: 404, body: 'unexpected ' + url };
+      },
+    };
+    const unpinnedVerdict = await checkSurface(staleCtx, { surface: 's-unpinned', project: 'p', repo: 'o/r', workflow: 'w.yml', doc: 'https://h/version.json' });
+    if (unpinnedVerdict.verdict !== 'could-not-run') { bad++; console.log(`FAIL an unpinned record read produced ${unpinnedVerdict.verdict} about a missing line; absence cannot be established from a cached copy`); }
+    if (!/could not be pinned/.test(unpinnedVerdict.line)) { bad++; console.log('FAIL the unpinned verdict does not say the read could not be pinned, so nobody can tell it from a real miss: ' + unpinnedVerdict.line); }
     const fallbackCtx = {
       ghToken: 't',
       http: async (url) => {
@@ -827,7 +876,9 @@ async function main() {
       let run = '';
       try {
         const host = s.kind === 'worker' ? await workerDoc(ctx, s) : await newestDeployment(ctx, s.project);
-        if (host && !host.unreadable) { id = String(host.id || ''); commit = String(host.commit || ''); }
+        if (host && !host.unreadable && !host.defect && !host.doc_required) { id = String(host.id || ''); commit = String(host.commit || ''); }
+        else if (host && host.doc_required) id = 'serves no document yet; must serve ' + host.doc_required;
+        else if (host && host.defect) id = 'undeclared: no doc and no doc_required';
         else id = 'unreadable: ' + String((host && host.unreadable) || 'no host read');
         const rec = await readRecord(ctx, s.repo, s.record || ctx.recordDefault);
         const rowsFor = (rec && rec.rows ? rec.rows : []).filter((r) => !r.__bad && r.surface === s.surface && r.deployment_id === host.id);
@@ -852,7 +903,8 @@ async function main() {
      which is why run 50166068607 reported the datumhq and prism findings and then COULD-NOT-RUN about itself.
      A check that cannot print its own summary has not finished measuring. */
   const unverified = verdicts.filter((v) => v.verdict === 'unverified');
-  console.log(`\n${pass.length} traced to a run, ${red.length} deployed outside their workflow, ${unverified.length} unverified, ${cnr.length} could not be read`);
+  const na = verdicts.filter((v) => v.verdict === 'not-applicable');
+  console.log(`\n${pass.length} traced to a run, ${red.length} deployed outside their workflow, ${unverified.length} unverified, ${na.length} not applicable (a declared document the host does not serve yet), ${cnr.length} could not be read`);
   /* WHICH SURFACES THIS RUN COULD SEE AT ALL. Two runs holding different Cloudflare tokens measure different
      sets of projects, and their summary lines look like a disagreement when they are two different questions.
      Measured 2026-12-17: the same tree read with the Pages token said "6 traced", and the workflow's own
