@@ -78,12 +78,24 @@ jobs:
         run: |
           set -uo pipefail
           URL="$WORKER_URL"
-          echo "--- health"
+          # THE READ WAITS, WITH A NAMED WINDOW. A read taken the second `wrangler deploy` returns can be
+          # answered by the previous version of the script, and a 404 there was reported as "the deploy shipped
+          # a tree without it" - a verdict about the tree for a fact about propagation. Workers are the fastest
+          # surface in this tree, so this is the shortest window of the four this sweep fixed: 60 seconds,
+          # one read every 3, and the verdict below says how long it waited.
+          WINDOW=60; START=$(date +%s); ELAPSED=0; CODE=000
+          while :; do
+            CODE=$(curl -sS -o /tmp/d.json -w '%{http_code}' "$URL/v1/auditor/decisions") || CODE=000
+            ELAPSED=$(( $(date +%s) - START ))
+            if [ "$CODE" != "404" ] && [ "$CODE" != "000" ]; then break; fi
+            if [ "$ELAPSED" -ge "$WINDOW" ]; then break; fi
+            sleep 3
+          done
+          echo "--- health (read after ${ELAPSED}s, window ${WINDOW}s)"
           curl -sS -o /tmp/health.json -w 'status %{http_code}\n' "$URL/health"
           head -c 200 /tmp/health.json; echo
           echo "--- GET /v1/auditor/decisions with no session (expect a refusal, not a 404)"
-          CODE=$(curl -sS -o /tmp/d.json -w '%{http_code}' "$URL/v1/auditor/decisions")
-          echo "status $CODE"; head -c 200 /tmp/d.json; echo
+          echo "status $CODE (after ${ELAPSED}s, window ${WINDOW}s)"; head -c 200 /tmp/d.json; echo
           case "$CODE" in 401|403) echo "PASS: the route exists and refuses an unauthenticated caller" ;; 404) echo "FAIL: the deployed worker has no /v1/auditor/decisions - the deploy shipped a tree without it"; exit 1 ;; *) echo "NOTE: the route answered $CODE, which is neither the refusal nor a 404 - read the body above" ;; esac
           echo "--- the same route with the ALLOWED origin (expect an allow-origin header, and not a 403)"
           # This is the exact thing that was broken: the deployed allowlist named a project deleted on

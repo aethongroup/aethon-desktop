@@ -1,0 +1,10 @@
+{
+  "note": "Steps that read a host in the same job that uploaded to it and do not wait with a named window. A file named here is a debt, not an amnesty: a NEW read that neither waits nor is named goes red, and a named step that stops reading is reported stale so the list can only shrink. The rule is in the lint's failure message, not only in this file.",
+  "named": {
+    ".github/workflows/ident-android.yml|build|The route an existing install asks": "reads the Worker once, then falls back to datum-dl, and says COULD NOT MEASURE with both curl codes rather than claiming a wrong answer - it cannot be wrong quietly, but it can still be late. Add a window when this lane is next touched.",
+    ".github/workflows/lucid-build-mac.yml|mac|The live site must report the build this app carries": "the wait is real and bounded (health-gate.mjs --wait 60) but the step's name does not say so; the name should, or a reader of the workflow cannot see that anything waited.",
+    ".github/workflows/majlis-pages-deploy.yml|deploy|Ask the host which build it is": "retries, but names no window, so the bound is inside the loop rather than in the sentence a reader sees.",
+    ".github/workflows/retire-pages-host.yml|retire|Prove each one answers 301, or say which did not": "retries, but names no window, for the same reason as majlis.",
+    ".github/workflows/stash-release.yml|publish|The door does not serve the fallback for this build": "reads the door once and reports NOT YET for a build the Worker has not caught up to, so a stale door is not a red - the least dangerous of the five, and still a read with no window."
+  }
+}

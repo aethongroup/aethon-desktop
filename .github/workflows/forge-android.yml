@@ -712,11 +712,24 @@ jobs:
           APK="$GITHUB_WORKSPACE/FORGE-Android-$VERSION-release.apk"
           WANT=$(sha256sum "$APK" | cut -d' ' -f1)
           GOT_FILE="$RUNNER_TEMP/route.apk"
-          CODE=$(curl -sSL -o "$GOT_FILE" -w '%{http_code}' --max-time 60 https://datum-dl.pages.dev/dl/forge/android || true)
-          [ -n "$CODE" ] || CODE=000
-          GOT=$(sha256sum "$GOT_FILE" 2>/dev/null | cut -d' ' -f1 || true)
+          # THE ROUTE IS READ WITH A WINDOW, NOT ONCE. The route is written by the router and the feed by the
+          # generator, and both lag the release: a single read taken right after the upload is answered by the
+          # previous build, and the FAIL below then says "the route is serving something other than the bytes
+          # this run published" - a verdict about the route for a fact about timing. Measured on this sweep
+          # 2026-12-18: four steps in this tree read a host in the same job that uploaded to it, and this was
+          # one of the two that could turn propagation into a red. 180 seconds, one read every 10.
+          WINDOW=180; START=$(date +%s); ELAPSED=0; CODE=000; GOT=""
+          while :; do
+            CODE=$(curl -sSL -o "$GOT_FILE" -w '%{http_code}' --max-time 60 https://datum-dl.pages.dev/dl/forge/android || true)
+            [ -n "$CODE" ] || CODE=000
+            GOT=$(sha256sum "$GOT_FILE" 2>/dev/null | cut -d' ' -f1 || true)
+            ELAPSED=$(( $(date +%s) - START ))
+            if [ "$CODE" = "200" ] && [ "$GOT" = "$WANT" ]; then break; fi
+            if [ "$ELAPSED" -ge "$WINDOW" ]; then break; fi
+            sleep 10
+          done
           SIZE=$(stat -c%s "$GOT_FILE" 2>/dev/null || echo 0)
-          echo "route answered HTTP $CODE, $SIZE bytes, sha256 ${GOT:-none}"
+          echo "route answered HTTP $CODE, $SIZE bytes, sha256 ${GOT:-none} (read after ${ELAPSED}s, window ${WINDOW}s)"
           echo "this run published sha256 $WANT"
           if [ "$CODE" = "200" ] && [ "$GOT" = "$WANT" ]; then
             echo "PASS: the download route serves the APK this run published"

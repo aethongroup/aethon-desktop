@@ -2160,6 +2160,23 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 tools/ci/check-scheduled-freshness.py
 
+  readback-waits:
+    name: A step that reads the host after an upload waits for it
+    # Pages and Workers propagate, so a read taken the second an upload returns is answered by the previous
+    # deploy. Measured 2026-12-18 on run 50267675462: forge 1.0.46 published, the readback fetched the previous
+    # documents, and the run went red for a deploy that had worked - four minutes later the same checks passed.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+      - name: The rule still behaves on all six planted shapes
+        run: python3 tools/ci/lint-readback-waits.py --self-test
+      - name: Every read after an upload waits, or is named with a reason
+        run: python3 tools/ci/lint-readback-waits.py
+
   dispatch-through-guard:
     name: Every dispatch asks whether a run is already waiting
     # On 2026-12-18 two dispatches of one workflow were created nine seconds apart; the concurrency group
