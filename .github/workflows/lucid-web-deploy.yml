@@ -268,22 +268,24 @@ jobs:
         run: |
           set -euo pipefail
           B=$(python3 tools/release/build-id.py lucid --from-tree lucid-web)
-          C=$(grep -o 'const C = "[^"]*"' lucid-web/sw.js | head -1 | sed 's/.*"\(.*\)"/\1/')
-          M=$(grep -o '<meta name="build" content="[^"]*"' lucid-web/index.html | head -1 | sed 's/.*"\(.*\)"/\1/')
-          V=$(python3 -c "import json;print(json.load(open('lucid-web/version.json')).get('build') or '')")
-          echo "tree derives $B; sw.js $C; page meta $M; version.json $V"
-          bad=0
-          [ "$C" = "$B" ] || { echo "FAIL: lucid-web/sw.js carries '$C' and the tree's own bytes derive $B."; bad=1; }
-          [ "$M" = "$B" ] || { echo "FAIL: lucid-web/index.html carries '$M' and the tree's own bytes derive $B."; bad=1; }
-          [ "$V" = "$B" ] || { echo "FAIL: lucid-web/version.json carries '$V' and the tree's own bytes derive $B."; bad=1; }
-          if [ "$bad" != 0 ]; then
+          echo "tree derives $B"
+          # One implementation of "does this tree carry its own id", not a second grep list here: the shared
+          # audit derives the id, reads every carrier in the served page, requires the carrier products.json
+          # declares to be present, and names any carrier nobody declared. The list this step used to keep
+          # checked sw.js, the generic build meta and version.json, and it missed <meta name="lucid-build"> -
+          # the one products.json declares - which is how a tree shipped with a stale declared carrier while
+          # this step passed. A hand-kept list of carriers is the same defect one level down.
+          set +e
+          node tools/release/carrier-audit.mjs --product lucid
+          rc=$?
+          set -e
+          if [ "$rc" != 0 ]; then
             echo "WHAT TO DO: this is not a code change. Run"
             echo "    node tools/release/lucid-stamp.mjs --dir lucid-web --build $B"
-            echo "  then commit the three carriers with the change that moved the id, and let the deploy run"
-            echo "  again. The site is untouched by this run; nothing was stamped and nothing was served."
+            echo "  then commit the carriers with the change that moved the id, and let the deploy run again."
+            echo "  The site is untouched by this run; nothing was stamped and nothing was served."
             exit 1
           fi
-          echo "the tree carries the id its own bytes derive: $B"
 
       - name: The build id is a hash of the tree, and every stamp is written from it
         # One derivation, in build-id.py --from-tree. The tree's own `const C` is overwritten rather
