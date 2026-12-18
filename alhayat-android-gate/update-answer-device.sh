@@ -88,6 +88,16 @@ ensure_front() { # 0 the app is in front, 1 it could not be brought back
   in_front
 }
 
+# A MENU THAT IS ASSUMED OPEN IS A MENU THAT MAY NOT BE. On run 50389497512 the early-menu case read the
+# app's own content because the sheet had not come up yet, and the airplane case read the app's connection
+# sheet. The marker is a word only the menu carries, so "the menu is up" is read from the screen.
+menu_marker() { # <ocr text> -> 0 when the words on screen are the menu's
+  case "${1-}" in
+    *Settings*|*الإعدادات*|*Courses*|*الكورسات*|*Mentor*|*المرشد*|*"My name"*|*"اسمي"*) return 0 ;;
+  esac
+  return 1
+}
+
 open_menu() { # <label> -> 0 the menu came up, 1 nothing moved, 2 the app was not on screen
   local label=$1 before after x y
   ensure_front || return 2
@@ -104,7 +114,14 @@ open_menu() { # <label> -> 0 the menu came up, 1 nothing moved, 2 the app was no
     ensure_front || return 2
     shot "$label-after"
     after=$(sha256sum "ev/$label-after.png" | cut -d' ' -f1)
-    if [ "$after" != "$before" ]; then note "the menu opened after a tap at $x,$y"; return 0; fi
+    if [ "$after" != "$before" ]; then
+      shot "$label-claim"
+      if menu_marker "$(ocr_text "$label-claim")"; then
+        note "the menu is on screen after a tap at $x,$y"
+        return 0
+      fi
+      note "the screen changed at $x,$y but the menu's own words are not on it yet: trying the next place"
+    fi
   done
   return 1
 }
