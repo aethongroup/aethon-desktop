@@ -12,8 +12,15 @@ android {
         // handoff refuses lucid://, so any build at or above the bridge's AUTH_SCHEME_MIN_BUILD asks for
         // aethonlucid://, and the bridge reads this number through the App plugin. Not a cosmetic bump, and
         // never below the published 19097: a lower number cannot install over the app already on his phone.
-        versionCode 19099
-        versionName "1.0"
+        // STAMPED AT BUILD. The values here are not the version and must never be read as one: the
+        // android leg rewrites both from the web tree inside the payload (sed on this file, then a
+        // grep that fails if they did not land), so what ships is what the tree says, not what this
+        // file says. Until 2026-12-18 this pair read 19099 / "1.0", which looked like a version and
+        // was not - a fleet sweep read it as the tree being 1.10 behind its own release. A value that
+        // cannot be mistaken for a version is the fix; versionCode 0 cannot install over anything, so
+        // a build that skips the stamp fails loudly instead of shipping a number nobody chose.
+        versionCode 0
+        versionName "0.0.0-stamped-at-build"
         // The release version this build was cut as, stamped by the release workflow with the same value
         // that names the tag and the feed row: -PreleaseVersion=1.10.12. The updater compares the feed
         // against this, and refuses to act when it is unset rather than guessing from versionName, which
