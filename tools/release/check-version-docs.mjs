@@ -301,7 +301,21 @@ try {
   process.exit(3);
 }
 
-console.log(`SOURCE: build.json commit ${String(build.commit || 'unknown').slice(0, 8)} generated ${build.generated}`);
+/* WHO WROTE EACH DOCUMENT THIS PRINTS, SAID ON EVERY LINE.
+ *
+ * The check compares documents that do not come from the same writer: the page and the feed rows are the
+ * generation this run produced, each /version document is answered by the Worker (a separate deploy), and the
+ * bytes a document names are served by the release host. On 2026-12-18 a red here read as "3 of 95 checks
+ * disagree with the feed - IDENT/windows, IDENT/linux, IDENT/linux-deb" and the three agreed minutes later: the
+ * Worker was behind the feed, nothing was wrong with the deploy. A reader could not tell that from the output,
+ * so they had to know the architecture. Every line says whose it is now, and the summary says which side to look
+ * at - which is also what lets a caller decide whether to wait for a writer that is not this deploy. */
+const WHO = {
+  gen: 'written by this generation',
+  worker: 'answered by the Worker, a separate deploy',
+  host: 'served by the release host',
+};
+console.log(`SOURCE (${WHO.gen}): build.json commit ${String(build.commit || 'unknown').slice(0, 8)} generated ${build.generated}`);
 
 const feedRows = {};
 const feedUrls = {};
@@ -310,7 +324,7 @@ for (const [prod, body] of Object.entries(feed.products || {})) {
   if (rows.length) feedRows[prod] = { count: rows.length, rows: Object.fromEntries(rows) };
   feedUrls[prod] = Object.fromEntries(rows.map(([plat, r]) => [plat, r && r.url]));
 }
-console.log(`FEED: generated ${feed.generated || 'unknown'} | ${Object.values(feedRows).reduce((a, b) => a + b.count, 0)} build row(s) over ${Object.keys(feedRows).length} product(s)`);
+console.log(`FEED (${WHO.gen}): generated ${feed.generated || 'unknown'} | ${Object.values(feedRows).reduce((a, b) => a + b.count, 0)} build row(s) over ${Object.keys(feedRows).length} product(s)`);
 
 /* The row's heading is the product's display name, and a display name is not the label: the page calls
    ALHAYAT "Al-Hayat", so a regex for the label missed a row that was there and answered "no row for
@@ -380,7 +394,7 @@ for (const label of EXPECTED) {
     const served = String(doc.version || doc.tag || '');
     const stated = String(row.version || row.tag || '');
     if (served && stated && served !== stated) {
-      fails.push(`FAIL version ${label}/${plat}: the updater is told ${served} while the feed carries ${stated}`);
+      fails.push(`FAIL version ${label}/${plat}: the document (${WHO.worker}) is told ${served} while the feed row (${WHO.gen}) carries ${stated} - one of the two writers is behind, and this line says which side each value came from`);
     }
     // The document has to agree with itself as well as with the feed: the file it names is the version it
     // advertises, and the size and sha256 it carries are the bytes at that URL.
@@ -390,15 +404,15 @@ for (const label of EXPECTED) {
       const readable = got && !got.error ? got : null;
       const problems = plat === 'web' ? webDocumentProblems(doc, row, slug) : documentProblems(doc, readable);
       for (const problem of problems) {
-        fails.push(`FAIL document ${label}/${plat}: ${problem}`);
+        fails.push(`FAIL document ${label}/${plat} (${WHO.worker}): ${problem}`);
       }
       /* Three states, not two: agrees, disagrees, unknown. The unknown is printed as COULD-NOT-RUN with its
          own count, so an aborted read is never laundered into a content verdict - and never dropped either,
          because the gate still exits non-zero while it stands. */
       if (got && got.error) {
-        couldNotRun.push(`COULD-NOT-RUN: document ${label}/${plat}: the file it names could not be read (${got.error}) after ${got.attempts} attempt(s), so whether it is the bytes this document describes is NOT MEASURED - this is not a disagreement and is not counted as one`);
+        couldNotRun.push(`COULD-NOT-RUN: document ${label}/${plat} (${WHO.worker}): the file it names (${WHO.host}) could not be read (${got.error}) after ${got.attempts} attempt(s), so whether it is the bytes this document describes is NOT MEASURED - this is not a disagreement and is not counted as one`);
       } else if (!fails.some((f) => f.includes(`document ${label}/${plat}`))) {
-        console.log(`document ${label}/${plat}: names ${served} and the file it names is that version, ${got.bytes} bytes hashing ${got.sha256.slice(0, 12)}...`);
+        console.log(`document ${label}/${plat} (${WHO.worker}): names ${served} and the file it names (${WHO.host}) is that version, ${got.bytes} bytes hashing ${got.sha256.slice(0, 12)}...`);
       }
     }
   }
@@ -447,7 +461,7 @@ if (fails.length) {
      cannot say how bad it is sends its reader to run it by hand. */
   const named = fails.map((l) => ((l.match(/^(?:FAIL page: no row for|FAIL document|FAIL version) ([^:]+?)(?:,|:|$)/) || [, '?'])[1] || '?').trim());
   const unknownNames = couldNotRun.map((l) => ((l.match(/^COULD-NOT-RUN: (?:document |\/version\/)?([^:]+?)(?::|,|$)/) || [, '?'])[1] || '?').trim());
-  console.log(`FAIL: ${fails.length} of ${asked} check(s) disagree with the feed - ${named.join(', ')}. Each line above names the version it advertises and the file it names.`
+  console.log(`FAIL: ${fails.length} of ${asked} check(s) disagree with the feed - ${named.join(', ')}. Each line above names the version it advertises and the file it names, and says which writer produced it: the page and the feed rows are ${WHO.gen}, each /version document is ${WHO.worker}. A disagreement on a /version document may be the Worker lagging a release this deploy already published.`
     + (couldNotRun.length ? ` Separately, ${couldNotRun.length} could not be measured and are NOT counted as disagreements: ${unknownNames.join(', ')} - each COULD-NOT-RUN line above says what came back.` : '')
     + unservedClause);
   process.exit(1);
