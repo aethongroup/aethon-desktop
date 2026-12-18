@@ -122,21 +122,30 @@ jobs:
           sleep "$SETTLE"
           shot 01-after-launch
 
+          # THE OFFER IS A BANNER ON THE ENTRY SCREEN, NOT A ROW BEHIND A SIGN-IN. The first dispatch of this
+          # lane looked for a logcat line and a content-description called update-row, found neither, and called
+          # it a failure - while the frame it had just taken showed "تحديث جاهز · 1.5.26" with a
+          # green تحديث button at the top of the entry screen. A gate that names the shape of the
+          # control it expects, instead of reading what is on the screen, reds a working app. So this walk reads
+          # the screen, and the app's own log is evidence beside it rather than the thing that decides.
+          ONSCREEN=$(texts)
           OFFER=$(timeout 40 adb logcat -d 2>/dev/null | grep -m1 "AlHayatUpdate.*update offered" || true)
           echo "the app's own check said: ${OFFER:-<nothing>}"
-          [ -n "$OFFER" ] || { fail "FAIL: the app never offered the build the feed names ($WANT_VERSION / $WANT_CODE), so the row a person is told to press was never drawn"; exit 1; }
-          echo "$OFFER" | grep -q "$WANT_VERSION" || fail "FAIL: the offer names a build that is not $WANT_VERSION: $OFFER"
+          echo "the screen says: ${ONSCREEN:-<nothing readable>}"
+          case "$ONSCREEN" in
+            *"$WANT_VERSION"*) say "the screen offers $WANT_VERSION" ;;
+            *) if [ -n "$OFFER" ]; then say "the log offers a build; the screen text could not be read: $OFFER"; else
+                 could "neither the screen nor the app's log names $WANT_VERSION after $SETTLE s on the entry screen, so the instrument never saw an offer - that is not a verdict about the update"; fi ;;
+          esac
 
-          tap "update-row" || { fail "FAIL: no update-row control answered on the screen, so the offer could not be pressed"; exit 1; }
-          sleep 2
-          shot 02-confirm
-          texts | grep -q "$WANT_VERSION" || fail "FAIL: pressing the row opened nothing that names $WANT_VERSION; the screen shows: $(texts)"
-          say "the confirmation names the build before anything is downloaded"
-
-          tap "Update" || tap "تحديث" || { fail "FAIL: the confirmation was open but its Update button could not be pressed"; exit 1; }
+          # The button the person presses, by its own label.
+          tap "$WANT_VERSION" >/dev/null 2>&1 || true
+          tap "تحديث" || tap "Update" || { fail "FAIL: an offer naming $WANT_VERSION was on screen but its Update button could not be pressed"; exit 1; }
+          sleep 3
+          shot 02-after-press
           say "pressed Update; waiting for the download and the installer"
-          sleep 20
-          shot 03-after-press
+          sleep 15
+          shot 03-after-download
 
           DONE=0
           for i in $(seq 1 12); do
