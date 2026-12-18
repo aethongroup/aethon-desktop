@@ -89,6 +89,10 @@ BASELINES = {
              'the thing, and guarding a leg means deleting its row in the same commit, which the file says. It was '
              'unclassified until 2026-12-17, which made tools/ci/lint-baseline-keys.py exit 1 on every run and kept '
              'workflow-hygiene red by construction'),
+    'dispatch-baseline.json': dict(
+        parts=[('map', 'named')],
+        note='key is the file that dispatches directly, with the reason beside it - the file is the debt, and a file '
+             'that stops dispatching is reported as stale so the list can only shrink'),
     'asset-baseline.json': dict(
         parts=[('map', 'assets')],
         numeric_key_ok=True,
