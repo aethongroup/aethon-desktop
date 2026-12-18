@@ -1801,6 +1801,13 @@ jobs:
           bash tools/release/gate-exit.sh "the version documents the feed describes" "$RC" /tmp/version-docs.txt
 
       - name: Every product's version and its download link name the same build
+        # The alias has an owner: the Pages API says which deployment the production alias names, immediately and
+        # without propagation, so the alias question is answered there and the route is read as the second proof -
+        # what a person actually receives. When the two disagree, that is its own verdict about the alias, not a
+        # failure of the deploy or of the link.
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
         # Skipped on a run a newer generation has already superseded: it published, which is the part
         # the feed needs, and the newest run is the one that reads the live site back.
         if: steps.queue.outputs.newest != 'no' && env.ALREADY_COVERED != '1'
@@ -1851,6 +1858,7 @@ jobs:
             ATTEMPTS=$((ATTEMPTS + 1))
             node tools/release/latest-vs-version.mjs --site "$SITE" \
               --deployment "${DEPLOYED_AT:?the deploy step did not hand on the deployment address, so the version document has no uncached source}" \
+              --pages-project "$PROJECT" --expect-deployment "$DEPLOYED_AT" --expect-commit "${{ github.sha }}" \
               --wait-for-generation downloads/build.json --wait-seconds 180 --settle-seconds 65 \
               > /tmp/readback-links.txt 2>&1
             RB=$?

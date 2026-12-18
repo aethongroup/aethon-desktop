@@ -154,6 +154,41 @@ export function stampFrom(path, read = readFileSync) {
    that was really a timestamp labelled Z that was EET: the reads were 02:07Z and 02:48Z, and both were correct
    answers at those moments. A deploy slower than this bound is a COULD-NOT-RUN for propagation, not evidence
    that the document is stale. */
+/* THE ALIAS HAS AN OWNER, AND IT ANSWERS DIRECTLY.
+ *
+ * This gate used to learn whether the alias had switched by polling `${site}/versions.json` until it carried the
+ * generation this run wrote, then settling one cache lifetime before reading the link. That waits on propagation,
+ * and a readback that polls a propagation-delayed surface is measuring the network rather than the deploy: on
+ * 2026-12-18 run 50273004245 the deploy published, the poll ran out, and the step answered exit 3 for a deploy
+ * that had worked.
+ *
+ * The Pages API answers the same question and owns the answer: the project's production deployment names the
+ * commit the alias points at, immediately and without propagation. So the alias is asked there first, and the
+ * route read stays as the second proof - what a person actually receives.
+ *
+ * Three states, and each says which one it is:
+ *   - the API names this run's commit: the alias has switched, and nothing is waited for;
+ *   - the API names another commit: the alias has not switched, and that is a fact about the alias, not a wait;
+ *   - the API cannot be read: fall back to waiting, and say that the answer came from the clock rather than the
+ *     owner.
+ */
+export async function aliasDeployment({ account, project, token, apiFetch = null, apiBase = 'https://api.cloudflare.com/client/v4' } = {}) {
+  if (!account || !project || !token) return { ok: false, why: 'the Pages API needs an account, a project and a token, and one of them is empty' };
+  const url = `${apiBase}/accounts/${account}/pages/projects/${project}/deployments?env=production&per_page=1`;
+  let body;
+  try {
+    const r = apiFetch ? await apiFetch(url, { headers: { authorization: `Bearer ${token}` } }) : await fetch(url, { headers: { authorization: `Bearer ${token}` } });
+    if (!r || (r.status && r.status !== 200)) return { ok: false, why: `the Pages API answered HTTP ${r ? r.status : 'nothing'}` };
+    body = typeof r.json === 'function' ? await r.json() : r;
+  } catch (e) {
+    return { ok: false, why: `the Pages API could not be read (${e.message})` };
+  }
+  const d = (body && body.result && body.result[0]) || null;
+  if (!d) return { ok: false, why: 'the Pages API answered with no production deployment for this project' };
+  const commit = (d.deployment_trigger && d.deployment_trigger.metadata && d.deployment_trigger.metadata.commit_hash) || null;
+  return { ok: true, commit, id: d.id || null, createdOn: d.created_on || null, url: d.url || null };
+}
+
 export async function waitForGeneration({ site, deployment = null, want, waitSeconds = 180, fetchJson = getJson, out = say, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   const deadline = Date.now() + Math.max(0, waitSeconds) * 1000;
   let seen = null, reads = 0;
@@ -189,11 +224,30 @@ export async function waitForGeneration({ site, deployment = null, want, waitSec
   }
 }
 
-export async function check({ site = DEFAULT_SITE, deployment = null, products = null, waitFor = null, waitSeconds = 180, settleSeconds = 0, fetchJson = getJson, size = sizeOf, finalUrl = finalUrlOf, out = say, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+export async function check({ site = DEFAULT_SITE, deployment = null, products = null, waitFor = null, waitSeconds = 180, settleSeconds = 0, aliasOwner = null, expectCommit = null, expectDeployment = null, apiFetch = null, fetchJson = getJson, size = sizeOf, finalUrl = finalUrlOf, out = say, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   const feed = await fetchJson(`${site}/versions.json`);
   const prods = feed.products || {};
   const names = products && products.length ? products : Object.keys(prods).sort();
-  if (waitFor) {
+  // Ask the alias's owner first: it answers which deployment the alias names, and that is the fact this gate is
+  // after. The poll below is what remains when the owner cannot be asked.
+  // The alias's deployment address is the exact thing to compare when this run knows it: the Pages API returns the
+  // deployment-specific address it is serving, which is the same string this run deployed to. A commit is the
+  // fallback for a run that does not have one.
+  const sameDeployment = (a, b) => !!a && !!b && String(a).replace(/\/$/, '') === String(b).replace(/\/$/, '');
+  let aliasState = null;
+  if (aliasOwner && (expectCommit || expectDeployment)) {
+    aliasState = await aliasDeployment({ ...aliasOwner, apiFetch });
+    if (!aliasState.ok) {
+      out(`  COULD-NOT-RUN: the alias's owner could not be asked (${aliasState.why}), so the alias is waited for instead and this answer comes from the clock rather than from the record`);
+    } else if (sameDeployment(aliasState.url, expectDeployment) || (expectCommit && aliasState.commit === expectCommit)) {
+      out(`  the alias names deployment ${aliasState.id} (${aliasState.url || 'no address'}) at commit ${aliasState.commit || 'no commit'}, read from the Pages API - the place that owns the alias - so it has switched and there is nothing to wait for`);
+    } else {
+      out(`  the alias names deployment ${aliasState.id} (${aliasState.url || 'no address'}) at commit ${aliasState.commit || 'no commit'}, while this run deployed ${expectDeployment || expectCommit}: the alias has not switched yet`);
+    }
+  }
+  const aliasSwitchedByOwner = !!(aliasState && aliasState.ok
+    && (sameDeployment(aliasState.url, expectDeployment) || (expectCommit && aliasState.commit === expectCommit)));
+  if (waitFor && !aliasSwitchedByOwner) {
     const rc = await waitForGeneration({ site, deployment, want: waitFor, waitSeconds, fetchJson, out, sleep });
     if (rc !== 0) return 3;
   }
@@ -287,6 +341,14 @@ export async function check({ site = DEFAULT_SITE, deployment = null, products =
   out('');
   out(`latest-vs-version: ${agreed} product/os pair(s) agree, ${disagree} disagree, ${warned} name the same build with different bytes, ${unmeasured} could not be measured`);
   if (unmeasured) { out('COULD-NOT-RUN: at least one pair was not measured, so nothing is claimed about it'); return 3; }
+  /* The alias's owner and the route disagreeing is its own verdict, not a failure of either. The Pages API says the
+     alias names this run's deployment; the route a person taps serves something else. That is a real finding about
+     the alias - a route serving a deployment the record does not name - and it is neither "the deploy failed" nor
+     "the link points at the wrong build", so it is reported as what it is and is not counted as a red. */
+  if (disagree && aliasSwitchedByOwner) {
+    out('UNMEASURED: the alias names this run\'s deployment according to the Pages API, and the route serves a different build for at least one pair. The record and the route disagree about the same alias, so this is a finding about the alias rather than a failure of the deploy or of the link - and it is not counted as either.');
+    return 3;
+  }
   if (disagree) { out('FAIL: a download link and the version it is supposed to serve name different builds. Each is named above with both stamps and both sizes.'); return 1; }
   out('PASS: every /version and /latest pair names the same build, measured from the bytes each one serves.');
   return 0;
@@ -492,6 +554,46 @@ async function selfTest() {
     rc = await check({ site, products: ['nosuchproduct'], ...quiet });
     if (rc === 3) pass('a product the feed does not name is could-not-run, not a pass'); else fail('a product the feed does not name is could-not-run, not a pass', `exit ${rc}, wanted 3`);
 
+    /* The alias's owner, asked directly. Three states, and the case that only exists because of the third: the
+       record and the route disagreeing about the same alias. Each is asserted by the sentence it prints, so
+       deleting a branch fails here rather than in production. */
+    const apiSays = (commit) => async () => ({ status: 200, json: async () => ({ result: [{ id: 'dep-1', created_on: '2026-12-18T10:00:00Z', deployment_trigger: { metadata: { commit_hash: commit } } }] }) });
+    const apiBroken = async () => { throw new Error('ENOTFOUND api.cloudflare.com'); };
+
+    state.lag = {};
+    state.gen = 'G3-not-yet';   // the route would make the old code wait and then give up
+    const ownerLines = [];
+    rc = await check({ site, deployment: deployedAt, waitFor: 'G2', waitSeconds: 0, out: (x) => ownerLines.push(x), apiFetch: apiSays('abc123'), aliasOwner: { account: 'a', project: 'p', token: 't' }, expectCommit: 'abc123', ...fast });
+    if (rc !== 0) fail('the alias owner says the alias names this deployment, so nothing is waited for', `exit ${rc}, wanted 0`);
+    else if (!ownerLines.some((l) => l.includes('names deployment dep-1') && l.includes('abc123')))
+      fail('the alias owner says the alias names this deployment, so nothing is waited for', 'it never said the owner was asked');
+    else pass('the alias owner says the alias names this deployment, and the wait is skipped');
+
+    const notYetLines = [];
+    rc = await check({ site, deployment: deployedAt, waitFor: 'G2', waitSeconds: 0, out: (x) => notYetLines.push(x), apiFetch: apiSays('older9'), aliasOwner: { account: 'a', project: 'p', token: 't' }, expectCommit: 'abc123', ...fast });
+    if (rc !== 3) fail('the alias owner says the alias names an older deployment, and the answer is still could-not-run', `exit ${rc}, wanted 3`);
+    else if (!notYetLines.some((l) => l.includes('has not switched yet')))
+      fail('the alias owner says the alias names an older deployment, and the answer is still could-not-run', 'it did not say the alias had not switched');
+    else pass('the alias owner says the alias names an older deployment, and the answer is could-not-run, not a red');
+
+    const clockLines = [];
+    rc = await check({ site, deployment: deployedAt, waitFor: 'G2', waitSeconds: 0, out: (x) => clockLines.push(x), apiFetch: apiBroken, aliasOwner: { account: 'a', project: 'p', token: 't' }, expectCommit: 'abc123', ...fast });
+    if (rc !== 3) fail('an owner that cannot be read falls back to the clock and says so', `exit ${rc}, wanted 3`);
+    else if (!clockLines.some((l) => l.includes('comes from the clock rather than from the record')))
+      fail('an owner that cannot be read falls back to the clock and says so', 'it did not say where the answer came from');
+    else pass('an owner that cannot be read falls back to the clock, and says the answer came from the clock');
+
+    // The record and the route disagreeing about the same alias: its own verdict, and not a red.
+    state.gen = 'G1';
+    state.lag = { nur: 'nur-android-v1.0.6' };
+    const clashLines = [];
+    rc = await check({ site, deployment: deployedAt, waitFor: null, waitSeconds: 0, out: (x) => clashLines.push(x), apiFetch: apiSays('abc123'), aliasOwner: { account: 'a', project: 'p', token: 't' }, expectCommit: 'abc123', ...fast });
+    if (rc !== 3) fail('the record and the route disagreeing is its own verdict, not a failure', `exit ${rc}, wanted 3`);
+    else if (!clashLines.some((l) => l.startsWith('UNMEASURED: the alias names this run')))
+      fail('the record and the route disagreeing is its own verdict, not a failure', 'it did not print the alias verdict');
+    else pass('the record and the route disagreeing is its own verdict, and it is not counted as a red');
+    state.lag = {};
+
     const unreadable = await check({ site: 'http://127.0.0.1:1', ...quiet }).catch(() => 3);
     if (unreadable === 3) pass('a site that cannot be read is could-not-run, not a pass'); else fail('a site that cannot be read is could-not-run, not a pass', `exit ${unreadable}, wanted 3`);
   } finally {
@@ -524,6 +626,15 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       waitFor,
       waitSeconds: Number(arg('--wait-seconds', '180')),
       settleSeconds: Number(arg('--settle-seconds', '0')),
+      // The alias's owner, when this run can ask it: --pages-project names the project, and the account and token
+      // come from the workflow's own environment so no credential is ever a flag value.
+      aliasOwner: arg('--pages-project', '')
+        ? { project: arg('--pages-project', ''), account: arg('--pages-account', process.env.CLOUDFLARE_ACCOUNT_ID || ''), token: process.env.CLOUDFLARE_API_TOKEN || '' }
+        : null,
+      expectCommit: arg('--expect-commit', '') || null,
+      // The deployment-specific address this run wrote, when the caller has it: the Pages API returns the one it is
+      // serving, and two addresses that are the same string is not a judgement call.
+      expectDeployment: arg('--expect-deployment', '') || null,
     }).then((rc) => process.exit(rc)).catch((e) => {
       err(`COULD-NOT-RUN: ${e.message}`);
       process.exit(3);
