@@ -26,7 +26,7 @@ const has = (k) => argv.includes('--' + k);
 const surface = opt('surface', '');
 const deployment = opt('deployment-id', '');
 const commit = opt('commit', process.env.GITHUB_SHA || '');
-const runId = opt('run-id', process.env.GITHUB_RUN_ID || '');
+let runId = opt('run-id', process.env.GITHUB_RUN_ID || '');
 const workflow = opt('workflow', (process.env.GITHUB_WORKFLOW_REF || '').split('/').slice(-2, -1)[0] || '') || (surfaceRow(surface).workflow || '');
 const file = opt('file', path.join('tools', 'ci', 'surface-deployments.jsonl'));
 /* A local deploy is recorded as what it is. It carries no run id, because there is no run, and the check
