@@ -36,6 +36,12 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT. The emulator action copies harness/tools over tools/
+          # and refuses to run a checker it cannot vouch for, so the second checkout is not optional.
+          ref: ${{ github.sha }}
+          path: harness
       - name: The bytes this run measures, and nothing else
         shell: bash
         env:
