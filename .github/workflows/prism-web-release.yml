@@ -139,6 +139,11 @@ jobs:
           # 1f 8b 08, 294 files - and nothing looked at the bytes, because the workflow that builds this
           # payload proves it by unpacking and that asset came from a release created through the API with no
           # run behind it. The check is four bytes and it names what it found.
+          # And the shape, not only the bytes: the same gate opens this zip and refuses it unless index.html
+          # and version.json are entries at its root. prism-web-v266, v267 and v271 each carry a zip that
+          # opens and holds the page with neither file at the top, so by the predicate the download router
+          # applies, none of them can serve prism/web. This runs in the job that built the file and before
+          # any tag exists, so the refusal costs a red run instead of a published row nothing can read.
           bash tools/release/web-payload-gate.sh "/tmp/prism-$B-web.zip"
           echo "zip files: $(unzip -l "/tmp/prism-$B-web.zip" | tail -1)"
       - name: Every language the page offers is in the zip

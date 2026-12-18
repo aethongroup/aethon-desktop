@@ -9,10 +9,19 @@
 # run behind it. That is the whole reason the check belongs on the artifact: a release made by a token has no
 # workflow to have checked it.
 #
-# What is checked: the first four bytes are 50 4b 03 04, the ZIP local file header. Not the file name, not the
-# content type, not a manifest - the bytes a person's phone receives.
+# What is checked, in order:
+#   1. the first four bytes are 50 4b 03 04, the ZIP local file header. Not the file name, not the content
+#      type, not a manifest - the bytes a person's phone receives.
+#   2. the archive is opened and its ROOT is read: index.html and version.json must both be entries at the
+#      top of the zip. A tree rooted one directory down is a zip a static host serves nothing from - the
+#      file a phone needs is at public/index.html or app/index.html and the reader that wants version.json
+#      at the root finds nothing and refuses the row. That was FORGE's payload on 17 December (version.json
+#      and index.html both under public/), and prism-web-v266, v267 and v271 are named the same way: an
+#      archive that opens, contains the page, and still cannot be served. Checking only the bytes says
+#      "it is a zip"; it does not say "it is this product's page". Both are asserted here because the
+#      workflow calls this on the file it just built, before any tag exists.
 #
-#   usage: web-payload-gate.sh <file>              exit 0 it is a zip, 1 it is not, 3 it could not be read
+#   usage: web-payload-gate.sh <file>              exit 0 it is a servable zip, 1 it is not, 3 unreadable
 #          web-payload-gate.sh --published <tag>   read the web .zip asset of that release and check it
 #          web-payload-gate.sh --self-test         both directions on archives made here
 #
@@ -20,9 +29,37 @@
 set -uo pipefail
 
 ZIP_MAGIC='504b0304'
+ROOT_MUST_CARRY='index.html version.json'
 
 first_bytes() { # <file> -> eight hex characters, or nothing
   od -An -tx1 -N4 "$1" 2>/dev/null | tr -d ' \n'
+}
+
+zip_names() { # <file> -> every entry, with any leading ./ removed
+  unzip -Z1 "$1" 2>/dev/null | sed 's|^\./||'
+}
+
+check_root() { # <file> -> 0 both root files present, 1 one is missing, 3 the archive could not be listed
+  local f="$1" names want where nested rc=0
+  names=$(zip_names "$f")
+  [ -n "$names" ] || { echo "COULD-NOT-RUN: $f lists no entries, so where its root starts was not measured"; return 3; }
+  for want in $ROOT_MUST_CARRY; do
+    if printf '%s\n' "$names" | grep -qx -- "$want"; then
+      echo "OK: $want is at the zip's root"
+      continue
+    fi
+    rc=1
+    nested=$(printf '%s\n' "$names" | grep -E "(^|/)$want\$" | head -1 || true)
+    echo "FAIL: $want is not at the root of $f, so a static host serves nothing from this archive"
+    if [ -n "$nested" ]; then
+      echo "      it is at $nested - the tree is rooted one directory down; pack the contents of the built"
+      echo "      directory at the zip's root (cd <dir> && zip -qry out.zip .), not the directory itself"
+    else
+      echo "      it is not anywhere in the archive, so the build that produced it never wrote the file"
+    fi
+  done
+  [ "$rc" = 0 ] || echo "      a person downloads this and their host cannot serve it; the zip opens, the page does not"
+  return $rc
 }
 
 check_one() { # <file>
@@ -32,7 +69,8 @@ check_one() { # <file>
   [ -n "$got" ] || { echo "COULD-NOT-RUN: $f is empty or unreadable, so what it is was not measured"; return 3; }
   if [ "$got" = "$ZIP_MAGIC" ]; then
     echo "OK: $f is a zip (first four bytes $got)"
-    return 0
+    check_root "$f"
+    return $?
   fi
   echo "FAIL: $f is not a zip - its first four bytes are $got, not $ZIP_MAGIC"
   case "$got" in
@@ -48,9 +86,24 @@ self_test() {
   local d rc=0
   d=$(mktemp -d "${TMPDIR:-/tmp}/webgate.XXXXXX") || { echo "COULD-NOT-RUN: no scratch directory"; return 3; }
   mkdir -p "$d/tree" && printf 'page\n' > "$d/tree/index.html"
+  printf '{"product":"prism","build":"vselftest"}\n' > "$d/tree/version.json"
   ( cd "$d/tree" && zip -qry "$d/real.zip" . ) || { echo "COULD-NOT-RUN: could not make a zip fixture"; rm -rf "$d"; return 3; }
   ( cd "$d/tree" && tar czf "$d/notzip.zip" . ) || { echo "COULD-NOT-RUN: could not make the gzip fixture"; rm -rf "$d"; return 3; }
-  check_one "$d/real.zip" || { echo "SELF-TEST FAIL: a real zip was refused"; rc=1; }
+  # The shape that shipped: the page and the manifest one directory down, inside a zip that opens cleanly.
+  ( cd "$d" && zip -qry "$d/nested.zip" tree ) || { echo "COULD-NOT-RUN: could not make the nested fixture"; rm -rf "$d"; return 3; }
+  mkdir -p "$d/noversion" && printf 'page\n' > "$d/noversion/index.html"
+  ( cd "$d/noversion" && zip -qry "$d/noversion.zip" . ) || { echo "COULD-NOT-RUN: could not make the missing-version fixture"; rm -rf "$d"; return 3; }
+  check_one "$d/real.zip" || { echo "SELF-TEST FAIL: a real, servable zip was refused"; rc=1; }
+  if check_one "$d/nested.zip" >/dev/null; then
+    echo "SELF-TEST FAIL: a zip whose index.html sits at tree/index.html was accepted - the root check cannot fail"; rc=1
+  else
+    echo "self-test ok: a zip rooted one directory down is refused, and it names the path it found"
+  fi
+  if check_one "$d/noversion.zip" >/dev/null; then
+    echo "SELF-TEST FAIL: a zip with no version.json anywhere was accepted"; rc=1
+  else
+    echo "self-test ok: a zip with no version.json is refused"
+  fi
   if check_one "$d/notzip.zip" >/dev/null; then
     echo "SELF-TEST FAIL: a gzipped tar named .zip was accepted - the gate cannot fail"; rc=1
   else
