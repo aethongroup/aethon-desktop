@@ -255,6 +255,9 @@ jobs:
       # 50023136593 were zero-job, 0.0-second runs named by their path, so the hub did not build at all
       # and it looked like nothing had happened. A duplicate key is a parse error only to the one parser
       # that matters.
+      - name: The registration rule, on fixtures
+        working-directory: datum-hub
+        run: node android-apply.mjs --self-test
       - name: Build the phone package
         working-directory: datum-hub
         env:
@@ -272,6 +275,19 @@ jobs:
           npm version --no-git-tag-version --allow-same-version "${{ needs.version.outputs.version }}"
           npx cap add android
           node android-apply.mjs "${{ needs.version.outputs.version }}"
+          # The registration the install leg depends on, read back from the file the APK is compiled from.
+          # android-apply fails on a shape it cannot edit, but a file that compiles and never registers the
+          # plugin is the quiet version of the same defect: the app installs nothing and says nothing. So the
+          # order is asserted here, on the tree, after the edit.
+          MA=android/app/src/main/java/group/datum/hub/MainActivity.java
+          test -f "$MA" || { echo "FAIL: $MA is not there after android-apply, so nothing registered the install plugin" >&2; exit 1; }
+          REG_LINE=$(grep -n 'registerPlugin(InstallPlugin.class);' "$MA" | head -1 | cut -d: -f1)
+          SUPER_LINE=$(grep -n 'super.onCreate(savedInstanceState);' "$MA" | head -1 | cut -d: -f1)
+          test -n "$REG_LINE" || { echo "FAIL: the MainActivity the APK is built from does not register the install plugin" >&2; exit 1; }
+          test -n "$SUPER_LINE" || { echo "FAIL: the MainActivity the APK is built from has no super.onCreate, so the activity is not the one android-apply believes it edited" >&2; exit 1; }
+          test "$REG_LINE" -lt "$SUPER_LINE" || { echo "FAIL: the install plugin is registered on line $REG_LINE, after super.onCreate on line $SUPER_LINE, so it is not in the bridge the app starts with" >&2; exit 1; }
+          test "$(grep -c 'registerPlugin(InstallPlugin.class);' "$MA")" = "1" || { echo "FAIL: the install plugin is registered more than once in $MA" >&2; exit 1; }
+          echo "PASS: the MainActivity registers the install plugin on line $REG_LINE, before super.onCreate on line $SUPER_LINE, once"
           # What this package is, written into the tree the APK packages and nowhere else: the fleet rule
           # is that a build id lives in the built tree, never the committed one
           # (tools/release/BUILD-IDENTITY.md). The versionCode is read back out of the gradle file
