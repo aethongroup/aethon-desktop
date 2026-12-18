@@ -115,6 +115,10 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
+          # The tooling checkout is at ./tooling in this job (the aethon-desktop tree is not the root), so the
+          # recorder is read from there and run there: the first version called tools/ci/... from the workspace
+          # root and node answered "Cannot find module".
+          cd tooling
           rc=0
           node tools/ci/record-deployment.mjs --surface alhayat-789 \
             --from-host \
@@ -129,7 +133,7 @@ jobs:
         # A line that only ever existed on a runner is not a record. commit-record.sh asks the remote whether its
         # own line is already there and treats its own line as done rather than a conflict.
         shell: bash
-        run: bash tools/ci/commit-record.sh alhayat-789
+        run: cd tooling && bash tools/ci/commit-record.sh alhayat-789
 
       - name: The live pointer is the one this run published
         shell: bash
