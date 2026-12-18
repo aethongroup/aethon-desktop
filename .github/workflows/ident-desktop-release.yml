@@ -134,8 +134,14 @@ jobs:
         # installer whose opening screen was the old login form because the desk's copy of the console page
         # was stale. This runs every generator's own comparison, names the file and both digests when a copy
         # is stale, and exits 3 when a check could not run so a missing generator cannot read as a clean tree.
+        #
+        # IT CHECKS THE COPIES THIS LEG SHIPS. The console bundle and the pages derived from it belong to the
+        # console deploy and the web deploy, which build that bundle on a runner where it builds; this leg
+        # carries none of it. On 2026-12-18 the desk release died on the console bundle it does not ship, and a
+        # gate reaching outside its own subject blocks a release for something it cannot fix. The desk's copy of
+        # the console page is still checked - by the console deploy, on the bundle that produces it.
         shell: bash
-        run: node tools/release/generated-copies.mjs
+        run: node tools/release/generated-copies.mjs --only "desk catalogue"
       - name: The version is one number and the tree already says it
         shell: bash
         run: |

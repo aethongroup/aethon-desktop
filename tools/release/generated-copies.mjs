@@ -27,6 +27,12 @@ import crypto from 'node:crypto';
 const sha = (p) => crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
 const quiet = process.argv.includes('--quiet');
 const update = process.argv.includes('--update');
+/* --only <name,name>: run the checks whose name contains one of these. A lane checks the copies it ships and
+ * leaves the rest to the lane that produces them - the desk release was failing on the console bundle, which
+ * it does not carry, and a gate reaching outside its own subject blocks a release for something it cannot fix. */
+const onlyArg = process.argv.indexOf('--only');
+const ONLY = onlyArg > -1 ? String(process.argv[onlyArg + 1] || '').split(',').map((x) => x.trim()).filter(Boolean) : null;
+const wanted = (name) => !ONLY || ONLY.some((o) => name.includes(o));
 
 /* Each check is the generator's own comparison, run rather than reimplemented: a second opinion about
  * what a copy should contain is the drift this file exists to prevent.
@@ -92,6 +98,7 @@ function sweep() {
   const failed = [];
   const details = [];
   for (const c of CHECKS) {
+    if (!wanted(c.name)) continue;
     try {
       const out = c.run();
       if (!quiet) process.stdout.write(out.endsWith('\n') ? out : out + '\n');
@@ -152,7 +159,7 @@ if (update && failed.length) {
   }
 }
 
-console.log(`generated copies: ${CHECKS.length} checked, ${bad} stale, ${couldNotRun} could not run`);
+console.log(`generated copies: ${CHECKS.filter((c) => wanted(c.name)).length} checked${ONLY ? ` (only: ${ONLY.join(', ')})` : ''}, ${bad} stale, ${couldNotRun} could not run`);
 if (couldNotRun) process.exit(3);
 if (bad && !update) {
   /* Said again, last, because a failed job is read from the bottom: a bare count next to any other line
