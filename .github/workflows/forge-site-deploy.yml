@@ -408,7 +408,13 @@ jobs:
           [ "$API_RC" = '0' ] || { echo "RED: /api/health did not answer as data after $i samples over ~$((i*6))s (exit $API_RC), so the Functions bundle did not publish or the site answered its own HTML"; exit "$API_RC"; }
 
       - name: Record it, so provenance can trace this surface to this run
-        if: inputs.publish == 'true' && inputs.branch == 'main'
+        # ALWAYS, and the reason is measured: on 2026-12-18 run 50267675462 published forge 1.0.46 at 09:39 and
+        # went red on the readback that read the host too early. This step sits after that readback, so the record
+        # was never written - and surface provenance then spent the next four hours reporting the deployment as
+        # "something deployed outside the workflow", which it was not. A record is a fact about what was deployed,
+        # not a reward for a green run: a deploy that happened must be recorded whether or not its proof passed.
+        # (The readback no longer reds on that either - it waits - but the ordering is the defect, not the timing.)
+        if: always() && inputs.publish == 'true' && inputs.branch == 'main'
         id: rec
         env:
           CF_API_TOKEN_FILE: ${{ env.TOK }}
@@ -435,7 +441,9 @@ jobs:
           exit "$rc"
 
       - name: Commit the line
-        if: inputs.publish == 'true' && inputs.branch == 'main' && steps.rec.outputs.rc == '0'
+        # Same reason: a line written by a run whose readback failed is still a true line, and leaving it
+        # uncommitted would make the record local to the runner and therefore no record at all.
+        if: always() && inputs.publish == 'true' && inputs.branch == 'main' && steps.rec.outputs.rc == '0'
         run: bash tools/ci/commit-record.sh aethonforge
 
       - name: Say plainly when this run published nothing
