@@ -714,7 +714,9 @@ jobs:
           else
             bash tools/release/release-exists.sh "$TAG" ${{ github.repository }} && rel=0 || rel=$?
             if [ "$rel" = 4 ]; then
-              gh release create "$TAG" --repo ${{ github.repository }} --title "PRISM web ${BUILD}" \
+              # --draft, for the same reason as the web-release lane: the tag is created before its file exists,
+              # and a public tag with nothing on it is a release somebody can open and not download.
+              gh release create "$TAG" --repo ${{ github.repository }} --draft --title "PRISM web ${BUILD}" \
                 --notes "PRISM web build ${BUILD}, the build the live site serves. This is the release the download router reads for prism/web."
             elif [ "$rel" != 0 ]; then
               echo "COULD-NOT-RUN: could not read whether $TAG exists, so nothing was created and nothing was uploaded"; exit 3
@@ -723,6 +725,9 @@ jobs:
             # downloads prism/web gets prism-v<build>-web.zip, the same name the web deploy publishes.
             mkdir -p /tmp/route && cp "$ZIP" "/tmp/route/prism-v${N}-web.zip"
             bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" "/tmp/route/prism-v${N}-web.zip"
+            # Public only once the zip is on it and counted, through the one script that knows what this family
+            # must carry. A refusal leaves it a draft, which is the safe side.
+            bash tools/release/publish-platforms.sh "$TAG" --repo ${{ github.repository }} || { rc=$?; echo "FAIL: publish-platforms refused to publish $TAG (exit $rc), so it stays a draft"; exit "$rc"; }
             # /latest/prism/web is a static rule, and dl-worker-deploy.yml is the only thing that regenerates
             # it. That workflow has no event trigger, so nothing here would move the pointer while this job
             # waited: on prism-web v1685484 (2026-12-10) the release published at 04:55:34Z and the pointer

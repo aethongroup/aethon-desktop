@@ -295,6 +295,17 @@
     ]
    },
    "_note": "The DATUM hub desktop-and-phone family, tag hub-v<version>. Declared 2026-12-18 from the releases themselves rather than from the workflow: hub-v1.1.20, 1.1.9 and 1.1.8 each carry exactly four files - DATUM-<v>-Setup.exe, DATUM-<v>.apk, DATUM-<v>.AppImage and datum-hub_<v>_amd64.deb - and no sidecars at all, which is why this family names its own suffixes instead of inheriting the shared ones. The android leg runs only on a dispatch from main (the signing environment admits main and nothing else), so an android-less tag release is refused here rather than published with a hole: that is the rule, and a lane that needs to publish without the phone package has to say so by changing this declaration."
+  },
+  "prism-web": {
+   "platforms": [
+    "web"
+   ],
+   "assets": {
+    "web": [
+     ".zip"
+    ]
+   },
+   "_note": "The PRISM web payload, tag prism-web-<build> (for example prism-web-v63fdd09), which the download router reads for prism/web. Declared 2026-12-18: the lane created this release public with no files and uploaded the zip afterwards, so for a window the tag named a release with nothing to download - the state that left the install page with no rows on 2026-12-12. One platform, one file: the zip the site serves, with its digest in the release notes' SHA256SUMS."
   }
  },
  "identity": {

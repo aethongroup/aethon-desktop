@@ -202,7 +202,10 @@ jobs:
           ( cd /tmp && sha256sum "prism-$B-web.zip" > SHA256SUMS.txt && cat SHA256SUMS.txt )
           bash tools/release/release-exists.sh "$TAG" ${{ github.repository }} && rel=0 || rel=$?
           if [ "$rel" = 4 ]; then
-            gh release create "$TAG" --repo ${{ github.repository }} --title "PRISM web $B" \
+            # --draft: the tag used to exist publicly with no assets until the upload below finished, and on
+            # 2026-12-12 that window published prism-web-v63fdd09 and prism-web-vca04cfb with zero assets each. A
+            # published release is not a place to finish an upload.
+            gh release create "$TAG" --repo ${{ github.repository }} --draft --title "PRISM web $B" \
               --notes "PRISM web build $B, the build the live site serves. Published by the deploy chain; this is the release the download router reads for prism/web."
           elif [ "$rel" != 0 ]; then
             echo "COULD-NOT-RUN: could not read whether $TAG exists, so nothing was created and nothing was uploaded"; exit 3
@@ -210,6 +213,10 @@ jobs:
           # Through the shared publisher: a published release's assets are immutable, so a file whose bytes
           # changed is a new version, not a replacement under an existing tag.
           bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" "$ZIP" /tmp/SHA256SUMS.txt
+          # The release is public only once its file is on it and counted. publish-platforms.sh reads the platforms
+          # this tag family must carry from tools/release/products.json, counts the assets that have bytes, and
+          # refuses - leaving it a draft - when one is missing or empty.
+          bash tools/release/publish-platforms.sh "$TAG" --repo ${{ github.repository }} || { rc=$?; echo "FAIL: publish-platforms refused to publish $TAG (exit $rc), so it stays a draft rather than going public with nothing on it"; exit "$rc"; }
           # The asset, counted on the release itself, in the same job that created the tag.
           #
           # The tag is created before the upload and it stays if the upload does not happen, so "the tag
