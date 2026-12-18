@@ -84,13 +84,7 @@ jobs:
           test -d "$JSQR" || { echo "jsqr did not install where the QR gate looks for it"; exit 1; }
           python3 -m pip install --quiet --break-system-packages Pillow 2>/dev/null || python3 -m pip install --quiet Pillow 2>/dev/null || true
           python3 -c 'from PIL import Image' && echo "pillow: ok" || echo "NO PILLOW - check-open-layer will report NOT RUN and block the ship"
-      - name: Gates, and the ship when it was asked for
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          FORGE_ORG_READ_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-          DEPLOY: ${{ inputs.deploy }}
+      - name: Start the local server the gates read
         run: |
           set -o pipefail
           cd forge
@@ -99,27 +93,68 @@ jobs:
           ( cd public && python3 -m http.server 8099 --bind 127.0.0.1 > /tmp/srv.log 2>&1 & )
           sleep 2
           curl -sf -o /dev/null http://127.0.0.1:8099/ || { echo "FAIL: the local server did not come up"; exit 1; }
-          # THE REFUSAL GOES TO AN ARTIFACT, NOT BEHIND A SWITCH. The detail of a gate's refusal is a private
-          # tree's, so it cannot be printed here - but a gate whose reason is only visible after flipping a
-          # variable is a gate nobody diagnoses, and on 2026-12-18 that cost a whole diagnosis. The gate writes
-          # its own refusal to /tmp/gates-a.txt, which is uploaded as an artifact whether this step passes or
-          # fails; the log carries only the failing check's name, which is not the private detail.
+          echo "the server is up on 8099"
+
+      - name: Gate set A
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          FORGE_ORG_READ_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -o pipefail
+          cd forge
           if ! bash scripts/ship.sh --gates-a >> /tmp/ship.log 2>&1; then
             grep -m1 -E '^(FAIL|COULD-NOT-RUN|REFUSED)' /tmp/ship.log | cut -c1-160 > /tmp/gates-a.txt 2>/dev/null || true
             [ -s /tmp/gates-a.txt ] || tail -c 4000 /tmp/ship.log > /tmp/gates-a.txt
-            echo "FAIL: gates-a refused - $(cat /tmp/gates-a.txt)"
-            echo "the rest of the gate's output is in the gates-a artifact on this run"
+            echo "FAIL: gate set A refused - $(cat /tmp/gates-a.txt)"
+            echo "the rest of its output is in the forge-ship-refusal artifact on this run"
             exit 1
           fi
-          echo "PASS: gates-a"
-          bash scripts/ship.sh --gates-b >> /tmp/ship.log 2>&1 || { echo "FAIL: gates-b refused (the detail stays off this public log)"; exit 1; }
-          echo "PASS: gates-b"
-          if [ "$DEPLOY" = "true" ]; then
-            bash scripts/ship.sh >> /tmp/ship.log 2>&1 || { echo "FAIL: the ship refused (the detail stays off this public log)"; exit 1; }
-            echo "PASS: the ship deployed"
-          else
-            echo "gates only: deploy was not requested, so nothing was staged or uploaded"
+          echo "PASS: gate set A"
+
+      - name: Gate set B
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          FORGE_ORG_READ_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -o pipefail
+          cd forge
+          if ! bash scripts/ship.sh --gates-b >> /tmp/ship.log 2>&1; then
+            grep -m1 -E '^(FAIL|COULD-NOT-RUN|REFUSED)' /tmp/ship.log | cut -c1-160 > /tmp/gates-b.txt 2>/dev/null || true
+            [ -s /tmp/gates-b.txt ] || tail -c 4000 /tmp/ship.log > /tmp/gates-b.txt
+            echo "FAIL: gate set B refused - $(cat /tmp/gates-b.txt)"
+            echo "the rest of its output is in the forge-ship-refusal artifact on this run"
+            exit 1
           fi
+          echo "PASS: gate set B"
+
+      - name: The ship, when it was asked for
+        if: inputs.deploy == true || inputs.deploy == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          FORGE_ORG_READ_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -o pipefail
+          cd forge
+          if ! bash scripts/ship.sh >> /tmp/ship.log 2>&1; then
+            grep -m1 -E '^(FAIL|COULD-NOT-RUN|REFUSED)' /tmp/ship.log | cut -c1-160 > /tmp/ship-failed.txt 2>/dev/null || true
+            [ -s /tmp/ship-failed.txt ] || tail -c 4000 /tmp/ship.log > /tmp/ship-failed.txt
+            echo "FAIL: the ship refused - $(cat /tmp/ship-failed.txt)"
+            echo "the rest of its output is in the forge-ship-refusal artifact on this run"
+            exit 1
+          fi
+          echo "PASS: the ship deployed"
+
+      - name: Gates only, because that is what was asked for
+        if: inputs.deploy != true && inputs.deploy != 'true'
+        run: |
+          echo "gates only: deploy was not requested, so nothing was staged or uploaded"
+
       - name: The gate's refusal, kept where it can be read
         if: always()
         # The artifact, not a switch. It carries the same lines the gate wrote, so a refusal can be diagnosed
