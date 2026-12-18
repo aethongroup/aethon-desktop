@@ -42,6 +42,11 @@ jobs:
           ref: ${{ inputs.site_repo_sha }}
           token: ${{ secrets.RELEASE_TOKEN }}
           path: site-src
+          # The provenance check asks whether this commit is on main, and a checkout by sha has no
+          # origin/main ref to answer with: 2.7.14's deploy died on "HEAD 1332da3b is not on main" for a
+          # commit that was on main, which is the check being right and the runner being blind. Full
+          # history so the answer exists.
+          fetch-depth: 0
       - name: The tree is the commit this run was asked for
         shell: bash
         run: |
@@ -74,6 +79,9 @@ jobs:
         run: |
           set -euo pipefail
           cd site-src
+          # origin/main has to exist for the provenance check to answer "is this commit on main"; a
+          # checkout by sha leaves it absent, which reads as a provenance failure for a good commit.
+          git fetch --no-tags origin '+refs/heads/main:refs/remotes/origin/main'
           # The repo's gate, unchanged: dirty tree, file set, build reproduces the committed page, sw.js
           # names this build's cache, and the pointer agrees with the page and the APK it ships beside.
           sh tools/gate-site.sh
