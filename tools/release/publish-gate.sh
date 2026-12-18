@@ -166,7 +166,10 @@ if [ "$APPLY" -eq 1 ]; then
   echo "the platform set on $TAG now says what was asserted: $PLAT, all at $VERSION"
 fi
 if [ "$APPLY" -eq 0 ]; then echo "VERDICT: every check passed, nothing published (no --apply)"; exit 0; fi
-gh release edit "$TAG" --draft=false >/dev/null || fail "the release edit itself failed; $TAG is still a draft"
+# The flip goes through the version-forward guard rather than around it: publishing a tag older than the
+# newest public release of its product stalls the downloads deploy, which is what cortex v5.87.3 did on
+# 2026-12-18. A refusal leaves the release a draft, which is the safe side of every check in this file.
+bash "$(dirname "$0")/promote-release.sh" "$TAG" || fail "the version-forward guard refused $TAG, or the release edit failed; $TAG is still a draft"
 # Read the field with jq rather than gh's own --jq so the readback does not depend on the flag: this is
 # the one check that decides whether the gate says PUBLISHED, and it must read the same way everywhere.
 NOW=$(gh release view "$TAG" --json isDraft 2>/dev/null | jq -r '.isDraft | tostring' 2>/dev/null || echo unknown)

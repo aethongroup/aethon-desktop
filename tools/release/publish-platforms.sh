@@ -192,10 +192,16 @@ if [ "$VERIFY" = "true" ]; then
   exit 0
 fi
 
+# The flip goes through the guard, not around it. promote-release.sh refuses when publishing this tag
+# would move the product backwards - cortex-desktop v5.87.3 was published after v5.87.4 on 2026-12-18 and
+# the downloads deploy that followed refused it, stalling a live feed for a product that had done nothing
+# wrong - and publishes otherwise. GITHUB_REPOSITORY is set for the child because that is the repository
+# promote-release.sh reads when it is not given --repo, and the repository this script was told to publish
+# in is the one the guard must check.
 if [ "$LATEST" = "true" ]; then
-  gh release edit "$TAG" --repo "$REPO" --draft=false --latest
+  GITHUB_REPOSITORY="$REPO" bash "$HERE/promote-release.sh" "$TAG" --latest || exit $?
 else
-  gh release edit "$TAG" --repo "$REPO" --draft=false
+  GITHUB_REPOSITORY="$REPO" bash "$HERE/promote-release.sh" "$TAG" || exit $?
 fi
 STATE=$(gh release view "$TAG" --repo "$REPO" --json isDraft --jq '.isDraft')
 [ "$STATE" = "false" ] || { echo "FAIL: asked $REPO to publish $TAG and it still answers isDraft=$STATE"; exit 1; }
