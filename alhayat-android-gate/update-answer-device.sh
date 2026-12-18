@@ -102,6 +102,26 @@ else
 fi
 fi
 
+echo "=== the answer when the menu is opened before the answer lands"
+# THE PHONE'S OWN ORDER. The check starts at boot, so a person who opens the menu straight away is
+# looking at it when the answer arrives - and on 2.7.8 that answer was never written into the open
+# menu (the frames of run 50377408737 show the menu with no line about the check). The menu is opened
+# as soon as the app is in front, the answer is given time to land, and the same screen is read again.
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+if ! launch; then unmeasured "the app did not come back in front for the early-menu case, so nothing on its screen was read"
+else
+if open_menu 03-early; then
+  sleep "$SETTLE"
+  shot 03-early-settled
+  T=$(ocr_text 03-early-settled)
+  echo "  the screen says, with the menu opened before the answer: $(printf '%s' "$T" | tr '\n' ' ' | cut -c1-200)"
+  V=$(verdict_uptodate "$T" "${VNAME:-}")
+  case "$V" in PASS:*) echo "  $V" ;; *) fail "$V" ;; esac
+else
+  unmeasured "the menu could not be opened early, so whether an answer lands in an open menu is not established"
+fi
+fi
+
 echo "=== the answer with the feed unreachable"
 adb shell cmd connectivity airplane-mode enable >/dev/null 2>&1 || adb shell settings put global airplane_mode_on 1 >/dev/null 2>&1 || true
 sleep 3
