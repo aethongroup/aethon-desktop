@@ -169,6 +169,23 @@ echo "=== the file"; ls -l "$APK" || { echo "FAIL: no CORTEX APK in the workspac
 sha256sum "$APK"
 
 echo "=== a fresh install, so no grant can be inherited"
+# THE PACKAGE IS READ FROM THE ARTIFACT, NOT ASSUMED. This gate was written when CORTEX shipped one package,
+# and it carried PKG=com.aethon.omniverse at the top. CORTEX now ships plain, full (.full) and sideload
+# (.sideload) from one tree, so on the full edition the gate installed com.aethon.omniverse.full and then
+# started com.aethon.omniverse/.MainActivity - "Error type 3 / Activity class does not exist", kept in
+# ev/start-W.txt of run 50342522716. Six runs today read that as "the page never ran its own JS". Which
+# package to drive is a fact about the APK, and the APK is right there.
+APK_PKG=$(aapt2 dump badging "$APK" 2>/dev/null | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -1)
+if [ -z "$APK_PKG" ]; then
+  APK_PKG=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1 | xargs -r -I{} {} dump badging "$APK" 2>/dev/null | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -1)
+fi
+if [ -z "$APK_PKG" ]; then
+  echo "FAIL: the APK's package id could not be read, so nothing here can say which package to install or drive"
+  exit 1
+fi
+PKG="$APK_PKG"
+ACT="$PKG/.MainActivity"
+echo "  the APK is $PKG; this run installs and drives that package, not a hardcoded one"
 adb uninstall "$PKG" >/dev/null 2>&1 || true
 if ! adb install -r "$APK" | tail -2; then
   unmeasured "the requested APK did not install"
