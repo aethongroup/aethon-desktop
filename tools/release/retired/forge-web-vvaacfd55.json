@@ -37,16 +37,16 @@
  "deleted_at": "2026-12-18T01:54:38Z",
  "deleted_by": "the downloads lane, on main's ruling",
  "replacement": {
-  "tag": "forge-web-vvaacfd55",
-  "release_id": 487281722,
-  "published_at": "2026-12-18T01:55:18Z",
-  "run": 50205050139,
+  "tag": "forge-web-vaacfd55",
+  "release_id": 487299629,
+  "published_at": "2026-12-18T02:18:58Z",
+  "run": 50208309592,
   "manifest_build": "vaacfd55",
   "manifest_source_commit": "3e57d339c54e985a2fa738ba0b2cb6ddf3759811",
   "zip_root_files": [
    "index.html",
    "version.json"
   ],
-  "note": "Same id, same tree, flat pack. The zip now holds 249 entries with index.html and version.json at its root, and the manifest names build vaacfd55 - the id the bytes derive, the id the tag names, and the build the live site aethonforge.pages.dev reports."
+  "note": "Same id, same tree, flat pack - and the tag is the family prefix plus the id, because build-id.py's id already carries its v. The first republication used forge-web-vvaacfd55 (two v's), which the router's familyMatch put in no family at all: the feed's resolver never chose it and the row could not move, while the feed-newest gate matched it on a string prefix and stayed red. Deleted and republished under forge-web-vaacfd55 at 02:18:58Z; the feed generated 2026-12-18T02:19:43.670Z names it, version 1.0.45. The assets inside keep the doubled spelling (forge-web-vvaacfd55.zip) because the packer named the files from the same string that day; the file naming is fixed for every later release, and this one was not republished a third time because the live row already names that file and a delete would 404 the download."
  }
 }
