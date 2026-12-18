@@ -1,4 +1,79 @@
 {
+ "contract_plan": {
+  "carried_by": "record_doc() in tools/ci/lint-fixture-coverage.py: both writers now keep every key the record already carried instead of rebuilding it from four fixed keys. Proved by adding a probe key to the record and running --write-changed: with the new writer the key survives, with the old one it is gone.",
+  "denominator": {
+   "declared": 2,
+   "declared_files": [
+    "tools/desktop/assemble.mjs",
+    "tools/release/require-gate-store-run.sh"
+   ],
+   "files_using_a_legacy_spelling": 26,
+   "note": "104 was measured on 2026-12-17 as files carrying a case by the spelling pattern, which is wider than the set that has to convert: it includes files whose case is a bare assert or self_test and files that only mention a spelling in prose. 26 is the number that would need converting, measured today by grepping tools/ for the five spellings still in the pattern. Both numbers are here so nobody has to guess which one a later count is.",
+   "record_entries": 278
+  },
+  "measured": "2026-12-18, from the tree",
+  "next": [
+   {
+    "cases": 6,
+    "file": "tools/ci/lint-defaulted-inputs.py",
+    "refusals": 14,
+    "why": "the most refusals of the six and a suite with cases already, so the ids can be read off what it prints"
+   },
+   {
+    "cases": 10,
+    "file": "tools/release/feed-bytes-verify.py",
+    "refusals": 3,
+    "why": "more cases than refusals: converting it proves the id comparison does not merely count"
+   },
+   {
+    "cases": 8,
+    "file": "tools/release/check-shell-modules-load.mjs",
+    "refusals": 4,
+    "why": "a small suite whose refusals are already distinct sentences"
+   },
+   {
+    "cases": 7,
+    "file": "tools/release/ui-node.py",
+    "refusals": 4,
+    "why": "python, so it exercises the contract from the other language"
+   },
+   {
+    "cases": 8,
+    "file": "tools/release/check-update-card.mjs",
+    "refusals": 4,
+    "why": "one case already names the line it covers (covered: FAIL: the card), so the id mapping is half written"
+   },
+   {
+    "cases": 0,
+    "file": "tools/release/i18n-key-parity.mjs",
+    "refusals": 3,
+    "why": "recorded as inline-checked with no cases: converting it means writing the cases first, which is why it goes last"
+   }
+  ],
+  "path_correction": "The 2026-12-17 plan named five of these six under tools/ci/. All five are under tools/release/ - check-shell-modules-load.mjs, ui-node.py, check-update-card.mjs, i18n-key-parity.mjs, feed-bytes-verify.py - and none of them was in the record at all, which is why a plan naming them by path could not have been executed as written.",
+  "rule": "Each script declares its refusals by id and sentence; each self-test case names the id it fires; the gate compares ids. The spelling pattern in tools/ci/lint-fixture-coverage.py is deleted one word at a time, as the files that use that word convert.",
+  "spellings": {
+   "ap_case": {
+    "files": 4
+   },
+   "expectFail": {
+    "files": 0,
+    "note": "removed from the pattern on 2026-12-18 with a self-test case that fails if it comes back; the whole-tree run was byte-identical with and without it, which is the measurement that made the deletion safe"
+   },
+   "expectPass": {
+    "files": 4
+   },
+   "st_bad": {
+    "files": 10
+   },
+   "st_case": {
+    "files": 16
+   },
+   "st_ok": {
+    "files": 13
+   }
+  }
+ },
  "files": {
   "gate-common/nsis-template-guard.sh": {
    "cases": 7,
