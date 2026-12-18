@@ -50,8 +50,15 @@ else buildTitleBar();
 
 /* The Drive consent bridge. The page checks window.PrismNative.driveConnect to know it is in a shell and
    hands the consent step to it; the token comes back through __DRIVE._setToken in the page. */
+/* The update row's own way in. The page's About surface draws "Check for updates" only when
+   PrismNative.checkUpdate is a function, and it was not: the bridge carried driveConnect alone while the
+   updater sat on a separate aethonUpdater object, so the link never rendered and the About panel offered no
+   update at all. Measured 2026-12-18 on the desk page. Same handler the tray uses - one check, one answer -
+   and the page speaks the verdict with the numbers in it. */
 contextBridge.exposeInMainWorld('PrismNative', {
-  driveConnect: () => { try { ipcRenderer.send('drive:connect'); } catch (e) {} }
+  driveConnect: () => { try { ipcRenderer.send('drive:connect'); } catch (e) {} },
+  checkUpdate: () => ipcRenderer.invoke('update:check'),
+  installUpdate: () => ipcRenderer.invoke('update:apply')
 });
 
 contextBridge.exposeInMainWorld('aethonUpdater', {
