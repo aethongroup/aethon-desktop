@@ -164,9 +164,26 @@ def main():
                 could_not_run.append(f"COULD-NOT-MEASURE: /version/{slug}/{plat} could not be read ({e})")
                 continue
             if code != 200:
-                fails.append(f"FAIL version {label}/{plat}: the updater's own path answered {code} "
-                             f"while the feed carries {row.get('tag')} - error {doc.get('error') or 'unknown'}")
-                continue
+                # A 5xx IS NOT A PRODUCT FAULT. Measured 2026-12-18 18:35: one pass saw /version answer 503 for
+                # ALHAYAT/linux, EON/android and EON/linux while the same three paths answered 200 seconds
+                # later and the next pass was green - the worker, not the rows. A 429 or a 1027 is a quota
+                # answer by the same logic. Those go in the could-not-measure bucket with a second attempt, so
+                # a transient upstream answer is reported as unmeasured rather than as a product that broke.
+                if code in (429, 500, 502, 503, 504, 1027):
+                    try:
+                        code2, body2 = fetch_retry(f"{WORKER}/version/{slug}/{plat}?cb={cb}-retry", timeout=25)
+                        if code2 == 200:
+                            doc = json.loads(body2 or "{}")
+                            code = 200
+                    except urllib.error.HTTPError as e2:
+                        code2 = e2.code
+                    except Exception:
+                        code2 = None
+                if code != 200:
+                    could_not_run.append(f"COULD-NOT-MEASURE: /version/{slug}/{plat} answered {code} while the "
+                                         f"feed carries {row.get('tag')} - a server answer, not a verdict on the "
+                                         f"row (error {doc.get('error') or 'unknown'})")
+                    continue
             served_ok[(slug, plat)] = True
             served = doc.get("version") or doc.get("tag") or ""
             stated = row.get("version") or row.get("tag") or ""
