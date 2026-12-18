@@ -43,6 +43,21 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      # The shared emulator action refuses a workspace where its own checkers would come from the tree under
+      # test ("this workspace has no harness/tools"), and it is right: a check must not be read from the tree
+      # it is checking. The harness is checked out beside the tree and copied over tools/, the shape every
+      # other Android lane here uses. The first dispatch of this lane died on exactly that refusal.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: harness
+      - name: The harness judges this build, not the tree it built
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf tools
+          cp -a harness/tools tools
+          echo "tools/ is the harness copy from ${{ github.sha }}"
       - name: The harness the guest walk calls
         shell: bash
         run: |
