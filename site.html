@@ -3371,6 +3371,10 @@ const t=k=>{const d=(L&&L[S&&S.lang||'en'])||(L&&L.en)||{};const e=(L&&L.en)||{}
  if(typeof k==='number')k=String(k);
  if(typeof k!=='string'||!k)return '[['+String(k)+']]';
  return d[k]??e[k]??('[['+k+']]')};
+/* A key the pack does not carry comes back as "[[key]]", which is TRUTHY, so a fallback written with the ||
+   operator never runs and the reader sees brackets. tOr() is the shape to use. Not tf(): this file already uses
+   that name for a translated string with parameters. */
+const tOr=(k,fb)=>{const v=t(k);return (typeof v==='string'&&v.slice(0,2)==='[[')?fb:v};
 /* Calls into the app's host bridge. The bridge is a Java object on the other side of a WebView, and
    an object that exists can still refuse to answer: on a warm start the page's own script runs before
    the wrapper has injected it, and a call then throws "Java bridge method can't be invoked on a
@@ -6286,7 +6290,7 @@ function searchAll(raw){const q=raw.trim().toLowerCase();const R=[];const add=(c
  const cv=convert(raw);if(cv)add('sp_conv','= '+cv,t('sp_copyres'),sv('srch',18),()=>clipUse(cv,false),500);
  if(mx('s_apps'))Object.keys(APPDEF).forEach(id=>{const nm=t(APPDEF[id].k);add('sp_apps',nm,'',aic(id),()=>openApp(id),score(q,nm),'app:'+id,10)});
  if(mx('s_win'))WINS.forEach(w=>{const nm=w.title();if(!q)return;add('sp_win',nm,tn('ws_n',{n:numF(w.ws+1)}),aic(w.app),()=>{if(w.min)restore(w);else focus(w)},score(q,nm),null,8)});
- if(mx('s_set'))SETREG.forEach(s=>{const nm=t(s.k);const en=(L.en[s.k]||'');const sc=Math.max(score(q,nm),score(q,en),score(q,s.kw||'')*.8,score(q,t('cat_'+s.cat)||'')*.5);add('sp_set',nm,t('cat_'+s.cat),sv('gear',18),()=>openSettings(s.id),sc,null,6)});
+ if(mx('s_set'))SETREG.forEach(s=>{const nm=t(s.k);const en=(L.en[s.k]||'');const sc=Math.max(score(q,nm),score(q,en),score(q,s.kw||'')*.8,score(q,tOr('cat_'+s.cat,''))*.5);add('sp_set',nm,t('cat_'+s.cat),sv('gear',18),()=>openSettings(s.id),sc,null,6)});
  if(mx('s_act'))ACTIONS.forEach(a=>{add('sp_act',t(a[1]),'',sv(a[2],18),a[3],Math.max(score(q,t(a[1])),score(q,a[0])*.9),null,4)});
  if(q&&mx('s_clip'))clipItems().slice(0,30).forEach(x=>{add('sp_clip',x.t.slice(0,90),'',sv('clip',18),()=>clipUse(x.t,true),score(q,x.t)*.7)});
  if(q&&mx('s_files')&&S.fs){const out=[];walkFiles(S.fs,'/',out,4000);out.forEach(([p,k,c])=>{const sc=score(q,k);if(sc<=0)return;if(/\/Notes\//.test(p)&&c.t==='f'&&mx('s_notes'))add('sp_notes',k.replace(/\.\w+$/,''),p,aic('notes'),()=>openApp('notes',{path:p}),sc+2);else if(mx('s_files'))add('sp_files',k,p,aic('files'),()=>c.t==='d'?openApp('files',{path:p}):(/\.(svg|png|jpe?g|gif|webp)$/i.test(k)?openApp('files',{path:p.replace(/\/[^\/]*$/,'')||'/'}):openApp('edit',{path:p})),sc)});
@@ -7852,9 +7856,9 @@ setTimeout(()=>{
     if(s.q===undefined)s.q='';
     var pins=myPins(),ids=appIds().filter(function(id){return id!=='store'});
     var q=s.q.toLowerCase();
-    var rows=ids.filter(function(id){var nm=t(APPDEF[id].k)||id;return !q||nm.toLowerCase().indexOf(q)>=0||id.indexOf(q)>=0})
+    var rows=ids.filter(function(id){var nm=tOr(APPDEF[id].k,id);return !q||nm.toLowerCase().indexOf(q)>=0||id.indexOf(q)>=0})
       .map(function(id){
-        var d=APPDESC[id]||['',''];var nm=t(APPDEF[id].k)||id;
+        var d=APPDESC[id]||['',''];var nm=tOr(APPDEF[id].k,id);
         var desc=document.documentElement.lang==='ar'?(d[1]||d[0]):d[0];
         var on=pins.indexOf(id)>=0;
         return '<div class="sr"><div class="sic">'+appIcon(id)+'</div>'+

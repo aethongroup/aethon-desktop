@@ -26,8 +26,10 @@ const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf('--' + k); return i >= 0 ? argv[i + 1] : d; };
 const many = (k) => argv.map((a, i) => (a === '--' + k ? argv[i + 1] : null)).filter(Boolean);
 const EXT = new Set(['.js', '.mjs', '.html', '.java', '.kt']);
-const MAX_BYTES = 1_500_000;
-const MAX_LINE = 4000;
+/* A big file is read whole: the shell that carries the defect is a single 1.7 MB index.html, and skipping it
+   because of its size is the blind spot this tool exists to avoid. Only a file too big to hold in memory is
+   skipped, and it is named when it is. */
+const MAX_BYTES = 24_000_000;
 /* The names a translator goes by in this fleet. A name not here is not swept, and the run says which names it
  * used, so "nothing found" cannot be mistaken for "nothing looked at". */
 const NAMES = ['t', 'T', 'tr', '_t', 'i18n.t', 'L10n.t', 'tr_', 'translate'];
@@ -54,21 +56,24 @@ function walk(dir, out, skipped) {
 
 function scanFile(file) {
   const text = fs.readFileSync(file, 'utf8');
-  const lines = text.split('\n');
   const sites = [];
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    if (line.length > MAX_LINE) continue;              /* a minified line is not a call site we can read */
-    CALL.lastIndex = 0;
-    let m;
-    while ((m = CALL.exec(line)) !== null) {
-      const name = m[1];
-      const args = m[2].trim();
-      const op = m[3];
-      /* `$t()` with no argument is a state test, not a translation */
-      if (!args) continue;
-      sites.push({ line: i + 1, name, args: args.slice(0, 60), op, snippet: line.trim().slice(0, 110) });
-    }
+  CALL.lastIndex = 0;
+  let m;
+  let lineNo = 1, counted = 0;
+  while ((m = CALL.exec(text)) !== null) {
+    const name = m[1];
+    const args = m[2].trim();
+    const op = m[3];
+    /* `$t()` with no argument is a state test, not a translation */
+    if (!args) continue;
+    /* a defect quoted in a comment is not a defect: skip line and block comment text */
+    const before = text.slice(Math.max(0, m.index - 120), m.index);
+    if (/\/\/[^\n]*$/.test(before) || /\/\*(?:(?!\*\/)[\s\S])*$/.test(before)) continue;
+    for (let i = counted; i < m.index; i++) if (text.charCodeAt(i) === 10) lineNo++;
+    counted = m.index;
+    const from = Math.max(0, m.index - 30);
+    sites.push({ line: lineNo, name, args: args.slice(0, 60), op,
+      snippet: text.slice(from, m.index + 90).replace(/\s+/g, ' ').trim().slice(0, 130) });
   }
   return sites;
 }
