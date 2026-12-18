@@ -107,6 +107,21 @@ jobs:
           curl -sS --max-time 20 "$SITE/versions.json" -o /tmp/live-versions.json \
             || echo "the live feed could not be fetched, so the verdict below asks for a publish rather than claiming either answer"
           node tools/release/feed-behind.mjs --live /tmp/live-versions.json --want downloads/versions.json --github-output "$GITHUB_OUTPUT"
+          # Two answers, and they answer different questions. `behind` compares content: does the live feed say what
+          # the release feed says. `freshness` compares releases: does the live feed name the newest release the
+          # release feed names. A document can pass the first and fail the second - both built from the same list,
+          # and the list moved on between them - which is the case a timer could never see, and the reason the
+          # document now records what it was built from.
+          FRESHNESS=$(grep -E '^freshness=' "$GITHUB_OUTPUT" | tail -1 | cut -d= -f2 || true)
+          [ -n "${FRESHNESS:-}" ] || { FRESHNESS=unknown; echo "freshness=unknown" >> "$GITHUB_OUTPUT"; }
+          # A contradiction between the two answers is named rather than resolved: freshness=behind with
+          # behind=false means a release landed that produced no row this feed carries (a tag with no assets, a
+          # release for a product the site does not offer). That is a fact about the release list, not a fault in
+          # the feed, and nothing here decides which of the two documents is right.
+          if [ "$FRESHNESS" = "behind" ] && ! grep -q '^behind=true$' "$GITHUB_OUTPUT"; then
+            echo "NOTE: the live feed names an older release than the release feed while every row it carries matches - a release landed that this feed has no row for. Both answers are printed above; neither is called wrong here."
+          fi
+          echo "this run's two answers: behind=$(grep -E '^behind=' "$GITHUB_OUTPUT" | tail -1 | cut -d= -f2) freshness=$FRESHNESS"
 
       - name: Ask the download page to regenerate and deploy
         if: steps.behind.outputs.behind == 'true'

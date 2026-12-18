@@ -68,6 +68,12 @@ const stable = (v) => {
 const EXCLUDED = {
   generated: 'clock',
   staleAfter: 'clock',
+  // The freshness block: `claim` and `time_backstop` are the generation's own clock wearing words, so they differ
+  // on every run for the same reason staleAfter does. `measured` is NOT excluded - it is the newest release the
+  // document was built from, which is a fact about the release list, and two generations that saw different
+  // releases must differ there.
+  claim: 'clock',
+  time_backstop: 'clock',
   checkedAt: 'clock',
   checkedSha256: 'clock',
   carried_at: 'clock',
@@ -155,6 +161,37 @@ export function behind(liveText, wantText) {
   return { behind: true, why: `the live feed does not match the release feed${where}` };
 }
 
+/* IS THE LIVE FEED BEHIND A RELEASE, not merely behind a generation?
+ *
+ * The content comparison above answers "does the live feed say the same thing as the release feed", and a feed can
+ * pass it and still be behind: two generations built from the same release list agree, and the release list can
+ * have moved on between them only if the newer generation saw a newer release. That is exactly what `freshness`
+ * records - the newest release each document was built from - so the question is answerable directly instead of
+ * inferred from a timer.
+ *
+ * Three answers, and the third is not a pass:
+ *   behind  - the release feed names a release published after the one the live feed names;
+ *   current - the live feed names the same newest release, or a newer one (a rolled-back list is not staleness);
+ *   unknown - one of the documents does not say what it was built from, which is every document written before
+ *             this block existed. Unknown is reported as unknown and never as current, because a document that
+ *             cannot say what it measured has not measured it.
+ */
+export function freshnessBehind(live, want) {
+  const l = live && live.freshness && live.freshness.measured;
+  const w = want && want.freshness && want.freshness.measured;
+  if (!l) return { state: 'unknown', why: 'the live feed carries no freshness block, so the newest release it was built from is not recorded anywhere and whether it is behind a release cannot be told from the document' };
+  if (!w) return { state: 'unknown', why: 'the release feed this run generated carries no freshness block, so there is nothing to compare the live feed against' };
+  const lt = Date.parse(l.published || '');
+  const wt = Date.parse(w.published || '');
+  if (!Number.isFinite(lt) || !Number.isFinite(wt)) {
+    return { state: 'unknown', why: `one of the two documents names a release with no readable published stamp (live ${JSON.stringify(l.published)}, release ${JSON.stringify(w.published)})` };
+  }
+  if (wt > lt) {
+    return { state: 'behind', why: `the release feed's newest release is ${w.tag} published ${w.published}, and the live feed's newest is ${l.tag} published ${l.published} - a release has landed since the live feed was built` };
+  }
+  return { state: 'current', why: `the live feed's newest release is ${l.tag} published ${l.published}, at or after the release feed's ${w.tag} published ${w.published}` };
+}
+
 function selfTest() {
   let n = 0;
   const ok = (c, what) => { if (!c) { console.error('FAIL: ' + what); process.exit(1); } console.log('  ok ' + what); n++; };
@@ -235,6 +272,33 @@ function selfTest() {
   ok(r.behind === null, 'an unreadable generated feed is not a verdict at all');
   ok(/nothing to compare/.test(r.why), 'and says why');
 
+  /* The release half, which is the question the timer could not answer. A live feed can match the release feed
+     exactly - both built from the same list - and still be behind, because the list moved between them. The
+     fixtures below are documents, not a mocked router: the fake release is a row in the freshness block. */
+  const withFresh = (measured) => JSON.parse(doc());
+  const liveDoc = { products: JSON.parse(doc()).products, freshness: { measured: { tag: 'ident-v2.2.68', published: '2026-12-18T09:34:35Z', product: 'ident', os: 'windows' }, claim: 'built from ...', time_backstop: '2026-12-18T12:00:00Z' } };
+  const wantDoc = { products: JSON.parse(doc()).products, freshness: { measured: { tag: 'ident-v2.2.69', published: '2026-12-18T11:08:43Z', product: 'ident', os: 'windows' }, claim: 'built from ...', time_backstop: '2026-12-18T12:30:00Z' } };
+  let f = freshnessBehind(liveDoc, wantDoc);
+  ok(f.state === 'behind', 'a release published after the one the live feed names makes it behind');
+  ok(f.why.includes('ident-v2.2.69') && f.why.includes('ident-v2.2.68'), 'and it names both releases');
+  f = freshnessBehind(wantDoc, wantDoc);
+  ok(f.state === 'current', 'the same newest release on both sides is current');
+  f = freshnessBehind({ products: JSON.parse(doc()).products }, wantDoc);
+  ok(f.state === 'unknown', 'a live feed with no freshness block is unknown, not current');
+  ok(/no freshness block/.test(f.why), 'and it says the document never recorded what it was built from');
+  f = freshnessBehind(wantDoc, { products: JSON.parse(doc()).products });
+  ok(f.state === 'unknown', 'a release feed with no freshness block is unknown too');
+  f = freshnessBehind({ freshness: { measured: { tag: 'a', published: 'not-a-date' } } }, wantDoc);
+  ok(f.state === 'unknown', 'a stamp that cannot be read is unknown rather than a guess');
+  /* A rolled-back release list is not staleness: the live feed naming a newer release than this run's list is
+     current, and the self-test holds that direction so nobody "fixes" it into a red. */
+  f = freshnessBehind(wantDoc, liveDoc);
+  ok(f.state === 'current', 'a live feed newer than this run\'s release list is current, not behind');
+  /* And the two clock-bearing fields must not make two identical generations differ. */
+  const liveNoisy = { products: JSON.parse(doc()).products, freshness: { ...wantDoc.freshness, claim: 'built from the release list as of 2026-12-18T11:09:32Z', time_backstop: '2026-12-18T12:39:32Z' } };
+  r = behind(JSON.stringify(liveNoisy), JSON.stringify(wantDoc));
+  ok(r.behind === false, 'two documents differing only in the freshness clock fields are not a difference');
+
   console.log(`\nself-test: ${n} checks passed, and both answers are reachable from a fixture`);
 }
 
@@ -263,3 +327,13 @@ if (r.behind === null) {
 console.log(r.why);
 console.log(`behind=${r.behind}`);
 if (ghOut) appendFileSync(ghOut, `behind=${r.behind}\n`);
+/* The release-side answer, printed beside the content answer and never folded into it: a feed can match the
+   release feed exactly and still be behind a release that landed between the two generations. */
+try {
+  const fr = freshnessBehind(JSON.parse(liveText), JSON.parse(wantText));
+  console.log(`freshness=${fr.state}: ${fr.why}`);
+  if (ghOut) appendFileSync(ghOut, `freshness=${fr.state}\n`);
+} catch (e) {
+  console.log(`freshness=unknown: one of the two documents could not be parsed (${e.message}), so whether the live feed is behind a release was not measured`);
+  if (ghOut) appendFileSync(ghOut, 'freshness=unknown\n');
+}
