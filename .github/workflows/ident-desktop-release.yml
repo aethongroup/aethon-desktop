@@ -2133,10 +2133,23 @@ jobs:
               CODE="absent-from-release"
             fi
             if [ "$CODE" != "200" ]; then
-              echo "FAIL: $f answers $CODE from $t after six asks over a minute, so the release does not hold the file a person downloads"
-              echo "the release's own asset list, so a missing file can be told from a route that is late:"
+              # A ROUTE THAT DID NOT ANSWER IS NOT A RELEASE THAT IS MISSING THE FILE. On 2026-12-18 ident-v2.2.69
+              # published with all six assets and this step still exited 1 with nothing but "FAIL", which reads
+              # exactly like "the files are missing" and was not. The two states need different reactions, so they
+              # are two different exits: absent-from-release is a red about the release, and a route that would not
+              # answer while the release lists the file is a could-not-measure naming the URL and the code.
+              if [ "$CODE" = "absent-from-release" ]; then
+                echo "FAIL: $f is not in $t's asset list, so the release does not hold the file a person downloads"
+                echo "the release's own asset list, read just now:"
+                gh release view "$t" --repo "${{ github.repository }}" --json assets --jq '.assets[].name' 2>/dev/null || echo "  (could not read the release's assets)"
+                exit 1
+              fi
+              echo "COULD-NOT-MEASURE: $URL answered '$CODE' on every ask, and the release DOES list $f - so this is the asset host not answering, not a file the release is missing"
+              echo "  url: $URL"
+              echo "  last code: $CODE"
+              echo "  the release's own asset list, read just now:"
               gh release view "$t" --repo "${{ github.repository }}" --json assets --jq '.assets[].name' 2>/dev/null || echo "  (could not read the release's assets)"
-              exit 1
+              exit 3
             fi
           done
           echo "all three published files answer 200 from $t"
