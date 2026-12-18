@@ -52,6 +52,13 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # THE POINTER IS ONE OBJECT AND TWO RUNS CAN WRITE IT. The workflow's own group is keyed on the commit
+    # (${GITHUB_WORKFLOW}-${GITHUB_SHA}), so two releases of different versions may run at the same time - and both
+    # replace stash-channel's update.json. Serialising this job on the pointer's name means a second writer waits
+    # instead of interleaving: the tag then always names one of the two builds, never a mixture of both.
+    concurrency:
+      group: stash-channel-pointer
+      cancel-in-progress: false
     # The tag this publish goes under, empty meaning the derived name. Set once here so every step that
     # derives a tag sees the same answer; the first attempt at this input left it unset in the steps and
     # the guard correctly refused to rewrite the existing tag.

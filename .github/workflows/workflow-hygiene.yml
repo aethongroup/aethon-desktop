@@ -285,6 +285,24 @@ jobs:
         # actually checked on a push. The step list showed a name and a red, and the red was the runner.
         run: python3 tools/ci/gate-vs-base.py kit-downloads/lint-kit-downloads.mjs node tools/ci/gate-run.mjs tools/ci/lint-kit-downloads.mjs
 
+  release-atomicity:
+    # A release must not be public while an asset is still being written: `gh release create <tag> <files>` creates
+    # the release first and uploads after, so for a window the tag is public with a partial asset list - FORGE's mac
+    # 1.0.39 recorded hashes for dmgs that did not exist yet. This job answers one question per workflow: does it
+    # create a release public without --draft, and if so is it declared? The two lists it reads are why the answer is
+    # "100 declared snapshots, 1 declared exception" instead of "75 files nobody has counted since December".
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: The check still catches a lane that publishes before its assets
+        if: always()
+        run: node tools/ci/lint-release-atomicity.mjs --self-test
+      - name: No live lane creates a release public before its assets exist
+        run: node tools/ci/lint-release-atomicity.mjs
+
   installer-check-copies:
     # The outcome check that makes a silent install fail loudly instead of reporting success lives in one
     # canonical file, tools/desktop/shell/nsis/installer-check.nsh, and is copied into each product that
@@ -2390,7 +2408,7 @@ jobs:
     # when this list and the file disagree. This job reports a failure; the cancelled case has its own
     # caller below, because the `job` context is not available in a job's `with:` block and a literal is.
     if: failure()
-    needs: [no-version-writes, workflow-shell-syntax, publisher-call-sites, probe-guards, kit-downloads, installer-check-copies, commit-lands, step-token, shell-declarations, emulator-drift, apk-install-evidence, pagination, web-release-selftest, empty-verdict, defaulted-inputs, pack-allowlist, verdict-summary, swallowed-failures, committed-evidence, pipe-status, emulator-provenance, lost-reason, publish-gate, baseline-keys, checkout, forge-desk-source, lint-finding-shape, no-stray-packs, config-reads, absent-input, versioncode, workflow-shape, tree-check, feed-order, pipefail-empty, tool-absence, orphan-scripts, gate-rows, powershell-casts, shared-gate-scripts, red-says-why, gate-vs-base, workflow-keys, brand-terms-parity, job-permissions, build-checkout-pin, release-guard, workflow-readers, scheduled-freshness, flattened-exit, needs-and-deploy-order, windows-image, worker-host, pipefail-pipes, workflow-parse, release-stamp, release-document-reads, dispatch-permission, workflow-permissions, generated-files]
+    needs: [no-version-writes, workflow-shell-syntax, publisher-call-sites, probe-guards, kit-downloads, installer-check-copies, commit-lands, step-token, shell-declarations, emulator-drift, apk-install-evidence, pagination, web-release-selftest, empty-verdict, defaulted-inputs, pack-allowlist, verdict-summary, swallowed-failures, committed-evidence, pipe-status, emulator-provenance, lost-reason, publish-gate, baseline-keys, checkout, forge-desk-source, lint-finding-shape, no-stray-packs, config-reads, absent-input, versioncode, workflow-shape, tree-check, feed-order, pipefail-empty, tool-absence, orphan-scripts, gate-rows, powershell-casts, shared-gate-scripts, red-says-why, gate-vs-base, workflow-keys, brand-terms-parity, job-permissions, build-checkout-pin, release-guard, workflow-readers, scheduled-freshness, flattened-exit, needs-and-deploy-order, windows-image, worker-host, pipefail-pipes, release-atomicity, workflow-parse, release-stamp, release-document-reads, dispatch-permission, workflow-permissions, generated-files]
     uses: ./.github/workflows/gate-red-reaches-a-person.yml
     with:
       run_id: ${{ github.run_id }}
@@ -2409,7 +2427,7 @@ jobs:
     # distinction survives. This job only ever runs on a cancel, and the reporter's own cancelled branch
     # says the run measured nothing instead of listing failures it did not have.
     if: cancelled()
-    needs: [no-version-writes, workflow-shell-syntax, publisher-call-sites, probe-guards, kit-downloads, installer-check-copies, commit-lands, step-token, shell-declarations, emulator-drift, apk-install-evidence, pagination, web-release-selftest, empty-verdict, defaulted-inputs, pack-allowlist, verdict-summary, swallowed-failures, committed-evidence, pipe-status, emulator-provenance, lost-reason, publish-gate, baseline-keys, checkout, forge-desk-source, lint-finding-shape, no-stray-packs, config-reads, absent-input, versioncode, workflow-shape, tree-check, feed-order, pipefail-empty, tool-absence, orphan-scripts, gate-rows, powershell-casts, shared-gate-scripts, red-says-why, gate-vs-base, workflow-keys, brand-terms-parity, job-permissions, build-checkout-pin, release-guard, workflow-readers, scheduled-freshness, flattened-exit, needs-and-deploy-order, windows-image, worker-host, pipefail-pipes, workflow-parse, release-stamp, release-document-reads, dispatch-permission, workflow-permissions, generated-files]
+    needs: [no-version-writes, workflow-shell-syntax, publisher-call-sites, probe-guards, kit-downloads, installer-check-copies, commit-lands, step-token, shell-declarations, emulator-drift, apk-install-evidence, pagination, web-release-selftest, empty-verdict, defaulted-inputs, pack-allowlist, verdict-summary, swallowed-failures, committed-evidence, pipe-status, emulator-provenance, lost-reason, publish-gate, baseline-keys, checkout, forge-desk-source, lint-finding-shape, no-stray-packs, config-reads, absent-input, versioncode, workflow-shape, tree-check, feed-order, pipefail-empty, tool-absence, orphan-scripts, gate-rows, powershell-casts, shared-gate-scripts, red-says-why, gate-vs-base, workflow-keys, brand-terms-parity, job-permissions, build-checkout-pin, release-guard, workflow-readers, scheduled-freshness, flattened-exit, needs-and-deploy-order, windows-image, worker-host, pipefail-pipes, release-atomicity, workflow-parse, release-stamp, release-document-reads, dispatch-permission, workflow-permissions, generated-files]
     uses: ./.github/workflows/gate-red-reaches-a-person.yml
     with:
       run_id: ${{ github.run_id }}
