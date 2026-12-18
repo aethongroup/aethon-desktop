@@ -82,6 +82,9 @@ jobs:
         # until it has been seen to fire on the fault and to stay quiet when nothing is wrong.
         run: bash lucid-android-src/gate/acct-label-selftest.sh
 
+      - name: The settle rule, on fixture trees
+        shell: bash
+        run: bash lucid-android-src/gate/signin-gate.sh --self-test
       - name: Install it, tap the account control, and photograph what happens
         uses: ./.github/actions/android-emu
         env:

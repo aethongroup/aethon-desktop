@@ -7,14 +7,16 @@
 # server.allowNavigation, and the app's account control reads its session from the app's own origin. So
 # the failure this gate is built to catch is: the tap on the account control leaves the app.
 #
-#   check 0  the app has settled on the screen the tap acts on, and the tree says so: a frame taken while
-#            the splash is still up cannot attribute a change to the tap, and on 15 December it did not
+#   check 0  the app has settled on the screen the tap acts on, and the tree says so: the account control
+#            is in it and its bounds are the same on two reads 2s apart. A splash carries no control, so
+#            it never settles; a screen that animates does, which is what it should have been all along
 #   check 1  the account control is in the accessibility tree under a name it can carry, in both
 #            languages, and the tap is placed on that node. A control with no name is a FAIL, not a
 #            coordinate: a blind person cannot press what has no name
 #   check 2  the tap does not start another activity (no Chrome, no Custom Tab): the sign-in page is
 #            drawn inside the app, and the app is still the resumed activity after it
-#   check 3  the screen actually changed from the settled before-frame: a tap that missed is a failure
+#   check 3  the labelled nodes actually changed from the settled before-frame: a tap that missed is a
+#            failure. The tree, not the pixels - an animated screen's pixels always change
 #
 # It cannot prove the last leg, that the control shows a real email, because that needs a real password
 # and a password does not go into CI. That leg is the user's own tap, and it is named as NOT VERIFIED in
@@ -26,7 +28,9 @@
 # a FAIL, because a red that is really a blind instrument teaches everyone to ignore red.
 set -u
 PKG=com.aethon.lucid
-APK="${APK:?set APK to the published apk path}"
+# The self-test runs the settle rule on fixture trees and needs no device and no APK; everything else
+# refuses to run without one, because a gate with no subject has nothing to say.
+if [ "${1:-}" = "--self-test" ]; then APK="${APK:-self-test}"; else APK="${APK:?set APK to the published apk path}"; fi
 OUT="${OUT:-/tmp/lucid-signin}"
 ADB="${ADB:-adb}"
 mkdir -p "$OUT"
@@ -59,6 +63,47 @@ browser_in_front() {
   adb_t shell dumpsys activity activities 2>/dev/null | grep -E "mResumedActivity|topResumedActivity" \
     | grep -Ei "chrome|browser|webview_shell|customtabs" | tr -d '\r'
 }
+
+settle_walk() {  # settle_walk <previous dump> <current dump>: prints the settled bounds, 0 when it settled
+  local prev=$1 cur=$2 n b
+  n=$(acct_label_nodes "$cur")
+  [ "${n:-0}" -ge 15 ] || return 1
+  b=$(acct_label_find "$cur" | sed -n 's/.*BOUNDS="\([^"]*\)".*/\1/p')
+  [ -n "$b" ] || return 1
+  local pb
+  pb=$(acct_label_find "$prev" 2>/dev/null | sed -n 's/.*BOUNDS="\([^"]*\)".*/\1/p')
+  [ "$b" = "$pb" ] || return 1
+  printf '%s' "$b"
+  return 0
+}
+self_test_settle() {
+  local fails=0 node='<node text="" content-desc="" bounds="[0,0][10,10]"/>'
+  local splash="<hierarchy>$(for k in 1 2 3 4 5; do printf '%s' "$node"; done)</hierarchy>"
+  local home_a="<hierarchy>$(for k in $(seq 1 14); do printf '%s' "$node"; done)<node text=\"Sign in\" content-desc=\"\" bounds=\"[779,189][931,283]\"/>$(for k in $(seq 1 6); do printf '%s' "$node"; done)</hierarchy>"
+  local home_b="<hierarchy>$(for k in $(seq 1 14); do printf '%s' "$node"; done)<node text=\"Sign in\" content-desc=\"\" bounds=\"[700,150][900,250]\"/>$(for k in $(seq 1 6); do printf '%s' "$node"; done)</hierarchy>"
+  local aria="<hierarchy>$(for k in $(seq 1 20); do printf '%s' "$node"; done)<node text=\"\" content-desc=\"Sign in\" bounds=\"[816,168][1024,256]\"/>$(for k in $(seq 1 4); do printf '%s' "$node"; done)</hierarchy>"
+  local thin="<hierarchy>$(for k in $(seq 1 5); do printf '%s' "$node"; done)<node text=\"Sign in\" content-desc=\"\" bounds=\"[779,189][931,283]\"/></hierarchy>"
+  local out
+  out=$(settle_walk "$splash" "$splash")
+  [ -z "$out" ] && echo "PASS self-test: a splash screen never settles, because it carries no account control" \
+    || { echo "SELF-TEST FAIL: a splash screen settled at [$out]"; fails=$((fails+1)); }
+  out=$(settle_walk "$home_a" "$home_a")
+  [ -n "$out" ] && echo "PASS self-test: an animating home screen settles on a control that holds still ($out)" \
+    || { echo "SELF-TEST FAIL: a home screen with a stable control did not settle"; fails=$((fails+1)); }
+  out=$(settle_walk "$home_a" "$home_b")
+  [ -z "$out" ] && echo "PASS self-test: a control that moved between the two reads has not settled" \
+    || { echo "SELF-TEST FAIL: a moving control settled at [$out]"; fails=$((fails+1)); }
+  out=$(settle_walk "$aria" "$aria")
+  [ -n "$out" ] && echo "PASS self-test: a control named by its aria-label settles (content-desc, not text)" \
+    || { echo "SELF-TEST FAIL: a control carrying only content-desc did not settle"; fails=$((fails+1)); }
+  out=$(settle_walk "$thin" "$thin")
+  [ -z "$out" ] && echo "PASS self-test: a tree too thin to be a page does not settle, control or not" \
+    || { echo "SELF-TEST FAIL: a five-node tree settled at [$out]"; fails=$((fails+1)); }
+  [ $fails -gt 0 ] && { echo "SELF-TEST FAIL: $fails case(s)"; return 1; }
+  echo "selftest: 5/5 case(s) behaved"
+  return 0
+}
+if [ "${1:-}" = "--self-test" ]; then self_test_settle; exit $?; fi
 
 echo "== install"
 adb_t install -r "$APK" >/dev/null 2>&1 || { echo "FAIL: the apk did not install"; exit 1; }
@@ -107,25 +152,45 @@ echo "== wait for the screen the tap will act on"
 # THE BEFORE-FRAME HAS TO BE THE SCREEN UNDER TEST. On run 49593684123 it was not: the app was still on
 # its splash when the tree was read and the tap was placed, so "the screen changed after the tap" compared
 # a splash against the sign-in sheet and would have passed whatever the tap did - the exact failure this
-# gate's own comment has warned about since 1.10.24, happening again. So the gate now waits for the app to
-# settle and says how it knows: a tree with a page in it, and two frames two seconds apart that match.
-SETTLED=""; NODES=0; UI=""
+# gate's own comment has warned about since 1.10.24, happening again.
+#
+# IT USED TO ASK FOR TWO IDENTICAL SCREENCAPS, and on 2026-12-18 that wall stopped the gate on every LUCID
+# cut: run 50228333748 read "the app did not settle within about two minutes (the last tree carried 58
+# node(s))" while the artifact's own photograph showed the home screen drawn whole, Sign in button and all.
+# LUCID's home animates - the orb, the online dot - so two frames are never identical and no real screen
+# could ever satisfy that condition. A gate whose condition no real screen can satisfy is not a strict
+# gate, it is a wall, and it cost 1.10.72 as well: that tag has no release because this gate could not
+# pass for it either.
+#
+# So what settles now is the control the tap acts on: it is in the tree, and its bounds are the same on
+# two reads two seconds apart. That is stricter where it matters - a splash carries no control at all, so
+# the failure above still refuses - and it no longer asks a screen to stop moving. The frames are still
+# taken and still printed, as evidence, and this gate says plainly that they differ on a screen that
+# animates rather than pretending that is a problem.
+
+SETTLED=""; NODES=0; UI=""; PREV_UI=""; SB=""
 for i in $(seq 1 30); do
   UI=$(dump_tree); NODES=$(acct_label_nodes "$UI")
-  if [ "${NODES:-0}" -ge 15 ]; then
-    F1=$(adb_t exec-out screencap -p 2>/dev/null | md5sum | cut -d' ' -f1)
-    sleep 2
-    F2=$(adb_t exec-out screencap -p 2>/dev/null | md5sum | cut -d' ' -f1)
-    if [ -n "${F1:-}" ] && [ "$F1" = "$F2" ]; then
+  if [ -n "$PREV_UI" ]; then
+    SB=$(settle_walk "$PREV_UI" "$UI")
+    if [ -n "$SB" ]; then
       SETTLED=1
-      echo "  the app settled: the tree carries $NODES node(s) and two frames 2s apart are identical ($F1)"
+      F1=$(adb_t exec-out screencap -p 2>/dev/null | md5sum | cut -d' ' -f1)
+      sleep 2
+      F2=$(adb_t exec-out screencap -p 2>/dev/null | md5sum | cut -d' ' -f1)
+      if [ -n "${F1:-}" ] && [ "$F1" = "$F2" ]; then
+        echo "  the app settled: the account control is at [$SB] on two reads 2s apart, the tree carries $NODES node(s), and two frames 2s apart are identical ($F1)"
+      else
+        echo "  the app settled: the account control is at [$SB] on two reads 2s apart and the tree carries $NODES node(s). The frames differ ($F1 / $F2), which is what a screen with an animation on it does - the control holding still is what this gate acts on, not a still picture."
+      fi
       break
     fi
   fi
+  PREV_UI=$UI
   sleep 2
 done
 if [ -z "$SETTLED" ]; then
-  echo "COULD-NOT-MEASURE: the app did not settle within about two minutes (the last tree carried $NODES node(s)), so there is no frame that is the screen under test and a tap placed now would be a guess about which screen it lands on."
+  echo "COULD-NOT-MEASURE: the account control never held still within about two minutes (the last tree carried $NODES node(s)), so there is no frame that is the screen under test and a tap placed now would be a guess about which screen it lands on."
   echo "NOT VERIFIED: the sign-in leg, because the screen the tap acts on was never established."
   exit 3
 fi
@@ -181,9 +246,12 @@ case "$RC" in
     ;;
 esac
 
-# The frame the tap acts on, taken immediately before it and kept as the before-frame.
+# The frame the tap acts on, taken immediately before it and kept as the before-frame. The tree is kept
+# beside it, because on a screen that animates the frame cannot tell a tap that landed from one that did
+# not - and a check that always passes is not a check.
 shot signin-00-home
 BEFORE_FILE=$(md5sum "$OUT/signin-00-home.png" | cut -d' ' -f1)
+LABELLED_BEFORE=$(acct_label_list "$UI")
 adb_t shell input tap "$X" "$Y"
 sleep 8
 shot signin-01-after-tap
@@ -200,10 +268,13 @@ fi
 case "$(resumed)" in *"$PKG"*) ok "the app is still the resumed activity";; *) fail "the app is not the resumed activity after the tap ($(resumed))";; esac
 
 echo "== check 3: the screen changed from the settled before-frame"
-if [ "$BEFORE_FILE" = "$AFTER" ]; then
-  fail "the screen is byte-identical before and after the tap, so the tap did not reach the account control and nothing was proven (signin-00-home.png and signin-01-after-tap.png are both $AFTER)"
+UI_AFTER=$(dump_tree)
+LABELLED_AFTER=$(acct_label_list "$UI_AFTER")
+echo "  the frames are $BEFORE_FILE and $AFTER: $([ "$BEFORE_FILE" = "$AFTER" ] && echo identical || echo different). Kept as evidence, not as the verdict - a screen with an animation on it never gives two identical frames, and the tap is judged on the tree."
+if [ "$LABELLED_BEFORE" = "$LABELLED_AFTER" ]; then
+  fail "the labelled nodes are identical before and after the tap ($(printf '%s' "$LABELLED_AFTER" | grep -c . ) node(s)), so the tap did not reach the account control and nothing was proven"
 else
-  ok "the screen changed after the tap, and the frame before it was the settled one this run established"
+  ok "the labelled nodes changed after the tap, and the tree before it was the settled one this run established"
 fi
 
 echo "== what the page logged"
