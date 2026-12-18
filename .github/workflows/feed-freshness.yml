@@ -66,7 +66,10 @@ env:
 jobs:
   fresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The wait below is twenty minutes and it watches the publisher run it created, which is another ten to
+    # twenty. Fifteen minutes would have killed the job in the middle of the wait and reported a cancelled
+    # run rather than a measured one - the same shape as the short window, one level up.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -145,8 +148,14 @@ jobs:
           gh workflow run downloads-page.yml --repo "$GITHUB_REPOSITORY" --ref main
           echo "dispatched downloads-page.yml; waiting for the run this dispatch created"
           id=""
-          for _ in $(seq 1 24); do
-            sleep 5
+          # THE WINDOW IS MEASURED, NOT PICKED. This waited two minutes for the run a dispatch created to
+          # appear in the run list. Measured on 2026-12-17: this step dispatched at 22:28:37Z and the run it
+          # created (50177380545) was created at 22:52:43Z, twenty-four minutes later, because the queue was
+          # deep - and the two-minute window reported "no run appeared", which is a statement about the
+          # publisher made by a clock. Twenty minutes of polling at ten seconds, and the failure line names
+          # the window it waited rather than saying nothing appeared.
+          for _ in $(seq 1 120); do
+            sleep 10
             id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml --limit 10 --json databaseId -q '.[].databaseId' 2>/tmp/list.err | awk -v b="${before:-0}" '$1 > b {print; exit}' || true)
             if [ -n "${id:-}" ]; then break; fi
           done
@@ -157,7 +166,7 @@ jobs:
               echo "COULD-NOT-RUN: downloads-page.yml was dispatched but the run list could not be read ($(tail -1 /tmp/list.err)), so whether the feed was published was not measured. This is not the publisher failing."
               exit 3
             fi
-            echo "FAIL: downloads-page.yml was dispatched and no run appeared within two minutes, so nothing can be said about whether the feed was published"
+            echo "FAIL: downloads-page.yml was dispatched and no run appeared within twenty minutes (the window this step now waits, measured against a 24-minute dispatch-to-run latency on 2026-12-17), so nothing can be said about whether the feed was published"
             exit 1
           fi
           echo "the run this dispatch created is $id"

@@ -67,8 +67,16 @@ async function readRoute(url, init) {
   }
 }
 
+/* THE BUDGET IS MEASURED, NOT PICKED. These two reads were given fifteen seconds. Measured on 2026-12-17:
+   /version/eon/windows?refresh=1 answered in 17.65s on a cold read, against 0.09-0.12s once the Worker's
+   cache was warm - so the check's own timeout fired first and reported a route it had not read, on a route
+   that was answering correctly. A budget shorter than the thing it waits for is the same defect as a gate
+   that cannot pass on a busy day: the cold read is the real one, and it is the one worth waiting for. Forty
+   five seconds leaves the slowest measured cold read more than twice its time. */
+const ROUTE_READ_MS = 45000;
+
 async function versionRow() {
-  const { r, error } = await readRoute(`${W}/version/${product}/${os}`, { headers: { 'cache-control': 'no-cache' }, signal: AbortSignal.timeout(15000) });
+  const { r, error } = await readRoute(`${W}/version/${product}/${os}`, { headers: { 'cache-control': 'no-cache' }, signal: AbortSignal.timeout(ROUTE_READ_MS) });
   if (!r) return { tag: '', url: null, door: 'unread', status: 0, error };
   if (!r.ok) return { tag: '', url: null, door: 'other', status: r.status, error: `HTTP ${r.status}` };
   const j = await r.json().catch(() => ({}));
@@ -76,7 +84,7 @@ async function versionRow() {
 }
 
 async function latestRedirect() {
-  const { r, error } = await readRoute(`${W}/latest/${product}/${os}`, { redirect: 'manual', headers: { 'cache-control': 'no-cache' }, signal: AbortSignal.timeout(15000) });
+  const { r, error } = await readRoute(`${W}/latest/${product}/${os}`, { redirect: 'manual', headers: { 'cache-control': 'no-cache' }, signal: AbortSignal.timeout(ROUTE_READ_MS) });
   if (!r) return { tag: '', url: null, door: 'unread', status: 0, cache: '', error };
   const loc = r.headers.get('location');
   return { tag: tagFromUrl(loc), url: loc, door: doorOf(loc), status: r.status, cache: r.headers.get('cache-control') || '', error: '' };
