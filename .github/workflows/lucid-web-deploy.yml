@@ -737,6 +737,14 @@ jobs:
           # sorted list make the archive a function of the content, like the id it is published under.
           find lucid-web -exec touch -t 198001010000 {} +
           (cd lucid-web && find . -type f | LC_ALL=C sort | TZ=UTC zip -qX "/tmp/lucid-$BUILD-web.zip" -@)
+          # THE ZIP IS OPENED HERE, BEFORE IT IS PUBLISHED, and the two files a static host needs must be
+          # at its root. Measured 2026-12-18: lucid-web-v816 carries a zip with index.html at the root and
+          # no version.json anywhere in it, and v806 was reported the same way - so neither can serve a
+          # lucid/web row, and the generator has been keeping an older row because the new one cannot
+          # advance. The tree packs correctly today (269 files, both files at the root, gate green); what
+          # was missing was a step that opens the artifact it is about to publish. This is the same gate
+          # PRISM's release runs.
+          bash tools/release/web-payload-gate.sh "/tmp/lucid-$BUILD-web.zip"
           # The build id hashes the bytes the site serves and leaves out every _-prefixed host file, by
           # convention, because Pages never answers a request for _headers. So the identity a release
           # records is the pair: build, plus the hash over those host files. A worker-only change moves
