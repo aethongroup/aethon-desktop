@@ -43,9 +43,11 @@ fi
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 SRCDIR=$(cd "$(dirname "$DEPLOY_SH")" && pwd)
-# The sandbox mirrors the repo layout: deploy.sh runs the product's own tools/assert-pages-api.sh after
-# the upload, and that script reaches ../../tools/ci from the repository root. A sandbox holding only
-# deploy.sh and gate/ cannot run the served half at all - the clean case died at 127, not at a refusal.
+# The sandbox mirrors the repo layout: deploy.sh runs the SHARED tools/release/assert-pages-api.sh after the
+# upload and tools/ci/record-deployment.mjs at the end, both by absolute path from the repository root. A sandbox
+# holding only deploy.sh and gate/ cannot run either half at all - the clean case died at 127, not at a refusal.
+# The product's own copy of the assert was deleted on 2026-12-18: nothing called it, and a second copy of a gate is
+# the same trap as a comment describing a call that does not exist.
 PRODUCT=$TMP/repo/almahdy-store-src
 mkdir -p "$PRODUCT"
 cp -r "$SRCDIR"/. "$PRODUCT"/
@@ -119,7 +121,8 @@ case "$url" in
       code=${STUB_API_USERS:-401}; ctype=${STUB_API_CTYPE:-application/json}
       if [ "$ctype" = "text/html" ]; then body='<!doctype html><html><body>the shell page</body></html>'; else body=$(printf '{"error":"auth"}'); fi ;;
   *api/state*)
-      code=401; ctype="application/json"; body=$(printf '{"error":"auth"}') ;;
+      code=${STUB_API_STATE:-401}; ctype=${STUB_API_STATE_CTYPE:-application/json}
+      if [ "$ctype" = "text/html" ]; then body='<!doctype html><html><body>the shell page</body></html>'; else body=$(printf '{"error":"auth"}'); fi ;;
   *almahdy-store.pages.dev/\?*|*almahdy-store.pages.dev/)
       code=200; ctype="text/html"
       if [ -n "$out" ] && [ "$out" != "/dev/null" ]; then cp "${STUB_PAGE:-/dev/null}" "$out" 2>/dev/null; fi ;;
@@ -150,7 +153,7 @@ fi
 run_case() { # run_case <name> <expect> <env...> -> prints "name ok|FAIL ..." and returns 0/1
   local name=$1 expect=$2; shift 2
   local log=$TMP/log; : > "$log"
-  ( cd "$PRODUCT" && env PATH="$BIN:$PATH" D="$DIST" TOK="$TOKF" STUB_PAGE="$DIST/index.html" PRODUCT_HEAD="$(git -C "$PRODUCT" rev-parse HEAD)" ASSERT_PAGES_API_CONTROL="$CONTROL" \
+  ( cd "$PRODUCT" && env PATH="$BIN:$PATH" D="$DIST" TOK="$TOKF" STUB_PAGE="$DIST/index.html" PRODUCT_HEAD="$(git -C "$PRODUCT" rev-parse HEAD)" ASSERT_PAGES_API_CONTROL="$CONTROL" GITHUB_WORKSPACE="$TMP/repo" \
       "$@" bash deploy.sh "${CASE_ARGS[@]}" ) > "$log" 2>&1
   local got=$?
   if [ "$got" = "$expect" ]; then echo "$name ok (exit $got)"; return 0; fi
@@ -171,6 +174,12 @@ case_noline()   { CASE_ARGS=(--publish); run_case "no upload line" 11 STUB_NPX=n
 case_noaddr()   { CASE_ARGS=(--publish); run_case "no deployment address" 12 STUB_NPX=noaddr; }
 case_depid()    { CASE_ARGS=(--publish); run_case "deployment serves another id" 13 STUB_DEP_ID=vOTHER; }
 case_record()   { CASE_ARGS=(--publish); run_case "the host records another commit" 1 STUB_REC_COMMIT=deadbeef; }
+# The fail-open shape this whole todo exists for: the site answers its own HTML where an API should answer data.
+# Two cases, because two things now catch it and each has to be shown doing so: the product's own 401 expectation
+# catches a 200 carrying the page, and the shared assert catches a 401 that carries the page - which the 401
+# expectation cannot tell from a real refusal.
+case_apihtml()  { CASE_ARGS=(--publish); run_case "an API that answers the shell page with 200" 2 STUB_API_STATE=200 STUB_API_STATE_CTYPE=text/html; }
+case_apihtml401() { CASE_ARGS=(--publish); run_case "an API that answers 401 carrying the shell page" 1 STUB_API_STATE_CTYPE=text/html; }
 case_dirty()    { CASE_ARGS=(--publish); printf "x" >> "$PRODUCT/deploy.sh"; run_case "a publish from a dirty tree" 14; rc=$?; git -C "$PRODUCT" checkout -- deploy.sh; return $rc; }
 case_smokecnr() { CASE_ARGS=(--publish); run_case "a smoke gate that could not measure" 6 STUB_SMOKE=cannotrun; }
 case_bootcnr()  { CASE_ARGS=(--publish); run_case "a boot guard that could not measure" 6 STUB_BOOT=cannotrun; }
@@ -189,8 +198,10 @@ suite() {
   case_dirty  || fails=$((fails+1))
   case_smokecnr || fails=$((fails+1))
   case_bootcnr  || fails=$((fails+1))
+  case_apihtml || fails=$((fails+1))
+  case_apihtml401 || fails=$((fails+1))
   case_clean  || fails=$((fails+1))
-  [ "$fails" = 0 ] && echo "PROMOTE TEST OK: all 12 cases passed" || echo "PROMOTE TEST FAILED: $fails case(s)"
+  [ "$fails" = 0 ] && echo "PROMOTE TEST OK: all 14 cases passed" || echo "PROMOTE TEST FAILED: $fails case(s)"
   [ "$fails" = 0 ]
 }
 

@@ -16,6 +16,9 @@ for a in "$@"; do [ "$a" = "--publish" ] && PUBLISH=1; done
 # It is checked against the repository this script lives in, not the caller's directory: the source that gets
 # built into /tmp/dist is this tree, so this is the tree whose cleanliness means anything.
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+# The repository root, once, because two things below need it from a script that runs inside the product directory:
+# the shared assert and the provenance recorder. Both were relative paths first, and both silently failed.
+REC_ROOT="${GITHUB_WORKSPACE:-$(git -C "$HERE" rev-parse --show-toplevel 2>/dev/null || echo "$HERE")}"
 DIRTY=$(git -C "$HERE" status --porcelain --untracked-files=no 2>/dev/null || echo "NOT A GIT CHECKOUT")
 if [ -n "$DIRTY" ]; then
   if [ "$PUBLISH" = "1" ]; then
@@ -153,6 +156,18 @@ V="{\"b\": \"$GOT\"}"
 echo "api/users=$U api/state=$S version=$V"
 [ "$U" = "401" ] || { echo "FAIL: /api/users is $U (must refuse without a session - it lists people)"; exit 2; }
 [ "$S" = "401" ] || { echo "FAIL: /api/state is $S (worker missing or broken)"; exit 2; }
+# THE SHARED ASSERT, after the two 401s rather than instead of them. Those two catch a missing Functions bundle
+# (a 200 carrying the page is not a 401), and they cannot tell an account-wide Functions outage from a bundle this
+# deploy did not carry - both are the same bytes. assert-pages-api.sh asks the control route on the same account
+# when the target does not answer as data, so an outage is COULD-NOT-RUN (exit 3) rather than a false red against
+# this deploy, and a 200 carrying HTML is a red rather than a green. This is the call the workflow's own comment
+# has been describing since 2026-12-15; until now the comment named a call that did not exist.
+if [ -x "$REC_ROOT/tools/release/assert-pages-api.sh" ] || [ -f "$REC_ROOT/tools/release/assert-pages-api.sh" ]; then
+  bash "$REC_ROOT/tools/release/assert-pages-api.sh" "$BASE" /api/state || exit $?
+else
+  echo "COULD-NOT-RUN: $REC_ROOT/tools/release/assert-pages-api.sh is missing, so whether the deployed API answers as data was not measured"
+  exit 3
+fi
 echo "deploy verified"
 
 # Record the deployment so provenance can see it. This is a local deploy - its Actions path is billing-blocked -
