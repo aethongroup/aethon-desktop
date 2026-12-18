@@ -117,8 +117,13 @@ note "screen ${W}x${H}"
 # that finds no line still says whether the check ran at all.
 dump_shell_log() {
   adb logcat -d -s AlHayatUpd > "ev/shell-$1.txt" 2>/dev/null || true
+  # AND THE PAGE'S OWN SIDE. Chromium prints the page's console to logcat, so the two halves of the
+  # handshake land in the same evidence bundle and the one that is wrong can be named.
+  adb logcat -d 2>/dev/null | grep -i 'chromium.*UPD ' > "ev/page-$1.txt" || true
   echo "  shell log ($1): $(wc -l < "ev/shell-$1.txt" 2>/dev/null || echo 0) line(s)"
-  sed -n '1,8p' "ev/shell-$1.txt" 2>/dev/null | sed 's/^/    /'
+  echo "  page log ($1): $(wc -l < "ev/page-$1.txt" 2>/dev/null || echo 0) line(s)"
+  sed -n '1,6p' "ev/shell-$1.txt" 2>/dev/null | sed 's/^/    /'
+  sed -n '1,6p' "ev/page-$1.txt" 2>/dev/null | sed 's/^/    /'
 }
 
 echo "=== the answer on a reachable feed"
