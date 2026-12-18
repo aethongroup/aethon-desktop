@@ -1569,9 +1569,22 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          set -euo pipefail
+          set -uo pipefail
           test -f downloads/versions.json || { echo "FAIL: this deploy has no downloads/versions.json, so there is nothing the gate could judge and nothing it could refuse."; exit 1; }
-          node tools/release/feed-newest-assert.mjs --feed downloads/versions.json --families tools/release/router-families.json
+          # THE REFUSAL REACHES THE ANNOTATION, not only the log. Measured 2026-12-18 on run 50317401860: this
+          # step exited 1 and the annotation carried "Process completed with exit code 1." and nothing else, so
+          # the reason the tree was refused - the row and both tags - sat in a log nobody had opened. A gate whose
+          # red says only that it failed sends its reader to run it by hand.
+          RC=0
+          node tools/release/feed-newest-assert.mjs --feed downloads/versions.json --families tools/release/router-families.json > /tmp/feed-newest.txt 2>&1 || RC=$?
+          cat /tmp/feed-newest.txt
+          if [ "$RC" != "0" ]; then
+            REASON=$(grep -m1 -E 'FAIL|refus|behind' /tmp/feed-newest.txt | cut -c1-900 || true)
+            [ -n "$REASON" ] || REASON="the gate exited $RC and printed no line naming a row"
+            ESC=$(printf '%s' "$REASON" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/')
+            echo "::error title=the feed gate refused this tree::$ESC"
+            exit "$RC"
+          fi
       - name: Deploy to the datum-dl Pages project
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
