@@ -216,11 +216,15 @@ concurrency:
   # free; killing the RUNNING one is what starves the feed. The deploy jobs keep edge-deploy with false as well,
   # so a deploy that has started is never killed by any of this.
   #
-  # A PUSH gets its own key, and that is not a detail. The first version of this change gave every event that was
-  # not a release, a schedule or a candidate the constant `manual`, which quietly folded push runs in with
-  # dispatches: a dispatch could then cancel a pending push run and the page would sit on an older commit until
-  # the next push or sweep. Two pushes to main still supersede each other's waiting run, because the newer commit
-  # is the one worth generating; a dispatch and a push are different work and no longer cancel one another.
+  # THE KEY NAMES THE RELEASE, AND EVERYTHING ELSE SHARES ONE GROUP. Two arrivals about the same tag are the
+  # same page and supersede each other; two arrivals about different tags are different pages and must not.
+  # Everything that is not a release - a push, a schedule, a dispatch - lands in one group called `shared`, so
+  # a push deploy and a dispatch still cannot race, which is the red one group was introduced to stop (run
+  # 50108488980's alias step failing at 17:39-17:42 while dl-worker-deploy run 50115117228 replaced the worker
+  # underneath it). Measured 2026-12-18: the middle version, `${{ github.workflow }}` alone, put two different
+  # releases in one group, and tools/ci/concurrency-fixture.mjs went red on three cases about exactly that - a
+  # burst of six cancelled four arrivals in the pending slot, which is the 2026-12-14 starvation above coming
+  # back. With the tag in the key the fixture is 10 of 10: nothing cancelled, six of six regenerated.
   # ONE GROUP, NOT ONE PER CALLER. The key used to carry the tag, the candidate run id and the event name,
   # so a push deploy and a manual dispatch were different groups and ran at the same time against the same
   # worker and the same Pages project. On 2026-12-17 that produced a red nobody could explain: run
@@ -235,7 +239,7 @@ concurrency:
   # ${{ github.workflow }} is still constant for THIS workflow, which is the defect being fixed - a push deploy
   # and a manual dispatch of the same workflow sharing one lane - without making unrelated workflows queue
   # behind each other.
-  group: ${{ github.workflow }}
+  group: ${{ github.workflow }}-${{ github.event.release.tag_name || 'shared' }}
   cancel-in-progress: false
 
 env:
