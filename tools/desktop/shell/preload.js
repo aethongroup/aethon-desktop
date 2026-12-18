@@ -15,6 +15,68 @@ window.aethonDesktop = {
   openExternal: (u) => ipcRenderer.invoke('app:open', u)
 };
 
+/* THE UPDATE BRIDGE.
+ *
+ * Al-Hayat's page carries its own updater row, and the row only ever renders when the shell reports a
+ * feed answer through window.__upd - that is how the phone half works, and the page has no other path to
+ * it. Measured 2026-12-18 on the shipped Al-Hayat-2.6.21-x64.exe: the preload exposed aethonDesktop and
+ * nothing else, so the page's nativeUpd() returned null, the row never rendered, and pressing Update did
+ * nothing at all. The shell's own updater was fine the whole time; the page simply could not reach it.
+ *
+ * So the shell's answer is translated into the shape the page already speaks, with the version number in
+ * it: a newer build arrives as a feed row the page can offer, "nothing newer" arrives as 'uptodate' with
+ * the number it compared, and a failed check arrives as 'failed' with the reason. Silence is the one
+ * answer this bridge never gives.
+ *
+ * versionCode() is the phone's ordering expressed in a desktop version: 2.6.21 is 20621. Both sides of the
+ * page's comparison come from here, so a desktop build never offers itself an update it already has.
+ */
+let CURRENT_VERSION = '';
+function verCode(v) {
+  const m = String(v || '').match(/^(\d+)\.(\d+)\.(\d+)/);
+  return m ? Number(m[1]) * 10000 + Number(m[2]) * 100 + Number(m[3]) : 0;
+}
+function report(kind, a, b, c) {
+  try { if (typeof window.__upd === 'function') window.__upd(kind, a, b, c); } catch (e) { /* the page's own error, not the shell's */ }
+}
+const ready = ipcRenderer.invoke('app:info').then((i) => { CURRENT_VERSION = (i && i.version) || ''; }).catch(() => {});
+let armedAt = 0;
+
+window.AlHayatNative = {
+  versionCode: () => verCode(CURRENT_VERSION),
+  versionName: () => CURRENT_VERSION,
+  /* The page's install button arms the shell first: an install that was not asked for from a press is
+     refused, which is the same rule the phone half carries. */
+  armUpdate: () => { armedAt = Date.now(); },
+  checkUpdate: async () => {
+    await ready;
+    let r = null;
+    try { r = await ipcRenderer.invoke('update:ask'); } catch (e) { r = { state: 'error', detail: 'the shell could not ask: ' + (e && e.message ? e.message : e) }; }
+    if (!r || !r.state) r = { state: 'error', detail: 'the shell answered nothing' };
+    if (r.state === 'available') {
+      const e = r.entry || {};
+      const size = Number(e.size || e.bytes || 0);
+      report('feed', JSON.stringify({
+        apk: e.url, sha256: e.sha256, size: size > 0 ? size : 1, version: e.version, versionName: e.version,
+        versionCode: verCode(e.version), notes: e.notes || ''
+      }));
+    } else if (r.state === 'uptodate') {
+      report('uptodate', r.current, r.version);
+    } else if (r.state === 'error') {
+      report('failed', r.detail || 'the update check failed');
+    } else {
+      report('nofeed', r.state);
+    }
+    return r;
+  },
+  installUpdate: async (apk, sha256, size, version) => {
+    if (!armedAt || Date.now() - armedAt > 60000) throw new Error('this install was not asked for from the update row');
+    armedAt = 0;
+    await ipcRenderer.invoke('update:apply', { url: apk, sha256: sha256, size: size, version: version });
+    return true;
+  }
+};
+
 window.addEventListener('DOMContentLoaded', () => {
   if (document.getElementById('datum-winbar')) return;
   const st = document.createElement('style');

@@ -569,14 +569,12 @@ function rememberDismissed(v) {
   try { fs.writeFileSync(DISMISSED_FILE, JSON.stringify({ version: v })); } catch (e) { /* a read-only profile still gets the notice next launch */ }
 }
 
-async function checkForUpdate(opts) {
-  const quiet = !opts || opts.quiet !== false;
-  const say = (o) => (quiet ? Promise.resolve() : dialog.showMessageBox(win, o));
-  if (!UPDATE_BASE || !SLUG) {
-    console.log('[update] this package carries no update feed');
-    return say({ type: 'info', message: 'This package has no update feed.', detail: 'It was built without one, so it cannot tell you about newer versions.' });
-  }
-  let entry = null;
+/* THE FEED IS ASKED IN ONE PLACE. The tray dialog and the product's own page are two ways of saying the
+   same answer, and they must never disagree about it - so both read this one fetch, and neither keeps a
+   copy of the URL logic. It returns what happened, not what was hoped: 'nofeed' when the package carries
+   no feed, 'none' when the feed lists nothing for this platform, 'uptodate' with the number it compared,
+   'available' with the row, 'error' with the instrument that failed and the address it asked. */
+async function fetchFeedRow() {
   const checkUrl = UPDATE_BASE + '/version/' + SLUG + '/' + PLATFORM_KEY;
   // The URL is recorded BEFORE it is asked, so a check that never gets an answer still leaves the
   // address on disk - that is the line that tells a reader which host the package was asking.
@@ -585,20 +583,58 @@ async function checkForUpdate(opts) {
     // One row, not a document to walk: the router answers product, os, version, tag, repo, file, url,
     // sha256. It carries no notes, so the dialog's detail line falls back to its own default sentence.
     const row = await fetchJson(checkUrl, 0, CHECK_TIMEOUT_MS);
-    entry = (row && row.version ? row : null) || null;
+    return { ok: true, checkUrl, entry: (row && row.version ? row : null) || null };
   } catch (e) {
     // The route answers 503 for "the download document could not be read" and for "the release feed could
     // not be read", and those are different instruments failing. The status alone cannot say which, so the
     // body is logged with it - a reader deciding whether the app or the door is broken needs that sentence.
     const body = (e && e.body) || '';
-    // A timeout is written down as a timeout, with the number in it. Nothing else in this function could
-    // say it: a slow host used to look exactly like a host with nothing newer, which is the one answer an
-    // updater must never invent. The next launch asks again - this check runs once per launch by design -
-    // so a slow answer costs one launch, not the update.
+    // A timeout is written down as a timeout, with the number in it. Nothing else could say it: a slow
+    // host used to look exactly like a host with nothing newer, which is the one answer an updater must
+    // never invent.
     ulog(e && e.timedOut ? ('check timed out after ' + e.seconds + 's asking ' + checkUrl) : ('check failed: ' + e.message + (body ? ' :: ' + body : '')));
     console.log('[update] ' + e.message + (body ? ' :: ' + body : ''));
+    return { ok: false, checkUrl, error: e, body };
+  }
+}
+
+/* The page's own way in. The product's page cannot fetch the feed itself (it lives on a loopback origin
+   and the router does not answer CORS), and on this half the shell is also the thing that installs - so
+   the page asks through the bridge and the shell answers with a state the page can print. */
+ipcMain.handle('update:ask', async () => {
+  const current = app.getVersion();
+  if (!UPDATE_BASE || !SLUG) return { state: 'nofeed', current, detail: 'this package was built without an update feed' };
+  const r = await fetchFeedRow();
+  if (!r.ok) {
+    const e = r.error || {};
+    const why = e.timedOut ? ('the check timed out after ' + e.seconds + 's') : (e.message || 'the check failed');
+    return { state: 'error', current, checkUrl: r.checkUrl, detail: why + (r.body ? ': ' + r.body : '') };
+  }
+  if (!r.entry) return { state: 'none', current, checkUrl: r.checkUrl, detail: 'the feed lists no build for ' + PLATFORM_KEY };
+  if (!newerVersion(r.entry.version, current)) return { state: 'uptodate', current, checkUrl: r.checkUrl, version: r.entry.version };
+  return { state: 'available', current, checkUrl: r.checkUrl, entry: r.entry };
+});
+ipcMain.handle('update:apply', async (ev, entry) => {
+  const row = entry && typeof entry === 'object' ? entry : {};
+  if (!/^https:\/\//.test(String(row.url || ''))) throw new Error('the update the page asked for names no https url');
+  await applyUpdate(row);
+  return { ok: true };
+});
+
+async function checkForUpdate(opts) {
+  const quiet = !opts || opts.quiet !== false;
+  const say = (o) => (quiet ? Promise.resolve() : dialog.showMessageBox(win, o));
+  if (!UPDATE_BASE || !SLUG) {
+    console.log('[update] this package carries no update feed');
+    return say({ type: 'info', message: 'This package has no update feed.', detail: 'It was built without one, so it cannot tell you about newer versions.' });
+  }
+  const feed = await fetchFeedRow();
+  if (!feed.ok) {
+    const e = feed.error || {};
+    const body = feed.body || '';
     return say({ type: 'warning', message: 'Could not reach the update feed.', detail: e.message + (body ? '\n' + body : '') + '\n' + UPDATE_FEED });
   }
+  const entry = feed.entry;
   const current = app.getVersion();
   ulog('feed ' + UPDATE_BASE + '/version/' + SLUG + '/' + PLATFORM_KEY + ' lists ' + (entry && entry.version ? entry.version : 'nothing') + '; this build is ' + current);
   if (!entry || !entry.version) {

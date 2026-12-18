@@ -1512,6 +1512,19 @@ async function applyUpdate() {
    sha256 and the signing key before Android shows its own install screen. */
 window.__upd = function (kind, a, b, c) {
   const nat = nativeUpd();
+  /* The desktop shell knows the version it is on, so "nothing newer" reaches the page as a sentence with
+     the number in it rather than as an empty feed, and a check that failed says what failed. Both are said
+     out loud on a manual check - an Update button that ends in silence is the one answer this row must not
+     give. The phone half never sends these two; a shell that does is answered here rather than ignored. */
+  if (kind === "uptodate" || kind === "failed") {
+    state.updateState = "idle"; state.banner = null;
+    if (state.manualCheck) {
+      if (kind === "uptodate") toast(t("up_to_date") + " · " + (String(b || a || "") || APP_VERSION));
+      else toast(t("update_fail") + (a ? " · " + String(a) : ""));
+    }
+    if (state.route === "settings") render(); else drawBanner();
+    return;
+  }
   if (kind === "feed") {
     let f = null;
     try { f = JSON.parse(a); } catch { return; }
