@@ -2118,8 +2118,19 @@ jobs:
             # answered 200 - the asset was published the whole time. So: if the release lists the file, a 404
             # from the route is propagation and the wait is long; if the release does not list it, that is a
             # real absence and it fails at once, with no waiting.
-            LISTED=$(gh release view "$t" --repo "${{ github.repository }}" --json assets \
-              --jq ".assets[].name" 2>/dev/null | grep -Fx "$f" || true)
+            # THE LISTING IS POLLED TOO, because a release that is still uploading is not a release missing a
+            # file. On 2026-12-18 run 50285609041 failed here with "IDENT-Setup-2.2.70.exe is not in $TAG's
+            # asset list" while the same tag held all six assets minutes later - the check read the list once,
+            # mid-upload, and its one read was indistinguishable from a release that would never hold the file.
+            # A bounded window, then absent is a real absence.
+            LISTED=""
+            for ltry in $(seq 1 12); do
+              LISTED=$(gh release view "$t" --repo "${{ github.repository }}" --json assets \
+                --jq ".assets[].name" 2>/dev/null | grep -Fx "$f" || true)
+              [ -n "$LISTED" ] && break
+              echo "$f is not listed yet (listing ask $ltry of 12); the upload may still be in flight"
+              sleep 10
+            done
             CODE=""
             if [ -n "$LISTED" ]; then
               for attempt in $(seq 1 24); do
