@@ -549,8 +549,72 @@ if not families or not icon_ids:
                      'build can read them (%d families, %d ids), so the bundle cannot be '
                      'made complete' % (len(families), len(icon_ids)))
 
-want_icons = ['assets/%s/%s-%s.svg' % (fam, i, theme)
-              for fam in families for theme in ('l', 'd') for i in icon_ids]
+# A FAMILY THAT RESOLVES ITS OWN PATHS IS ASKED FOR ITS OWN PATHS. Until 2026-12-18 this list was
+# assets/<family>/<id>-<theme>.svg for every family, and the ORBIT family ('orion') is the one family that
+# answers through a resolver instead: orion-icons.js's entry for it reads
+#   src: function (base, id) { return base + 'icons5/svg/' + id + '-idle' + SVGEXT; }
+# so the page has never asked for assets/orion/*.svg and those files do not exist. The build asked anyway, got
+# 404 for all of them, and refused the shell: ORBIT desktop 0.5.8 died at "Fetch the live shell" on a path the
+# product never requests, which is the same shape as a gate that fails a correct tree. The resolver's template
+# is read here and used instead, so the bundle is asked for what the page will actually load.
+SRC_TPL = re.compile(
+    r"src:\s*function\s*\(\s*base\s*,\s*id\s*\)\s*\{\s*return\s+base\s*\+\s*'([^']*)'\s*\+\s*id\s*\+\s*'([^']*)'")
+# The family list is read as a list: the blocks are cut inside the FAMILIES array, so the last family cannot
+# run on into the API object below it and be judged by a src() that belongs to the resolver, not to it.
+_arr = re.search(r"FAMILIES\s*=\s*\[", icons_src)
+_scan = icons_src[_arr.end():] if _arr else icons_src
+if _arr:
+    _depth, _end = 1, len(_scan)
+    for _i, _c in enumerate(_scan):
+        if _c == '[':
+            _depth += 1
+        elif _c == ']':
+            _depth -= 1
+            if _depth == 0:
+                _end = _i
+                break
+    _scan = _scan[:_end]
+family_paths = []
+for m in re.finditer(r"\{\s*key:\s*'([^']+)'", _scan):
+    key = m.group(1)
+    block = _scan[m.start():]
+    nxt = re.search(r"\{\s*key:\s*'", block[1:])
+    if nxt:
+        block = block[:nxt.start() + 1]
+    # A family may declare the ids it carries, and then those are the ids to ask for. The ORBIT family does,
+    # and the global IDS list includes the installed programs (prism, cortex, eon, forge, sentrix, redline),
+    # which draw their own marks inline rather than from this pack. Asking for them by the family's template
+    # found six more files nobody requests - the same defect one level down, so the family's own list wins.
+    ids_here = icon_ids
+    ids_m2 = re.search(r"ids:\s*\[([^\]]*)\]", block)
+    if ids_m2:
+        own = re.findall(r"'([^']+)'", ids_m2.group(1))
+        if own:
+            ids_here = own
+    tpl = SRC_TPL.search(block)
+    if not tpl and re.search(r"src:\s*function", block):
+        raise SystemExit('FAIL: family %r resolves its own file paths with a src() this build cannot read, so '
+                         'what the page will ask for is unknown. Refusing rather than guessing the generic '
+                         'assets/<family>/<id>-<theme>.svg path, which is how this build asked for 40 files '
+                         'that do not exist.' % key)
+    if tpl:
+        prefix, suffix = tpl.group(1), tpl.group(2)
+        if not suffix.endswith('.svg'):
+            suffix += '.svg'
+        family_paths.append((key, prefix, suffix, True, ids_here))
+    else:
+        family_paths.append((key, '%s/' % key, None, False, ids_here))
+
+want_icons = []
+seen_icons = set()
+for fam, prefix, suffix, resolved, ids_here in family_paths:
+    for i in ids_here:
+        names = ['assets/%s%s%s' % (prefix, i, suffix)] if resolved else \
+                ['assets/%s%s-%s.svg' % (prefix, i, theme) for theme in ('l', 'd')]
+        for n in names:
+            if n not in seen_icons:
+                seen_icons.add(n)
+                want_icons.append(n)
 
 
 with ThreadPoolExecutor(max_workers=16) as pool:
