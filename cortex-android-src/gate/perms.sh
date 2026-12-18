@@ -14,8 +14,6 @@ bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install adb \
 set -uo pipefail
 mkdir -p ev
 APK=${CORTEX_TEST_APK:-$(ls CORTEX-*Android-*.apk 2>/dev/null | head -1)}
-PKG=com.aethon.omniverse
-ACT=$PKG/.MainActivity
 FAILS=0
 UNMEASURED=0
 fail() { echo "FAIL: $1"; FAILS=$((FAILS+1)); }
@@ -169,25 +167,13 @@ echo "=== the file"; ls -l "$APK" || { echo "FAIL: no CORTEX APK in the workspac
 sha256sum "$APK"
 
 echo "=== a fresh install, so no grant can be inherited"
-# THE PACKAGE IS READ FROM THE ARTIFACT, NOT ASSUMED. This gate was written when CORTEX shipped one package,
-# and it carried PKG=com.aethon.omniverse at the top. CORTEX now ships plain, full (.full) and sideload
-# (.sideload) from one tree, so on the full edition the gate installed com.aethon.omniverse.full and then
-# started com.aethon.omniverse/.MainActivity - "Error type 3 / Activity class does not exist", kept in
-# ev/start-W.txt of run 50342522716. Six runs today read that as "the page never ran its own JS". Which
-# package to drive is a fact about the APK, and the APK is right there.
-SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-AAPT_PKG=$(ls "$SDK"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1)
-APK_PKG=""
-if [ -n "${AAPT_PKG:-}" ]; then
-  APK_PKG=$("$AAPT_PKG" dump badging "$APK" 2>/dev/null | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -1)
-fi
-if [ -z "$APK_PKG" ]; then
-  echo "FAIL: the APK's package id could not be read, so nothing here can say which package to install or drive"
-  exit 1
-fi
-PKG="$APK_PKG"
-ACT="$PKG/.MainActivity"
-echo "  the APK is $PKG; this run installs and drives that package, not a hardcoded one"
+# Use both identities from the same APK. Expanding .MainActivity from the application id gave the
+# non-existent suffixed class in the full edition, as the emulator recorded in runs 50348429909 and 50351664760.
+. "$(dirname "$0")/apk-component.sh" || exit 1
+AAPT_PKG=$(cortex_find_aapt2) || { echo 'FAIL: aapt2 could not be found to read the APK launch identity'; exit 1; }
+ACT=$(cortex_apk_component "$AAPT_PKG" "$APK") || { echo 'FAIL: the APK launch identity could not be read'; exit 1; }
+PKG=${ACT%%/*}
+printf '  the APK launcher is %s\n' "$ACT" | tee ev/apk-component.txt
 adb uninstall "$PKG" >/dev/null 2>&1 || true
 if ! adb install -r "$APK" | tail -2; then
   unmeasured "the requested APK did not install"
