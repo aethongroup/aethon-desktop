@@ -33,6 +33,7 @@
  *   node tools/ci/provenance-check.mjs                 # live: reads Cloudflare and GitHub
  *   node tools/ci/provenance-check.mjs --self-test      # no network: planted cases, every verdict exercised
  *   node tools/ci/provenance-check.mjs --surfaces tools/ci/surfaces.json --only orion-2t5
+ *   node tools/ci/provenance-check.mjs --table     # the same verdicts as a markdown table, for the run summary
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -812,6 +813,36 @@ async function main() {
   const label = (verdict) => (verdict === 'pass' ? 'PASS' : verdict === 'red' ? 'FAIL' : verdict === 'unverified' ? 'UNVERIFIED' : 'COULD-NOT-RUN');
   for (const v of verdicts) console.log(`${label(v.verdict)}: ${v.line}`);
 
+  /* THE TABLE: three columns per surface, because a build id without the run that produced it cannot be audited.
+     Same readers as the verdicts above - the host document, the Pages deployment, the record - and the same
+     verdict, so this is a second presentation of one answer rather than a second answer. The columns are read
+     again here rather than threaded out of checkSurface: threading would change ten return points for a display,
+     and these helpers are the same ones that judged, so the two cannot disagree about what the host said. */
+  if (has('table')) {
+    const rows = [];
+    for (const s of list) {
+      const v = verdicts.find((x) => x.surface === s.surface) || {};
+      let id = '';
+      let commit = '';
+      let run = '';
+      try {
+        const host = s.kind === 'worker' ? await workerDoc(ctx, s) : await newestDeployment(ctx, s.project);
+        if (host && !host.unreadable) { id = String(host.id || ''); commit = String(host.commit || ''); }
+        else id = 'unreadable: ' + String((host && host.unreadable) || 'no host read');
+        const rec = await readRecord(ctx, s.repo, s.record || ctx.recordDefault);
+        const rowsFor = (rec && rec.rows ? rec.rows : []).filter((r) => !r.__bad && r.surface === s.surface && r.deployment_id === host.id);
+        const row = rowsFor[0];
+        if (row) run = row.run_id ? `${row.run_id}${row.workflow ? ' (' + row.workflow + ')' : ''}` : `none (${row.by || 'unlabelled'}${row.deployed_from ? ' from ' + row.deployed_from : ''})`;
+        else run = 'no line for this deployment';
+      } catch (e) {
+        id = id || 'unreadable: ' + String(e && e.message || e);
+      }
+      rows.push({ surface: s.surface, id, commit, run, verdict: v.verdict || 'unknown' });
+    }
+    console.log('\n| surface | live build id | commit | workflow run | verdict |');
+    console.log('| --- | --- | --- | --- | --- |');
+    for (const r of rows) console.log(`| ${r.surface} | ${r.id || '-'} | ${r.commit ? r.commit.slice(0, 12) : '-'} | ${r.run} | ${r.verdict} |`);
+  }
   const red = verdicts.filter((v) => v.verdict === 'red');
   const cnr = verdicts.filter((v) => v.verdict === 'could-not-run');
   const pass = verdicts.filter((v) => v.verdict === 'pass');

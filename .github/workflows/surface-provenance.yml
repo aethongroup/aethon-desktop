@@ -76,10 +76,15 @@ jobs:
           rc=0
           # No pipeline: the default shell has no pipefail, so `node ... | tee` returns tee's status and the
           # check's own code is lost (measured 2026-12-15 in family-completeness, twice).
+          # --table: the same verdicts plus the three columns a person needs to audit them - the live build id, the
+          # commit, and the workflow run that produced it - because a build id without its run cannot be audited.
+          # It is a second presentation of the same answer, not a second answer: the columns come from the readers
+          # that judged. The step summary below cats this file, so the table lands on the run page where the lane
+          # that owns a surface can read it without a token.
           if [ "${{ inputs.mode }}" = "projects" ]; then
             node tools/ci/provenance-check.mjs --projects > /tmp/provenance.txt 2>&1 || rc=$?
           else
-            node tools/ci/provenance-check.mjs > /tmp/provenance.txt 2>&1 || rc=$?
+            node tools/ci/provenance-check.mjs --table > /tmp/provenance.txt 2>&1 || rc=$?
           fi
           cat /tmp/provenance.txt
           echo "rc=$rc" >> "$GITHUB_OUTPUT"
