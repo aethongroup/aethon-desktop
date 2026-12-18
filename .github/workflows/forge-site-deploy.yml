@@ -242,8 +242,13 @@ jobs:
           # with "python3: can't open file '/tmp/forge-src/tools/release/build-id.py'". BUILD_ID_PY is set below
           # and the tool ignores it, so the path it asks for is made to resolve to the one real file rather than
           # copying a second one into a product tree: a symlink in /tmp, single-sourced, and nothing to drift.
-          mkdir -p /tmp/forge-src/tools/release
-          ln -sf "$GITHUB_WORKSPACE/tools/release/build-id.py" /tmp/forge-src/tools/release/build-id.py
+          # THE DIRECTORY, not the one file. A symlink to build-id.py alone made the tool run and then fail with
+          # "forge declares no web.build.served in products.json", because the tool reads its declaration from
+          # products.json beside itself and __file__ resolved through the symlink into forge's tree, where there
+          # is no such file. Linking the directory keeps the tool single-sourced and keeps it able to read its
+          # own declaration.
+          mkdir -p /tmp/forge-src/tools
+          ln -sfn "$GITHUB_WORKSPACE/tools/release" /tmp/forge-src/tools/release
           BUILD_ID_PY="$GITHUB_WORKSPACE/tools/release/build-id.py" node tools/stamp-version.mjs public "$SHA"
           node tests/check-provenance-docs.mjs "$SHA"
           cp /tmp/forge-src/public/version.json /tmp/stage/public/version.json
