@@ -517,24 +517,13 @@
     }
   ],
   "page": {
-    "bytes": 421159,
-    "sha256": "1aae1cd8a0f815eb5c90528b89be237752ee3a3a755ca7303042bd010f1892b8",
-    "build": "ident-console/ef4082dc2468",
-    "pageId": "ident-console/1aae1cd8a0f8",
-    "fields": "three names, three derivations, and they are not interchangeable: build is the stamp the generator writes into the page's own <meta name=\"build\">, hashed with that meta blanked because an id cannot hash the page that contains it; pageId is the first twelve of the page's own sha256; sha256 is that same page digest spelled in full, and it is the number this deploy compares.",
-    "fetched_at": "2026-12-18T07:37:00Z",
-    "fetched_by": "corrected deliberately for the Programs header/grid patch: this is the page the tree builds, checked with tools/release/console-id-stamp.mjs --check (id ok) and tools/release/console-page-digest.mjs, not a page read from the host",
+    "bytes": 418354,
+    "sha256": "19e7c2a6466f766c1e48fd3884c06f174b221d23c41312668d64948afad94cc6",
+    "fetched_at": "2026-12-17T12:52:18Z",
+    "fetched_by": "read from the deployed host by ident-console-deploy.yml after the page check passed",
     "verified": true,
-    "declared_sha256": "1aae1cd8a0f815eb5c90528b89be237752ee3a3a755ca7303042bd010f1892b8",
-    "served_sha256": "1aae1cd8a0f815eb5c90528b89be237752ee3a3a755ca7303042bd010f1892b8",
-    "previous": {
-      "bytes": 418354,
-      "sha256": "19e7c2a6466f766c1e48fd3884c06f174b221d23c41312668d64948afad94cc6",
-      "fetched_at": "2026-12-17T12:52:18Z",
-      "fetched_by": "read from the deployed host by ident-console-deploy.yml after the page check passed",
-      "verified": true,
-      "declared_sha256": "19e7c2a6466f766c1e48fd3884c06f174b221d23c41312668d64948afad94cc6",
-      "served_sha256": "19e7c2a6466f766c1e48fd3884c06f174b221d23c41312668d64948afad94cc6"
-    }
+    "declared_sha256": "19e7c2a6466f766c1e48fd3884c06f174b221d23c41312668d64948afad94cc6",
+    "served_sha256": "19e7c2a6466f766c1e48fd3884c06f174b221d23c41312668d64948afad94cc6",
+    "note": "the page the host answers with, as the deploy's read-back left it on 17 Dec. The tree's page lives in worker.page.declared_bytes/declared_sha256, written by tools/release/console-id-stamp.mjs from the tree; this pair is the host's, and a deploy rewrites it after it reads the host back."
   }
 }
