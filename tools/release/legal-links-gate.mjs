@@ -15,6 +15,14 @@
  *              links exist only under display:none reports present-but-unproven, and a person or the browser
  *              settles it. The distinction is the same one the console deploy's pair of gates learned.
  *
+ * FIRST RUN, 2026-12-18, from the live fleet: 12 products, 8 with no anchor in the served HTML (lucid, prism,
+ * eon, cortex, nur, orion, ident, hub) and 4 with one (forge, alhayat, datumhq, and almahdy on one run but not
+ * the next - its store page changed between reads, which is the other thing this gate is for).
+ *
+ * FORGE passes here and should not feel like a pass: its anchor is the footer the app hides with
+ * display:none!important, so "present in the HTML" and "findable by a person" are still different tests, and
+ * that gap is the render mode this file does not have yet.
+ *
  * Usage: node tools/release/legal-links-gate.mjs [--json] [--only product,product]
  * Exit:  0 every product links both pages and both answer, 1 a product does not, 3 a page could not be read.
  */
