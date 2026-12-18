@@ -364,7 +364,11 @@ jobs:
             done
             gh release upload "$TAG" -R aethongroup/redline-downloads redline/out/*
           else
-            gh release create "$TAG" -R aethongroup/redline-downloads --title "REDLINE $TAG" --notes-file notes.md redline/out/*
+            gh release create "$TAG" -R aethongroup/redline-downloads --draft --title "REDLINE $TAG" --notes-file notes.md redline/out/*
+            # Published by the one script that counts the family, against the repository the release actually lives
+            # in. The family is named rather than read from the tag: this repository publishes its desktop release
+            # under the plain v<version>, so there is no prefix to read one out of.
+            bash tools/release/publish-platforms.sh "$TAG" --repo aethongroup/redline-downloads --family redline-desktop || { rc=$?; echo "FAIL: publish-platforms refused to publish $TAG (exit $rc), so it stays a draft"; exit "$rc"; }
           fi
           gh release view "$TAG" -R aethongroup/redline-downloads --json assets -q '.assets[].name' | sort > /tmp/published.txt
           (cd redline/out && ls -1) | sort > /tmp/produced.txt

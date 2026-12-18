@@ -346,7 +346,10 @@ jobs:
           if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "note: $TAG already exists and carries these exact files, so nothing is created; the run continues to the pointer"
           else
-            gh release create "$TAG" "${ASSETS[@]}" --title "STASH $VNAME" --notes-file "$NOTES" --target "${{ github.sha }}"
+            # --draft: the create uploads after it makes the release public, so a person could open the tag while
+            # the three apks were still arriving.
+            gh release create "$TAG" --draft "${ASSETS[@]}" --title "STASH $VNAME" --notes-file "$NOTES" --target "${{ github.sha }}"
+            bash tools/release/publish-platforms.sh "$TAG" --repo "$GITHUB_REPOSITORY" || { rc=$?; echo "FAIL: publish-platforms refused to publish $TAG (exit $rc), so it stays a draft rather than going public with an incomplete set"; exit "$rc"; }
           fi
           echo "created $TAG"
           # A digest beside every file. On 2026-12-15 STASH 1.0.16 published three assets with no .sha256
@@ -469,13 +472,20 @@ jobs:
           # two-state guard, and creating on a 403 makes a second release carrying this tag.
           bash tools/release/release-exists.sh stash-channel "$GITHUB_REPOSITORY" && rel=0 || rel=$?
           if [ "$rel" = 4 ]; then
+            # WITH the pointer attached, not empty. The channel release is public the moment it exists and the
+            # updater reads it by tag, so a release created empty answers "no update.json" for as long as the next
+            # call takes. A draft is not the answer here - a draft is invisible to that read - so the file goes on
+            # in the same operation that creates it.
             gh release create stash-channel -R "$GITHUB_REPOSITORY" --title "STASH update channel" \
-              --notes "Pointer release. The STASH updater reads update.json here by tag." --latest=false
+              --notes "Pointer release. The STASH updater reads update.json here by tag." --latest=false update.json
           elif [ "$rel" != 0 ]; then
             echo "COULD-NOT-RUN: could not read whether stash-channel exists, so nothing was created and update.json was not uploaded"; exit 3
           fi
-          gh release delete-asset stash-channel update.json -R "$GITHUB_REPOSITORY" --yes || true
-          gh release upload stash-channel update.json -R "$GITHUB_REPOSITORY"
+          # --clobber is one operation, not two. Deleting the asset and then uploading it left a window in which
+          # the channel release existed and carried nothing - and the updater reads this by tag, so that window is
+          # an update that finds no pointer. A draft cannot help here: a draft is invisible to the API the app
+          # reads, so the pointer must always be public and always hold a complete file.
+          gh release upload stash-channel update.json -R "$GITHUB_REPOSITORY" --clobber
 
           # Read it back the way the app reads it - by tag, through the API, then the asset itself - and
           # fail the run if it does not name this build.

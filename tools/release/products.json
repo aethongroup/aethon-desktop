@@ -306,6 +306,97 @@
     ]
    },
    "_note": "The PRISM web payload, tag prism-web-<build> (for example prism-web-v63fdd09), which the download router reads for prism/web. Declared 2026-12-18: the lane created this release public with no files and uploaded the zip afterwards, so for a window the tag named a release with nothing to download - the state that left the install page with no rows on 2026-12-12. One platform, one file: the zip the site serves, with its digest in the release notes' SHA256SUMS."
+  },
+  "nur-android": {
+   "platforms": [
+    "android"
+   ],
+   "assets": {
+    "android": [
+     ".apk",
+     ".apk.sha256"
+    ]
+   },
+   "_note": "NUR's phone package, tag nur-android-v<version>. Declared 2026-12-18 from nur-android-v1.0.13, which carries Nour.apk, Nour.apk.sha256, Nour.apk.txt and sha256.txt."
+  },
+  "alhayat-room-android": {
+   "platforms": [
+    "android"
+   ],
+   "assets": {
+    "android": [
+     ".apk",
+     ".apk.sha256"
+    ]
+   },
+   "_note": "The room's phone package, tag alhayat-room-android-v<version>. Declared 2026-12-18 from alhayat-room-android-v1.5.26 and v1.5.25, each carrying AlHayat-Room-<v>.apk and its .sha256."
+  },
+  "stash-android": {
+   "platforms": [
+    "android"
+   ],
+   "assets": {
+    "android": [
+     ".apk",
+     ".apk.sha256"
+    ]
+   },
+   "_note": "STASH's phone packages, tag stash-android-v<version>. Declared 2026-12-18 from stash-android-v1.1.5, which carries stash.apk, stash-arm.apk and stash-x86_64.apk with a .sha256 beside each - three ABIs of one platform, so the platform is present when any of them is, and the count of files is not the claim."
+  },
+  "redline-desktop": {
+   "platforms": [
+    "windows",
+    "linux",
+    "mac"
+   ],
+   "assets": {
+    "windows": [
+     ".exe"
+    ],
+    "linux": [
+     ".AppImage",
+     ".deb"
+    ],
+    "mac": [
+     ".dmg"
+    ]
+   },
+   "_note": "REDLINE's desktop release, tag redline-desktop-v<version>, published into aethongroup/redline-downloads rather than this repository - so a reader must pass --repo, and this note is here because a family read against the wrong repository reports a complete release as missing. Declared 2026-12-18 from v0.8.44, which carries REDLINE-Setup-<v>.exe, a linux AppImage and .deb, and two mac dmgs, each with a .sha256. The tag in that repository is the plain v<version> for the versioned releases, which is why the caller names the family explicitly instead of letting it be read from the tag."
+  },
+  "majlis-rooms-android": {
+   "platforms": [
+    "android"
+   ],
+   "assets": {
+    "android": [
+     ".apk",
+     ".apk.sha256"
+    ]
+   },
+   "_note": "The Majlis rooms app, tag majlis-rooms-<version>. Declared 2026-12-18 before its first release exists: both lanes create the release with the APK and then upload its .sha256 as a second step, so the publish must come after that second upload or the release is briefly complete-looking without its digest."
+  },
+  "prism-mac": {
+   "platforms": [
+    "mac"
+   ],
+   "assets": {
+    "mac": [
+     ".dmg"
+    ]
+   },
+   "_note": "PRISM's macOS package, published by prism-build-mac.yml under its own tag rather than the desktop family's. Declared 2026-12-18 with the lane's own upload list: two dmgs (x64 and arm64) plus PRISM-macOS.sha256, one platform, so the .dmg is the claim and the count of files is not."
+  },
+  "redline-android": {
+   "platforms": [
+    "android"
+   ],
+   "assets": {
+    "android": [
+     ".apk",
+     ".apk.sha256"
+    ]
+   },
+   "_note": "REDLINE's phone package, mirrored into aethongroup/redline-downloads, so a reader must pass --repo and --family: that repository's tags carry no family prefix. Declared 2026-12-18 from the lane's own upload list - /tmp/$NAME and its .sha256."
   }
  },
  "identity": {

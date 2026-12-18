@@ -348,8 +348,12 @@ jobs:
             printf 'signed: certificate SHA-256 %s, the fleet key for this package - not a sandbox key, so a later build can update over this one.\n\n' "$DIGEST"
             printf 'Built by run %s from %s.\n' "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" "$GITHUB_SHA"
           } > "$NOTES"
-          gh release create "$TAG" --target "$GITHUB_SHA" --title "Al-Hayat Room $VERSION (Android)" --notes-file "$NOTES" "$NAME" "$NAME.sha256" \
+          # --draft, then published by the one script that counts what the family must carry. `gh release create
+          # <tag> <files>` creates the release first and uploads after, so without this the tag was public while
+          # the apk was still being written.
+          gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Al-Hayat Room $VERSION (Android)" --notes-file "$NOTES" "$NAME" "$NAME.sha256" \
             --repo "$GITHUB_REPOSITORY"
+          bash tools/release/publish-platforms.sh "$TAG" --repo "$GITHUB_REPOSITORY" || { rc=$?; echo "FAIL: publish-platforms refused to publish $TAG (exit $rc), so it stays a draft rather than going public with an incomplete set"; exit "$rc"; }
           echo "published $TAG"
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName,assets --jq '{tagName, assets: [.assets[] | {name, size, digest}]}'
 

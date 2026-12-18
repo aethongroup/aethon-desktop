@@ -175,12 +175,15 @@ jobs:
             fi
             gh release upload "$TAG" "$SIGNED" --repo "$GITHUB_REPOSITORY" --clobber=false
           else
-            gh release create "$TAG" "$SIGNED" --repo "$GITHUB_REPOSITORY" --latest=false \
+            gh release create "$TAG" "$SIGNED" --draft --repo "$GITHUB_REPOSITORY" --latest=false \
               --title "Majlis Rooms $TAG" \
               --notes "Signed with the product key. Certificate SHA-256: ${{ inputs.expect_cert }}. Signed bytes: $(basename "$SIGNED"), $SIGNED_BYTES bytes, sha256 $SIGNED_SHA256. Published by run ${{ github.run_id }} of ${{ github.workflow }}, dispatched by the instinct-ci lane on aethon-desktop."
           fi
           printf '%s\n' "$SIGNED_SHA256  $(basename "$SIGNED")" > "$RUNNER_TEMP/$NAME.sha256"
           gh release upload "$TAG" "$RUNNER_TEMP/$NAME.sha256" --repo "$GITHUB_REPOSITORY" --clobber=false
+          # The publish goes AFTER the digest, not after the create: with only the apk on it the release looks
+          # complete, and "looks complete" is long enough for somebody to download it and find no digest beside it.
+          bash tools/release/publish-platforms.sh "$TAG" --repo "$GITHUB_REPOSITORY" || { rc=$?; echo "FAIL: publish-platforms refused to publish $TAG (exit $rc), so it stays a draft rather than going public with an incomplete set"; exit "$rc"; }
           echo "published $NAME on $TAG"
       - name: Every secret this run needed was read through the guard
         if: always()

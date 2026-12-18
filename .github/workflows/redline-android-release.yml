@@ -344,7 +344,9 @@ jobs:
             done
             gh release upload "$TAG" -R "$DOWNLOADS_REPO" "/tmp/$NAME" "/tmp/$NAME.sha256"
           else
-            gh release create "$TAG" -R "$DOWNLOADS_REPO" --title "REDLINE $TAG" --notes "$NOTES" "/tmp/$NAME" "/tmp/$NAME.sha256"
+            gh release create "$TAG" -R "$DOWNLOADS_REPO" --draft --title "REDLINE $TAG" --notes "$NOTES" "/tmp/$NAME" "/tmp/$NAME.sha256"
+            # Published only once the apk and its digest are on it, against the repository the release lives in.
+            bash tools/release/publish-platforms.sh "$TAG" --repo "$DOWNLOADS_REPO" --family redline-android || { rc=$?; echo "FAIL: publish-platforms refused to publish $TAG (exit $rc), so it stays a draft"; exit "$rc"; }
           fi
           GOT=$(gh release view "$TAG" -R "$DOWNLOADS_REPO" --json assets --jq ".assets[] | select(.name==\"$NAME\") | .size")
           GOT_SHA=$(gh release download "$TAG" -R "$DOWNLOADS_REPO" --pattern "$NAME" -O /tmp/readback.apk >/dev/null 2>&1 && sha256sum /tmp/readback.apk | cut -d' ' -f1 || echo unreadable)

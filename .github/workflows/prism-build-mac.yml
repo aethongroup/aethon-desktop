@@ -245,7 +245,8 @@ jobs:
           # guard, and creating on a 403 makes a second release carrying this tag.
           bash tools/release/release-exists.sh "$REL_TAG" "$GITHUB_REPOSITORY" && rel=0 || rel=$?
           if [ "$rel" = 4 ]; then
-            gh release create "$REL_TAG" --repo "$GITHUB_REPOSITORY" \
+            # --draft: the release was public before its dmg existed, and the upload below is a separate call.
+            gh release create "$REL_TAG" --repo "$GITHUB_REPOSITORY" --draft \
               --title "PRISM $VERSION (macOS)" \
               --notes "PRISM $VERSION for macOS, built by CI run $GITHUB_RUN_ID from payload $PAYLOAD_TAG. Unsigned: right-click the app and choose Open on first launch."
           elif [ "$rel" != 0 ]; then
@@ -261,6 +262,9 @@ jobs:
             for a in $OLD; do gh release delete-asset "$REL_TAG" "$a" --repo "$GITHUB_REPOSITORY" --yes; done
           fi
           gh release upload "$REL_TAG" work/dist/*.dmg PRISM-macOS.sha256 --repo "$GITHUB_REPOSITORY"
+          # Public only once the dmgs and the digest are on it. The family is named because this lane's tag is
+          # not the desktop family's tag, and a family read off the wrong prefix is a check about nothing.
+          bash tools/release/publish-platforms.sh "$REL_TAG" --repo "$GITHUB_REPOSITORY" --family prism-mac || { rc=$?; echo "FAIL: publish-platforms refused to publish $REL_TAG (exit $rc), so it stays a draft"; exit "$rc"; }
           gh release view "$REL_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | "\\(.name) \\(.size)"'
 
       - name: Ask the download feed to rebuild

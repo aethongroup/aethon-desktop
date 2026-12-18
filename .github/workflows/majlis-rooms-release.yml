@@ -165,12 +165,15 @@ jobs:
             fi
             gh release upload "$TAG" "$APK" --repo "$GITHUB_REPOSITORY" --clobber=false
           else
-            gh release create "$TAG" "$APK" --repo "$GITHUB_REPOSITORY" --latest=false \
+            gh release create "$TAG" "$APK" --draft --repo "$GITHUB_REPOSITORY" --latest=false \
               --title "Majlis Rooms $TAG" \
               --notes "Signed with the product key. Certificate SHA-256: $(cat "$RUNNER_TEMP/cert.txt"). This digest is what fills ASSETLINKS_SHA256 so the room link opens in the app."
           fi
           sha256sum "$APK" | cut -d' ' -f1 > "$RUNNER_TEMP/$NAME.sha256"
           gh release upload "$TAG" "$RUNNER_TEMP/$NAME.sha256" --repo "$GITHUB_REPOSITORY" --clobber=false
+          # The publish goes AFTER the digest, not after the create: with only the apk on it the release looks
+          # complete, and "looks complete" is long enough for somebody to download it and find no digest beside it.
+          bash tools/release/publish-platforms.sh "$TAG" --repo "$GITHUB_REPOSITORY" || { rc=$?; echo "FAIL: publish-platforms refused to publish $TAG (exit $rc), so it stays a draft rather than going public with an incomplete set"; exit "$rc"; }
           echo "published $NAME on $TAG with certificate $(cat "$RUNNER_TEMP/cert.txt")"
       - name: Every secret this run needed was read through the guard
         if: always()

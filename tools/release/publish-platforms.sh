@@ -29,7 +29,7 @@
 # size is the evidence, so a platform is present only when the file its suffix names carries more than zero
 # bytes; an asset that is there and empty is reported by name and size, not counted as present.
 #
-# Usage: publish-platforms.sh <tag> [--repo owner/repo] [--verify-only] [--latest]
+# Usage: publish-platforms.sh <tag> [--repo owner/repo] [--family name] [--verify-only] [--latest]
 set -euo pipefail
 
 if [ "${1:-}" = "--self-test" ]; then
@@ -44,6 +44,11 @@ LATEST=false
 while [ $# -gt 0 ]; do
   case "$1" in
     --repo) REPO="${2:?--repo needs owner/repo}"; shift 2 ;;
+    # --family names the family when the tag does not. aethongroup/redline-downloads publishes its desktop
+    # release under the plain tag v<version>, so there is no prefix to read a family out of - and guessing one
+    # from the repository name would be a second place that knows what the release is. The caller that knows
+    # says so, and everything else about the check is unchanged.
+    --family) FAMILY_OVERRIDE="${2:?--family needs a name}"; shift 2 ;;
     --verify-only) VERIFY=true; shift ;;
     # --latest is how the caller asks for the release to become the repository's latest, which is a property
     # of the publish and not a second publish. LUCID's gate used to run its own `gh release edit --draft=false
@@ -63,7 +68,7 @@ command -v python3 >/dev/null 2>&1 || { echo "COULD-NOT-RUN: python3 is not on P
 
 # A tag family is everything before -v: ferry-v0.1.14 -> ferry, almahdy-android-v1.0.24 -> almahdy-android.
 # The same key products.json already uses for identity, so a product has one name for both questions.
-FAMILY="${TAG%%-v*}"
+FAMILY="${FAMILY_OVERRIDE:-${TAG%%-v*}}"
 if [ "$FAMILY" = "$TAG" ]; then
   echo "FAIL: $TAG has no -v in it, so its family cannot be read and no platform set applies to it. Nothing was published."
   exit 1
