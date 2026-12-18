@@ -6,6 +6,13 @@
  * the one command that asks all of them, and it names the file and the two digests when a copy is stale -
  * a sentence like "the tree is out of date" only tells the next person that something is wrong.
  *
+ * REBUILD THE GENERATOR BEFORE YOU REGENERATE ITS COPIES. On 2026-12-18 the copies were regenerated without
+ * rebuilding the console first, and the desk page that came out had lost the Lift treatment: the generator it read
+ * (ident-console/dist/worker.mjs) was stale while the console's own source carried the rule, so the copies agreed
+ * with the stale generator and this check said "0 stale" - right about the wrong thing. The order is
+ * `node ident-console/build.mjs` first, then `--update`. A generator that is not rebuilt regenerates yesterday's
+ * page and calls it current, and no check downstream of it can tell.
+ *
  * IT REPORTS. IT DOES NOT REPAIR. Until 2026-12-18 this file also ran the generators: one check built the
  * console bundle unconditionally, and --update repaired whatever failed. On the desk leg's Windows runner that
  * build threw, and the step's own line became "Error: Command failed: node ident-console/build.mjs" - a gate
