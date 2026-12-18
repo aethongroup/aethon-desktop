@@ -127,6 +127,7 @@ if (asJson) {
   }
   console.log(`\nlegal links: ${rows.length} product(s), ${red} without a working link, ${blind} could not be read`);
   console.log('NOT MEASURED HERE: whether the link is visible at a viewport. A stylesheet can hide a link that is in the HTML, and no fetch can see that.');
+  console.log('READ A RED CORRECTLY: every product here is a JavaScript page, and a page that builds its links at runtime fails this fetch BY CONSTRUCTION. A red means "not in the served HTML", not "no link exists" - the render pass is the verdict. Measured 2026-12-18: eight products read red here and five of them had a visible legal link at 390 when rendered.');
 }
 if (blind) process.exit(3);
 process.exit(red ? 1 : 0);
