@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-16T22:55:38.026Z",
+  "generated": "2026-12-18T02:32:19.915Z",
   "families": {
     "forge": {
       "windows": [
@@ -174,21 +174,29 @@
     },
     "redline": {
       "windows": [
+        "redline-desktop-v",
         "v"
       ],
       "linux": [
+        "redline-desktop-v",
         "v"
       ],
       "linux-deb": [
+        "redline-desktop-v",
         "v"
       ],
       "mac": [
-        "v"
+        "redline-mac-v",
+        "v",
+        "redline-desktop-v"
       ],
       "mac-intel": [
-        "v"
+        "redline-mac-v",
+        "v",
+        "redline-desktop-v"
       ],
       "android": [
+        "redline-android-v",
         "v"
       ],
       "web": null
@@ -512,12 +520,15 @@
     "redline": {
       "repo": "aethongroup/redline-downloads",
       "desk": [
+        "redline-desktop-v",
         "v"
       ],
       "mac": [
+        "redline-mac-v",
         "v"
       ],
       "android": [
+        "redline-android-v",
         "v"
       ],
       "web": null

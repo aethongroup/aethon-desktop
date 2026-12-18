@@ -346,7 +346,11 @@ jobs:
         if: inputs.publish == 'true'
         run: |
           set -euo pipefail
-          TAG="v${{ inputs.version }}"
+          # THE TAG NAMES THE KIND. A bare "v0.8.44" was claimed by a one-letter family prefix, which also
+          # claims any other tag starting with v and a hex or version run. redline-desktop-v<version> says
+          # what it is; the router keeps the bare-v family until the last v0.8.* release is superseded, so
+          # nothing that resolves today stops resolving.
+          TAG="redline-desktop-v${{ inputs.version }}"
           if gh release view "$TAG" -R aethongroup/redline-downloads >/dev/null 2>&1; then
             # A PUBLISHED ASSET IS NEVER REPLACED. This was `upload --clobber`, which overwrites bytes a person
             # may already have downloaded under that name. Refuse, name the file, and leave it to a version bump.

@@ -266,7 +266,10 @@ jobs:
 
       - name: The same bytes reach the downloads repository
         # One address for downloads, and it is this one. A REDLINE release is published here and nowhere
-        # else: this repository's own redline-android-v* tag family is unknown to the router, so a release
+        # else: this repository's own redline-android-v* tag family is not read by the router from THIS
+        # repository - the family resolves releases from aethongroup/redline-downloads, and a copy cut here
+        # would be reachable by nobody. (The prefix itself is now a real family member there, since REDLINE
+        # moved off the bare "v"; the repository is what makes a tag here unroutable.)
         # cut there was invisible to every route - it existed, nobody was sent to it, and nothing would have
         # noticed it (13 Dec 2026: redline-android-v0.8.42 sat in aethon-desktop until the route watch went
         # red on it). The audit and the source commit travel with the file in the notes below, so nothing
@@ -279,7 +282,7 @@ jobs:
           DOWNLOADS_REPO: aethongroup/redline-downloads
         run: |
           set -euo pipefail
-          TAG="v${{ inputs.version }}"
+          TAG="redline-android-v${{ inputs.version }}"
           test -s "$APK" || { echo "FAIL: nothing audited, so nothing to mirror"; exit 1; }
           # The name carries the version. The desktop packages in this same release already do, and a file
           # called only REDLINE-android.apk cannot be told apart from last week's once it is mirrored or
@@ -342,7 +345,7 @@ jobs:
           DOWNLOADS_REPO: aethongroup/redline-downloads
         run: |
           set -euo pipefail
-          TAG="v${{ inputs.version }}"
+          TAG="redline-android-v${{ inputs.version }}"
           RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/${{ github.run_id }}"
           SRC_LINE="Built from ${{ inputs.repository }} at $(cat "$GITHUB_WORKSPACE/source-sha.txt"), audited before publication: no cleartext traffic, INTERNET and REQUEST_INSTALL_PACKAGES declared, an update provider present, and the signing certificate checked against the published key."
           LINE="installed: this publish installed these bytes on an Android emulator and read versionName ${{ inputs.version }} versionCode ${{ inputs.version_code }} back out of the package before uploading them - $RUN_URL"

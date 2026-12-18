@@ -314,7 +314,16 @@ var PRODUCTS = {
   // packages, so the desk prefix answers the mac route too. It read null until the mac job could
   // publish at all, which meant a dmg on a release would still have answered "no build published".
   cortex: { desk: ["cortex-desktop-v", "omniverse-v"], mac: ["cortex-desktop-v", "omniverse-v"], android: ["cortex-android-v"], web: null },
-  redline: { repo: "aethongroup/redline-downloads", desk: ["v"], mac: ["v"], android: ["v"], web: null },
+  /* REDLINE is moving off a bare "v" prefix, and the bare "v" stays until it can be removed safely. A
+     prefix of one letter claims every tag in the repository that starts with v - the first tag anyone cuts
+     for another purpose would be read as a REDLINE release. The new prefixes name the kind, so a tag says
+     what it is. Both are listed while the old tags live: every release in aethongroup/redline-downloads is
+     tagged v0.8.38 through v0.8.44, and dropping "v" before the last of them is superseded would take them
+     out of the router - a download that works today would stop resolving.
+     END CONDITION, written here so it is not a thing to remember: remove "v" from all three lists only once
+     no bare-v tag is the newest in its family, i.e. once a release under redline-<kind>-v is published and
+     nothing older is being served. Whoever ships REDLINE's next release owns that removal. */
+  redline: { repo: "aethongroup/redline-downloads", desk: ["redline-desktop-v", "v"], mac: ["redline-mac-v", "v"], android: ["redline-android-v", "v"], web: null },
   almahdy: { desk: null, mac: null, android: ["almahdy-android-v"], web: null },
   // STASH is Android only, and its 1.0.0 and 1.0.1 assets were deleted from their tags while 1.0.2
   // stayed. Two links in the user's chat point at the deleted ones, so the family gets a route and
