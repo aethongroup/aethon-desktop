@@ -53,7 +53,7 @@ function loadPreload(ipc) {
 const row = { url: 'https://example.invalid/Al-Hayat-2.7.7-x64.exe', sha256: 'a'.repeat(64), size: 81234567, version: '2.7.7' };
 const answers = {
   available: { state: 'available', current: '2.6.21', entry: row },
-  uptodate: { state: 'uptodate', current: '2.6.21', version: '2.6.21' },
+  uptodate: { state: 'uptodate', current: '2.6.21', version: '2.6.21', entry: { url: 'https://example.invalid/Al-Hayat-2.6.21-x64.exe', sha256: 'b'.repeat(64), size: 81000000, version: '2.6.21' } },
   none: { state: 'none', current: '2.6.21', detail: 'the feed lists no build for win32-x64' },
   nofeed: { state: 'nofeed', current: '2.6.21', detail: 'this package was built without an update feed' },
   error: { state: 'error', current: '2.6.21', detail: 'the check timed out after 8s' }
@@ -82,14 +82,28 @@ for (const [name, answer] of Object.entries(answers)) {
       c.kind === 'feed' && f && f.apk === row.url && f.sha256 === row.sha256 && Number(f.size) > 0 && f.versionCode === 20707,
       'got ' + JSON.stringify(c).slice(0, 240));
   } else if (name === 'uptodate') {
-    ok('  "nothing newer" says the number it compared', c.kind === 'uptodate' && (String(c.a) + String(c.b)).includes('2.6.21'),
-      'got ' + JSON.stringify(c).slice(0, 200));
+    /* The shell has the row it read, so the page is given the row and draws its own conclusion. That is the
+       only shape that works on every generation of the page: measured 2026-12-18, the page inside the
+       published 2.6.22 handles 'feed' and 'nofeed' and nothing else, so an 'uptodate' report was ignored. */
+    let f = null; try { f = JSON.parse(c.a); } catch {}
+    ok('  "nothing newer" arrives as the row the page can compare',
+      c.kind === 'feed' && f && f.versionCode === 20621 && f.versionName === '2.6.21',
+      'got ' + JSON.stringify(c).slice(0, 220));
   } else if (name === 'error') {
     ok('  a failed check says what failed', c.kind === 'failed' && String(c.a || '').includes('timed out'),
       'got ' + JSON.stringify(c).slice(0, 200));
   } else {
     ok('  an empty or absent feed is still said out loud', c.kind === 'nofeed', 'got ' + JSON.stringify(c).slice(0, 200));
   }
+}
+
+// 2b. A shell that has no row to hand over still says the version, rather than nothing.
+{
+  const { win, calls } = loadPreload({ invoke: async () => ({ state: 'uptodate', current: '2.6.21', version: '2.6.21' }), on() {} });
+  await win.AlHayatNative.checkUpdate('https://aethon-dl.example/version/alhayat/win');
+  const c = calls[0] || {};
+  ok('a "nothing newer" answer with no row is still reported', c.kind === 'uptodate' && (String(c.a) + String(c.b)).includes('2.6.21'),
+    'got ' + JSON.stringify(c).slice(0, 200));
 }
 
 // 3. An install that was not asked for from the row is refused.

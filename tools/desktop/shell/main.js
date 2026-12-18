@@ -611,7 +611,10 @@ ipcMain.handle('update:ask', async () => {
     return { state: 'error', current, checkUrl: r.checkUrl, detail: why + (r.body ? ': ' + r.body : '') };
   }
   if (!r.entry) return { state: 'none', current, checkUrl: r.checkUrl, detail: 'the feed lists no build for ' + PLATFORM_KEY };
-  if (!newerVersion(r.entry.version, current)) return { state: 'uptodate', current, checkUrl: r.checkUrl, version: r.entry.version };
+  // The row goes back with the answer, not only the version it named: "nothing newer" is a conclusion the
+  // page can draw for itself from the row it can see, and that conclusion is the one every generation of the
+  // page already knows how to show. The version travels beside it for a page that would rather be told.
+  if (!newerVersion(r.entry.version, current)) return { state: 'uptodate', current, checkUrl: r.checkUrl, version: r.entry.version, entry: r.entry };
   return { state: 'available', current, checkUrl: r.checkUrl, entry: r.entry };
 });
 ipcMain.handle('update:apply', async (ev, entry) => {

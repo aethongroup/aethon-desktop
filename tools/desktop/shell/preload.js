@@ -53,7 +53,13 @@ window.AlHayatNative = {
     let r = null;
     try { r = await ipcRenderer.invoke('update:ask'); } catch (e) { r = { state: 'error', detail: 'the shell could not ask: ' + (e && e.message ? e.message : e) }; }
     if (!r || !r.state) r = { state: 'error', detail: 'the shell answered nothing' };
-    if (r.state === 'available') {
+    if (r.state === 'available' || (r.state === 'uptodate' && r.entry)) {
+      /* BOTH ANSWERS GO TO THE PAGE AS THE ROW THE SHELL READ. "Nothing newer" is the page's own comparison -
+         it already holds its version and it already draws the state - so handing it the row lets every
+         generation of the page say it in its own words, with the number in them. Measured 2026-12-18 on the
+         published 2.6.22: its page handles 'feed' and 'nofeed' and nothing else, so an 'uptodate' report fell
+         through a `if (!u.feed) return;` and the row stayed silent. The row is real; only the conclusion is
+         the page's to draw. */
       const e = r.entry || {};
       const size = Number(e.size || e.bytes || 0);
       report('feed', JSON.stringify({
