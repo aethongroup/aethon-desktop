@@ -18,6 +18,46 @@ const withIdentity = (msgs) => {
   return [{ role: 'system', content: IDENTITY + (sys ? '\n\n' + sys.content : '') }, ...rest];
 };
 const timeout = (p, ms) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error('timeout')), ms))]);
+/* One door for Workers AI. Every call below used to go straight at the binding, which meant Lucid spent the
+   account's shared daily allocation with no floor protecting anyone else's use of it. datum-tr applies one
+   accounting rule to every product and records which product asked, which model ran and how many neurons it
+   used - never a prompt, a photo, an answer or a voice. A streamed answer is passed straight back, so what
+   the caller sees does not change. */
+const RELAY = 'https://datum-tr.aethongroup.workers.dev';
+async function relayRun(model, inputs) {
+  const streaming = !!(inputs && inputs.stream);
+  const r = await fetch(RELAY + (streaming ? '/ai/chat' : '/ai/run'), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(streaming
+      ? { product: 'lucid', purpose: 'interactive', model, messages: inputs.messages, max_tokens: inputs.max_tokens }
+      : { product: 'lucid', purpose: 'interactive', model, inputs })
+  });
+  if (streaming && r.ok && r.body) return r.body;
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok || body.error) {
+    const e = new Error(body.message || body.error || ('relay http ' + r.status));
+    e.code = body.code || r.status;
+    throw e;
+  }
+  return body.result;
+}
+/* Bytes, not JSON: the speech models answer with audio. The relay hands the Response back untouched, so the
+   caller reads the same headers and the same arrayBuffer it always did. */
+async function relayRaw(model, inputs) {
+  const r = await fetch(RELAY + '/ai/raw', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ product: 'lucid', purpose: 'interactive', model, inputs })
+  });
+  if (!r.ok) {
+    const j = await r.json().catch(() => ({}));
+    const e = new Error(j.message || j.error || ('relay http ' + r.status));
+    e.code = j.code || r.status;
+    throw e;
+  }
+  return r;
+}
 const textOf = (r) => { const v = r && (r.response != null ? r.response : (r.choices && r.choices[0] && r.choices[0].message && r.choices[0].message.content)); return v == null ? '' : String(v); };
 
 function isHard(msgs, mode) {
@@ -29,7 +69,7 @@ function isHard(msgs, mode) {
 }
 
 async function ai(env, model, messages, max = 900) {
-  const r = await timeout(env.AI.run(model, { messages, max_tokens: max }), 28000);
+  const r = await timeout(relayRun(model, { messages, max_tokens: max }), 28000);
   const t = textOf(r).trim();
   if (!t) throw new Error('empty');
   return t;
@@ -486,7 +526,7 @@ async function buildAnswer(env, ctx, bm) {
     for (const m of [M.code, M.big, M.mistral]) {
       const t0 = Date.now();
       try {
-        const r = await timeout(env.AI.run(m, { messages: bm, max_tokens: 4500 }), 45000);
+        const r = await timeout(relayRun(m, { messages: bm, max_tokens: 4500 }), 45000);
         const text = textOf(r).trim();
         const ok = isHtmlDoc(text);
         /* The row carries the neuron count the response returned, and the token counts beside it, so a row
@@ -543,7 +583,7 @@ async function brain(env, body, ctx) {
            by the first nonce question after the deploy. */
         if (hop.kind === 'gemini') { const g = await geminiCall(env, messages, voice ? 500 : 2048, true, budget, hop.key, { model: hop.model, thinking: hop.thinking }); return geminiSse(g.res); }
         if (hop.kind === 'groq') return await groqCall(env, messages, voice ? 500 : 2048);
-        return await env.AI.run(CHAT_AI_MODEL, { messages, stream: true, max_tokens: 2048 });
+        return await relayRun(CHAT_AI_MODEL, { messages, stream: true, max_tokens: 2048 });
       })(), hopBudget);
       const ms = Date.now() - tp;
       usage(env, ctx, 'chat', hop.provider + ' ' + hop.model + ' hop' + hopIndex, 1, ms);
@@ -572,7 +612,7 @@ async function imagePrompt(env, prompt) {
   if (hasAr && env.AI) {
     const tp0 = Date.now();
     try {
-      const r = await timeout(env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', { messages: [
+      const r = await timeout(relayRun('@cf/meta/llama-3.3-70b-instruct-fp8-fast', { messages: [
         { role: 'system', content: 'You translate Egyptian Arabic image requests into English. The user wants a PICTURE of something. Output ONLY the English description of what the picture shows (the subject, its action and details), without words like "make", "draw", "image of". Translate literally and keep EVERY noun, animal, object, color and action exactly. Never add or invent anything. Examples: "اعمل صورة عن قطة بتشرب شاي" -> "a cat drinking tea"; "ارسم عربية حمرا" -> "a red car"; "صورة ولد بيلعب كورة" -> "a boy playing football".' },
         { role: 'user', content: prompt }], max_tokens: 80, temperature: 0 }), 15000);
       const t = textOf(r).trim().replace(/^"|"$/g, '').replace(/\n.*/s, '');
@@ -629,7 +669,7 @@ async function handleImage(env, body, ctx) {
     for (const [m, args] of [['@cf/black-forest-labs/flux-1-schnell', { prompt: en, steps: 6 }], ['@cf/bytedance/stable-diffusion-xl-lightning', { prompt: en }]]) {
       const ti = Date.now();
       try {
-        const r = await timeout(env.AI.run(m, args), 40000);
+        const r = await timeout(relayRun(m, args), 40000);
         if (r && r.image) { usage(env, ctx, 'image', m, 1, Date.now() - ti, neuronsOf(r)); return jsonImg(r.image, m); }
         if (r instanceof ReadableStream || (r && r.getReader)) {
           const buf = new Uint8Array(await new Response(r).arrayBuffer());
@@ -680,7 +720,7 @@ async function handleVision(env, body, ctx) {
   for (const [m, input] of tries) {
     const tv = Date.now();
     try {
-      const r = await timeout(env.AI.run(m, input), 40000);
+      const r = await timeout(relayRun(m, input), 40000);
       const t = textOf(r).trim() || (r && r.description) || '';
       if (t) { usage(env, ctx, 'vision', m, 1, Date.now() - tv, neuronsOf(r)); return new Response(JSON.stringify({ text: t }), { headers: { ...CORS, 'content-type': 'application/json', 'x-lucid-source': m } }); }
       usage(env, ctx, 'vision', m, 0, Date.now() - tv, neuronsOf(r));
@@ -710,7 +750,7 @@ async function handleStt(env, body, ctx, via) {
     const th0 = Date.now();
     const never = () => new Promise(() => {});
     const w = (env && env.AI)
-      ? timeout(env.AI.run('@cf/openai/whisper-large-v3-turbo', lang ? { audio: b64, language: lang } : { audio: b64 }), 30000)
+      ? timeout(relayRun('@cf/openai/whisper-large-v3-turbo', lang ? { audio: b64, language: lang } : { audio: b64 }), 30000)
           .then((r) => String((r && r.text) || '').trim()).catch(() => '')
       : Promise.resolve('');
     const g = Promise.resolve(geminiStt(env, b64, mime, lang, errs)).catch(() => '');
@@ -730,7 +770,7 @@ async function handleStt(env, body, ctx, via) {
   if (env.AI && via !== 'gemini') {
     try {
       const tw = Date.now();
-      const r = await timeout(env.AI.run('@cf/openai/whisper-large-v3-turbo', lang ? { audio: b64, language: lang } : { audio: b64 }), 30000);
+      const r = await timeout(relayRun('@cf/openai/whisper-large-v3-turbo', lang ? { audio: b64, language: lang } : { audio: b64 }), 30000);
       const t = (r.text || '').trim();
       if (t) { usage(env, ctx, 'stt', '@cf/openai/whisper-large-v3-turbo', 1, Date.now() - tw, neuronsOf(r)); return new Response(JSON.stringify({ text: t, via: 'whisper' }), { headers: { ...CORS, 'content-type': 'application/json' } }); }
       usage(env, ctx, 'stt', '@cf/openai/whisper-large-v3-turbo', 0, Date.now() - tw, neuronsOf(r));
@@ -738,7 +778,7 @@ async function handleStt(env, body, ctx, via) {
     } catch (e) { errs.push(String(e.message || e).slice(0, 140)); }
     const tw1 = Date.now();
     try {
-      const r = await timeout(env.AI.run('@cf/openai/whisper', { audio: [...b64ToBytes(b64)] }), 30000);
+      const r = await timeout(relayRun('@cf/openai/whisper', { audio: [...b64ToBytes(b64)] }), 30000);
       const t1 = (r.text || '').trim();
       usage(env, ctx, 'stt', '@cf/openai/whisper', t1 ? 1 : 0, Date.now() - tw1, neuronsOf(r));
       return new Response(JSON.stringify({ text: t1, via: 'whisper-1' }), { headers: { ...CORS, 'content-type': 'application/json' } });
@@ -782,7 +822,7 @@ async function handleTts(url, env, ctx) {
     for (const [m, speaker] of AI_TTS) {
       const ta0 = Date.now();
       try {
-        const r = await timeout(env.AI.run(m, { text, speaker }, { returnRawResponse: true }), 20000);
+        const r = await timeout(relayRaw(m, { text, speaker }), 20000);
         const ct = (r && r.headers && r.headers.get('content-type')) || '';
         if (r && r.body && /audio|octet/.test(ct)) { const buf = await r.arrayBuffer(); if (buf.byteLength > 1000) { usage(env, ctx, 'tts', m, 1, Date.now() - ta0); ttsSeen.last[lang] = m; ttsSeen.at = new Date().toISOString(); return new Response(buf, { headers: audioHdr(ct.includes('audio') ? ct : 'audio/mpeg', m) }); } }
         usage(env, ctx, 'tts', m, 0, Date.now() - ta0);
