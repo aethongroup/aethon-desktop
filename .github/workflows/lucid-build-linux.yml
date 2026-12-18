@@ -321,7 +321,18 @@ jobs:
           test -n "$WEBV" || { echo 'FAIL: the packaged web has no build id in its sw.js, so the release cannot say which build it carries'; exit 1; }
           node tools/release/desk-identity.mjs --container linux --build "$WEBV" --version "${{ inputs.version }}" --commit "$GITHUB_SHA" --payload "${{ inputs.payload_tag }}" --out build-identity-linux.json
           gh release upload "$TAG" build-identity-linux.json --repo aethongroup/aethon-desktop --clobber
-          gh release view "$TAG" --repo aethongroup/aethon-desktop --json assets --jq '.assets[].name' | grep -qx 'build-identity-linux.json' || { echo 'FAIL: the identity document is not on the release after the upload'; exit 1; }
+          # THE UPLOAD AND THE READ ARE NOT INSTANT. This check used to run one millisecond after
+          # `gh release upload` - measured 2026-12-18 on the mac leg, upload at 03:08:56.3865 and this
+          # read at 03:08:56.3870 - so it reported "the identity document is not on the release" for an
+          # upload that had just succeeded, and the release carried build-identity-linux.json moments
+          # later. A check that measures before the thing it measures can exist is a coin toss, so it
+          # polls, and only a document that never appears fails it.
+          _id_seen=no
+          for _i in $(seq 1 12); do
+            if gh release view "$TAG" --repo aethongroup/aethon-desktop --json assets --jq '.assets[].name' 2>/dev/null | grep -qx 'build-identity-linux.json'; then _id_seen=yes; break; fi
+            sleep 5
+          done
+          [ "$_id_seen" = yes ] || { echo "FAIL: build-identity-linux.json is not on $TAG 60s after the upload, so what this run built cannot be read back off the release"; exit 1; }
 
       - name: Publish the draft, now that this platform's bytes are checked
         shell: bash
