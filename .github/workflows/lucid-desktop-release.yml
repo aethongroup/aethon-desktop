@@ -162,7 +162,12 @@ jobs:
           TAG: ${{ inputs.tag }}
         run: |
           set -uo pipefail
-          bash tools/release/feed-ask-step.sh "whether the download feed carries $TAG" --
+          # FEED_TAG, so the ask judges this release's own row rather than a rebuild run this job does not
+          # own. Measured 2026-12-18: the rebuild it was relying on was cancelled while still queued - zero
+          # jobs - by a newer arrival in its concurrency group, and the ask then failed with "the feed
+          # answered something this publish cannot explain" for a release that was already public. The
+          # instrument says it itself: pass FEED_TAG and the release's own route decides.
+          FEED_TAG="$TAG" bash tools/release/feed-ask-step.sh "whether the download feed carries $TAG" --
           # Every platform the family publishes, not one of them: a release is shipped when each of its
           # routes names the version, and reading one would let the other two be stale and green.
           # STRICT, because this job has already published and waited: a pointer still behind here is the
