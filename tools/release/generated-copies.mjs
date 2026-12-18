@@ -6,11 +6,15 @@
  * the one command that asks all of them, and it names the file and the two digests when a copy is stale -
  * a sentence like "the tree is out of date" only tells the next person that something is wrong.
  *
- * It also fixes them. Until 2026-12-14 it could report "2 stale" and had no way to make them not stale:
- * every check called its generator with --check and nothing here knew the command without it. A gate that
- * can only complain is a gate people learn to work around, and the person it stops is whoever is mid-change
- * and cannot commit. So each check carries the command that regenerates it, --update runs those commands
- * for the checks that failed, and every failure with no command says which command a person should run.
+ * IT REPORTS. IT DOES NOT REPAIR. Until 2026-12-18 this file also ran the generators: one check built the
+ * console bundle unconditionally, and --update repaired whatever failed. On the desk leg's Windows runner that
+ * build threw, and the step's own line became "Error: Command failed: node ident-console/build.mjs" - a gate
+ * that reported its repair failing instead of naming the stale file and the command that regenerates it. A
+ * gate that repairs its own finding has two failure modes and no verdict: it passes because the repair worked,
+ * hiding the stale copy that was committed, or it fails on the repair and says nothing about the copy.
+ *
+ * So every check here only compares, every failure names the file and the exact command that regenerates it,
+ * and nothing in this file invokes a generator. Regenerating is what a person or a lane does before pushing.
  *
  * Usage: node tools/release/generated-copies.mjs [--quiet] [--update]
  * Exit:  0 every copy matches its generator, 1 a copy does not, 3 a check could not run.
@@ -32,9 +36,16 @@ const update = process.argv.includes('--update');
 const CHECKS = [
   {
     name: 'console bundle',
-    /* dist/ is not committed, so a fresh checkout has no bundle for the page checks to read. This one
-       always builds; it never reports stale, it only has to have run. */
-    run: () => execFileSync('node', ['ident-console/build.mjs'], { encoding: 'utf8', stdio: 'pipe' }),
+    /* Not a comparison: dist/ is not committed, so the question is whether this checkout has a bundle at all.
+       Absent is COULD-NOT-RUN with the command, never a build from inside the gate. */
+    run: () => {
+      if (!fs.existsSync('ident-console/dist/worker.mjs')) {
+        const e = new Error('COULD-NOT-MEASURE: ident-console/dist/worker.mjs is not in this checkout (dist/ is not committed), so the pages derived from it were not compared. Run: node ident-console/build.mjs');
+        e.status = 3;
+        throw e;
+      }
+      return 'ident-console/dist/worker.mjs is present\n';
+    },
     fix: ['node', ['ident-console/build.mjs']],
   },
   {
@@ -72,10 +83,9 @@ const CHECKS = [
 
 /* dist/ is not committed, so a fresh checkout has no bundle for the desk-page check to read. Run the
    generator rather than reporting a missing file as "could not measure" on a clean machine. */
-if (!fs.existsSync('ident-console/dist/worker.mjs')) {
-  execFileSync('node', ['ident-console/build.mjs'], { stdio: 'pipe' });
-  console.log('built ident-console/dist/worker.mjs (it is not committed)');
-}
+/* dist/ is not committed, so a fresh checkout has no bundle for the page checks to read. That is a fact about
+ * this checkout, not a finding about the tree: the checks below report COULD-NOT-RUN and name the command,
+ * and nothing here runs it. */
 
 function sweep() {
   let bad = 0, couldNotRun = 0;
