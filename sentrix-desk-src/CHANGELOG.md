@@ -2,6 +2,8 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.66 - 2026-12-18
+- No change on the desktop itself: this release brings the desk number in line with the console and the phone, which are both 2.2.66, and nothing on the desk screen behaves differently. // مفيش تغيير في تطبيق الكمبيوتر نفسه: الإصدار ده بيوحّد رقم الديسك مع الكونسول والموبايل، والاتنين على ٢.٢.٦٦، ومفيش حاجة على شاشة الديسك بتشتغل بشكل مختلف.
 ## 2.2.55 - 2026-12-15
 - The desktop app carries the same number as the phone again: 2.2.55, so the version a person reads in the app is the version the release lists. // تطبيق الكمبيوتر بقى شايل نفس رقم الموبايل تاني: ٢.٢.٥٥، فالرقم اللي أي حد يقراه في التطبيق هو نفسه اللي الإصدار بيقول عليه.
 ## 2.2.54 - 2026-12-15
