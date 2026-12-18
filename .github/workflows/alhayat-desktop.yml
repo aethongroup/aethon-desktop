@@ -121,6 +121,12 @@ jobs:
       allow_missing: ${{ inputs.allow_missing }}
       others_phrase: ${{ inputs.others_phrase }}
       mac_unrun_note: ${{ inputs.mac_unrun_note }}
+      # The phone is its own product with its own tag family and its own version line - the desktop is at
+      # 2.6.22 and the phone at 2.7.7 tonight - so no .apk belongs on this tag, and the shared workflow must
+      # not demand one for it. Measured 2026-12-18: alhayat-desktop-v2.6.22 built every desktop asset and
+      # then failed "has no .apk, and this product publishes Android", with the release left a draft. Same
+      # line, and the same reason, as alhayat-room-desktop.yml already carries.
+      carries_android: none
 
   payload-vs-deployment:
     # The page inside the package must be the page the deployment serves. The release reads the packaged
