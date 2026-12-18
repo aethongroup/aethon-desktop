@@ -49,7 +49,24 @@ permissions:
   actions: write
 
 jobs:
+  # BEFORE ANY LEG BUILDS. A tag that already holds a draft is a tag every leg will refuse - and a draft
+  # is invisible to GitHub's by-tag release lookup, which answers 404 for it. Measured 2026-12-18: 1.10.73
+  # was dispatched into a draft holding all ten of its assets, twice, and each time the legs were right to
+  # refuse. tools/release/assert-tag-is-free.sh lists the releases instead of asking by tag, and its
+  # self-test carries that exact case - a draft present, the by-tag answer a 404.
+  free-tag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tag this dispatch is about to cut is empty
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: bash tools/release/assert-tag-is-free.sh "$TAG"
+
   win:
+    needs: free-tag
     if: inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',win,')
     uses: ./.github/workflows/lucid-build-win.yml
     secrets: inherit
@@ -61,6 +78,7 @@ jobs:
       announce: 'false'
 
   linux:
+    needs: free-tag
     if: inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',linux,')
     uses: ./.github/workflows/lucid-build-linux.yml
     secrets: inherit
@@ -72,6 +90,7 @@ jobs:
       announce: 'false'
 
   mac:
+    needs: free-tag
     if: inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',mac,')
     uses: ./.github/workflows/lucid-build-mac.yml
     secrets: inherit
