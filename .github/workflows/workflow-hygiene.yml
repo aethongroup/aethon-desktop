@@ -1826,6 +1826,24 @@ jobs:
       - name: No Python tool prints non-ASCII text without the guard, and no Windows job runs Python without UTF-8 mode
         run: python3 tools/ci/lint-utf8-stdout.py
 
+  asset-names:
+    name: A file name comes from the feed row, never from the tag
+    # On 2026-12-18 the feed's forge/web row named forge-web-vaacfd55 while that release's assets were called
+    # forge-web-vvaacfd55.*: the packer had named the files from a tag template that prefixed a "v" the id
+    # already carried. The row was right because it names the file the release carries. A tool that assumed
+    # "<tag>.<ext>" would have looked for a file that does not exist and looked correct doing it, because a
+    # tag and an asset name agree in almost every family. This is the same shape as the family table kept in
+    # three places, one step over: one fact, one writer.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: The rule still flags a name built from a tag, and still passes a name taken from its own field
+        if: always()
+        run: python3 tools/ci/lint-asset-names-from-tags.py --self-test
+      - name: No tool builds a release asset's name out of its tag
+        run: python3 tools/ci/lint-asset-names-from-tags.py
+
   build-checkout-pin:
     name: A build pins the tree it builds
     # Every report in this fleet says "run N on commit X" and leans on the tree being X. Run 48672252433
