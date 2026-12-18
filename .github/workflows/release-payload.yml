@@ -227,6 +227,26 @@ jobs:
           OUT="$RUNNER_TEMP/served"
           rm -rf "$OUT"
           node tools/release/stamp-build.mjs --src "$WEBDIR" --out "$OUT" --version-from "$DESKDIR/package.json"
+          # THE PACK WRITES THE version.json THE DEPLOY WOULD HAVE WRITTEN, INTO ITS OWN OUTPUT TREE.
+          # CORTEX's site tree does not carry one - build.mjs writes it and deploy-cortex.sh stamps it, and
+          # .gitignore says nothing commits it - so this pack died on "the web build has no version.json" and no
+          # CORTEX payload could be cut at all. Committing one into the source was tried on 2026-12-18 and
+          # reverted the same hour: version.json IS inside the tree's own hash despite products.json listing it
+          # as excluded (measured: with the file the tree derives v87f006a, without it vebc445b, which is what
+          # sw.js carries), so a committed placeholder makes the source tree stale the moment it lands.
+          # The output tree is where it belongs, for the same reason deploy-cortex.sh writes its four carriers
+          # there: the pack owns the bytes it ships, and the source owns none of them.
+          if [ ! -s "$OUT/version.json" ]; then
+            PROD_ID_DEF=$(jq -r --arg p "$PRODUCT" '.[$p].web.build.id_def // 0' tools/release/products.json)
+            PV=$(jq -r .version "$DESKDIR/package.json")
+            PB=$(python3 tools/release/build-id.py "$PRODUCT" --from-tree "$WEBDIR" 2>/dev/null | sed -E 's/^[A-Za-z0-9_]+-//')
+            printf '{\n "product": "%s",\n "build": "%s",\n "version": "%s",\n "source_commit": "%s",\n "server": "%s",\n "id_def": %s\n}\n' \
+              "$PRODUCT" "${PB:-unstamped}" "$PV" "$(git rev-parse HEAD)" "$(curl -fsSL --max-time 20 "$SITE/version.json" 2>/dev/null | jq -r '.server // "unstamped"' || echo unstamped)" "$PROD_ID_DEF" \
+              > "$OUT/version.json"
+            echo "version.json: the packed tree carried none, so this wrote one into $OUT (product $PRODUCT, build ${PB:-unstamped}, version $PV)"
+          else
+            echo "version.json: the packed tree already carries one ($(jq -r '.version // "?"' "$OUT/version.json"))"
+          fi
           PV=$(jq -r .version "$DESKDIR/package.json")
           # stamp-build preserves the version it finds and writes null when it finds none; a source tree
           # carries the "unstamped" placeholder, so the built copy gets the product version here - the same

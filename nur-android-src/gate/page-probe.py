@@ -202,16 +202,27 @@ OPEN_STORY = r"""
              visible: seen.slice(0, 10), visible_count: seen.length };
   };
   if (!heading) return { opened: false, why: 'the stories heading is not in the page', view: view() };
+  /* A STORY CARD, NOT "WHATEVER COMES NEXT". This used to fall back to after[0] - the first element after the
+     stories heading - and on 2026-12-18 that was the privacy card: the run reported "opening a story took the
+     app out of the foreground" about a link the app had correctly opened outside itself, and the sentence
+     blamed the product for a selector that named a position instead of a thing. The page marks its cards
+     itself: <button class="story-card" data-go="#/s/<id>">, so the card is found by that, or by a label that
+     starts like a story, and when neither is there this says so instead of clicking something else. */
   const after = Array.from(document.querySelectorAll('a,button,article,li,div'))
     .filter(e => vis(e) && txt(e) && e !== heading
                  && (heading.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING)
                  && !(e.contains(heading)));
-  const card = after.find(e => /^(رسول إلى|قصة|سيرة)/.test(txt(e).slice(0, 20))) || after[0];
-  if (!card) return { opened: false, why: 'the stories heading is in the page and nothing follows it', view: view() };
+  const cards = after.filter(e => e.matches('.story-card, [data-go^="#/s/"], [data-story]'));
+  const card = cards[0] || after.find(e => /^(رسول إلى|قصة|سيرة)/.test(txt(e).slice(0, 20)));
+  if (!card) return { opened: false, why: 'the stories heading is in the page and no story card follows it - '
+    + 'looked for .story-card, [data-go^="#/s/"] and a label starting رسول إلى/قصة/سيرة, and found none. The '
+    + 'first thing after the heading is "' + (after[0] ? txt(after[0]).slice(0, 40) : 'nothing') + '", which '
+    + 'this will not click', view: view() };
   const label = txt(card).slice(0, 60);
   card.scrollIntoView({ block: 'center' });
   card.click();
-  return { opened: true, label: label, found_by: 'first card after the stories heading' };
+  return { opened: true, label: label, found_by: card.matches('.story-card') ? 'story-card element'
+    : (card.matches('[data-go^="#/s/"]') ? 'data-go story route' : 'a label that starts like a story') };
 })()
 """
 
