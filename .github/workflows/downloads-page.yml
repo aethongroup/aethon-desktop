@@ -1549,6 +1549,19 @@ jobs:
           # behind the position rule is not known - a synthetic 130-rule table applied its last rule - so it
           # is stated as a measurement and nothing more.
 
+      - name: A tree the feed gate refuses is not published, whichever path produced it
+        # THE SECOND WRITER IS GATED TOO. This job publishes downloads/ to the same datum-dl project the site
+        # job publishes to, and until now only the site job ran the feed-newest gate. On 2026-12-17 and 18 the
+        # site job refused a behind forge/web row for four hours while this path published the page with that
+        # row anyway - a gate that only reds a run teaches everyone to ignore red. The same rule, from the same
+        # script, stands immediately before the deploy: a row behind a release that can serve it refuses here
+        # too, and a read that could not be taken refuses rather than passing quietly.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -f downloads/versions.json || { echo "FAIL: this deploy has no downloads/versions.json, so there is nothing the gate could judge and nothing it could refuse."; exit 1; }
+          node tools/release/feed-newest-assert.mjs --feed downloads/versions.json --families tools/release/router-families.json
       - name: Deploy to the datum-dl Pages project
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
