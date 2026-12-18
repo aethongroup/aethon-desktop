@@ -115,8 +115,23 @@ console.log(after.out.trim().split('\n').slice(-1)[0]);
    ident, and treating that as a failure made this guard unable to succeed at all. A tree that is still
    stale is the only thing that blocks a commit. */
 const stillStale = parseInvariant(after.out).stale;
-if (stillStale.length) {
-  for (const l of stillStale) console.log(l);
+/* WHAT THIS RUN WROTE TO IS WHAT THIS RUN ANSWERS FOR. The header says a stale tree you did not touch is
+   reported and left alone, and the loop above does leave it alone - but this check then failed on it anyway,
+   so a fill against one product went red for two other products' staleness. Measured 2026-12-18: an i18n fill
+   for NUR failed on "lucid: FAIL ... cortex: FAIL ...", neither of which that run had touched. With no --only
+   the default stays as it was: every stale tree is this run's business. */
+const mine = (l) => {
+  const name = l.split(':')[0];
+  const src = dirs[name];
+  if (!only.length) return true;
+  return !!src && only.some((o) => src === o || src.startsWith(o) || o.startsWith(src));
+};
+const blocking = stillStale.filter(mine);
+const others = stillStale.filter((l) => !blocking.includes(l));
+for (const l of others) console.log(`finding, not a chore: ${l}`);
+const stillStaleFiltered = blocking;
+if (stillStaleFiltered.length) {
+  for (const l of stillStaleFiltered) console.log(l);
   console.log('FAIL: a product tree still does not carry the id its own bytes derive. Do not commit.');
   process.exit(1);
 }
