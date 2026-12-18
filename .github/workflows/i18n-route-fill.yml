@@ -29,6 +29,11 @@ on:
         required: true
         default: 'prism/desk-src/app/i18n'
         type: string
+      repo:
+        description: 'The repository that holds the packs, when it is not this one (for example aethongroup/nur-web). Empty means this repository. The fill runs against <dir> inside it, and the run fails, naming what it could not find, when that directory is not there.'
+        required: false
+        default: ''
+        type: string
       kind:
         description: 'json or js'
         required: true
@@ -66,6 +71,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # THE PACKS ARE NOT ALWAYS IN THIS REPOSITORY. NUR's live in aethongroup/nur-web, and a dispatch that
+      # named them against this checkout would fill nothing, spend a budget and report success - the shape of
+      # failure this fleet keeps paying for. When repo names another repository, that tree is checked out and
+      # the fill runs inside it; the tool itself still comes from this one, below.
+      - name: The product's own repository, when it is not this one
+        if: inputs.repo != ''
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.repo }}
+          path: site-repo
+          token: ${{ secrets.RELEASE_TOKEN }}
+          fetch-depth: 1
+
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
@@ -82,11 +100,31 @@ jobs:
               if (!m.LEDGER_IS_FLEET) { console.error("REFUSING: this run would book to a machine home rather than a ledger named for the run"); process.exit(1); }
             });'
 
+      - name: The directory the fill will write into is there, and this is which one
+        # A fill that runs against a directory nobody checked out spends the budget and fills nothing, and the
+        # run says it worked. So the path is resolved once, here, and its absence is a failure naming the repo
+        # and the directory rather than a quiet no-op.
+        run: |
+          set -uo pipefail
+          if [ -n "${{ inputs.repo }}" ]; then
+            DIR="site-repo/${{ inputs.dir }}"
+            WHERE="${{ inputs.repo }}"
+            [ -d site-repo ] || { echo "FAIL: ${{ inputs.repo }} was named but the checkout produced no site-repo directory, so there is nothing to fill"; exit 1; }
+          else
+            DIR="${{ inputs.dir }}"
+            WHERE="$GITHUB_REPOSITORY"
+          fi
+          [ -d "$DIR" ] || { echo "FAIL: $WHERE has no ${{ inputs.dir }} in this checkout, so the fill would spend its budget on nothing. Named: repo=$WHERE dir=${{ inputs.dir }}"; exit 1; }
+          N=$(ls -1 "$DIR" 2>/dev/null | wc -l)
+          echo "filling $DIR, $N entries, from $WHERE"
+          echo "FILL_DIR=$DIR" >> "$GITHUB_ENV"
+          echo "FILL_REPO=$WHERE" >> "$GITHUB_ENV"
+
       - name: Fill
         # The script writes the packs it fills into the checkout; nothing is committed from here.
         run: |
           set -uo pipefail
-          args=( "${{ inputs.product }}" "${{ inputs.dir }}" "${{ inputs.kind }}" "${{ inputs.budget_minutes }}" --route "${{ inputs.route }}" )
+          args=( "${{ inputs.product }}" "$FILL_DIR" "${{ inputs.kind }}" "${{ inputs.budget_minutes }}" --route "${{ inputs.route }}" )
           if [ -n "${{ inputs.locales }}" ]; then args+=( --locales "${{ inputs.locales }}" ); fi
           echo "fill: node tools/release/i18n_route_fill.mjs ${args[*]}"
           node tools/release/i18n_route_fill.mjs "${args[@]}"
@@ -110,6 +148,11 @@ jobs:
           git status --porcelain > /tmp/changed.txt || true
           cat /tmp/changed.txt
           git diff > /tmp/fill.patch || true
+          if [ -d site-repo ]; then
+            echo "== ${FILL_REPO:-the product repository} =="
+            git -C site-repo status --porcelain | tee -a /tmp/changed.txt || true
+            git -C site-repo diff > /tmp/fill-product.patch || true
+          fi
           ls -l /tmp/filllog-*.json 2>/dev/null || echo "no filllog: the fill did not reach its own record"
 
       - uses: actions/upload-artifact@v4
