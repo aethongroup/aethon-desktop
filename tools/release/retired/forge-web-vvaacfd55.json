@@ -1,0 +1,52 @@
+{
+ "why": "The release forge-web-vvaacfd55 was published 2026-12-17T18:11:09Z with two defects in the same artifact. Its zip packed public/ as a DIRECTORY, so every file sat one level down (public/index.html, public/version.json) and the tree was not a site any static host could serve - the feed's reader found no version.json at its root and kept the previous row, and the feed-newest gate redded every page deploy for four hours and five runs. Its manifest also named build vaacfd55 at source_commit 3e57d33 while the zip's own version.json named build forge-vaa85e2c at 4c96fa1, because the packer published the repository's leftover stamp instead of the stamp the site's deploy writes.",
+ "ruling": "Delete and republish under the same id with the corrected flat pack. The id derives from the tree's content, and flat-versus-nested is packaging, not content, so the corrected pack is the same build and one id still means one build. A packaging fix does not mint a new id.",
+ "superseded": {
+  "tag": "forge-web-vvaacfd55",
+  "release_id": 486817617,
+  "created_at": "2026-12-17T18:10:33Z",
+  "published_at": "2026-12-17T18:11:09Z",
+  "author": "aethongroup",
+  "assets": [
+   {
+    "name": "forge-web-vvaacfd55.json",
+    "id": 897136564,
+    "bytes": 276,
+    "sha256": "11c4a8e70037f65f1f50e54b7bc5184d26c44970429ce9266075acebc62a00e1"
+   },
+   {
+    "name": "forge-web-vvaacfd55.tar.gz",
+    "id": 897136560,
+    "bytes": 2613288,
+    "sha256": "b6553e2133a1ad7c00511dcad27a60fc722be92831a75a81b4c7e24bdf7740f6"
+   },
+   {
+    "name": "forge-web-vvaacfd55.zip",
+    "id": 897136563,
+    "bytes": 2841840,
+    "sha256": "b146f2db789eb0978ffa508a3112dfe429898d84605d55ec893ca0c79dabc9d6"
+   },
+   {
+    "name": "SHA256SUMS.txt",
+    "id": 897136567,
+    "bytes": 274,
+    "sha256": "fa29329818e24afb09cec1e218b417531961bcd116801137c0225b170afc5097"
+   }
+  ]
+ },
+ "deleted_at": "2026-12-18T01:54:38Z",
+ "deleted_by": "the downloads lane, on main's ruling",
+ "replacement": {
+  "tag": "forge-web-vvaacfd55",
+  "release_id": 487281722,
+  "published_at": "2026-12-18T01:55:18Z",
+  "run": 50205050139,
+  "manifest_build": "vaacfd55",
+  "manifest_source_commit": "3e57d339c54e985a2fa738ba0b2cb6ddf3759811",
+  "zip_root_files": [
+   "index.html",
+   "version.json"
+  ],
+  "note": "Same id, same tree, flat pack. The zip now holds 249 entries with index.html and version.json at its root, and the manifest names build vaacfd55 - the id the bytes derive, the id the tag names, and the build the live site aethonforge.pages.dev reports."
+ }
+}

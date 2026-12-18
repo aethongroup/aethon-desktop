@@ -73,11 +73,16 @@ const newerThan = (a, b) => {
 
 /* The whole judgement, as a function of three documents, so a fixture can drive it in both directions
    with no network. Returns { failures, skipped } and never throws on a row it cannot judge. */
-export function check(feed, releasesByRepo, families, sources = {}, defaultRepo = REPO) {
+export function check(feed, releasesByRepo, families, sources = {}, defaultRepo = REPO, webServes = null) {
   const failures = [];
   const late = [];
   const skipped = [];
   const unseen = [];
+  /* A web row's file is a site tree, not a program, and a zip that cannot serve a site is not a release that
+     can serve that row. Kept apart from `failures` because the two send a reader to different places: a
+     failure is a feed that has to be regenerated, and this is a pack that has to be repacked. */
+  const unservable = [];
+  const unmeasured = [];
   /* When the feed itself was generated. A row cannot name a file that did not exist yet, so an asset
      attached after this stamp is a fact about the ORDER of two jobs, not a stale row - and saying
      "stale" about it sends someone to re-pin a table that was right when it was written. Measured
@@ -107,7 +112,24 @@ export function check(feed, releasesByRepo, families, sources = {}, defaultRepo 
          run could not judge, and saying so is the difference between "nothing to see" and "nobody looked". */
       if (!inFamily.length) { unseen.push(`${product}/${platform}`); continue; }
       if (!candidates.length) { skipped.push(`${product}/${platform}`); continue; }
-      const newest = candidates.reduce((best, c) => (newerThan(c, best) ? c : best), candidates[0]);
+      /* MEASURED 2026-12-17: forge-web-vvaacfd55 packed public/ as a directory, so its zip held
+         public/index.html and public/version.json and nothing at the root. The feed's reader could not state
+         the row's version and correctly kept the older release, while this assertion - asking only for a name
+         ending .zip - called that row stale on every page run for four hours and five runs. A zip that cannot
+         serve a site cannot serve a web row, so it does not count as a release that can, and the note says so
+         rather than the row being called behind. */
+      let judged = candidates;
+      if (platform === 'web' && webServes) {
+        judged = candidates.filter((c) => {
+          const s = webServes[c.tag];
+          if (!s) return true;
+          if (s.state === 'does-not-serve') { unservable.push({ row: `${product}/${platform}`, tag: c.tag, file: c.asset, why: s.why }); return false; }
+          if (s.state === 'could-not-measure') { unmeasured.push({ row: `${product}/${platform}`, tag: c.tag, file: c.asset, why: s.why }); }
+          return true;
+        });
+      }
+      if (!judged.length) { skipped.push(`${product}/${platform}`); continue; }
+      const newest = judged.reduce((best, c) => (newerThan(c, best) ? c : best), judged[0]);
       if (newerThan(newest, { tag: row.tag, published: row.published || '' })) {
         const entry = {
           row: `${product}/${platform}`, names: row.tag, file: row.file || '',
@@ -119,7 +141,7 @@ export function check(feed, releasesByRepo, families, sources = {}, defaultRepo 
       }
     }
   }
-  return { failures, late, skipped, unseen };
+  return { failures, late, skipped, unseen, unservable, unmeasured };
 }
 
 async function readRepoReleases(repo) {
@@ -140,6 +162,47 @@ async function readRepoReleases(repo) {
     if (batch.length < 100) break;
   }
   return out;
+}
+
+/* CAN THIS ZIP SERVE A WEB ROW. Read from the artifact's own central directory: the row hands out the site
+   tree, so what matters is whether the tree is at the zip's root, not what the file is called. */
+const WEB_ROOT = ['index.html', 'version.json'];
+
+function zipRootNames(buf) {
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 66000); i--) {
+    if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) return null;
+  const count = buf.readUInt16LE(eocd + 10);
+  let off = buf.readUInt32LE(eocd + 16);
+  const names = [];
+  for (let i = 0; i < count; i++) {
+    if (off + 46 > buf.length || buf.readUInt32LE(off) !== 0x02014b50) return null;
+    const nlen = buf.readUInt16LE(off + 28);
+    const elen = buf.readUInt16LE(off + 30);
+    const clen = buf.readUInt16LE(off + 32);
+    names.push(buf.toString('utf8', off + 46, off + 46 + nlen));
+    off += 46 + nlen + elen + clen;
+  }
+  return names;
+}
+
+async function webZipState(assetUrl) {
+  try {
+    const res = await fetch(assetUrl, {
+      headers: { accept: 'application/octet-stream', ...(TOKEN ? { authorization: `Bearer ${TOKEN}` } : {}) },
+      signal: AbortSignal.timeout(120000)
+    });
+    if (!res.ok) return { state: 'could-not-measure', why: `the zip answered ${res.status}` };
+    const names = zipRootNames(Buffer.from(await res.arrayBuffer()));
+    if (!names) return { state: 'could-not-measure', why: 'the zip central directory could not be read' };
+    const missing = WEB_ROOT.filter((n) => !names.includes(n));
+    if (missing.length) return { state: 'does-not-serve', why: `the zip carries no ${missing.join(' and no ')} at its root` };
+    return { state: 'serves' };
+  } catch (e) {
+    return { state: 'could-not-measure', why: String((e && e.message) || e) };
+  }
 }
 
 function selfTest() {
@@ -222,6 +285,26 @@ function selfTest() {
   ok(r.failures.length === 1 && r.failures[0].newest === next.tag_name, 'a newer serving release in the recorded REDLINE repository does make its row stale');
   r = check(redline, { [REPO]: [base] }, rf, sources);
   ok(r.unseen.length === 1 && r.failures.length === 0, 'an unread REDLINE repository leaves the row unjudged even if another repository has its tag');
+  // 2026-12-17: a web row behind a release whose zip cannot serve a site is not a row that is behind.
+  const webFeed = { products: { forge: { platforms: { web: { tag: 'forge-web-vf17b3cd', file: 'forge-web-vf17b3cd.zip', published: '2026-12-12T04:19:20Z' } } } } };
+  const webFamilies = { forge: { web: ['forge-web-v'] } };
+  const webReleases = [
+    rel('forge-web-vf17b3cd', '2026-12-12T04:19:20Z', ['forge-web-vf17b3cd.zip']),
+    rel('forge-web-vvaacfd55', '2026-12-17T18:11:09Z', ['forge-web-vvaacfd55.zip'])
+  ];
+  r = check(webFeed, webReleases, webFamilies);
+  ok(r.failures.length === 1 && r.failures[0].row === 'forge/web',
+    'with nothing measured, a newer zip still makes the web row stale (the predicate is not loosened by default)');
+  r = check(webFeed, webReleases, webFamilies, {}, REPO, { 'forge-web-vvaacfd55': { state: 'does-not-serve', why: 'the zip carries no index.html and no version.json at its root' } });
+  ok(r.failures.length === 0 && r.unservable.length === 1 && r.unservable[0].tag === 'forge-web-vvaacfd55',
+    'a newer zip whose tree is one level down does NOT make the web row stale, and the pack is named instead');
+  r = check(webFeed, webReleases, webFamilies, {}, REPO, { 'forge-web-vvaacfd55': { state: 'serves' } });
+  ok(r.failures.length === 1 && r.failures[0].newest === 'forge-web-vvaacfd55',
+    'a newer zip that DOES carry the site at its root still makes the row stale - the fix cannot be used to hide a real one');
+  r = check(webFeed, webReleases, webFamilies, {}, REPO, { 'forge-web-vvaacfd55': { state: 'could-not-measure', why: 'the zip answered 403' } });
+  ok(r.failures.length === 1 && r.unmeasured.length === 1 && /403/.test(r.unmeasured[0].why),
+    'a zip that could not be read is recorded as unmeasured, and does not quietly become a pass');
+
   console.log(`\nself-test: ${n} checks passed`);
 }
 
@@ -277,7 +360,28 @@ try {
   process.exit(3);
 }
 
-const { failures, late, skipped, unseen } = check(feed, releases, record.families, record.raw);
+/* Only the web rows need the artifact opened, and only for the releases that could serve them: every other
+   platform's row hands out a program whose name is the answer. */
+const webPrefixes = new Set();
+for (const fams of Object.values(record.families)) for (const p of (fams.web || [])) webPrefixes.add(p);
+const webServes = {};
+for (const list of Object.values(releases)) {
+  for (const r of (Array.isArray(list) ? list : [])) {
+    const tag = String(r.tag_name || '');
+    if (r.draft || r.prerelease || ![...webPrefixes].some((p) => tag.startsWith(p))) continue;
+    const z = (r.assets || []).find((a) => /\.zip$/i.test(a.name));
+    if (!z || !z.url) continue;
+    webServes[tag] = await webZipState(z.url);
+  }
+}
+
+const { failures, late, skipped, unseen, unservable, unmeasured } = check(feed, releases, record.families, record.raw, REPO, webServes);
+if (unservable.length) {
+  for (const u of unservable) console.log(`NOT A WEB RELEASE ${u.tag}: ${u.why}, so it cannot serve ${u.row} and the row is not stale behind it. A packaging defect, not a feed that is behind: repack and publish the same build.`);
+}
+if (unmeasured.length) {
+  for (const u of unmeasured) console.error(`COULD-NOT-MEASURE ${u.tag}: ${u.why}, so whether it can serve ${u.row} was not measured; the row is judged as if it can.`);
+}
 console.log(`feed generated ${feed.generated || 'unknown'}; ${failures.length} row(s) behind, ${late.length} row(s) whose file attached after that generation, ${skipped.length} row(s) skipped, ${unseen.length} row(s) not judged`);
 if (late.length) {
   for (const f of late) {
