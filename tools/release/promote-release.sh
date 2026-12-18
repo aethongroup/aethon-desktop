@@ -1,26 +1,49 @@
 #!/usr/bin/env bash
 # Publish a draft release - and refuse if publishing it would move the product backwards.
 #
-# Every lane that flips a release public should call this instead of `gh release edit --draft=false`. The guard
-# is not advice: on 2026-12-18 cortex-desktop v5.87.3 was published four days after v5.87.4, nothing refused it,
-# and the downloads gate then refused the deploy that followed - a live feed stalled for a product that had done
-# nothing wrong. A guard that exists but is not called is the same as no guard.
+# Every lane that flips a release public should call this instead of `gh release edit --draft=false`. The guard is
+# not advice: on 2026-12-18 cortex-desktop v5.87.3 was published four days after v5.87.4, nothing refused it, and
+# the downloads gate then refused the deploy that followed - a live feed stalled for a product that had done
+# nothing wrong.
 #
-# Usage: promote-release.sh <tag> [--repo OWNER/NAME]
-#   exit 0  the release is now public
-#   exit 1  refused: the tag is older than the newest published release of its product (nothing was changed)
-#   exit 2  could not measure: the release list could not be read (nothing was changed)
+# USAGE, both forms:
+#   promote-release.sh <tag>                            repo defaults to $GITHUB_REPOSITORY or aethongroup/aethon-desktop
+#   promote-release.sh <tag> --repo OWNER/NAME          explicit repo
+#   promote-release.sh <tag> --repo OWNER/NAME <flag>   any further flags are passed through to gh release edit
+#
+# TAG SHAPES assert-version-forward.mjs can read (it strips the version and calls the rest the product):
+#   <product>-v<digits>              cortex-desktop-v5.87.4
+#   <product>-v<digits>-<suffix>     cortex-desktop-v5.87.4-r51, eon-desktop-v1.12.25-mac
+#   <product>-<digits>.<digits>...   alhayat-desktop-2.6.21
+# A tag with no readable version is refused with a message naming the tag, because a guard that silently blocks a
+# product with an unusual tag shape is indistinguishable from a broken one.
+#
+# EXIT: 0 published, 1 refused because the version is older than the newest published, 2 could not measure (no
+# readable version in the tag, or the release list could not be read). Nothing is changed on 1 or 2.
 set -euo pipefail
-TAG="${1:?usage: promote-release.sh <tag> [--repo OWNER/NAME]}"
-REPO="${3:-${GITHUB_REPOSITORY:-aethongroup/aethon-desktop}}"
-[ "${2:-}" = "--repo" ] && REPO="${3:?--repo needs OWNER/NAME}"
+
+TAG=""
+REPO="${GITHUB_REPOSITORY:-aethongroup/aethon-desktop}"
 EXTRA=()
-for a in "$@"; do case "$a" in --draft=false) ;; --repo) ;; *) EXTRA+=("$a") ;; esac; done
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --repo) REPO="${2:?--repo needs OWNER/NAME}"; shift 2 ;;
+    --draft=false) shift ;;                       # implied: this script IS the promote
+    *) if [ -z "$TAG" ] && [ "${1#-}" = "$1" ]; then TAG="$1"; else EXTRA+=("$1"); fi; shift ;;
+  esac
+done
+[ -n "$TAG" ] || { echo "usage: promote-release.sh <tag> [--repo OWNER/NAME] [extra gh release edit flags]" >&2; exit 2; }
+
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-node "$HERE/assert-version-forward.mjs" "$TAG" --repo "$REPO"
-rc=$?
+rc=0
+node "$HERE/assert-version-forward.mjs" "$TAG" --repo "$REPO" || rc=$?
 if [ "$rc" -ne 0 ]; then
-  echo "REFUSED: $TAG was not made public. The version check above says why."
+  echo "REFUSED: $TAG was not made public."
+  if [ "$rc" -eq 2 ]; then
+    echo "  The reason is above: this check could not read a version from the tag, or could not read the release"
+    echo "  list. That is a problem with the tag's shape or with the API, not a judgement about the version."
+    echo "  Shapes it can read are listed in this script's header. Nothing was changed."
+  fi
   exit "$rc"
 fi
 gh release edit "$TAG" --repo "$REPO" --draft=false "${EXTRA[@]}"
