@@ -104,6 +104,37 @@ jobs:
           echo "forge's public/ derives: $ID"
           grep -o '<meta name="build" content="[^"]*"' /tmp/forge-src/public/index.html || echo "(the page declares no build id of its own)"
 
+      - name: Stamp the copy that will be packed, the way the site's own deploy stamps it
+        shell: bash
+        env:
+          ID: ${{ steps.id.outputs.id }}
+          SRC_SHA: ${{ steps.forge.outputs.sha }}
+        run: |
+          set -euo pipefail
+          # THE STAMP IS WRITTEN AT DEPLOY, NOT IN THE REPOSITORY, and the committed copy is a leftover. Measured
+          # 2026-12-18: the live site aethonforge.pages.dev reported build vaacfd55 at 1.0.45 from commit
+          # 204f7a7, while the committed public/version.json still named build forge-vaa85e2c from 4c96fa1 - and
+          # the release published on 2026-12-17 packed that leftover, so its zip described itself as a build the
+          # site had not had for 23 commits. The pack is the site, so it carries the site's stamp: the id the
+          # bytes derive, the version the tree states, and the commit it was packed from.
+          python3 - /tmp/forge-src/public/version.json "$ID" "$SRC_SHA" <<'PY'
+          import json, sys, datetime
+          path, build, sha = sys.argv[1], sys.argv[2], sys.argv[3]
+          try:
+              rec = json.load(open(path))
+          except Exception as e:
+              raise SystemExit("FAIL: the tree's public/version.json could not be read (%s), so the packed site would carry no record of what it is" % e)
+          was = {k: rec.get(k) for k in ("build", "source_commit")}
+          rec["product"] = rec.get("product") or "forge"
+          rec["build"] = build
+          rec["source_commit"] = sha
+          rec["packed_at"] = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+          json.dump(rec, open(path, "w"), indent=2, ensure_ascii=False)
+          open(path, "a").write("\n")
+          print("stamped the packed tree: build %s source_commit %s (the committed copy named build %s source_commit %s)" % (build, sha, was["build"], was["source_commit"]))
+          PY
+          test -s /tmp/forge-src/public/version.json || { echo "FAIL: public/version.json is empty after the stamp, so the packed site would carry no record of what it is"; exit 1; }
+
       - name: Pack, then write the manifest from the set that is about to be uploaded
         id: pack
         shell: bash
@@ -178,30 +209,10 @@ jobs:
           open(path, "a").write("\n")
           print("manifest: build %s version %s source_commit %s; the tag names packed_tree_id %s" % (out["build"], out["version"], out["source_commit"], out["packed_tree_id"]))
           PY
-          # A tree whose record names an older commit is not automatically wrong - a site stamp names the last
-          # commit that changed the site, so commits that touched nothing under public/ leave it where it was.
-          # What would be wrong is packing a tree whose public/ HAS changed since that record was written: the
-          # release would ship a site describing bytes it is not. Say which of the two this is, in the log and
-          # in the manifest.
-          TREE_SHA=$(python3 -c 'import json;print(json.load(open("/tmp/zipcheck/version.json")).get("source_commit",""))')
-          STAMP_NOTE="the tree's own record names the commit packed ($SRC_SHA)"
-          if [ "$TREE_SHA" != "$SRC_SHA" ]; then
-            if git -C /tmp/forge-src diff --quiet "$TREE_SHA" "$SRC_SHA" -- public/; then
-              STAMP_NOTE="public/ is unchanged between the tree's own record ($TREE_SHA) and the commit packed ($SRC_SHA), so the stamp is older than the pack and says so"
-            else
-              echo "FAIL: the tree's version.json names source_commit $TREE_SHA, and public/ changed between it and $SRC_SHA. This release would ship a site stamped with a commit that does not describe its bytes. Rebuild the site at $SRC_SHA, or pack $TREE_SHA."
-              exit 1
-            fi
-          fi
-          echo "stamp: $STAMP_NOTE"
-          python3 - "/tmp/out/forge-web-v$ID.json" "$STAMP_NOTE" <<'PY'
-          import json, sys
-          path, note = sys.argv[1], sys.argv[2]
-          d = json.load(open(path))
-          d["stamp_check"] = note
-          json.dump(d, open(path, "w"), indent=1, ensure_ascii=False)
-          open(path, "a").write("\n")
-          PY
+          # A tree whose record named another commit is the state this packer used to publish, so it is worth
+          # saying out loud once: the pack above carries the stamp written for THIS commit, and the committed
+          # copy is not the authority for what the site is.
+          echo "stamp: the pack carries build $ID at commit $SRC_SHA; the tree's committed copy was not the authority for either"
           # THE MANIFEST IS WRITTEN HERE, from exactly the files that will be uploaded, and it does not list
           # itself. Written after the pack and in the same step as the upload, so the two cannot drift.
           ( cd /tmp/out && ls -1 | grep -vx 'SHA256SUMS.txt' | while IFS= read -r f; do sha256sum "$f"; done > SHA256SUMS.txt )
