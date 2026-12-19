@@ -194,7 +194,7 @@ jobs:
           # the record as absent on a build that carried it, which refused a correct release (run
           # 49428043252). The claim is still the build's own record and it is still compared with the
           # bytes; only the lookup changed.
-          claim_of() { f=$(find "$1" -name 'stash-abis.txt' -type f 2>/dev/null | head -1); if [ -n "$f" ]; then cat "$f" | tr -d '\r' | tr '\n' ' ' | sed 's/ *$//'; fi; true; }
+          claim_of() { f=$(find "$1" -name 'stash-abis.txt' -type f 2>/dev/null | sed -n '1p'); if [ -n "$f" ]; then cat "$f" | tr -d '\r' | tr '\n' ' ' | sed 's/ *$//'; fi; true; }
           WANT_ABIS=$(claim_of /tmp/ci)
           [ -n "$WANT_ABIS" ] || { echo "COULD-NOT-RUN: the build's artifact carries no stash-abis.txt, so what that build was asked to pack cannot be compared with what it packed. Refusing to publish a file whose claim was never recorded - a build from before 2026-12-14 carries none, and it is re-built rather than assumed."; exit 1; }
           echo "the build was dispatched with: [$WANT_ABIS]"
@@ -404,7 +404,7 @@ jobs:
             WANT=$(cut -d' ' -f1 "$f.sha256")
             HAVE=$(cut -d' ' -f1 "/tmp/back/$N.sha256")
             [ "$WANT" = "$HAVE" ] || { echo "FAIL: $N.sha256 served back says $HAVE, and the file published with it hashes to $WANT"; exit 1; }
-            NAMED=$(sed -n 's/^[0-9a-f]*  //p' "/tmp/back/$N.sha256" | head -1)
+            NAMED=$(sed -n 's/^[0-9a-f]*  //p' "/tmp/back/$N.sha256" | sed -n '1p')
             [ "$NAMED" = "$N" ] || { echo "FAIL: $N.sha256 names [$NAMED] inside it, not $N, so the receipt points at another file"; exit 1; }
             echo "digest read back: $N.sha256 -> $HAVE, naming $NAMED"
           done

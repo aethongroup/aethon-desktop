@@ -56,7 +56,7 @@ jobs:
           set -euo pipefail
           D=$(mktemp -d)
           gh run download "${{ inputs.run_id }}" --repo "${{ github.repository }}" -n "${{ inputs.artifact }}" -D "$D"
-          APK=$(find "$D" -name '*.apk' -type f | head -1)
+          APK=$(find "$D" -name '*.apk' -type f | sed -n '1p')
           [ -n "$APK" ] || { echo "FAIL: the artifact ${{ inputs.artifact }} in run ${{ inputs.run_id }} holds no APK"; exit 1; }
           GOT=$(sha256sum "$APK" | cut -d' ' -f1)
           echo "the artifact carries $(basename "$APK"), $(stat -c%s "$APK") bytes, sha256 $GOT"

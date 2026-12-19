@@ -308,7 +308,7 @@ jobs:
           # A 200 whose body is the app's HTML shell is not an answer, and a proof that parses it dies
           # on "<" at line 1 column 1 having learned nothing. The type is checked first, so a shell, a
           # throttle or an empty body is named for what it is instead of crashing the step.
-          V_TYPE=$(tr -d '\r' < /tmp/v-sentrix.hdr | sed -n 's/^[Cc]ontent-[Tt]ype: *//p' | head -1)
+          V_TYPE=$(tr -d '\r' < /tmp/v-sentrix.hdr | sed -n 's/^[Cc]ontent-[Tt]ype: *//p' | sed -n '1p')
           V_CODE=$(head -1 /tmp/v-sentrix.hdr | awk '{print $2}')
           export V_TYPE V_CODE
           python3 - <<'PY'

@@ -244,9 +244,9 @@ jobs:
           # session we drive here); the assertion is the app's own update self-test verdict line, which is only
           # printed after installUpdater ran, so a dead updater cannot pass.
           HOSTARCH=$(uname -m); case "$HOSTARCH" in arm64) D=dist/mac-arm64;; *) D=dist/mac;; esac
-          APPDIR=$(ls -d $D/*.app 2>/dev/null | head -1)
+          APPDIR=$(ls -d $D/*.app 2>/dev/null | sed -n '1p')
           test -n "$APPDIR" || { echo "FAIL: no $D/*.app to run the update self-test on"; ls dist; exit 1; }
-          BIN=$(ls "$APPDIR"/Contents/MacOS/* | head -1)
+          BIN=$(ls "$APPDIR"/Contents/MacOS/* | sed -n '1p')
           # macOS does not ship GNU timeout: `timeout 90 "$BIN"` answered "timeout: command not found", the app
           # never ran, the log was empty, and this step then reported "the updater was not reached" about a
           # program it had not started (run 50448753848, 2026-12-19). Fourth time tonight that a check graded

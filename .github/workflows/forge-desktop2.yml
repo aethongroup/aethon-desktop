@@ -642,7 +642,7 @@ jobs:
           set -euo pipefail
           TAG="forge-desktop-v$VER"
           RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/${{ github.run_id }}"
-          PROBE=$(grep -E '^attempts [0-9]+, crashed 0, did not install 0$' probe/probe.lf | head -1)
+          PROBE=$(grep -E '^attempts [0-9]+, crashed 0, did not install 0$' probe/probe.lf | sed -n '1p')
           test -n "$PROBE" || { echo "FAIL: the probe line is not in probe/probe.lf, so the body cannot say these bytes were installed"; exit 1; }
           SRC_LINE="Built from aethongroup/aethon-desktop at ${SRC_SHA:0:7}, wrapping the aethonforge.pages.dev page this build fetched; the .deb says version $VER and this release is named $VER."
           LINE="installed: the twenty-first-install probe ran on these bytes before they were uploaded ($PROBE) - $RUN_URL"

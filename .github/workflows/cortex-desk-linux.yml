@@ -171,7 +171,7 @@ jobs:
             echo "FAIL: the AppImage dies on a missing module:"; grep -m3 'Cannot find module' /tmp/selftest.log; exit 1
           fi
           LINE=$(grep -m1 '^update-selftest ' /tmp/selftest.log || true)
-          test -n "$LINE" || { echo "FAIL: the AppImage never printed an update-selftest line, so the updater was not reached"; grep -v dbus /tmp/selftest.log | head -15; exit 1; }
+          test -n "$LINE" || { echo "FAIL: the AppImage never printed an update-selftest line, so the updater was not reached"; grep -v dbus /tmp/selftest.log | sed -n '1,15p'; exit 1; }
           case "$LINE" in "update-selftest error"*) echo "FAIL: the update self-test reported an error: $LINE"; exit 1;; esac
           echo "PASS: $LINE"
 
@@ -251,7 +251,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          DEB=$(ls work/dist/*.deb | head -1); APPIMG=$(ls work/dist/*.AppImage | head -1)
+          DEB=$(ls work/dist/*.deb | sed -n '1p'); APPIMG=$(ls work/dist/*.AppImage | head -1)
           mkdir -p out
           cp "$DEB" "out/CORTEX-Linux-$VERSION-amd64.deb"
           cp "$APPIMG" "out/CORTEX-Linux-$VERSION-x86_64.AppImage"

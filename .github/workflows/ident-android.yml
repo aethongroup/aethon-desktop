@@ -267,7 +267,7 @@ jobs:
         run: |
           set -euo pipefail
           TREE_BUILD=$(python3 tools/release/build-id.py ident --from-tree ident-web)
-          PAGE_BUILD=$(sed -n 's/.*<meta name="build" content="\([^"]*\)".*/\1/p' android/sentrix/assets/index.html | head -1)
+          PAGE_BUILD=$(sed -n 's/.*<meta name="build" content="\([^"]*\)".*/\1/p' android/sentrix/assets/index.html | sed -n '1p')
           WEB_VN=$(python3 -c "import json;print(json.load(open('ident-web/version.json')).get('version') or '')")
           PKG_VN=$(python3 -c "import json;print(json.load(open('sentrix-desk-src/package.json')).get('version') or '')")
           echo "this tree: web build $TREE_BUILD, ident-web/version.json $WEB_VN, the package the APK stamps from $PKG_VN"
@@ -847,13 +847,13 @@ jobs:
           BT=$SDK/build-tools/34.0.0
           VN=""
           if [ -x "$BT/aapt2" ]; then
-            VN=$("$BT/aapt2" dump badging "$APK" 2>/dev/null | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -1)
+            VN=$("$BT/aapt2" dump badging "$APK" 2>/dev/null | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | sed -n '1p')
           elif command -v aapt2 >/dev/null 2>&1; then
-            VN=$(aapt2 dump badging "$APK" 2>/dev/null | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -1)
+            VN=$(aapt2 dump badging "$APK" 2>/dev/null | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | sed -n '1p')
           elif command -v aapt >/dev/null 2>&1; then
-            VN=$(aapt dump badging "$APK" 2>/dev/null | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -1)
+            VN=$(aapt dump badging "$APK" 2>/dev/null | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | sed -n '1p')
           elif command -v apkanalyzer >/dev/null 2>&1; then
-            VN=$(apkanalyzer manifest version-name "$APK" 2>/dev/null | head -1)
+            VN=$(apkanalyzer manifest version-name "$APK" 2>/dev/null | sed -n '1p')
           fi
           [ -n "$VN" ] || { echo "COULD-NOT-RUN: no manifest reader ($BT/aapt2, aapt2, aapt, apkanalyzer) could read the versionName inside $APK, so the feed was not compared to the APK"; exit 3; }
           echo "the APK carries versionName $VN"

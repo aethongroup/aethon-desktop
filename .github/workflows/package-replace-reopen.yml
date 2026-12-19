@@ -86,9 +86,9 @@ jobs:
             gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$dir" --pattern '*.apk' --clobber \
               || { echo "COULD-NOT-RUN: the release $tag has no downloadable .apk"; return 3; }
             # The guest is x86_64: an x86_64 build first, then a universal one, then the only one there is.
-            pick=$(find "$dir" -name '*.apk' | grep -E 'x86_64' | head -1)
-            [ -n "$pick" ] || pick=$(find "$dir" -name '*.apk' | grep -Ei 'universal' | head -1)
-            [ -n "$pick" ] || pick=$(find "$dir" -name '*.apk' | awk '{print length, $0}' | sort -n | head -1 | cut -d' ' -f2-)
+            pick=$(find "$dir" -name '*.apk' | grep -E 'x86_64' | sed -n '1p')
+            [ -n "$pick" ] || pick=$(find "$dir" -name '*.apk' | grep -Ei 'universal' | sed -n '1p')
+            [ -n "$pick" ] || pick=$(find "$dir" -name '*.apk' | awk '{print length, $0}' | sort -n | sed -n '1p' | cut -d' ' -f2-)
             [ -n "$pick" ] || { echo "COULD-NOT-RUN: the release $tag carries no .apk"; return 3; }
             name=$(basename "$pick")
             want=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets \

@@ -2172,7 +2172,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          F=$(ls lin/*.AppImage | head -1)
+          F=$(ls lin/*.AppImage | sed -n '1p')
           # The product segment is read out of the AppImage's own updater code; `ident` here is only the
           # fallback for an artifact whose bytes name no id. It used to be `${{ matrix.p }}`, which is the
           # display label IDENT - not a product id - so on 2026-12-15 this step asked /version/IDENT/linux,

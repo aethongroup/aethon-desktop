@@ -583,7 +583,7 @@ jobs:
           set -euo pipefail
           # Written into the source tree above; this reads them back out of the artifact, because a file
           # in the tree that never reached the zip is exactly the failure this is here to catch.
-          APK=$(ls almahdy-android-src/app/build/outputs/apk/*/*.apk | head -1)
+          APK=$(ls almahdy-android-src/app/build/outputs/apk/*/*.apk | sed -n '1p')
           echo "reading $APK"
           for f in assets/version.json assets/build-stamp.json assets/build-identity.json; do
             unzip -p "$APK" "$f" > /tmp/id.json 2>/dev/null || { echo "FAIL: $APK carries no $f, so nothing can say which build is inside it"; exit 1; }

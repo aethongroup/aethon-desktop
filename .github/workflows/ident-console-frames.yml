@@ -54,7 +54,7 @@ jobs:
           else
             gh release download "${{ inputs.tag }}" --repo "$GITHUB_REPOSITORY" --pattern '*.AppImage' --dir app
           fi
-          IMG=$(ls app/*.AppImage | head -1)
+          IMG=$(ls app/*.AppImage | sed -n '1p')
           test -n "$IMG" || { echo "FAIL: no AppImage in ${{ inputs.tag }}"; exit 1; }
           WANT=$(gh release download "${{ inputs.tag }}" --repo "$GITHUB_REPOSITORY" --pattern '*.AppImage.sha256' -O - | awk '{print $1}')
           GOT=$(sha256sum "$IMG" | awk '{print $1}')

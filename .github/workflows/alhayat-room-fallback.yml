@@ -69,7 +69,7 @@ jobs:
           set -euo pipefail
           mkdir -p apk
           gh release download "${{ inputs.from_tag }}" -R aethongroup/aethon-desktop -p 'AlHayat-Room-*.apk' -D apk
-          APK=$(ls apk/*.apk | head -1)
+          APK=$(ls apk/*.apk | sed -n '1p')
           echo "APK=$APK" >> "$GITHUB_ENV"
           echo "installing $(basename "$APK") (sha256 $(sha256sum "$APK" | cut -d' ' -f1))"
           curl -fsS --max-time 30 https://alhayat-room.aethongroup.workers.dev/version.json -o /tmp/feed.json \
@@ -90,7 +90,7 @@ jobs:
           fail() { local m="$*"; case "$m" in FAIL:*) ;; *) m="FAIL: $m" ;; esac; echo "::error::$m"; }
           texts() {
             timeout 30 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-            timeout 30 adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' | sed -n 's/.*text="\([^"]\{1,\}\)".*/\1/p' | grep -v '^$' | sort -u | head -40 | tr '\n' '|'
+            timeout 30 adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' | sed -n 's/.*text="\([^"]\{1,\}\)".*/\1/p' | grep -v '^$' | sort -u | sed -n '1,40p' | tr '\n' '|'
           }
           shot() {
             timeout 40 adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null
@@ -98,7 +98,7 @@ jobs:
             echo "  $1 on screen: $(texts)"
           }
           tap() { local o rc; o=$(timeout 30 python3 tools/android/tap-text.py "$1" --timeout 15 2>&1); rc=$?; echo "    tap '$1' -> exit $rc${o:+: $o}"; return $rc; }
-          version_code() { adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | sed -n 's/.*versionCode=\([0-9]*\).*/\1/p' | head -1; }
+          version_code() { adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | sed -n 's/.*versionCode=\([0-9]*\).*/\1/p' | sed -n '1p'; }
           logcount() { timeout 30 adb logcat -d 2>/dev/null | grep -c "$1"; }
           # THE INSTALLER IS NAMED BY ITS OWN WINDOW, NOT BY A WORD ON THE GLASS. Run 50419714276 failed
           # here and taught this: the app's own update banner carries the word تحديث, so a text match saw

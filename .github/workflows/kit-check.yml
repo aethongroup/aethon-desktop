@@ -49,9 +49,9 @@ jobs:
           # run out of, and no 302 whose empty body used to be read as the answer (measured 2026-12-12 on run
           # 48911078818: without -L, 302 and 0 bytes; with -L, 200 and the kit).
           RECORD=tools/release/setup-kit-shipped.json
-          release=$(sed -n 's/.*"release": *"\([^"]*\)".*/\1/p' "$RECORD" | head -1)
-          asset=$(sed -n 's/.*"asset": *"\([^"]*\)".*/\1/p' "$RECORD" | head -1)
-          want=$(sed -n 's/.*"sha256": *"\([^"]*\)".*/\1/p' "$RECORD" | head -1)
+          release=$(sed -n 's/.*"release": *"\([^"]*\)".*/\1/p' "$RECORD" | sed -n '1p')
+          asset=$(sed -n 's/.*"asset": *"\([^"]*\)".*/\1/p' "$RECORD" | sed -n '1p')
+          want=$(sed -n 's/.*"sha256": *"\([^"]*\)".*/\1/p' "$RECORD" | sed -n '1p')
           if [ -z "$release" ] || [ -z "$asset" ] || [ -z "$want" ]; then
             echo "FAIL: $RECORD does not name a release, an asset and a sha256, so this run does not know what to test"
             exit 1

@@ -247,7 +247,7 @@ jobs:
           # Two shapes, because apksigner prints either: "Signer #1 certificate SHA-256 digest: ..." on some
           # builds and "V2 Signer: certificate SHA-256 digest: ..." on this one (measured 2026-12-15, run
           # 49603196802). The APK was signed with the right key both times; the parse was the thing that failed.
-          DIGEST=$(sed -n -E 's/^(Signer #[0-9]+|V[0-9]+ Signer): certificate SHA-256 digest: //p' /tmp/certs.txt | head -1 | tr -d ': ' | tr 'A-F' 'a-f')
+          DIGEST=$(sed -n -E 's/^(Signer #[0-9]+|V[0-9]+ Signer): certificate SHA-256 digest: //p' /tmp/certs.txt | sed -n '1p' | tr -d ': ' | tr 'A-F' 'a-f')
           # Three cases, and they are not the same news:
           #   a digest that matches the recorded one -> pass
           #   a digest that does not                 -> FAIL: these bytes would not install over the app
@@ -384,8 +384,8 @@ jobs:
           # fetches, so its digest and size are the values.
           NAME="AlHayat-Room-$VERSION.apk"
           TAG="alhayat-room-android-v$VERSION"
-          SHA=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq ".assets[]|select(.name==\"$NAME\")|.digest" | sed 's/^sha256://' | head -1)
-          SIZE=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq ".assets[]|select(.name==\"$NAME\")|.size" | head -1)
+          SHA=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq ".assets[]|select(.name==\"$NAME\")|.digest" | sed 's/^sha256://' | sed -n '1p')
+          SIZE=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq ".assets[]|select(.name==\"$NAME\")|.size" | sed -n '1p')
           [ -n "${SHA:-}" ] || { echo "FAIL: the release $TAG carries no $NAME, so there is nothing for a feed to name"; exit 1; }
           [ -n "${SIZE:-}" ] || { echo "FAIL: the release $TAG does not say how big $NAME is, so a phone cannot check its download"; exit 1; }
           if [ -f "$APK" ]; then

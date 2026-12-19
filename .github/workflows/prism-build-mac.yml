@@ -110,7 +110,7 @@ jobs:
           # this repo regenerates it, so the payload alone cannot be trusted to be current.
           SITE=https://prism-axd.pages.dev
           curl -fsS --retry 4 --retry-all-errors "$SITE/" -o app/index.html
-          STAMP=$(sed -n 's/.*<meta name="build" content="\([^"]*\)".*/\1/p' app/index.html | head -1)
+          STAMP=$(sed -n 's/.*<meta name="build" content="\([^"]*\)".*/\1/p' app/index.html | sed -n '1p')
           test -n "$STAMP" || { echo "FAIL: the fetched page carries no <meta name=\"build\"> stamp, so the package cannot say which site build it holds"; exit 1; }
           PAGE_SHA=$(shasum -a 256 app/index.html | cut -d' ' -f1)
           PAGE_BYTES=$(wc -c < app/index.html | tr -d ' ')

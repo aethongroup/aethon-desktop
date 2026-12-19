@@ -158,7 +158,7 @@ jobs:
           fi
           WINS=$(xdotool search --onlyvisible --name . 2>/dev/null | wc -l | tr -d ' ')
           echo "visible X windows: $WINS"
-          xwininfo -root -tree | head -20
+          xwininfo -root -tree | sed -n '1,20p'
           [ "$WINS" -gt 0 ] && echo "PASS: column 2 - the installed app launched and put a window on the display" || { echo "FAIL: the process is alive but no window appeared"; tail -40 /tmp/app.log; exit 1; }
 
       - name: Let it check its feed, and read what it did

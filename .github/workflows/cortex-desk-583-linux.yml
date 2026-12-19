@@ -194,12 +194,12 @@ jobs:
           rc=0
           node tools/release/check-packaged-requires.mjs work/dist/linux-unpacked/resources/app || rc=$?
           [ "$rc" = 0 ] || { echo "FAIL: the packaged requires check exited $rc (3 is could-not-measure, not a failure of the app)"; exit "$rc"; }
-          APP=$(ls work/dist/*.AppImage | head -1); chmod +x "$APP"
+          APP=$(ls work/dist/*.AppImage | sed -n '1p'); chmod +x "$APP"
           export DISPLAY=:99
           AETHON_UPDATE_SELFTEST=1 timeout 90 "$APP" --appimage-extract-and-run --no-sandbox > /tmp/selftest.log 2>&1 || true
           if grep -q 'Cannot find module' /tmp/selftest.log; then echo "FAIL: the packaged app cannot load a module:"; grep -m3 'Cannot find module' /tmp/selftest.log; exit 1; fi
           LINE=$(grep -m1 '^update-selftest ' /tmp/selftest.log || true)
-          test -n "$LINE" || { echo "FAIL: the packaged app never printed an update-selftest line, so the updater was not reached"; grep -v dbus /tmp/selftest.log | head -15; exit 1; }
+          test -n "$LINE" || { echo "FAIL: the packaged app never printed an update-selftest line, so the updater was not reached"; grep -v dbus /tmp/selftest.log | sed -n '1,15p'; exit 1; }
           case "$LINE" in "update-selftest error"*) echo "FAIL: the update self-test reported an error: $LINE"; exit 1;; esac
           echo "PASS: $LINE"
       - name: Checksums, the tag/version stamp, and the draft

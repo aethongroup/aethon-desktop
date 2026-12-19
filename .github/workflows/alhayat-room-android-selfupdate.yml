@@ -73,7 +73,7 @@ jobs:
           mkdir -p apk
           gh release download "${{ inputs.from_tag }}" -R aethongroup/aethon-desktop \
             -p 'AlHayat-Room-*.apk' -D apk
-          APK=$(ls apk/*.apk | head -1)
+          APK=$(ls apk/*.apk | sed -n '1p')
           echo "APK=$APK" >> "$GITHUB_ENV"
           echo "installing $(basename "$APK") ($(stat -c%s "$APK") bytes, sha256 $(sha256sum "$APK" | cut -d' ' -f1))"
           curl -fsS --max-time 30 https://alhayat-room.aethongroup.workers.dev/version.json -o /tmp/feed.json \
@@ -93,7 +93,7 @@ jobs:
           fail() { local m="$*"; case "$m" in FAIL:*) ;; *) m="FAIL: $m" ;; esac; echo "::error::$m"; }
           texts() {
             timeout 30 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-            timeout 30 adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' | sed -n 's/.*text="\([^"]\{1,\}\)".*/\1/p' | grep -v '^$' | sort -u | head -40 | tr '\n' '|'
+            timeout 30 adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' | sed -n 's/.*text="\([^"]\{1,\}\)".*/\1/p' | grep -v '^$' | sort -u | sed -n '1,40p' | tr '\n' '|'
           }
           shot() {
             timeout 40 adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null
@@ -101,7 +101,7 @@ jobs:
             echo "  $1 on screen: $(texts)"
           }
           tap() { local o rc; o=$(timeout 30 python3 tools/android/tap-text.py "$1" --timeout 15 2>&1); rc=$?; echo "    tap '$1' -> exit $rc${o:+: $o}"; return $rc; }
-          version_code() { adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | sed -n 's/.*versionCode=\([0-9]*\).*/\1/p' | head -1; }
+          version_code() { adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | sed -n 's/.*versionCode=\([0-9]*\).*/\1/p' | sed -n '1p'; }
 
           adb get-state 2>/dev/null | grep -qx device || could "the emulator is not answering adb, so nothing was installed and no press happened - that is the runner, not the app"
           adb install -r "$APK" > /tmp/i.txt 2>&1 || { cat /tmp/i.txt; fail "FAIL: the published old build did not install on the guest, so the update was never offered"; exit 1; }
@@ -143,7 +143,7 @@ jobs:
           # repairs. The node's own attributes - class, clickable, bounds - separate them, and the frame alone
           # cannot: run 50410107014's two frames are identical and the tap landed on the button.
           timeout 30 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-          timeout 30 adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' | grep -E '1\.5\.26|تحديث' | sed 's/^/  node: /' | head -6
+          timeout 30 adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' | grep -E '1\.5\.26|تحديث' | sed 's/^/  node: /' | sed -n '1,6p'
 
           # The button the person presses, by its own label.
           tap "$WANT_VERSION" >/dev/null 2>&1 || true

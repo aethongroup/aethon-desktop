@@ -483,12 +483,12 @@ jobs:
           # shipped with is FA:3E:A5:0E:A7:48:47:AC:9A:01:2D:FF:F9:0D:55:36:0C:59:C1:1C:54:53:57:26:C7:FE:74:FF:A3:94:4E:76.
           # Comparing the two spellings directly failed a correctly signed build
           # (run 47808317753), so the comparison is on the bare lowercase hex.
-          GOT=$(grep -o 'SHA-256 digest: [0-9a-fA-F]*' /tmp/certs.txt | head -1 | awk '{print tolower($3)}')
+          GOT=$(grep -o 'SHA-256 digest: [0-9a-fA-F]*' /tmp/certs.txt | sed -n '1p' | awk '{print tolower($3)}')
           echo "certificate SHA-256: $GOT"
           [ "$GOT" = "fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76" ] \
             || { echo "FAIL: signed by $GOT, not by the key 1.0.8 shipped with (fa3ea50e...4e76), so it will not install over it"; cat /tmp/certs.txt; exit 1; }
           echo "PASS: signed by the same key 1.0.8 shipped with"
-          grep -i "SHA-256 digest" /tmp/certs.txt | head -2
+          grep -i "SHA-256 digest" /tmp/certs.txt | sed -n '1,2p'
           # The signing identity comes from tools/android/published-signers.txt, not from anything this
           # run can set: a package signed by another key builds, publishes and then dies at the install step
           # on the phone, where the message says only that the app was not installed.

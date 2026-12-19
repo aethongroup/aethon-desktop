@@ -139,7 +139,7 @@ jobs:
             ls -t ~/Library/Logs/DiagnosticReports 2>/dev/null | head -5 || true
             exit 1
           fi
-          pgrep -a -f "${{ inputs.app }}/Contents/MacOS/" | head -5
+          pgrep -a -f "${{ inputs.app }}/Contents/MacOS/" | sed -n '1,5p'
 
       - name: Photograph the screen and refuse a black one
         if: inputs.check == 'launch'
@@ -147,7 +147,7 @@ jobs:
           set -euo pipefail
           OUT="$RUNNER_TEMP/proof/${{ inputs.product }}-macos-running.png"
           if ! screencapture -x "$OUT" 2>/tmp/screencapture.err; then
-            echo "COULD-NOT-RUN: screencapture failed on this runner ($(cat /tmp/screencapture.err 2>/dev/null | head -2)) - there is no window server session to photograph, so this run cannot say the app drew"
+            echo "COULD-NOT-RUN: screencapture failed on this runner ($(cat /tmp/screencapture.err 2>/dev/null | sed -n '1,2p')) - there is no window server session to photograph, so this run cannot say the app drew"
             exit 3
           fi
           test -s "$OUT" || { echo "COULD-NOT-RUN: screencapture wrote no file"; exit 3; }

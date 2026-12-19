@@ -76,7 +76,7 @@ jobs:
           set -euo pipefail
           gh run download "$RUN" --repo "$GITHUB_REPOSITORY" -n stash-apk -D dl \
             || { echo "COULD-NOT-RUN: run $RUN has no readable stash-apk artifact"; exit 3; }
-          APK=$(find dl -name '*.apk' | head -1)
+          APK=$(find dl -name '*.apk' | sed -n '1p')
           [ -n "$APK" ] || { echo "COULD-NOT-RUN: the artifact carries no apk"; exit 3; }
           GOT=$(sha256sum "$APK" | cut -d' ' -f1)
           echo "artifact $APK sha256 $GOT"

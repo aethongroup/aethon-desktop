@@ -114,7 +114,7 @@ jobs:
           gh run download "$RUN" --repo "${{ github.repository }}" -D apk -n "nur-android-$VERSION-release"
           N=$(find apk -name '*.apk' | wc -l || true)
           [ "$N" -eq 1 ] || { echo "FAIL: the artifact holds $N APKs, and this step ships one"; exit 1; }
-          cp "$(find apk -name '*.apk' | head -1)" "$GITHUB_WORKSPACE/Nour.apk"
+          cp "$(find apk -name '*.apk' | sed -n '1p')" "$GITHUB_WORKSPACE/Nour.apk"
           ls -l "$GITHUB_WORKSPACE/Nour.apk"
           sha256sum "$GITHUB_WORKSPACE/Nour.apk" | tee "$GITHUB_WORKSPACE/Nour.apk.txt"
       - name: Install the APK this job is about to publish, and read its version back

@@ -80,7 +80,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          f=$(find mj -name build.sh -path '*android*' | head -1)
+          f=$(find mj -name build.sh -path '*android*' | sed -n '1p')
           sed -i "s|^export JAVA_HOME=.*|export JAVA_HOME=${JAVA_HOME}|" "$f"
           sed -i '2s/^set -e$/set -eo pipefail/' "$f"
           sed -i "s|^BT=.*|BT=${ANDROID_HOME}/build-tools/34.0.0|" "$f"
@@ -112,12 +112,12 @@ jobs:
           echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/majlis-release.jks"
           printf '%s' "$KS_PASS" > "$RUNNER_TEMP/.majlis-ks-pass"
           chmod 600 "$RUNNER_TEMP/.majlis-ks-pass"
-          f=$(find mj -name build.sh -path '*android*' | head -1)
+          f=$(find mj -name build.sh -path '*android*' | sed -n '1p')
           cd "$(dirname "$f")"
           ./build.sh "$HOST" --release "$RUNNER_TEMP/majlis-release.jks" "$RUNNER_TEMP/.majlis-ks-pass" "$KEY_ALIAS" \
             > "$RUNNER_TEMP/build.txt" 2>&1 || { echo "FAIL: build.sh failed; its tail:"; tail -30 "$RUNNER_TEMP/build.txt"; exit 1; }
           tail -12 "$RUNNER_TEMP/build.txt"
-          APK=$(ls -t build/*release*.apk 2>/dev/null | head -1)
+          APK=$(ls -t build/*release*.apk 2>/dev/null | sed -n '1p')
           [ -n "$APK" ] || { echo "FAIL: build.sh produced no release APK"; exit 1; }
           echo "APK=$PWD/$APK" >> "$GITHUB_ENV"
       - name: Audit before anything is published
@@ -127,7 +127,7 @@ jobs:
         run: |
           set -euo pipefail
           echo "apk $(basename "$APK") $(stat -c%s "$APK") bytes sha256 $(sha256sum "$APK" | cut -d' ' -f1)"
-          CERT=$(apksigner verify --print-certs "$APK" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)
+          CERT=$(apksigner verify --print-certs "$APK" | sed -n 's/.*certificate SHA-256 digest: //p' | sed -n '1p')
           echo "signing certificate SHA-256: ${CERT:-unreadable}"
           printf '%s' "$CERT" | grep -qE '^[0-9a-f]{64}$' \
             || { echo "FAIL: the signing certificate's digest was not read, so this build cannot be published and its digest cannot fill ASSETLINKS_SHA256"; exit 1; }

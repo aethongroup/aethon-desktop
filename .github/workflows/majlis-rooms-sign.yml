@@ -142,7 +142,7 @@ jobs:
           [ -x "$AS" ] || { echo "COULD-NOT-RUN: apksigner is not at $AS, so the signature could not be read"; exit 3; }
           "$AS" verify --verbose --print-certs "$SIGNED" > "$RUNNER_TEMP/verify.txt" 2>&1 || { echo "FAIL: the signed apk does not verify"; cat "$RUNNER_TEMP/verify.txt"; exit 1; }
           grep -E 'Verifies|v2 scheme|v3 scheme' "$RUNNER_TEMP/verify.txt" || true
-          CERT=$(sed -n 's/.*certificate SHA-256 digest: //p' "$RUNNER_TEMP/verify.txt" | head -1)
+          CERT=$(sed -n 's/.*certificate SHA-256 digest: //p' "$RUNNER_TEMP/verify.txt" | sed -n '1p')
           echo "certificate SHA-256: ${CERT:-unreadable}"
           printf '%s' "$CERT" | grep -qE '^[0-9a-f]{64}$' || { echo "FAIL: the certificate digest was not read, so nothing says which key signed this"; exit 1; }
           printf '%s' "$CERT" | grep -q '^7bb75dfa' && { echo "FAIL: signed with the Android debug key, not the product key"; exit 1; }

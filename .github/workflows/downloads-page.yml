@@ -709,7 +709,7 @@ jobs:
           echo "distinct download rows on the page: ${ROWS:-0} carrying both a door and a data-fallback, over ${DOOR:-0} distinct doors, $OLD on the router host"
           if grep -q '^finding=' /tmp/rows.txt; then
             echo "FAIL: $(grep -c '^finding=' /tmp/rows.txt) download row(s) are not both a door and a way out:"
-            sed -n 's/^finding=/  /p' /tmp/rows.txt | head -20
+            sed -n 's/^finding=/  /p' /tmp/rows.txt | sed -n '1,20p'
             exit 1
           fi
           test "${ROWS:-0}" -ge 20 || { echo "FAIL: only ${ROWS:-0} download row(s) carry both a door and a data-fallback, which is fewer than the fleet has platforms - a page that renders fewer rows than the fleet has platforms is a page missing downloads"; exit 1; }
@@ -1695,7 +1695,7 @@ jobs:
           # so the head must always answer and the tail is what a ceiling takes first. The two verdicts
           # are kept apart: a head miss is this deployment being broken; a tail miss is the ceiling,
           # printed with a count so it cannot be mistaken for health.
-          HEAD=$(grep -vE '^#|^$' downloads/_redirects | awk 'NF>=3 && $1 !~ /\*/ && $1 !~ /:/ {print $1}' | head -20)
+          HEAD=$(grep -vE '^#|^$' downloads/_redirects | awk 'NF>=3 && $1 !~ /\*/ && $1 !~ /:/ {print $1}' | sed -n '1,20p')
           TAIL=$(grep -vE '^#|^$' downloads/_redirects | awk 'NF>=3 && $1 !~ /\*/ && $1 !~ /:/ {print $1}' | tail -10)
           TOTAL=$(grep -vcE '^#|^$' downloads/_redirects)
           echo "the tree carries $TOTAL rule(s); asking the first 20 and the last 10 plain ones"
@@ -3115,7 +3115,7 @@ jobs:
             done
             if [ -n "${ANS:-}" ] && printf '%s' "$ANS" | grep -qE 'COULD-NOT-RUN|COULD-NOT-MEASURE|UNMEASURED'; then
               echo "UNMEASURED: a job failed because it could not measure, not because what it measured was wrong. Its own sentence:"
-              printf '%s\n' "$ANS" | grep -E 'COULD-NOT-RUN|COULD-NOT-MEASURE|UNMEASURED' | head -5 | sed 's/^/    /'
+              printf '%s\n' "$ANS" | grep -E 'COULD-NOT-RUN|COULD-NOT-MEASURE|UNMEASURED' | sed -n '1,5p' | sed 's/^/    /'
               echo "This run is neither a pass nor a failure. The hourly watch counts UNMEASURED on its own line, and an UNMEASURED older than a day is a defect in the instrument rather than in the product."
               exit 0
             fi

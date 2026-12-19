@@ -2366,7 +2366,7 @@ jobs:
             echo "COULD-NOT-RUN: the assets of $TAG could not be read, so whether Android is on it was not measured"; exit 3; }
           case " $ASSETS " in
             *".apk "*)
-              echo "android is on $TAG: $(printf '%s\n' "$ASSETS" | tr ' ' '\n' | grep '\.apk$' | head -3 | tr '\n' ' ')"
+              echo "android is on $TAG: $(printf '%s\n' "$ASSETS" | tr ' ' '\n' | grep '\.apk$' | sed -n '1,3p' | tr '\n' ' ')"
               exit 0;;
           esac
           echo "FAIL: $TAG has no .apk, and this product publishes Android (.github/workflows/$ANDROID_WF)."

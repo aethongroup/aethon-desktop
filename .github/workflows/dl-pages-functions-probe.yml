@@ -95,7 +95,7 @@ jobs:
             if [ "$PRODUCTION" = "true" ] && [ "$code" = "200" ]; then
               dl=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 25 "$url/dl/ferry/windows" || true)
               echo "   $url/dl/ferry/windows -> $dl"
-              link=$(grep -oE 'https://'"${SITE#https://}"'/gh/[^"]+' tree/index.html | head -1)
+              link=$(grep -oE 'https://'"${SITE#https://}"'/gh/[^"]+' tree/index.html | sed -n '1p')
               if [ -n "$link" ]; then
                 gh=$(curl -sS -o /dev/null -w '%{http_code} %{size_download}' --max-time 60 "$link" || true)
                 echo "   $link -> $gh"

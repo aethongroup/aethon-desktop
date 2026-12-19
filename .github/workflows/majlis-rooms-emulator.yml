@@ -91,7 +91,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          f=$(find mj -name build.sh -path '*android*' | head -1)
+          f=$(find mj -name build.sh -path '*android*' | sed -n '1p')
           echo "editing $f"
           sed -i "s|^export JAVA_HOME=.*|export JAVA_HOME=${JAVA_HOME}|" "$f"
           # pipefail, so a javac error is not swallowed by the pipe build.sh sends it through and d8 is
