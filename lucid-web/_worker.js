@@ -172,7 +172,7 @@ function chatBadge(ar, retrySeconds) {
                   : 'The answer took too long. Try again.';
   const arT = mins ? 'الإجابة اتأخرت، ومزوّد الخدمة خلص حصته. جرّب تاني بعد ' + mins + ' دقيقة.'
                    : 'الإجابة اتأخرت. جرّب تاني.';
-  return jsonReply(ar ? arT : en, 'badge');
+  return jsonReply(ar ? arT : en, 'badge', 'answer_timeout', retrySeconds || 0);
 }
 
 // Gemini SSE -> the OpenAI-style SSE the app already reads (choices[0].delta.content).
@@ -362,7 +362,16 @@ async function geminiStt(env, b64, mime, lang, errs) {
   }
   return '';
 }
-const jsonReply = (text, src) => new Response(JSON.stringify({ choices: [{ message: { content: text } }] }), { headers: { ...CORS, 'content-type': 'application/json', 'x-lucid-source': src } });
+/* A worker never sends a sentence a person reads. The text stays in `content` so a client that predates the
+   code still shows something, and the code is what a current client renders through the pack the person
+   already has - because the pack has 105 languages and this file has two. The codes are distinct on purpose:
+   "the answer timed out", "the build is busy" and "something went wrong" are three different situations and
+   the person's next move differs, so collapsing them into one would be a lie told for tidiness. */
+const jsonReply = (text, src, code, retrySeconds) => new Response(JSON.stringify({
+  choices: [{ message: { content: text } }],
+  ...(code ? { lucid_code: code } : {}),
+  ...(retrySeconds ? { retry_seconds: retrySeconds } : {}),
+}), { headers: { ...CORS, 'content-type': 'application/json', 'x-lucid-source': src } });
 const sseOf = (stream, src) => new Response(stream, { headers: { ...CORS, 'content-type': 'text/event-stream', 'x-lucid-source': src } });
 
 
@@ -433,7 +442,7 @@ const sseTextOf = (text, src) => new Response(
   { headers: { ...CORS, 'content-type': 'text/event-stream', 'x-lucid-source': src } });
 const buildBusy = (ar) => new Response(JSON.stringify({ choices: [{ message: { content: ar
   ? 'البناء مشغول دلوقتي. استنى دقيقة وابعت تاني.'
-  : 'The build is busy right now. Give it a minute and ask again.' } }] }),
+  : 'The build is busy right now. Give it a minute and ask again.' } }], lucid_code: 'build_busy' }),
   { headers: { ...CORS, 'content-type': 'application/json', 'x-lucid-source': 'build-unavailable', 'x-lucid-build': 'unavailable', 'cache-control': 'no-store' } });
 
 /* Gemini first for builds: its quota is its own, while Workers AI is a 10,000-neuron daily pool
@@ -1680,7 +1689,7 @@ export default {
       if (lm && (lm.over || lm.unavailable)) return limitReply(lm, body);
       const counted = lm ? { 'x-lucid-used': String(lm.used), 'x-lucid-limit': String(lm.limit),
                              'access-control-expose-headers': 'x-lucid-used, x-lucid-limit' } : {};
-      try { return withHeaders(await brain(env, body, ctx), counted); } catch (e) { return jsonReply('Something went wrong. Please try again.', 'error'); }
+      try { return withHeaders(await brain(env, body, ctx), counted); } catch (e) { return jsonReply('Something went wrong. Please try again.', 'error', 'something_went_wrong'); }
     }
     if (url.pathname === '/api/search') return handleSearch(url);
     if (url.pathname === '/api/tts') return handleTts(url, env, ctx);

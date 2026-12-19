@@ -1488,7 +1488,20 @@ async function* callProvider(provider, model, messages, signal) {
         const ct = res.headers.get('content-type') || '';
         if (ct.includes('application/json')) {
           const j = await res.json();
-          const txt = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
+          /* The worker sends a code, not a sentence: see the note above jsonReply in _worker.js. The words a
+             person reads come from the pack they already have, so a timeout reads in Pashto or Bengali the way
+             the rest of the interface does instead of in the two languages the worker knows. A wait, when the
+             worker reports one, is shown as a clock rather than as words, because a countdown needs no
+             translating. The codes stay distinct even where they render alike today: "the answer timed out",
+             "the build is busy" and "something went wrong" are different situations and will read differently
+             as the packs grow the strings for them. */
+          const codeTxt = (c) => {
+            const secs = Number(c.retry_seconds || 0);
+            const wait = secs > 0 ? ' · ' + Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0') : '';
+            return t('Try again') + wait;
+          };
+          const txt = j.lucid_code ? codeTxt(j)
+            : ((j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '');
           if (!txt) { lastErr.push('empty'); continue; }
           if (src === 'badge') setLink('failing'); else setLink('ok');
           yield txt; return;
