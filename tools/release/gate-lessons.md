@@ -4051,3 +4051,26 @@ id with the payload's web_build and with the page the site serves. Do that on th
 the artifact, because the published bytes are what a person installs. The hash in the release's own
 .sha256 asset is worth checking against the downloaded file - it proves the download is intact - but it
 is not a comparison across runs.
+
+## A read that degrades quietly costs fifteen seconds and looks like nothing.
+
+Measured 2026-12-19 on the download router. `/version/<product>/<os>` reads the release list to cross-check
+the document it serves from, and that read carries an 8000ms ceiling. When it hit the ceiling it did not
+fail, and that was the defect: it returned a null the route could live with, so the answer was correct, the
+status was 200, nothing was logged as an error, and the only trace of it was a person's first click after a
+quiet spell taking 14.63 seconds. Traced under control, the read spent 8002ms and reported `outcome: ok`.
+
+  a degradation that succeeds quietly is the most expensive kind: it never appears in a failure count, it
+  never turns a gate red, and the only instrument that sees it is the one measuring what a person waits.
+
+The same shape, four times in one night, and it is worth naming as one family: a check that passes its own
+plant and therefore measures nothing; a version document that names a build and a digest but no release, so
+the comparison reads in step; a fill of "" reported as `{"filled":true}`; and now a slow read that answers
+null instead of failing. Each one succeeded, each one was invisible, and each one cost real time - a
+workflow that warmed nothing, a product that was never being checked, a near-miss on a live secret, and
+fifteen seconds on every first click.
+
+  when a fallback is added, the fallback is a state and has to say so. "It answered anyway" is not the same
+  as "it answered": the route now serves the row and names `cross_check: "not_answered"`, because the one
+  thing it must never do is quietly decide that an unverified answer is a verified one.
+
