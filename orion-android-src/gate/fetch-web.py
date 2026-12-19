@@ -682,6 +682,23 @@ for _i in icon_ids:
             want_icons.append(_n)
 
 
+def _site_status(name, why):
+    """A refused icon, with the one fact that says whose fault it is.
+
+    Whether the site's own manifest names the path decides which of two very different things happened: a
+    file the site lists and does not serve (the site is serving less than it says), or a path no manifest
+    ever named (this build asked for a file the shell never published). Measured 2026-12-19: 29 404s on
+    assets/face-*/{forge,sentrix,redline,legal,lucid,prism,cortex,eon}-*.svg, none of which had ever been in
+    the tree or in a manifest, killed every ORION desktop leg for a day and a half and read as the site
+    being broken. The fetch refuses either way; the line now says which one it is.
+    """
+    if name in SERVED_FILES:
+        return ('%s (%s; the site\'s manifest names this path, so the site is serving less than it lists)'
+                % (name, why))
+    return ('%s (%s; the site\'s manifest does not name this path, so the page asks for a file the site never '
+            'published)' % (name, why))
+
+
 with ThreadPoolExecutor(max_workers=16) as pool:
     got = list(pool.map(take, want_icons))
 
@@ -695,7 +712,7 @@ for name, body, why, kind in got:
         if kind == 'transport':
             unreachable_icons.append('%s (%s)' % (name, why))
         else:
-            bad.append('%s (%s)' % (name, why))
+            bad.append(_site_status(name, why))
         continue
     head = body[:200].lstrip().lower()
     if not (head.startswith(b'<svg') or head.startswith(b'<?xml')):

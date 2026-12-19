@@ -386,17 +386,17 @@ jobs:
           fi
           FETCH_LOG=$(mktemp)
           if ! python3 "$FETCHER" "$SITE" work/renderer > "$FETCH_LOG" 2>&1; then
-            # The old wording said the fetch "did not complete", which read as a network failure every time
-            # the fetcher finished its work and refused one file for differing from the manifest. The
-            # fetcher's own lines say which happened, so this line no longer guesses.
-            if grep -q 'did not match the tested build\|sha256 differs\|served HTML under' "$FETCH_LOG"; then
-              echo "FAIL: the fetcher reached $SITE and refused the tree it fetched - the site answered, and the files below differ from the manifest this build was pinned to. The fetcher said:"
-            elif grep -q 'request failed' "$FETCH_LOG"; then
-              echo "FAIL: the fetcher could not fetch some files from $SITE - the requests themselves failed. The fetcher said:"
-            else
-              echo "FAIL: the fetcher exited without saying which files it compared, so neither the site nor the tree can be blamed from this output. The fetcher said:"
-            fi
-            tail -30 "$FETCH_LOG"
+            # THE FETCHER'S OWN LINE IS THE CLASSIFICATION. This used to guess from three markers the fetcher
+            # no longer prints ('sha256 differs', 'request failed'), so every failure fell through to "exited
+            # without saying which files it compared" - which was simply false on 2026-12-19: the fetcher had
+            # printed all 29 paths it refused and the wrapper told the reader it had said nothing, sending the
+            # next person to look at the site instead of at the list. A gate that reports its subject as
+            # silent when the subject spoke is worse than no gate, so the subject's own first line is quoted
+            # and its whole output printed, untruncated: the fetcher already caps the list it prints.
+            said=$(grep -m1 -E '^(FAIL|COULD-NOT-RUN):' "$FETCH_LOG" || true)
+            echo "::error::${said:-the fetcher exited with no FAIL or COULD-NOT-RUN line, so its output below is the whole record of why}"
+            echo "the fetcher said, in full:"
+            cat "$FETCH_LOG"
             # Which of the three it was, from this machine: the site answered an error, answered nothing, or
             # this runner could not reach it. A later attempt succeeding is the finding - see gate-common.
             bash "$GITHUB_WORKSPACE/gate-common/probe-site.sh" "$SITE" 3 5 || true
@@ -888,17 +888,17 @@ jobs:
           fi
           FETCH_LOG=$(mktemp)
           if ! python3 "$FETCHER" "$SITE" work/renderer > "$FETCH_LOG" 2>&1; then
-            # The old wording said the fetch "did not complete", which read as a network failure every time
-            # the fetcher finished its work and refused one file for differing from the manifest. The
-            # fetcher's own lines say which happened, so this line no longer guesses.
-            if grep -q 'did not match the tested build\|sha256 differs\|served HTML under' "$FETCH_LOG"; then
-              echo "FAIL: the fetcher reached $SITE and refused the tree it fetched - the site answered, and the files below differ from the manifest this build was pinned to. The fetcher said:"
-            elif grep -q 'request failed' "$FETCH_LOG"; then
-              echo "FAIL: the fetcher could not fetch some files from $SITE - the requests themselves failed. The fetcher said:"
-            else
-              echo "FAIL: the fetcher exited without saying which files it compared, so neither the site nor the tree can be blamed from this output. The fetcher said:"
-            fi
-            tail -30 "$FETCH_LOG"
+            # THE FETCHER'S OWN LINE IS THE CLASSIFICATION. This used to guess from three markers the fetcher
+            # no longer prints ('sha256 differs', 'request failed'), so every failure fell through to "exited
+            # without saying which files it compared" - which was simply false on 2026-12-19: the fetcher had
+            # printed all 29 paths it refused and the wrapper told the reader it had said nothing, sending the
+            # next person to look at the site instead of at the list. A gate that reports its subject as
+            # silent when the subject spoke is worse than no gate, so the subject's own first line is quoted
+            # and its whole output printed, untruncated: the fetcher already caps the list it prints.
+            said=$(grep -m1 -E '^(FAIL|COULD-NOT-RUN):' "$FETCH_LOG" || true)
+            echo "::error::${said:-the fetcher exited with no FAIL or COULD-NOT-RUN line, so its output below is the whole record of why}"
+            echo "the fetcher said, in full:"
+            cat "$FETCH_LOG"
             # Which of the three it was, from this machine: the site answered an error, answered nothing, or
             # this runner could not reach it. A later attempt succeeding is itself the finding.
             bash "$GITHUB_WORKSPACE/gate-common/probe-site.sh" "$SITE" 3 5 || true
@@ -1264,17 +1264,17 @@ jobs:
           fi
           FETCH_LOG=$(mktemp)
           if ! python3 "$FETCHER" "$SITE" work/renderer > "$FETCH_LOG" 2>&1; then
-            # The old wording said the fetch "did not complete", which read as a network failure every time
-            # the fetcher finished its work and refused one file for differing from the manifest. The
-            # fetcher's own lines say which happened, so this line no longer guesses.
-            if grep -q 'did not match the tested build\|sha256 differs\|served HTML under' "$FETCH_LOG"; then
-              echo "FAIL: the fetcher reached $SITE and refused the tree it fetched - the site answered, and the files below differ from the manifest this build was pinned to. The fetcher said:"
-            elif grep -q 'request failed' "$FETCH_LOG"; then
-              echo "FAIL: the fetcher could not fetch some files from $SITE - the requests themselves failed. The fetcher said:"
-            else
-              echo "FAIL: the fetcher exited without saying which files it compared, so neither the site nor the tree can be blamed from this output. The fetcher said:"
-            fi
-            tail -30 "$FETCH_LOG"
+            # THE FETCHER'S OWN LINE IS THE CLASSIFICATION. This used to guess from three markers the fetcher
+            # no longer prints ('sha256 differs', 'request failed'), so every failure fell through to "exited
+            # without saying which files it compared" - which was simply false on 2026-12-19: the fetcher had
+            # printed all 29 paths it refused and the wrapper told the reader it had said nothing, sending the
+            # next person to look at the site instead of at the list. A gate that reports its subject as
+            # silent when the subject spoke is worse than no gate, so the subject's own first line is quoted
+            # and its whole output printed, untruncated: the fetcher already caps the list it prints.
+            said=$(grep -m1 -E '^(FAIL|COULD-NOT-RUN):' "$FETCH_LOG" || true)
+            echo "::error::${said:-the fetcher exited with no FAIL or COULD-NOT-RUN line, so its output below is the whole record of why}"
+            echo "the fetcher said, in full:"
+            cat "$FETCH_LOG"
             # Which of the three it was, from this machine: the site answered an error, answered nothing, or
             # this runner could not reach it. A later attempt succeeding is itself the finding.
             bash "$GITHUB_WORKSPACE/gate-common/probe-site.sh" "$SITE" 3 5 || true
