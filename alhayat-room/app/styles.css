@@ -905,3 +905,22 @@ body:not(.gated) #credit{display:none}
 html[dir="rtl"] .run svg,
 html[dir="rtl"] .runbtn svg,
 html[dir="rtl"] .send svg{transform:scaleX(-1)}
+
+/* ---------- nothing blue, ever ----------
+   The browser draws two things the app never asked for: a translucent blue box over whatever is tapped
+   (-webkit-tap-highlight-color) and its own blue ring around the control that has focus. He asked for
+   neither - "مش عايز لما اضغط على زر يجيب علامة الدولية بالازرق" - so both are removed here, once, in the
+   sheet every screen loads. It is a rule rather than a patch: a screen added later cannot bring the blue
+   back by forgetting to say so.
+   What replaces them belongs to the app. A press keeps the Lift the buttons already carry (the control
+   drops and loses its shadow). Keyboard focus gets a ring in the accent colour, drawn outside the control
+   so it never moves the layout. */
+*{-webkit-tap-highlight-color:transparent}
+*:focus{outline:none}
+:where(button,a,[role="button"],[tabindex],summary,input,select,textarea):focus-visible{
+  outline:2px solid var(--accent);
+  outline-offset:2px;
+  border-radius:10px;
+}
+:where(button,a,[role="button"],[tabindex],summary):focus:not(:focus-visible){outline:none}
+::-moz-focus-inner{border:0;padding:0}

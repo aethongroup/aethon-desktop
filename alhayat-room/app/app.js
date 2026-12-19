@@ -501,7 +501,7 @@ function connect() {
 function viewRoom() {
   const vals = [1, 4, 9, 16, 25];
   return `
-  <div class="hd"><div class="hbrand"><img class="cmark" src="brand/alhayat-mark.png" alt=""><div><h1>الحياة</h1><span class="lic">${t("licence")}</span></div></div>
+  <div class="hd"><div class="hbrand"><img class="cmark" src="brand/alhayat-mark-148.png" alt=""><div><h1>الحياة</h1><span class="lic">${t("licence")}</span></div></div>
     <span class="live"><b>${Math.max(state.room.people.length, 1)}</b> ${t("live")}</span></div>
   <div class="ppl">${state.room.people.length
     ? state.room.people.map((p) => {
@@ -746,7 +746,7 @@ function viewSettings() {
       <button class="go" id="checkBtn">${t("check_updates")}</button></div>
   </section>
   <section class="card" style="margin-top:14px">
-    <div class="row"><div class="tx"><b>${t("about_name")}</b><small>${t("licence")}</small></div><img class="cmark sm" src="brand/alhayat-mark.png" alt=""></div>
+    <div class="row"><div class="tx"><b>${t("about_name")}</b><small>${t("licence")}</small></div><img class="cmark sm" src="brand/alhayat-mark-148.png" alt=""></div>
     <div class="row" style="border-bottom:0"><div class="tx"><b>${t("updates")}</b><small>${t("about_hint")}</small></div></div>
   </section>
   ${state.avatars ? avatarSheet() : ""}
@@ -760,7 +760,7 @@ function viewWelcome() {
      A name and PIN that match an account sign in; a name that has no account yet creates one and signs in.
      There is no second confirmation screen, and the room is the next screen rather than a button here. */
   return `<div class="wel">
-    <div class="wel-h"><img class="cmark" src="brand/alhayat-mark.png" alt=""><h1>الحياة</h1><span class="lic">${t("licence")}</span></div>
+    <div class="wel-h"><img class="cmark" src="brand/alhayat-mark-148.png" alt=""><h1>الحياة</h1><span class="lic">${t("licence")}</span></div>
     <div class="card wel-card">
       <input id="nameIn" class="namein" placeholder="${t("name_ph")}" maxlength="40" autocomplete="username">
       <input id="pinIn" class="namein" placeholder="${t("pin_ph")}" inputmode="numeric" maxlength="8" autocomplete="current-password">
@@ -1138,6 +1138,7 @@ function render() {
 }
 
 function go(r) {
+  if (needsContent(r) && !window.CONTENT) { ensureContent().then(() => go(r)).catch(() => {}); return; }
   const from = sectionOf(state.route), to = sectionOf(r);
   let jump = null;
   if (to === r && from !== to) {                    // entering a section by its own nav button
@@ -1605,6 +1606,27 @@ function toast(msg) {
   setTimeout(() => el.remove(), 2200);
 }
 
+/* ---------- the course, fetched when it is wanted ---------- */
+/* content.js is the course itself: 158 KB of subjects, units and lessons, and the door reads none of it.
+   It used to be a <script> in the document, so the door could not paint until the whole course had been
+   downloaded and parsed. It is fetched after the first screen is up and every screen that needs it waits
+   for it, so a phone on a slow connection gets the door first and the course a moment later. */
+let contentLoad = null;
+function ensureContent() {
+  if (window.CONTENT) return Promise.resolve();
+  if (!contentLoad) {
+    contentLoad = new Promise((res, rej) => {
+      const el = document.createElement("script");
+      el.src = "content.js";
+      el.onload = () => res();
+      el.onerror = () => { contentLoad = null; rej(new Error("content.js did not load")); };
+      document.head.appendChild(el);
+    });
+  }
+  return contentLoad;
+}
+const needsContent = (r) => String(r || "").split("/")[0] !== "welcome";
+
 /* ---------- boot ---------- */
 function boot() {
   if (location.hash) state.route = location.hash.replace(/^#\//, "") || "room";
@@ -1613,7 +1635,16 @@ function boot() {
   const savedView = state.view[sectionOf(state.route)];
   if (savedView && savedView.route === state.route) pendingScroll = savedView.scroll || 0;   // a reload lands where he was
   render();
-  setTimeout(() => document.getElementById("splash").classList.add("gone"), 1250);   // the opening settles at ~1.08 s, then the fade
+  /* The splash leaves when the first screen is painted, not after a fixed wait. It used to be a 1,250 ms
+     timer: measured on a mid-range phone profile the door was ready at 566 ms and the person sat looking at
+     the opening until 1,791 ms - 1.2 s of waiting while nothing was loading. The opening still plays; it
+     just stops holding the app back. The floor keeps the mark from blinking for a frame on a fast device. */
+  const born = performance.now();
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    const left = Math.max(0, 600 - (performance.now() - born));
+    setTimeout(() => { const el = document.getElementById("splash"); if (el) el.classList.add("gone"); }, left);
+  }));
+  ensureContent().then(() => { if (needsContent(state.route)) render(); }).catch(() => {});
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("sw.js").then((reg) => {
       reg.addEventListener("updatefound", () => {

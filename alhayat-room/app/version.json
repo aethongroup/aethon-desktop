@@ -1,13 +1,13 @@
 {
-  "version": "1.5.29",
+  "version": "1.5.30",
   "date": "2026-12-19",
   "notes": {
-    "ar": "الدخول بقى باب واحد: تكتب اسمك والـ PIN وتدخل. لو الاسم جديد، الحساب بيتعمل وبتدخل على طول.\nوالسطر اللي تحت بقى ليه مكانه، فمش بيغطي آخر حاجة في الشاشة.",
-    "en": "One way in: type your name and PIN and enter. A new name makes the account and goes straight in.\nThe credit line has its own band now, so it no longer sits over the last card on a screen."
+    "ar": "الفتح بقى أسرع: الباب بيظهر الأول والمنهج بيحمّل وراه. الزر مبقالوش مربع أزرق عند اللمس، والتركيز بقى بلون التطبيق. والسجل بقى نضيف من غير طلبات فاشلة.",
+    "en": "It opens faster: the door paints first and the course loads behind it. A tapped button no longer draws a blue box, and focus uses the app's own colour. The console is clean."
   },
-  "versionCode": 10529,
-  "versionName": "1.5.29",
-  "webVersion": "1.5.29",
+  "versionCode": 10530,
+  "versionName": "1.5.30",
+  "webVersion": "1.5.30",
   "size": 3756797,
   "sha256": "d08bcfd32fcb2efddc72deb946cde1719b6f72f2f0f2f1188de699145a5cbfba",
   "apk": "https://github.com/aethongroup/aethon-desktop/releases/download/alhayat-room-android-v1.5.29/AlHayat-Room-1.5.29.apk"
