@@ -42,7 +42,12 @@ on:
       token_secret:
         description: 'Name of the stored secret used to read that repository'
         required: false
-        default: 'FORGE_ORG_READ_TOKEN'
+        # RELEASE_TOKEN, because FORGE_ORG_READ_TOKEN stopped being able to read aethongroup/overdrive on
+        # 2026-12-19: the same step succeeded at 03:50 and failed at 06:33 with "could not read Username for
+        # 'https://github.com'". Measured 09:08 with .github/workflows/token-reach-probe.yml, which asks by
+        # using each secret: RELEASE_TOKEN -> aethongroup/overdrive READ-OK, FORGE_ORG_READ_TOKEN -> REFUSED.
+        # The input stays, so a future credential can be named without editing this file.
+        default: 'RELEASE_TOKEN'
         type: string
       expected_cert:
         description: 'The signing certificate SHA-256 that published REDLINE builds carry; the audit refuses any other'
