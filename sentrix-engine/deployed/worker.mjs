@@ -7091,7 +7091,7 @@ __name222222222(alert, "alert");
 __name2222222222(alert, "alert");
 __name22222222222(alert, "alert");
 __name222222222222(alert, "alert");
-var VERSION = "2.1.4";
+var VERSION = "2.1.5";
 var CHANGELOG_TEXT = `## 2.1.3 - 2026-12-05
 - The email-not-verified badge no longer sits next to an admin, and it now says what it really does: sending nodes stay off in that workspace until the email is verified // \u0634\u0627\u0631\u0629 \xAB\u0627\u0644\u0625\u064A\u0645\u064A\u0644 \u063A\u064A\u0631 \u0645\u0624\u0643\u062F\xBB \u0645\u0627\u0628\u0642\u062A\u0634 \u062C\u0646\u0628 \u0627\u0644\u0623\u062F\u0645\u0646\u060C \u0648\u0628\u0642\u062A \u0628\u062A\u0642\u0648\u0644 \u0627\u0644\u0644\u064A \u0628\u064A\u0639\u0645\u0644\u0647 \u0641\u0639\u0644\u0627\u064B: \u0625\u0631\u0633\u0627\u0644 \u0627\u0644\u0631\u0633\u0627\u0626\u0644 \u0628\u064A\u062A\u0648\u0642\u0641 \u0641\u064A \u0627\u0644\u0648\u0631\u0643 \u0633\u0628\u064A\u0633 \u062F\u0647 \u0644\u062D\u062F \u0645\u0627 \u0627\u0644\u0625\u064A\u0645\u064A\u0644 \u064A\u062A\u0623\u0643\u062F
 ## 2.1.2 - 2026-12-05
