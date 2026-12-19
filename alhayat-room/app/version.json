@@ -7,5 +7,8 @@
   },
   "versionCode": 10536,
   "versionName": "1.5.36",
-  "webVersion": "1.5.36"
+  "webVersion": "1.5.36",
+  "size": 2867475,
+  "sha256": "cebc1aea22c4e6aa1e704f565752b55e967027a68695e1417e3eca2ee9e95cf3",
+  "apk": "https://github.com/aethongroup/aethon-desktop/releases/download/alhayat-room-android-v1.5.36/AlHayat-Room-1.5.36.apk"
 }
