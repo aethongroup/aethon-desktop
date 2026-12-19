@@ -454,12 +454,15 @@ jobs:
             echo "COULD-NOT-RUN: the payload manifest does not name its build id, so what the APK packs was not measured"
             exit 3
           fi
-          CARRIER=$(unzip -Z1 "$APK" | grep -E '(^|/)sw\.js$' | head -1)
+          # `|| true` because a grep that finds nothing exits 1 and, under pipefail, that would end the
+          # step before the guard below could say what it could not read - the failure would look like a
+          # broken step rather than a named absence. Run 50427994855 died exactly that way.
+          CARRIER=$(unzip -Z1 "$APK" | grep -E '(^|/)sw\.js$' | head -1 || true)
           if [ -z "$CARRIER" ]; then
             echo "COULD-NOT-RUN: the APK carries no sw.js, so the page's build id cannot be read from its bytes"
             exit 3
           fi
-          GOT=$(unzip -p "$APK" "$CARRIER" | grep -oE 'const C="forge-v[0-9a-z]+"' | head -1 | sed -E 's/.*forge-(v[0-9a-z]+)".*/\1/')
+          GOT=$(unzip -p "$APK" "$CARRIER" | grep -oE 'const C="forge-v[0-9a-z]+"' | head -1 | sed -E 's/.*forge-(v[0-9a-z]+)".*/\1/' || true)
           echo "the APK's own page: $CARRIER carries ${GOT:-nothing}; the payload is $WANT"
           if [ "$GOT" != "$WANT" ]; then
             echo "FAIL: the APK packages $CARRIER carrying ${GOT:-nothing} and the payload it was built from is $WANT, so this APK is not the page that was packed"
