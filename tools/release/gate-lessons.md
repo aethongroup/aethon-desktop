@@ -4210,3 +4210,21 @@ reads as someone covering something up:
           When a red says an object is missing, first ask whether this run has created it yet: a step that
           verifies a ref, a tag or a URL that the next step is what creates will always fail, and the red
           will be read as the product's fault every time.
+## A suite that cannot say how many cases it should run cannot tell "all passed" from "none ran"
+
+  MEASURED 2026-12-19, three times in one day, three different checks:
+    - the hub check counted a cached verdict as proof, so "73 links serve bytes" included 38 rows nobody
+      had read in 24h;
+    - the shared stamper's self-test printed PASS while its six new cases sat behind an early return and
+      never ran;
+    - an early `const expected = ...` line read three arrays declared below it, so the count that was
+      meant to catch exactly this died on a temporal dead zone.
+  WHY     Every one of those is the same shape: the instrument had no idea what a complete run looks like,
+          so a run with cases missing from it was indistinguishable from a run where they all passed. A
+          green from such a check is a statement about the code path that happened to execute.
+  RULE    A self-test declares how many cases should run, counts the ones that do, prints the number, and
+          fails when fewer ran. `stamp-build.mjs --self-test` now ends "22 cases ran and passed (8 version,
+          8 authority, 6 build-follows)" and refuses with "FAIL 22 case(s) ran and 23 are declared, so
+          'all passed' is not something this run can say" - proved by planting the extra case. The same
+          rule for a data check: the output names how many rows were read, how many were assumed, and how
+          many were not read at all, and only the read ones are counted as agreement.
