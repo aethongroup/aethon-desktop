@@ -7,6 +7,10 @@ Arabic because that is the content, not the interface. The rule encoded an assum
 Arabic on screen is UI, and on this app it is false - so it read "the switch did not change the page"
 on a build where the switch had turned the chrome English (Latin text nodes 2 to 413).
 
+Content is exempt when the app marks it [data-content], and that marker is what the row reads: a dhikr
+inside a button is the phrase the person recites, not a label the app wrote, and it is six words long so a
+length rule could never tell it from chrome. An unmarked Arabic string inside a control is still a defect.
+
 What it asserts now, per the owner's decision on 2026-12-11: every chrome string the app itself wrote
 - menus, buttons, labels, settings, the reciter control, anything interactive or navigational - is in
 the target language, and no chrome string contains an Arabic character. Content is exempt and the row
@@ -48,9 +52,15 @@ JS = r"""
             '[onclick], [data-i18n], .btn, [class*="btn"], [class*="tab"], [class*="chip"], ' +
             '[class*="menu"], [class*="label"]';
   var seen = [];
+  /* Content inside a control is not chrome. A dhikr button carries the phrase it is counting in
+     Arabic in every language - that is the text the person recites, not a label the app wrote - and
+     exempting content by length alone missed it, because a dhikr is six words. The marker is explicit
+     so the app states which strings are content instead of the gate guessing from their size. */
+  var isContent = function (e) { try { return !!(e.closest && e.closest('[data-content]')); } catch (x) { return false; } };
   var els = document.querySelectorAll(sel);
   for (var i = 0; i < els.length; i++) {
     var e = els[i];
+    if (isContent(e)) continue;
     var t = (e.tagName === 'INPUT' || e.tagName === 'SELECT')
       ? (e.getAttribute('placeholder') || (e.options && e.selectedIndex >= 0 ? e.options[e.selectedIndex].textContent : '') || '')
       : (e.innerText || e.textContent || '');
@@ -63,6 +73,7 @@ JS = r"""
   var sels = document.querySelectorAll('select');
   for (var j = 0; j < sels.length; j++) {
     for (var k = 0; k < sels[j].options.length; k++) {
+      if (isContent(sels[j])) continue;
       var ot = (sels[j].options[k].textContent || '').replace(/\s+/g, ' ').trim();
       if (ot && ot.length <= 120) opts.push({tag: 'option', role: '', text: ot});
     }
