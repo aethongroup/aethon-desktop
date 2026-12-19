@@ -814,13 +814,19 @@ jobs:
           # notification, sets an alarm, or starts itself at boot. A gate that forbids what the product
           # now needs, with a comment saying it was removed on purpose, is a check that has outlived its
           # reason - and this one had.
+          # 2026-12-19, and this loop is inverted rather than deleted: the owner asked for the adhan to work,
+          # was shown the shape (off by default, one exact alarm and one notification per prayer, nothing
+          # left running), and said "اعمله". So the three permissions the adhan needs are now REQUIRED to be
+          # declared, and a build that has lost one of them cannot deliver what he approved - the adhan would
+          # go silent or fire at the wrong time and nothing here would say so. The old direction was right for
+          # the product that had no alarm; this direction is right for the one he asked for.
           for P in android.permission.POST_NOTIFICATIONS android.permission.SCHEDULE_EXACT_ALARM \
                    android.permission.RECEIVE_BOOT_COMPLETED; do
-            if grep -q "name='$P'" /tmp/new-perms.txt; then
-              echo "FAIL: this build declares $P, which Nur removed on purpose - the adhan plays in the page and needs no background path"; cat /tmp/new-perms.txt; exit 1
+            if ! grep -q "name='$P'" /tmp/new-perms.txt; then
+              echo "FAIL: this build does not declare $P, which the adhan the owner approved on 2026-12-19 needs: without it the notification, the exact time or the re-arm after a restart silently goes missing"; cat /tmp/new-perms.txt; exit 1
             fi
           done
-          echo "PASS: none of the three background permissions is declared (FOREGROUND_SERVICE_MEDIA_PLAYBACK is back on purpose, see .github/android-permissions/nur.txt)"
+          echo "PASS: the three adhan permissions are declared (POST_NOTIFICATIONS, SCHEDULE_EXACT_ALARM, RECEIVE_BOOT_COMPLETED), and each has a reason in .github/android-permissions/nur.txt"
           # And the components those permissions existed for: a service that plays the adhan, or a
           # receiver that wakes the app to schedule it. Read from the built APK's manifest, not from the
           # source tree, because the merge is what ships.
@@ -855,7 +861,20 @@ jobs:
           #   AfterUpdateReceiver - the app comes back after its own update. Android kills the process
           #     when the package is replaced and MY_PACKAGE_REPLACED is the only broadcast that says so.
           #     Not exported: the system is the only sender. Added fleet-wide on 2026-12-14.
-          ALLOWED_COMPONENTS=$(printf '%s\n' 'com.aethon.nur.PlaybackService' 'com.aethon.nur.AfterUpdateReceiver')
+          #   AdhanService - plays the adhan, and exists only while the adhan is being heard: the alarm
+          #     starts it, the end of the recording or a swipe of its notification stops it, and between
+          #     prayers it does not exist. The owner asked for the adhan on 2026-12-11, was told on
+          #     2026-12-11 18:15 that no program of his should sit in the background, and on 2026-12-19
+          #     approved this one exception in this one shape: off by default, one notification per
+          #     prayer, nothing left running.
+          #   AdhanReceiver - the landing place of one exact alarm per prayer. It hands the prayer to
+          #     AdhanService and returns; it holds nothing and waits for nothing.
+          #   AdhanBootReceiver - re-arms after a restart or an update, because Android drops alarms on
+          #     both and an adhan that stops after a reboot is worse than one never offered. It arms and
+          #     returns. Exported only for BOOT_COMPLETED, MY_PACKAGE_REPLACED and QUICKBOOT_POWERON,
+          #     which are protected broadcasts no other app can send.
+          ALLOWED_COMPONENTS=$(printf '%s\n' 'com.aethon.nur.PlaybackService' 'com.aethon.nur.AfterUpdateReceiver' \
+            'com.aethon.nur.AdhanService' 'com.aethon.nur.AdhanReceiver' 'com.aethon.nur.AdhanBootReceiver')
           # The one comparison, used by the real check and by the fixtures below, so the fixtures prove
           # the code that runs rather than a copy of it.
           unexpected_components() {
@@ -866,13 +885,16 @@ jobs:
           # has written a reason for - must be refused by name, or this step fails before it reads the APK.
           fixture_fail() { echo "FAIL: the component rule did not behave as written - $*"; exit 1; }
           FIXTURE_ONE=$(printf '%s\n' 'com.aethon.nur.PlaybackService')
-          FIXTURE_TWO=$(printf '%s\n' 'com.aethon.nur.PlaybackService' 'com.aethon.nur.AfterUpdateReceiver')
-          FIXTURE_THREE=$(printf '%s\n' 'com.aethon.nur.PlaybackService' 'com.aethon.nur.AfterUpdateReceiver' 'com.aethon.nur.AdhanService')
+          FIXTURE_TWO=$(printf '%s\n' 'com.aethon.nur.PlaybackService' 'com.aethon.nur.AfterUpdateReceiver' \
+            'com.aethon.nur.AdhanService' 'com.aethon.nur.AdhanReceiver' 'com.aethon.nur.AdhanBootReceiver')
+          FIXTURE_THREE=$(printf '%s\n' 'com.aethon.nur.PlaybackService' 'com.aethon.nur.AfterUpdateReceiver' \
+            'com.aethon.nur.AdhanService' 'com.aethon.nur.AdhanReceiver' 'com.aethon.nur.AdhanBootReceiver' \
+            'com.aethon.nur.SomeFutureService')
           [ -z "$(unexpected_components "$FIXTURE_ONE")" ] || fixture_fail "PlaybackService on its own was treated as unexpected"
-          [ -z "$(unexpected_components "$FIXTURE_TWO")" ] || fixture_fail "the two allowed names together were treated as unexpected"
+          [ -z "$(unexpected_components "$FIXTURE_TWO")" ] || fixture_fail "the five allowed names together were treated as unexpected"
           FIXTURE_REFUSED=$(unexpected_components "$FIXTURE_THREE")
-          [ "$FIXTURE_REFUSED" = 'com.aethon.nur.AdhanService' ] || fixture_fail "a third component was not refused by name (it said: ${FIXTURE_REFUSED:-nothing})"
-          echo "component rule proved on three fixtures: both allowed names pass, a third is refused by name"
+          [ "$FIXTURE_REFUSED" = 'com.aethon.nur.SomeFutureService' ] || fixture_fail "a sixth component was not refused by name (it said: ${FIXTURE_REFUSED:-nothing})"
+          echo "component rule proved on three fixtures: the allowed names pass, a sixth is refused by name"
           NUR_COMPONENTS=$(grep -E -A3 'E: (service|receiver)' "$MANIFEST" | grep -o 'com\.aethon\.nur[A-Za-z0-9_.]*' | sort -u || true)
           OTHERS=$(unexpected_components "$NUR_COMPONENTS")
           if [ -n "$OTHERS" ]; then
@@ -881,7 +903,9 @@ jobs:
             grep -E -A3 'E: (service|receiver)' "$MANIFEST" | head -20
             exit 1
           fi
-          if printf '%s\n' "$NUR_COMPONENTS" | grep -qx 'com\.aethon\.nur\.PlaybackService'; then
+          if printf '%s\n' "$NUR_COMPONENTS" | grep -qx 'com\.aethon\.nur\.AdhanService'; then
+            echo "PASS: the services and receivers of Nur's own are the two players, which exist only while audio plays, and the two adhan receivers, which arm and return"
+          elif printf '%s\n' "$NUR_COMPONENTS" | grep -qx 'com\.aethon\.nur\.PlaybackService'; then
             echo "PASS: the only service or receiver of Nur's own is PlaybackService, which exists only while audio plays"
           else
             echo "PASS: no service and no receiver of Nur's own in the built APK"
