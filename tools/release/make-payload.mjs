@@ -347,6 +347,13 @@ const stampVersion = (dir, version) => {
   }
   if (args['page-commit']) doc.source_commit = args['page-commit'];
   if (args['packer-commit']) doc.packed_by_commit = args['packer-commit'];
+  /* A payload packed without being measured against the live site says so in the artifact, not only in the
+     run log. The release body carries the same sentence; a manifest that read like a measured one would be
+     the quiet version of a check that did not look. */
+  if (args['unmeasured-reason']) {
+    doc.freshness = 'unmeasured';
+    doc.unmeasured_reason = args['unmeasured-reason'];
+  }
   fs.writeFileSync(f, JSON.stringify(doc) + '\n');
   const back = JSON.parse(fs.readFileSync(f, 'utf8'));
   if (back.version !== version) fail(`${f} does not carry version ${version} after writing it: ${JSON.stringify(back.version)}`);
