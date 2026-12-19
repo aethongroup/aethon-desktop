@@ -141,6 +141,10 @@ print('PRESENT ' + ' '.join(present))
 print('MISSING ' + ' '.join(missing))
 for p in missing:
     print('WHY %s %s' % (p, why[p]))
+# What the refusal needs to be actionable: the suffixes this family declares for the platform, and the
+# file names the release actually carries. A naming mismatch and a real gap look identical without both.
+print('LOOKFOR ' + ' '.join('%s=%s' % (p, ','.join(patterns.get(p, []))) for p in missing))
+print('HAVE ' + ' '.join(n for n, sz in sized))
 PY
 )
 case "$SET" in
@@ -185,7 +189,7 @@ print(" ".join(sorted(re.findall(r"^- \*\*([a-z]+): MISSING\*\*", m.group(1), re
   if [ "$BLOCK_MISSING" = "NOBLOCK" ]; then
     echo "WAITING: $TAG is missing $MISSING and its body carries no platform set at all. Nothing was published."
     echo "  Run: tools/release/annotate-platforms.sh $TAG --repo $REPO"
-    echo "  A page that carries a platform set may be public with a leg absent; one that says nothing may not."
+    echo "  A page that carries a platform set may not be public with a leg absent, and one that says nothing may not either."
     exit 3
   fi
   if [ "$BLOCK_MISSING" != "$WANT" ]; then
@@ -195,8 +199,21 @@ print(" ".join(sorted(re.findall(r"^- \*\*([a-z]+): MISSING\*\*", m.group(1), re
     echo "  regenerated from the assets by that call, so it is never inherited from an earlier run."
     exit 3
   fi
-  echo "publish-platforms: $TAG is missing $MISSING and its own block says so, which is the one condition"
-  echo "  under which an incomplete release may be public. Publishing with that stated."
+  # REFUSED, and this used to publish. Until 2026-12-19 a release whose own block said a platform was missing
+  # could go public "with that stated", on the reasoning that the page was honest about the gap. It was not
+  # honest, it was wrong: on eon-android-v1.12.31 the block said "android: MISSING (apk.sha256 not on the
+  # release)" about a release carrying EON-Android-1.12.31.sha256, because the shared suffix list looks for
+  # .apk.sha256 and that lane writes .sha256. A page that says a package is missing is not permission to publish
+  # it; it is the reason to find out why. So this refuses, and names what it looked for and what it saw.
+  LOOKFOR=$(printf '%s\n' "$SET" | sed -n 's/^LOOKFOR //p')
+  HAVE=$(printf '%s\n' "$SET" | sed -n 's/^HAVE //p')
+  echo "REFUSED: $TAG is missing $MISSING and its own block says so. Nothing was published."
+  echo "  the suffixes declared for $MISSING: $LOOKFOR"
+  echo "  the files the release carries:      $HAVE"
+  echo "  A naming mismatch and a real gap look the same from here. Fix the declaration in"
+  echo "  tools/release/products.json (release_platforms.$FAMILY.assets) or the file the lane writes;"
+  echo "  do not publish a page that says a package is missing."
+  exit 1
 fi
 
 if [ "$VERIFY" = "true" ]; then

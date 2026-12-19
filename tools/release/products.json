@@ -155,9 +155,19 @@
       "mac"
     ],
     "_note_eon_android": "Declared 2026-12-19, after the 1.12.31 cut built, gated, uploaded and proved its own provenance and then refused to publish with \"no release platform set is declared for the family 'eon-android'\" (run 50541163915, step 30). The APK and its .sha256 are the platform_assets android list exactly, so this family needs no suffixes of its own - only to be named. Until now the family existed in the workflow and nowhere in this table, which is the same shape as a product that publishes a rule its toolchain has never heard of.",
-    "eon-android": [
-      "android"
-    ],
+    "eon-android": {
+      "platforms": [
+        "android"
+      ],
+      "assets": {
+        "android": [
+          ".apk",
+          ".apk.sha256",
+          ".sha256"
+        ]
+      },
+      "_note_assets": "Its own suffixes, not the shared android list, because this lane names its checksum EON-Android-<v>.sha256 while the shared list looks for .apk.sha256. Both spellings are accepted: a naming difference must not make a file that is on the release read as absent, and the table should know both rather than the lane renaming its assets to satisfy a table. Measured 2026-12-19 on eon-android-v1.12.31: annotate-platforms.sh wrote \"android: MISSING (apk.sha256 not on the release)\" about a release that carries the file, so the page told a reader the android package was absent when it was there. A suffix list that does not match the lane is a check that reports absence."
+    },
     "eon-desktop": [
       "windows",
       "linux",
