@@ -1,0 +1,226 @@
+name: Al-Hayat Room Android - the open-file fallback, both halves, on a real guest
+# WHAT THIS PROVES AND WHAT IT DOES NOT.
+#
+# The self-update lane (alhayat-room-android-selfupdate.yml) proves the normal path: session install, system
+# installer dialog, new versionCode. It says nothing about the fallback that shipped in 1.5.27 for the phone we
+# cannot see, and a branch that exists is not a branch that works.
+#
+# This lane measures the fallback with nothing faked, in two halves on one guest:
+#
+#   A. CANCELLED STAYS CANCELLED. The session path is allowed, the system installer comes up, the walk presses
+#      its Cancel. Then: the versionCode must not change, no second installer screen may appear, and no
+#      "update fallback: open-file" line may be written. A cancel that re-opens the installer is a loop.
+#
+#   B. FORCED SESSION FAILURE. The install permission is revoked, so PackageInstaller cannot commit. The walk
+#      presses Update again and requires three things in order: the app writes "update fallback: open-file"
+#      (which it only writes after it has a downloaded, hash-checked file in hand), the phone's own installer
+#      comes up from the open-file intent, and after its Install press the package manager reads the offered
+#      versionCode.
+#
+# The number that decides is read from `dumpsys package`, never from anything the app says. Three outcomes,
+# never two: PASS, FAIL (named step), COULD-NOT-RUN (the lever did not bite - a session that still commits
+# after the permission is revoked is an instrument that could not force the branch, not a pass).
+on:
+  workflow_dispatch:
+    inputs:
+      from_tag:
+        description: 'published release tag to install first (the OLD build, 1.5.26 or older)'
+        required: true
+        default: 'alhayat-room-android-v1.5.26'
+      want_version:
+        description: 'versionName the production feed must offer (the NEW build)'
+        required: true
+        default: '1.5.27'
+      settle_seconds:
+        description: 'how long the guest gets after each launch before its screen is read'
+        required: true
+        default: '14'
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: alhayat-room-fallback-${{ inputs.from_tag }}
+  cancel-in-progress: false
+jobs:
+  fallback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: harness
+      - name: The harness judges this build, not the tree it built
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf tools
+          cp -a harness/tools tools
+          test -f tools/android/tap-text.py || { echo "FAIL: tools/android/tap-text.py is not in this tree, so the walk cannot press a control by its own label"; exit 1; }
+          echo "harness present: $(wc -l < tools/android/tap-text.py) lines of tap-text"
+      - name: The old build, and the feed's own word on the new one
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p apk
+          gh release download "${{ inputs.from_tag }}" -R aethongroup/aethon-desktop -p 'AlHayat-Room-*.apk' -D apk
+          APK=$(ls apk/*.apk | head -1)
+          echo "APK=$APK" >> "$GITHUB_ENV"
+          echo "installing $(basename "$APK") (sha256 $(sha256sum "$APK" | cut -d' ' -f1))"
+          curl -fsS --max-time 30 https://alhayat-room.aethongroup.workers.dev/version.json -o /tmp/feed.json \
+            || { echo "COULD-NOT-RUN: the production feed could not be read from this runner"; exit 3; }
+          python3 -c "
+import json,os
+f=json.load(open('/tmp/feed.json'))
+open(os.environ['GITHUB_ENV'],'a').write('WANT_CODE=%s\n' % f['versionCode'])
+print('the feed offers', f['versionName'], f['versionCode'])
+"
+      - name: The walk the guest runs
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$GITHUB_WORKSPACE/fallback.sh" <<'WALK'
+          set -uo pipefail
+          PKG=com.alhayat.room
+          OUT="$GITHUB_WORKSPACE/shots"; mkdir -p "$OUT"
+          say() { echo "=== $*"; }
+          could() { echo "COULD-NOT-RUN: $*"; exit 3; }
+          fail() { local m="$*"; case "$m" in FAIL:*) ;; *) m="FAIL: $m" ;; esac; echo "::error::$m"; }
+          texts() {
+            timeout 30 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+            timeout 30 adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' | sed -n 's/.*text="\([^"]\{1,\}\)".*/\1/p' | grep -v '^$' | sort -u | head -40 | tr '\n' '|'
+          }
+          shot() {
+            timeout 40 adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null
+            echo "  $1: $(stat -c%s "$OUT/$1.png" 2>/dev/null || echo 0) bytes | focus: $(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')"
+            echo "  $1 on screen: $(texts)"
+          }
+          tap() { local o rc; o=$(timeout 30 python3 tools/android/tap-text.py "$1" --timeout 15 2>&1); rc=$?; echo "    tap '$1' -> exit $rc${o:+: $o}"; return $rc; }
+          version_code() { adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | sed -n 's/.*versionCode=\([0-9]*\).*/\1/p' | head -1; }
+          logcount() { timeout 30 adb logcat -d 2>/dev/null | grep -c "$1"; }
+          wait_installer() {  # wait_installer <seconds> ; 0 when the system installer screen is up
+            local n=$1 i T
+            for i in $(seq 1 "$n"); do
+              sleep 5
+              T=$(texts)
+              case "$T" in *Install*|*Update*|*تثبيت*|*تحديث*) return 0 ;; esac
+              echo "  installer wait $i/$n: not up yet"
+            done
+            return 1
+          }
+
+          adb get-state 2>/dev/null | grep -qx device || could "the emulator is not answering adb"
+          adb install -r "$APK" > /tmp/i.txt 2>&1 || { cat /tmp/i.txt; fail "FAIL: the published old build did not install on the guest"; exit 1; }
+          BEFORE=$(version_code)
+          [ -n "$BEFORE" ] || could "the package manager reported no versionCode for $PKG"
+          [ "$BEFORE" -lt "$WANT_CODE" ] || could "the installed build ($BEFORE) is not older than the feed ($WANT_CODE)"
+          say "the guest carries versionCode $BEFORE before anything; the feed offers $WANT_CODE ($WANT_VERSION)"
+          LAUNCHER=$(adb shell cmd package resolve-activity --brief "$PKG" 2>/dev/null | tail -1 | tr -d '\r')
+          [ -n "$LAUNCHER" ] || could "the device resolves no launchable activity for $PKG"
+
+          # ---------- HALF A: a cancelled install stays cancelled ----------
+          say "HALF A - cancel must not re-open anything"
+          adb shell appops set "$PKG" REQUEST_INSTALL_PACKAGES allow >/dev/null 2>&1 || true
+          adb logcat -c >/dev/null 2>&1 || true
+          adb shell am start -W -n "$LAUNCHER" >/dev/null 2>&1
+          sleep "$SETTLE"
+          shot a1-launch
+          case "$(texts)" in *"$WANT_VERSION"*) say "the screen offers $WANT_VERSION" ;;
+            *) could "no offer on screen after $SETTLE s, so there is nothing to cancel" ;; esac
+          tap "$WANT_VERSION" >/dev/null 2>&1 || true
+          tap "تحديث" >/dev/null 2>&1 || tap "Update" >/dev/null 2>&1 || { fail "FAIL: the offer was on screen but its Update button could not be pressed"; exit 1; }
+          wait_installer 12 || { shot a2-no-installer; fail "FAIL: no system installer screen came up on the normal path, so the cancel half cannot be measured"; exit 1; }
+          shot a2-installer-up
+          tap "Cancel" >/dev/null 2>&1 || tap "إلغاء" >/dev/null 2>&1 || { fail "FAIL: the installer screen was up but its Cancel could not be pressed"; exit 1; }
+          say "pressed Cancel on the system installer"
+          sleep 20
+          shot a3-after-cancel
+          A_VERSION=$(version_code)
+          A_FALLBACK=$(logcount "update fallback: open-file")
+          A_TEXTS=$(texts)
+          echo "  after cancel: versionCode $A_VERSION (was $BEFORE), fallback lines $A_FALLBACK, screen: $A_TEXTS"
+          timeout 20 adb logcat -d 2>/dev/null | grep "AlHayatUpdate" | tail -12 | sed 's/^/  log: /' || true
+          [ "$A_VERSION" = "$BEFORE" ] || { fail "FAIL: the versionCode changed to $A_VERSION after a cancelled install"; exit 1; }
+          [ "$A_FALLBACK" = "0" ] || { fail "FAIL: a cancelled install wrote $A_FALLBACK open-file fallback lines - the person said no and the app re-opened the installer"; exit 1; }
+          case "$A_TEXTS" in
+            *Install*|*تثبيت*) fail "FAIL: an installer screen is up again after Cancel - that is the loop a person cannot get out of"; exit 1 ;;
+          esac
+          say "HALF A PASS: cancelled, versionCode still $A_VERSION, no re-open, no fallback line"
+
+          # ---------- HALF B: force the session to fail, the fallback must carry it ----------
+          say "HALF B - the session cannot commit, the open-file path must install"
+          adb logcat -c >/dev/null 2>&1 || true
+          adb shell pm revoke "$PKG" android.permission.REQUEST_INSTALL_PACKAGES >/dev/null 2>&1 \
+            || adb shell appops set "$PKG" REQUEST_INSTALL_PACKAGES ignore >/dev/null 2>&1 \
+            || could "the install permission could not be revoked on this guest, so the session path cannot be forced to fail - the instrument could not reach the branch"
+          adb shell am force-stop "$PKG" >/dev/null 2>&1
+          adb shell am start -W -n "$LAUNCHER" >/dev/null 2>&1
+          sleep "$SETTLE"
+          shot b1-launch
+          case "$(texts)" in *"$WANT_VERSION"*) say "the screen still offers $WANT_VERSION" ;;
+            *) could "no offer on screen after relaunch, so the fallback cannot be reached" ;; esac
+          tap "$WANT_VERSION" >/dev/null 2>&1 || true
+          tap "تحديث" >/dev/null 2>&1 || tap "Update" >/dev/null 2>&1 || { fail "FAIL: the offer was on screen but its Update button could not be pressed"; exit 1; }
+          B_FALLBACK=0
+          for i in $(seq 1 18); do
+            sleep 5
+            if [ "$(logcount "update fallback: open-file")" -gt 0 ]; then B_FALLBACK=1; say "the fallback fired (attempt $i)"; break; fi
+            echo "  attempt $i: no fallback line yet"
+          done
+          shot b2-after-press
+          if [ "$B_FALLBACK" != "1" ]; then
+            timeout 20 adb logcat -d 2>/dev/null | grep "AlHayatUpdate" | tail -20 | sed 's/^/  log: /' || true
+            if [ "$(logcount "update failed")" -gt 0 ]; then
+              fail "FAIL: the update failed before any install was attempted, so the fallback was never reached"
+            else
+              could "no open-file fallback line and no failure line within 90 s: the session path may still have committed on this guest, which means the revoke did not force the branch. That is an instrument that could not reach the code, not a pass."
+            fi
+            exit 3
+          fi
+          timeout 20 adb logcat -d 2>/dev/null | grep "update fallback" | sed 's/^/  log: /' || true
+          wait_installer 12 || { shot b3-no-installer; fail "FAIL: the fallback line was written but the phone's own installer never came up - the intent did not reach it"; exit 1; }
+          shot b3-installer-up
+          tap "Install" >/dev/null 2>&1 || tap "Update" >/dev/null 2>&1 || tap "تثبيت" >/dev/null 2>&1 || tap "تحديث" >/dev/null 2>&1 || true
+          say "pressed the installer's own word"
+          B_DONE=0
+          for i in $(seq 1 15); do
+            B_AFTER=$(version_code)
+            if [ -n "$B_AFTER" ] && [ "$B_AFTER" = "$WANT_CODE" ]; then B_DONE=1; break; fi
+            sleep 5
+          done
+          B_AFTER=$(version_code)
+          shot b4-after-install
+          timeout 20 adb logcat -d 2>/dev/null | grep "AlHayatUpdate" | tail -20 | sed 's/^/  log: /' || true
+          if [ "$B_DONE" = "1" ]; then
+            echo "PASS: the fallback carried the update - versionCode $BEFORE ($(echo "$WANT_VERSION")) to $B_AFTER, and the log line that says which path ran is: $(timeout 20 adb logcat -d | grep -m1 'update fallback: open-file' | sed 's/.*AlHayatUpdate: //')"
+            echo "PASS detail: half A cancelled at versionCode $BEFORE with no re-open; half B installed through the open-file intent to versionCode $B_AFTER"
+            exit 0
+          fi
+          fail "FAIL: the fallback opened the installer and its Install was pressed, but the package manager still reads $B_AFTER, not $WANT_CODE"
+          exit 1
+          WALK
+          bash -n "$GITHUB_WORKSPACE/fallback.sh"
+          echo "the walk parses"
+      - name: Boot a guest and run both halves
+        uses: ./.github/actions/android-emu
+        env:
+          APK: ${{ env.APK }}
+          WANT_CODE: ${{ env.WANT_CODE }}
+          WANT_VERSION: ${{ inputs.want_version }}
+          SETTLE: ${{ inputs.settle_seconds }}
+        with:
+          app-id: com.alhayat.room
+          panel: 720x1280@280
+          script: bash "$GITHUB_WORKSPACE/fallback.sh"
+      - name: Keep the frames and the log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alhayat-room-fallback-frames
+          path: shots/
+          if-no-files-found: error
