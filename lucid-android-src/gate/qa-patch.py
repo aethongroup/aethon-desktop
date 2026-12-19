@@ -39,6 +39,19 @@ else:
     open(java, "w", encoding="utf-8").write(j)
     print("patched MainActivity: WebView debugging under BuildConfig.DEBUG")
 
+# The tree carries versionCode 0 on purpose: a build that forgets to stamp cannot install over anything.
+# The QA variant is not a release, so it stamps its own positive value - otherwise gradle refuses to
+# configure and the gate reports a build failure that is about the harness, not about LUCID.
+if "versionCode 1" in g:
+    print("build.gradle already carries the QA versionCode")
+else:
+    g2 = re.sub(r"versionCode \d+", "versionCode 1", g, count=1)
+    g2 = re.sub(r'versionName "[^"]*"', 'versionName "0.0.0-qa"', g2, count=1)
+    if g2 == g:
+        sys.exit("FAIL: build.gradle has no versionCode line, so the QA variant would build as 0 and be refused")
+    open(gradle, "w", encoding="utf-8").write(g2)
+    print("patched build.gradle: QA variant carries versionCode 1")
+
 # prove the patch is in the copy and NOT in the source tree
 assert "applicationIdSuffix" in open(gradle, encoding="utf-8").read()
 assert "setWebContentsDebuggingEnabled" in open(java, encoding="utf-8").read()
