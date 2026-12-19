@@ -128,7 +128,23 @@ jobs:
         run: python3 redline/tools/i18n/release-gate.py --surface desktop --asar redline/dist/win-unpacked/resources/app.asar
       - name: Hand the Windows installer to the release job
         working-directory: redline
-        run: bash tools/release/exchange.sh put 'dist/*.exe'
+        shell: bash
+        run: |
+          set -e
+          # A LEG THAT BUILT NOTHING MUST NOT REPORT SUCCESS. Measured 2026-12-19 on run 50459935663: all three
+          # legs went green and the run carried no installer of any kind - three source-commit artifacts and
+          # no .exe, .dmg, .deb or AppImage - so the release job was the first thing to notice, minutes late,
+          # with 'the build produced no Windows installer'. The build step and this handoff both reported
+          # success over an empty dist/.
+          shopt -s nullglob
+          files=(dist/*.exe)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "FAIL: this leg reports success and left no .exe in dist/, so it built nothing to hand over."
+            ls -l dist 2>/dev/null | head -20 || echo "  (no dist/ at all)"
+            exit 1
+          fi
+          echo "handing over ${#files[@]} file(s): ${files[*]}"
+          bash tools/release/exchange.sh put 'dist/*.exe'
   linux:
     runs-on: ubuntu-22.04
     timeout-minutes: 60
@@ -192,7 +208,23 @@ jobs:
           cd redline && REDLINE_DOTS_SHOT_DIR="$RUNNER_TEMP/dots" bash tools/release/dots-audit.sh "$BIN"
       - name: Hand the Linux packages to the release job
         working-directory: redline
-        run: bash tools/release/exchange.sh put 'dist/*.AppImage' 'dist/*.deb'
+        shell: bash
+        run: |
+          set -e
+          # A LEG THAT BUILT NOTHING MUST NOT REPORT SUCCESS. Measured 2026-12-19 on run 50459935663: all three
+          # legs went green and the run carried no installer of any kind - three source-commit artifacts and
+          # no .exe, .dmg, .deb or AppImage - so the release job was the first thing to notice, minutes late,
+          # with 'the build produced no Windows installer'. The build step and this handoff both reported
+          # success over an empty dist/.
+          shopt -s nullglob
+          files=(dist/*.AppImage dist/*.deb)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "FAIL: this leg reports success and left no .AppImage or .deb in dist/, so it built nothing to hand over."
+            ls -l dist 2>/dev/null | head -20 || echo "  (no dist/ at all)"
+            exit 1
+          fi
+          echo "handing over ${#files[@]} file(s): ${files[*]}"
+          bash tools/release/exchange.sh put 'dist/*.AppImage' 'dist/*.deb'
   mac:
     runs-on: macos-15-intel
     timeout-minutes: 90
@@ -253,7 +285,23 @@ jobs:
           done
       - name: Hand the macOS images to the release job
         working-directory: redline
-        run: bash tools/release/exchange.sh put 'dist/*.dmg'
+        shell: bash
+        run: |
+          set -e
+          # A LEG THAT BUILT NOTHING MUST NOT REPORT SUCCESS. Measured 2026-12-19 on run 50459935663: all three
+          # legs went green and the run carried no installer of any kind - three source-commit artifacts and
+          # no .exe, .dmg, .deb or AppImage - so the release job was the first thing to notice, minutes late,
+          # with 'the build produced no Windows installer'. The build step and this handoff both reported
+          # success over an empty dist/.
+          shopt -s nullglob
+          files=(dist/*.dmg)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "FAIL: this leg reports success and left no .dmg in dist/, so it built nothing to hand over."
+            ls -l dist 2>/dev/null | head -20 || echo "  (no dist/ at all)"
+            exit 1
+          fi
+          echo "handing over ${#files[@]} file(s): ${files[*]}"
+          bash tools/release/exchange.sh put 'dist/*.dmg'
   release:
     needs: [win, linux, mac]
     runs-on: ubuntu-22.04
