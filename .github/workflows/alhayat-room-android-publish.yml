@@ -444,7 +444,18 @@ jobs:
             # the tree, and a rebase refuses to start over unstaged changes. That is what failed 1.5.23 on
             # 2026-12-17 - "cannot rebase: You have unstaged changes" three times, so the feed was written
             # and never deployed. The stash is the tree's, not the feed's; the commit still carries the feed.
-            if git -c rebase.autoStash=true rebase -q origin/main && git push -q origin HEAD:main; then pushed=1; break; fi
+            if git -c rebase.autoStash=true rebase -q origin/main; then
+              # THE ROW THAT IS PUSHED IS THE ROW THAT WAS CHECKED. app-feed.mjs runs above on the file as it
+              # was written; a rebase onto a main that moved can leave a different version.json in the tree,
+              # and on 2026-12-19 that is how a row reached the host with no apk, sha256 or size. So the file
+              # is asked again here, on the commit that is about to be pushed, and a row that does not name
+              # this build with this run's own bytes is not pushed at all.
+              if ! node tools/release/app-feed.mjs --file "$FEED" --expect-versioncode "$VC" --expect-size "$SIZE" --expect-sha256 "$SHA"; then
+                echo "::error::the feed on the rebased commit does not name this build with this run's bytes (the line above says which key), so it was not pushed and the host still serves the previous feed"
+                exit 1
+              fi
+              if git push -q origin HEAD:main; then pushed=1; break; fi
+            fi
             echo "feed: push rejected on attempt $attempt, retrying"
             sleep 5
           done
