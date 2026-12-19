@@ -14,6 +14,13 @@
      script on this page runs. The shared modal reads ?code on load and would spend it,
      so this block stays first in the head and this page never loads the modal. -->
 <script>
+/* The scheme an app registered, by the host its web page runs on. A flow the shell started comes back
+   to the app through this; a host that is not in the map has no app to return to, and the page behaves
+   exactly as it did before. One table, so a second product cannot invent a second shape. */
+var APP_SCHEME = {
+  "cortex-datum.pages.dev": "aethoncortex://auth"
+}[location.hostname] || "";
+
 window.__OAUTH_GOT = (function () {
   var out = { code: "", state: "", error: "", error_description: "" };
   try {
@@ -130,8 +137,8 @@ window.__OAUTH_GOT = (function () {
          to the app instead of ending in a browser tab the person then has to leave. */
       var wantsApp = false;
       try { wantsApp = new URLSearchParams(location.search).get("app") === "1"; } catch (e) { wantsApp = false; }
-      if (wantsApp) {
-        D.start("/auth", { app: "aethoncortex://auth" }).then(function (started) {
+      if (wantsApp && APP_SCHEME) {
+        D.start("/auth", { app: APP_SCHEME }).then(function (started) {
           if (!started) show("This address cannot sign in", "Open the app on its main address and sign in from there.", "العنوان ده مش مسموح له يسجّل الدخول. افتح التطبيق من عنوانه الأساسي.");
         });
         return;
