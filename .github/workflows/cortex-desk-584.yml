@@ -610,6 +610,14 @@ jobs:
               echo "COULD-NOT-RUN: reading tag $TAG answered $code, so whether it exists was not measured: $(head -c 300 /tmp/tag.json)"
               exit 3 ;;
           esac
+      # This step sits before the evidence branch on purpose: that branch does `git rm -rf .`, so a guard
+      # step after it found no script to run and the 5.87.7 Windows job failed at exit 127 after the
+      # installer had already been built and checked. The marker the guard leaves lives in $RUNNER_TEMP,
+      # not in the tree, so the assert reads the same either side of the wipe.
+      - name: Every secret this job needed was read through the guard
+        shell: bash
+        if: always() && inputs.publish == 'true'
+        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
       - name: Publish evidence branch
         if: always()
         shell: bash
@@ -626,10 +634,6 @@ jobs:
           git add ev
           git commit -m "installer evidence" || exit 0
           git push -f origin cortex584-evidence-CORTEX
-      - name: Every secret this job needed was read through the guard
-        shell: bash
-        if: always() && inputs.publish == 'true'
-        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
 
   publish:
     needs: build
