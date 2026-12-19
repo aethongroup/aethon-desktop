@@ -243,10 +243,49 @@ jobs:
           echo "--- the app's own log, first lines"
           head -12 /tmp/app.log
 
+      - name: Name the two packages the way every other asset on these releases is named
+        # Versioned, because every other asset on a CORTEX release is: CORTEX-macOS-5.87.7-arm64.dmg,
+        # CORTEX-Setup-5.87.7-57.exe. An unversioned name on a public surface is how two trees end up behind
+        # one URL - the deb this lane produced was CORTEX-Linux-amd64.deb, which says nothing about which
+        # version a person is getting. The shape is the one cortex-desk-583-linux.yml used.
+        shell: bash
+        run: |
+          set -euo pipefail
+          DEB=$(ls work/dist/*.deb | head -1); APPIMG=$(ls work/dist/*.AppImage | head -1)
+          mkdir -p out
+          cp "$DEB" "out/CORTEX-Linux-$VERSION-amd64.deb"
+          cp "$APPIMG" "out/CORTEX-Linux-$VERSION-x86_64.AppImage"
+          ( cd out && sha256sum "CORTEX-Linux-$VERSION-amd64.deb" > "CORTEX-Linux-$VERSION-amd64.deb.sha256" )
+          ( cd out && sha256sum "CORTEX-Linux-$VERSION-x86_64.AppImage" > "CORTEX-Linux-$VERSION-x86_64.AppImage.sha256" )
+          ls -l out
+          cat out/*.sha256
+
+      - name: Publish the two packages onto the version's release, as a draft
+        # This lane used to publish nothing, and a lane that publishes nothing cannot finish a family: the
+        # publish gate refused 5.87.7 with "missing: linux" while the deb and the AppImage sat in an artifact
+        # nobody would ever download. It goes up through the shared publisher, so a draft may be replaced and a
+        # published release may not, and the release is created as a draft when it does not exist yet - this
+        # leg never makes anything public.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="cortex-desktop-v$VERSION"
+          rel=0
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName >/dev/null 2>&1 || rel=$?
+          if [ "$rel" != 0 ]; then
+            gh release create "$TAG" --draft --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY"               --title "CORTEX Desktop $VERSION for Linux"               --notes "CORTEX $VERSION for Linux (AppImage and deb), by DATUM. Unsigned packages: your desktop may ask you to allow running them."
+            echo "created $TAG as a draft: nothing is servable until a run that passed every check publishes it"
+          fi
+          bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG"             "out/CORTEX-Linux-$VERSION-amd64.deb"             "out/CORTEX-Linux-$VERSION-x86_64.AppImage"             "out/CORTEX-Linux-$VERSION-amd64.deb.sha256"             "out/CORTEX-Linux-$VERSION-x86_64.AppImage.sha256"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'
+
       - uses: actions/upload-artifact@v4
         with:
           name: cortex-linux
           path: |
+            out/*
             work/dist/*.deb
             work/dist/*.AppImage
             deb.sha256
