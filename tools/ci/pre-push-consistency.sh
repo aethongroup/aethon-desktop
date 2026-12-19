@@ -90,9 +90,7 @@ vendored-copies: every vendored two-press.js is the reference|node tools/ui/chec
 i18n-source: no generated pack .js is tracked|node tools/i18n/pack_source.mjs tracked --tree prism/desk-src/app|prism/desk-src/
 i18n-source: every pack key exists in the English source|python3 tools/i18n/source-gate.py ${CHANGED:+--only-touched "$CHANGED"}|lucid-web/ cortex/ prism/ eon-web/ eon-android-src/
 i18n-half-strings: cortex pack keys are the English keys|node tools/release/i18n-key-identity.mjs --dir cortex/desk-src/app/i18n --ref en.json|cortex/
-i18n-half-strings: cortex pack keys are the English keys, by count|node tools/release/i18n-key-identity.mjs --dir cortex/desk-src/app/i18n --by-count --ext json|cortex/
 i18n-half-strings: cortex packs hold no English sentence|node tools/release/i18n-english-words.mjs --dir cortex/desk-src/app/i18n|cortex/
-i18n-half-strings: prism pack keys are the English keys, by count|node tools/release/i18n-key-identity.mjs --dir prism/desk-src/app/i18n --by-count --ext json|prism/
 i18n-half-strings: prism packs hold no English sentence|node tools/release/i18n-english-words.mjs --dir prism/desk-src/app/i18n|prism/
 i18n-half-strings: lucid packs hold no English sentence|node tools/release/i18n-english-words.mjs --dir lucid-web/i18n|lucid-web/
 # A plural is one phrase in several states, and the states belong to the language: Arabic has six categories

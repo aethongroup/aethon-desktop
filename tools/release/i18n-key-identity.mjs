@@ -70,5 +70,7 @@ if (!Object.keys(packs).length) { console.error('FAIL: no packs read from ' + di
 const total = Object.values(packs).reduce((a, k) => a + k.length, 0);
 const bad = check(packs, refKeys, refFile ? 'ref' : 'count');
 console.log('key identity: ' + Object.keys(packs).length + ' pack(s), ' + total + ' key(s) read from ' + dir + '; mode ' + (refFile ? 'reference ' + refFile + ' (' + refKeys.size + ' keys)' : 'by count (key in fewer than max(2, 5% of packs) packs)'));
-if (bad.length) { for (const [n, k] of bad.slice(0, 20)) console.log('  ' + n + ': key not in the English source: ' + JSON.stringify(k.slice(0, 120))); console.log('FAIL: ' + bad.length + ' pack key(s) are not the English key'); process.exit(1); }
+const mode = refFile ? 'ref' : 'count';
+if (bad.length) { for (const [n, k] of bad.slice(0, 20)) console.log('  ' + n + ': ' + (mode === 'ref' ? 'key not in the English source: ' : 'key carried by fewer than ' + Math.max(2, Math.ceil(Object.keys(packs).length * 0.05)) + ' of ' + Object.keys(packs).length + ' packs: ') + JSON.stringify(k.slice(0, 120)));
+  console.log('FAIL: ' + bad.length + ' pack key(s) ' + (mode === 'ref' ? 'are not the English key' : 'look like a translated key by how few packs carry them')); process.exit(1); }
 console.log('PASS: every pack key is the English key');
