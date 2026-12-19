@@ -163,6 +163,15 @@ jobs:
           print('PASS: the tree is the build of its own source, and version.json differs only in source_commit')
           PY
 
+      - name: The site's locale packs say what the app's say
+        # THE SEQUENCE IS THE HAZARD. The site's packs are generated from cortex/desk-src/app/i18n by
+        # tools/sync-locale-packs.mjs and that is sync, commit, build, commit, deploy. The day someone skips the sync the
+        # site serves packs a version behind the app and nothing says so - which is exactly how the first drift happened:
+        # nine key-instances missing across eight locales, the site serving English for those strings, and the parity gate
+        # blind to it because the English reference matched in both trees. This refuses the deploy and names the locale and
+        # the key, so the sync is something the tree demands rather than a step in a runbook.
+        run: node cortex/site-src/tools/guard-locale-packs.mjs
+
       - name: The bytes do not move under a version that did not
         # One version number belongs to the whole product family, so new web bytes under an unchanged label do
         # not fail here and now - they strand the release two steps later, when the payload cut at that number
