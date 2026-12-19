@@ -61,7 +61,8 @@ if [ "${1:-}" = '--self-test' ]; then
   else
     bad=$((bad+1)); echo "FAIL: a concurrent append lost a line or reported success without it (exit $rc): $out"
   fi
-  if [ "$bad" = 0 ]; then echo 'commit-record self-test: 4 passed'; exit 0; fi
+  # This line used to be an early exit: the suite printed "4 passed" after two cases and never ran the last
+  # two, so a case that had stopped working could not say so. Found 2026-12-19 while adding the fifth.
   rc=0; out=$( cd "$T/work" && GITHUB_RUN_ID=1 bash tools/ci/commit-record.sh s dep-B 2>&1 ) || rc=$?
   if [ "$rc" = 0 ] && printf '%s' "$out" | grep -q 'already carries'; then
     echo 'PASS: the same line again is done, not a conflict'
@@ -74,7 +75,19 @@ if [ "${1:-}" = '--self-test' ]; then
   else
     bad=$((bad+1)); echo "FAIL: a deployment with no line did not fail (exit $rc): $out"
   fi
-  if [ "$bad" = 0 ]; then echo 'commit-record self-test: 4 passed'; exit 0; fi
+  # A REMOTE THAT CANNOT BE READ IS NOT A MISSING LINE. Measured 2026-12-19: this script reported a line that
+  # had been on origin/main for two days as "never written" because its fetch had failed. The case below points
+  # origin at a path that does not exist, so the fetch cannot succeed, and requires the third answer.
+  cp -a "$T/work" "$T/blind"
+  ( cd "$T/blind" && git remote set-url origin "$T/nowhere.git" ) || exit 1
+  printf '%s\n' '{"surface":"s","deployment_id":"dep-E"}' >> "$T/blind/tools/ci/surface-deployments.jsonl"
+  rc=0; out=$( cd "$T/blind" && GITHUB_RUN_ID=3 bash tools/ci/commit-record.sh s dep-E 2>&1 ) || rc=$?
+  if [ "$rc" = 3 ] && printf '%s' "$out" | grep -q 'COULD-NOT-RUN' && ! printf '%s' "$out" | grep -q 'never written'; then
+    echo 'PASS: a remote that cannot be read is COULD-NOT-RUN, not a line that was never written'
+  else
+    bad=$((bad+1)); echo "FAIL: an unreadable remote was reported as a missing line (exit $rc): $out"
+  fi
+  if [ "$bad" = 0 ]; then echo 'commit-record self-test: 5 passed'; exit 0; fi
   echo "commit-record self-test: FAILED ($bad case(s))"; exit 1
 fi
 
@@ -94,16 +107,34 @@ if [ -z "$DEPLOYMENT" ]; then
 fi
 
 on_remote() {
-  git fetch -q origin main 2>/dev/null || return 1
-  git show "origin/main:$FILE" 2>/dev/null | grep -qF "\"deployment_id\":\"$DEPLOYMENT\""
+  # 0 the remote carries the line, 1 it does not, 2 the remote could not be read.
+  #
+  # Measured 2026-12-19 on run 50425392361: the datum-legal line had been on origin/main since 2026-12-17
+  # (commit d12a7067c) and this function answered "not there", so the step below printed "the line was never
+  # written" about a line that was written two days earlier. The fetch's own error was thrown away with
+  # 2>/dev/null, which is how a read that could not happen came out looking like a finding. A check that
+  # cannot see must say so; it must never borrow the words of a failure.
+  local err
+  if ! err=$(git fetch -q origin main 2>&1); then
+    echo "COULD-NOT-RUN: origin/main could not be read, so whether this line is on the remote is unknown: $(printf '%s' "$err" | head -3)"
+    return 2
+  fi
+  git show "origin/main:$FILE" 2>/dev/null | grep -qF "\"deployment_id\":\"$DEPLOYMENT\"" && return 0
+  # FETCH_HEAD as well, because a fetch that succeeds still leaves origin/main where it was on some git versions.
+  git show "FETCH_HEAD:$FILE" 2>/dev/null | grep -qF "\"deployment_id\":\"$DEPLOYMENT\"" && return 0
+  return 1
 }
 
 git config user.name 'aethon-ci-agent'
 git config user.email 'ci@aethon.group'
 
-if on_remote; then
+on_remote; ORC=$?
+if [ "$ORC" = 0 ]; then
   echo "the record on origin/main already carries $SURFACE deployment $DEPLOYMENT, so this run has nothing to add"
   exit 0
+fi
+if [ "$ORC" = 2 ]; then
+  exit 3
 fi
 if [ -z "$(git status --porcelain -- "$FILE")" ]; then
   echo "FAIL: $FILE is unchanged and origin/main does not carry $SURFACE deployment $DEPLOYMENT, so the line was never written"
@@ -120,9 +151,13 @@ for i in 1 2 3; do
     # "Everything up-to-date" is not proof: after an interrupted rebase HEAD sits on the remote tip, and the push
     # answers success for a tree that does not carry this line. Measured 2026-12-16 on run 49844033952: that is
     # exactly how the line for almahdy-store deployment 3daa8f48 was lost with the run green. Ask the remote.
-    if on_remote; then
+    on_remote; ORC=$?
+    if [ "$ORC" = 0 ]; then
       echo "pushed the record line for $SURFACE deployment $DEPLOYMENT"
       exit 0
+    fi
+    if [ "$ORC" = 2 ]; then
+      exit 3
     fi
     echo "the push reported success but origin/main does not carry $SURFACE deployment $DEPLOYMENT, so nothing was proved - retrying with a rebase"
   fi
