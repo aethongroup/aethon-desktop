@@ -3985,3 +3985,21 @@ silence, not red.
 
 So the sweep is part of onboarding a product to the ordering check: fetch the served document with a
 cache-buster, list its keys, and if no key names a release, the product is not being checked at all.
+
+## A fill of "" is accepted and reported as filled.
+
+Measured 2026-12-19 at 04:50, on a repository secret write: a browser fill was handed an empty string because
+the shell that built it read a path that existed in one sandbox and not the other, and the tool answered
+`{"filled":true,"mode":"value"}`. A success report on a value that was never there. The only reason it did not
+overwrite a working secret with nothing is that GitHub demanded a password confirmation before the submit - an
+unrelated wall - and that wall was the instrument's whole safety.
+
+  a tool that reports "filled" reports that it put something in a field, not that the something was a value.
+  Before any write of a secret, a token or a number that matters, check the length of what is being written, and
+  treat a fill from a computed variable as unverified until it is non-empty. The same rule as everywhere else in
+  this file: an operation that cannot distinguish "wrote nothing" from "wrote the value" is not a check, and its
+  success is not evidence.
+
+The cost, stated plainly: one near-miss on a live repository secret, caught by a password prompt rather than by
+the instrument, and a night's worth of work spent on a deploy path that was never going to be reachable from the
+credentials at hand.
