@@ -321,3 +321,4 @@
 {"surface":"datum-dl","deployment_id":"be5aebfe-b095-402d-b4a6-0aa34f7272bd","commit":"b9a04263a513adbbb547c2cef5d7cd91ae20e9fc","run_id":50440089467,"run_commit":"c3f46533b733d15b1398b57e2edde1eb4b3b135d","stamped_commit":true,"workflow":"downloads-page.yml","at":"2026-12-19T04:20:19.796Z"}
 {"surface":"datum-dl","deployment_id":"61bbc6b4-2cda-439c-a495-313423a2f244","commit":"eb8c11c74ed88534448fedbb1b35c848bd921344","run_id":50441927398,"workflow":"downloads-page.yml","at":"2026-12-19T04:29:55.944Z"}
 {"surface":"datum-dl","deployment_id":"ef1db582-c703-4b9b-b52b-91912aaca7f8","commit":"d90bea9131ea051281b09162ce92d6aa84fca88d","run_id":50442726346,"workflow":"downloads-page.yml","at":"2026-12-19T04:38:58.936Z"}
+{"surface":"nur-bpc","deployment_id":"b99ae5d2-5161-4b0d-aea2-1d22229a2b74","commit":"5ebf0a0aa0180d1646ab89f7951c3d76c81a2561","by":"host-watch","deployed_from":"aethongroup/nur-web","workflow":"heads","at":"2026-12-19T05:00:49.926Z"}
