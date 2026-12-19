@@ -933,8 +933,14 @@
               "file": "eon.js",
               "regex": "\\bvar VER='[^']*'",
               "replace": "var VER='vID'"
+            },
+            {
+              "file": "eon.js",
+              "regex": "\\bvar RELEASE='[^']*'",
+              "replace": "var RELEASE='vID'"
             }
           ],
+          "_note_blank_release": "RELEASE joined VER on 2026-12-19. eon's tools/derive-build.mjs now derives the release number as well as the build id - a patch step when the served bytes move and the label has not - so the number is an OUTPUT of that derivation, and a hash that included it would move whenever the tool wrote it. eon's own rule blanks it (tools/sync-builds.mjs ID_LITERALS); this block mirrors that rule and was behind it: the deploy of eon 1.12.31 cut a release named eon-web-v0f52b926-s2acb5bf whose own version.json said 7e256f30, the same class as the id_def-2 pin of 14 December - one fact recorded twice, with nothing forcing the two to agree. Measured on that tree: without this entry this tool gives 0f52b926 and eon's own rule gives 7e256f30; with it both give 7e256f30.",
           "prefix": "",
           "hex": 8,
           "id_pattern": "^[0-9a-f]{8}$",
