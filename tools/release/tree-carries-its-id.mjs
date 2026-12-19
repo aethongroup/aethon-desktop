@@ -45,12 +45,39 @@ for (let i = 0; i < process.argv.length; i++) {
   supplied.set(v.slice(0, eq), path.resolve(v.slice(eq + 1)));
 }
 
+/* Which trees this push touched. The gate exports the list it scoped to in CHANGED, and --changed <file>
+ * names one directly; with neither, every tree is asked, which is right for a release check. A lane is the
+ * case that was wrong: a push touching cortex was asked about eon, and in a clone without eon checked out
+ * that answer was COULD-NOT-RUN - so a correct cortex change was refused for a tree it never touched. A
+ * tree this push does not touch is now named as not asked: not measured, not a pass, and not a reason to
+ * refuse. What remains is the honest warning: this push touched a tree this run could not measure. */
+let touched = null;
+{
+  const i = process.argv.indexOf('--changed');
+  const listPath = i > 0 ? process.argv[i + 1] : process.env.CHANGED;
+  if (listPath && fs.existsSync(listPath)) touched = fs.readFileSync(listPath, 'utf8').split('\n').filter(Boolean);
+}
+const touches = (roots) => {
+  if (!touched) return true;
+  return touched.some((p) => roots.some((r) => p === r.replace(/\/$/, '') || p.startsWith(r.replace(/\/$/, '') + '/')));
+};
+
+let asked = 0;
+let agreed = 0;
+let notAsked = 0;
 for (const [name, spec] of Object.entries(products)) {
   if (name.startsWith('_') || !spec || typeof spec !== 'object') continue;
   const web = spec.web || {};
   const dir = web.dir;
   const build = web.build || {};
   if (!dir) continue;
+  const roots = [dir, ...(build.served || [])].filter(Boolean);
+  if (!touches(roots)) {
+    notAsked++;
+    rows.push(`${name}: not asked - this push touches none of ${roots.join(' ')}`);
+    continue;
+  }
+  asked++;
   /* A product whose id is derived from a tree that is not the served directory, and whose carrier document is
      written by the build, has nothing committed to compare: the room derives its id from app/ and build.sh writes
      it into deploy/public/version/web.json, which is generated and gitignored. Asking this check for a carrier in
@@ -119,11 +146,16 @@ for (const [name, spec] of Object.entries(products)) {
     failed++;
     continue;
   }
+  agreed++;
   rows.push(`${name}: ${derived}, carried by ${idFile} - agrees`);
 }
 
 for (const r of rows) console.log(r);
 
+if (asked === 0) {
+  console.log('\nPASS: this push touches none of the content-addressed web trees, so there was nothing to measure here. Every tree is named above as not asked.');
+  process.exit(0);
+}
 if (failed) {
   console.log(`\nFAIL: ${failed} web tree(s) do not carry the id their own bytes derive.`);
   process.exit(1);
@@ -134,5 +166,5 @@ if (unmeasured) {
 }
 /* The count, because "every tree carries its id" is a sentence a reader cannot check. A pass over two
  * trees and a pass over six read the same, and the difference is the whole question. */
-console.log(`\nPASS: all ${rows.length} content-addressed web tree(s) this run was given carry the id their own bytes derive.`);
-console.log(`      measured: ${rows.length}, unmeasured: ${unmeasured}, failed: ${failed}. A tree this run was not given is named above as COULD-NOT-RUN, not counted here.`);
+console.log(`\nPASS: all ${asked} content-addressed web tree(s) this push touches carry the id their own bytes derive.`);
+console.log(`      asked: ${asked} (${agreed} agree, ${failed} failed, ${unmeasured} could not be measured), not asked: ${notAsked}. A tree this push does not touch is named as not asked - not measured and not a pass.`);
