@@ -111,6 +111,11 @@ jobs:
         run: python3 tools/ci/prove-route-no-revert.py
       - name: No workflow file is named for the version it cuts
         run: python3 tools/ci/lint-workflow-filenames.py
+      # RED ON PURPOSE, AND IT IS SUPPOSED TO STAY RED UNTIL THE PRODUCTS ARE FIXED. It reports the offenders
+      # per product so each product's lane can take its own; the number going down is the measure of the work,
+      # and a baseline would let it sit at the same number forever.
+      - name: No surface is hard-coded light outside a theme scope
+        run: python3 tools/ci/lint-literal-light-surfaces.py
   publish-provenance:
     # A workflow that can publish a release must call tools/release/provenance-step.sh, so the release says
     # which commit built its bytes. Measured 2026-12-19: nur-android-v1.0.14 went public with no provenance
