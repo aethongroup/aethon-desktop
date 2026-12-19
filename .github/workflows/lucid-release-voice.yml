@@ -1,0 +1,77 @@
+name: LUCID release voice - the shipped APK playing a preview
+# The QA variant proves the payload, the engine and the audio path. It is not the release binary: the
+# release is minified, signed and stripped differently, and it has no DevTools socket by design. What a
+# person does is tap Preview and listen, on the app they installed.
+#
+# So this reads nothing out of the page. It installs the published file, drives the preview by touch, and
+# asks the system whether an audio track from this app's uid is running while the preview plays. That is
+# the release binary producing audio, measured from outside it.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release tag the APK is published on
+        required: true
+      asset:
+        description: The APK asset name
+        required: true
+      sha256:
+        description: The sha256 that asset must have, so this cannot test a different file
+        required: true
+      api_level:
+        description: 'Android API level (default 33, the same instrument the control gate uses)'
+        required: false
+        default: '33'
+      target:
+        description: 'The emulator target'
+        required: false
+        default: 'google_apis'
+permissions:
+  contents: read
+concurrency:
+  group: lucid-release-voice-${{ inputs.tag }}
+  cancel-in-progress: false
+jobs:
+  release-voice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          # The harness the composite action runs comes from this run's own commit.
+          ref: ${{ github.sha }}
+          path: harness
+      - name: Take the published asset, and refuse anything that is not it
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/dl"
+          gh release download "${{ inputs.tag }}" --pattern "${{ inputs.asset }}" --dir "$RUNNER_TEMP/dl" --repo "$GITHUB_REPOSITORY"
+          GOT=$(sha256sum "$RUNNER_TEMP/dl/${{ inputs.asset }}" | cut -d' ' -f1)
+          [ "$GOT" = "${{ inputs.sha256 }}" ] || { echo "FAIL: the asset hashes to $GOT, not ${{ inputs.sha256 }}"; exit 1; }
+          cp "$RUNNER_TEMP/dl/${{ inputs.asset }}" "$GITHUB_WORKSPACE/release.apk"
+          echo "the file under test is the published one, sha256 $GOT"
+      - name: Drive the preview by touch and read the system's audio state
+        uses: ./.github/actions/android-emu
+        env:
+          APK: ${{ github.workspace }}/release.apk
+          OUT: ${{ github.workspace }}/voice-evidence
+        with:
+          api-level: ${{ inputs.api_level }}
+          target: ${{ inputs.target }}
+          script: "set +e; timeout 900 bash lucid-android-src/gate/release-voice-audio.sh \"$APK\" \"$OUT\"; rc=$?; exit \"$rc\""
+      - name: Keep the evidence, whatever happened
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lucid-release-voice-evidence
+          path: |
+            voice-evidence/*.png
+            voice-evidence/*.txt
+            voice-evidence/*.xml
+          if-no-files-found: warn

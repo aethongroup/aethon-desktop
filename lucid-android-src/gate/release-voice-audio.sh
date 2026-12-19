@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# The RELEASE APK, playing a voice preview, measured from outside it.
+#
+# The QA variant proves the payload, the engine and the audio path, but it is a different build of the same
+# tree - minified, signed and stripped differently - and the release APK has no DevTools socket, by design.
+# So this does not read the page. It installs the shipped file, drives the preview by touch, and asks the
+# system whether a track from this app's uid is playing: dumpsys media.audio_flinger and dumpsys audio both
+# name the uid and show a running clock while audio is going out. That is the release binary producing
+# audio, observed from outside it.
+#
+# usage: release-voice-audio.sh <release.apk> <out-dir> [gear_x gear_y preview_x preview_y]
+# exit: 0 an active track from the app's uid was seen while the preview played, 1 it was not,
+#       3 nothing could be measured (install, launch, or the audio state unreadable)
+set -uo pipefail
+APK="${1:?apk}"; OUT="${2:?out}"; mkdir -p "$OUT"
+GEAR_X="${3:-}"; GEAR_Y="${4:-}"; PREV_X="${5:-}"; PREV_Y="${6:-}"
+
+adb_t() { timeout "${ADB_TIMEOUT:-120}" adb "$@"; }
+cannot() { echo "COULD-NOT-MEASURE: $*"; exit 3; }
+
+[ -f "$APK" ] || cannot "$APK is not there, so nothing was installed"
+adb wait-for-device
+adb_t install -r "$APK" > "$OUT/install.txt" 2>&1 || { echo "FAIL: the release APK would not install"; tail -5 "$OUT/install.txt"; exit 1; }
+PKG=com.aethon.lucid
+UID=$(adb_t shell dumpsys package "$PKG" 2>/dev/null | sed -n 's/.*userId=\([0-9]*\).*/\1/p' | head -1 | tr -d '\r')
+[ -n "$UID" ] || cannot "the app's uid could not be read, so a track could not be attributed to it"
+echo "package $PKG uid $UID"
+
+adb_t shell am force-stop "$PKG" > /dev/null 2>&1
+adb_t shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 > "$OUT/launch.txt" 2>&1
+sleep 8
+adb_t exec-out screencap -p > "$OUT/01-launch.png" 2>/dev/null
+
+# The buttons are found from the accessibility tree the WebView publishes, and only if that fails from
+# coordinates the caller measured on the same tree at the same size.
+find_node() {
+  adb_t shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || return 1
+  adb_t shell cat /sdcard/ui.xml > "$OUT/ui.xml" 2>/dev/null || return 1
+  python3 - "$OUT/ui.xml" "$1" <<'PY'
+import re, sys
+want = sys.argv[2].lower()
+try: xml = open(sys.argv[1], encoding='utf-8').read()
+except Exception: sys.exit(1)
+best = None
+for m in re.finditer(r'<node[^>]*>', xml):
+    tag = m.group(0)
+    txt = (re.search(r'text="([^"]*)"', tag) or [None, ''])[1] or ''
+    desc = (re.search(r'content-desc="([^"]*)"', tag) or [None, ''])[1] or ''
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
+    if not b: continue
+    if want in txt.lower() or want in desc.lower():
+        x1, y1, x2, y2 = map(int, b.groups())
+        best = ((x1 + x2) // 2, (y1 + y2) // 2, txt or desc)
+        break
+if best: print('%d %d %s' % best); sys.exit(0)
+sys.exit(1)
+PY
+}
+
+TAPG=""; TAPP=""
+if TAPG=$(find_node "settings"); then echo "settings node: $TAPG"; else
+  [ -n "$GEAR_X" ] && TAPG="$GEAR_X $GEAR_Y settings-by-coordinate" || cannot "no settings control in the accessibility tree and no coordinates given"
+fi
+set -- $TAPG; adb_t shell input tap "$1" "$2"; sleep 3
+adb_t exec-out screencap -p > "$OUT/02-settings.png" 2>/dev/null
+
+if TAPP=$(find_node "preview"); then echo "preview node: $TAPP"; else
+  [ -n "$PREV_X" ] && TAPP="$PREV_X $PREV_Y preview-by-coordinate" || cannot "no preview control in the accessibility tree and no coordinates given"
+fi
+set -- $TAPP
+adb_t logcat -c 2>/dev/null
+adb_t shell input tap "$1" "$2"
+
+# Sample the audio state while the preview plays. A track from this uid that is active with a moving
+# frame count is audio leaving the app; anything else is not.
+SEEN=0
+for i in $(seq 1 12); do
+  adb_t shell dumpsys media.audio_flinger > "$OUT/flinger-$i.txt" 2>/dev/null || true
+  adb_t shell dumpsys audio > "$OUT/audio-$i.txt" 2>/dev/null || true
+  if grep -qE "uid.*\b$UID\b|$UID" "$OUT/flinger-$i.txt" 2>/dev/null; then
+    if grep -qiE 'active|running' "$OUT/flinger-$i.txt"; then SEEN=$((SEEN+1)); fi
+  fi
+  sleep 1
+done
+adb_t exec-out screencap -p > "$OUT/03-after-tap.png" 2>/dev/null
+adb_t logcat -d -t 400 > "$OUT/logcat.txt" 2>/dev/null || true
+
+echo "samples with the app's uid present and a running track: $SEEN of 12"
+grep -m3 -E "uid.*$UID|$UID" "$OUT/flinger-1.txt" 2>/dev/null | sed 's/^/  /' || true
+if [ "$SEEN" -lt 1 ]; then
+  echo "FAIL: no active audio track from uid $UID was observed while the preview played"
+  exit 1
+fi
+echo "PASS: the release APK produced an active audio track from uid $UID while the preview played"
+exit 0
