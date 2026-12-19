@@ -84,6 +84,21 @@ public class AethonUpdate {
 
     @JavascriptInterface
     public String check() {
+        /* THE CHECK IS RETRIED, AND A REFUSAL IS NOT REMEMBERED AS OFFLINE. A host that refuses the check -
+           4xx/5xx, including a Cloudflare 1027 for an account at its daily ceiling - used to be reported as
+           "offline", the same word as a machine with no network, so a phone refused every check for two days
+           and nothing said so. Three attempts with backoff, then the refusal is returned carrying its status. */
+        String out = checkOnce();
+        for (int i = 2; i <= 3 && out.contains("\"refused\":true"); i++) {
+            try { Thread.sleep(400L * (i - 1) * (i - 1)); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); break; }
+            android.util.Log.i("AethonUpdate", "update check: the host refused it, attempt " + i + " of 3");
+            out = checkOnce();
+        }
+        if (out.contains("\"refused\":true")) android.util.Log.i("AethonUpdate", "update check: refused three times - this build is unchanged and the refusal is recorded, not called offline");
+        return out;
+    }
+
+    private String checkOnce() {
         JSONObject r = new JSONObject();
         try {
             JSONObject j = new JSONObject(readAll(BASE + "/version/" + PRODUCT + "/android"));
@@ -102,7 +117,27 @@ public class AethonUpdate {
                 r.put("available", false);
                 r.put("current", installed());
                 String m = String.valueOf(e.getMessage());
-                if (m.contains("http 404")) r.put("noRelease", true); else { r.put("offline", true); r.put("error", m); }
+                /* FOUR ANSWERS, NOT TWO: no release, refused (with its status), offline (network errors
+                   only), and an answer that is not a version document. */
+                java.util.regex.Matcher hm = java.util.regex.Pattern.compile("http (\\d{3})").matcher(m);
+                if (hm.find()) {
+                    String code = hm.group(1);
+                    if ("404".equals(code)) {
+                        r.put("noRelease", true);
+                    } else {
+                        r.put("refused", true);
+                        r.put("status", Integer.parseInt(code));
+                        r.put("error", m);
+                        android.util.Log.i("AethonUpdate", "update check: the host refused it with HTTP " + code + " - this is not offline");
+                    }
+                } else if (m.matches("(?is).*(ENOTFOUND|ECONNREFUSED|EAI_AGAIN|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|timeout|UnknownHost|ConnectException).*")) {
+                    r.put("offline", true);
+                    r.put("error", m);
+                } else {
+                    r.put("badAnswer", true);
+                    r.put("error", m);
+                    android.util.Log.i("AethonUpdate", "update check: the answer was not a version document (" + m + ")");
+                }
             } catch (Exception x) {}
         }
         return r.toString();

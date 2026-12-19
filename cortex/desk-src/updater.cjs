@@ -81,7 +81,7 @@ function getText(url, depth) {
 //   same or older -> {available:false, current, latest}
 //   no build for this OS (404) -> {available:false, noRelease:true}
 //   network refused -> {available:false, offline:true, error}   (no offer)
-async function updateCheck(app) {
+async function updateCheckOnce(app) {
   try {
     const j = JSON.parse(await getText(updateBase() + '/version/' + UPDATE_PRODUCT + '/' + updateOs()));
     if (!j || !j.version) return {available: false, current: app.getVersion(), noRelease: true};
@@ -91,10 +91,38 @@ async function updateCheck(app) {
     return {available: false, current: app.getVersion(), latest: j.version};
   } catch (e) {
     const msg = String(e && e.message);
-    if (/http 404/.test(msg)) return {available: false, current: app.getVersion(), noRelease: true};
-    return {available: false, offline: true, error: msg};
+    // THREE ANSWERS, NOT TWO. A host that refuses this check - 4xx/5xx, including a Cloudflare 1027 for an
+    // account at its daily ceiling - is not a machine with no network. Reporting both as "offline" is how two
+    // days of failed checks looked like a device that was simply not connected.
+    const st = /http (\d{3})/.exec(msg);
+    if (st && st[1] === '404') return {available: false, current: app.getVersion(), noRelease: true};
+    if (st) {
+      cortexUpdateLog.write('update check: the host refused it with HTTP ' + st[1] + ' - retrying, and this is not offline');
+      return {available: false, refused: true, status: Number(st[1]), error: msg};
+    }
+    if (/ENOTFOUND|ECONNREFUSED|EAI_AGAIN|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|timeout/i.test(msg)) {
+      cortexUpdateLog.write('update check: no network (' + msg + ')');
+      return {available: false, offline: true, error: msg};
+    }
+    cortexUpdateLog.write('update check: the answer was not a version document (' + msg + ')');
+    return {available: false, badAnswer: true, error: msg};
   }
 }
+
+/* RETRIED, AND A REFUSAL IS NOT REMEMBERED AS OFFLINE. Three attempts with backoff, each recorded with its
+   status; the last answer comes back as a refusal carrying that status, not as "you have no network". */
+async function updateCheck(app) {
+  let last = null;
+  for (let i = 1; i <= 3; i++) {
+    last = await updateCheckOnce(app);
+    if (!last || !last.refused) return last;
+    cortexUpdateLog.write('update check refused with HTTP ' + last.status + ' (attempt ' + i + ' of 3)');
+    if (i < 3) await new Promise(r => setTimeout(r, 400 * i * i));
+  }
+  cortexUpdateLog.write('update check: refused three times, last HTTP ' + last.status + ' - this build is unchanged and the refusal is recorded');
+  return last;
+}
+
 
 function downloadFile(url, dest, onPct, depth) {
   return new Promise((resolve, reject) => {

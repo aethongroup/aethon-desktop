@@ -20,12 +20,12 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 PATTERNS = [
     '*/desk-src/main.js', '*-desk-src/main.js', '*/updater.js', '*-desk-src/updater.js',
-    'tools/updater/*.js', '*/src/main/updater.js',
+    'tools/updater/*.js', '*/src/main/updater.js', '*/AethonUpdate.java', '*/desk-src/updater.cjs',
 ]
-REFUSED = re.compile(r'refused:\s*true')
-STATUS = re.compile(r'status:\s*Number\(st\[1\]\)')
+REFUSED = re.compile(r"refused:\s*true|r\.put\(\"refused\"")
+STATUS = re.compile(r'status:\s*Number\(st\[1\]\)|r\.put\("status"')
 OFFLINE_AFTER_HTTP = re.compile(r'if \(st\)\s*\{[^}]*offline:\s*true')
-RETRY = re.compile(r'for \(let i = 1; i <= 3; i\+\+\)')
+RETRY = re.compile(r'for \(let i = 1; i <= 3; i\+\+\)|for \(int i = 2; i <= 3')
 
 
 def check(text):
@@ -81,7 +81,10 @@ def main(argv):
         except OSError as e:
             print('COULD-NOT-RUN: %s could not be read (%s)' % (f, e))
             return 3
-        if 'updateCheck' not in text:
+        # Only a file that DEFINES the check, not one that calls it: cortex/desk-src/main.js calls
+        # updater.updateCheck and carries none of the logic, and flagging a caller is a false positive that
+        # teaches people to ignore the lint.
+        if not re.search(r'function updateCheck|String check\(', text):
             continue
         for why in check(text):
             print('FAIL %s: %s' % (os.path.relpath(f, ROOT), why))
