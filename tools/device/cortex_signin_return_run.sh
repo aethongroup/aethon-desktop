@@ -28,6 +28,10 @@ grep -E "sign-in returned to the app|sign-in return: aethon_token" /tmp/cx-cold.
 grep -qE 'sign-in return: aethon_token "?len=4"?' /tmp/cx-cold.log \
   || { echo "FAIL: cold start - the token never reached the page's storage"; exit 1; }
 echo "PASS: cold start - the launching intent carried the return and aethon_token holds 4 characters"
+# The home frame, every run: the launcher's own layout is a thing to look at, not to assume, and the
+# last row clearing the dock is exactly the kind of defect a log cannot show.
+adb exec-out screencap -p > /tmp/cx-home.png || true
+test -s /tmp/cx-home.png && echo "PASS: the home screen after the cold return was captured for the layout"
 
 echo "=== warm: the app is already running ==="
 adb logcat -c

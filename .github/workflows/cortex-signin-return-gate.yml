@@ -90,5 +90,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: cortex-signed-in-screen
-          path: /tmp/cx-signed.png
+          path: |
+            /tmp/cx-signed.png
+            /tmp/cx-home.png
           if-no-files-found: ignore
