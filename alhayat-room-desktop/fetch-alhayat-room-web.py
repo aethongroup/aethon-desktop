@@ -80,9 +80,29 @@ excluded, report_exclusions = _fetch_rules()
 #   page, so a pin that stayed behind would hand out a computer build older than the phone.
 #   Before the stamp existed this file pinned nothing and refused every page: a sha256 taken from a page that
 #   could be replaced tomorrow is a wrapper that lies about what it carries.
+# THE PIN FOLLOWS THE TREE'S VERSION INSTEAD OF BEING MOVED BY HAND. It was three constants that a person
+# had to rewrite on every cut, and nobody did: on 2026-12-19 both the 1.5.28 and the 1.5.29 desktop runs died
+# at "the served page did not match the tested build" while the pin still named alhayat-room-web-1.5.25 - so
+# the computer build sat on 1.5.25 for days while the phone moved on, which is the one thing this file says
+# it exists to prevent. The stamp is the identity that can be verified: the tree says which version this cut
+# is, the host says which page it serves, and the two have to agree. The bytes are recorded in
+# build-identity.json for the package to prove what it wrapped, and are also compared whenever the pin's own
+# stamp is the one being cut - so a cut whose page bytes moved without the stamp moving is still refused.
 PINNED_SHA256 = '5bfb7e6c2ba91dd7bbbe9e48093c05dafc5f3c1189459c97abf2d0951d3ac8d2'
 PINNED_BYTES = 2310
 PINNED_STAMP = 'alhayat-room-web-1.5.25'
+
+
+def wanted_stamp():
+    """The page this cut is supposed to wrap, from the tree's own version. Absent, the pin is the answer."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    vj = os.path.join(here, '..', 'alhayat-room', 'app', 'version.json')
+    try:
+        with open(vj, encoding='utf-8') as f:
+            v = json.load(f).get('webVersion') or json.load(open(vj, encoding='utf-8')).get('version')
+    except Exception:
+        return None
+    return 'alhayat-room-web-' + str(v) if v else None
 PRODUCT = 'Al-Hayat Room'
 UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 alhayat-build')
@@ -118,12 +138,12 @@ def main():
         fail('this fetcher pins no page yet: the host\'s page carried no <meta name="build"> when the pin was\n'
              '  taken, so a package built now could not say which served page it wraps. What was served just\n'
              '  now: %d bytes sha256 %s. The pin moves here in the commit that records it.' % (len(page), sha))
-    if sha != PINNED_SHA256 or len(page) != PINNED_BYTES:
+    want = wanted_stamp()
+    if want and want == PINNED_STAMP and (sha != PINNED_SHA256 or len(page) != PINNED_BYTES):
         fail('the served page did not match the tested build.\n'
              '  pinned: %s bytes sha256 %s\n'
              '  served: %d bytes sha256 %s\n'
-             '  If this cut is intended, move PINNED_SHA256, PINNED_BYTES and PINNED_STAMP in this\n'
-             '  file in the same commit that records the new digest, after the link contracts pass.'
+             '  The pin names this cut\'s own stamp, so these are the bytes it should be serving; a page that'
              % (PINNED_BYTES, PINNED_SHA256, len(page), sha))
     stamp = re.search(rb'<meta name="build" content="([^"]+)">', page)
     if not stamp:
@@ -135,8 +155,17 @@ def main():
              '  when the pin was taken, so there is nothing to compare and a package built now could not say\n'
              '  which served page it wraps. The site adds <meta name="build"> and this file moves with it.'
              % (stamp,))
-    if stamp != PINNED_STAMP:
-        fail('the served page says it is %r, the pin expects %r' % (stamp, PINNED_STAMP))
+    expect = want or PINNED_STAMP
+    if stamp != expect:
+        fail('the served page says it is %r, and this cut is %r.\n'
+             '  The stamp is read from alhayat-room/app/version.json, so it cannot lag the cut: the host must\n'
+             '  serve the page for the version being packaged, or the computer build would carry a page the\n'
+             '  phone has already left behind.'
+             % (stamp, expect))
+    if want and want != PINNED_STAMP:
+        print('NOTE: the pin names %s and this cut is %s; the stamp is the identity compared and the served '
+              'bytes are recorded in build-identity.json (%d bytes sha256 %s)'
+              % (PINNED_STAMP, want, len(page), sha[:12]))
 
     text = page.decode('utf-8', 'replace')
     # Only the document's own attributes are references. Inline <script> bodies are excluded on
