@@ -127,6 +127,26 @@ shot qa-02c-auth
 MODE=halo python3 "$SRC/gate/qa-probe.py" | tee "$OUT/probe-halo-412.jsonl"
 grep -q '"ok": false' "$OUT/probe-halo-412.jsonl" && fail "a halo probe at 412 reported ok:false"
 
+echo "=== 4d. a voice preview, tapped inside the app and decoded"; elapsed
+# The claim this replaces: "the eight voices were proved against the worker" is a claim about the worker,
+# and "the app calls the same endpoint" is a claim about a URL being reachable. What a person does is tap
+# Preview and listen, so this taps the app's own button in its own settings sheet and reads the audio
+# element's duration and how far it played, plus the bytes the app fetched. The QA variant, the same web
+# tree, the same socket the probes above already opened.
+adb_t shell am force-stop "$QA_PKG" > /dev/null 2>&1
+adb_t shell monkey -p "$QA_PKG" -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
+sleep 6
+set +e
+node tools/release/voice-play.mjs --cdp http://127.0.0.1:9222 --out "$OUT/voice-play.png" > "$OUT/voice-play.txt" 2>&1
+VP_RC=$?
+set -e
+sed 's/^/  /' "$OUT/voice-play.txt"
+case "$VP_RC" in
+  0) : ;;
+  3) not_measured "the voice preview could not be driven (see voice-play.txt)" ;;
+  *) fail "the voice preview did not play in the app (see voice-play.txt)" ;;
+esac
+
 echo "=== 5. the same app at 360px, measured"; elapsed
 adb_t shell wm size 360x800; adb_t shell wm density 160; sleep 2
 adb_t shell am force-stop "$QA_PKG"

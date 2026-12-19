@@ -1,0 +1,158 @@
+/* Tap a voice preview inside the packaged app and prove the audio decoded.
+ *
+ * The claim this exists to replace: "the eight voices were proved against the worker" is a claim about
+ * the worker, and "the app calls the same endpoint" is a claim about a URL being reachable. The thing a
+ * person does is tap Preview and listen, so this drives exactly that - the app's own settings sheet, its
+ * own button - and reads the audio element's duration and how far it played.
+ *
+ * Usage: node voice-play.mjs --cdp http://127.0.0.1:9222 [--out shot.png] [--voice Kore]
+ * Exit: 0 measured and played, 1 measured and did not play, 3 could not measure (no target, no button).
+ */
+import { writeFileSync } from 'node:fs';
+
+const argv = process.argv.slice(2);
+const opt = (k, d) => { const i = argv.indexOf('--' + k); return i >= 0 ? argv[i + 1] : d; };
+const CDP = opt('cdp', 'http://127.0.0.1:9222');
+const OUT = opt('out', '');
+const WANT = opt('voice', '');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function cnm(msg) { console.log(msg); }
+
+async function target() {
+  for (let i = 0; i < 40; i++) {
+    try {
+      const list = await (await fetch(CDP + '/json/list')).json();
+      const pages = list.filter((t) => t.type === 'page' && !/^devtools:/.test(t.url));
+      if (pages.length) return pages[0];
+    } catch {}
+    await sleep(500);
+  }
+  return null;
+}
+
+const page = await target();
+if (!page) { cnm('COULD-NOT-RUN: no page target on ' + CDP + ', so nothing was driven'); process.exit(3); }
+cnm('target: ' + page.url);
+
+const ws = new WebSocket(page.webSocketDebuggerUrl);
+await new Promise((res, rej) => { ws.onopen = res; ws.onerror = () => rej(new Error('ws')); });
+let id = 0; const waiting = new Map();
+ws.onmessage = (e) => {
+  const m = JSON.parse(e.data);
+  if (m.id && waiting.has(m.id)) { waiting.get(m.id)(m); waiting.delete(m.id); }
+};
+const send = (method, params = {}) => new Promise((res) => {
+  const n = ++id; waiting.set(n, res); ws.send(JSON.stringify({ id: n, method, params }));
+});
+const ev = async (expr) => {
+  const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true });
+  if (r.result && r.result.exceptionDetails) throw new Error(JSON.stringify(r.result.exceptionDetails).slice(0, 300));
+  return r.result && r.result.result ? r.result.result.value : undefined;
+};
+
+await send('Runtime.enable');
+await send('Page.enable');
+
+/* The hook has to be in place before the app builds the Audio object, and the app builds it lazily on
+   the first preview, so installing it here is early enough. It records what the element was told to
+   play and what it managed to play; it does not change the app's behaviour. */
+await ev(`
+  (() => {
+    if (window.__vp) return 'already';
+    window.__vp = { bytes: 0, type: '', duration: 0, playedTo: 0, started: false, ended: false, error: null, voice: null };
+    const OA = window.Audio;
+    window.Audio = function (...a) {
+      const el = new OA(...a);
+      window.__vpEl = el;
+      el.addEventListener('loadedmetadata', () => { window.__vp.duration = el.duration || 0; });
+      el.addEventListener('playing', () => { window.__vp.started = true; });
+      el.addEventListener('timeupdate', () => { if (el.currentTime > window.__vp.playedTo) window.__vp.playedTo = el.currentTime; });
+      el.addEventListener('ended', () => { window.__vp.ended = true; });
+      el.addEventListener('error', () => { window.__vp.error = (el.error && el.error.code) || -1; });
+      return el;
+    };
+    const of = window.fetch;
+    window.fetch = function (u, o) {
+      const url = String(u);
+      return of.call(this, u, o).then(async (r) => {
+        if (url.indexOf('/api/tts') >= 0) {
+          const m = /voice=([^&]+)/.exec(url); window.__vp.voice = m ? decodeURIComponent(m[1]) : null;
+          const c = r.clone();
+          try { const b = await c.blob(); window.__vp.bytes = b.size; window.__vp.type = b.type; } catch {}
+        }
+        return r;
+      });
+    };
+    return 'installed';
+  })()
+`);
+
+/* The app's own path to the preview: settings, the Voice tab, the first preview button. Clicking is done
+   with real input events rather than by calling handlers, so what is proved is the surface a person taps. */
+/* An app that has just been installed boots for a while; a missing button at second one is not a missing
+   button. Wait for the shell before deciding anything about it. */
+let ready = false;
+for (let i = 0; i < 40 && !ready; i++) {
+  ready = await ev('!!document.querySelector("#settingsBtn")').catch(() => false);
+  if (!ready) await sleep(500);
+}
+if (!ready) { cnm('COULD-NOT-RUN: the app shell never showed a settings button, so nothing was driven'); process.exit(3); }
+
+const rect = await ev(`
+  (() => {
+    const s = document.querySelector('#settingsBtn'); if (!s) return { err: 'no settings button' };
+    if (document.querySelector('#settings') && document.querySelector('#settings').hidden) s.click();
+    const tab = document.querySelector('[data-tab="voice"]'); if (!tab) return { err: 'no voice tab' };
+    tab.click();
+    const list = document.querySelector('#voiceList'); if (!list) return { err: 'no voice list' };
+    const rows = [...list.querySelectorAll('.voice-play')];
+    if (!rows.length) return { err: 'no preview button' };
+    const want = ${JSON.stringify(WANT)};
+    let btn = rows[0];
+    if (want) {
+      const row = [...list.querySelectorAll('.voice-row')].find((r) => (r.textContent || '').indexOf(want) >= 0);
+      if (row) btn = row.querySelector('.voice-play') || btn;
+    }
+    btn.scrollIntoView({ block: 'center' });
+    const r = btn.getBoundingClientRect();
+    return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2), count: rows.length };
+  })()
+`);
+if (!rect || rect.err) { cnm('COULD-NOT-RUN: ' + (rect && rect.err) + ', so no preview was tapped'); process.exit(3); }
+cnm('preview buttons: ' + rect.count + ', tapping at ' + rect.x + ',' + rect.y);
+
+await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: rect.x, y: rect.y, button: 'left', clickCount: 1 });
+await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: rect.x, y: rect.y, button: 'left', clickCount: 1 });
+
+/* Long enough for the worker to answer and the decoder to open the file; the preview line is a few
+   seconds of speech. */
+let vp = null;
+for (let i = 0; i < 60; i++) {
+  await sleep(500);
+  vp = await ev('window.__vp');
+  if (vp && (vp.started || vp.error || (vp.bytes && vp.duration))) break;
+}
+for (let i = 0; i < 20 && vp && !vp.ended && vp.duration && vp.playedTo < Math.min(vp.duration, 1.2); i++) {
+  await sleep(250);
+  vp = await ev('window.__vp');
+}
+
+if (OUT) {
+  const shot = await send('Page.captureScreenshot', { format: 'png' });
+  if (shot.result && shot.result.data) writeFileSync(OUT, Buffer.from(shot.result.data, 'base64'));
+}
+
+console.log(JSON.stringify({ voice: vp && vp.voice, bytes: vp && vp.bytes, mime: vp && vp.type,
+  duration: vp && vp.duration, playedTo: vp && vp.playedTo, started: vp && vp.started, ended: vp && vp.ended,
+  error: vp && vp.error }, null, 1));
+
+const ok = vp && vp.bytes > 500 && /audio/.test(vp.type || '') && vp.duration > 0.5 && vp.started && vp.playedTo > 0.3;
+if (!ok) {
+  cnm('FAIL: the preview did not play - bytes=' + (vp && vp.bytes) + ' duration=' + (vp && vp.duration) +
+      ' started=' + (vp && vp.started) + ' playedTo=' + (vp && vp.playedTo) + ' error=' + (vp && vp.error));
+  process.exit(1);
+}
+cnm('PASS: voice ' + vp.voice + ' - ' + vp.bytes + ' bytes of ' + vp.type + ', ' + vp.duration.toFixed(2) +
+    's of audio, played to ' + vp.playedTo.toFixed(2) + 's in the app itself');
+process.exit(0);
