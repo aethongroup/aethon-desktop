@@ -4191,3 +4191,22 @@ reads as someone covering something up:
           match the name the family declared. Fix the lane; do not teach the guard the lane's old name.
           And when you add the platform annotation to make the block exist, add the read-back with it -
           an annotation without that check is a rubber stamp.
+## 2026-12-19 - CORTEX full android stopped one step short, and the step order was the fault
+
+  WHAT    Run 50463619822 built the full APK, passed the device gate, created cortex-full-android-v5.87.8
+          as a draft, uploaded the APK - and then failed with "no tag cortex-full-android-v5.87.8 on the
+          remote". The tag check ran one step before "Publish the draft, now that its family's platforms
+          are all on it". The release was published by hand after I verified the digest, which is exactly
+          the manual step that lets a release out that nothing measured.
+  WHY     A draft's tag ref does not exist until the release is published. The lane was asking a draft to
+          have a tag it could not have yet, so a build that should have shipped stopped with a red that
+          read like a product fault. The gate verdict was green; the sequence was wrong.
+  PROOF   After the two steps were swapped (commit a641a09a1), run 50469594242 published on its own:
+          "created cortex-android-v5.87.8 as a draft", then "PUBLISHED: cortex-android-v5.87.8 is public
+          (release 488947462)", then "tag cortex-android-v5.87.8 names 1138eef1d...; this run built from
+          1138eef1d...". No hand work at any point. The route now serves that APK, and its bytes hash to
+          the digest in the release's own .sha256.
+  RULE    A check that asks a question about a published object runs after the publication, not before it.
+          When a red says an object is missing, first ask whether this run has created it yet: a step that
+          verifies a ref, a tag or a URL that the next step is what creates will always fail, and the red
+          will be read as the product's fault every time.
