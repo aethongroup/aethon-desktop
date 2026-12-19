@@ -50,7 +50,11 @@ case "${1:-} ${2:-}" in
     fi
     # GitHub only says already_exists once the object is there: wait for the winner to finish, which is
     # what the API's ordering does for us in the real thing.
-    for _ in 1 2 3 4 5 6 7 8 9 10; do [ -f "$STATE/release" ] && break; sleep 0.2; done
+    # WAIT FOR THE WINNER, DO NOT RACE IT. This was ten polls of 0.2s - a two-second window - and on a loaded
+    # runner the winner's own sleep plus scheduling can outlast it, so the loser concluded the create had
+    # failed while the winner was still working. The winner always writes the file, so the loser waits for it
+    # with a bound that is generous rather than tight.
+    for _ in $(seq 1 100); do [ -f "$STATE/release" ] && break; sleep 0.1; done
     echo "HTTP 422: Validation Failed - already_exists" >&2
     exit 1 ;;
   *) echo "stub gh: unhandled $*" >&2; exit 1 ;;
@@ -81,6 +85,42 @@ STUB
   else
     echo "PASS self-test: two concurrent creates -> one create actually happened, one leg says it did, and the other says another leg won"
   fi
+  # THE CASE MUST BE ABLE TO FAIL. A concurrency case that only ever prints PASS is a case nobody can trust:
+  # the first version of this one could not tell a held lock from a broken one. So the same race runs again
+  # against a stub whose create does not take the lock at all - two creates really do happen - and the check
+  # above must report that as the mismatch it is. If it does not, the case is measuring nothing.
+  mkdir -p "$st/broken"
+  cat > "$st/bin/gh-broken" <<'STUBB'
+#!/usr/bin/env bash
+set -u
+STATE="${STATE:?}"
+case "${1:-} ${2:-}" in
+  "release view")
+    if [ -f "$STATE/release" ]; then echo '{"tagName":"v1"}'; exit 0; fi
+    echo "release not found" >&2; exit 1 ;;
+  "release create")
+    # NO LOCK: this is the failure being planted. Both legs create, and the state carries the twin.
+    sleep 0.2
+    echo "create" >> "$STATE/creates"
+    : > "$STATE/release"
+    echo "created"
+    exit 0 ;;
+  *) echo "stub gh: unhandled $*" >&2; exit 1 ;;
+esac
+STUBB
+  chmod +x "$st/bin/gh-broken"
+  mkdir -p "$st/brokenbin" && ln -sf "$st/bin/gh-broken" "$st/brokenbin/gh"
+  ( PATH="$st/brokenbin:$PATH" STATE="$st/broken" bash "$0" v1 aethongroup/aethon-desktop -- --title "one" > "$st/ba.out" 2>&1 ) &
+  ( PATH="$st/brokenbin:$PATH" STATE="$st/broken" bash "$0" v1 aethongroup/aethon-desktop -- --title "two" > "$st/bb.out" 2>&1 ) &
+  wait
+  bcreated=$(grep -l 'created by this run' "$st/ba.out" "$st/bb.out" 2>/dev/null | wc -l)
+  bactual=$(grep -c '^create$' "$st/broken/creates" 2>/dev/null || true); bactual=${bactual:-0}
+  if [ "$bcreated" = "1" ] && [ "$bactual" = "1" ]; then
+    bad=$((bad+1)); echo "SELF-TEST FAIL planted: a create that takes no lock produced $bcreated claim(s) and $bactual create(s) - the concurrent case cannot tell a held lock from a broken one, so it proves nothing"
+  else
+    echo "PASS self-test: the concurrent case can fail - a create with no lock produced $bcreated claim(s) and $bactual create(s), which is the mismatch it reports"
+  fi
+
   if [ -f "$st/race/release" ] && [ "$(ls "$st/race" | grep -c '^release$')" = "1" ]; then
     echo "PASS self-test: one release exists afterwards, not a twin"
   else
