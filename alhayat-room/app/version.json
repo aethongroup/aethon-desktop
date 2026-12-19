@@ -1,13 +1,13 @@
 {
-  "version": "1.5.32",
+  "version": "1.5.33",
   "date": "2026-12-19",
   "notes": {
-    "ar": "الباب بقى يظهر على طول من غير ما يستنى المنهج، والمنهج بيحمّل في الخلفية. ودخول الغرفة بقى من غير تعليق، والزر مبقالوش مربع أزرق عند اللمس.",
-    "en": "The door appears straight away instead of waiting for the course, which now loads behind it. Entering the room no longer stalls, and a tapped button no longer draws a blue box."
+    "ar": "الشاشة الافتتاحية مبقتش تقدر تحبس التطبيق: بتخرج على أول رسم، أو على أي خطأ، أو بعد ثانيتين ونص، وبتوصلك للباب اللي مش محتاج حاجة. وكمان التطبيق بيفتح على الباب لو المنهج اتأخر.",
+    "en": "The opening screen can no longer hold the app: it clears on the first paint, on any error, or after two and a half seconds, and it lands on the door, which needs nothing. If the course is slow, the door opens first."
   },
-  "versionCode": 10532,
-  "versionName": "1.5.32",
-  "webVersion": "1.5.32",
+  "versionCode": 10533,
+  "versionName": "1.5.33",
+  "webVersion": "1.5.33",
   "size": 2833106,
   "sha256": "2027135c583416a1b79cab81b18d0600825279606ef40a92ffe9d1f1818de8f9",
   "apk": "https://github.com/aethongroup/aethon-desktop/releases/download/alhayat-room-android-v1.5.32/AlHayat-Room-1.5.32.apk"

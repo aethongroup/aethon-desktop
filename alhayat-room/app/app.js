@@ -1644,17 +1644,46 @@ function boot() {
      the opening until 1,791 ms - 1.2 s of waiting while nothing was loading. The opening still plays; it
      just stops holding the app back. The floor keeps the mark from blinking for a frame on a fast device. */
   const born = performance.now();
-  const splashAway = () => requestAnimationFrame(() => requestAnimationFrame(() => {
-    const left = Math.max(0, 600 - (performance.now() - born));
-    setTimeout(() => { const el = document.getElementById("splash"); if (el) el.classList.add("gone"); }, left);
-  }));
-  /* A reload that lands on a screen made of the course waits for it rather than rendering a view with no
-     content in it: the splash is what covers that moment, so it is the thing that must wait. */
-  if (needsContent(state.route) && !window.CONTENT) {
-    ensureContent().then(() => { render(); splashAway(); }).catch(() => { render(); splashAway(); });
-  } else {
-    render();
+  /* A SPLASH MUST NOT BE ABLE TO TRAP ANYONE. It used to leave only after the first render succeeded, so
+     any boot path that never got there - a course fetch that never settled, a route that threw, a service
+     worker serving a half-cached shell - left the mark and الحياة on the screen for ever. That is the state
+     he was holding on 2026-12-19 in 1.5.32: the app sat on the opening and never opened. So it leaves on
+     the first paint, on an error, or on a timeout, and what it leaves behind is the door, which needs
+     nothing at all. */
+  let splashGone = false;
+  const splashAway = () => {
+    if (splashGone) return;
+    splashGone = true;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const left = Math.max(0, 600 - (performance.now() - born));
+      setTimeout(() => { const el = document.getElementById("splash"); if (el) el.classList.add("gone"); }, left);
+    }));
+  };
+  const firstScreen = () => {
+    try { render(); } catch (e) { try { console.error("the first screen failed to draw", e); } catch (_) {} }
     splashAway();
+  };
+  // The last resort, and it is unconditional: whatever the boot is waiting for, the opening clears.
+  setTimeout(splashAway, 2500);
+  if (needsContent(state.route) && !window.CONTENT) {
+    /* A reload that lands on a screen made of the course waits for it - but only briefly, and never at the
+       cost of the screen. If the course is not here within 700 ms the door goes up (it needs nothing) and
+       the room is drawn when the course arrives. A student looking at a splash is worse than a student
+       looking at the door for a moment. */
+    let settled = false;
+    const toDoor = () => {
+      if (settled) return;
+      settled = true;
+      state.route = "welcome";
+      firstScreen();
+    };
+    const patience = setTimeout(toDoor, 700);
+    ensureContent().then(() => {
+      if (settled) { if (LS.get("ah.name", null)) firstScreen(); return; }
+      settled = true; clearTimeout(patience); firstScreen();
+    }).catch(() => { clearTimeout(patience); toDoor(); });
+  } else {
+    firstScreen();
     /* The course is walked once here, behind the door, so that the tap on ادخل does not pay for the first
        walk of it. Measured: the room's first render went from 114 ms to 193 ms when the course stopped
        loading with the document, because that walk moved from the boot to the tap. */
