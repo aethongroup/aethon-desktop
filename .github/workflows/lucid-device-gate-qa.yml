@@ -65,6 +65,13 @@ jobs:
             test -d "node_modules/@capacitor/$m" || { echo "FAIL: @capacitor/$m is missing"; exit 1; }
           done
 
+      - name: The QA patch, against the shape that broke it
+        # No emulator, no gradle: the patch is a text edit and the case that broke it - a versionCode 0
+        # that only appears inside the comment explaining why it is 0 - is a fixture. The fault is planted:
+        # a tree whose only zero is in a comment must be refused, or this proves nothing.
+        shell: bash
+        run: bash lucid-android-src/gate/qa-patch-selftest.sh
+
       - name: The probe's one dependency
         shell: bash
         run: |
