@@ -4228,122 +4228,54 @@ reads as someone covering something up:
           'all passed' is not something this run can say" - proved by planting the extra case. The same
           rule for a data check: the output names how many rows were read, how many were assumed, and how
           many were not read at all, and only the read ones are counted as agreement.
-## Three ways a check lies, and the three different fixes
+## A shared concurrency group protects one write and cancels the third job that wants it
 
-  Written 2026-12-19 after six instances in one day. They are one family only in the sense that each cost an
-  afternoon; the fixes do not overlap, so a lesson that says "be careful" teaches nothing. Each of the three
-  has a shape you can look for.
+  MEASURED 2026-12-19, twice in one afternoon, on LUCID's desktop family. Every leg of a release held the
+  same job-level group, `release-body-lucid`, because every leg appended the same provenance line to the
+  release body. GitHub keeps one running and one pending job per group, and a full-family dispatch starts
+  three legs at once - so the third was cancelled at the second it was created, with zero steps, no runner
+  assigned and no annotation on the job. `lucid-desktop-v1.10.78` and `-v1.10.79` each lost the linux leg
+  that way; each built in about ten minutes on a re-run, once the other legs had finished. A release path
+  that loses a leg on every dispatch and needs somebody to notice is a release path that depends on luck.
 
-  1. A CHECK THAT CANNOT SEE ITS SUBJECT.
-     Instances: the name gate read 6 of 106 packs and called the page clean; a lint listed the files it
-     expected and reported on those, not on the tree; a sweep compared a surface nobody renders.
-     Tell:    the check has a list in it, or it trusts a count that came from somewhere other than the thing.
-     Fix:     discover the subjects, never enumerate them. If the check cannot discover them, it says
-              NOT MEASURED and names what it could not reach - never a pass over the part it happened to see.
+  WHY     The group was right for the write it protected and wrong for the jobs that never wrote. The two
+          facts were carried by one mechanism: "these jobs must not write the body at the same time" had been
+          implemented as "these jobs must not run at the same time". With two legs that is invisible; with
+          three it silently deletes work.
 
-  2. A CHECK THAT CANNOT TELL "ALL PASSED" FROM "NONE RAN".
-     Instances: a self-test whose six new cases sat behind an early return and printed PASS; a suite that
-     ended with a hardcoded "13 of 13" while three cases added that day ran; a sweep with cases that never
-     executed because the count line read arrays declared below it.
-     Tell:    the pass line contains a number nobody computed, or there is an early return above the cases.
-     Fix:     declare how many cases should run, count the ones that do, print both numbers, and fail when
-              they differ. `stamp-build.mjs --self-test` ends "22 cases ran and passed (8 version, 8 authority,
-              6 build-follows)"; `web-bytes-guard.sh --self-test` counts 16 and refuses a shortfall;
-              `apk-vs-site.py --self-test` declares 25.
+  THE MISDIAGNOSIS, which is the part worth keeping. A job that starts and completes in the same second with
+  zero steps is also exactly what a billing block looks like, and that is the first thing anyone will say.
+  What ruled it out was not an opinion but two facts: the repository was public, and win and mac were building
+  in the same run while linux was cancelled - an account-level block stops every job, not one of three. The
+  test that settled it cost one re-run: the same run, the same bytes, and the only variable changed was that
+  the other member of the group had finished.
 
-  3. A CHECK THAT REPORTS A VERDICT ABOUT A COMPARISON IT DID NOT MAKE.
-     Instances: apk-vs-site.py printing "IN STEP: what he installs is what the page shows" for a package that
-     names no build at all against a site that names one; web-bytes-guard.sh grading a site that names no build
-     as if the site had answered; the hub check counting a cached verdict as a row that agreed.
-     Tell:    the verdict word is stronger than the weakest side of the comparison, or one side contributed
-              nothing and the sentence still reads as reassurance.
-     Fix:     a verdict requires both sides to have been read. Otherwise COULD-NOT-RUN, and the sentence names
-              the side with nothing in it ("the site names a build and the artifact names none"). A weaker
-              comparison is allowed when it is honest - both sides naming no build still compares versions -
-              and it is never dressed as the stronger one.
+  RULE    A concurrency group belongs on the job that performs the write, and on no other job. Where several
+          jobs contribute to one artifact, the contributors publish their parts and one later job composes and
+          writes - that job holds the group alone. Check for this shape by asking what the group is protecting
+          and whether every member of it performs that write; a member that does not is a job being cancelled
+          for someone else's protection.
 
-  The common thread is worth one line of its own, because it is the thing to look for while writing the next
-  check: A GREEN MUST BE A STATEMENT ABOUT THE THING, NOT ABOUT THE CODE PATH THAT RAN.
+  NOT PORTABLE AS A PATCH. CORTEX has the same group name across two legs, and the same fix does not apply:
+  its legs write *different* sections of the body (`body2.md` from cortex-desk-584, `body.md` from
+  cortex-desk-mac), and there is no job that runs after both and publishes - `cortex-desk-publish.yml` is a
+  separate workflow keyed on its own sha, not a `needs: [all legs]` publisher. Its fix is a composer that knows
+  both sections, designed against those two workflows, not a copy of LUCID's commit. Whoever takes it should
+  start by reading what each leg writes and what publishes the release, and should not assume the LUCID shape.
 
-  4. A RED WHOSE WORDS WERE NEVER CHECKED AGAINST THE THING THEY NAME.
-     Instances, all on 2026-12-19:
-       - provenance said "datumhq: the host is serving deployment 76e50c5c ..., which is not in
-         aethongroup/site-datum/tools/ci/surface-deployments.jsonl - something deployed outside the workflow" about a
-         deployment whose line had been on site-datum's main for fifteen minutes. The bytes behind the sentence came
-         from aethon-desktop's record: the token could not read the private owner repository, the read was reported as
-         "no record there", the check fell back to its own repository's clock record, and the message still printed the
-         owner's path. Specific, confident and wrong, which is worse than a check that did not run.
-       - the same day, reading site-datum's tools/deploy.sh for a record write and finding none, because the write
-         lives in the recorder the script calls. A grep that misses is not a script that does not record.
-       - and the build-id invariant, red for hours as COULD-NOT-RUN, turned out to be a real finding once it could
-         read: an unstamped tree. Its words changed meaning between one watch and the next and nobody noticed for two
-         hours, because "red" was treated as one thing.
-     Tell:     the sentence names a file, a deployment or a run that was not the thing actually read; or a grep with
-               no hits is reported as an absence in the artefact rather than an absence in the search.
-     Fix:      a verdict names the source its bytes came from, not the source it meant to read; a read that fails is
-               COULD-NOT-RUN and never a finding; a fallback copy may clear a surface and may never condemn one; and
-               when a grep is the instrument, say which pattern over which files produced nothing.
-     Rule:     "the host serves a deployment its repository does not record" may be printed only after that file has
-               been read. Not after a lookup failed.
+## A frame read for the thing you were looking for is not a frame read
 
-## A completeness check that asks the artefact the fill produced cannot fail (measured 2026-12-19, Majlis)
+  MEASURED 2026-12-19. Two screenshots were taken of LUCID in Pashto and Bengali at phone width, to prove the
+  product name renders in Latin inside a sentence that is otherwise that language. It did, in both. The report
+  that went with them said "nothing in the interface is English except the name and Code Canvas" - and in the
+  middle of both frames, in English, sat the assistant's failure line: "The answer took too long. Try again."
+  It had been in both images the whole time. The reader had found the name, confirmed the name, and stopped.
 
-`public/i18n/tiers.json` reported 33 locales "written". Eleven of them were not. French had 50 of the page's
-132 cells hand-written and the other 82 in English; Spanish 57, Portuguese 67, Romanian 68, Italian 73,
-Catalan 77, Polish 80, Dutch 82, German 88, Russian 88, Swedish 92. A person choosing French got a French page
-with English running through the middle of it, and every count said the language was finished.
+  WHY     A frame is evidence of what it shows, not of the question it was taken for. Once the eye finds the
+          thing it was sent to find, it stops scanning - and the most valuable defect in the image is usually
+          the one nobody was looking for, sitting in the middle of it.
 
-The check behind the number asked the served pack whether every cell was present. The served pack always has
-every cell, because the fill fills the gaps with English: the check could not fail. The earliest packs were
-written when the page had 127 strings; the page grew to 132 and nothing asked them again.
-
-  a count that asks the served artefact whether it is complete is asking the thing that was filled; measure
-  the source the fill reads, not the output it writes, and give an incomplete locale its own state rather
-  than the word "written".
-
-The fix, in `majlis/tools/ci/lang-tiers.mjs`: a committed key list (`public/i18n/keys.json`, extracted from the
-page's English block) and a per-locale count of the keys present in `public/i18n/glossary/<code>.json`, recorded
-as `cellsWritten`, `cellsTotal`, `cellsMissing`, with tiers `source` / `written` / `partial` /
-`declared-english`. The line moved from "33 written" to "22 written, 11 partial, 0 read by a person".
-
-The same read produced the second half of the lesson. Reading the six cells a person hits first as a row across
-all 33 packs found `openRoom` - the button that enters a room - written as the adjective "an open room" in
-fifteen languages (bs, cs, da, et, fi, hr, hu, id, lt, lv, ms, no, sk, sl, sq), Malay's Create a room saying
-"Buka bilik" (open the room), Turkish calling the room's owner "Kurucu" (founder), and Lithuanian saying
-"Patvirtinti" (confirm) for accepting a join request. No count can see those. A row read can, and it is the
-cheapest quality in the product because the same six cells are the ones every user touches first.
-
-## 2026-12-19: a tool another step consumes must print its result as data, not as a sentence
-
-Two steps broke the same way on the same evening, both because a script reported in prose and its caller tried to
-read a field out of it.
-
-- The downloads-page record step ran `record-deployment.mjs --json` and read stdout with `jq .deployment_id`. The
-  recorder wrote the line and printed "recorded datum-dl deployment 483173db-… on 606d6d58 (run 50512086331)", got no
-  JSON, and the step failed the run with "the recorder wrote no deployment id" - on a deployment that had recorded
-  itself correctly, with its line already in `tools/ci/surface-deployments.jsonl`. Run 50512086331.
-- The same shape earlier in the evening: a check that could not look borrowed the words of a pass, because the tool
-  it read had changed what it printed.
-
-The rule: a script whose output another step parses prints ONE machine-readable line on stdout - JSON, or a bare id -
-on every exit path including its refusals, and keeps the human sentence for the log, on stderr. The exit code says
-which happened (0 did the thing, 1 refused with a reason, 3 could not run), so a caller never has to read English to
-know what happened. `record-deployment.mjs --json` is the worked example: one JSON object on stdout, every sentence on
-stderr, printed from an exit hook so no early refusal can skip it.
-
-Two tools coupled by English is a coupling that breaks the first time someone improves a sentence. If a caller needs a
-value, the tool that knows the value says it as a value.
-
-## 2026-12-19: the feed step of a cut owns version.json until it has written the row
-
-Al-Hayat Room 1.5.28 published at 17:02 and its release carries the APK, but the feed still answers 1.5.27 two
-hours later, because the next version was bumped two minutes after the publish. The publish run writes the feed
-row (version, size, sha256, url) into alhayat-room/app/version.json and commits it; a bump that lands first makes
-that commit a version the tree no longer says, and the row never reaches the host. Nothing was lost - the APK is
-on its release and the next cut's feed write moves the row - but until then every installed copy was offered the
-previous version, which is the one thing a feed exists to prevent.
-
-The rule: a version number is not free to move again until its own cut has finished writing the row. While a cut
-is in flight, version.json belongs to that cut's feed step. If a fix must go out before the row is written, it
-waits for the row; cutting the next version on top of an unfinished feed leaves a published build that nobody is
-offered.
+  RULE    When a frame is taken to prove something, read it twice: once for the thing you came for, and once
+          as a person who has never seen the product, top to bottom, asking what is in the wrong language,
+          the wrong place or the wrong state. Say what else was seen. A report that names only the target is
+          a claim about the target, never about the frame.
