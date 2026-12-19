@@ -1055,5 +1055,25 @@
     },
     "_note_web": "A web build now exists: ident-web/ is the console as a static tree, generated from ident-console/src/063-console_default.mjs by ident-web/build.mjs so the page cannot drift from the one the Worker serves, carrying version.json, a service worker whose cache name is the build id, and _worker.js - the same-origin proxy without which the tree would load and could not sign in. Published as ident-web-v -s, which is the release the router resolves /version/ident/web from. History, kept because it is the finding this entry recorded on 2026-12-11: before the tree existed there was no zip web tree, no version.json in any IDENT tree, no ident-web-v* or sentrix-web-v* release, and GET /version.json on the console answered 404 - so the downloads page was right to show no web row for it.",
     "_note_web_history": "No web build, so no web row - and that is a fact about the artifact, not a missing field. IDENT's web surface is the console Worker at sentrix.aethongroup.workers.dev, served from the script itself; there is no zip web tree, no version.json anywhere in the repo's IDENT trees, no ident-web-v* or sentrix-web-v* release, and GET /version.json on the console answers 404. Checked 2026-12-11 after another lane reported the stamp carried no version field: there is no stamp to carry one. If IDENT should have a web row, it needs a published web tree with a version.json in it first; until then the downloads page is right to show no web row for it."
+  },
+  "datum-tv": {
+    "site": "https://datum-tv.pages.dev",
+    "identity_tree": "datum-tv/web",
+    "_note_identity": "Measured 2026-12-19: the published datum-tv APK (1.0.4) carried assets/www/version.json with nothing in it but {\"version\": \"1.0.4\"} - no build id, no commit, no product - because the site itself never named a build. It has no build step: index.html, app.js, app.css and a data/ catalogue, deployed by datum-tv-web.yml. So the id is derived from the tree's own bytes here, and the page carries it in a meta tag so a package can say which build it holds.",
+    "web": {
+      "dir": "datum-tv/web",
+      "required": ["index.html", "app.js", "app.css", "version.json", "build.json", "manifest.webmanifest"],
+      "min_files": 6,
+      "build": {
+        "file": "index.html",
+        "regex": "<meta name=\"build\" content=\"([^\"]+)\"",
+        "content_addressed": true,
+        "served": ["datum-tv/web"],
+        "excluded": ["version.json", "_*"],
+        "id_def": 2,
+        "stamped_in_tree": true,
+        "owner": "aethon-desktop"
+      }
+    }
   }
 }

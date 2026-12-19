@@ -25,6 +25,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+      - name: The tree does not serve new bytes under a version that did not move
+        # The same guard LUCID, CORTEX, PRISM and ident run, over the same rule: an installed app compares
+        # versions, so new bytes under an unmoved label strand the package cut two steps later. DATUM TV had no
+        # such guard and no build id at all until 2026-12-19, which is why its APK could say nothing about the
+        # build it carried. The tree's id is derived from its own bytes; the served one is read from the host.
+        run: bash tools/release/web-bytes-guard.sh datum-tv
+
       - name: Publish
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
