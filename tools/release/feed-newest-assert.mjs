@@ -226,7 +226,8 @@ async function readRepoReleases(repo) {
   const out = [];
   for (let page = 1; page <= 10; page++) {
     const res = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=100&page=${page}`, {
-      headers: { accept: 'application/vnd.github+json', ...(TOKEN ? { authorization: `Bearer ${TOKEN}` } : {}) }
+      headers: { accept: 'application/vnd.github+json', ...(TOKEN ? { authorization: `Bearer ${TOKEN}` } : {}) },
+      signal: AbortSignal.timeout(60000)
     });
     if (!res.ok) {
       const body = await res.text().catch(() => '');

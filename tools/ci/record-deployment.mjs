@@ -286,7 +286,7 @@ if (FROM_WORKER_DOC) {
 let hostRunNote = '';
 if (HOST_WATCH && ROW.repo && ROW.repo !== (process.env.GITHUB_REPOSITORY || '') && ghToken) {
   const q = `https://api.github.com/repos/${ROW.repo}/actions/runs?head_sha=${deploymentCommit}&per_page=50`;
-  const res = await fetch(q, { headers: { Authorization: `Bearer ${ghToken}`, Accept: 'application/vnd.github+json' } })
+  const res = await fetch(q, { headers: { Authorization: `Bearer ${ghToken}`, Accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(20000) })
     .then(async (x) => ({ ok: x.ok, status: x.status, body: await x.json().catch(() => null) })).catch((e) => ({ ok: false, status: 0, body: String(e) }));
   if (res.ok && res.body) {
     const runs = res.body.workflow_runs || [];

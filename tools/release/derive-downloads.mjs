@@ -3137,7 +3137,7 @@ if (CHECK_LINKS || SAMPLE > 0) {
     if (assetIndex.has(key)) return assetIndex.get(key);
     let names = null;
     try {
-      const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/releases/tags/${encodeURIComponent(tag)}`,
+      const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/releases/tags/${encodeURIComponent(tag)}`, { signal: AbortSignal.timeout(FETCH_MS) },
         { signal: AbortSignal.timeout(FETCH_MS), headers });
       if (res.ok) {
         const body = await res.json();
@@ -5072,7 +5072,7 @@ if (ASSETS_OUT) {
         const wantTag = row && row.tag;
         let got = null;
         try {
-          const res = await fetch(`https://aethon-dl.aethongroup.workers.dev${d.route}`, { redirect: 'manual' });
+          const res = await fetch(`https://aethon-dl.aethongroup.workers.dev${d.route}`, { signal: AbortSignal.timeout(FETCH_MS), redirect: 'manual' });
           const loc = res.headers.get('location') || '';
           const mm = /\/releases\/download\/([^/]+)\//.exec(loc);
           if (res.status >= 300 && res.status < 400 && mm) got = mm[1];
@@ -5130,7 +5130,7 @@ if (ASSETS_OUT) {
         const wantTag = row && row.tag;
         let finalUrl = '';
         try {
-          const res = await fetch(`https://datum-dl.pages.dev${d.route}`, { redirect: 'follow' });
+          const res = await fetch(`https://datum-dl.pages.dev${d.route}`, { signal: AbortSignal.timeout(FETCH_MS), redirect: 'follow' });
           finalUrl = res.url || '';
         } catch (e) { finalUrl = ''; }
         const mm = /\/releases\/download\/([^/]+)\//.exec(finalUrl);

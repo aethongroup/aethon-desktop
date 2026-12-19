@@ -36,7 +36,7 @@ fi
 [ -f "$STAMP" ] || { echo "COULD-NOT-RUN: no $STAMP, so which site build this copy came from is unknown and nothing was packaged."; exit 3; }
 SITE=$(node -p "require('./tools/release/products.json').cortex.site" 2>/dev/null)
 [ -n "${SITE:-}" ] || { echo "COULD-NOT-RUN: products.json declares no site for cortex, so there is nothing to compare the copy with."; exit 3; }
-LIVE=$(curl -sS "$SITE/version.json" 2>/dev/null | jq -r .build 2>/dev/null)
+LIVE=$(curl -sS --max-time 20 --connect-timeout 10 "$SITE/version.json" 2>/dev/null | jq -r .build 2>/dev/null)
 [ -n "${LIVE:-}" ] && [ "$LIVE" != "null" ] || { echo "COULD-NOT-RUN: $SITE/version.json did not answer with a build id, so what the site serves now was not measured and this build is not evidence about it."; exit 3; }
 COPY=$(jq -r .site_build "$STAMP" 2>/dev/null)
 [ -n "${COPY:-}" ] && [ "$COPY" != "null" ] || { echo "COULD-NOT-RUN: $STAMP carries no site_build, so which tree this copy is was not measured."; exit 3; }

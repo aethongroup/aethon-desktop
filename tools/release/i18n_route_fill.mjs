@@ -236,6 +236,7 @@ for (const code of (list.length ? list : codes)) {
     const r = await fetch('https://datum-tr.aethongroup.workers.dev' + endpoint, {
       method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)', 'x-aethon-product': 'aethon-desktop' },
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(60000)
     });
     const j = await r.json().catch(() => ({}));
     /* Book the spend at the call site: the account's allowance is shared by every product, and a fill
@@ -266,6 +267,7 @@ for (const code of (list.length ? list : codes)) {
         const br = await fetch('https://datum-tr.aethongroup.workers.dev/translate', {
           method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)' },
           body: JSON.stringify({ strings: asked.map((x) => String(x.out)), source: target, target: 'en' }),
+          signal: AbortSignal.timeout(60000)
         });
         const bj = await br.json().catch(() => ({}));
         try {

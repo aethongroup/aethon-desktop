@@ -52,7 +52,7 @@ function say(s) { process.stdout.write(s + '\n'); }
 function err(s) { process.stderr.write(s + '\n'); }
 
 async function getJson(url) {
-  const r = await fetch(url, { redirect: 'follow', headers: { 'cache-control': 'no-cache' } });
+  const r = await fetch(url, { signal: AbortSignal.timeout(20000), redirect: 'follow', headers: { 'cache-control': 'no-cache' } });
   if (!r.ok) throw new Error(`${url} answered ${r.status}`);
   return r.json();
 }
@@ -60,13 +60,13 @@ async function getJson(url) {
 // The size the host reports for a URL, without downloading it. A ranged read is used first because the /gh
 // door answers it and states the whole length; a HEAD is the fallback.
 async function sizeOf(url) {
-  const r = await fetch(url, { redirect: 'follow', headers: { range: 'bytes=0-0', 'cache-control': 'no-cache' } });
+  const r = await fetch(url, { signal: AbortSignal.timeout(20000), redirect: 'follow', headers: { range: 'bytes=0-0', 'cache-control': 'no-cache' } });
   const cr = r.headers.get('content-range');
   if (cr && /\/(\d+)\s*$/.test(cr)) { try { r.body?.cancel(); } catch { /* nothing to cancel */ } return Number(cr.match(/\/(\d+)\s*$/)[1]); }
   const cl = r.headers.get('content-length');
   try { r.body?.cancel(); } catch { /* nothing to cancel */ }
   if (cl && Number(cl) > 1) return Number(cl);
-  const h = await fetch(url, { method: 'HEAD', redirect: 'follow', headers: { 'cache-control': 'no-cache' } });
+  const h = await fetch(url, { signal: AbortSignal.timeout(20000), method: 'HEAD', redirect: 'follow', headers: { 'cache-control': 'no-cache' } });
   const hl = h.headers.get('content-length');
   return hl ? Number(hl) : null;
 }
@@ -74,7 +74,7 @@ async function sizeOf(url) {
 // The sha256 of the bytes a URL serves. Only called when a size disagrees, because it is the only way to tell
 // a stale row in the feed from a tag serving different bytes, and it costs a download.
 async function shaOf(url) {
-  const r = await fetch(url, { redirect: 'follow' });
+  const r = await fetch(url, { signal: AbortSignal.timeout(20000), redirect: 'follow' });
   if (!r.ok) throw new Error(`${url} answered ${r.status}`);
   const buf = Buffer.from(await r.arrayBuffer());
   return crypto.createHash('sha256').update(buf).digest('hex');
@@ -82,7 +82,7 @@ async function shaOf(url) {
 
 // Where /latest/<product>/<os> finally lands, following the chain the host serves.
 async function finalUrlOf(url) {
-  const r = await fetch(url, { redirect: 'follow', headers: { 'cache-control': 'no-cache' } });
+  const r = await fetch(url, { signal: AbortSignal.timeout(20000), redirect: 'follow', headers: { 'cache-control': 'no-cache' } });
   try { r.body?.cancel(); } catch { /* nothing to cancel */ }
   return { status: r.status, url: r.url };
 }
@@ -177,7 +177,7 @@ export async function aliasDeployment({ account, project, token, apiFetch = null
   const url = `${apiBase}/accounts/${account}/pages/projects/${project}/deployments?env=production&per_page=1`;
   let body;
   try {
-    const r = apiFetch ? await apiFetch(url, { headers: { authorization: `Bearer ${token}` } }) : await fetch(url, { headers: { authorization: `Bearer ${token}` } });
+    const r = apiFetch ? await apiFetch(url, { headers: { authorization: `Bearer ${token}` } }) : await fetch(url, { signal: AbortSignal.timeout(20000), headers: { authorization: `Bearer ${token}` } });
     if (!r || (r.status && r.status !== 200)) return { ok: false, why: `the Pages API answered HTTP ${r ? r.status : 'nothing'}` };
     body = typeof r.json === 'function' ? await r.json() : r;
   } catch (e) {

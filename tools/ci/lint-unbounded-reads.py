@@ -50,6 +50,53 @@ def joined(text):
     return re.sub(r"\\\n\s*", " ", text)
 
 
+def without_py_literals(text):
+    """The same text with Python comments and string literals blanked out.
+
+    A linter quotes the patterns it looks for, and its self-test writes those patterns into fixture
+    strings: `fetch(`, `urlopen(`, `curl`. Read as source, those literals are indistinguishable from a
+    real read, so this ratchet used to report on its own file and on every other linter that quotes a
+    pattern - a check reporting on itself instead of on the thing. Blanking the literals and comments
+    keeps every real call, which is code, and drops every quoted one, which is not. Measured
+    2026-12-19: this file's own count fell from 7 to 0 and its real reads were untouched.
+    """
+    import io
+    import tokenize
+    lines = text.split("\n")
+    try:
+        tokens = list(tokenize.generate_tokens(io.StringIO(text).readline))
+    except Exception:
+        return text
+    for tok in tokens:
+        if tok.type not in (tokenize.COMMENT, tokenize.STRING):
+            continue
+        (srow, scol), (erow, ecol) = tok.start, tok.end
+        if srow == erow:
+            line = lines[srow - 1]
+            lines[srow - 1] = line[:scol] + " " * (ecol - scol) + line[ecol:]
+        else:
+            lines[srow - 1] = lines[srow - 1][:scol]
+            for row in range(srow, erow - 1):
+                lines[row] = " " * len(lines[row])
+            lines[erow - 1] = " " * ecol + lines[erow - 1][ecol:]
+    return "\n".join(lines)
+
+
+def without_line_comments(text):
+    """The same text with whole-line comments blanked out.
+
+    A comment that explains a read ("plain curl of /build.json answered the previous deploy's id") is
+    not a read, and neither is a line of prose that shows the call being discussed. Only whole-line
+    comments are blanked: a trailing # or // can sit inside a URL, and blanking from there would hide
+    real arguments.
+    """
+    out = []
+    for line in text.split("\n"):
+        stripped = line.lstrip()
+        out.append(" " * len(line) if stripped.startswith(("#", "//")) else line)
+    return "\n".join(out)
+
+
 def count_unbounded(path):
     """How many reads in this file can wait forever.
 
@@ -58,6 +105,10 @@ def count_unbounded(path):
     """
     with open(path, encoding="utf-8", errors="replace") as fh:
         s = joined(fh.read())
+    if path.endswith(".py"):
+        s = joined(without_py_literals(s))
+    elif path.endswith((".sh", ".mjs", ".js")):
+        s = joined(without_line_comments(s))
     n = 0
     for m in re.finditer(r"\bfetch\(", s):
         depth = 0

@@ -8,30 +8,26 @@
 #
 # Format: <path> <count at 2026-12-17> <reason>
 
-tools/release/deploy-cortex.sh 13 deploy path: a hung deploy holds the edge-deploy group; sweep next
+tools/release/deploy-cortex.sh 12 deploy path: a hung deploy holds the edge-deploy group; sweep next
 tools/release/publish-web-release.mjs 9 publish path, 9 reads; a hang here holds the release group
-tools/release/assert-pages-api.sh 7 assertions on the live site; a hang reads as a slow site
+tools/release/assert-pages-api.sh 4 assertions on the live site; a hang reads as a slow site
 tools/release/datum-oauth-single-source.mjs 6 oauth single-source check
 tools/release/apk-vs-site.py 6 APK-vs-site comparison
-tools/pull-live-web.sh 6 reads the live site
-tools/ci/lint-defaulted-inputs.py 6 lint helper
-tools/release/sha256-from-release.sh 5 reads a release asset
+tools/pull-live-web.sh 3 reads the live site
+tools/release/sha256-from-release.sh 4 reads a release asset
 tools/release/panel-360-gate.mjs 5 panel gate
-tools/release/latest-vs-version.mjs 5 latest-vs-version
 tools/release/check-update-pointer.py 5 update pointer check
-tools/release/build-lucid-desktop-linux.sh 5 build lane, 7 curls
-tools/release/android-dispatch-guard.sh 5 guard, 7 curls
+tools/release/build-lucid-desktop-linux.sh 3 build lane, 7 curls
+tools/release/android-dispatch-guard.sh 2 guard, 7 curls
 tools/release/served-bytes.mjs 4 served bytes
 tools/release/mainjs-guard.mjs 4 main.js guard
-tools/ci/org-gate-scripts.py 4 gate helper
-tools/ci/lint-pagination.py 4 carried over 2026-12-17, not yet given a deadline
 tools/sw-precache-check.mjs 3 carried over 2026-12-17, not yet given a deadline
 tools/release/verify-site.mjs 3 carried over 2026-12-17, not yet given a deadline
 tools/release/payload-freshness.sh 3 carried over 2026-12-17, not yet given a deadline
 tools/release/nur-manifest-from-deploy.sh 3 carried over 2026-12-17, not yet given a deadline
 tools/release/mirror-live.mjs 3 carried over 2026-12-17, not yet given a deadline
-tools/release/installer-sweep.sh 3 carried over 2026-12-17, not yet given a deadline
-tools/release/door-read.sh 3 carried over 2026-12-17, not yet given a deadline
+tools/release/installer-sweep.sh 2 carried over 2026-12-17, not yet given a deadline
+tools/release/door-read.sh 2 carried over 2026-12-17, not yet given a deadline
 tools/release/dl-worker-drift.mjs 3 carried over 2026-12-17, not yet given a deadline
 tools/release/build-stamp-gate.mjs 3 carried over 2026-12-17, not yet given a deadline
 tools/release/build-lucid-desktop-win.sh 3 carried over 2026-12-17, not yet given a deadline
@@ -40,19 +36,15 @@ tools/sentrix-console-verify.py 2 console verify
 tools/release/tree-drift.mjs 2 carried over 2026-12-17, not yet given a deadline
 tools/release/prism-export-drive.mjs 2 carried over 2026-12-17, not yet given a deadline
 tools/release/page-routes.mjs 2 carried over 2026-12-17, not yet given a deadline
-tools/release/lucid-web-version-guard.sh 2 carried over 2026-12-17, not yet given a deadline
-tools/release/lucid-spend-report.sh 2 carried over 2026-12-17, not yet given a deadline
-tools/release/latest-version.sh 2 carried over 2026-12-17, not yet given a deadline
+tools/release/latest-version.sh 1 carried over 2026-12-17, not yet given a deadline
 tools/release/latest-rules-agree.mjs 2 carried over 2026-12-17, not yet given a deadline
 tools/release/i18n_pack_reach.mjs 2 carried over 2026-12-17, not yet given a deadline
 tools/release/guard-published.sh 2 carried over 2026-12-17, not yet given a deadline
-tools/release/deploy-prism.sh 2 carried over 2026-12-17, not yet given a deadline
 tools/release/check-package-matches-deployment.py 2 carried over 2026-12-17, not yet given a deadline
 tools/release/assert-live-version.sh 2 carried over 2026-12-17, not yet given a deadline
 tools/release/alhayat-open-proof.sh 2 carried over 2026-12-17, not yet given a deadline
-tools/live-web-guard.sh 2 carried over 2026-12-17, not yet given a deadline
+tools/live-web-guard.sh 1 carried over 2026-12-17, not yet given a deadline
 tools/ci/record-deployment.mjs 2 carried over 2026-12-17, not yet given a deadline
-tools/ci/lint-workflow-shape.py 2 carried over 2026-12-17, not yet given a deadline
 tools/release/stamp-id.mjs 1 carried over 2026-12-17, not yet given a deadline
 tools/release/refuse-backwards-deploy.mjs 1 carried over 2026-12-17, not yet given a deadline
 tools/release/lucid-vision-route.mjs 1 carried over 2026-12-17, not yet given a deadline
@@ -70,21 +62,14 @@ tools/release/console-record-drift.mjs 1 carried over 2026-12-17, not yet given 
 tools/release/console-drift.mjs 1 carried over 2026-12-17, not yet given a deadline
 tools/release/check-update-card.mjs 1 carried over 2026-12-17, not yet given a deadline
 tools/release/check-deploy.mjs 1 carried over 2026-12-17, not yet given a deadline
-tools/release/check-cortex-routes.sh 1 carried over 2026-12-17, not yet given a deadline
 tools/release/build-refusal-probe.mjs 1 carried over 2026-12-17, not yet given a deadline
 tools/release/assert-router-shapes.mjs 1 carried over 2026-12-17, not yet given a deadline
-tools/release/ask-feed-rebuild.sh 1 carried over 2026-12-17, not yet given a deadline
 tools/release/apply-pin.mjs 1 carried over 2026-12-17, not yet given a deadline
 tools/release/app-feed.mjs 1 carried over 2026-12-17, not yet given a deadline
-tools/release/apk-behind-coverage.py 1 carried over 2026-12-17, not yet given a deadline
-tools/packs/packs.mjs 1 carried over 2026-12-17, not yet given a deadline
 tools/live-web/derive-list.mjs 1 carried over 2026-12-17, not yet given a deadline
 tools/live-web/check-i18n.mjs 1 carried over 2026-12-17, not yet given a deadline
-tools/device/signin_stub/harness.sh 1 carried over 2026-12-17, not yet given a deadline
-tools/ci/site-deploy-promote-test.sh 1 carried over 2026-12-17, not yet given a deadline
 tools/ci/provenance-check.mjs 1 carried over 2026-12-17, not yet given a deadline
 tools/ci/pages-sources.mjs 1 carried over 2026-12-17, not yet given a deadline
-tools/ci/lint-lost-reason.py 1 carried over 2026-12-17, not yet given a deadline
 tools/ci/family-completeness.mjs 1 carried over 2026-12-17, not yet given a deadline
 tools/ci/apk-install-evidence.py 1 carried over 2026-12-17, not yet given a deadline
 tools/ci/almahdy-vendor-check.mjs 1 carried over 2026-12-17, not yet given a deadline

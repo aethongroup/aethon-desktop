@@ -49,7 +49,8 @@ const query = `query($account: String!, $day: Date!) {
 const r = await fetch('https://api.cloudflare.com/client/v4/graphql', {
   method: 'POST',
   headers: { Authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-  body: JSON.stringify({ query, variables: { account: ACCOUNT, day: DAY } })
+  body: JSON.stringify({ query, variables: { account: ACCOUNT, day: DAY } }),
+  signal: AbortSignal.timeout(30000)
 });
 const body = await r.json().catch(() => null);
 if (!r.ok || !body || !body.data) {
