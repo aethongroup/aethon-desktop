@@ -1,13 +1,13 @@
 {
-  "version": "1.5.33",
+  "version": "1.5.34",
   "date": "2026-12-19",
   "notes": {
-    "ar": "الشاشة الافتتاحية مبقتش تقدر تحبس التطبيق: بتخرج على أول رسم، أو على أي خطأ، أو بعد ثانيتين ونص، وبتوصلك للباب اللي مش محتاج حاجة. وكمان التطبيق بيفتح على الباب لو المنهج اتأخر.",
-    "en": "The opening screen can no longer hold the app: it clears on the first paint, on any error, or after two and a half seconds, and it lands on the door, which needs nothing. If the course is slow, the door opens first."
+    "ar": "الشاشة مبقتش تقدر تطلع فاضية: لو أول رسم فشل، التطبيق بيرسم الباب، ولو الباب نفسه فشل بيقولك تقفل التطبيق وتفتحه تاني بدل ما تسيبك قدام شاشة فاضية.",
+    "en": "The screen can no longer come up empty: if the first draw fails the door is drawn instead, and if even that fails it tells you to close and reopen the app rather than leaving you in front of a blank screen."
   },
-  "versionCode": 10533,
-  "versionName": "1.5.33",
-  "webVersion": "1.5.33",
+  "versionCode": 10534,
+  "versionName": "1.5.34",
+  "webVersion": "1.5.34",
   "size": 2834538,
   "sha256": "be81716b90a0986f5eca56036be63757fe473f3acb45d4df4b787a40106f3f8f",
   "apk": "https://github.com/aethongroup/aethon-desktop/releases/download/alhayat-room-android-v1.5.33/AlHayat-Room-1.5.33.apk"

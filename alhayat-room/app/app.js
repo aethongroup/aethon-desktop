@@ -1659,10 +1659,31 @@ function boot() {
       setTimeout(() => { const el = document.getElementById("splash"); if (el) el.classList.add("gone"); }, left);
     }));
   };
-  const firstScreen = () => {
+  /* A SCREEN THAT DRAWS NOTHING IS A FAILURE THIS APP MUST NOT BE ABLE TO SHOW. On 2026-12-19 a phone
+     showed a bare background with one pill on it: the first render threw (a half-installed service worker
+     can serve an index.html from one build beside an app.js from another), the throw was caught, and the
+     view stayed empty - the splash was gone, so the person was left looking at a gradient. Caught is not
+     the same as drawn. So the first screen is checked: if the view came out empty, the door is drawn
+     instead, and if even that comes out empty the person is told, in words, rather than shown nothing. */
+  const drawFirstScreen = () => {
     try { render(); } catch (e) { try { console.error("the first screen failed to draw", e); } catch (_) {} }
+    const v = document.getElementById("view");
+    if (v && !String(v.innerHTML || "").trim()) {
+      try {
+        state.route = "welcome";
+        render();
+      } catch (e) { try { console.error("the door failed to draw too", e); } catch (_) {} }
+    }
+    if (v && !String(v.innerHTML || "").trim()) {
+      try {
+        v.innerHTML = '<div style="padding:28px 18px;text-align:center;font:16px/1.8 Cairo,system-ui,sans-serif">'
+          + '<div style="font-size:18px;font-weight:700;margin-bottom:10px">التطبيق محتاج يتقفل ويتفتح</div>'
+          + '<div style="opacity:.8">اقفل التطبيق من الزرار الأخير وافتحه تاني. لو فضل كده، كلّم المدرّب.</div></div>';
+      } catch (_) {}
+    }
     splashAway();
   };
+  const firstScreen = drawFirstScreen;
   // The last resort, and it is unconditional: whatever the boot is waiting for, the opening clears.
   setTimeout(splashAway, 2500);
   if (needsContent(state.route) && !window.CONTENT) {
@@ -1690,7 +1711,11 @@ function boot() {
     ensureContent().then(() => { try { lessonList(); } catch (e) {} }).catch(() => {});
   }
   if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("sw.js").then((reg) => {
+    /* updateViaCache none, and the new worker takes over at once: a worker that stays "waiting" is what
+       serves one build's index.html beside another build's app.js, and the screen that comes out of that is
+       the blank one above. A shell that is replaced whole cannot be half-old. */
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((reg) => {
+      try { reg.addEventListener("updatefound", () => { const w = reg.installing; if (w) w.addEventListener("statechange", () => { if (w.state === "installed") { try { w.postMessage({ type: "SKIP_WAITING" }); } catch (_) {} try { reg.waiting && reg.waiting.postMessage({ type: "SKIP_WAITING" }); } catch (_) {} } }); }); } catch (_) {}
       reg.addEventListener("updatefound", () => {
         const w = reg.installing;
         if (!w) return;
