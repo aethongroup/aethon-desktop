@@ -1,0 +1,75 @@
+name: CORTEX sign-in return gate
+# One question, answered on a device and needing no deploy and no signing key: does a synthetic
+# aethoncortex://auth?token=test fired at the installed app reach onNewIntent (warm) or the launching
+# intent (cold) and land in the page's storage at the app's own origin?
+#
+# This is the app half of the CORTEX sign-in return on its own. The other halves - the provider's
+# registered redirect and the site's /auth page reading aethon_token - are separate, and this gate
+# deliberately does not depend on either.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'cortex-android-src/app/src/main/AndroidManifest.xml'
+      - 'cortex-android-src/app/src/main/java/com/aethon/omniverse/MainActivity.java'
+      - 'tools/device/cortex_signin_return_run.sh'
+      - '.github/workflows/cortex-signin-return-gate.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cortex-signin-return-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: harness
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Build the web layer the shell serves from assets
+        run: |
+          set -e
+          cd cortex/site-src
+          npm ci --no-audit --no-fund
+          node build.mjs
+          test -f public/index.html || { echo "FAIL: the build produced no index.html"; exit 1; }
+          cd ../..
+          rm -rf cortex-android-src/app/src/main/assets/*
+          cp -r cortex/site-src/public/* cortex-android-src/app/src/main/assets/
+          test -f cortex-android-src/app/src/main/assets/index.html || { echo "FAIL: the assets tree has no index.html to serve"; exit 1; }
+
+      - name: Build a debug APK without a signing key (this is a gate, not a release)
+        run: |
+          set -e
+          cd cortex-android-src
+          chmod +x gradlew
+          ./gradlew --no-daemon :app:assemblePlainDebug
+          APK=$(ls app/build/outputs/apk/plain/debug/*.apk | head -1)
+          test -f "$APK" || { echo "FAIL: the build produced no APK"; exit 1; }
+          echo "APK: $(stat -c%s "$APK") bytes"
+          cp "$APK" "$RUNNER_TEMP/cortex.apk"
+
+      - name: Fire the return at the installed app
+        uses: ./.github/actions/android-emu
+        with:
+          target: default
+          app-id: com.aethon.omniverse
+          script: bash tools/device/cortex_signin_return_run.sh "$RUNNER_TEMP/cortex.apk"

@@ -108,6 +108,18 @@
                 <data android:scheme="http" />
                 <data android:scheme="https" />
             </intent-filter>
+            <!-- The sign-in return. Google refuses an embedded WebView for sign-in, so the authorize page
+                 leaves the app for the system browser (shouldOverrideUrlLoading below sends every non-app
+                 host out). The provider then sends its one-time handoff code back here on this scheme, and
+                 MainActivity puts it where the page reads it. Without this filter the browser has nowhere
+                 to return to and sign-in finishes in the browser with the app still signed out - which is
+                 the whole difference between signing in from the app and only from a browser tab. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="aethoncortex" android:host="auth" />
+            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />

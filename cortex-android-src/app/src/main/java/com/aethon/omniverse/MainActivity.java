@@ -1214,11 +1214,57 @@ public class MainActivity extends Activity {
         if (this.web == null) {
             return;
         }
+        authReturn(intent);
         String shareJs = shareJs(intent);
         if (shareJs != null) {
             this.web.evaluateJavascript(shareJs, null);
         } else {
             this.web.evaluateJavascript("window.dispatchEvent(new CustomEvent('omni-home'))", null);
+        }
+    }
+
+    /* The sign-in return, in the same shape the IDENT app proved on a device: the provider sends a
+       one-time handoff code to aethoncortex://auth, and this puts it in the page's own storage at the
+       app's own origin, then reloads so the page reads it on boot. The token is never logged - the log
+       line carries its length, which is what the gate greps. */
+    private void authReturn(Intent intent) {
+        try {
+            Uri data = intent == null ? null : intent.getData();
+            if (data == null || !"aethoncortex".equals(data.getScheme()) || !"auth".equals(data.getHost())) {
+                return;
+            }
+            String token = data.getQueryParameter("token");
+            if (token == null || token.isEmpty()) {
+                return;
+            }
+            final String js = "try{localStorage.setItem('aethon_token'," + JSONObject.quote(token) + ");}catch(e){}";
+            final WebView view = this.web;
+            if (view == null) {
+                return;
+            }
+            view.post(new Runnable() {
+                public void run() {
+                    view.evaluateJavascript(js, null);
+                    view.postDelayed(new Runnable() {
+                        public void run() {
+                            view.loadUrl(HOME);
+                        }
+                    }, 250);
+                }
+            });
+            android.util.Log.i("CORTEX", "sign-in returned to the app");
+            view.postDelayed(new Runnable() {
+                public void run() {
+                    view.evaluateJavascript("(function(){try{var v=localStorage.getItem('aethon_token')||'';return 'len='+v.length}catch(e){return 'err'}})()",
+                            new ValueCallback<String>() {
+                                public void onReceiveValue(String v) {
+                                    android.util.Log.i("CORTEX", "sign-in return: aethon_token " + v);
+                                }
+                            });
+                }
+            }, 900);
+        } catch (Throwable e) {
+            android.util.Log.w("CORTEX", "sign-in return failed: " + e);
         }
     }
 
@@ -1586,6 +1632,9 @@ public class MainActivity extends Activity {
                now, while the opening is the only thing on screen, and its first draw happens when
                attachWeb() puts it in the tree. */
             this.web.loadUrl(HOME);
+            /* The cold-start half of the sign-in return: when the browser hands the app back and the app
+               was not running, the deep link IS the launching intent and onNewIntent never fires. */
+            authReturn(getIntent());
             /* The gate's console probe: `am start ... --ez aethon_console_probe true` makes the wrapper
                call console.log inside the page's own JS context. A page that prints nothing on its own
                cannot tell a wrapper that forwards console from one that swallows it - both leave an
