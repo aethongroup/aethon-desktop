@@ -123,4 +123,13 @@ tasks.register('requireSigning') {
         }
     }
 }
-tasks.named('assembleRelease').configure { dependsOn requireSigning }
+/* On the task graph, not on tasks.named: assembleRelease is created by the Android plugin's variant API
+   after this file is evaluated, so named('assembleRelease') failed with "Task with name 'assembleRelease' not
+   found in project ':app'" (run 50536084554, step 6) before a single line of Java was compiled. */
+gradle.taskGraph.whenReady { graph ->
+    if (graph.allTasks.any { it.name == 'assembleRelease' || it.name == 'bundleRelease' }) {
+        if (!rootProject.file('keystore.properties').exists()) {
+            throw new GradleException('no keystore.properties: a release build of DATUM TV must be signed with the lane key, and an unsigned APK is not a release')
+        }
+    }
+}
