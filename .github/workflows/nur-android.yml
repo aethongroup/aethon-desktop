@@ -1364,6 +1364,17 @@ jobs:
           # 1.0.14 hit, where the only way forward was a person running this by hand.
           bash tools/release/annotate-platforms.sh "$TAG" --repo ${{ github.repository }} \
             || { echo "::error::FAIL: the platform set could not be written onto $TAG, so nothing was published"; exit 1; }
+          # An annotated set is also a permission: publish-platforms will make a release public with a
+          # platform absent when its own block names that platform missing. This lane builds exactly one
+          # platform, so a block naming android missing means the APK or its digest never landed - that is
+          # a hold, not a release that says so. Without this line the annotation would turn the guard
+          # below into a rubber stamp for an empty release.
+          if gh api "repos/${{ github.repository }}/releases/tags/$TAG" --jq .body \
+               | sed -n "/platform-set:start/,/platform-set:end/p" | grep -q MISSING; then
+            echo "::error::FAIL: $TAG platform set names a missing platform, so the release is incomplete; nothing was published"
+            gh api "repos/${{ github.repository }}/releases/tags/$TAG" --jq .body | sed -n "/platform-set:start/,/platform-set:end/p"
+            exit 1
+          fi
           bash tools/release/publish-platforms.sh "$TAG" --repo ${{ github.repository }} || { rc=$?; echo "FAIL: publish-platforms refused to publish $TAG (exit $rc), so it stays a draft rather than going public with an incomplete set"; exit "$rc"; }
 
       - name: The packaged web must be the web the host serves, read back from the asset
