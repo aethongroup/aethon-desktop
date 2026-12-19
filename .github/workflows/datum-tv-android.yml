@@ -1,0 +1,269 @@
+name: DATUM TV Android build
+
+# The lane datum-tv/LANE.md describes, in one workflow: build the shell over the bundled site, gate it on the
+# emulator by INSTALLING IT CLEAN AND LOOKING AT THE SCREEN, and publish only a signed package.
+#
+# Why the screen is a gate and not a nicety: on 2026-12-19 the user's complaint about this product was a build
+# that opened to an empty screen. A build that compiles, installs and starts is not a build that draws. So the
+# gate photographs the screen, counts what is on it, refuses a single-colour frame, and keeps the picture with
+# the run.
+#
+# The signing key is a repository secret (DATUMTV_KEYSTORE_B64, DATUMTV_KEYSTORE_PASSWORD, DATUMTV_KEY_ALIAS,
+# DATUMTV_KEY_PASSWORD), with a backup in the vault under a name that states the certificate's SHA-256. Without
+# it the debug gate still runs and the release is refused by name - it is never built unsigned and never
+# published unsigned.
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish the signed APK as a release (datum-tv-android-v<version>)'
+        required: false
+        default: false
+        type: boolean
+permissions:
+  contents: write
+concurrency:
+  group: datum-tv-android
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      APP_ID: com.datum.tv
+      MAIN_ACTIVITY: com.aethon.omniverse.MainActivity
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: The version is the tree's, and a dispatch cannot disagree with it
+        run: |
+          set -euo pipefail
+          V=$(jq -r .version datum-tv/android/VERSION.json)
+          C=$(jq -r .versionCode datum-tv/android/VERSION.json)
+          echo "datum-tv $V (versionCode $C) from datum-tv/android/VERSION.json"
+          test -n "$V" -a "$V" != "null" || { echo "FAIL: VERSION.json carries no version"; exit 1; }
+          # 1.0.4 carries 10004; an update must be above it, and the number is never typed into gradle.
+          test "$C" -gt 10004 || { echo "FAIL: versionCode $C is not above the 10004 that 1.0.4 carries"; exit 1; }
+
+      - name: The site this package carries names its own build
+        run: |
+          set -euo pipefail
+          test -f datum-tv/web/index.html || { echo "FAIL: no site to bundle"; exit 1; }
+          B=$(jq -r '.build // empty' datum-tv/web/version.json)
+          test -n "$B" || { echo "FAIL: datum-tv/web/version.json carries no build id, so the package would carry a payload nothing can name"; exit 1; }
+          echo "payload build $B"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Build the gate package (debug, signed with the runner's own debug key)
+        working-directory: datum-tv/android
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/datum-tv-debug.apk"
+
+      - name: "Read the package back: what it says it is, and what it carries"
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, sys, zipfile, re
+          apk = 'datum-tv-debug.apk'
+          z = zipfile.ZipFile(apk)
+          names = z.namelist()
+          fail = []
+          # the identity document: the schema's one path, five fields
+          if 'assets/version.json' not in names:
+              fail.append('no assets/version.json - the package carries no identity document')
+          else:
+              doc = json.loads(z.read('assets/version.json'))
+              for k in ('product', 'version', 'build', 'commit', 'payload'):
+                  if k not in doc:
+                      fail.append('assets/version.json has no ' + k)
+              if doc.get('product') != 'datum-tv':
+                  fail.append('identity product is %r, not datum-tv' % doc.get('product'))
+              print('identity:', json.dumps(doc))
+          # the old shape is refused by the lane, so it must not be in the package
+          for old in ('assets/www/version.json', 'assets/www/build.json'):
+              if old in names:
+                  fail.append(old + ' is in the package: the lane refuses it as an identity carrier')
+          # the site is bundled, so the app opens with no network
+          if 'assets/www/index.html' not in names:
+              fail.append('assets/www/index.html is not in the package: the app would open to an empty screen')
+          if 'assets/www/app.js' not in names:
+              fail.append('assets/www/app.js is not in the package')
+          # the updater is code the system will run: the permission and the classes
+          m = z.read('AndroidManifest.xml')
+          text = ''.join(chr(c) if 32 <= c < 127 else ' ' for c in m)
+          if 'REQUEST_INSTALL_PACKAGES' not in text:
+              fail.append('the manifest does not declare REQUEST_INSTALL_PACKAGES, so the updater cannot install anything')
+          print('assets:', len([n for n in names if n.startswith('assets/www/')]), 'files under assets/www')
+          if fail:
+              print('\n'.join('FAIL: ' + f for f in fail))
+              sys.exit(1)
+          print('the package carries the site, the identity document and the install permission')
+          PY
+
+      - name: Install it clean, open it, and photograph what it drew
+        uses: ./.github/actions/android-emu
+        with:
+          app-id: com.datum.tv
+          script: |
+            set -euo pipefail
+            adb install -r "$GITHUB_WORKSPACE/datum-tv-debug.apk"
+            adb shell pm list packages | grep -q 'package:com.datum.tv' || { echo "FAIL: the package did not install"; exit 1; }
+            adb shell am start -W -n "$APP_ID/$MAIN_ACTIVITY"
+            sleep 15
+            adb exec-out screencap -p > "$GITHUB_WORKSPACE/datum-tv-screen.png"
+            ls -l "$GITHUB_WORKSPACE/datum-tv-screen.png"
+
+      - name: What is on the screen is a screen, not a blank
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import zlib, struct, sys
+          # A PNG straight from screencap: read it without any imaging library, count distinct colours and the
+          # share of pixels that are not the background. A frame that is one colour is the empty screen the
+          # user complained about, whatever the build said about itself.
+          data = open('datum-tv-screen.png', 'rb').read()
+          pos, idat, w, h, bitd, ctype = 8, b'', 0, 0, 0, 0
+          while pos < len(data):
+              ln = struct.unpack('>I', data[pos:pos+4])[0]
+              typ = data[pos+4:pos+8]
+              body = data[pos+8:pos+8+ln]
+              if typ == b'IHDR':
+                  w, h, bitd, ctype = struct.unpack('>IIBB', body[:10])
+              elif typ == b'IDAT':
+                  idat += body
+              pos += 12 + ln
+          raw = zlib.decompress(idat)
+          ch = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}[ctype]
+          stride = w * ch
+          prev = bytearray(stride)
+          colours = set()
+          nonbg = 0
+          i = 0
+          for y in range(h):
+              f = raw[i]; i += 1
+              line = bytearray(raw[i:i+stride]); i += stride
+              for x in range(stride):
+                  a = line[x-ch] if x >= ch else 0
+                  b = prev[x]
+                  c = prev[x-ch] if x >= ch else 0
+                  if f == 1: line[x] = (line[x] + a) & 0xFF
+                  elif f == 2: line[x] = (line[x] + b) & 0xFF
+                  elif f == 3: line[x] = (line[x] + (a + b) // 2) & 0xFF
+                  elif f == 4:
+                      p = a + b - c
+                      pa, pb, pc = abs(p-a), abs(p-b), abs(p-c)
+                      line[x] = (line[x] + (a if pa <= pb and pa <= pc else (b if pb <= pc else c))) & 0xFF
+              prev = line
+              if y % 8 == 0:
+                  for x in range(0, stride, ch * 8):
+                      colours.add(bytes(line[x:x+ch]))
+          bg = None
+          # the most common colour is the background; anything else is content
+          from collections import Counter
+          cnt = Counter()
+          i = 0
+          prev = bytearray(stride)
+          for y in range(h):
+              f = raw[i]; i += 1
+              line = bytearray(raw[i:i+stride]); i += stride
+              for x in range(stride):
+                  a = line[x-ch] if x >= ch else 0
+                  b = prev[x]
+                  c = prev[x-ch] if x >= ch else 0
+                  if f == 1: line[x] = (line[x] + a) & 0xFF
+                  elif f == 2: line[x] = (line[x] + b) & 0xFF
+                  elif f == 3: line[x] = (line[x] + (a + b) // 2) & 0xFF
+                  elif f == 4:
+                      p = a + b - c
+                      pa, pb, pc = abs(p-a), abs(p-b), abs(p-c)
+                      line[x] = (line[x] + (a if pa <= pb and pa <= pc else (b if pb <= pc else c))) & 0xFF
+              prev = line
+              if y % 16 == 0:
+                  for x in range(0, stride, ch * 16):
+                      cnt[bytes(line[x:x+ch])] += 1
+          bg, bgn = cnt.most_common(1)[0]
+          total = sum(cnt.values())
+          share = 1 - bgn / total
+          print('screen: %dx%d, %d distinct sampled colours, %.1f%% of it is not the background colour' % (w, h, len(cnt), share * 100))
+          if len(cnt) < 4 or share < 0.05:
+              print('FAIL: the screen is effectively one colour - that is the empty screen this gate exists to catch')
+              sys.exit(1)
+          print('the app drew something: more than one colour, and content covers the frame')
+          PY
+
+      - name: Keep the picture with the run
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: datum-tv-screen
+          path: datum-tv-screen.png
+          if-no-files-found: warn
+
+      - name: The signing key this lane must use
+        id: key
+        run: |
+          set -euo pipefail
+          if [ -z "${DATUMTV_KEYSTORE_B64:-}" ]; then
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "COULD-NOT-RUN: no DATUMTV_KEYSTORE_B64 in this repository's secrets, so no signed package was built."
+            echo "                The debug gate above is a real gate on the shell and the site; it is not a releasable package."
+            exit 0
+          fi
+          echo "present=true" >> "$GITHUB_OUTPUT"
+        env:
+          DATUMTV_KEYSTORE_B64: ${{ secrets.DATUMTV_KEYSTORE_B64 }}
+
+      - name: Build and sign the release
+        if: steps.key.outputs.present == 'true'
+        working-directory: datum-tv/android
+        env:
+          DATUMTV_KEYSTORE_B64: ${{ secrets.DATUMTV_KEYSTORE_B64 }}
+          DATUMTV_KEYSTORE_PASSWORD: ${{ secrets.DATUMTV_KEYSTORE_PASSWORD }}
+          DATUMTV_KEY_ALIAS: ${{ secrets.DATUMTV_KEY_ALIAS }}
+          DATUMTV_KEY_PASSWORD: ${{ secrets.DATUMTV_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$DATUMTV_KEYSTORE_B64" | base64 -d > release.jks
+          cat > keystore.properties <<PROPS
+          storeFile=$PWD/release.jks
+          storePassword=$DATUMTV_KEYSTORE_PASSWORD
+          keyAlias=$DATUMTV_KEY_ALIAS
+          keyPassword=$DATUMTV_KEY_PASSWORD
+          PROPS
+          ./gradlew --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/datum-tv-release.apk"
+          rm -f release.jks keystore.properties
+
+      - name: The release is signed by the key this lane records
+        if: steps.key.outputs.present == 'true'
+        run: |
+          set -euo pipefail
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -1)
+          "$APKSIGNER" verify --print-certs datum-tv-release.apk | head -20
+          # 87:86:9B:2E:...:D5:D6 is the certificate this lane created on 2026-12-19; a package signed by
+          # anything else cannot update the one already on a phone, so it is refused here rather than published.
+          "$APKSIGNER" verify --print-certs datum-tv-release.apk | grep -qi '87:86:9B:2E:37:7C:05:2E:45:8B:A6:7B:63:1A:61:C7:24:FA:03:8A:FE:B2:34:8A:45:66:71:C6:EB:48:D5:D6' \
+            || { echo "FAIL: the release is not signed by DATUM TV's recorded key"; exit 1; }
+
+      - name: Publish the signed package
+        if: steps.key.outputs.present == 'true' && inputs.publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          V=$(jq -r .version datum-tv/android/VERSION.json)
+          TAG="datum-tv-android-v$V"
+          gh release view "$TAG" >/dev/null 2>&1 && { echo "FAIL: $TAG already exists; a published release is never renamed"; exit 1; }
+          gh release create "$TAG" datum-tv-release.apk --title "DATUM TV $V" \
+            --notes "DATUM TV $V. The shell is CORTEX's updater over this repository's bundled site; the identity document is at assets/version.json."
+          echo "published $TAG"
