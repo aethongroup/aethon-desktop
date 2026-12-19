@@ -1,19 +1,20 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DATUM downloads</title>
+<title>Al-Hayat Room - download</title>
 <style>body{font:16px/1.5 system-ui,sans-serif;margin:0;padding:24px;background:#0b0e14;color:#e9edf6}
-h1{font-size:20px;margin:0 0 4px}p.sub{margin:0 0 20px;color:#9aa4b8}
-ul{list-style:none;padding:0;margin:0}li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #1d2330}
+h1{font-size:22px;margin:0 0 2px}p.sub{margin:0 0 18px;color:#9aa4b8}
+a.big{display:block;padding:16px;border-radius:12px;background:#1d6b4f;color:#fff;text-decoration:none;font-weight:700;font-size:18px;text-align:center;margin:0 0 14px}
+ul{list-style:none;padding:0;margin:0}li{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #1d2330}
 a{color:#8ab4ff;text-decoration:none;font-weight:600}small{color:#9aa4b8}</style></head>
 <body>
-<h1>DATUM downloads</h1>
-<p class="sub" id="sub">Reading the current releases...</p>
+<h1>Al-Hayat Room</h1>
+<p class="sub" id="sub">Reading the current release...</p>
+<a class="big" id="main" href="https://datum-dl.pages.dev/" hidden>Download</a>
 <ul id="rows"></ul>
-<p class="sub"><a href="https://datum-dl.pages.dev/">Every platform and every product</a></p>
 <script>
-/* This page's whole job is to be short. It reads the same feed the download site reads, so every link here is the
-   current release rather than a copy that ages, and it puts the device's own platform first. Links point at our
-   host's /dl route, which resolves to the release asset, so GitHub is never the address a person sees. */
+/* One app, one page, as short a link as we own. It reads the same release feed the download site reads, so what it
+   offers is the current release rather than a copy that ages, and it links through our own /dl route so the address
+   a person sees is never GitHub. No other product is named here and nothing is branded beyond the app's own name. */
 (function () {
   var ua = navigator.userAgent || '';
   var os = /Android/i.test(ua) ? 'android'
@@ -21,26 +22,37 @@ a{color:#8ab4ff;text-decoration:none;font-weight:600}small{color:#9aa4b8}</style
     : /Windows/i.test(ua) ? 'windows'
     : /Macintosh|Mac OS X/i.test(ua) ? 'mac'
     : /Linux/i.test(ua) ? 'linux' : '';
-  var label = { android: 'Android', ios: 'iPhone or iPad', windows: 'Windows', mac: 'Mac', linux: 'Linux' }[os] || 'your device';
-  document.getElementById('sub').textContent = os === 'ios'
-    ? 'This is ' + label + ' - there is no iOS build; here is everything we publish.'
-    : 'Showing the current release for ' + label + ' first.';
+  var NAME = { android: 'Android', ios: 'iPhone or iPad', windows: 'Windows', mac: 'Mac', linux: 'Linux' };
+  var TITLE = { android: 'Download for Android', windows: 'Download for Windows', mac: 'Download for Mac', linux: 'Download for Linux' };
   fetch('https://datum-dl.pages.dev/versions.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (feed) {
-    var rows = (feed.rows || feed).filter(function (x) { return x && x.product && x.os; });
-    var mine = rows.filter(function (x) { return os && x.os === os; });
-    var rest = rows.filter(function (x) { return !os || x.os !== os; });
-    var list = document.getElementById('rows');
-    mine.concat(rest).forEach(function (x) {
+    var p = (feed.products || {})['alhayat-room'] || {};
+    var plats = p.platforms || {};
+    var rows = document.getElementById('rows');
+    var mine = os && plats[os] && plats[os].state === 'build' ? os : '';
+    var order = (mine ? [mine] : []).concat(['android', 'windows', 'mac', 'linux'].filter(function (o) { return o !== mine; }));
+    order.forEach(function (o) {
+      var r = plats[o];
+      if (!r || r.state !== 'build') return;
       var li = document.createElement('li');
       var a = document.createElement('a');
-      a.href = 'https://datum-dl.pages.dev/dl/' + x.product + '/' + x.os;
-      a.textContent = x.product + ' - ' + x.os;
+      a.href = 'https://datum-dl.pages.dev/dl/alhayat-room/' + o;
+      a.textContent = 'Al-Hayat Room for ' + (NAME[o] || o);
       var v = document.createElement('small');
-      v.textContent = x.version || x.tag || '';
-      li.appendChild(a); li.appendChild(v); list.appendChild(li);
+      v.textContent = 'version ' + (r.version || '');
+      li.appendChild(a); li.appendChild(v); rows.appendChild(li);
     });
-    if (!rows.length) document.getElementById('sub').textContent = 'The release feed answered with no rows, so there is nothing to offer right now.';
-  }).catch(function () { document.getElementById('sub').textContent = 'The release feed could not be read from this page; the full download page still works.'; });
+    var main = document.getElementById('main');
+    if (mine && plats[mine]) {
+      main.href = 'https://datum-dl.pages.dev/dl/alhayat-room/' + mine;
+      main.textContent = (TITLE[mine] || 'Download') + ' - version ' + (plats[mine].version || '');
+      main.hidden = false;
+      document.getElementById('sub').textContent = 'This is ' + (NAME[mine] || 'your device') + '. Every other platform is listed below.';
+    } else {
+      document.getElementById('sub').textContent = os === 'ios'
+        ? 'There is no iPhone build. The phone file is for Android; the computer files are below.'
+        : 'Choose the file for your device.';
+    }
+  }).catch(function () { document.getElementById('sub').textContent = 'The release feed could not be read from this page just now; please try again in a minute.'; });
 })();
 </script>
 </body></html>
