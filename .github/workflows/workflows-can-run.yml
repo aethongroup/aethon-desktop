@@ -24,8 +24,35 @@ jobs:
       - uses: actions/checkout@v4
       - name: The strict loader
         run: python3 -m pip install --quiet pyyaml
+      - name: Which workflow files this push changed
+        # A push gets the diff-scoped check. The whole tree is the hourly run's job and the release path's,
+        # and a push that touches no workflow file has nothing here to read. github.event.before is all
+        # zeroes on a branch's first push, where there is no base to diff against, and there the whole
+        # tree is the honest answer.
+        if: github.event_name == 'push'
+        run: |
+          set -e
+          BEFORE='${{ github.event.before }}'
+          if [ -z "$BEFORE" ] || printf '%s' "$BEFORE" | grep -qE '^0+$'; then
+            echo "no base commit on this ref, so every workflow file is in scope"
+            git ls-files '.github/workflows' > changed.txt
+          else
+            git diff --name-only "$BEFORE" "$GITHUB_SHA" -- '.github/workflows' > changed.txt
+          fi
+          echo "workflow files this push changed: $(wc -l < changed.txt)"
       - name: Every workflow file parses, and every one of them would produce a job
-        run: python3 tools/ci/check-workflows.py
+        run: |
+          set -e
+          if [ "${{ github.event_name }}" = "push" ] && [ -f changed.txt ]; then
+            if [ -s changed.txt ]; then
+              echo "scoped to the $(wc -l < changed.txt) workflow file(s) this push changed"
+              xargs -r python3 tools/ci/check-workflows.py < changed.txt
+            else
+              echo "this push changed no workflow file, so there is nothing for this check to read"
+            fi
+          else
+            python3 tools/ci/check-workflows.py
+          fi
       - name: The check can go red
         # A check that has never refused anything is a check nobody has seen work. This plants the
         # shape that broke NUR - a `- name:` joined to the end of a run: line - in a copy, and fails
