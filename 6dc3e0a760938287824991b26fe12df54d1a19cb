@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-19T16:21:38Z
+commit: 6dc3e0a760938287824991b26fe12df54d1a19cb
+branch: main
+reason: build-id invariant red on the eon tree (unstamped, eon lane); Hygiene full run reds from other lanes
+rules the gate reported: generated-tree: cortex's site tree is what its build produces
