@@ -7,6 +7,7 @@
    native speaker, so a native may well prefer other wording. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["tr-TR"] = {
+ "Machine translated, not yet read by a speaker.": "Makineyle çevrildi, henüz bir kişi tarafından okunmadı.",
  "New chat": "Yeni sohbet",
  "All": "Tümü",
  "No chats yet. Start one.": "Henüz sohbet yok. Bir tane başlat.",

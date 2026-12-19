@@ -2,6 +2,7 @@
    MACHINE TRANSLATION, UNREVIEWED, 2026-12-08. Keys are the English source strings. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["ne-NP"] = {
+ "Machine translated, not yet read by a speaker.": "मेसिन अनुवाद, अझै कसैले पढेको छैन।",
  "New chat": "नयाँ च्याट",
  "All": "सबै",
  "No chats yet. Start one.": "अहिलेसम्म कुनै च्याट छैन। एउटा सुरु गर्नुहोस्।",

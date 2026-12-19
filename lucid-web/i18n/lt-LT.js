@@ -5,6 +5,7 @@
    from i18n-src.json. Every key the app asks for is here. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["lt-LT"] = {
+ "Machine translated, not yet read by a speaker.": "Išversta mašininiu būdu, dar neperskaityta žmogaus.",
  "New chat": "Naujas pokalbis",
  "All": "Viskas",
  "No chats yet. Start one.": "Pokalbių dar nėra. Pradėkite vieną.",

@@ -7,6 +7,7 @@
    native speaker, so a native may well prefer other wording. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["nl-NL"] = {
+ "Machine translated, not yet read by a speaker.": "Automatisch vertaald, nog niet door een persoon nagelezen.",
  "New chat": "Nieuw gesprek",
  "All": "Alle",
  "No chats yet. Start one.": "Nog geen gesprekken. Begin er een.",

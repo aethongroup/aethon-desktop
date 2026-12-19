@@ -5,6 +5,7 @@
    from i18n-src.json. Every key the app asks for is here. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["gu-IN"] = {
+ "Machine translated, not yet read by a speaker.": "મશીન અનુવાદ, હજી કોઈ વ્યક્તિએ વાંચ્યું નથી.",
  "New chat": "નવી ચેટ",
  "All": "બધું",
  "No chats yet. Start one.": "હજી કોઈ ચેટ નથી. એક શરૂ કરો.",

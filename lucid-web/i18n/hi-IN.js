@@ -7,6 +7,7 @@
    native speaker, so a native may well prefer other wording. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["hi-IN"] = {
+ "Machine translated, not yet read by a speaker.": "मशीन द्वारा अनूदित, अभी किसी व्यक्ति ने पढ़ा नहीं है।",
  "New chat": "नई चैट",
  "All": "सभी",
  "No chats yet. Start one.": "अभी कोई चैट नहीं। एक शुरू करें।",

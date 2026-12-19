@@ -1868,6 +1868,21 @@ function openSettings(tab) {
 /* One selector, every language, each listed by its own display name. Built at startup and not when
    the settings panel happens to be opened: a list that is only filled on demand reads as two
    languages to anyone who never opens it. */
+/* One line under the picker, for the language that is selected: a machine-written pack is not a reviewed
+   one, and the person learns that while choosing rather than after the switch. Hidden, not blank, for a
+   language that clears - English and Arabic keep the panel exactly as tall as it was. */
+function paintLangMark() {
+  const el = $('#langMark');
+  if (!el) return;
+  const machine = window.LUCID_MACHINE || [];
+  const show = !!S.lang && S.lang !== 'en' && machine.indexOf(S.lang) >= 0;
+  if (!show) { el.hidden = true; el.textContent = ''; return; }
+  let text = 'Machine translated, not yet read by a speaker.';
+  try { text = t('Machine translated, not yet read by a speaker.'); } catch (e) {}
+  el.textContent = text;
+  el.hidden = false;
+}
+
 function fillLangSelect() {
   const sl = $('#setLang');
   if (!sl) return;
@@ -1878,6 +1893,7 @@ function fillLangSelect() {
   const buildKey = S.lang + '|' + (hasPack(S.lang) ? 1 : 0);
   if (sl.dataset.full !== buildKey) {
     sl.dataset.full = buildKey;
+    try { paintLangMark(); } catch (err) {}
     /* The picker must not promise what the app cannot deliver. It offered 98 languages while one
        pack existed, and picking French silently gave English. Two groups say which is which, and the
        option value is the code itself - mapping ar-EG to 'ar' here was how an Arabic choice lost its
@@ -2784,6 +2800,7 @@ function wire() {
       try { saveNow(); } catch (err) {}
       try { sessionStorage.removeItem('lucidMachineNotice'); } catch (err) {}
       repaintForLang(S.lang);
+      try { paintLangMark(); } catch (err) {}
       return;
     }
     if (code === S.lang && !S.langAuto) return;
@@ -3205,6 +3222,7 @@ async function init() {
       setTimeout(() => { try { toast(t('Machine translation')); } catch (e) {} }, 700);
     }
   } catch (e) {}
+  try { paintLangMark(); } catch (e) {}
   await loadChats();
   applyTheme(); wire(); fillLangSelect(); renderAll(); startTranslator();
   if (!S.chats.length) { /* welcome */ }

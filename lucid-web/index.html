@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="en" dir="ltr" data-theme="dark">
 <head>
-<meta name="lucid-build" content="vc963396">
-<meta name="build" content="vc963396">
+<meta name="lucid-build" content="ve7f14cd">
+<meta name="build" content="ve7f14cd">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>/* The shell measures the system bars and the keyboard and writes the real insets here; in a
@@ -60,6 +60,12 @@ if(d)d.setAttribute('content','LUCID — مساعد ذكاء اصطناعي من
 <link rel="icon" href="icon-32.png" type="image/png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <style>
+/* ---------- the machine-translation marker under the language picker ---------- */
+/* One line, below the select, for the language that is selected and only while its pack is a machine one.
+   It is hidden rather than blank for a language that clears, so the panel keeps its height. */
+.lang-mark{margin:2px 0 6px;padding:0 2px;font-size:12.5px;line-height:1.45;color:var(--muted,#9A9AA8)}
+.lang-mark[hidden]{display:none}
+html[dir="rtl"] .lang-mark{text-align:right}
 /* ---------- in-app update card ---------- */
 #otacard{position:fixed;left:50%;z-index:100001;width:420px;width:min(calc(100vw - 28px),420px);margin-left:-210px;margin-left:calc(min(calc(100vw - 28px),420px) / -2);bottom:118px;bottom:calc(118px + env(safe-area-inset-bottom,0px));display:none;-webkit-box-align:center;align-items:center;gap:10px;padding:10px 12px;border-radius:16px;border:1px solid rgba(124,92,255,.30);background:rgba(16,14,26,.90);color:var(--txt,#ECECF1);box-shadow:0 18px 46px rgba(0,0,0,.42),0 0 0 1px rgba(124,92,255,.08) inset;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);font-family:'Tajawal','Nunito',system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-tap-highlight-color:transparent}
 html[data-theme="light"] #otacard{background:rgba(252,251,255,.94);border-color:rgba(124,92,255,.28);box-shadow:0 16px 40px rgba(30,26,60,.16)}
@@ -91,8 +97,8 @@ html[data-theme="light"] #otacard .ota-why{color:#B4232A}
      stylesheet preloaded instead of blocking, the shell's styles could land after app.js had already
      finished - so "the chrome is styled" became the last thing to arrive. A change that costs the
      thing it was meant to help is not a change. -->
-<link rel="stylesheet" href="looks.css?v=c963396">
-<link rel="stylesheet" href="styles.css?v=c963396">
+<link rel="stylesheet" href="looks.css?v=e7f14cd">
+<link rel="stylesheet" href="styles.css?v=e7f14cd">
 <link rel="stylesheet" href="theme/palettes.css">
 <link rel="stylesheet" href="theme/accent-row.css">
 <script>/* The three questions the stylesheets used to ask with :has(), answered here and written as attributes.
@@ -136,11 +142,11 @@ html[data-theme="light"] #otacard .ota-why{color:#B4232A}
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start); else start();
   return sync;
 })();</script>
-<link rel="stylesheet" href="redesign.css?v=c963396">
+<link rel="stylesheet" href="redesign.css?v=e7f14cd">
 <link rel="stylesheet" href="looks-bento.css">
 <link rel="stylesheet" href="palette-glass.css">
-<link rel="stylesheet" href="looks-pill.css?v=c963396">
-<script src="arabic-tracking.js?v=c963396"></script>
+<link rel="stylesheet" href="looks-pill.css?v=e7f14cd">
+<script src="arabic-tracking.js?v=e7f14cd"></script>
 </head>
 <body>
 <!-- The first paint must be the opening screen's colour, not the app's. The cover itself is built by
@@ -180,19 +186,19 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
      interface stayed English while the pack loaded cleanly. */
   if(l!=='en')document.write('<script src="i18n/'+l+'.js?v='+v+'"><\/script>');
 }catch(e){}})();</script>
-<script src="lucid-open.js?v=c963396"></script>
+<script src="lucid-open.js?v=e7f14cd"></script>
 <script>/* One screen, then the app. The opening screen is always LUCID's dark, whatever theme is
    saved, because the Android launch drawable is that same dark frame - a light opening screen
    after a dark native splash would read as two screens. */</script>
 <script>(function(){try{LUCIDOpen.play()}catch(e){}})()</script>
-<script src="native.js?v=c963396"></script>
+<script src="native.js?v=e7f14cd"></script>
 <script>window.__datumOAuthAuto = true;</script>
 <script src="https://datumhq.pages.dev/datum-oauth.v1.js?v=d84e2c66" defer></script>
 
-<script src="lucid-device.js?v=c963396"></script>
-<script src="lucid-control.js?v=c963396"></script>
-<script src="lucid-extras.js?v=c963396"></script>
-<script src="lucid-union.js?v=c963396" defer></script>
+<script src="lucid-device.js?v=e7f14cd"></script>
+<script src="lucid-control.js?v=e7f14cd"></script>
+<script src="lucid-extras.js?v=e7f14cd"></script>
+<script src="lucid-union.js?v=e7f14cd" defer></script>
 <div class="app" id="app">
 
   <!-- ============ SIDEBAR ============ -->
@@ -340,6 +346,11 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
       <label class="row"><span data-i18n="Interface language">Interface language</span>
         <select id="setLang" data-notr><option value="en">English</option><option value="ar">العربية</option></select>
       </label>
+      <!-- One line under the picker, for the language that is selected and only while it is a machine pack.
+           Absent rather than empty for a language that clears, so English and Arabic hold the panel's height
+           as they always have. data-notr: it is a sentence about the language, and mirroring it inside an RTL
+           row would put the sentence and the language name in the wrong order. -->
+      <p id="langMark" class="lang-mark" data-notr hidden></p>
       <label class="row"><span data-i18n="Lucid reply language (98 languages)">Lucid reply language (98 languages)</span>
         <select id="setReply" data-notr></select>
       </label>
@@ -429,9 +440,9 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
 </div>
 
 <div class="toasts" id="toasts"></div>
-<script src="i18n/folder-seeds.js?v=c963396"></script>
-<script src="i18n.js?v=c963396"></script>
-<script src="app.js?v=c963396"></script>
+<script src="i18n/folder-seeds.js?v=e7f14cd"></script>
+<script src="i18n.js?v=e7f14cd"></script>
+<script src="app.js?v=e7f14cd"></script>
 <script>/* In-app update card. Driven by a window hook so it can be tested without hand-clicking. */
 (function(){
   /* The build the app reports to its own updater is the build it actually is. This was a literal

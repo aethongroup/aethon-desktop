@@ -2,6 +2,7 @@
    MACHINE TRANSLATION, UNREVIEWED (Google gtx), 2026-12-08. Keys are the English source strings. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["sw-KE"] = {
+ "Machine translated, not yet read by a speaker.": "Imetafsiriwa kwa mashine, bado hakijasomwa na mtu.",
  "New chat": "Soga mpya",
  "All": "Zote",
  "No chats yet. Start one.": "Hakuna masoga bado. Anza moja.",

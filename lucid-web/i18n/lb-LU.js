@@ -5,6 +5,7 @@
    from i18n-src.json. Every key the app asks for is here. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["lb-LU"] = {
+ "Machine translated, not yet read by a speaker.": "Maschinell iwwersat, nach net vun engem Mënsch gelies.",
  "New chat": "Neien Chat",
  "All": "Alles",
  "No chats yet. Start one.": "Nach kee Chat. Fänk een un.",

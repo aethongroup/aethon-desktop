@@ -7,6 +7,7 @@
    native speaker, so a native may well prefer other wording. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["uk-UA"] = {
+ "Machine translated, not yet read by a speaker.": "Перекладено машинно, ще не прочитано людиною.",
  "New chat": "Новий чат",
  "All": "Усі",
  "No chats yet. Start one.": "Чатів ще немає. Почніть один.",

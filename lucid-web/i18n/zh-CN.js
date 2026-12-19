@@ -7,6 +7,7 @@
    native speaker, so a native may well prefer other wording. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["zh-CN"] = {
+ "Machine translated, not yet read by a speaker.": "机器翻译，尚未由人工审读。",
  "New chat": "新对话",
  "All": "全部",
  "No chats yet. Start one.": "还没有对话。开始一个吧。",

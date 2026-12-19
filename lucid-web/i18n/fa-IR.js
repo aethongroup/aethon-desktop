@@ -7,6 +7,7 @@
    native speaker, so a native may well prefer other wording. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["fa-IR"] = {
+ "Machine translated, not yet read by a speaker.": "ترجمه ماشینی، هنوز کسی آن را نخوانده است.",
  "New chat": "گفتگوی جدید",
  "All": "همه",
  "No chats yet. Start one.": "هنوز گفتگویی نیست. یکی شروع کنید.",

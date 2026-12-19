@@ -5,6 +5,7 @@
    from i18n-src.json. Every key the app asks for is here. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["ha-NG"] = {
+ "Machine translated, not yet read by a speaker.": "An fassara da na'ura, ba a karanta ba tukuna.",
  "New chat": "Sabuwar hira",
  "All": "Duka",
  "No chats yet. Start one.": "Babu hira tukuna. Fara ɗaya.",

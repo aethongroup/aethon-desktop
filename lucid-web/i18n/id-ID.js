@@ -7,6 +7,7 @@
    native speaker, so a native may well prefer other wording. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["id-ID"] = {
+ "Machine translated, not yet read by a speaker.": "Diterjemahkan mesin, belum dibaca oleh orang.",
  "New chat": "Chat baru",
  "All": "Semua",
  "No chats yet. Start one.": "Belum ada chat. Mulai satu.",

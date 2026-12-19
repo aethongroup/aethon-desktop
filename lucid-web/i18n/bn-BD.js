@@ -2,6 +2,7 @@
    MACHINE TRANSLATION, UNREVIEWED (Google gtx), 2026-12-08. Keys are the English source strings. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["bn-BD"] = {
+ "Machine translated, not yet read by a speaker.": "মেশিন অনুবাদ, এখনও কোনো ব্যক্তি পড়েনি।",
  "New chat": "নতুন চ্যাট",
  "All": "সব",
  "No chats yet. Start one.": "এখনও কোন চ্যাট. একটি শুরু করুন।",

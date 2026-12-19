@@ -3,6 +3,7 @@
    Platform and product names restored in Latin. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR['ps-AF'] = {
+ "Machine translated, not yet read by a speaker.": "ماشیني ژباړه، لا تر اوسه چا نه ده لوستلې.",
   "New chat": "نوې خبرې اترې",
   "All": "ټول",
   "No chats yet. Start one.": "تراوسه هیڅ چیټ نشته. یو پیل کړئ.",

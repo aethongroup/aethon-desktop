@@ -7,6 +7,7 @@
    native speaker, so a native may well prefer other wording. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["vi-VN"] = {
+ "Machine translated, not yet read by a speaker.": "Dịch bằng máy, chưa có người đọc lại.",
  "New chat": "Cuộc trò chuyện mới",
  "All": "Tất cả",
  "No chats yet. Start one.": "Chưa có cuộc trò chuyện nào. Bắt đầu một cuộc.",

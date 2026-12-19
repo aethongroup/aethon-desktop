@@ -2,6 +2,7 @@
    MACHINE TRANSLATION, UNREVIEWED (Google gtx), 2026-12-08. Keys are the English source strings. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["xh-ZA"] = {
+ "Machine translated, not yet read by a speaker.": "Iguqulelwe ngomatshini, akukafundwa mntu.",
  "New chat": "Incoko entsha",
  "All": "Konke",
  "No chats yet. Start one.": "Akukho zincoko okwangoku. Qala enye.",

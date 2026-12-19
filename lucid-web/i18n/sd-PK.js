@@ -3,6 +3,7 @@
    Platform and product names restored in Latin. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR['sd-PK'] = {
+ "Machine translated, not yet read by a speaker.": "مشيني ترجمو، اڃا ڪنهن ماڻهو نه پڙهيو آهي.",
   "New chat": "نئون گپ شپ",
   "All": "سڀ",
   "No chats yet. Start one.": "اڃان تائين ڪابه چيٽ. ھڪڙو شروع ڪريو.",

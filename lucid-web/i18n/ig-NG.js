@@ -5,6 +5,7 @@
    from i18n-src.json. Every key the app asks for is here. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["ig-NG"] = {
+ "Machine translated, not yet read by a speaker.": "Igwe sụgharịrị ya, mmadụ agụbeghị ya.",
  "New chat": "Mkparịta ọhụrụ",
  "All": "Nile",
  "No chats yet. Start one.": "Enweghị mkparịta ụka ọ bụla. Malite otu.",

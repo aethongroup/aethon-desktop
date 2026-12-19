@@ -5,6 +5,7 @@
    from i18n-src.json. Every key the app asks for is here. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["ms-MY"] = {
+ "Machine translated, not yet read by a speaker.": "Terjemahan mesin, belum dibaca oleh sesiapa.",
  "New chat": "Sembang baharu",
  "All": "Semua",
  "No chats yet. Start one.": "Belum ada sembang. Mulakan satu.",

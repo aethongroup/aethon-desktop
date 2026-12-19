@@ -10,6 +10,7 @@
    loanword would be the odd one here. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["sv-SE"] = {
+ "Machine translated, not yet read by a speaker.": "Maskinöversatt, ännu inte läst av en människa.",
  "New chat": "Ny chatt",
  "All": "Alla",
  "No chats yet. Start one.": "Inga chattar än. Starta en.",

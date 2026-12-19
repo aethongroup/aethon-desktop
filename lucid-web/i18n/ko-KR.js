@@ -7,6 +7,7 @@
    native speaker, so a native may well prefer other wording. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["ko-KR"] = {
+ "Machine translated, not yet read by a speaker.": "기계 번역이며 아직 사람이 읽어 확인하지 않았습니다.",
  "New chat": "새 대화",
  "All": "전체",
  "No chats yet. Start one.": "아직 대화가 없습니다. 하나 시작해 보세요.",

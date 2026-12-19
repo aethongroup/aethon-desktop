@@ -3,6 +3,7 @@
    Platform and product names restored in Latin. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR['tg-TJ'] = {
+ "Machine translated, not yet read by a speaker.": "Бо мошин тарҷума шуда, ҳанӯз касе нахондааст.",
   "New chat": "Чати нав",
   "All": "Ҳама",
   "No chats yet. Start one.": "Ҳанӯз чат нест. Якеро оғоз кунед.",

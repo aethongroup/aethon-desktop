@@ -7,6 +7,7 @@
    native speaker, so a native may well prefer other wording. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["ja-JP"] = {
+ "Machine translated, not yet read by a speaker.": "機械翻訳です。まだ人が読んで確認していません。",
  "New chat": "新しいチャット",
  "All": "すべて",
  "No chats yet. Start one.": "まだチャットはありません。始めましょう。",

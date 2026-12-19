@@ -5,6 +5,7 @@
    from i18n-src.json. Every key the app asks for is here. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["ga-IE"] = {
+ "Machine translated, not yet read by a speaker.": "Aistrithe go huathoibríoch, gan é a léamh ag duine fós.",
  "New chat": "Comhrá nua",
  "All": "Gach rud",
  "No chats yet. Start one.": "Níl aon chomhrá ann fós. Tosaigh ceann.",

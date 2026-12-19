@@ -3,6 +3,7 @@
    Platform and product names restored in Latin. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR['uz-UZ'] = {
+ "Machine translated, not yet read by a speaker.": "Mashina tarjimasi, hali odam o‘qimagan.",
   "New chat": "Yangi chat",
   "All": "Hammasi",
   "No chats yet. Start one.": "Hozircha chatlar yo‘q. Birini boshlang.",

@@ -5,6 +5,7 @@
    from i18n-src.json. Every key the app asks for is here. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["ml-IN"] = {
+ "Machine translated, not yet read by a speaker.": "യന്ത്ര വിവർത്തനം, ഇതുവരെ ആരും വായിച്ചിട്ടില്ല.",
  "New chat": "പുതിയ ചാറ്റ്",
  "All": "എല്ലാം",
  "No chats yet. Start one.": "ഇതുവരെ ചാറ്റുകളില്ല. ഒന്ന് തുടങ്ങുക.",

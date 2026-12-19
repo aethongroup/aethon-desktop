@@ -4,6 +4,7 @@
    as if it were. Keys are the English source strings from i18n-src.json. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["pt-BR"] = {
+ "Machine translated, not yet read by a speaker.": "Traduzido automaticamente, ainda não revisto por uma pessoa.",
  "New chat": "Novo chat",
  "All": "Todos",
  "No chats yet. Start one.": "Nenhum chat ainda. Inicie um.",
