@@ -222,7 +222,7 @@ scope_hit() {
   done
   return 1
 }
-ran=0; failed=0; failed_names=; skipped=0; skipped_names=
+ran=0; failed=0; failed_names=; passed=0; skipped=0; skipped_names=; couldnotrun=0; couldnotrun_names=
 TMP=$(mktemp -d) || { echo "COULD-NOT-RUN: no temp dir"; exit 3; }
 trap 'rm -rf "$TMP"' EXIT
 while IFS= read -r line; do
@@ -241,17 +241,37 @@ while IFS= read -r line; do
   ran=$((ran + 1))
   # 3 seconds of the lane's time is the budget per rule; a rule that needs more is a build, not a check.
   if timeout 300 bash -c "$cmd" > "$TMP/out" 2>&1; then
+    passed=$((passed + 1))
     printf 'PASS  %s\n' "$name"
   else
     rc=$?
     failed=$((failed + 1)); failed_names="$failed_names
   - $name"
-    printf 'FAIL  %s\n' "$name"
-    # The gate's own words, not a summary of them: the reason is what the lane acts on. A rule that cannot
-    # say why it failed is not a check, so an empty output is reported as such rather than left blank.
+    # Exit 3 is this repo's convention for COULD-NOT-RUN: the rule measured nothing (tools/ci/run-verdict.sh,
+    # tools/release/ident-offline-executor.py). It is counted apart from a red, and it is not a pass. On
+    # 2026-12-19 build-id exited 3 because eon's tree is not in that clone, and the gate printed the rule as
+    # a failure with no reason at all - an unmeasured rule wearing a red's clothes.
+    if [ "$rc" -eq 3 ]; then
+      couldnotrun=$((couldnotrun + 1)); couldnotrun_names="$couldnotrun_names
+  - $name"
+      printf 'COULD-NOT-RUN  %s  (exit 3: the rule checked nothing, so this is not a pass)\n' "$name"
+    else
+      printf 'FAIL  %s\n' "$name"
+    fi
+    # Every line the rule printed, verbatim and unfiltered. This used to grep for FAIL|Error|error|missing|
+    # tracked|differ, so a rule whose words were COULD-NOT-MEASURE or COULD-NOT-RUN printed nothing and read
+    # as a rule that failed for no stated reason. The rule's own words are the reason; a word filter over
+    # them is a second rule nobody wrote down, and it hid exactly the case that matters most.
+    # defaulted-input-ok: 20 is the deliberate reading budget for one rule's own words; GATE_VERBOSE_LINES
+    # raises it, and the elision below says how many lines it did not show and which command prints them.
     if [ -s "$TMP/out" ]; then
-      grep -E 'FAIL|Error|error|missing|tracked|differ' "$TMP/out" | head -4 | sed 's/^/      /'
-      [ "$(grep -cE 'FAIL|Error|error|missing|tracked|differ' "$TMP/out")" -gt 4 ] && sed -n '$p' "$TMP/out" | sed 's/^/      /'
+      out_lines=$(wc -l < "$TMP/out")
+      if [ "$out_lines" -le "${GATE_VERBOSE_LINES:-20}" ]; then
+        sed 's/^/      /' "$TMP/out"
+      else
+        head -n "${GATE_VERBOSE_LINES:-20}" "$TMP/out" | sed 's/^/      /'
+        echo "      ... $((out_lines - ${GATE_VERBOSE_LINES:-20})) more line(s) of this rule's own output were not shown; run it to read them all: $cmd"
+      fi
     else
       echo "      (it exited $rc and printed nothing, so it did not say why)"
     fi
@@ -268,7 +288,10 @@ if [ "$ran" -eq 0 ]; then
   echo "nothing matched --only '$ONLY'"; exit 2
 fi
 if [ "$failed" -gt 0 ]; then
-  printf 'RESULT: %s of %s rule(s) failed, and these are the ones the fleet would have caught after the push:%s\n' "$failed" "$ran" "$failed_names"
+  printf 'RESULT: %s of %s rule(s) ran and failed (%s passed, %s skipped by scope, %s could not run), and these are the ones the fleet would have caught after the push:%s\n' "$failed" "$ran" "$passed" "$skipped" "$couldnotrun" "$failed_names"
+  if [ "$couldnotrun" -gt 0 ]; then
+    printf 'Of those, %s measured nothing at all - a COULD-NOT-RUN is not a pass, and each one needs the tree or the tool it names:%s\n' "$couldnotrun" "$couldnotrun_names"
+  fi
   if [ "$skipped" -gt 0 ]; then
     printf 'Also inherited, not run because this push touches none of what they measure (%s):%s\n' "$skipped" "$skipped_names"
   fi
@@ -276,7 +299,7 @@ if [ "$failed" -gt 0 ]; then
   exit 1
 fi
 if [ "$skipped" -gt 0 ]; then
-  printf 'RESULT: all %s cheap consistency rule(s) in this push passed; %s inherited rule(s) not run because this push touches none of what they measure:%s\n' "$ran" "$skipped" "$skipped_names"
+  printf 'RESULT: all %s cheap consistency rule(s) in this push passed (%s skipped by scope, %s could not run); the %s inherited rule(s) not run measure none of what this push touches:%s\n' "$ran" "$skipped" "$couldnotrun" "$skipped" "$skipped_names"
   exit 0
 fi
 printf 'RESULT: all %s cheap consistency rule(s) passed - the strings, the brand names and the build id in this tree agree with each other.\n' "$ran"
