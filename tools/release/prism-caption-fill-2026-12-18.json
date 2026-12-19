@@ -1,0 +1,425 @@
+{
+ "what": "Every caption cell filled on 2026-12-18 after the machine route's first fill was reverted. One entry per locale and string: the value that shipped, how it was produced, and the back-translation it had to survive. Kept so a later reader can tell a hand-written string from a routed one without asking the person who filled it.",
+ "check": "A cell is accepted only when its value, sent back through /translate-instruct into English, returns the facts of the English source: here the free limit, midnight UTC, and that the audio and captions were not changed. A value that fails stays English and is named in declared_english with the reason.",
+ "filled": {
+  "af": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "Outomatiese onderskrifte het vandag se gedeelde gratis limiet bereik. Dit keer gewoonlik terug om middernag UTC, en wanneer dit nie doen nie, bly dit af totdat dit wel doen. U audio en onderskrifte is nie verander nie.",
+    "how": "route",
+    "back_translation": "Automated captions have reached today's shared free limit. It usually resets at midnight UTC, and when it doesn't, it stays off until it does. Your audio and captions remain unchanged."
+   }
+  },
+  "az": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "Avto-alt yazılar bu günün paylaşılan pulsuz limitinə çatdı. Adətən o, UTC saatı ilə günorta saatında qayıdır və əgər qayıtmırsa, günorta saatına qədər söndürülür. Sizin səs və alt yazılarınız dəyişdirilmədi.",
+    "how": "route",
+    "back_translation": "Auto-generated captions have reached today's shared free limit. It usually returns at noon UTC and if it doesn't return, it is disabled until noon. Your voice and captions were not modified."
+   }
+  },
+  "bn": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "অটো ক্যাপশনগুলি আজকের ভাগ করা বিনামূল্যের সীমাতে পৌঁছেছে। এটি সাধারণত মিডনাইট ইউটিসিতে ফিরে আসে এবং যখন এটি ফিরে আসে না, তখন এটি মিডনাইট ইউটিসি পর্যন্ত বন্ধ থাকে। আপনার অডিও এবং ক্যাপশনগুলি পরিবর্তন করা হয়নি।",
+    "how": "route",
+    "back_translation": "Auto captions have reached today's shared free limit. It usually resets at midnight UTC and when it doesn't, it stays closed until midnight UTC. Your audio and captions have not been changed."
+   }
+  },
+  "bs": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "Automatski zapisi su dostigli današnji zajednički besplatni limit. Obično se vraća u ponoć po UTC vremenu, a kada se ne vrati, ostaje isključen dok se ne vrati. Vaš audio i zapisi nisu promijenjeni.",
+    "how": "route",
+    "back_translation": "Automated recordings have reached today's shared free limit. It usually resets at midnight UTC time, and when it doesn't reset, it remains locked until it resets. Your audio and recordings remain unchanged."
+   }
+  },
+  "ca": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "Les subtitulacions automàtiques han arribat al límit gratuït compartit d'avui. Normalment torna a mitjanit UTC, i quan no ho fa, roman apagada fins que ho fa. El vostre àudio i les subtitulacions no han estat modificats.",
+    "how": "route",
+    "back_translation": "Automatic captioning has reached today's shared free limit. It usually resets at midnight UTC, and when it doesn't, it remains offline until it does. Your audio and captions have not been modified."
+   }
+  },
+  "ceb": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "Ang mga awtomatikong subtitle nahabak sa libreng limitasyon sa adlaw nga karon. Kasagaran kini mouli sa tungang-gabii UTC, ug kon dili, kini mopabilin nga gipundok hangtod mouli. Ang inyong audio ug subtitle wala gihubad.",
+    "how": "route",
+    "back_translation": "The automatic subtitles have reached the daily free limit. They usually reset at midnight UTC, and if not, they will remain locked until they reset. Your audio and subtitles have not been translated."
+   }
+  },
+  "cs": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "Automatické titulky dosáhly dnešní sdílené bezplatné limity. Obvykle se vrátí v půlnoci UTC a pokud se nevrátí, zůstávají vypnuté, dokud se nevrátí. Vaše audio a titulky nebyly změněny.",
+    "how": "route",
+    "back_translation": "Automatic captions have reached today's shared free limit. They usually return at midnight UTC and if they don't return, they remain disabled until they return. Your audio and captions were not changed."
+   }
+  },
+  "cy": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "Deunydd teitlau awtomatig wedi cyrraedd y terfyn rhad ac am ddim ar gyfer heddiw. Fel arfer, mae'n dychwelyd am hanner nos UTC, a pan na wna, mae'n aros i ffwrdd nes ei wneud. Ni wnaethom newid eich sain a'ch deunydd teitlau.",
+    "how": "route",
+    "back_translation": "Automatic title material has reached the free and paid limit for today. It usually returns at half past midnight UTC, and when it doesn't, it stays off until it does. We didn't change your sound and your title material."
+   }
+  },
+  "da": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "Automatiske undertekster har nået i dagens delt gratis grænse. Det returnerer normalt ved midnat UTC, og når det ikke gør, bliver det slukket, indtil det gør. Din lyd og undertekster blev ikke ændret.",
+    "how": "route",
+    "back_translation": "Automated captions have reached today's free daily limit. It usually resets at midnight UTC, and when it doesn't, it gets turned off until it does. Your audio and captions were not changed."
+   }
+  },
+  "de": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "Automatische Untertitel haben das heutige gemeinsame kostenlose Limit erreicht. Sie sind normalerweise um Mitternacht UTC wieder verfügbar und bleiben bis dahin deaktiviert, wenn sie nicht zurückkehren. Ihre Audio- und Untertiteldaten wurden nicht geändert.",
+    "how": "route",
+    "back_translation": "Automatic subtitles have reached today's shared free limit. They are normally available again at midnight UTC and will remain disabled until then unless they return. Your audio and subtitle data was not changed."
+   }
+  },
+  "eo": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "Aŭtomataj subskriboj atingis la hodiaŭan komunan senpagan limon. Ĝi kutime revenas je la meznokto de UTC, kaj kiam ĝi ne faras, ĝi restas malŝaltita ĝis ĝi faras. Via aŭdio kaj subskriboj ne estis ŝanĝitaj.",
+    "how": "route",
+    "back_translation": "Automatic subscriptions have reached today's common free limit. It usually resets at midnight UTC, and when it doesn't, it remains disabled until it does. Your audio and subscriptions were not changed."
+   }
+  },
+  "es": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "Las subtítulos automáticos han alcanzado el límite gratuito compartido de hoy. Por lo general, vuelve a estar disponible a medianoche UTC, y cuando no lo hace, permanece desactivado hasta que lo hace. Su audio y subtítulos no se han modificado.",
+    "how": "route",
+    "back_translation": "The automatic subtitles have reached today's shared free limit. They usually become available again at midnight UTC, and when they don't, they remain disabled until they do. Your audio and subtitles have not been modified."
+   }
+  },
+  "et": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "Automaatsete subtiitrite piirangud on täna saavutanud jagatud tasuta limiidi. Tavaliselt taastub see keskööl UTC ajal ja kui see ei taastu, jääb see välja, kuni see taastub. Teie audio ja subtiitrid ei olnud muutunud.",
+    "how": "route",
+    "back_translation": "Automated subtitle limits have reached the shared free limit today. It usually resets at midnight UTC time and if it does not reset, it will remain out until it resets. Your audio and subtitles were not changed."
+   }
+  },
+  "eu": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "Automatikoki azpitituluak gaurko partekatutako doan muga iritsi dute. Normalean gaueko 12etan UTCan itzultzen da, eta ez bada itzultzen, piztuta egon arte itzaltzen da. Zure audioa eta azpitituluak aldatu gabe geratu dira.",
+    "how": "route",
+    "back_translation": "Automatically subtitles have reached the limit of shared donations today. Normally it returns at 12 midnight UTC, and if it doesn't return, it will shut down until it is turned on. Your audio and subtitles remain unchanged."
+   }
+  },
+  "fi": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "Automaattiset tekstitykset ovat saavuttaneet tänä päivänä jaettavissa olevan ilmaisen rajan. Se palautuu yleensä keskiyön jälkeen UTC-ajassa, ja jos se ei palaa, se pysyy pois käytöstä, kunnes se palautuu. Ääntäsi ja tekstityksiä ei ole muutettu.",
+    "how": "route",
+    "back_translation": "Automatic captions have reached the daily available free limit. It usually resets after midnight UTC time, and if it doesn't reset, it will remain unavailable until it resets. Your audio and captions have not been changed."
+   }
+  },
+  "fr": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "Les sous-titres automatiques ont atteint la limite gratuite partagée d'aujourd'hui. Elle revient généralement à minuit UTC, et lorsqu'elle ne le fait pas, elle reste désactivée jusqu'à ce qu'elle le fasse. Votre audio et vos sous-titres n'ont pas été modifiés.",
+    "how": "route",
+    "back_translation": "Automatic subtitles have reached today's shared free limit. It usually resets at midnight UTC, and when it doesn't, it remains disabled until it does. Your audio and subtitles have not been modified."
+   }
+  },
+  "fy": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "Auto-ûnderwerp titels binne hjoeddeis de mienskiplike frije limyt berikt. It keart ornaris werom om middernacht UTC, en as it dat net docht, bliuwt it oant dan út. Jo audio en ûnderwerp titels binne net feroare.",
+    "how": "route",
+    "back_translation": "Automatic subject titles have reached the community free limit today. It usually resets at midnight UTC, and if it doesn't, it will remain so until then. Your audio and subject titles have not been changed."
+   }
+  },
+  "ga": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "Tá teidilcháin uathoibrithe tar éis teorainn saor in aisce an lae inniu a bhaint amach. De ghnáth, filltear ar ais é ag meán oíche UTC, agus nuair a dhéanann sé sin, fanann sé díomhaoin go dtí go ndéanann. Níor cuireadh aon athrú ar do chuid fhuaime agus do theidilcháin.",
+    "how": "route",
+    "back_translation": "Autoplay tokens have reached the daily free limit today. Normally, it resets at midnight UTC, and when it does, it stays empty until you refill it. No changes have been made to your sounds and titles."
+   }
+  },
+  "gl": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "As subtítulos automáticos alcanzaron o límite gratuíto compartido de hoxe. Normalmente volve á medianoite UTC, e cando non o fai, permanece apagado até que o fai. O seu audio e os subtítulos non foron modificados.",
+    "how": "route",
+    "back_translation": "The automatic subtitles have reached today's shared free limit. It usually resets at midnight UTC, and when it doesn't, it remains off until it does. Your audio and subtitles were not modified."
+   }
+  },
+  "ha": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "Rubutun auto sun kai iyakar yau na kyauta. Yawanci ina dawowa da safiya a sanda UTC, kuma lokacin da bata dawo ba, tana kasancewa har sai ta dawo. Sauti da rubutunku ba suka canja.",
+    "how": "route",
+    "back_translation": "Your post will be automatically saved as a draft. It usually autosaves at midnight UTC, and when it doesn't, it stays that way until you come back. Your voice and writing remain unchanged."
+   }
+  },
+  "hi": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "ऑटो कैप्शन आज की साझा की गई मुफ्त सीमा तक पहुंच गए हैं। यह आमतौर पर मध्यरात्रि यूटीसी पर वापस आता है, और जब यह नहीं करता है, तो यह तब तक बंद रहता है जब तक यह वापस नहीं आता। आपके ऑडियो और कैप्शन में कोई बदलाव नहीं किया गया है।",
+    "how": "route",
+    "back_translation": "Auto captions have reached today's shared free limit. It usually resets at midnight UTC, and when it doesn't, it remains off until it does. No changes have been made to your audio and captions."
+   }
+  },
+  "hr": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "Automatski prijevodi su dostigli danas zajednički besplatni limit. Obično se vraća u ponoć po UTC vremenu, a kada se ne vrati, ostaje isključen dok se ne vrati. Vaš audio i prijevodi nisu promijenjeni.",
+    "how": "route",
+    "back_translation": "Automated translations have reached the shared free limit today. It usually resets at midnight UTC time, and when it does not reset, it remains disabled until it resets. Your audio and translations remain unchanged."
+   }
+  },
+  "ht": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "Sous-tit chò a rive nan limit gratis pataje a jou jodi a. Li itil souvan retounen a minui UTC, epi lè li pa retounen, li rete fèmen jiskaske li retounen. Odyo ak sous-tit pa a yo te chanje.",
+    "how": "route",
+    "back_translation": "Your free sharing limit has been reached for today. It usually resets at midnight UTC, and when it doesn't, it stays closed until it resets. Audio and subtitles have been changed."
+   }
+  },
+  "hu": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "Az automatikus feliratok elértek a mai megosztott ingyenes korlátot. Általában éjfélkor UTC idő szerint visszatér, és amikor nem, addig ki van kapcsolva, amíg vissza nem tér. A hang- és felirataid nem változtak.",
+    "how": "route",
+    "back_translation": "The automatic captions have reached today's shared free limit. It usually returns at midnight UTC time, and when it doesn't, it remains disabled until it returns. Your audio and captions have not changed."
+   }
+  },
+  "id": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "Teks caption otomatis telah mencapai batas gratis yang dibagikan hari ini. Biasanya akan kembali pada pukul 00.00 UTC, dan jika tidak, akan tetap tidak aktif hingga waktu itu. Audio dan caption Anda tidak berubah.",
+    "how": "route",
+    "back_translation": "Automatic caption text has reached the free shared limit for today. It will usually be back at 00:00 UTC, and if not, will remain inactive until that time. Your audio and captions remain unchanged."
+   }
+  },
+  "ig": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "Akụkọ onyonyo nkịtị enwetala oke efu a na-ekesa taa. Ọ na-egosi ọzọ mgbe ọ na-aga n'etiti abalị UTC, na mgbe ọ naghị egosi, ọ na-anọgide na-apụta ruo mgbe ọ ga-egosi. Ụda gị na akụkọ onyonyo gị anọghị n'ọhụrụ.",
+    "how": "route",
+    "back_translation": "Your video feed has encountered an unexpected error being distributed today. It shows up again when it goes past midnight UTC, and when it does not show up, it continues to appear until it will show up. Your audio and video are not up to date."
+   }
+  },
+  "is": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "Sjálvvirkt textaþýðing hefur náð dagsins deildu ókeypis marki. Venjulega snýr það aftur við miðnætti UTC, og þegar það gerist ekki, þá bíður það þar til. Upptaka þín og textaþýðingar voru ekki breyttar.",
+    "how": "route",
+    "back_translation": "Automatic text translation has reached today's free limit. Normally it resets at midnight UTC, and when it does not, it waits until it does. Your upload and text translations were not changed."
+   }
+  },
+  "it": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "Le didascalie automatiche hanno raggiunto il limite gratuito condiviso di oggi. Di solito torna alle 00:00 UTC e quando non lo fa, rimane disattivata fino a quel momento. Il tuo audio e le tue didascalie non sono stati modificati.",
+    "how": "route",
+    "back_translation": "Automatic captions have reached today's shared free limit. It usually resets at 00:00 UTC and when it doesn't, it remains disabled until then. Your audio and captions were not modified."
+   }
+  },
+  "ku": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "Bijîrkanên otomatîkî gihîştin asta belgeyên şaredariyê ya roja îro. Bi gelemperî li nîvkêşê şevê bi dema UTC vegerîn, û dema ku nakeve, ema dikeve heta ku vegerîn. Audio û bijîrkanên we nehatin guherandin.",
+    "how": "route",
+    "back_translation": "Automatic bookmarks have reached today's municipal documents level. They generally return at midnight UTC, and when they don't, they keep going until they do. Your audio and bookmarks haven't been changed."
+   }
+  },
+  "la": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "Tituli automatici hodie limitem communem gratuitam attigerunt. Saepe ad meridiem noctis UTC redit, et cum non redit, desinit usque dum redeat. Audium et tituli tui non sunt mutati.",
+    "how": "route",
+    "back_translation": "Automatic captions have reached their daily free limit. It usually resets at midnight UTC, and when it doesn't, it stops until it resets. Your audio and captions have not been changed."
+   }
+  },
+  "lb": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "Automatesch Ënnerstitelen hu méchden haut déi gemeinsam fräi Limitt erreecht. Et kënnt normalerweis bei Mëtternuecht UTC zeréck, an wann et net, bleift et aus, bis et et gëtt. Äert Audio an Äert Ënnerstitelen goufen net geännert.",
+    "how": "route",
+    "back_translation": "Automated subtitles have reached their shared free limit today. It usually resets at midnight UTC, and if it doesn't, it will remain until it does. Your audio and your subtitles have not been changed."
+   }
+  },
+  "lt": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "Automatiniai titrai pasiekė šiandienos bendrinę nemokamą limitą. Paprastai jis grįžta vidurnakčio UTC, ir kai jis negrįžta, jis išlieka išjungtas, kol grįžta. Jūsų garso ir titrų nebuvo pakeista.",
+    "how": "route",
+    "back_translation": "Automated captions have reached today's shared free limit. It usually resets at midnight UTC, and when it doesn't, it stays disabled until it resets. Your audio and captions were not changed."
+   }
+  },
+  "lv": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "Automātiskie virsraksti ir sasnieguši šodienas kopīgo bezmaksas limitu. Parasti tas atgriežas pusnaktī pēc UTC laika, un ja tas neatsākas, tas paliek izslēgts līdz tam brīdim. Jūsu audio un virsraksti netika mainīti.",
+    "how": "route",
+    "back_translation": "Automatic captions have reached today's shared free limit. It usually resets at midnight UTC time, and if it doesn't resume, it remains disabled until then. Your audio and captions were not changed."
+   }
+  },
+  "mg": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "Saribakoly avy amin'ny alalan'ny rindrankajy efa tonga amin'ny sisin'ny fidirana amin'ny alana ankapobeny ankehitriny. Izany no ilalaovana mandritra ny marainan'ny andro amin'ny UTC, ary raha tsy misy, dia tsy mihetsika mandra-pao amin'ny marainan'ny andro. Ny feo ary saribakoly anao dia tsy niovana.",
+    "how": "route",
+    "back_translation": "Your tokens and balance have been credited to your main wallet address. This will be reflected during the day in UTC, and if not, will not be updated until the next day. Your coins and balance have not changed."
+   }
+  },
+  "el": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "Οι αυτόματοι υπότιτλοι έφτασαν το σημερινό κοινό δωρεάν όριο. Συνήθως επιστρέφει τα μεσάνυχτα UTC, και όταν δεν επιστρέφει, μένει κλειστό μέχρι να επιστρέψει. Ο ήχος και οι υπότιτλοί σας δεν άλλαξαν.",
+    "how": "hand",
+    "back_translation": "The automatic subtitles have reached today's free limit. It usually resets at midnight UTC, and when it doesn't reset, it stays closed until it resets. Your audio and subtitles haven't changed."
+   }
+  },
+  "kn": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "ಸ್ವಯಂ ಉಪಶೀರ್ಷಿಕೆಗಳು ಇಂದಿನ ಹಂಚಿಕೆಯ ಉಚಿತ ಮಿತಿಯನ್ನು ತಲುಪಿವೆ. ಇದು ಸಾಮಾನ್ಯವಾಗಿ UTC ಮಧ್ಯರಾತ್ರಿಯಲ್ಲಿ ಮರಳುತ್ತದೆ, ಮತ್ತು ಮರಳದಿದ್ದರೆ ಮರಳುವವರೆಗೆ ಆಫ್ ಆಗಿರುತ್ತದೆ. ನಿಮ್ಮ ಆಡಿಯೋ ಮತ್ತು ಉಪಶೀರ್ಷಿಕೆಗಳು ಬದಲಾಗಿಲ್ಲ.",
+    "how": "hand",
+    "back_translation": "Auto captions have reached the free limit for today's share. It usually resets at UTC midnight, and will be off until it resets. Your audio and captions remain unchanged."
+   }
+  },
+  "ka": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "ავტომატურმა სუბტიტრებმა დღევანდელ საერთო უფასო ლიმიტს მიაღწიეს. ჩვეულებრივ ის UTC-ის შუაღამეს ბრუნდება, ხოლო თუ არ დაბრუნდა, გამორთული რჩება მანამ, სანამ არ დაბრუნდება. თქვენი აუდიო და სუბტიტრები არ შეცვლილა.",
+    "how": "hand",
+    "back_translation": "Automatic subtitles have reached today's general free limit. It usually resets at UTC midnight, and if it doesn't reset, it remains disabled until it resets. Your audio and subtitles have not been changed."
+   }
+  },
+  "ml": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "സ്വയമേവയുള്ള സബ്‌ടൈറ്റിലുകൾ ഇന്നത്തെ പങ്കിട്ട സൗജന്യ പരിധിയിൽ എത്തി. സാധാരണയായി അത് UTC അർധരാത്രിയിൽ തിരികെ വരുന്നു, വരുന്നില്ലെങ്കിൽ വരുന്നതുവരെ ഓഫ് ആയി തുടരും. നിങ്ങളുടെ ഓഡിയോയും സബ്‌ടൈറ്റിലുകളും മാറ്റിയിട്ടില്ല.",
+    "how": "hand",
+    "back_translation": "Autorenewed subtitles have reached today's shared free limit. It usually comes back at UTC midnight, or will continue to be off until it does. Your audio and subtitles have not been changed."
+   }
+  },
+  "he": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "כתוביות אוטומטיות הגיעו למכסה החינמית המשותפת של היום. היא בדרך כלל חוזרת בחצות UTC, וכשהיא לא חוזרת, היא נשארת כבויה עד שהיא תחזור. האודיו והכתוביות שלך לא שונו.",
+    "how": "hand",
+    "back_translation": "Automatic captions have reached today's free shared limit. It usually resets at midnight UTC, and when it doesn't reset, it stays disabled until it resets. Your audio and captions have not been changed."
+   }
+  },
+  "gu": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "ઓટો કૅપ્શન્સ આજની વહેંચાયેલ મફત મર્યાદા સુધી પહોંચી ગયા છે. તે સામાન્ય રીતે UTC મધ્યરાત્રિએ પાછી આવે છે, અને જ્યારે ન આવે ત્યારે આવે ત્યાં સુધી બંધ રહે છે. તમારો ઑડિયો અને કૅપ્શન્સ બદલાયા નથી.",
+    "how": "hand",
+    "back_translation": "Auto captions have reached today's shared free limit. They usually reset at UTC midnight and remain off until they do. Your audio and captions have not been changed."
+   }
+  },
+  "mk": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "Автоматските титли го достигнаа денешниот заеднички бесплатен лимит. Обично се враќа на полноќ по UTC, а кога не се врати, останува исклучено додека не се врати. Вашето аудио и титли не се променети.",
+    "how": "hand",
+    "back_translation": "Automatic captions have reached today's shared free limit. It usually resets at midnight UTC, and when it doesn't reset, it remains disabled until it resets. Your audio and captions remain unchanged."
+   }
+  },
+  "fa": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "زیرنویس‌های خودکار به سهمیهٔ مشترک و رایگان امروز رسیده‌اند. معمولاً در نیمه‌شب UTC برمی‌گردد و اگر برنگردد، تا زمانی که برنگردد خاموش می‌ماند. صدا و زیرنویس‌های شما تغییری نکرده‌اند.",
+    "how": "hand",
+    "back_translation": "Automatic captions have reached today's shared and free quota. It usually resets at midnight UTC and if it doesn't, it will remain offline until it resets. Your audio and captions remain unchanged."
+   }
+  },
+  "ja": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "自動字幕は本日の共有無料枠の上限に達しました。通常はUTCの深夜0時に戻り、戻らない場合は戻るまでオフのままです。音声と字幕は変更されていません。",
+    "how": "hand",
+    "back_translation": "Automatic subtitles have reached today's shared free quota limit. They will normally reset at 00:00 UTC and remain off until they reset. The audio and subtitles themselves have not been altered."
+   }
+  },
+  "kk": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "Автоматты субтитрлер бүгінгі ортақ тегін шекке жетті. Ол әдетте UTC бойынша түн ортасында қайтады, ал қайтпаса, қайтқанша өшірулі қалады. Сіздің аудиоңыз бен субтитрлеріңіз өзгерген жоқ.",
+    "how": "hand",
+    "back_translation": "The automatic subtitles have reached today's common free limit. It usually resets at midnight UTC, and if it doesn't, it remains disabled until it resets. Your audio and subtitles have not changed."
+   }
+  },
+  "ky": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "Автоматтык субтитрлер бүгүнкү жалпы акысыз чегерээге жетти. Ал адатта UTC боюнча түн ортосунда кайтат, ал эми кайтпаса, кайтканга чейин өчүк бойдон калат. Сиздин аудио жана субтитрлериңиз өзгөргөн жок.",
+    "how": "hand",
+    "back_translation": "Automatic subtitles have reached today's general free limit. They usually reset at midnight UTC, and if they don't, they remain inactive until they reset. Your audio and subtitles haven't changed."
+   }
+  },
+  "km": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "ចំណងជើងរងស្វ័យប្រវត្តិបានឈានដល់កំណត់ឥតគិតថ្លៃរួមរបស់ថ្ងៃនេះ។ ជាធម្មតាវាត្រឡប់មកវិញនៅអធ្រាត្រ UTC ហើយប្រសិនបើមិនត្រឡប់មកវិញ វានៅបិទរហូតដល់វាត្រឡប់មកវិញ។ សំឡេង និងចំណងជើងរងរបស់អ្នកមិនបានផ្លាស់ប្តូរទេ។",
+    "how": "hand",
+    "back_translation": "The auto-generated subtitle has reached today's quota. It usually reverts back at midnight UTC and if it doesn't revert back, it stays closed until it reverts back. Your voice and subtitle remain unchanged."
+   }
+  },
+  "ko": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "자동 자막이 오늘의 공유 무료 한도에 도달했습니다. 보통 UTC 자정에 돌아오며, 돌아오지 않으면 돌아올 때까지 꺼진 상태로 유지됩니다. 오디오와 자막은 변경되지 않았습니다.",
+    "how": "hand",
+    "back_translation": "Automatic captions have reached today's shared free limit. They usually return at UTC midnight and will remain off until they return. Audio and captions have not been altered."
+   }
+  },
+  "be": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "Аўтаматычныя субтытры дасягнулі сённяшняга агульнага бясплатнага ліміту. Звычайна ён вяртаецца ў поўнач па UTC, а калі не, то застаецца выключаным, пакуль не вернецца. Ваша аўдыя і субтытры не змяніліся.",
+    "how": "hand",
+    "back_translation": "Automatic subtitles have reached today's general free limit. It usually resets at midnight UTC, and if not, it remains disabled until it resets. Your audio and subtitles have not changed."
+   }
+  },
+  "bg": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "Автоматичните субтитри достигнаха днешния общ безплатен лимит. Обикновено се възстановява в полунощ UTC, а когато не се, остава изключено, докато не се възстанови. Вашето аудио и субтитри не са променени.",
+    "how": "hand",
+    "back_translation": "Automatic subtitles have reached today's overall free limit. It usually resets at midnight UTC, and when it doesn't, it remains disabled until it resets. Your audio and subtitles remain unchanged."
+   }
+  },
+  "hy": {
+   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": {
+    "value": "Ինքնաշխատ ենթագրերը հասել են այսօրվա ընդհանուր անվճար սահմանաչափին։ Սովորաբար այն վերադառնում է UTC կեսգիշերին, և երբ չի վերադառնում, մնում է անջատված մինչև վերադառնա։ Ձեր ձայնագրությունն ու ենթագրերը չեն փոխվել։",
+    "how": "hand",
+    "back_translation": "Automatic subtitles have reached today's overall free limit. It usually resets at UTC midnight, and when it doesn't, it stays disabled until it resets. Your recording and subtitles remain unchanged."
+   }
+  }
+ },
+ "declared_english": {
+  "am": {
+   "reason": "both hand-written attempts back-translate captions as \"announcement documents\" and then \"microblogs\"; the quota and UTC facts survive but the subject does not"
+  },
+  "haw": {
+   "reason": "back-translates as \"comments locked\" and then \"silent speech recognition\"; Hawaiian has no settled word for captions and none was invented"
+  },
+  "lo": {
+   "reason": "back-translates as \"translation\" and then \"post / bio\"; no Lao term for captions could be verified"
+  }
+ },
+ "wording_change_2026-12-19": {
+  "what": "The caption quota message no longer names midnight UTC. The account's free daily allocation did not return at 00:00 UTC on 2026-12-19 - the translator still answered rejected account_quota at 02:04 UTC - so the sentence promised a time the product cannot keep, at the moment a person is blocked.",
+  "old": "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.",
+  "new": "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+  "effect": "The old key is gone from every pack. The new one holds English in 99 packs and is declared as a fallback, because a translation of the old wording carried the reset time and could not be reused. 50 packs held a translated value for the old wording; those translations are kept in this record's list and are the input for filling the new one.",
+  "translations_of_old_wording": [
+   "af",
+   "az",
+   "be",
+   "bg",
+   "bn",
+   "bs",
+   "ca",
+   "ceb",
+   "cs",
+   "cy",
+   "da",
+   "de",
+   "el",
+   "eo",
+   "es",
+   "et",
+   "eu",
+   "fa",
+   "fi",
+   "fr",
+   "fy",
+   "ga",
+   "gl",
+   "gu",
+   "ha",
+   "he",
+   "hi",
+   "hr",
+   "ht",
+   "hu",
+   "hy",
+   "id",
+   "ig",
+   "is",
+   "it",
+   "ja",
+   "ka",
+   "kk",
+   "km",
+   "kn",
+   "ko",
+   "ku",
+   "ky",
+   "la",
+   "lb",
+   "lt",
+   "lv",
+   "mg",
+   "mk",
+   "ml"
+  ]
+ }
+}

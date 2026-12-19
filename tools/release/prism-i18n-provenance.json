@@ -390,9 +390,9 @@
   },
   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
    "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
+   "source": "hand",
+   "reason": "hand-written Egyptian Arabic for the new wording: the interface Arabic is hand-written and never machine, and the pack is not loaded by the app for this language",
+   "route": "hand-written"
   }
  },
  "az": {
