@@ -84,7 +84,11 @@ if ! ./gradlew --no-daemon -q assembleDebug > "$OUT/gradle.log" 2>&1; then
   echo "RESULT: the QA variant could not be built, so nothing was measured"
   exit 1
 fi
-APK=$(ls "$OUT/src/android/app/build/outputs/apk/debug/"*.apk 2>/dev/null | head -1)
+# The APK path, found rather than assumed: the project has product flavours (direct, store), so a debug
+# build lands under apk/<flavour>/debug/, not apk/debug/. Run 50481774584 built it and then reported "no
+# debug APK was produced" while app-direct-debug.apk sat in the outputs - a path assumption read as a
+# missing build.
+APK=$(ls "$OUT/src"/android/app/build/outputs/apk/*/debug/*.apk "$OUT/src"/android/app/build/outputs/apk/debug/*.apk 2>/dev/null | head -1)
 if [ -z "$APK" ]; then
   echo "  gradle succeeded but no APK is in app/build/outputs/apk/debug/:"
   find "$OUT/src/android/app/build/outputs" -name "*.apk" 2>/dev/null | head -5 | sed 's/^/  /'
