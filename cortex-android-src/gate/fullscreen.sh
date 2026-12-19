@@ -437,11 +437,26 @@ if launch_and_wait; then
     fail "at 360 the phone would not stay unlocked with the app in front, so the keyboard case is not a measurement of CORTEX"
   fi
   ui_dump 360
+  # An ANR dialog is not an empty screen, and it is not the composer's absence either. Measured 2026-12-19
+  # (run 50453977806): the dump at 360 held twelve nodes, every one of them package android, and their texts
+  # were "CORTEX Full isn't responding", "Close app" and "Wait". The composer row then reported "no EditText
+  # composer was in the accessibility tree at 360", which sends the next person to look at the composer while
+  # the system was saying the app had stopped responding. That is a finding about the app at this size, and it
+  # is reported as one.
+  ANR360=no
+  python3 cortex-android-src/gate/screen-state.py anr ev/ui-360.xml; ANRRC=$?
+  if [ "$ANRRC" = 3 ]; then
+    unmeasured "the 360 dump could not be read, so whether the app was answering at this size was not measured"
+  elif [ "$ANRRC" = 0 ]; then
+    ANR360=yes
+    fail "at 360x800 the system reported CORTEX as not responding ($(grep -o 'text="[^"]*"' ev/ui-360.xml | head -3 | tr '\n' ' ')), so the keyboard case is not a measurement of the composer: the app had stopped answering"
+  fi
   # The composer has to be an input, not a control that happens to be called "Messages": the previous
   # needle matched the launcher's Messages tile, tapped it, and failed the keyboard case on a tap that never
   # reached a text field. An EditText is the only thing a keyboard answers.
-  xy=$(edittext_center ev/ui-360.xml)
-  if [ -z "${xy:-}" ]; then
+  xy=""
+  [ "$ANR360" = no ] && xy=$(edittext_center ev/ui-360.xml)
+  if [ "$ANR360" = no ] && [ -z "${xy:-}" ]; then
     # No input on the dashboard. Open the app that has one (Notes) through the app's own tree and look again.
     if tap_text ev/ui-360.xml "notes" "ملاحظات"; then
       sleep 2; ui_dump 360-notes; xy=$(edittext_center ev/ui-360.xml)
@@ -490,8 +505,10 @@ if launch_and_wait; then
     else
       fail "tapping the composer did not raise the keyboard (mInputShown=$(ime_shown)), so the keyboard case was not measured"
     fi
+  elif [ "$ANR360" = yes ]; then
+    note "the composer was not looked for: the app was not responding, which is the finding above"
   else
-    unmeasured "no EditText composer was in the accessibility tree at 360, on the dashboard or in Notes (ev/ui-360.xml, ev/ui-360-notes.xml), so the keyboard case was not measured"
+    unmeasured "no EditText composer was in the accessibility tree at 360, on the dashboard or in Notes (ev/ui-360.xml, ev/ui-360-notes.xml), and no dialog was on the glass either, so the keyboard case was not measured"
   fi
 else
   fail "the page never ran its own JS at 360, so the keyboard case was not measured"

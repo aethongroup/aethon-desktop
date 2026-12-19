@@ -337,30 +337,44 @@ if [ "${CORTEX_STARTUP_ONLY:-}" = 1 ]; then
   exit 0
 fi
 
+# open_permissions <label> - put CORTEX's own Permissions screen on the glass, and say whether it is there.
+#
+# It is a function because a row's flow leaves the app somewhere else: measured 2026-12-19 (run 50453977806),
+# after the Camera row was granted and the dialog came down, the fresh dump for the Location row was CORTEX's
+# dashboard - "CORTEX by DATUM", Browser, Files, Settings - and the row was reported unmeasured with "its
+# Permissions screen was not visible". The gate had checked that it was still there, which the comment below
+# already said, but nothing put it back. A check that needs a screen must go and get it, not hope the last row
+# left it in place.
+open_permissions() { # $1 = label for the dumps
+  local label="$1" try
+  ui_dump "nav-$label"
+  tap_text "ev/ui-nav-$label.xml" "settings" "الإعدادات" "الاعدادات" || {
+    # Not on the dashboard: come home through the app's own back, then try again once.
+    adb shell input keyevent 4 >/dev/null 2>&1; sleep 1; ui_dump "nav-$label"
+    tap_text "ev/ui-nav-$label.xml" "settings" "الإعدادات" "الاعدادات" || return 1
+  }
+  sleep 2; ui_dump "$label"
+  for try in 1 2 3 4; do
+    python3 cortex-android-src/gate/permission-sheet.py screen "ev/ui-$label.xml"; [ $? = 0 ] && return 0
+    grep -qiE 'permission|الأذونات|الاذونات|أذونات|اذونات' "ev/ui-$label.xml" && break
+    adb shell input swipe 540 1500 540 700 300 >/dev/null 2>&1 || true
+    sleep 1; ui_dump "$label"
+    note "scrolled the app's settings (attempt $try) looking for its Permissions section"
+  done
+  python3 cortex-android-src/gate/permission-sheet.py screen "ev/ui-$label.xml"
+}
+
 # The permission rows are not on the dashboard: the dashboard's "Camera" tile opens a camera. They live in
 # the app's own settings, under Permissions, which is what the patch's permState/requestPerm hooks feed.
 echo "=== the app's own permission rows, through the app's own settings"
 REACHED=no
 if [ "$PAINTED" = yes ]; then
-  if tap_text ev/ui-open.xml "settings" "الإعدادات" "الاعدادات"; then
-    sleep 2; shot 03-settings; ui_dump settings
-    echo "  what the settings screen shows:"; print_texts ev/ui-settings.xml
-    # The Permissions section can sit below the fold; scroll the app's own settings before declaring it absent.
-    for try in 1 2 3; do
-      grep -qiE 'permission|الأذونات|الاذونات|أذونات|اذونات' ev/ui-settings.xml && break
-      adb shell input swipe 540 1500 540 700 300 >/dev/null 2>&1 || true
-      sleep 1; ui_dump settings
-      note "scrolled the app's settings (attempt $try) looking for its Permissions section"
-    done
-    if tap_text ev/ui-settings.xml "permissions" "الأذونات" "الاذونات" "أذونات" "اذونات"; then
-      sleep 2; shot 04-permissions; ui_dump perms
-      echo "  what the permissions screen shows:"; print_texts ev/ui-perms.xml
-      REACHED=yes
-    else
-      unmeasured "the app's settings screen offered no permissions section to open (ev/ui-settings.xml), so its permission rows were never reached"
-    fi
+  if open_permissions settings; then
+    shot 03-settings
+    echo "  what the permissions screen shows:"; print_texts ev/ui-settings.xml
+    REACHED=yes
   else
-    unmeasured "no settings tile was found in the app's own tree (ev/ui-open.xml), so its permission rows were never reached"
+    unmeasured "the app's own settings did not put a Permissions screen on the glass (ev/ui-settings.xml, ev/ui-nav-settings.xml), so its permission rows were never reached"
   fi
 fi
 
@@ -389,8 +403,18 @@ fi
     unmeasured "$perm was not driven: Android's previous permission dialog still covers CORTEX"
     continue
   elif [ "$screen_rc" != 0 ]; then
-    unmeasured "$perm was not driven: CORTEX's own Permissions screen was not visible in the fresh dump"
-    continue
+    # Not there: the previous row's flow can leave the app on its dashboard (a granted permission re-renders
+    # the page). Go and get the screen, then re-read it before deciding anything about this row.
+    note "CORTEX's Permissions screen is not on the glass before $perm; opening it again"
+    if open_permissions "before-$perm" && adb shell uiautomator dump /sdcard/cortex-before.xml >/dev/null 2>&1 \
+        && adb pull /sdcard/cortex-before.xml "ev/ui-before-$perm.xml" >/dev/null 2>&1; then
+      screen_rc=0
+      python3 cortex-android-src/gate/permission-sheet.py screen "ev/ui-before-$perm.xml" || screen_rc=$?
+    fi
+    if [ "$screen_rc" != 0 ]; then
+      unmeasured "$perm was not driven: CORTEX's own Permissions screen was not on the glass even after going back for it (ev/ui-before-$perm.xml, ev/ui-nav-before-$perm.xml)"
+      continue
+    fi
   fi
   note "CORTEX Permissions is visible before $perm"
   # A row below the fold is still a row. The camera row sits fifth in the app's list and the location row
