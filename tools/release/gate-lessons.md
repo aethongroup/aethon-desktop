@@ -4286,7 +4286,9 @@ reads as someone covering something up:
   LUCID shape one step further: the code is the truth, the display renders from the code through the pack at
   read time, existing rows are not migrated, and new rows stop carrying the English sentence.
 
-  TWO PREREQUISITES, neither established yet, and the work is not safe to start without both:
+  TWO PREREQUISITES. Both were open when this note was written at 19:22 and both are answered below at
+  20:14 - kept in the order they were asked, because the answers are what a reader needs and the questions
+  are what show why they mattered:
 
   1. **Which copy deploys.** The worker exists twice in this repository -
      `cortex/site-src/api-d1/cortex-worker.js` and `api-d1/cortex-worker.js` - and it is not recorded
@@ -4303,3 +4305,23 @@ reads as someone covering something up:
   `stale_pending_backlog` into a column that a console displays raw is worse than the English it replaces.
   Stopping short and writing this down is the correct outcome; a half change would have made a console
   speak in codes at midnight.
+
+  THE ANSWERS, measured 2026-12-19 20:14:
+
+  1. **`cortex/site-src/api-d1/cortex-worker.js` deploys.** `cortex-worker-deploy.yml` runs wrangler against
+     `cortex/site-src/api-d1/cortex-wrangler.toml`, from inside `cortex/site-src`. The other copy that
+     prompted the question is in a different repository (`aethongroup/cortex`, `api-d1/cortex-worker.js`),
+     not a second copy inside this one - so the question "which copy deploys" is answered for this tree, and
+     whether the cortex repo's copy deploys to some other Worker is a separate question that this note does
+     not answer.
+  2. **Nothing in this tree renders the column.** The Worker exposes `GET /v1/security/organizations/:id/risk-alerts`,
+     the client library carries `listCloudOrganizationRiskAlerts`, and no file calls it. The auditor portal
+     does not fetch it either: it has no mention of `risk-alerts`, and its six occurrences of "risk" are a CSS
+     class and `d.risk.sideEffects` from decision data - unrelated.
+
+  SO THE HONEST STATE OF THE DEFECT IS SMALLER THAN IT LOOKED, and this is the correction worth carrying:
+  CORTEX writes English sentences into `cortex_org_risk_alerts.message`, and no interface in this tree shows
+  them. It is a latent defect, not a visible one - the LUCID shape without the user. The change is therefore
+  the write half alone when someone wants it: stop composing the sentence into new rows, keep the column, and
+  render from the code if a reader is ever built. Nothing is urgent, and nothing should be migrated: the rows
+  that exist are read by nobody, and a migration would be the only way to break something.
