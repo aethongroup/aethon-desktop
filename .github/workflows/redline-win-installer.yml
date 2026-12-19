@@ -91,6 +91,25 @@ jobs:
         working-directory: product
         run: pwsh -NoProfile -File test/win/location-check.test.ps1
 
+      # The frame cap helper is compiled HERE, on the runner, and never taken from the tree. The tree
+      # carries a copy so the source is readable without a Windows machine, but an installer that ships
+      # that copy ships whatever machine built it last - and nobody can say which one. The helper has
+      # never been run against an NVIDIA card, so what ships must at least be the thing this run built.
+      - name: Compile the frame cap helper, and refuse to build an installer without it
+        shell: pwsh
+        working-directory: product
+        run: |
+          $ErrorActionPreference = "Stop"
+          $exe = "native\fpscap\redline-fpscap.exe"
+          Remove-Item -Force $exe -ErrorAction SilentlyContinue
+          pwsh -NoProfile -File native\fpscap\build.ps1 -Out redline-fpscap.exe
+          if (-not (Test-Path $exe)) { throw "FAIL: build.ps1 reported success and $exe is not there, so this installer would carry no frame cap helper" }
+          $size = (Get-Item $exe).Length
+          $sha = (Get-FileHash -Algorithm SHA256 $exe).Hash.ToLower()
+          if ($size -lt 20000) { throw "FAIL: $exe is $size bytes, which is not a compiled helper" }
+          Write-Host "helper compiled on this runner: $size bytes, sha256 $sha"
+          "FPCAP_SHA=$sha" | Out-File -FilePath $env:GITHUB_ENV -Append
+
       - name: Build the Windows installer
         shell: bash
         working-directory: product
@@ -101,6 +120,21 @@ jobs:
           set -e
           npm run dist:win
           ls -la dist/*.exe || { echo "FAIL: the build produced no installer in dist/"; exit 1; }
+
+      # The helper is inside the package, not merely next to it: the app looks for it at
+      # resources/native/redline-fpscap.exe, and a version that claims a frame limiter and carries no
+      # helper is worse than one more release without it.
+      - name: The helper this run compiled is inside the installer
+        shell: bash
+        working-directory: product
+        run: |
+          set -e
+          test -f dist/win-unpacked/resources/native/redline-fpscap.exe || {
+            echo "FAIL: the installer carries no resources/native/redline-fpscap.exe, so the frame cap row would answer 'missing' on every machine"; exit 1; }
+          got=$(sha256sum dist/win-unpacked/resources/native/redline-fpscap.exe | cut -d' ' -f1)
+          echo "packaged helper sha256 $got, compiled $FPCAP_SHA"
+          test "$got" = "$FPCAP_SHA" || { echo "FAIL: the packaged helper is $got and this run compiled $FPCAP_SHA, so the installer carries a different binary than the one built here"; exit 1; }
+          echo "the helper inside the package is the one this run compiled"
 
       # The dictionary inside the Windows package, read out of the archive rather than out of the tree.
       - name: Every language the desktop asks for is in the Windows package
