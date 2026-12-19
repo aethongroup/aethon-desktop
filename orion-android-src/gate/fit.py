@@ -141,10 +141,42 @@ else:
     # grid that does not scroll (clientHeight 595 = scrollHeight 595): a launcher's floor applied to a
     # desktop grid, the same fault this file already had once at the #homegrid tile count.
     floor = min(8, d.get('tiles') or 0)
-    if judged < floor:
+    # TWO WAYS A LAUNCHER IS WHOLE, and this line says which one it took. Main's rule, 2026-12-19:
+    #   all-inside      - every tile the grid carries is wholly inside the box at scroll top. The tall
+    #                     sizes take this branch.
+    #   scrolls+chevron - the grid scrolls (scrollHeight > clientHeight + 2), the chevron is shown
+    #                     (display not none, opacity > 0.9) and it is on the screen at its own rect.
+    #                     This is the short landscape branch, and 844x364 is a correct launcher under it.
+    # Everything else fails. This check used to demand all-inside at every size, so a launcher that
+    # scrolls with a visible chevron - which is what the design promises and what the page does - was
+    # called broken, and the ORBIT 0.6.4 Android cut was refused twice by it (run 50528585149: 6 of 8
+    # wholly inside a 138 px box carrying 208 px of content, chevron visible and on screen). The
+    # chevron-hidden-while-scrolling assertion below and the empty-state assertion above are unchanged;
+    # they are what still catch a launcher that lies.
+    scrolls = (d.get('gridScrollH') or 0) > (d.get('gridClientH') or 0) + 2
+    try:
+        _op = float(_chev.get('opacity') or 0)
+    except Exception:
+        _op = 0.0
+    chevron_shown = _chev.get('display') not in (None, 'none') and _op > 0.9
+    chevron_in_screen = d.get('chevronInScreen') is True and bool(_chev.get('rect'))
+    if judged >= floor:
+        fit_branch = 'all-inside'
+    elif scrolls and chevron_shown and chevron_in_screen:
+        fit_branch = 'scrolls+chevron'
+        notes.append('branch scrolls+chevron: %s of %s tile(s) are wholly inside at scroll top, the grid '
+                     'scrolls (%s px of %s) and the chevron is shown (display %s, opacity %s) on screen '
+                     'at %s - a launcher that scrolls with its chevron is whole'
+                     % (judged, d.get('tiles'), d.get('gridScrollH'), d.get('gridClientH'),
+                        _chev.get('display'), _chev.get('opacity'), _chev.get('rect')))
+    else:
+        fit_branch = None
         bad.append('only %s of the %s tile(s) this grid carries were wholly inside the grid box at '
-                   'scroll top, so the probe did not measure a resting launcher'
-                   % (judged, d.get('tiles')))
+                   'scroll top, and it is not a scrolling launcher either: scrolls=%s (scrollHeight %s '
+                   'vs clientHeight %s), chevron shown=%s (display %s, opacity %s), chevron on screen=%s '
+                   '- so the probe did not measure a resting launcher'
+                   % (judged, d.get('tiles'), scrolls, d.get('gridScrollH'), d.get('gridClientH'),
+                      chevron_shown, _chev.get('display'), _chev.get('opacity'), chevron_in_screen))
     if d.get('top_partialN'):
         # "partial" is an icon or a label outside its own tile, which is a cut however the tile sits.
         # It is NOT a tile that straddles the grid edge - that is the fold, reported below by edge, so
@@ -360,6 +392,6 @@ if bad:
 # whose output claims a reading it never took.
 print('PASS: at %s the %s holds %s tiles in %s px (%s px of content), %s, the chevron reads %s, '
       'no icon or label sits outside its own tile, no label is clipped top or bottom, no card covers a '
-      'tile, nothing sits where the scroll cannot reach it, and the version chip is clear'
+      'tile, nothing sits where the scroll cannot reach it, and the version chip is clear - branch %s'
       % (where, d.get('gridId'), d.get('tiles'), d.get('gridClientH'), d.get('gridScrollH'),
-         'scrollable' if d.get('scrollable') else 'not scrollable', d.get('chevron')))
+         'scrollable' if d.get('scrollable') else 'not scrollable', d.get('chevron'), fit_branch))
