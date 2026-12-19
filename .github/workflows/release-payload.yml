@@ -484,7 +484,10 @@ jobs:
                 echo "::warning::PACKING UNMEASURED: $REASON"
                 { echo "FRESHNESS=unmeasured"; echo "UNMEASURED_REASON=$REASON"; } >> "$GITHUB_ENV"
               else
-                echo "::error::refusing to pack: the freshness check could not measure this tree against the live site, so nothing can vouch for what this payload packs. $REASON. Re-dispatch with allow_unmeasured_payload=true if packing unmeasured is genuinely what you want; the reason is then recorded in the manifest and the release body."
+                # The refusal names WHAT to fix, not just that something is wrong: the tree it read, the file it
+                # could not read an id from, and the check's own sentence. A person reading this red at midnight
+                # needs to know which file to add an id to, not which flag to flip.
+                echo "::error::refusing to pack: the freshness check could not measure the tree at $WEBDIR for $PRODUCT against ${SITE}, so nothing can vouch for what this payload packs. $REASON. Fix the tree or the site's build id and re-run; packing unmeasured is possible only with allow_unmeasured_payload=true, and then the reason is recorded in the manifest and the release body."
                 exit 1
               fi ;;
             *) echo "::error::payload-freshness.sh exited $rc, which is not one of its three endings"; exit 1 ;;
