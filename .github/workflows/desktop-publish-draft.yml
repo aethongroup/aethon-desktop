@@ -286,6 +286,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}   # release-guard-ok: dispatches the feed rebuild and writes no release; the release itself was made public by the step above with RELEASE_TOKEN
           FEED_TAG: ${{ env.TAG }}
           FEED_BASE: https://datum-dl.pages.dev
+          # Same ceiling as the desktop release lane: a "behind" answer is re-asked before it is a red,
+          # because the feed follows the release rather than arriving with it, and a race that resolves on
+          # its own must not be reported as "not done".
+          FEED_REASK: "1"
+          FEED_REASK_ATTEMPTS: "4"
+          FEED_REASK_WAIT: "300"
         run: |
           set -euo pipefail
           bash tools/release/ask-feed-rebuild.sh --self-test

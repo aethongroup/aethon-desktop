@@ -2218,6 +2218,15 @@ jobs:
           # The script refuses to guess which feed to ask: the document host and the route host are
           # different objects, and a default is how a check measures production by accident.
           FEED_BASE: https://datum-dl.pages.dev
+          # A "behind" answer is re-asked rather than failed on the first reading. The first ask waits 900s
+          # and then reports lateness; on 2026-12-19 ORION desktop 0.6.4 published, the feed still named the
+          # previous release after those 900s, the step went red - and the feed carried 0.6.4 seven minutes
+          # later. A race that resolves on its own must not be reported as "not done", so the re-ask gives it
+          # four more asks five minutes apart before the ceiling. The ceiling is still a ceiling: the step
+          # ends either way, and when it ends it names what the host answered.
+          FEED_REASK: "1"
+          FEED_REASK_ATTEMPTS: "4"
+          FEED_REASK_WAIT: "300"
         run: |
           # The dedupe decision has fixtures, and they run before the dispatch they describe: a publish
           # that relies on a queued regeneration and a publish that must add its own are two endings, and
