@@ -115,9 +115,19 @@ jobs:
             # THE DOOR, THE WAY A STUDENT OPENS IT: a name, a PIN, one button. The words are the page's own,
             # read from alhayat-room/app/i18n.js - "اكتب اسمك" and "Type your name" - and the guest's locale
             # decides which the page draws, so both are tried rather than one being assumed.
-            tap "اكتب اسمك" || tap "Type your name" || { shot 02-no-door; fail "the door's name field was not on screen, so the app never got to the door"; }
+            # THE FIELDS HAVE NO LABEL TO TAP. The door's two inputs carry placeholders, and a WebView does not
+            # expose a placeholder as text or as a content description - run 50541438227 found every other word
+            # on the door and neither placeholder, so the walk stopped one tap short of the room. The fields are
+            # EditText nodes in the same tree, so tools/android/tap-field.py taps them by their own bounds.
+            # Presence, not a press: pressing the door's button with nothing typed is an error message, not a
+            # step towards the room. The door's own word being on the glass is what says it drew.
+            case "$(texts)" in
+              *ادخل*|*Enter*) echo "    the door is on screen" ;;
+              *) shot 02-no-door; fail "the door's own button was not on screen, so the app never got to the door" ;;
+            esac
+            python3 tools/android/tap-field.py --index 0 --dump || { shot 02-no-door; fail "the door's first text field could not be tapped"; }
             adb shell input text "saeed" || true
-            tap "PIN من 4 لـ 8 أرقام" || tap "A PIN of 4 to 8 digits" || { shot 03-no-pin; fail "the door's PIN field was not on screen after the name was typed"; }
+            python3 tools/android/tap-field.py --index 1 --dump || { shot 03-no-pin; fail "the door's second text field could not be tapped after the name was typed"; }
             adb shell input text "1234" || true
             shot 04-filled
             tap "ادخل" || tap "Enter" || { shot 05-no-button; fail "the door's one button could not be found by its own label"; }
