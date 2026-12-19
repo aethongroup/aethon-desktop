@@ -154,6 +154,10 @@
       "linux",
       "mac"
     ],
+    "_note_eon_android": "Declared 2026-12-19, after the 1.12.31 cut built, gated, uploaded and proved its own provenance and then refused to publish with \"no release platform set is declared for the family 'eon-android'\" (run 50541163915, step 30). The APK and its .sha256 are the platform_assets android list exactly, so this family needs no suffixes of its own - only to be named. Until now the family existed in the workflow and nowhere in this table, which is the same shape as a product that publishes a rule its toolchain has never heard of.",
+    "eon-android": [
+      "android"
+    ],
     "eon-desktop": [
       "windows",
       "linux",
