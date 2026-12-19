@@ -6,505 +6,505 @@
   "af": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "am": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "az": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "be": [
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.",
-   "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe."
+   "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "bg": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "bn": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "bs": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "ca": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "ceb": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "cs": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "cy": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "da": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "de": [
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "el": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "eo": [
    "Words per card",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "es": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "et": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "eu": [
    "Words per card",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "fa": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "fi": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "fr": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "fy": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "ga": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "gl": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "gu": [
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "ha": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "haw": [
    "Words per card",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "he": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "hi": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "hr": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "ht": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "hu": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "hy": [
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "id": [
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "ig": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "is": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "it": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "ja": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "ka": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "kk": [
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "km": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "ko": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "ku": [
    "Words per card",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "ky": [
    "Words per card",
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "la": [
    "Words per card",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "lb": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "lo": [
    "Words per card",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.",
-   "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe."
+   "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "lt": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "lv": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "mg": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "mk": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "ml": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "mn": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "mr": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "ms": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "mt": [
    "Words per card",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "my": [
    "Words per card",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "ne": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "nl": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "no": [
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "ny": [
    "Words per card",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "pa": [
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "pl": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "ps": [
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "pt": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "ro": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "ru": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "rw": [
    "Words per card",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "sd": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "si": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "sk": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "sl": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "sm": [
    "Words per card",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "sn": [
    "Words per card",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "so": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "sq": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "sr": [
    "Words per card",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "sv": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "sw": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "ta": [
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "te": [
    "Words per card",
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "tg": [
    "Words per card",
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "th": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.",
-   "Words per card"
+   "Words per card",
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "tl": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.",
-   "Words per card"
+   "Words per card",
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "tr": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "Words per card",
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "uk": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.",
-   "Words per card"
+   "Words per card",
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "ur": [
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.",
-   "Words per card"
+   "Words per card",
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "uz": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.",
    "Words per card",
-   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence."
+   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "vi": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "xh": [
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.",
-   "Words per card"
+   "Words per card",
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "yi": [
    "Words per card",
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "yo": [
    "Words per card",
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "zh-CN": [
    "Words per card",
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "zh-TW": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.",
-   "Words per card"
+   "Words per card",
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "zu": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.",
-   "Words per card"
+   "Words per card",
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "ar": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ],
   "kn": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
   ]
  },
  "declared_dates": {
@@ -515,7 +515,8 @@
   "Words per card": "2026-12-17",
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": "2026-12-17",
   "Test": "2026-12-17",
-  "Refresh": "2026-12-17"
+  "Refresh": "2026-12-17",
+  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": "2026-12-19"
  },
  "declared_window_days": 30,
  "regenerated": "2026-12-18",
@@ -528,5 +529,6 @@
   "stale_not_asked": 99,
   "filled": 216
  },
- "reverted_from_m2m100": 62
+ "reverted_from_m2m100": 62,
+ "note_route_noun": "The machine route cannot be trusted with a noun it has not seen in that language, whatever script the answer comes back in. On 2026-12-18 it returned captions as \"announcement documents\" in Amharic, \"title\" in Khmer, \"notes\" in Malayalam, \"translation\" in Lao and \"titles\" in Kannada, and every one of those answers passed a script check. Verify the noun by back-translation, or hand-write it, or leave the cell English and name it."
 }
