@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-19T12:36:09Z
+commit: 7ed858683a3e3a88a44214d0dc72411659ca5958
+branch: main
+reason: build-id reports COULD-NOT-RUN on this tree, named in the commit body
+rules the gate reported: nothing: the gate reported no failing rule when it was bypassed
