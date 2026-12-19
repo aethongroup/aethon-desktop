@@ -1,3 +1,26 @@
+# Why the site advertises 1.0.144
+
+Site advertises PRISM 1.0.144 on 2026-12-19 07:45 EET. prism-android-v1.0.144 (release 488810306) and
+prism-desktop-v1.0.144 (release 488808998, eleven assets) are both published, and both carry web build
+va660efe - the same build the site serves. One number, one page, one app.
+
+# The eight minutes when one number carried two builds
+
+Measured 2026-12-19 between 05:06Z and 05:14Z, and kept because the first instinct was wrong.
+
+The 1.0.143 APK was built at 05:06Z from payload prism-payload-v2707 and carries web build vb8e5ba7
+(source commit 50ac0c26f). The site was deployed at 05:14Z from commit 3cc3a7d7 - "the timecode pair is
+isolated left-to-right in every language" - and serves va660efe. For eight minutes the number 1.0.143 named
+two different pages, and the APK in a person's hand was the older of them.
+
+The obvious repair was to redeploy the site from vb8e5ba7 so the numbers agreed. That was refused, and
+rightly: it would have made the numbers agree by taking the timecode fix off the page he reads. The rule
+that settled it - one number, one page, one app is satisfied by the app catching up to the page, not the
+page going back to the app - is the one to apply the next time two builds share a version.
+
+The app caught up: 1.0.144 was cut from payload prism-payload-v2708, which contains 3cc3a7d7, and the
+Android APK and all three desktop containers now carry va660efe.
+
 # Why the site advertises 1.0.142
 
 Site advertises PRISM 1.0.142 on 2026-12-19 05:50 EET. prism-android-v1.0.142 is
