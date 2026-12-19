@@ -148,6 +148,14 @@ jobs:
           echo "PAYLOAD_VERSION=$PV" >> "$GITHUB_ENV"
           echo "PAYLOAD_WEB_BUILD=$PB" >> "$GITHUB_ENV"
 
+      - name: The copy this dmg is built from is the tree the site serves
+        # The payload check above compares the payload's web build with the site and it passed on 2026-12-19
+        # while the dmg was packaged from cortex/desk-src, which recorded v3620645 and was missing
+        # decision-surface.js. The record agreed with the site; the thing being packaged did not. This asks
+        # the copy.
+        shell: bash
+        run: bash tools/release/desk-tree-matches-site.sh
+
       - name: Build the payload for macOS
         shell: bash
         run: |

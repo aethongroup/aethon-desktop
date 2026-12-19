@@ -7,6 +7,10 @@ name: CORTEX desktop Linux (.deb and .AppImage)
 on:
   workflow_dispatch:
     inputs:
+      payload:
+        description: The cortex-payload-v* release this deb takes its web tree from, named rather than found. The build refuses when the payload's web build is not what the site serves.
+        required: true
+        type: string
       version:
         description: The payload's own version. The build fails when this and work/package.json disagree; it is an assertion, not a label.
         required: true
@@ -40,6 +44,30 @@ jobs:
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
+      - name: The payload this deb is built from is the tree the site serves
+        # This lane packages cortex/desk-src, the desktop shell's own copy of the site, and that copy can be
+        # behind. On 2026-12-19 it recorded site build v3620645 while the site served vebc445b and it was
+        # missing decision-surface.js, so a deb from it would have carried a different tree under the same
+        # version as the Windows installer and the dmgs. Two checks, because they answer two questions: the
+        # named payload is the record, and the copy on disk is the thing that gets packaged.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          PT='${{ inputs.payload }}'
+          case "$PT" in
+            cortex-payload-v*) ;;
+            *) echo "FAIL: '$PT' is not a cortex-payload-v* tag, so it is not a CORTEX payload"; exit 1;;
+          esac
+          MANIFEST=$(node -p "require('./tools/release/products.json').cortex.manifest")
+          mkdir -p /tmp/pl
+          gh release download "$PT" --repo "$GITHUB_REPOSITORY" --pattern "$MANIFEST" -D /tmp/pl --clobber || {
+            echo "FAIL: $PT does not name a release in $GITHUB_REPOSITORY, or it carries no $MANIFEST"; exit 1; }
+          PV=$(jq -r .version "/tmp/pl/$MANIFEST"); PB=$(jq -r .web_build "/tmp/pl/$MANIFEST")
+          echo "payload $PT: version $PV, web build $PB"
+          test "$PV" = "${VERSION:-$PV}" || { echo "FAIL: the payload is $PV and this build was ordered as $VERSION; a deb may not be labelled with a version the code inside it does not carry"; exit 1; }
+          bash tools/release/desk-tree-matches-site.sh
       - uses: actions/setup-node@v4
         with:
           node-version: 22
