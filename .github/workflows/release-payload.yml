@@ -131,6 +131,25 @@ jobs:
         # is ignored rather than trusted. A product whose convention is a counter keeps the input.
         run: |
           set -e
+          # PREVIEW PACKS GET THEIR OWN TAG SERIES. A preview payload exists to be built against and
+          # measured, so it must never take a number from the series real payloads are counted in: a
+          # preview that consumed prism-payload-v143 would push the next real payload to v144 and leave a
+          # gap nobody can explain. This counter counts only <product>-preview-v<N>, so the two series
+          # cannot interfere in either order.
+          if [ -n "${{ inputs.site }}" ]; then
+            PPREFIX="$PRODUCT-preview-v"
+            PTAGS=$(git ls-remote --tags origin "refs/tags/${PPREFIX}*" 2>/tmp/ptags.err); PRC=$?
+            [ "$PRC" -eq 0 ] || { echo "FAIL: the preview tag list could not be read from origin (git exited $PRC): $(head -c 200 /tmp/ptags.err 2>/dev/null). Nothing was packed."; exit 1; }
+            # The listing is filtered here as well as in ls-remote: a preview counter that counted a real
+            # payload tag would collide with the series it is meant to stay out of, so the name has to match
+            # the preview prefix exactly, digits to the end.
+            PLAST=$(printf '%s\n' "$PTAGS" | sed 's#.*refs/tags/##' | grep -E "^${PPREFIX}[0-9]+$" | sed "s/^${PPREFIX}//" | sort -n | tail -1 || true)
+            TAG="${PPREFIX}$(( ${PLAST:-0} + 1 ))"
+            echo "PAYLOAD_TAG=$TAG" >> "$GITHUB_ENV"
+            echo "PREVIEW_PACK=1" >> "$GITHUB_ENV"
+            echo "tag: $TAG (preview series, the next number after ${PLAST:-none}; no payload counter is consumed)"
+            exit 0
+          fi
           FMT=$(jq -r --arg p "$PRODUCT" '.[$p].payload_tag // empty' tools/release/products.json)
           if [ -z "$FMT" ]; then
             echo "PAYLOAD_TAG=${{ inputs.tag }}" >> "$GITHUB_ENV"
@@ -459,13 +478,28 @@ jobs:
             --version "${{ inputs.version }}" --tag "$PAYLOAD_TAG" --out dist/payload \
             ${PAGE_COMMIT:+--page-commit "$PAGE_COMMIT"} ${PAGE_DIGEST:+--page-digest "$PAGE_DIGEST"} \
             --packer-commit "$GITHUB_SHA"
-          jq --arg site "$SITE_BUILD_AT_PACK" --arg url "$SITE" --arg fresh "${FRESHNESS:-measured}" \
-             '. + {site_build_at_pack: $site, site_url_at_pack: $url, freshness_at_pack: $fresh}' \
-            "dist/payload/$MANIFEST" > /tmp/manifest.json
+          if [ -n "${{ inputs.site }}" ]; then
+            # A PREVIEW MANIFEST DOES NOT CARRY site_build_at_pack AT ALL. Its absence is the fact - "not
+            # packed against a site" - and a consumer must read it that way, never as "unknown, so assume
+            # the newest". Writing a build id here would be a guess about a site this pack was told not to
+            # measure against.
+            jq --arg url "$SITE" --arg fresh "${FRESHNESS:-unmeasured}" \
+               'del(.site_build_at_pack) + {site_url_at_pack: $url, freshness_at_pack: $fresh, preview_pack: true}' \
+              "dist/payload/$MANIFEST" > /tmp/manifest.json
+          else
+            jq --arg site "$SITE_BUILD_AT_PACK" --arg url "$SITE" --arg fresh "${FRESHNESS:-measured}" \
+               '. + {site_build_at_pack: $site, site_url_at_pack: $url, freshness_at_pack: $fresh}' \
+              "dist/payload/$MANIFEST" > /tmp/manifest.json
+          fi
           mv /tmp/manifest.json "dist/payload/$MANIFEST"
           jq '{payload_tag, version, web_build, site_build_at_pack, assets: (.assets|map_values(.name))}' "dist/payload/$MANIFEST"
-          bash tools/release/jqbody.sh --file "dist/payload/$MANIFEST" '.site_build_at_pack | type == "string" and length > 0' > /dev/null \
-            || { echo "FAIL: the manifest did not keep site_build_at_pack"; exit 1; }
+          if [ -n "${{ inputs.site }}" ]; then
+            bash tools/release/jqbody.sh --file "dist/payload/$MANIFEST" 'has("site_build_at_pack") | not' > /dev/null \
+              || { echo "FAIL: a preview manifest carried site_build_at_pack. Absence is what marks a pack as not measured against a site; a value there would be a guess and a consumer would trust it"; exit 1; }
+          else
+            bash tools/release/jqbody.sh --file "dist/payload/$MANIFEST" '.site_build_at_pack | type == "string" and length > 0' > /dev/null \
+              || { echo "FAIL: the manifest did not keep site_build_at_pack"; exit 1; }
+          fi
           # The URL is the other half of the same fact: a build id proves what was measured, the URL says
           # where. Without it a preview payload and a production payload with the same build id are
           # indistinguishable, and the next job cannot tell which one it was handed.
@@ -538,6 +572,17 @@ jobs:
           set -e
           # PREVIEW MUST NOT PUBLISH. A preview pack is entered here on purpose and refused: the
           # protection is this refusal, not a skipped `if:`.
+          # The refusal is a fact about the artifact, not a flag a caller can flip. Two independent facts
+          # say "preview": the tag is in the preview series, and the manifest carries no site_build_at_pack
+          # because it was never measured against a site. Either one alone stops this step, so a caller who
+          # passes site:'' on a preview pack still cannot publish it, and a pack that lost its manifest
+          # field on the way cannot be published either.
+          case "$PAYLOAD_TAG" in
+            *-preview-v*) echo "::error::PREVIEW PACK REACHED A PUBLISH STEP - $PAYLOAD_TAG is in the preview series and a preview payload must never become a release somebody can download"; exit 1 ;;
+          esac
+          if jq -e 'has("site_build_at_pack") | not' "dist/payload/$MANIFEST" > /dev/null 2>&1; then
+            echo "::error::PREVIEW PACK REACHED A PUBLISH STEP - this manifest carries no site_build_at_pack, so it was not packed against a site and must not be published"; exit 1
+          fi
           if [ -n "${{ inputs.site }}" ]; then echo "::error::PREVIEW PACK REACHED A PUBLISH STEP - a payload measured against a preview site must never be published; a guard was removed from this workflow"; exit 1; fi
           cd dist/payload
           # The stamp is the same sentence the payload record carries, written into the release body, so
@@ -587,6 +632,17 @@ jobs:
         run: |
           # PREVIEW MUST NOT PUBLISH. A preview pack is entered here on purpose and refused: the
           # protection is this refusal, not a skipped `if:`.
+          # The refusal is a fact about the artifact, not a flag a caller can flip. Two independent facts
+          # say "preview": the tag is in the preview series, and the manifest carries no site_build_at_pack
+          # because it was never measured against a site. Either one alone stops this step, so a caller who
+          # passes site:'' on a preview pack still cannot publish it, and a pack that lost its manifest
+          # field on the way cannot be published either.
+          case "$PAYLOAD_TAG" in
+            *-preview-v*) echo "::error::PREVIEW PACK REACHED A PUBLISH STEP - $PAYLOAD_TAG is in the preview series and a preview payload must never become a release somebody can download"; exit 1 ;;
+          esac
+          if jq -e 'has("site_build_at_pack") | not' "dist/payload/$MANIFEST" > /dev/null 2>&1; then
+            echo "::error::PREVIEW PACK REACHED A PUBLISH STEP - this manifest carries no site_build_at_pack, so it was not packed against a site and must not be published"; exit 1
+          fi
           if [ -n "${{ inputs.site }}" ]; then echo "::error::PREVIEW PACK REACHED A PUBLISH STEP - a payload measured against a preview site must never be published; a guard was removed from this workflow"; exit 1; fi
           # The rule lives in tools/release/payload-readback.sh so it can run without a runner
           # (--self-test plants the faults in a box). It reads the exit codes from tools/gate/codes.json:
