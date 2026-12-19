@@ -99,13 +99,36 @@ jobs:
           test "$M" = "$B" || { echo "FAIL: ident-web/index.html carries '$M' and the tree's own bytes derive $B"; exit 1; }
           test "$V" = "$B" || { echo "FAIL: ident-web/version.json carries '$V' and the tree's own bytes derive $B"; exit 1; }
 
+      - name: What the site serves now, read before the stamp writes anything
+        # The stamper decides whether the version follows the build, and it can only decide that if it knows
+        # which build the site is serving. Read here, before anything is written, so the answer is what was
+        # live when this run started rather than what it is after its own deploy. An unreadable document is a
+        # COULD-NOT-RUN with the sentence, never an empty string the stamper would read as "no site".
+        run: |
+          set -uo pipefail
+          DOC=$(curl -sS --max-time 20 "$SITE/version.json" 2>/dev/null || true)
+          if [ -z "$DOC" ]; then
+            echo "COULD-NOT-RUN: $SITE/version.json could not be read, so which build the site serves is unknown and the version cannot be compared with it"
+            exit 3
+          fi
+          SV=$(printf '%s' "$DOC" | python3 -c "import json,sys;print(json.load(sys.stdin).get('version') or '')" 2>/dev/null || true)
+          SB=$(printf '%s' "$DOC" | python3 -c "import json,sys;print(json.load(sys.stdin).get('build') or '')" 2>/dev/null || true)
+          if [ -z "$SV" ] || [ -z "$SB" ]; then
+            echo "COULD-NOT-RUN: $SITE/version.json names no version ('$SV') or no build ('$SB'), so the stamper cannot tell whether the content has moved"
+            exit 3
+          fi
+          echo "the site serves version $SV build $SB"
+          echo "SERVED_VERSION=$SV" >> "${GITHUB_ENV:-/dev/null}"
+          echo "SERVED_BUILD=$SB" >> "${GITHUB_ENV:-/dev/null}"
+
       - name: The stamp is written from the tree's own bytes, and re-derived after writing it
         # Writing the id normalises the id's own literals out, which is what stops the stamp moving the number
         # it describes. That is a property, so it is checked rather than trusted: derive, stamp, derive again.
         run: |
           set -e
           B=$(python3 tools/release/build-id.py ident --from-tree ident-web)
-          node tools/release/stamp-build.mjs --src ident-web --product ident --version-from sentrix-desk-src/package.json
+          node tools/release/stamp-build.mjs --src ident-web --product ident --version-from sentrix-desk-src/package.json \
+            --served-version "${SERVED_VERSION:-}" --served-build "${SERVED_BUILD:-}"
           GOT=$(python3 tools/release/build-id.py ident --from-tree ident-web)
           test "$GOT" = "$B" || { echo "FAIL: the tree derived $B before stamping and $GOT after, so writing the stamp moved the id"; exit 1; }
           echo "BUILD=$B" >> "$GITHUB_ENV"

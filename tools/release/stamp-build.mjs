@@ -189,7 +189,12 @@ function selfTest() {
     ['a tree version that is not x.y.z', '1.10', '1.10.18', 1],
   ];
   let bad = 0;
+  /* HOW MANY CASES SHOULD HAVE RUN. A suite that returns before its cases cannot tell "all passed" from
+     "none ran", and on 2026-12-19 this one printed PASS over six cases stranded behind an early return.
+     So the count is declared here and a shortfall is a failure with the numbers in it. */
+  let ran = 0;
   for (const [label, tree, served, want] of cases) {
+    ran++;
     const got = versionVerdict(tree, served, 'lucid-web/version.json');
     if (got.code !== want) { console.log(`FAIL: ${label} returned ${got.code}, expected ${want} (${got.message})`); bad = 1; continue; }
     if (want === 1 && !/backwards|not x\.y\.z/.test(got.message)) { console.log(`FAIL: ${label} refused without saying why (${got.message})`); bad = 1; continue; }
@@ -218,15 +223,16 @@ function selfTest() {
   ];
   const authorityFailures = [];
   for (const [label, args, want, re] of authCases) {
+    ran++;
     const got = versionAuthority(args);
     if (got.code !== want) { authorityFailures.push(`${label} returned ${got.code}, expected ${want} (${got.message})`); continue; }
     if (!re.test(got.message)) { authorityFailures.push(`${label} refused without naming what it saw (${got.message})`); continue; }
     console.log(`PASS ${label} -> ${got.code}`);
   }
   for (const f of authorityFailures) { console.log(`FAIL: ${f}`); bad = 1; }
-  /* the version follows the build: six planted shapes, each one a case the rule exists for. Run BEFORE the
-     early return, or the suite reports PASS over a rule it never graded - which is the failure mode this
-     whole file keeps writing itself against. */
+  /* the version follows the build: six planted shapes, each one a case the rule exists for. Declared and run
+     BEFORE the early return, or the suite reports PASS over a rule it never graded - which is the failure
+     mode this whole file keeps writing itself against. */
   const followCases = [
     ['tree authority, content moved, number did not -> one patch up',
       { treeIsAuthority: true, treeVersion: '1.10.77', servedVersion: '1.10.77', servedBuild: 'vAAAAAAA', treeBuild: 'vBBBBBBB', versionPath: 'lucid-web/version.json' }, 0, '1.10.78'],
@@ -242,13 +248,22 @@ function selfTest() {
       { treeIsAuthority: true, treeVersion: '1.10.77', servedVersion: '1.10.77', servedBuild: null, treeBuild: 'vBBBBBBB', versionPath: 'x/version.json' }, 0, '1.10.77'],
   ];
   for (const [label, args, want, wantVersion] of followCases) {
+    ran++;
     const got = versionFollowsTheBuild(args);
     if (got.code !== want) { console.log(`FAIL  ${label}: exit ${got.code}, expected ${want} - ${got.message}`); bad = 1; }
     else if (wantVersion !== null && got.version !== wantVersion) { console.log(`FAIL  ${label}: wrote ${got.version}, expected ${wantVersion}`); bad = 1; }
   }
   if (!bad) console.log(`ok    the version follows the build: ${followCases.length} cases - one patch up when the content moves and the tree owns its number, stands when a person already moved it, refused when it would sort below the served one, refused when the number has a shared authority, stands on the same bytes, and says so when no served build was given`);
-  console.log('stamp-build self-test: a tree behind the site refuses and names the file, level and ahead pass, a version that cannot be ordered refuses, and the version authority is named rather than guessed - 8 version cases, 8 authority cases and 6 build-follows cases');
-  return bad ? 1 : 0;
+  /* counted here, where all three case lists are in scope: the first version of this line sat above the
+     lists it reads and died on a temporal dead zone, which is at least a loud way to be wrong. */
+  const expected = cases.length + authCases.length + followCases.length;
+  if (ran !== expected) {
+    console.log(`FAIL  ${ran} case(s) ran and ${expected} are declared, so "all passed" is not something this run can say`);
+    return 1;
+  }
+  if (bad) return 1;
+  console.log(`stamp-build self-test: ${ran} cases ran and passed (${cases.length} version, ${authCases.length} authority, ${followCases.length} build-follows): a tree behind the site refuses and names the file, level and ahead pass, a version that cannot be ordered refuses, the version authority is named rather than guessed, and the version follows the build or refuses to move it`);
+  return 0;
 }
 
 if (out !== src) fs.cpSync(src, out, { recursive: true });
@@ -490,6 +505,33 @@ if (!/^[0-9]+$/.test(idDef)) { console.error(`FAIL [stamp-build]: build-id.py re
  * took the old name for identity concluded two different payloads had been served (the store lane hit
  * exactly that on v0f12550). The writer refuses to emit the old name so the next product cannot
  * reintroduce it by copying this template. */
+/* THE VERSION FOLLOWS THE BUILD. Decided here, where the id is known and before version.json is written:
+ * a rule that runs after the document it judges is a rule that reports on a file it can no longer change. */
+const servedBuild = opt('--served-build') || null;
+{
+  const follow = versionFollowsTheBuild({
+    treeIsAuthority,
+    treeVersion: productVersion,
+    servedVersion,
+    servedBuild,
+    treeBuild: build,
+    authorityPath: versionFrom || path.join(out, 'version.json'),
+    versionPath: path.join(out, 'version.json'),
+  });
+  if (follow.code !== 0) { console.error(follow.message); process.exit(1); }
+  console.log(follow.message);
+  if (follow.version && follow.version !== productVersion) {
+    productVersion = follow.version;
+    /* version.json is blanked out of the id (build-id.py), so writing the number cannot move the id. That is
+       a property of the derivation, so it is checked rather than trusted - the same shape as the re-derive
+       after stamping, and for the same reason. */
+    const after = execFileSync('python3', [path.join(toolsDir, 'build-id.py'), product, '--from-tree', out, '--file-list-from', src], { encoding: 'utf8' }).trim();
+    if (after !== build) {
+      console.error(`FAIL [stamp-build]: writing version ${productVersion} moved the tree id (${build} -> ${after}), so the version is still part of what the id names. Nothing was written.`);
+      process.exit(1);
+    }
+  }
+}
 const version = { product, build, version: productVersion, source_commit: buildCommit, server, id_def: Number(idDef) };
 if ('commit' in version) { console.error('FAIL [stamp-build]: version.json would carry a field called commit; the source commit is recorded as source_commit and the build id is the identity'); process.exit(1); }
 const versionPath = path.join(out, 'version.json');
