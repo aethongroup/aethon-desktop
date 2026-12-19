@@ -89,6 +89,22 @@ permissions:
 env:
   GH_TOKEN: ${{ github.token }}
 jobs:
+  tree-lints:
+    # TWO LINTS NOTHING RAN. Of the 28 lint- scripts with no self-test case, 26 are run by a workflow and
+    # these two were run by nothing at all - lint-referenced-paths-exist and lint-readback-proxy. A lint nobody
+    # runs is not a rule, it is a file, so they run here from now on. The first run of the second one named a
+    # real defect: tools/release/deploy-cortex.sh:364 polls /version and grades /auth.
+    name: The lints nothing ran
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Every path a workflow runs exists in the tree that runs it
+        run: python3 tools/ci/lint-referenced-paths-exist.py
+      - name: A read-back polls the artifact it grades, never a proxy for it
+        run: python3 tools/ci/lint-readback-proxy.py
   publish-provenance:
     # A workflow that can publish a release must call tools/release/provenance-step.sh, so the release says
     # which commit built its bytes. Measured 2026-12-19: nur-android-v1.0.14 went public with no provenance
