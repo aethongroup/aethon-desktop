@@ -337,5 +337,6 @@ window.LUCIDTR["ar-EG"] = {
   "Save audio": "تنزيل الصوت",
  "The preview did not open. Try again.": "المعاينة ما فتحتش. جرّب تاني.",
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
- "Download": "نزّل"
+ "Download": "نزّل",
+ "Machine translated, not yet read by a speaker.": "مترجمة آليًا، ولم يقرأها متحدث باللغة بعد."
 };

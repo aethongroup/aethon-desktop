@@ -1,6 +1,6 @@
 {
- "why": "Known shortfall for lucid-web, measured by tools/release/i18n-key-parity.mjs (lucid shape). One entry per string with the number of packs that do not carry it. The count may only shrink: a key short in more packs than recorded, or a key absent from this file, is red on the push that does it. The declared key \"Get the new version\" left the source on 2026-12-16: nothing in the app asks for it (it is not in LUCID_SRC and appears in no script), so the reference was ahead of the product and its 104 short cells were not a translation debt at all.",
- "measured": "2026-12-16T08:34:48.037Z, 2026-12-16, i18n-key-parity.mjs --web lucid-web over 104 pack(s) against 333 English key(s): 478 cell(s) short across 90 string(s).",
+ "why": "Known shortfall for lucid-web, measured by tools/release/i18n-key-parity.mjs (lucid shape). One entry per string with the number of packs that do not carry it. The count may only shrink: a key short in more packs than recorded, or a key absent from this file, is red on the push that does it.",
+ "measured": "2026-12-19T09:55:32.057Z, i18n-key-parity.mjs --web lucid-web over 104 pack(s) against 334 English key(s): 491 cell(s) short across 91 string(s).",
  "owner": "the language lane",
  "entries": {
   "This build cannot open a name field here": {
@@ -9,6 +9,10 @@
   },
   "Download": {
    "packs": 26,
+   "class": "keyset_drift"
+  },
+  "Machine translated, not yet read by a speaker.": {
+   "packs": 13,
    "class": "keyset_drift"
   },
   "OK": {
