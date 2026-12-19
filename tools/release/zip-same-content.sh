@@ -10,7 +10,7 @@
 #
 # So the comparison is the content: every entry's name and its own sha256, plus the fields of version.json
 # that say what this artifact is. A changed entry is a different artifact and refuses. A changed build,
-# version, server or id_def refuses - those are the identity. A differing source_commit alone is accepted
+# server or id_def refuses - those are the identity. A differing source_commit alone is accepted
 # and printed as a divergence, because "the same build, produced later from a later commit" is a true
 # thing to record and not a thing to refuse: the published asset's source line is the commit it was built
 # from, and rewriting it to name a commit it was not built from would be the worse record.
@@ -25,7 +25,7 @@ same_content() { # <published> <built>
 import hashlib, json, sys, zipfile
 
 pub, built = sys.argv[1], sys.argv[2]
-IDENTITY = ('build', 'version', 'server', 'id_def')
+IDENTITY = ('build', 'server', 'id_def')
 
 def entries(path):
     z = zipfile.ZipFile(path)
@@ -70,6 +70,18 @@ if bad:
           % (', '.join(bad), {k: va.get(k) for k in bad}, {k: vb.get(k) for k in bad}))
     sys.exit(1)
 
+# The version STAMP is a note, not a verdict. The build id is a hash of the web tree and version.json is
+# excluded from it on purpose, so a label bump moves the version without moving the build: measured
+# 2026-12-19, prism-web-va660efe was published with version 1.0.143 and the site advertised 1.0.144 on the
+# same build. Refusing that compares the name we hang on the bytes with the bytes themselves, and fails the
+# thing it was meant to protect. The id is what identifies the artifact; the stamp is printed so a reader can
+# see the difference.
+if va.get('version') != vb.get('version'):
+    print('NOTE: the version stamp differs and that is not a failure - published %s, this build %s, on the same '
+          'build %s. A published asset is never replaced, so the zip keeps the document it was published with; '
+          'the next real change to the page is what makes the two agree.'
+          % (va.get('version'), vb.get('version'), vb.get('build')))
+
 if va.get('source_commit') != vb.get('source_commit'):
     print('DIVERGENCE: same content, same %s; source_commit differs - published %s, this build %s. '
           'The published line is the commit it was built from and stays.'
@@ -93,6 +105,22 @@ if [ "${1:-}" = "--self-test" ]; then
   mk "$T/b" vc92c1c2 4cf6dd56d0f281e7bfce360b3603b0aa74ffe6c9
   out=$(same_content "$T/a.zip" "$T/b.zip"); rc=$?
   [ "$rc" = 0 ] && ok "the same content twice is accepted" || bad "identical archives wanted 0, got $rc: $out"
+
+  # A label bump moves the version without moving the build. That must pass, and it must say so.
+  mk "$T/c" vc92c1c2 4cf6dd56d0f281e7bfce360b3603b0aa74ffe6c9
+  sed -i 's/1\.0\.138/1.0.144/' "$T/c/version.json"
+  ( cd "$T/c" && zip -qry "$T/c.zip" . )
+  out=$(same_content "$T/a.zip" "$T/c.zip"); rc=$?
+  [ "$rc" = 0 ] && printf '%s' "$out" | grep -q 'NOTE: the version stamp differs' \
+    && ok "a version-only difference passes and names itself" \
+    || bad "version-only difference wanted 0 with a NOTE, got $rc: $out"
+
+  # A different build is a different artifact and must still fail.
+  mk "$T/d" vdeadbeef 4cf6dd56d0f281e7bfce360b3603b0aa74ffe6c9
+  out=$(same_content "$T/a.zip" "$T/d.zip"); rc=$?
+  [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'disagrees on build' \
+    && ok "a different build still fails, naming the field" \
+    || bad "different build wanted 1 naming build, got $rc: $out"
   mk "$T/c" vc92c1c2 a9907481e3380f0f72648ca87c7cf0317f0a18b1
   out=$(same_content "$T/a.zip" "$T/c.zip"); rc=$?
   if [ "$rc" = 0 ] && printf '%s' "$out" | grep -q '^DIVERGENCE: same content'; then
