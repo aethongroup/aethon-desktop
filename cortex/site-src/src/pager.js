@@ -45,17 +45,42 @@ export function applyPager(screen) {
   wrap.append(track, dots);
   const dock = home.querySelector('.os-dock'); home.insertBefore(wrap, dock);
   nativeBits.forEach(el => home.insertBefore(el, dock));
+  /* The paged area's height is set, not left over. As a plain flex child it was the space the native
+     shelves below did not take, and on 2026-12-19 at 412x684 that space was zero: the page box measured
+     6px (its own padding), the inner wrapper 0, and `contain: paint` clipped every tile away - six pages
+     of four tiles that laid out at 244-334 and painted nothing. The pages get the room between the top of
+     the pager and the dock, and the shelves scroll below them, which is the shape the mode is for. */
+  const setWrapHeight = () => {
+    const top = wrap.getBoundingClientRect().top;
+    const dockRect = dock ? dock.getBoundingClientRect() : null;
+    const homeRect = home.getBoundingClientRect();
+    let limit = homeRect.bottom;
+    if (dockRect && dockRect.top > top + 40) limit = dockRect.top;
+    const hpx = Math.max(200, Math.round(limit - top - 8));
+    wrap.style.flex = '0 0 auto';
+    wrap.style.height = hpx + 'px';
+  };
   let lastH = 0; const H = () => (lastH = wrap.clientHeight || 420);
   const SZ = { s: [42, 70, 10], m: [56, 90, 11.5], l: [64, 104, 12] };
   const cols = Math.min(6, Math.max(3, +store.get('pgCols', 4) || 4));
   const sz = SZ[store.get('pgSize', 'm')] || SZ.m;
   wrap.style.setProperty('--pcols', cols); wrap.style.setProperty('--tile', sz[0] + 'px'); wrap.style.setProperty('--pitch', sz[1] + 'px'); wrap.style.setProperty('--pfont', sz[2] + 'px');
   let pages = [];
-  let rowCap = 0; // rows per page after the measured correction; 0 means "use the computed capacity"
-  const fits = () => {
-    const pg = pages[0]; if (!pg) return true;
-    const g = pg.querySelector('.os-grid'); if (!g) return true;
-    return (g.getBoundingClientRect().bottom - pg.getBoundingClientRect().bottom) <= 0.5;
+  /* The measured correction is per page, not one number for all of them: page one carries the search
+     widget and has less room than the pages after it, and a single cap made every page as short as the
+     tightest one (one row of four at 412x684). rowCaps[k] is page k's measured rows; absent means the
+     computed capacity stands. */
+  let rowCaps = [];
+  const lastIcon = (pg) => {
+    const g = pg.querySelector('.os-grid'); if (!g) return null;
+    const a = g.querySelectorAll('.app-icon');
+    return a.length ? a[a.length - 1] : null;
+  };
+  /* Measured on the last tile, not on the grid's box: the grid is a stretched flex item, so its box ends
+     at the page's edge however far its rows run past it. The tile's own bottom is the thing that gets cut. */
+  const fitsPage = (pg) => {
+    const li = lastIcon(pg); if (!li) return true;
+    return li.getBoundingClientRect().bottom <= pg.getBoundingClientRect().bottom + 0.5;
   };
   function build() {
     track.innerHTML = ''; pages = [];
@@ -72,13 +97,14 @@ export function applyPager(screen) {
       return Math.max(1, Math.min(10, rowCap ? Math.min(base, rowCap) : base));
     };
     const wh = widgets ? (widgets.offsetHeight || 118) + 10 : 0;
+    const rowsOn = (k) => Math.max(1, Math.min(rowsFor(k === 0 ? wh : 0), rowCaps[k] || 99));
     let i = 0, n = 0;
     while (i < icons.length || n === 0) {
       const pg = document.createElement('section'); pg.className = 'pg-page';
       const inn = document.createElement('div'); inn.className = 'pg-in'; pg.appendChild(inn);
       if (n === 0 && widgets) { inn.appendChild(widgets); }
       const g = document.createElement('div'); g.className = 'app-grid os-grid';
-      const cap = cols * rowsFor(n === 0 ? wh : 0);
+      const cap = cols * rowsOn(n);
       icons.slice(i, i + cap).forEach(b => g.appendChild(b)); i += cap;
       inn.appendChild(g); track.appendChild(pg); pages.push(pg); n++;
       if (i >= icons.length) break;
@@ -89,7 +115,12 @@ export function applyPager(screen) {
        CSS px: the last row sat 27px under the page's edge and the dock's top edge was right beneath it).
        Modelling that precisely is a losing game against every phone size; measuring is not. Build, measure
        the first page, and if the grid ends below it, drop one row and build again - down to a single row. */
-    if (!fits() && rowCap !== 1) { rowCap = Math.max(1, (rowCap || rowsFor(wh)) - 1); build(); return; }
+    for (let k = 0; k < pages.length; k++) {
+      if (!fitsPage(pages[k])) {
+        const cur = rowsOn(k);
+        if (cur > 1) { rowCaps[k] = cur - 1; build(); return; }
+      }
+    }
     dots.classList.toggle('many', pages.length > 6);
     dots.innerHTML = pages.length > 6 ? `<b></b>` : pages.map((_, k) => `<i data-k="${k}"></i>`).join('');
     dots.querySelectorAll('i').forEach(d => d.onclick = () => { gesturePage = +d.dataset.k; track.scrollTo({ left: (rtl() ? -1 : 1) * +d.dataset.k * track.clientWidth, behavior: 'smooth' }); });
@@ -131,7 +162,7 @@ export function applyPager(screen) {
       if (clamped !== now) track.scrollTo({ left: (rtl() ? -1 : 1) * clamped * W, behavior: 'smooth' });
     }, 160);
   }, { passive: true });
-  const rs = () => { if (!wrap.isConnected) return; const k = curPage; build(); track.scrollLeft = (rtl() ? -1 : 1) * k * track.clientWidth; };
+  const rs = () => { if (!wrap.isConnected) return; const k = curPage; rowCaps = []; setWrapHeight(); build(); track.scrollLeft = (rtl() ? -1 : 1) * k * track.clientWidth; };
   window.addEventListener('resize', rs);
   // wallpaper modes
   let iv = null;
@@ -144,6 +175,6 @@ export function applyPager(screen) {
   }
   const stop = () => { clearInterval(iv); window.removeEventListener('resize', rs); if (wmode !== 'same') restoreWall(); };
   stopPrev = stop;
-  requestAnimationFrame(build);
+  requestAnimationFrame(() => { setWrapHeight(); build(); });
   setTimeout(() => { if (wrap.isConnected && Math.abs(wrap.clientHeight - lastH) > 20) rs(); }, 600);
 }
