@@ -1,61 +1,90 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Al-Hayat Room - download</title>
-<style>body{font:16px/1.5 system-ui,sans-serif;margin:0;padding:24px;background:#0b0e14;color:#e9edf6}
-h1{font-size:22px;margin:0 0 2px}p.sub{margin:0 0 18px;color:#9aa4b8}
-a.big{display:block;padding:16px;border-radius:12px;background:#1d6b4f;color:#fff;text-decoration:none;font-weight:700;font-size:18px;text-align:center;margin:0 0 14px}
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>غرفة الحياة - تحميل</title>
+<style>body{font:17px/1.6 system-ui,"Segoe UI",Tahoma,sans-serif;margin:0;padding:24px;background:#0b0e14;color:#e9edf6}
+h1{font-size:24px;margin:0 0 2px}p.sub{margin:0 0 18px;color:#9aa4b8}
+a.big{display:block;padding:16px;border-radius:12px;background:#1d6b4f;color:#fff;text-decoration:none;font-weight:700;font-size:19px;text-align:center;margin:0 0 14px}
 ul{list-style:none;padding:0;margin:0}li{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #1d2330}
-a{color:#8ab4ff;text-decoration:none;font-weight:600}small{color:#9aa4b8}</style></head>
+a{color:#8ab4ff;text-decoration:none;font-weight:600}small{color:#9aa4b8}
+#lang{position:absolute;top:18px;left:18px;font-size:14px}</style></head>
 <body>
-<h1>Al-Hayat Room</h1>
-<p class="sub" id="sub">Reading the current release...</p>
-<a class="big" id="main" href="https://datum-dl.pages.dev/" hidden>Download</a>
+<a id="lang" href="#" onclick="return false"></a>
+<h1 id="title">غرفة الحياة</h1>
+<p class="sub" id="sub">جارٍ قراءة الإصدار الحالي...</p>
+<a class="big" id="main" href="https://datum-dl.pages.dev/" hidden>تحميل</a>
 <ul id="rows"></ul>
 <script>
-/* One app, one page, as short a link as we own. It reads the same release feed the download site reads, so what it
-   offers is the current release rather than a copy that ages, and it links through our own /dl route so the address
-   a person sees is never GitHub. No other product is named here and nothing is branded beyond the app's own name. */
+/* One app, one short link, in the app's own language: Arabic first, because the centre and the app are Arabic, with an
+   English switch for anyone who needs it. It reads the same release feed the download site reads, so every row is the
+   current release rather than a copy that ages, and every link goes through our own host so GitHub is never the
+   address a person sees. Nothing here names another product or a company. */
 (function () {
+  var T = {
+    ar: { title: 'غرفة الحياة', reading: 'جارٍ قراءة الإصدار الحالي...',
+      device: function (n) { return 'جهازك: ' + n + '. بقية الأنظمة بالأسفل.'; },
+      choose: 'اختر الملف المناسب لجهازك.', ios: 'لا يوجد إصدار لآيفون. ملف الهاتف لأندرويد، وملفات الحاسب بالأسفل.',
+      dl: function (v) { return 'تحميل ' + v; }, ver: function (v) { return 'الإصدار ' + v; },
+      name: { android: 'أندرويد', windows: 'ويندوز', mac: 'ماك', 'mac-intel': 'ماك (Intel)', linux: 'لينكس', 'linux-deb': 'لينكس (.deb)' },
+      forOs: function (n) { return 'غرفة الحياة — ' + n; }, fail: 'تعذّر قراءة قائمة الإصدارات الآن. أعد المحاولة بعد قليل.', switchTo: 'English' },
+    en: { title: 'Al-Hayat Room', reading: 'Reading the current release...',
+      device: function (n) { return 'This is ' + n + '. Every other platform is listed below.'; },
+      choose: 'Choose the file for your device.', ios: 'There is no iPhone build. The phone file is for Android; the computer files are below.',
+      dl: function (v) { return 'Download ' + v; }, ver: function (v) { return 'version ' + v; },
+      name: { android: 'Android', windows: 'Windows', mac: 'Mac', 'mac-intel': 'Intel Mac', linux: 'Linux', 'linux-deb': 'Linux (.deb)' },
+      forOs: function (n) { return 'Al-Hayat Room for ' + n; }, fail: 'The release list could not be read just now; please try again in a minute.', switchTo: 'العربية' }
+  };
+  var lang = 'ar';
+  try { if (localStorage.getItem('alhayat-lang') === 'en') lang = 'en'; } catch (e) {}
   var ua = navigator.userAgent || '';
   var os = /Android/i.test(ua) ? 'android'
     : /iPhone|iPad|iPod/i.test(ua) ? 'ios'
     : /Windows/i.test(ua) ? 'windows'
     : /Macintosh|Mac OS X/i.test(ua) ? 'mac'
     : /Linux/i.test(ua) ? 'linux' : '';
-  var NAME = { android: 'Android', ios: 'iPhone or iPad', windows: 'Windows', mac: 'Mac', 'mac-intel': 'Intel Mac', linux: 'Linux', 'linux-deb': 'Linux (.deb)' };
-  var TITLE = { android: 'Download for Android', windows: 'Download for Windows', mac: 'Download for Mac', 'mac-intel': 'Download for Intel Mac', linux: 'Download for Linux', 'linux-deb': 'Download for Linux (.deb)' };
-  fetch('https://datum-dl.pages.dev/versions.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (feed) {
-    var p = (feed.products || {})['alhayat-room'] || {};
-    var plats = p.platforms || {};
-    var rows = document.getElementById('rows');
-    var mine = os && plats[os] && plats[os].state === 'build' ? os : '';
-    var order = (mine ? [mine] : []).concat(['android', 'windows', 'mac', 'mac-intel', 'linux', 'linux-deb'].filter(function (o) { return o !== mine; }));
-    order.forEach(function (o) {
-      var r = plats[o];
-      if (!r || r.state !== 'build') return;
-      var li = document.createElement('li');
-      var a = document.createElement('a');
-      /* /gh, not /dl: /dl answers with a 302 onto github.com, so the address bar and the download manager would show
-         GitHub. /gh streams the asset through our own host, which is what "never shows GitHub" means for a link we
-         hand out. The tag and the file name come from the feed, so the link is the current release. */
-      a.href = 'https://datum-dl.pages.dev/gh/aethongroup/aethon-desktop/' + r.tag + '/' + r.file;
-      a.textContent = 'Al-Hayat Room for ' + (NAME[o] || o);
-      var v = document.createElement('small');
-      v.textContent = 'version ' + (r.version || '');
-      li.appendChild(a); li.appendChild(v); rows.appendChild(li);
-    });
+  function paint() {
+    var t = T[lang];
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    document.title = lang === 'ar' ? 'غرفة الحياة - تحميل' : 'Al-Hayat Room - download';
+    document.getElementById('title').textContent = t.title;
+    document.getElementById('lang').textContent = t.switchTo;
+    document.getElementById('sub').textContent = t.reading;
+    document.getElementById('rows').textContent = '';
     var main = document.getElementById('main');
-    if (mine && plats[mine]) {
-      main.href = 'https://datum-dl.pages.dev/gh/aethongroup/aethon-desktop/' + plats[mine].tag + '/' + plats[mine].file;
-      main.textContent = (TITLE[mine] || 'Download') + ' - version ' + (plats[mine].version || '');
-      main.hidden = false;
-      document.getElementById('sub').textContent = 'This is ' + (NAME[mine] || 'your device') + '. Every other platform is listed below.';
-    } else {
-      document.getElementById('sub').textContent = os === 'ios'
-        ? 'There is no iPhone build. The phone file is for Android; the computer files are below.'
-        : 'Choose the file for your device.';
-    }
-  }).catch(function () { document.getElementById('sub').textContent = 'The release feed could not be read from this page just now; please try again in a minute.'; });
+    main.hidden = true;
+    fetch('https://datum-dl.pages.dev/versions.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (feed) {
+      var p = (feed.products || {})['alhayat-room'] || {};
+      var plats = p.platforms || {};
+      var mine = os && plats[os] && plats[os].state === 'build' ? os : '';
+      var order = (mine ? [mine] : []).concat(['android', 'windows', 'mac', 'mac-intel', 'linux', 'linux-deb'].filter(function (o) { return o !== mine; }));
+      var rows = document.getElementById('rows');
+      order.forEach(function (o) {
+        var r = plats[o];
+        if (!r || r.state !== 'build') return;
+        var li = document.createElement('li');
+        var a = document.createElement('a');
+        a.href = 'https://datum-dl.pages.dev/gh/aethongroup/aethon-desktop/' + r.tag + '/' + r.file;
+        a.textContent = t.forOs(t.name[o] || o);
+        var v = document.createElement('small');
+        v.textContent = t.ver(r.version || '');
+        li.appendChild(a); li.appendChild(v); rows.appendChild(li);
+      });
+      if (mine && plats[mine]) {
+        main.href = 'https://datum-dl.pages.dev/gh/aethongroup/aethon-desktop/' + plats[mine].tag + '/' + plats[mine].file;
+        main.textContent = t.dl(plats[mine].version || '');
+        main.hidden = false;
+        document.getElementById('sub').textContent = t.device(t.name[mine] || mine);
+      } else {
+        document.getElementById('sub').textContent = os === 'ios' ? t.ios : t.choose;
+      }
+    }).catch(function () { document.getElementById('sub').textContent = t.fail; });
+  }
+  document.getElementById('lang').addEventListener('click', function () {
+    lang = lang === 'ar' ? 'en' : 'ar';
+    try { localStorage.setItem('alhayat-lang', lang); } catch (e) {}
+    paint();
+  });
+  paint();
 })();
 </script>
 </body></html>
