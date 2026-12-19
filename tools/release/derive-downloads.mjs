@@ -4303,7 +4303,7 @@ async function verifiedParts() {
         continue;
       }
       if (!listed) {
-        heldParts.push({ path: part.path, why: `no release ${part.tag} in ${part.repo} - the by-tag lookup answered 404 and the release list does not carry that tag` });
+        heldParts.push({ path: part.path, why: `the by-tag lookup for ${part.tag} in ${part.repo} answered 404 and the release list this run can see does not carry that tag - which is what a draft looks like to a token that cannot see drafts` });
         continue;
       }
       throw new Error('refusing to publish ' + part.path + ': ' + relUrl + ' did not answer while the release list carries ' + part.tag + ' as published, so the release is there and the read is what failed');

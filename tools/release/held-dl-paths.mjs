@@ -25,8 +25,12 @@ export const HELD_DL_PATHS = [
   'orion/android',
   'orion/windows',
   'stash/android',
-  'orion-iso/part-1',
-  'orion-iso/part-2',
+  /* THE TWO ORION ISO PARTS ARE OUT, 2026-12-19. The standing order is that the ORION ISO stays unpublished, so
+     both ISO releases were turned into drafts and the feed no longer carries either part - and a /dl rule for a
+     download the feed does not offer is a link that answers with an asset the company has withdrawn. A held path
+     is a promise that a click on it works; while the ISO is a draft there is nothing for it to work to.
+     They come back in the same commit that puts the ISO back: a published ISO release, which is the owner's call,
+     and the two lines above this comment restored with it. */
 ];
 
 // Printed one per line so a workflow step can compare the table against the list without parsing it.
