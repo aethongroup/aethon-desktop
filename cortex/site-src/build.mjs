@@ -1,5 +1,5 @@
 import { build } from 'esbuild';
-import { readFileSync, writeFileSync } from 'fs';
+import { readFileSync, writeFileSync, readdirSync } from 'fs';
 import { createHash } from 'crypto';
 import { execFileSync } from 'child_process';
 import { writeManifest } from './tools/stamp-manifest.mjs';
@@ -236,6 +236,35 @@ writeFileSync('public/version.json', JSON.stringify({ product: 'cortex', build: 
  * tree is not the build of its own source". The packs are part of what the site serves, so the build that
  * writes the manifest has to be the thing that makes them, on every machine, or the manifest describes a
  * machine instead of a commit. */
+/* ONE SOURCE FOR THE LOCALE PACKS: THE APP'S OWN TREE.
+ *
+ * public/i18n/<code>.json was an independent copy of cortex/desk-src/app/i18n/<code>.json, and by 2026-12-19 it had
+ * drifted: the desk packs carry 1156 keys for hy and the site packs 1155, and nine key-instances were missing across
+ * eight locales ("This build of CORTEX cannot ask for this permission." in hy lt lv si su sw xh, "Press again to
+ * delete" in lt and ms). The site served English for those strings in those locales and the parity gate could not see
+ * it, because the English reference matched in both trees.
+ *
+ * The source is the desk tree because the app is the product: it is the tree that runs, and it is the one that is
+ * ahead. NOBODY HAS READ THESE PACKS - the language lane is working REDLINE's table, not CORTEX's - so this makes one
+ * copy instead of two, and it does not make the content checked. A generated pack is not a reviewed one.
+ *
+ * The .js form already followed public/i18n/<code>.json (emitPacks, below); this makes the .json follow the desk.
+ */
+{
+  const deskDir = new URL('../../desk-src/app/i18n/', import.meta.url);
+  const siteDir = new URL('./public/i18n/', import.meta.url);
+  let copied = 0;
+  for (const f of readdirSync(deskDir)) {
+    if (!f.endsWith('.json')) continue;
+    const from = new URL(f, deskDir);
+    const to = new URL(f, siteDir);
+    const body = readFileSync(from);
+    let same = false;
+    try { same = readFileSync(to).equals(body); } catch (e) { same = false; }
+    if (!same) { writeFileSync(to, body); copied++; }
+  }
+  console.log('locale packs: ' + copied + ' file(s) taken from cortex/desk-src/app/i18n - the app tree is the source');
+}
 {
   emitPacks('public');
   const { count: fileCount, fingerprint } = writeManifest('public', stamp);
