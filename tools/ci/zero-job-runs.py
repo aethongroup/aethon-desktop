@@ -19,16 +19,22 @@ import datetime, json, os, re, signal, sys, urllib.error, urllib.request
 # sandbox and was killed with no output, so the watch had to report "could not run" and check by hand. It now
 # times itself out with a verdict in its own voice and a non-zero exit, so a scan that did not finish reads as
 # COULD-NOT-MEASURE rather than as silence.
-WATCHDOG_SECONDS = int(os.environ.get('ZERO_JOB_TIMEOUT', '240'))
+WATCHDOG_SECONDS = int(os.environ.get('ZERO_JOB_TIMEOUT', '90'))
 
 
 def _watchdog(signum, frame):
-    print('COULD-NOT-MEASURE: the scan did not finish within %d seconds, so no repository was judged - this is '
-          'not a pass and not a failure, it is a scan that ran out of its own window. Raise ZERO_JOB_TIMEOUT if '
-          'the org has grown past what fits.' % WATCHDOG_SECONDS)
+    # Name what was reached, so the reader knows how far the scan got rather than only that it stopped. On
+    # 2026-12-19 this script was killed by a caller's own timeout before it printed anything at all, and the
+    # watch had to report "could not run" for a scan that had simply been silenced from outside.
+    print('COULD-NOT-RUN: the scan did not finish within %d seconds, so no repository was judged - this is not a '
+          'pass and not a failure, it is a scan that ran out of its own window.' % WATCHDOG_SECONDS, flush=True)
+    print('  repositories reached before the window closed: %s' % (', '.join(sorted(_REACHED)) or 'none'), flush=True)
+    print('  repositories not reached: %s' % (', '.join(r for r in REPOS if r not in _REACHED) or 'none'), flush=True)
+    print('  narrow it with --repos a,b or a smaller [hours]; a scan that cannot finish measures nothing.', flush=True)
     sys.exit(2)
 
 
+_REACHED = set()
 signal.signal(signal.SIGALRM, _watchdog)
 signal.alarm(WATCHDOG_SECONDS)
 
@@ -154,6 +160,8 @@ def main():
     cutoff = datetime.datetime.utcnow() - datetime.timedelta(hours=hours)
     scanned, candidates, errors, fast_failures = 0, [], [], []
     for repo in repos:
+        _REACHED.add(repo)
+        print('  scanning %s ...' % repo, flush=True)
         # Paginate: a busy morning puts more than a hundred runs inside a day, and a one-page scan would
         # quietly miss the oldest of them - the same "a window that does not cover what it claims" defect
         # this script exists to catch.

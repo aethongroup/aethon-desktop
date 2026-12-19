@@ -92,6 +92,19 @@ jobs:
         # time somebody deploys. A sample that disagrees with its row fails this run like any other.
         run: node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --allow-dropped-fields --no-check-links --check-sample 1
 
+      - name: Every row names the newest release that can serve it
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # The row-level invariant, on a schedule rather than only inside a deploy. The site job asserts it
+        # too, but only when a deploy happens and only against the feed that run generated. This asks the
+        # same question every half hour about a feed generated moments earlier, one step after the step that
+        # regenerates it - so a red here has its repair in the same run.
+        #
+        # The grace window in the assert is what keeps this from redding on a race nobody can close:
+        # measured 2026-12-19, orion-android-v0.6.0 published 12:42:46Z against a feed stamped 12:42:50Z,
+        # and the site deploy redded at 12:50:12Z for that four-second window.
+        run: node tools/release/feed-newest-assert.mjs --feed downloads/versions.json --families tools/release/router-families.json
+
       - name: Is the live feed behind the release feed?
         id: behind
         env:
