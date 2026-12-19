@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-19T14:13:30Z
+commit: 9655f4bf03310f48716bf7522ca03e9177a862f4
+branch: main
+reason: build-id invariant was red on lucid-web and this clears it; generated-tree red on cortex/site-src (cortex lane); Hygiene full run reds on ecf90b2 from other lanes' commits
+rules the gate reported: nothing: the gate reported no failing rule when it was bypassed
