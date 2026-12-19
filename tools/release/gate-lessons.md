@@ -4285,3 +4285,30 @@ reads as someone covering something up:
                when a grep is the instrument, say which pattern over which files produced nothing.
      Rule:     "the host serves a deployment its repository does not record" may be printed only after that file has
                been read. Not after a lookup failed.
+
+## A completeness check that asks the artefact the fill produced cannot fail (measured 2026-12-19, Majlis)
+
+`public/i18n/tiers.json` reported 33 locales "written". Eleven of them were not. French had 50 of the page's
+132 cells hand-written and the other 82 in English; Spanish 57, Portuguese 67, Romanian 68, Italian 73,
+Catalan 77, Polish 80, Dutch 82, German 88, Russian 88, Swedish 92. A person choosing French got a French page
+with English running through the middle of it, and every count said the language was finished.
+
+The check behind the number asked the served pack whether every cell was present. The served pack always has
+every cell, because the fill fills the gaps with English: the check could not fail. The earliest packs were
+written when the page had 127 strings; the page grew to 132 and nothing asked them again.
+
+  a count that asks the served artefact whether it is complete is asking the thing that was filled; measure
+  the source the fill reads, not the output it writes, and give an incomplete locale its own state rather
+  than the word "written".
+
+The fix, in `majlis/tools/ci/lang-tiers.mjs`: a committed key list (`public/i18n/keys.json`, extracted from the
+page's English block) and a per-locale count of the keys present in `public/i18n/glossary/<code>.json`, recorded
+as `cellsWritten`, `cellsTotal`, `cellsMissing`, with tiers `source` / `written` / `partial` /
+`declared-english`. The line moved from "33 written" to "22 written, 11 partial, 0 read by a person".
+
+The same read produced the second half of the lesson. Reading the six cells a person hits first as a row across
+all 33 packs found `openRoom` - the button that enters a room - written as the adjective "an open room" in
+fifteen languages (bs, cs, da, et, fi, hr, hu, id, lt, lv, ms, no, sk, sl, sq), Malay's Create a room saying
+"Buka bilik" (open the room), Turkish calling the room's owner "Kurucu" (founder), and Lithuanian saying
+"Patvirtinti" (confirm) for accepting a join request. No count can see those. A row read can, and it is the
+cheapest quality in the product because the same six cells are the ones every user touches first.
