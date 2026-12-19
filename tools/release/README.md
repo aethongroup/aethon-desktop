@@ -288,6 +288,12 @@ box believing it had a composer.
 
 ### A payload tag is `lucide-payload-*`, and both spellings resolve
 
+**The misspelling is deliberate: the product is LUCID, the tag is not.** `lucide-payload-` is the
+convention for every new payload, and the tools read both spellings only because a drift once made a real
+payload invisible. Changing `products.json` to `lucid-payload-` would not fix a typo - it would move every
+future payload onto the legacy spelling the guards already treat as the exception. Read this section before
+touching that string.
+
 The convention in `make-payload.mjs` and in every historical tag is `lucide-payload-vNNN` - with the e.
 The APK workflow's "newest payload" guard accepts both spellings, `^lucid(e)?-payload-v[0-9]+$`, on
 purpose: LUCID also cut `lucid-payload-v788` and `-v789` to satisfy an earlier guard that tested the
