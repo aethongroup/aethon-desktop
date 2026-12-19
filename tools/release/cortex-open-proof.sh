@@ -40,6 +40,55 @@ FAILS=0
 fail() { echo "FAIL: $*"; FAILS=$((FAILS+1)); }
 note() { echo "  $*"; }
 
+# start_result_name <code> - what ActivityManager calls that start result.
+# The fatal codes are negative and start at -100, and until 2026-12-19 this proof called -92 "START_CANCELED".
+# It is not: -92 is START_CLASS_NOT_FOUND, START_CANCELED is -96, and the difference is the whole diagnosis.
+# A misnamed red sent this gate's reader to the wrong half of the system for a day. Values read from
+# frameworks/base core/java/android/app/ActivityManager.java, where FIRST_START_FATAL_ERROR_CODE is -100 and
+# each name is that base plus an offset (START_CLASS_NOT_FOUND = FIRST_START_FATAL_ERROR_CODE + 8).
+start_result_name() {
+  case "$1" in
+    0) echo "START_SUCCESS" ;;
+    1) echo "START_RETURN_INTENT_TO_CALLER" ;;
+    2) echo "START_TASK_TO_FRONT" ;;
+    3) echo "START_DELIVERED_TO_TOP" ;;
+    102) echo "START_ABORTED" ;;
+    -89) echo "START_ASSISTANT_NOT_ACTIVE_SESSION" ;;
+    -90) echo "START_ASSISTANT_HIDDEN_SESSION" ;;
+    -91) echo "START_INTENT_NOT_RESOLVED" ;;
+    -92) echo "START_CLASS_NOT_FOUND" ;;
+    -93) echo "START_FORWARD_AND_REQUEST_CONFLICT" ;;
+    -94) echo "START_PERMISSION_DENIED" ;;
+    -95) echo "START_NOT_ACTIVITY" ;;
+    -96) echo "START_CANCELED" ;;
+    -97) echo "START_NOT_VOICE_COMPATIBLE" ;;
+    -98) echo "START_NOT_CURRENT_USER_ACTIVITY" ;;
+    -99) echo "START_VOICE_NOT_ACTIVE_SESSION" ;;
+    *) echo "unmapped code $1" ;;
+  esac
+}
+
+# judge_start <output file> <what was being started>
+# 0 the start was accepted, 3 ActivityManager refused before any process existed (COULD-NOT-RUN, and the
+# evidence block names the component and the three readings that settle it), 1 the start answered an error.
+judge_start() {
+  local f="$1" what="$2" code
+  code=$(sed -n 's/.*result code=\(-\{0,1\}[0-9][0-9]*\).*/\1/p' "$f" 2>/dev/null | head -1)
+  if [ -n "$code" ] && [ "$code" -lt 0 ]; then
+    echo "COULD-NOT-RUN: $what was refused by ActivityManager with result code $code ($(start_result_name "$code"))."
+    echo "  No process of this app existed, so nothing about the product was reached and nothing is concluded about it."
+    echo "  The start this proof dispatched: am start -W -n $ACT (read from the APK by aapt2 badging)"
+    echo "  The package as the device has it: $(adb shell pm list packages 2>/dev/null | tr -d '\r' | grep -F "$PKG" | tr '\n' ' ' || true)"
+    echo "  The activity the APK declares: $(apk_launchable "$APK" 2>/dev/null || true)"
+    echo "  The start's own words:"; sed 's/^/    /' "$f" | head -6
+    return 3
+  fi
+  if grep -qE '^Error|does not exist|Error type' "$f" 2>/dev/null; then
+    return 1
+  fi
+  return 0
+}
+
 SELFTEST=0
 [ "${1:-}" = "--self-test" ] && SELFTEST=1
 
@@ -233,6 +282,17 @@ I/CORTEX: page shown, opening removed" "did not commit the app's own index.html"
   if [ -z "$(judge_shade 'NotificationRecord(0x1: pkg=com.android.systemui)')" ]; then echo "PASS self-test: another app's notification is not this app's"; else echo "SELF-TEST FAIL: a system notification was counted"; ST=1; fi
   want_shade "our own notification is refused" "NotificationRecord(0x2: pkg=$PKG user=0)" "is in the shade"
   if [ -z "$(judge_services "ServiceRecord{1 u0 $PKG/org.chromium.content.app.SandboxedProcessService0}")" ]; then echo "PASS self-test: chromium's service is exempt and named as exempt"; else echo "SELF-TEST FAIL: chromium's service was counted as the app's"; ST=1; fi
+  # The start result names. -92 was called START_CANCELED by this proof until 2026-12-19, when the wrapper lane
+  # read ActivityManager and it is START_CLASS_NOT_FOUND; -96 is the cancel. A name is the whole diagnosis here,
+  # so both are planted, along with the two neighbours that would be confused with them.
+  for pair in "-92:START_CLASS_NOT_FOUND" "-96:START_CANCELED" "-91:START_INTENT_NOT_RESOLVED" "-94:START_PERMISSION_DENIED" "0:START_SUCCESS"; do
+    c=${pair%%:*}; want=${pair##*:}; got=$(start_result_name "$c")
+    if [ "$got" = "$want" ]; then echo "PASS self-test: start result $c is $want"; else echo "SELF-TEST FAIL: start result $c named '$got', wanted $want"; ST=1; fi
+  done
+  printf 'START u0 {flg=0x10000000 cmp=%s/.MainActivity}\nStatus: ok\nresult code=-92\n' "$PKG" > /tmp/st-refused.txt
+  got=$(sed -n 's/.*result code=\(-\{0,1\}[0-9][0-9]*\).*/\1/p' /tmp/st-refused.txt | head -1)
+  if [ "$got" = "-92" ]; then echo "PASS self-test: a refused start's result code is read out of am's own line"; else echo "SELF-TEST FAIL: the result code read as '$got', wanted -92"; ST=1; fi
+  rm -f /tmp/st-refused.txt
   want_svc "a service of the app's own is refused" "ServiceRecord{2 u0 $PKG/.KeepAlive}" "registers a service of its own"
   # The Full mode, both ways: the listener is required and is not a defect; its absence is a refusal; and a
   # second service beside it is still a defect. A mode that only ever passes is not an instrument.
@@ -442,10 +502,15 @@ adb shell wm size reset >/dev/null 2>&1
 adb logcat -c >/dev/null 2>&1
 adb shell am start -W -n "$ACT" > ev/start.txt 2>&1 || fail "the launcher could not start $ACT"
 # `am start` exits 0 while answering "Error type 3 ... does not exist" - run 49238199138 proved it, and the
-# proof then spent two minutes judging a launcher screen. The start's own words are the check.
-if grep -qE '^Error|does not exist|Error type' ev/start.txt; then
-  fail "the launcher refused to start $ACT: $(grep -m1 -E '^Error|does not exist' ev/start.txt | sed 's/^ *//')"
-fi
+# proof then spent two minutes judging a launcher screen. The start's own words are the check, and so is its
+# result code: a negative code means ActivityManager refused before a process existed, which is a thing this
+# proof cannot measure, not a thing the product did wrong.
+judge_start ev/start.txt "the launcher start of $ACT"; SRC=$?
+case $SRC in
+  0) : ;;
+  3) echo "  Nothing was installed-and-launched, so this run makes no claim about the product. The release APK was not touched."; exit 3 ;;
+  *) fail "the launcher refused to start $ACT: $(grep -m1 -E '^Error|does not exist' ev/start.txt | sed 's/^ *//')" ;;
+esac
 # The page's own signal, waited for rather than slept through.
 for i in $(seq 1 30); do
   adb logcat -d -s ${TAG}:I > ev/launch.logcat.txt 2>/dev/null || true
@@ -584,6 +649,9 @@ fi
 
 echo "--- returned: the same process, still the same page"
 adb shell am start -W -n "$ACT" > ev/return.txt 2>&1 || fail "the app could not be brought back"
+judge_start ev/return.txt "the return start of $ACT"; RRC=$?
+[ "$RRC" = 3 ] && { echo "  The return start was refused before a process existed; the readings above name the component."; exit 3; }
+[ "$RRC" = 1 ] && fail "the app refused to be brought back to $ACT: $(grep -m1 -E '^Error|does not exist' ev/return.txt | sed 's/^ *//')"
 # The launcher kept focus for at least three seconds after `am start` said the task was brought to the
 # front on run 48918287120. Waited for, with a deadline, rather than slept through and hoped.
 if ! wait_focus 10; then
@@ -761,6 +829,8 @@ echo "--- the console is live: a line the page prints reaches this log"
 adb logcat -c >/dev/null 2>&1
 adb shell am force-stop "$PKG" >/dev/null 2>&1
 adb shell am start -W -n "$ACT" --ez aethon_console_probe true > ev/console-start.txt 2>&1 || fail "the control launch did not start"
+judge_start ev/console-start.txt "the console-probe start of $ACT"; CRC=$?
+[ "$CRC" = 3 ] && { echo "  The console-probe start was refused before a process existed; the readings above name the component."; exit 3; }
 for i in $(seq 1 20); do
   adb logcat -d -s ${TAG}:I > ev/console.logcat.txt 2>/dev/null || true
   grep -q "console console-gate probe" ev/console.logcat.txt && break
@@ -785,6 +855,8 @@ echo "--- a destructive control arms on the first press, cancels, and runs only 
 adb logcat -c >/dev/null 2>&1
 adb shell am force-stop "$PKG" >/dev/null 2>&1
 adb shell am start -W -n "$ACT" > ev/twopress-start.txt 2>&1 || fail "the app did not start for the two-press check"
+judge_start ev/twopress-start.txt "the two-press start of $ACT"; TRC=$?
+[ "$TRC" = 3 ] && { echo "  The two-press start was refused before a process existed; the readings above name the component."; exit 3; }
 sleep 4
 DIMS=$(adb shell wm size 2>/dev/null | tr -d '\r' | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1 \2/p')
 DW=${DIMS%% *}; DH=${DIMS##* }
