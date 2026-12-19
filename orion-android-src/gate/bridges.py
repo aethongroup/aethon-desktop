@@ -654,6 +654,29 @@ css:[Math.round(q.left),Math.round(q.top),Math.round(q.width),Math.round(q.heigh
     # and called it lost pins for that reason. The store is read raw (S.settings.mx.pins, not pins(), which
     # falls back to DEFPINS) so a store that lost its pins cannot hide behind that fallback, and the dock is
     # read as the ids it drew plus the +N chip that carries the rest.
+    # The dock's own "there are more" control: the +N chip the shell draws when the pins do not fit. Since the
+    # grid became the app list on 2026-12-19, the dock is the only row that grows with pins, so this chip - not
+    # the grid's chevron - is what a person uses to reach the rest. It is read with its own visibility and hit
+    # test, and with the arithmetic a person would check: the number on it has to be the pins that are not on
+    # the dock.
+    'dock-more': ("(function(){try{"
+                   "var d=document.getElementById('mdock');"
+                   "if(!d)return JSON.stringify({err:'there is no dock on this screen'});"
+                   "var ob=d.querySelector('.mdk.more');"
+                   "var vis=d.querySelectorAll('[data-a],[data-pin],.tb-pin');"
+                   "var ids=[];[].forEach.call(vis,function(b){var id=b.getAttribute('data-a')||b.getAttribute('data-pin');if(id&&ids.indexOf(id)<0)ids.push(id)});"
+                   "var row=d.querySelector('.tb-pins');"
+                   "var r=ob?ob.getBoundingClientRect():null;"
+                   "var cx=r?Math.round(r.left+r.width/2):null,cy=r?Math.round(r.top+r.height/2):null;"
+                   "var hit=null;if(ob&&cx!==null){var el=document.elementFromPoint(cx,cy);hit=!!(el&&(el===ob||ob.contains(el)));}"
+                   "var st=ob?getComputedStyle(ob):null;"
+                   "return JSON.stringify({present:!!ob,text:ob?String(ob.textContent||'').trim():null,"
+                   "visible:ob?!!(r&&r.width>0&&r.height>0&&st.display!=='none'&&st.visibility!=='hidden'):false,"
+                   "hit:hit,cx:cx,cy:cy,dock:ids.length,"
+                   "overflow:row?{sw:row.scrollWidth,cw:row.clientWidth}:null,"
+                   "pins:(typeof pins==='function')?pins().length:null,"
+                   "launcherTiles:(typeof APPDEF!=='undefined')?Object.keys(APPDEF).length:null});"
+                   "}catch(e){return JSON.stringify({err:''+e})}})()"),
     'pins-state': ("(function(){try{"
                    "var raw=(S&&S.settings&&S.settings.mx&&Array.isArray(S.settings.mx.pins))?S.settings.mx.pins.slice():null;"
                    "var d=document.getElementById('mdock');"

@@ -734,6 +734,10 @@ jobs:
           # on `DEFAULT_TILES: unbound variable`, because the read was written and never wired. This runs
           # the row out of run.sh under the same set -u and proves it reaches a verdict on both paths.
           bash orion-android-src/gate/pin-row-test.sh
+          # The +N chip is the row that replaced the grid's chevron after the grid became the app list, so its
+          # judge proves itself the same way: a dock that fits draws no chip, one that overflows draws one whose
+          # number is the pins it is hiding, and each failure has its own case.
+          bash orion-android-src/gate/dock-chip-test.sh
 
       - name: Install, open and prove the landscape desktop layout on an emulator
         timeout-minutes: 45

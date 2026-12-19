@@ -2174,83 +2174,64 @@ echo "  $(python3 "$G/bridges.py" restore-pins 2>/dev/null || echo 'the pins wer
 #     probe declared it; a full launcher that fits has no chevron to show.
 #   - the seed reports far fewer tiles than it pinned -> the premise never landed, and that stays NOT MEASURED.
 # It is the newest row and it has never passed, so it sits at the very end, after the bars row.
-echo "--- a full launcher at 1280x691 and 844x390 still shows its chevron"
-SEEDED_ANYWHERE=0
-NAPPLIC=0
-NMROW=0
-for SIZE in 1280x691 844x390; do
-  adb shell wm size "$SIZE" >/dev/null 2>&1
-  adb shell wm density 160 >/dev/null 2>&1
-  adb shell am force-stop com.aethon.orion >/dev/null 2>&1 || true
-  adb logcat -c >/dev/null 2>&1 || true
-  adb shell am start -n com.aethon.orion/.MainActivity >/dev/null 2>&1 || true
-  L=$(wait_layout)
-  echo "  $SIZE: ${L:-no layout line}"
-  if [ -z "$L" ]; then verdict_fail "the app reported no layout at $SIZE with a full launcher"; fi
-  # Seed after the restart, so what is judged is a grid built in this session and not what survived a kill.
-  SEED=$(python3 "$G/bridges.py" pin-all 2>/dev/null || true)
-  SEED_JSON=$(printf '%s\n' "$SEED" | grep -m1 '^{.*}$' || true)
-  printf '%s' "$SEED_JSON" > "ev/fit-seed-$SIZE.json"
-  echo "    the launcher seeded: ${SEED_JSON:-the bridge did not answer}"
-  SEED_NUM=$(printf '%s' "$SEED_JSON" | python3 -c 'import json,sys
-d=json.load(sys.stdin)
-print("%s %s %s" % (d.get("pinned") or 0, d.get("tiles") or 0, "true" if d.get("scrolls") else "false"))' 2>/dev/null || true)
-  case "$SEED_NUM" in
-    '') echo "  NOT MEASURED: the pins could not be seeded at $SIZE (${SEED_JSON:-no answer}), so the chevron was not judged"
-        NM=1; continue ;;
+echo "--- the dock offers the pins that do not fit"
+# THE GRID IS THE APP LIST NOW, AND THE DOCK IS WHAT GROWS. This row used to seed pins until the GRID
+# scrolled and then judge the grid's chevron. Since 2026-12-19 the grid is built from HOME_APPS - eight apps -
+# and pinning does not make it scroll, so the row could no longer reach the screen it was about: run
+# 50541446209 printed "the seed pinned 24 app(s) but the grid holds 8" at both sizes and measured nothing.
+# A check that cannot reach its screen cannot go red, so the subject moves to the row that does grow: the
+# dock, and the +N chip it draws for the pins that do not fit.
+dock_reading() {  # -> one JSON object from the page's own dock, or nothing
+  python3 "$G/bridges.py" dock-more 2>/dev/null | grep -m1 '^{.*}$' || true
+}
+judge_dock() {  # <reading> <label>
+  local out rc
+  out=$(printf '%s' "$1" | python3 "$G/dock-chip.py") && rc=0 || rc=$?
+  printf '%s\n' "$out" | sed 's/^/  /'
+  case "$rc" in
+    0) echo "  PASS: $2" ;;
+    3) echo "  NOT MEASURED: $2 - the COULD-NOT-RUN line above says why"; NM=1 ;;
+    *) verdict_fail "$2: the line above is the reading" ;;
   esac
-  set -- $SEED_NUM
-  SEED_PINNED=$1; SEED_TILES=$2; SEED_SCROLLS=$3
-  # Fewer than nine tiles out of a catalogue of 20-32 means the seed did not build the full launcher: the
-  # premise is missing and nothing about the chevron was measured.
-  if [ "$SEED_TILES" -lt 9 ]; then
-    echo "  NOT MEASURED: at $SIZE the seed pinned $SEED_PINNED app(s) but the grid holds $SEED_TILES, so the full launcher was never on screen"
-    NM=1; NMROW=$((NMROW+1)); continue
-  fi
-  if [ "$SEED_SCROLLS" != "true" ]; then
-    echo "  NOT APPLICABLE at $SIZE: the seeded launcher carries $SEED_TILES of $SEED_PINNED apps and still fits, so the chevron rule has nothing to assert here"
-    NAPPLIC=$((NAPPLIC+1)); continue
-  fi
-  SEEDED_ANYWHERE=1
-  FULL=""
-  for i in $(seq 1 10); do
-    FULL=$(python3 "$G/bridges.py" fit 2>/dev/null || true)
-    case "$FULL" in *'"gridFound":true'*) break ;; esac
-    sleep 2
-  done
-  # bridges.py prints how long the app took to appear before its reading; the object is the last line. On
-  # run 48959443349 the chatter made the scroll check parse nothing and the row said "a full launcher still
-  # fits ()" at both sizes while its own seeding line had just reported scrolls:true.
-  FULL_JSON=$(printf '%s\n' "$FULL" | grep -m1 '^{.*}$' || true)
-  printf '%s' "$FULL_JSON" > "ev/fit-full-$SIZE.json"
-  if ! printf '%s' "$FULL_JSON" | grep -q '"gridFound":true'; then
-    echo "  NOT MEASURED: the probe never found the grid at $SIZE with a full launcher, so the chevron was not judged"
-    NM=1; continue
-  fi
-  SCROLLS=$(printf '%s' "$FULL_JSON" | python3 -c 'import json,sys
-d=json.load(sys.stdin)
-print("%s %s of %s" % (d.get("scrollable"), d.get("gridScrollH"), d.get("gridClientH")))' 2>/dev/null || true)
-  case "$SCROLLS" in
-    True*) ;;
-    *) # The seed's own reading said this grid scrolls and the probe now says it does not: the two are about
-       # different screens, so neither is evidence about the chevron.
-       echo "  NOT MEASURED: the seed reported scrolls:true at $SIZE and the probe reads $SCROLLS, so the grid was not the one that was seeded"
-       NM=1; continue ;;
-  esac
-  FULLVERDICT=$(printf '%s' "$FULL_JSON" | python3 "$G/fit.py" 2>&1 || true)
-  case "$FULLVERDICT" in
-    *"the chevron is hidden"*)
-      verdict_fail "at $SIZE the grid scrolls ($SCROLLS) and the chevron is hidden on a full launcher: $(printf '%s' "$FULLVERDICT" | grep -m1 'the chevron is hidden')" ;;
-    *) echo "  PASS: at $SIZE a full launcher scrolls ($SCROLLS) and the chevron is not hidden" ;;
-  esac
-  printf '%s' "$FULLVERDICT" | grep -v '^PASS' | sed 's/^/    /' || true
-done
-echo "  $(python3 "$G/bridges.py" restore-pins 2>/dev/null || echo 'the pins were not restored')"
-if [ "$SEEDED_ANYWHERE" = 0 ] && [ "$NAPPLIC" -gt 0 ] && [ "$NMROW" = 0 ]; then
-  echo "  NOT APPLICABLE: the full launcher fit at every size this row tests, so the chevron was not judged on a"
-  echo "                  scrolling grid. The planted control above is what proves the judge goes red; this row"
-  echo "                  adds the real page, and it has nothing to add where the launcher does not scroll."
+  return 0
+}
+# The control first: the launcher's own pins must fit, and a dock that fits must not offer a way to see more.
+python3 "$G/bridges.py" restore-pins >/dev/null 2>&1 || true
+wait_layout >/dev/null 2>&1 || true
+DEF=$(dock_reading)
+if [ -n "$DEF" ]; then
+  judge_dock "$DEF" "a dock that holds the launcher's own pins draws no +N chip"
+else
+  echo "  NOT MEASURED: the page did not answer for its dock with the default pins, so the control case was not measured"
+  NM=1
 fi
+# Then the real case: every app pinned, the dock overflows, and the chip has to carry the difference and be
+# pressable. The seed is the same one the pin row uses, so both rows are about the same launcher.
+SEED=$(python3 "$G/bridges.py" pin-all 2>/dev/null | grep -m1 '^{.*}$' || true)
+case "$SEED" in *'"pinned"'*) echo "  seeded: $SEED" ;; *) echo "  the seed did not answer: ${SEED:-nothing}" ;; esac
+FULLDOCK=$(dock_reading)
+if [ -n "$FULLDOCK" ]; then
+  judge_dock "$FULLDOCK" "a dock that overflows draws a +N chip for the pins that do not fit"
+  # And the press: the chip's own job is to open the app list where the rest are, so the press is made and the
+  # page is asked whether its launcher is up.
+  CHIP_XY=$(printf '%s' "$FULLDOCK" | python3 -c 'import json,sys
+try: d=json.load(sys.stdin)
+except Exception: raise SystemExit(0)
+if d.get("present") and d.get("cx") is not None: print("%d %d" % (d["cx"], d["cy"]))')
+  if [ -n "$CHIP_XY" ]; then
+    adb shell input tap $CHIP_XY >/dev/null 2>&1 || true
+    sleep 2
+    AFTER=$(python3 "$G/bridges.py" fit 2>/dev/null | grep -m1 '^{.*}$' || true)
+    case "$AFTER" in
+      *'"gridFound":true'*) echo "  the press opened the launcher: the app list is on screen after it" ;;
+      *) echo "  NOT MEASURED: the chip was pressed and whether the app list came up was not measured (the fit probe answered ${AFTER:-nothing})"; NM=1 ;;
+    esac
+  fi
+else
+  echo "  NOT MEASURED: the page did not answer for its dock with every app pinned, so the +N chip was not judged"
+  NM=1
+fi
+echo "  $(python3 "$G/bridges.py" restore-pins 2>/dev/null || echo 'the pins were not restored')"
 
 if [ "$PORTRAIT_BAD" = yes ]; then
   verdict_fail "the portrait rows at 360x800 and 390x844 are not clean${PORTRAIT_WHY}"
