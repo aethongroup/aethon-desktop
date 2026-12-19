@@ -9,6 +9,10 @@ name: CORTEX sign-in return gate
 on:
   workflow_dispatch:
     inputs:
+      panel:
+        description: 'Guest panel as WIDTHxHEIGHT@DPI. Empty uses the AVD profile. Used to prove the layout at named heights.'
+        required: false
+        default: ''
       qa_token:
         description: 'A DATUM session token for the signed-in paint. Empty runs only the two synthetic cases.'
         required: false
@@ -83,6 +87,7 @@ jobs:
         with:
           target: default
           app-id: com.aethon.omniverse
+          panel: ${{ inputs.panel }}
           script: bash tools/device/cortex_signin_return_run.sh "$RUNNER_TEMP/cortex.apk" "${{ inputs.qa_token }}"
 
       - name: Keep the signed-in screen
