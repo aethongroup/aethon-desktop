@@ -4311,9 +4311,14 @@ reads as someone covering something up:
   1. **`cortex/site-src/api-d1/cortex-worker.js` deploys.** `cortex-worker-deploy.yml` runs wrangler against
      `cortex/site-src/api-d1/cortex-wrangler.toml`, from inside `cortex/site-src`. The other copy that
      prompted the question is in a different repository (`aethongroup/cortex`, `api-d1/cortex-worker.js`),
-     not a second copy inside this one - so the question "which copy deploys" is answered for this tree, and
-     whether the cortex repo's copy deploys to some other Worker is a separate question that this note does
-     not answer.
+     not a second copy inside this one - so the question "which copy deploys" is answered for this tree.
+     The open half, kept as a question because it is the only way this defect becomes visible without anyone
+     building a reader: does the copy in aethongroup/cortex deploy somewhere of its own? Measured at 20:15 on
+     2026-12-19: that repository has NO GitHub Actions workflow at all (`.github/` holds no files, the Actions
+     workflows endpoint answers 0), so nothing in it deploys by CI. It carries the worker source and two
+     wrangler configs (`api-d1/cortex-wrangler.toml`, `api-d1/wrangler.toml`), so a deploy from there would be
+     someone running wrangler by hand - which no record here shows and no workflow prevents. Until that is
+     answered, "nothing renders the column" is a statement about this tree and about CI, not about the world.
   2. **Nothing in this tree renders the column.** The Worker exposes `GET /v1/security/organizations/:id/risk-alerts`,
      the client library carries `listCloudOrganizationRiskAlerts`, and no file calls it. The auditor portal
      does not fetch it either: it has no mention of `risk-alerts`, and its six occurrences of "risk" are a CSS
