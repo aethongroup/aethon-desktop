@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-19T17:00:52Z
+commit: f6c4a1dd38e6ec8184d0d8f2faac37202b3e0f29
+branch: main
+reason: build-id invariant red on the eon tree (unstamped, eon lane); Hygiene full run reds from other lanes
+rules the gate reported: nothing: the gate reported no failing rule when it was bypassed
