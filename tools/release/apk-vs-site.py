@@ -29,7 +29,7 @@ usage: apk-vs-site.py --apk FILE --site URL|FILE [--product NAME]
          exactly where they must agree.
        apk-vs-site.py --self-test      # the ten planted cases, then the suite proves it can fail
 """
-import argparse, hashlib, json, os, re, shutil, subprocess, sys, tempfile, zipfile
+import argparse, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time, zipfile
 
 # Every product names its build in its own place: Nur under assets/www/build-stamp.json as a stamp, the
 # payload products under assets/version.json as a build, LUCID under assets/public/version.json, the
@@ -183,10 +183,26 @@ def read_declaration(apk):
     return None, None, None
 
 
+def cache_busted(url):
+    """A served document read without a cache-buster is a guess about the past, and on 2026-12-19 that guess
+    reddened a build that was right: the FORGE Android gate compared its payload against a site document an
+    edge was still holding and refused a payload the site had been serving since the deploy forty seconds
+    later. max-age=0 and must-revalidate are what the host claims; a query nobody has asked for before is
+    what makes the answer this run's. Every site read this reader makes goes through here."""
+    sep = '&' if '?' in url else '?'
+    return url + sep + 'cb=' + str(int(time.time()))
+
+
+LAST_URL = None
+
+
 def fetch(url):
     """curl, not urllib: the sites sit behind Cloudflare, which answers urllib's own user agent with 403
     and would have made this check report that a product serves no build. curl is on every runner and in
     the tooling everywhere else."""
+    global LAST_URL
+    url = cache_busted(url)
+    LAST_URL = url
     try:
         r = subprocess.run(['curl', '-fsSL', '--max-time', '25', url],
                            capture_output=True, timeout=40)
@@ -478,6 +494,21 @@ def self_test():
               ': a site that names one document is told apart from a site base')
         if not docurl:
             return 1
+        # Every site document this reader asks for carries a cache-buster, so a held copy cannot be compared
+        # as if it were live. The case is here rather than in CASES because the cases plant local documents
+        # and this is a fact about the URL the reader builds.
+        # fetch() is called, not just cache_busted(): a case that only proved the helper works would pass
+        # with the helper taken out of the one function that reads a site, which is the failure mode this
+        # file's own suite is built to refuse. The URL is unroutable on purpose - what is asserted is the
+        # command the reader built, not the answer.
+        fetch('https://127.0.0.1:1/version.json')
+        busted = LAST_URL or ''
+        busted_q = cache_busted('https://x.test/version.json?a=1')
+        if not (busted.startswith('https://127.0.0.1:1/version.json?cb=') and '&cb=' in busted_q):
+            print('selftest FAIL: a site document is read without a cache-buster, so a stale copy held at an '
+                  'edge would be compared as if it were what the site serves')
+            return 1
+        print('selftest ok: every site document read carries a cache-buster')
         for n in passed:
             print('selftest ok: %s' % n)
         for n in failed:
