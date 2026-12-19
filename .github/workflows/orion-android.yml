@@ -1671,7 +1671,8 @@ jobs:
           # exercise: the `${{ inputs.plant_route_sha256 }}` substitution, which only Actions performs - a
           # whole-workflow dispatch refuses a version the tree does not declare, so that substitution stays
           # unproven until a real publish run carries a plant. It is named here rather than left to look
-          # proven.
+          # proven, and it carries its date: unproven as of 2026-12-19. When the first real publish run
+          # carries a plant, delete this paragraph rather than leaving a stale caveat in the file.
           #
           # NOTHING IS UN-PUBLISHED HERE, AND THAT IS DELIBERATE. This step used to revert the release to a
           # draft when the route had not caught up - so a build whose bytes were correct and downloadable
