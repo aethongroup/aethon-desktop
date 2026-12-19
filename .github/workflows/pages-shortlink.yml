@@ -63,9 +63,9 @@ jobs:
           U="https://${{ inputs.project }}.pages.dev/"
           for i in 1 2 3 4 5 6 7 8; do
             code=$(curl -sS -o /tmp/live.html -w '%{http_code}' --max-time 20 "$U?refresh=$i")
-            [ "$code" = 200 ] && grep -q 'DATUM downloads' /tmp/live.html && break
+            [ "$code" = 200 ] && grep -q 'Al-Hayat Room' /tmp/live.html && break
             echo "attempt $i: $U answered $code"; sleep 10
           done
           echo "the link is $U and it answered $code"
-          grep -o 'DATUM downloads' /tmp/live.html | head -1
+          grep -oE '<title>[^<]*</title>' /tmp/live.html | head -1
           test "$code" = 200 || { echo "FAIL: the short link did not answer 200 with the page"; exit 1; }

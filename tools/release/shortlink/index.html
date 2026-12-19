@@ -23,19 +23,22 @@ a{color:#8ab4ff;text-decoration:none;font-weight:600}small{color:#9aa4b8}</style
     : /Macintosh|Mac OS X/i.test(ua) ? 'mac'
     : /Linux/i.test(ua) ? 'linux' : '';
   var NAME = { android: 'Android', ios: 'iPhone or iPad', windows: 'Windows', mac: 'Mac', linux: 'Linux' };
-  var TITLE = { android: 'Download for Android', windows: 'Download for Windows', mac: 'Download for Mac', linux: 'Download for Linux' };
+  var TITLE = { android: 'Download for Android', windows: 'Download for Windows', mac: 'Download for Mac', 'mac-intel': 'Download for Intel Mac', linux: 'Download for Linux', 'linux-deb': 'Download for Linux (.deb)' };
   fetch('https://datum-dl.pages.dev/versions.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (feed) {
     var p = (feed.products || {})['alhayat-room'] || {};
     var plats = p.platforms || {};
     var rows = document.getElementById('rows');
     var mine = os && plats[os] && plats[os].state === 'build' ? os : '';
-    var order = (mine ? [mine] : []).concat(['android', 'windows', 'mac', 'linux'].filter(function (o) { return o !== mine; }));
+    var order = (mine ? [mine] : []).concat(['android', 'windows', 'mac', 'mac-intel', 'linux', 'linux-deb'].filter(function (o) { return o !== mine; }));
     order.forEach(function (o) {
       var r = plats[o];
       if (!r || r.state !== 'build') return;
       var li = document.createElement('li');
       var a = document.createElement('a');
-      a.href = 'https://datum-dl.pages.dev/dl/alhayat-room/' + o;
+      /* /gh, not /dl: /dl answers with a 302 onto github.com, so the address bar and the download manager would show
+         GitHub. /gh streams the asset through our own host, which is what "never shows GitHub" means for a link we
+         hand out. The tag and the file name come from the feed, so the link is the current release. */
+      a.href = 'https://datum-dl.pages.dev/gh/aethongroup/aethon-desktop/' + r.tag + '/' + r.file;
       a.textContent = 'Al-Hayat Room for ' + (NAME[o] || o);
       var v = document.createElement('small');
       v.textContent = 'version ' + (r.version || '');
@@ -43,7 +46,7 @@ a{color:#8ab4ff;text-decoration:none;font-weight:600}small{color:#9aa4b8}</style
     });
     var main = document.getElementById('main');
     if (mine && plats[mine]) {
-      main.href = 'https://datum-dl.pages.dev/dl/alhayat-room/' + mine;
+      main.href = 'https://datum-dl.pages.dev/gh/aethongroup/aethon-desktop/' + plats[mine].tag + '/' + plats[mine].file;
       main.textContent = (TITLE[mine] || 'Download') + ' - version ' + (plats[mine].version || '');
       main.hidden = false;
       document.getElementById('sub').textContent = 'This is ' + (NAME[mine] || 'your device') + '. Every other platform is listed below.';
