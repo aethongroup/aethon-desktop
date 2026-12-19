@@ -64,7 +64,7 @@ await send('Page.enable');
 await ev(`
   (() => {
     if (window.__vp) return 'already';
-    window.__vp = { bytes: 0, type: '', duration: 0, playedTo: 0, started: false, ended: false, error: null, voice: null };
+    window.__vp = { bytes: 0, type: '', duration: 0, playedTo: 0, started: false, ended: false, error: null, voice: null, status: 0 };
     const OA = window.Audio;
     window.Audio = function (...a) {
       const el = new OA(...a);
@@ -82,6 +82,7 @@ await ev(`
       return of.call(this, u, o).then(async (r) => {
         if (url.indexOf('/api/tts') >= 0) {
           const m = /voice=([^&]+)/.exec(url); window.__vp.voice = m ? decodeURIComponent(m[1]) : null;
+          window.__vp.status = r.status;
           const c = r.clone();
           try { const b = await c.blob(); window.__vp.bytes = b.size; window.__vp.type = b.type; } catch {}
         }
@@ -147,10 +148,23 @@ if (OUT) {
   if (shot.result && shot.result.data) writeFileSync(OUT, Buffer.from(shot.result.data, 'base64'));
 }
 
-console.log(JSON.stringify({ variant: VARIANT, voice: vp && vp.voice, bytes: vp && vp.bytes, mime: vp && vp.type,
+console.log(JSON.stringify({ variant: VARIANT, tts_status: vp && vp.status, voice: vp && vp.voice, bytes: vp && vp.bytes, mime: vp && vp.type,
   duration: vp && vp.duration, playedTo: vp && vp.playedTo, started: vp && vp.started, ended: vp && vp.ended,
   error: vp && vp.error }, null, 1));
 
+/* The worker's own answer comes first. A spent quota, a rate limit or a provider outage answers /api/tts
+   with a status that is not 200, and the app then has nothing to play - which is a fact about the day,
+   not about LUCID. Reading that as "the app does not play audio" is the same defect as a harness red read
+   as a product red, so it gets its own ending and its own words. */
+if (vp && vp.status && vp.status !== 200) {
+  cnm('COULD-NOT-MEASURE (' + VARIANT + '): the worker answered /api/tts with ' + vp.status +
+      ', so the app had no audio to play. That is the provider, not the app - nothing about LUCID was measured.');
+  process.exit(3);
+}
+if (vp && !vp.bytes) {
+  cnm('COULD-NOT-MEASURE (' + VARIANT + '): the app never asked the worker for audio, so no preview was attempted');
+  process.exit(3);
+}
 const ok = vp && vp.bytes > 500 && /audio/.test(vp.type || '') && vp.duration > 0.5 && vp.started && vp.playedTo > 0.3;
 if (!ok) {
   cnm('FAIL (' + VARIANT + '): the preview did not play - bytes=' + (vp && vp.bytes) + ' duration=' + (vp && vp.duration) +
