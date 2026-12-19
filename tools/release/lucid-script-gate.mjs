@@ -206,7 +206,12 @@ if (asJson) {
   console.log(`script-checkable: ${judged} locale(s) on the source side | values checked: ${checkedValues} | shipped values read: ${shippedValues}`);
   console.log(`wrong script: ${findings.length} value(s) - source side ${perSide.source}, shipped side ${perSide.shipped}`);
   for (const f of findings.slice(0, maxReport)) console.log(`  ${f.side} ${f.locale} slot ${f.slot} [${f.scripts.join(',')}] ${JSON.stringify(String(f.value).slice(0, 80))}`);
-  if (notShipped.length) console.log(`NOT SHIPPED: ${notShipped.length} locale(s) have a source pack and no shipped array, so the side the app reads could not be checked: ${notShipped.join(' ')}`);
+  /* The positional arrays have no reader. index.html asks for i18n/<code>.js and nothing else, and says
+     why in its own comment: the arrays "shifted with every inserted string and the interface stayed
+     English while the pack loaded cleanly". So a locale with a keyed pack and no array is not a language
+     the app cannot offer, and the missing array is not a gap - which is what this line used to imply.
+     Reported once, plainly, so the next person who counts eight stray arrays gets the answer here. */
+  if (notShipped.length) console.log(`POSITIONAL ARRAYS HAVE NO READER: ${notShipped.length} locale(s) have a keyed pack and no lucid-web/l array (${notShipped.join(' ')}). Nothing has loaded lucid-web/l since index.html began asking for i18n/<code>.js only, so this is not a missing language and the array side is not a shipped surface.`);
   if (notSourced.length) console.log(`NO SOURCE: ${notSourced.length} shipped array(s) with no source pack: ${notSourced.join(' ')}`);
   console.log(`NOT COVERED HERE: ${latinValues} value(s) in ${latinLocales} Latin-script locale(s) - no codepoint can tell Czech from Polish, so those need a model or a person, not this gate`);
 }
