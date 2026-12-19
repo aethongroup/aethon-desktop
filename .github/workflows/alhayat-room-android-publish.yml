@@ -462,22 +462,31 @@ jobs:
           gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/alhayat-room-web-deploy.yml/dispatches" \
             -f ref=main -f "inputs[reason]=feed: alhayat-room names $VERSION / $VC" >/dev/null \
             || { echo "::error::the feed was written and NOT deployed: the room deploy could not be dispatched, so the host still serves the previous feed"; exit 1; }
-          echo "dispatched the room deploy; waiting for its verdict"
-          for _ in $(seq 1 24); do
+          echo "dispatched the room deploy; the host is what decides, so the host is what is read"
+          # THE HOST ANSWERS, NOT THE RUN. 1.5.29 published, wrote its feed, dispatched the room deploy and was
+          # called a failed cut because that deploy finished five minutes after a six-minute window closed - the
+          # host was serving the new row while this step was reporting that it might not be. A run's conclusion
+          # is a fact about the run; whether a student is offered the new version is a fact about the host, and
+          # only the second one is what this step exists to know. So it reads version.json until the row it
+          # wrote is the row being served, and keeps the red for a host that never answers with it.
+          HOST=https://alhayat-room.aethongroup.workers.dev
+          for _ in $(seq 1 60); do
             sleep 15
-            RID=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow alhayat-room-web-deploy.yml --limit 10 \
-                    --json databaseId,createdAt --jq "[.[]|select(.createdAt >= \"$SINCE\")][0].databaseId // empty" || true)
-            [ -n "${RID:-}" ] || continue
-            S=$(gh run view "$RID" --repo "$GITHUB_REPOSITORY" --json status,conclusion --jq '[.status,(.conclusion//"-")]|@tsv')
-            case "$S" in
-              completed*)
-                case "$S" in
-                  *success*) echo "feed written and deployed (room deploy run $RID)"; exit 0 ;;
-                  *) echo "::error::the feed was written and NOT deployed: the room deploy (run $RID) ended $S, so the host still serves the previous feed"; exit 1 ;;
-                esac ;;
-            esac
+            SERVED=$(curl -fsS -m 20 "$HOST/version.json" 2>/dev/null \
+              | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d.get("version",""),d.get("sha256",""))' 2>/dev/null || true)
+            SV=${SERVED%% *}; SS=${SERVED##* }
+            if [ "$SV" = "$VERSION" ] && [ "$SS" = "$SHA" ]; then
+              RID=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow alhayat-room-web-deploy.yml --limit 10 \
+                      --json databaseId,createdAt,status,conclusion \
+                      --jq "[.[]|select(.createdAt >= \"$SINCE\")][0] | \"\(.databaseId) \(.status)/\(.conclusion)\"" 2>/dev/null || true)
+              echo "feed written and deployed: $HOST/version.json serves $SV with sha256 ${SS:0:12}, the row this run wrote (room deploy: ${RID:-not found yet})"
+              if [ -n "${RID:-}" ] && ! printf '%s' "$RID" | grep -q 'success'; then
+                echo "NOTE: that deploy's own run says '$RID', and the host serves the new row anyway - the host is the evidence, and the run is named here so nobody reads the red as a lost feed"
+              fi
+              exit 0
+            fi
           done
-          echo "::error::the feed was written and NOT deployed: the room deploy did not finish within six minutes, so whether the host serves it is unknown - treat it as not deployed"
+          echo "::error::the feed was written and NOT deployed: after fifteen minutes $HOST/version.json still answers '${SERVED:-nothing}', so a student is not being offered $VERSION"
           exit 1
       - name: Every secret this run needed was read through the guard
         if: always()
