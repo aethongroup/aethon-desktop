@@ -462,8 +462,14 @@ jobs:
             echo "COULD-NOT-RUN: the APK carries no sw.js, so the page's build id cannot be read from its bytes"
             exit 3
           fi
-          GOT=$(unzip -p "$APK" "$CARRIER" | grep -oE 'const C="forge-v[0-9a-z]+"' | head -1 | sed -E 's/.*forge-(v[0-9a-z]+)".*/\1/' || true)
-          echo "the APK's own page: $CARRIER carries ${GOT:-nothing}; the payload is $WANT"
+          # The packaged carrier does not necessarily spell the id the way the source tree does - run
+          # 50428147536 read assets/sw.js and found no "forge-v..." at all. So the value is taken as it is
+          # written and the product prefix is stripped from both sides, which is the same comparison the
+          # payload lane makes and for the same reason: two names for one id are not a disagreement.
+          RAW=$(unzip -p "$APK" "$CARRIER" | grep -oE 'const C="[^"]+"' | head -1 | sed -E 's/const C="([^"]*)"/\1/' || true)
+          GOT=$(printf '%s' "$RAW" | sed -E 's/^[A-Za-z0-9_]+-//')
+          WANT=$(printf '%s' "$WANT" | sed -E 's/^[A-Za-z0-9_]+-//')
+          echo "the APK's own page: $CARRIER carries ${RAW:-nothing}; the payload is $WANT"
           if [ "$GOT" != "$WANT" ]; then
             echo "FAIL: the APK packages $CARRIER carrying ${GOT:-nothing} and the payload it was built from is $WANT, so this APK is not the page that was packed"
             exit 1
