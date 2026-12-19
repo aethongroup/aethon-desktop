@@ -107,4 +107,6 @@ jobs:
             /tmp/cx-signed.png
             /tmp/cx-home.png
             /tmp/cx-home-bottom.png
+            /tmp/cx-cold.log
+            /tmp/cx-bottom.log
           if-no-files-found: ignore

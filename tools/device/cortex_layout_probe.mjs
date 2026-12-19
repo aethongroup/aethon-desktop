@@ -36,7 +36,7 @@ const probe = `
       var pages = [].slice.call(document.querySelectorAll('.pg-page'));
       var per = pages.map(function (p) { return p.querySelectorAll('.app-icon').length; });
       var cols = wrap ? getComputedStyle(wrap).getPropertyValue('--pcols').trim() : '-';
-      var out = 'layout-gate mode=' + (localStorage.getItem('omni.homeScroll') || 'unset') +
+      var out = 'layout-gate mode=' + String(localStorage.getItem('omni.homeScroll') || 'unset').replace(/"/g, '') +
                 ' pages=' + pages.length + ' perPage=' + (per.join(',') || '-') + ' cols=' + cols;
       if (dock) out += ' dockTop=' + Math.round(dock.getBoundingClientRect().top);
       if (grid) {
