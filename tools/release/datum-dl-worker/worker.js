@@ -1406,8 +1406,15 @@ function jsonOut(obj, status, cacheControl) {
          account's 33,220 Worker requests, at a flat ~1,400 an hour right through the night, which is
          steady polling and not our CI. A hundred apps asking one question in a minute should cost one
          request, not a hundred. A caller that must see its own write passes ?refresh=1 and gets no-store,
-         which is stated at each of those call sites rather than guessed here. */
-      "cache-control": cacheControl || "public, max-age=30, s-maxage=60",
+         which is stated at each of those call sites rather than guessed here.
+         RAISED TO 900 SECONDS on 2026-12-19, on a measurement rather than a hunch: 19 Dec carried 50,102
+         Worker requests by 13:08Z against a 100,000 daily ceiling, aethon-dl took 95.3% of them, and the
+         free plan was exhausted on 8 Dec at 17:05. Sixty seconds of edge cache on a document that changes
+         a few times a day leaves almost every poll reaching this Worker. Fifteen minutes does not: the
+         feed regenerates on a thirty-minute schedule, so the lag it adds is inside a window that already
+         exists. A read that must not come from the cache passes ?refresh=1 - and note that a ?cb= random
+         query parameter does NOT bypass this cache, because the cache key is the origin and pathname. */
+      "cache-control": cacheControl || "public, max-age=30, s-maxage=900",
       "access-control-allow-origin": "*"
     }
   });
@@ -2653,8 +2660,10 @@ function countRequest(env, request, res, started) {
    invocations on this project in nine hours, about 1.33 a second, from route walks and update checks
    asking the same questions over and over.
 
-   s-maxage here is deliberately the same 60 seconds the browser was already told: it buys roughly 60x
-   fewer invocations on a polled route without making a release any slower to appear than it already is.
+   s-maxage here is 900 seconds (was 60 until 2026-12-19, for the reason given in jsonOut: 95.3% of a
+   50,102-request day was this Worker, and sixty seconds of cache left nearly every poll reaching it). The
+   browser is still told max-age=30, so a client that polls still sees a new release quickly once the edge
+   document moves; the edge is what stops paying for the poll.
    Three answers are never cached: ?refresh=1 (no-store, by design), a stale answer (x-dl-stale), and
    anything that is not a 200. A release landing inside the 60 seconds is served one generation late at
    worst, which is the same window the header has claimed since the route was written.
@@ -2701,7 +2710,7 @@ function cdnCache(path, res, method) {
     if (res.headers.get("x-dl-stale")) return res;
     if (/no-store/.test(res.headers.get("cache-control") || "")) return res;
     var h = new Headers(res.headers);
-    h.set("Cloudflare-CDN-Cache-Control", "public, s-maxage=60");
+    h.set("Cloudflare-CDN-Cache-Control", "public, s-maxage=900");
     return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
   } catch (e) {
     return res;
