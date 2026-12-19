@@ -65,7 +65,7 @@
       "icon": "icon.icns",
       "identity": null,
       "category": "public.app-category.utilities",
-      "artifactName": "CORTEX-macOS-${arch}.${ext}"
+      "artifactName": "CORTEX-macOS-${version}-${arch}.${ext}"
     },
     "linux": {
       "target": [
