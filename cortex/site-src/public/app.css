@@ -841,7 +841,18 @@ body[data-dock="top"] .pg-wrap { margin-bottom: 8px; margin-top: 90px; }
 .pg-wrap .pg-page { padding-top: 2px; }
 /* v2.9: keep the last lines clear of the fixed dock */
 #screen { scroll-padding-bottom: 140px; }
-body[data-ui="phone"] .home.os:not(.pg-mode) { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
+body[data-ui="phone"] .home.os:not(.pg-mode) { padding-bottom: 16px; }
+
+/* Short viewports: the dock already sits outside the scroll area (see the #screen rule above), so what is
+   left at rest is the grid being taller than the space it has - the last row is clipped by the scroll edge
+   mid-tile, which reads exactly like a row behind the dock. The emulator panel is ~714 CSS px of viewport
+   and six rows at the 58px glyph did not fit. Under 760px the glyph and the name shrink so the rows do:
+   46px glyph, 10.5px name, six rows and the header inside 618px. Above that height nothing changes. */
+@media (max-height: 760px) {
+  body[data-ui="phone"] .home.os .os-grid .ai-glyph { width: 46px; height: 46px; font-size: 22px; }
+  body[data-ui="phone"] .home.os .os-grid .ai-name { font-size: 10.5px; line-height: 1.1; }
+  body[data-ui="phone"] .home.os .os-grid { row-gap: 2px; }
+}
 /* Six rows have to clear the floating dock at rest. On 2026-12-10 the launcher's last row of names sat
    behind it on every phone size he named - at 412x915 the label bottoms were 14px under the dock and at
    360x800 the whole row was - because the grid stretched to the bottom of the home (flex 1 1 auto) and
@@ -1386,7 +1397,7 @@ body[data-ui="desktop"] #screen { bottom: calc(52px + var(--sab)); }
 body[data-ui="phone"] #screen { inset: 0 !important; padding: var(--sat) var(--sar) var(--sab) var(--sal); }
 body[data-ui="phone"] .window.sheet { inset: var(--sat) var(--sar) var(--sab) var(--sal) !important; }
 body[data-ui="phone"] .os-dock { bottom: calc(14px + var(--sab)); }
-body[data-ui="phone"] .home.os:not(.pg-mode) { padding-bottom: calc(104px + var(--sab)); }
+body[data-ui="phone"] .home.os:not(.pg-mode) { padding-bottom: 16px; }
 
 /* v5.139 — landscape phone layout. In landscape the phone is ~390px tall: the home grid used to run
    under the top bar and behind the floating dock. Here the scrolling area ends above the dock strip,
