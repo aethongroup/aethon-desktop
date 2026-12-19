@@ -51,6 +51,18 @@ adb install -r -g "$APK" 2>&1 | tail -1
 adb shell pm list packages 2>/dev/null | tr -d '\r' | grep -qx "package:$PKG" \
   || { echo "FAIL: the APK is not installed as $PKG, so nothing below measures the app"; exit 1; }
 
+# THE LAUNCHER COMPONENT, AS THE PACKAGE DECLARES IT. `.MainActivity` is relative to the class's own
+# package, and this product's applicationId (com.aethon.omniverse.full) is not it: the activity is
+# com.aethon.omniverse.MainActivity. Two probe runs launched `com.aethon.omniverse.full/.MainActivity`
+# and the guest answered "Activity class ... does not exist" - the app never started, every tree was
+# the launcher, and the probe's own row said the app never came to the front. Resolved on the device,
+# from the installed package, so no second copy of the component name can drift.
+ACT=$(adb shell cmd package resolve-activity --brief -c android.intent.category.LAUNCHER "$PKG" 2>/dev/null | tr -d '\r' | tail -1)
+case "$ACT" in
+  "$PKG"/*) echo "== launcher $ACT" ;;
+  *) echo "FAIL: the installed package does not resolve a launcher activity (got '$ACT'), so nothing below measures the app"; exit 1 ;;
+esac
+
 ui_dump() { # $1 = name; prints the byte size of the tree
   adb shell uiautomator dump /sdcard/at360.xml >/dev/null 2>&1
   adb shell cat /sdcard/at360.xml 2>/dev/null | tr -d '\r' > "$OUT/ui-$1.xml"
@@ -154,7 +166,7 @@ finish_case() {
 
 launch() { # $1 = label
   local started total
-  started=$(adb shell am start -W -n "$PKG/.MainActivity" 2>&1 | tr -d '\r')
+  started=$(adb shell am start -W -n "$ACT" 2>&1 | tr -d '\r')
   printf '%s\n' "$started" > "$OUT/am-start-$1.txt"
   total=$(printf '%s\n' "$started" | sed -n 's/^TotalTime: //p' | head -1)
   note "am start TotalTime=${total:-not reported} ms"
