@@ -22,6 +22,14 @@ import { execFileSync } from 'node:child_process';
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf('--' + k); return i >= 0 ? argv[i + 1] : d; };
 const has = (k) => argv.includes('--' + k);
+/* A STEP CONSUMES THIS SCRIPT, SO IT SPEAKS IN ONE MACHINE-READABLE LINE WHEN ASKED. Measured 2026-12-19: the
+   downloads-page record step ran this with --json, read stdout as JSON, got prose, and failed the run with "the
+   recorder wrote no deployment id" on a deployment that had recorded itself correctly. A script whose result is
+   parsed by another step prints that result as data - one JSON line on stdout, on every exit path, success or
+   not - and keeps the human sentence for the log, on stderr. Two tools coupled by English is a coupling that
+   breaks the first time someone improves a sentence. */
+const JSON_OUT = has('json');
+const say = (...a) => (JSON_OUT ? console.error(...a) : console.log(...a));
 
 const surface = opt('surface', '');
 const deployment = opt('deployment-id', '');
@@ -29,6 +37,16 @@ const commit = opt('commit', process.env.GITHUB_SHA || '');
 let runId = opt('run-id', process.env.GITHUB_RUN_ID || '');
 const workflow = opt('workflow', (process.env.GITHUB_WORKFLOW_REF || '').split('/').slice(-2, -1)[0] || '') || (surfaceRow(surface).workflow || '');
 const file = opt('file', path.join('tools', 'ci', 'surface-deployments.jsonl'));
+/* One machine-readable line on EVERY exit path, refusals included, so a caller never has to read prose. The exit
+   code still says which: 0 wrote or found the line, 1 refused with a reason, 3 could not run. */
+const RESULT = { ok: false, code: 0, surface, deployment_id: null, commit: commit || null, run_id: runId || null, workflow: workflow || null, file };
+if (JSON_OUT) {
+  process.on('exit', (code) => {
+    RESULT.ok = code === 0;
+    RESULT.code = code == null ? 0 : code;
+    process.stdout.write(JSON.stringify(RESULT) + '\n');
+  });
+}
 /* A local deploy is recorded as what it is. It carries no run id, because there is no run, and the check
    reports it as could-not-run with the operator's name rather than passing it - the honest middle between
    refusing a product its only deploy path and letting a hand deploy look like a workflow's. */
@@ -118,16 +136,18 @@ if (VENDORED && !HOST_WATCH && !SOURCE_COMMIT) missing.push('--source-commit (th
 if (!VENDORED && SOURCE_COMMIT) missing.push('--source-commit (tools/ci/surfaces.json does not mark ' + surface + ' as vendored, so a product commit here would be a second name for the same commit)');
 if (HOST_WATCH && !FROM_HOST && !FROM_WORKER_DOC) missing.push('--from-host or --from-worker-doc (a host watch records what the host says, and nothing else)');
 if (missing.length) {
-  console.log(`COULD-NOT-RUN: nothing was written, because the line would not be verifiable without ${missing.join(', ')}`);
+  say(`COULD-NOT-RUN: nothing was written, because the line would not be verifiable without ${missing.join(', ')}`);
   process.exit(3);
 }
 
 let STAMPED = false;
 let deploymentId = deployment;
 let deploymentCommit = commit;
+RESULT.deployment_id = deploymentId || null;
+RESULT.commit = deploymentCommit || null;
 if (FROM_HOST) {
   if (!cfToken || !account) {
-    console.log('COULD-NOT-RUN: --from-host needs CF_API_TOKEN and CLOUDFLARE_ACCOUNT_ID, and this run holds neither');
+    say('COULD-NOT-RUN: --from-host needs CF_API_TOKEN and CLOUDFLARE_ACCOUNT_ID, and this run holds neither');
     process.exit(3);
   }
   const url = `https://api.cloudflare.com/client/v4/accounts/${account}/pages/projects/${project}/deployments?env=production&per_page=1`;
@@ -160,7 +180,7 @@ if (FROM_HOST) {
     }
   }
   if (!d) {
-    console.log(`COULD-NOT-RUN: the host did not name a newest production deployment for ${project} (${r.status}), so nothing was recorded`);
+    say(`COULD-NOT-RUN: the host did not name a newest production deployment for ${project} (${r.status}), so nothing was recorded`);
     process.exit(3);
   }
   const meta = (d.deployment_trigger && d.deployment_trigger.metadata) || {};
@@ -180,14 +200,14 @@ if (FROM_HOST) {
     const inLocal = lineFor(local);
     const inRemote = lineFor(remote);
     if (inLocal || inRemote) {
-      console.log(`verified: ${surface} deployment ${want} is in the record (${inLocal ? 'this tree' : 'origin/main only'}) - written by the ship, not by this step`);
+      say(`verified: ${surface} deployment ${want} is in the record (${inLocal ? 'this tree' : 'origin/main only'}) - written by the ship, not by this step`);
       process.exit(0);
     }
-    console.log(`FAIL: ${surface} is serving deployment ${want} on commit ${hostCommit.slice(0, 12)} and no line for it exists in ${file} or on origin/main. The ship is supposed to write the line immediately after its upload returns, so this deployment shipped without one.`);
+    say(`FAIL: ${surface} is serving deployment ${want} on commit ${hostCommit.slice(0, 12)} and no line for it exists in ${file} or on origin/main. The ship is supposed to write the line immediately after its upload returns, so this deployment shipped without one.`);
     process.exit(1);
   }
   if (!hostCommit) {
-    console.log(`COULD-NOT-RUN: the host records no commit for deployment ${d.id} on ${project}, so nothing here proves it is this run's - pass --deployment-id with the id wrangler printed`);
+    say(`COULD-NOT-RUN: the host records no commit for deployment ${d.id} on ${project}, so nothing here proves it is this run's - pass --deployment-id with the id wrangler printed`);
     process.exit(3);
   }
   /* A host watch has no run to compare against: the host's newest production deployment IS the fact it is
@@ -204,7 +224,7 @@ if (FROM_HOST) {
   const hostIsSource = !!(VENDORED && SOURCE_COMMIT && hostCommit
     && hostCommit.slice(0, Math.min(hostCommit.length, SOURCE_COMMIT.length)) === SOURCE_COMMIT.slice(0, Math.min(hostCommit.length, SOURCE_COMMIT.length)));
   if (hostIsSource) {
-    console.log(`note: the host names ${hostCommit.slice(0, 12)}, which is this run's source commit, so the deployment was made from the product tree and the deploying commit is ${String(commit).slice(0, 12)}`);
+    say(`note: the host names ${hostCommit.slice(0, 12)}, which is this run's source commit, so the deployment was made from the product tree and the deploying commit is ${String(commit).slice(0, 12)}`);
   }
   if (!HOST_WATCH && !hostIsSource && hostCommit.slice(0, n) !== commit.slice(0, n)) {
     const created = d.created_on || '';
@@ -217,10 +237,10 @@ if (FROM_HOST) {
          deploy had failed - which are opposite verdicts. A deployment created after this run started is another
          run's, and the line now says so and says what to do about it. */
       const landedUnder = created && RUN_STARTED && created >= RUN_STARTED;
-      console.log(`COULD-NOT-RUN: the newest deployment on ${project} is ${d.id} on commit ${hostCommit.slice(0, 12)}, and this run is for ${commit.slice(0, 12)} - nothing was recorded, because recording it would claim a deployment this run did not make (created ${created || 'at an unknown time'}, run window ${RUN_STARTED || '?'}..${RUN_FINISHED || '?'}). ${landedUnder ? `That deployment was created after this run started, so another run deployed this project on top of this one: nothing here says this run's deploy failed. Re-run it, or read the run that made ${d.id}.` : 'It was created before this run started, so the project had already moved before this run deployed anything.'}`);
+      say(`COULD-NOT-RUN: the newest deployment on ${project} is ${d.id} on commit ${hostCommit.slice(0, 12)}, and this run is for ${commit.slice(0, 12)} - nothing was recorded, because recording it would claim a deployment this run did not make (created ${created || 'at an unknown time'}, run window ${RUN_STARTED || '?'}..${RUN_FINISHED || '?'}). ${landedUnder ? `That deployment was created after this run started, so another run deployed this project on top of this one: nothing here says this run's deploy failed. Re-run it, or read the run that made ${d.id}.` : 'It was created before this run started, so the project had already moved before this run deployed anything.'}`);
       process.exit(3);
     }
-    console.log(`note: the host names ${hostCommit.slice(0, 12)}, not this run's ${commit.slice(0, 12)}, and the deployment was created inside this run's window - recording it as this run's stamp commit`);
+    say(`note: the host names ${hostCommit.slice(0, 12)}, not this run's ${commit.slice(0, 12)}, and the deployment was created inside this run's window - recording it as this run's stamp commit`);
     STAMPED = true;
   }
   deploymentId = d.id;
@@ -234,22 +254,22 @@ if (FROM_WORKER_DOC) {
     .then(async (x) => ({ ok: x.ok, status: x.status, body: await x.json().catch(() => null) }))
     .catch((e) => ({ ok: false, status: 0, body: String(e) }));
   if (!r.ok || !r.body) {
-    console.log(`COULD-NOT-RUN: the Worker's own document at ${docUrl} answered ${r.status} and no JSON, so which deployment the host serves was not read and nothing was recorded`);
+    say(`COULD-NOT-RUN: the Worker's own document at ${docUrl} answered ${r.status} and no JSON, so which deployment the host serves was not read and nothing was recorded`);
     process.exit(3);
   }
   const hostCommit = String(r.body.commit || '');
   const hostBuild = String(r.body.build || '');
   if (!hostCommit) {
-    console.log(`COULD-NOT-RUN: the document at ${docUrl} names no commit, so it cannot be tied to a run - a Worker record needs the commit the host was built from, not just its build name`);
+    say(`COULD-NOT-RUN: the document at ${docUrl} names no commit, so it cannot be tied to a run - a Worker record needs the commit the host was built from, not just its build name`);
     process.exit(3);
   }
   if (!hostBuild) {
-    console.log(`COULD-NOT-RUN: the document at ${docUrl} names no build, so there is no id to record for this deployment`);
+    say(`COULD-NOT-RUN: the document at ${docUrl} names no build, so there is no id to record for this deployment`);
     process.exit(3);
   }
   const n = HOST_WATCH ? 0 : Math.min(hostCommit.length, commit.length);
   if (!HOST_WATCH && hostCommit.slice(0, n) !== commit.slice(0, n)) {
-    console.log(`COULD-NOT-RUN: the Worker serves the document built from ${hostCommit.slice(0, 12)} (${hostBuild}) and this run is for ${commit.slice(0, 12)} - nothing was recorded, because recording it would claim a deployment this run did not make`);
+    say(`COULD-NOT-RUN: the Worker serves the document built from ${hostCommit.slice(0, 12)} (${hostBuild}) and this run is for ${commit.slice(0, 12)} - nothing was recorded, because recording it would claim a deployment this run did not make`);
     process.exit(3);
   }
   deploymentId = hostBuild;
@@ -285,7 +305,7 @@ if (HOST_WATCH && ROW.repo && ROW.repo !== (process.env.GITHUB_REPOSITORY || '')
    a log that needs a token to read - so the next person would have had to guess between four causes. The annotation
    costs nothing and makes the clock's own answer readable from outside. */
 if (HOST_WATCH && ROW.repo && !runId && hostRunNote) {
-  console.log(`::warning title=no run named for ${surface}::${surface}: ${hostRunNote.replace(/^; /, '')}`);
+  say(`::warning title=no run named for ${surface}::${surface}: ${hostRunNote.replace(/^; /, '')}`);
 }
 
 const line = JSON.stringify({
@@ -321,7 +341,7 @@ if (fs.existsSync(file)) {
   rows.forEach((l, i) => {
     try { const j = JSON.parse(l); if (j.deployment_id === deploymentId) { hit = i; hadRun = !!j.run_id; } } catch {}
   });
-  if (hit >= 0 && !(runId && !hadRun)) { console.log(`already recorded: ${surface} deployment ${deploymentId} is in ${file}, so nothing was added`); process.exit(0); }
+  if (hit >= 0 && !(runId && !hadRun)) { say(`already recorded: ${surface} deployment ${deploymentId} is in ${file}, so nothing was added`); process.exit(0); }
   /* A line that named no run can be UPGRADED in place, once, when the run becomes knowable. The clock wrote
      "its deploy run lives in <repo>" for every cross-repository surface; now that it can read that repository it
      would otherwise be refused by the one-line-per-deployment rule and the record would keep the weaker line
@@ -329,11 +349,11 @@ if (fs.existsSync(file)) {
   if (hit >= 0 && runId && !hadRun) {
     rows[hit] = line;
     fs.writeFileSync(file, rows.join('\n'));
-    console.log(`upgraded the existing line for ${surface} deployment ${deploymentId} with its run ${runId}; still one line for one deployment`);
-    console.log('commit this file with the deploy, so the record and the tree that was deployed travel together');
+    say(`upgraded the existing line for ${surface} deployment ${deploymentId} with its run ${runId}; still one line for one deployment`);
+    say('commit this file with the deploy, so the record and the tree that was deployed travel together');
     process.exit(0);
   }
 }
 fs.appendFileSync(file, line + '\n');
-console.log(`recorded ${surface} deployment ${deploymentId} on ${deploymentCommit.slice(0, 12)}${VENDORED ? ` (built from ${SOURCE_COMMIT.slice(0, 12)})` : ''} (${BY === 'local' ? `local deploy by ${OPERATOR}` : HOST_WATCH ? `read from the host${ROW.repo ? '; deployed from ' + ROW.repo : ''}${hostRunNote}` : `run ${runId}`}) in ${file}`);
-console.log('commit this file with the deploy, so the record and the tree that was deployed travel together');
+say(`recorded ${surface} deployment ${deploymentId} on ${deploymentCommit.slice(0, 12)}${VENDORED ? ` (built from ${SOURCE_COMMIT.slice(0, 12)})` : ''} (${BY === 'local' ? `local deploy by ${OPERATOR}` : HOST_WATCH ? `read from the host${ROW.repo ? '; deployed from ' + ROW.repo : ''}${hostRunNote}` : `run ${runId}`}) in ${file}`);
+say('commit this file with the deploy, so the record and the tree that was deployed travel together');

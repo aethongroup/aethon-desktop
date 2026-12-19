@@ -4312,3 +4312,24 @@ fifteen languages (bs, cs, da, et, fi, hr, hu, id, lt, lv, ms, no, sk, sl, sq), 
 "Buka bilik" (open the room), Turkish calling the room's owner "Kurucu" (founder), and Lithuanian saying
 "Patvirtinti" (confirm) for accepting a join request. No count can see those. A row read can, and it is the
 cheapest quality in the product because the same six cells are the ones every user touches first.
+
+## 2026-12-19: a tool another step consumes must print its result as data, not as a sentence
+
+Two steps broke the same way on the same evening, both because a script reported in prose and its caller tried to
+read a field out of it.
+
+- The downloads-page record step ran `record-deployment.mjs --json` and read stdout with `jq .deployment_id`. The
+  recorder wrote the line and printed "recorded datum-dl deployment 483173db-… on 606d6d58 (run 50512086331)", got no
+  JSON, and the step failed the run with "the recorder wrote no deployment id" - on a deployment that had recorded
+  itself correctly, with its line already in `tools/ci/surface-deployments.jsonl`. Run 50512086331.
+- The same shape earlier in the evening: a check that could not look borrowed the words of a pass, because the tool
+  it read had changed what it printed.
+
+The rule: a script whose output another step parses prints ONE machine-readable line on stdout - JSON, or a bare id -
+on every exit path including its refusals, and keeps the human sentence for the log, on stderr. The exit code says
+which happened (0 did the thing, 1 refused with a reason, 3 could not run), so a caller never has to read English to
+know what happened. `record-deployment.mjs --json` is the worked example: one JSON object on stdout, every sentence on
+stderr, printed from an exit hook so no early refusal can skip it.
+
+Two tools coupled by English is a coupling that breaks the first time someone improves a sentence. If a caller needs a
+value, the tool that knows the value says it as a value.

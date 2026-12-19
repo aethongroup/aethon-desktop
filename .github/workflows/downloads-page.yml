@@ -1796,7 +1796,11 @@ jobs:
           # so a jq read of .deployment_id came back empty and this step failed the run with "the recorder wrote no
           # deployment id" - a red that was wrong about the thing it named, on a deployment that had recorded itself
           # correctly. The id is a UUID in that line; the file is the fallback, read for the newest line this surface.
-          REC_ID=$(printf '%s' "$out" | grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' | head -1 || true)
+          REC_ID=$(printf '%s' "$out" | jq -r '.deployment_id // empty' 2>/dev/null || true)
+          # The recorder now prints one JSON line on stdout and keeps its sentences for the log, so this is a field
+          # read and not a phrase match. The UUID scan stays as a belt: if a future edit takes the JSON away again,
+          # this step still records instead of failing on a line that did its job.
+          [ -n "$REC_ID" ] || REC_ID=$(printf '%s' "$out" | grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' | head -1 || true)
           if [ -z "$REC_ID" ]; then
             REC_ID=$(grep -oE '\{"surface":"datum-dl","deployment_id":"[^"]+"' tools/ci/surface-deployments.jsonl 2>/dev/null | tail -1 | cut -d'"' -f8 || true)
           fi
