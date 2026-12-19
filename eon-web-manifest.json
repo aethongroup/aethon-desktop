@@ -3,11 +3,11 @@
   "source": {
     "repo": "aethongroup/eon",
     "path": "web/public",
-    "commit": "e62a5b33e74fb07999ebfe96210486915622a806",
-    "subject": "eon 1.12.29: the build an update can be proved against",
+    "commit": "f0e2eac0032c4245a2dd6aac097f0f5398899d2c",
+    "subject": "EON 1.12.30: the build id derived from the bytes the handler fix produced",
     "product": "eon",
-    "version": "1.12.29",
-    "build": "630b1123"
+    "version": "1.12.30",
+    "build": "1c8adcb6"
   },
   "generated_by": "tools/release/eon-web-mirror.py --source <clone> --commit <sha>",
   "note": "eon-web is a copy of aethongroup/eon web/public at this commit, not a source: edit aethongroup/eon and re-run the mirror. Nothing in this tree is written by hand, and no webfont ships - the served stylesheet references none, so eon-web/fonts was a local artifact and is not here.",
@@ -47,7 +47,7 @@
     {
       "path": "auth/index.html",
       "bytes": 12358,
-      "sha256": "a4e5e6f39906033c7e39bdd1d7d0bb443f40df84260a4d390d1b33434e1c98aa"
+      "sha256": "a106524e67e9f015243e52161f6caac4bc40f3d1073b99b31c5f46ac78d52b73"
     },
     {
       "path": "datum-mark-mono-dark.svg",
@@ -77,7 +77,7 @@
     {
       "path": "eon.js",
       "bytes": 190061,
-      "sha256": "5cabdc0eb01b7e226f8d88bddd7af1f0317495a486f9c39e18f01f7e581abce4"
+      "sha256": "11b09cf7046713500fdd35bbbf18212209eca196447dddf60ec5ddadb362915c"
     },
     {
       "path": "favicon-16.png",
@@ -637,7 +637,7 @@
     {
       "path": "index.html",
       "bytes": 25933,
-      "sha256": "da782792b85608ac36661ebcdb9b871f375570805aefc0b7946fc3ed6c80b86b"
+      "sha256": "9f2be1fc974b02f9bae71c4849416c84e148e4d8d13502b903e3101a07bc9de1"
     },
     {
       "path": "manifest.webmanifest",
@@ -647,7 +647,7 @@
     {
       "path": "sw.js",
       "bytes": 3019,
-      "sha256": "1877c30f48389534864d39d9f8e3510ebad8cf3390950e6bb02e0d2e2f6fee05"
+      "sha256": "bd9e0398ee7cf32590607d047695cb9acce42c98b057b6a3ec2b147a6b013b78"
     },
     {
       "path": "tracking-ar.js",
@@ -657,7 +657,7 @@
     {
       "path": "version.json",
       "bytes": 158,
-      "sha256": "f2d903aea97b836aa8400d35b4a7e44d416adeefa24c07890bb9cdba20573493"
+      "sha256": "bdacbe5a97f209df5e37ee8c16e4f109c455a7d1bd6fd07ded3c169188384049"
     }
   ],
   "unserved": [
