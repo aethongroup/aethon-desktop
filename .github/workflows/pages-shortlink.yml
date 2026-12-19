@@ -5,8 +5,14 @@ name: Short download link
 on:
   workflow_dispatch:
     inputs:
+      action:
+        description: 'deploy the page, or delete projects'
+        required: true
+        default: 'deploy'
+        type: choice
+        options: [deploy, delete]
       project:
-        description: 'Pages project name (the link becomes <name>.pages.dev)'
+        description: 'Pages project name (deploy), or a comma-separated list of names (delete)'
         required: true
         default: 'dl'
 jobs:
@@ -21,7 +27,23 @@ jobs:
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
         run: bash tools/ci/require-secret.sh CF_API_TOKEN --why "creating and deploying a Pages project"
+      - name: Delete the named projects
+        if: inputs.action == 'delete'
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          set -uo pipefail
+          ACCOUNT=958e5017e0e74e6858938ea978382ae9
+          for P in $(printf '%s' '${{ inputs.project }}' | tr ',' ' '); do
+            code=$(curl -sS -o /tmp/d.json -w '%{http_code}' --max-time 30 -X DELETE \
+              "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/pages/projects/$P" \
+              -H "Authorization: Bearer $CF_API_TOKEN")
+            echo "delete $P -> HTTP $code"
+            [ "$code" = 200 ] || jq -r '.errors[]? | "  " + (.code|tostring) + " " + .message' /tmp/d.json 2>/dev/null || true
+          done
+
       - name: Create the project if it does not exist, and say which happened
+        if: inputs.action == 'deploy'
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
         run: |
@@ -61,6 +83,7 @@ jobs:
             fi
           fi
       - name: Deploy the short page
+        if: inputs.action == 'deploy'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
@@ -69,6 +92,7 @@ jobs:
           npx --yes wrangler@4 pages deploy tools/release/shortlink --project-name '${{ inputs.project }}' --branch main --commit-dirty=true 2>&1 | tee /tmp/deploy.txt
           grep -qE 'Deployment complete|Uploaded|Success' /tmp/deploy.txt || { echo "FAIL: wrangler printed no success line"; exit 1; }
       - name: Read the short link back from the host
+        if: inputs.action == 'deploy'
         run: |
           set -uo pipefail
           U="https://${{ inputs.project }}.pages.dev/"
