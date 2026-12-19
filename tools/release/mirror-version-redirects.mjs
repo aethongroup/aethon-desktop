@@ -74,7 +74,7 @@ const DROPPED = /^\/dl\/\S+\s+https?:\/\/[^ ]*(?:workers\.dev|pages\.dev)\/gh\//
    rule for the long spelling and nothing for the short one; a second producer is how the alias got lost the
    first time, so it is written here and nowhere else. One line per product that has a windows route, taken
    from the table itself rather than a list kept by hand. */
-const WIN_ALIAS = /^\/version\/([a-z0-9-]+)\/win\s/;
+const WIN_ALIAS = /^\/version\/(?:[a-z0-9-]+|:p)\/win\s/;  // the splat this file writes counts as an alias line too, so a second run replaces it instead of stacking another
 /* THE PRODUCT LIST COMES FROM THE TREE, NOT FROM THE TABLE. It used to be read from
    `^/version/<product>/windows <target>` lines, and the generated table carries no such line at all:
    /version/<product>/windows is a FILE in the tree, which is why the long spelling answers 200 on the host.
@@ -100,7 +100,13 @@ const rules = (current = '', treeDir = null) => [
   // Same host, onto /dl, which is itself a static rule onto the release asset: one entry instead of 74,
   // and no Worker in the path of a download click.
   `/latest/* /dl/:splat 302`,
-  ...productsWithWindows(current, treeDir).map((p) => `/version/${p}/win /version/${p}/windows 302`),
+  /* ONE RULE, NOT ONE PER PRODUCT. Written per product it was 18 entries at the front of a table that the host
+     applies only as far as its cut - measured 2026-12-19: with the 18 lines in, downloads-page run 50516824992
+     went red on "16 alias shape(s) do not answer on https://datum-dl.pages.dev", /dl/<product>/mac, /linux and
+     /android 404ing for ferry and orion among others, because 18 new entries pushed the tail of the table past the
+     boundary. A splat answers every product now and the long spelling it points at is still the document that
+     exists, so a product with no windows row costs nothing and nothing has to be enumerated. */
+  `/version/:p/win /version/:p/windows 302`,
 ];
 /* Nothing the generator writes is superseded any more: /version, /sha256 and /latest are all facts the feed
    knows at generation time, and each one is written onto the release asset or onto our own document. The
@@ -195,9 +201,9 @@ function selfTest() {
   ok(out.some((l) => l.startsWith('/version/lucid/windows /version/lucid/windows.json 200')), 'the generated /version rule survives: the feed knows the answer, so no Function is in an update check');
   ok(out.some((l) => l.startsWith('/sha256/lucid/windows /sha256/lucid/windows.txt 200')), 'the generated /sha256 rule survives');
   ok(!out.some((l) => /^\/version\/\* /.test(l)), 'no /version splat to the Worker is written');
-  ok(out.includes('/version/lucid/win /version/lucid/windows 302'), 'the short spelling /version/<p>/win is written here, in the file that the deployed table actually comes from');
-  ok(out.filter((l) => l.startsWith('/version/lucid/win ')).length === 1, 'one alias line per product, not one per run: a duplicate source line can never fire');
-  ok(!out.some((l) => /^\/version\/(?!lucid\/win )/.test(l) && l.includes('/win ')), 'an alias is written only for a product that has a windows route, so no line points at a document that does not exist');
+  ok(out.includes('/version/:p/win /version/:p/windows 302'), 'the short spelling /version/<p>/win is written here, in the file that the deployed table actually comes from');
+  ok(out.filter((l) => l.includes('/win ')).length === 1, 'one alias line in the whole table, not one per product and not one per run');
+  ok(out.filter((l) => l.includes('/win ')).every((l) => l === '/version/:p/win /version/:p/windows 302'), 'the only alias line is the splat, so no line can point at a product that has no windows document');
   ok(out.some((l) => l.startsWith('/dl/lucid/windows https://github.com/')), 'a /dl rule naming the release asset survives: with no _worker.js it is the only thing that answers the download');
   const doorFixture = fixture + '\n/dl/eon/windows https://datum-dl.pages.dev/gh/aethongroup/aethon-desktop/eon-desktop-v1.0.0/EON.exe 302';
   const doorOut = applyRedirects(doorFixture).body.split('\n');
@@ -231,8 +237,9 @@ function selfTest() {
   writeFileSync(path.join(tree, 'version', 'lucid', 'windows'), '{}');
   const noWindowsLine = fixture.split('\n').filter((l) => !l.startsWith('/version/lucid/windows ')).join('\n');
   const fromTree = applyRedirects(noWindowsLine, tree).body.split('\n');
-  ok(fromTree.includes('/version/lucid/win /version/lucid/windows 302'), 'the short spelling is written for a product whose windows document is a FILE in the tree, which is the only shape the real table has');
-  ok(applyRedirects(noWindowsLine).body.split('\n').every((l) => !l.includes('/win ')), 'with neither a table line nor a document in the tree, no alias is written - the control that says the case above was not a coincidence');
+  ok(fromTree.includes('/version/:p/win /version/:p/windows 302'), 'the short spelling is answered for every product by one rule, whatever the tree carries');
+  ok(fromTree.filter((l) => l.includes('/win ')).length === 1, 'one entry for the whole family, not one per product: a table that grows past the host cut loses its tail, and 18 entries at the front did exactly that on 2026-12-19');
+  ok(applyRedirects(noWindowsLine).body.split('\n').filter((l) => l.includes('/win ')).length === 1, 'the rule is written whether or not a product list can be built, because a splat needs no list');
   console.log(`\nself-test: ${n} checks passed`);
 }
 
