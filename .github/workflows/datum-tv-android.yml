@@ -100,7 +100,12 @@ jobs:
               fail.append('assets/www/app.js is not in the package')
           # the updater is code the system will run: the permission and the classes
           m = z.read('AndroidManifest.xml')
+          # A binary XML string pool holds names in UTF-16LE, so an ASCII-only scan of the manifest finds
+          # nothing and the check reports a permission that is declared as missing. Measured on this lane's
+          # first successful build (run 50536373717, step 7): REQUEST_INSTALL_PACKAGES was in the manifest and
+          # this scan called it absent. Both encodings are read now.
           text = ''.join(chr(c) if 32 <= c < 127 else ' ' for c in m)
+          text += m.decode('utf-16-le', 'ignore')
           if 'REQUEST_INSTALL_PACKAGES' not in text:
               fail.append('the manifest does not declare REQUEST_INSTALL_PACKAGES, so the updater cannot install anything')
           print('assets:', len([n for n in names if n.startswith('assets/www/')]), 'files under assets/www')
