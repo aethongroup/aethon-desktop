@@ -585,10 +585,21 @@ jobs:
           # releases/488767936 answered 200, and the run after that fix still died because gh release view
           # resolves a tag through the same endpoint. A draft is exactly what this job publishes onto, so the
           # release is found the one way that cannot miss it: list the releases, match the tag name.
-          RELID=$(gh api "repos/${{ github.repository }}/releases?per_page=100" \
-                    --jq '[.[] | select(.tag_name == "${{ (inputs.tag || needs.resolve.outputs.tag) }}")][0].id')
-          test -n "$RELID" && test "$RELID" != "null" || {
-            echo "FAIL: the release could not be found by name among the repository's releases, so nothing can be read back"; exit 1; }
+          # Resolved through the shared resolver, which asks the tag endpoint first, then the listing that
+          # includes drafts, and retries because a release created a second ago may not be listed yet. On
+          # 2026-12-19 this step read the listing once, a second after `gh release create`, got nothing back
+          # and reported "the release could not be found by name" about a draft that existed (run
+          # 50484956807) - the same defect LUCID hit the same day. A failed read exits 3 and is never
+          # reported as an absent release.
+          REL_LINE=$(bash tools/release/resolve-release.sh "${{ (inputs.tag || needs.resolve.outputs.tag) }}" "${{ github.repository }}") || {
+            REL_RC=$?
+            echo "FAIL: the release ${{ (inputs.tag || needs.resolve.outputs.tag) }} could not be resolved (resolver exit $REL_RC): $REL_LINE"
+            exit $REL_RC
+          }
+          echo "   $REL_LINE"
+          RELID=$(printf '%s' "$REL_LINE" | sed -n 's/^id=\([0-9][0-9]*\).*/\1/p')
+          test -n "$RELID" || {
+            echo "FAIL: the resolver answered without an id, so nothing can be read back: $REL_LINE"; exit 1; }
           OLD=$(gh api "repos/${{ github.repository }}/releases/$RELID" \
                   --jq '.assets[].name' | grep -E '\.exe$|\.AppImage$|\.deb$|\.zip$|\.dmg$|SHA256SUMS\.txt$' || true)
           if [ -n "$OLD" ]; then
