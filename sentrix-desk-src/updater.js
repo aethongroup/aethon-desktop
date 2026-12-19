@@ -85,7 +85,7 @@ function sha256File(file) {
 }
 
 function install({ product, getView }) {
-  async function updateCheck() {
+  async function updateCheckOnce() {
     try {
       const j = JSON.parse(await getText(UPDATE_BASE + '/version/' + product + '/' + updateOs()));
       identUpdateLog('feed ' + UPDATE_BASE + '/version/' + product + '/' + updateOs() + ' lists ' + (j && j.version ? j.version : 'nothing') + '; this build is ' + app.getVersion());
@@ -98,10 +98,41 @@ function install({ product, getView }) {
     } catch (e) {
       const msg = String(e && e.message);
       // A 404 means this OS has no published build on the newest release, not that the network failed.
-      if (/http 404/.test(msg)) return { available: false, current: app.getVersion(), noRelease: true };
+    // THREE ANSWERS, NOT TWO. A host that refuses this check - 4xx/5xx, including a Cloudflare 1027 for an
+    // account at its daily ceiling - is not a machine with no network. Saying "offline" for both hid two days
+    // of failed update checks across the fleet: the app looked current, offered nothing, and wrote one line
+    // nobody read. A refusal is retried with backoff below and, if it persists, is reported as a refusal
+    // carrying its status - never as offline.
+    const st = /http (\d{3})/.exec(msg);
+    if (st && st[1] === '404') return { available: false, current: app.getVersion(), noRelease: true };
+    if (st) {
+      identUpdateLog('update check: the host refused it with HTTP ' + st[1] + ' - retrying with backoff, and this is not offline');
+      return { available: false, refused: true, status: Number(st[1]), error: msg };
+    }
+    if (/ENOTFOUND|ECONNREFUSED|EAI_AGAIN|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|timeout/i.test(msg)) {
+      identUpdateLog('update check: no network (' + msg + ')');
       return { available: false, offline: true, error: msg };
     }
+    identUpdateLog('update check: the answer was not a version document (' + msg + ')');
+    return { available: false, badAnswer: true, error: msg };
+    }
   }
+
+/* THE CHECK IS RETRIED, AND A REFUSAL IS NOT REMEMBERED AS OFFLINE. Three attempts with backoff, each recorded
+   with its status, and the last answer returned as a refusal rather than as "you have no network" - the shape
+   that let a host refusing every check look like a device that was simply offline. */
+async function updateCheck() {
+  let last = null;
+  for (let i = 1; i <= 3; i++) {
+    last = await updateCheckOnce();
+    if (!last || !last.refused) return last;
+    identUpdateLog('update check refused with HTTP ' + last.status + ' (attempt ' + i + ' of 3)');
+    if (i < 3) await new Promise(r => setTimeout(r, 400 * i * i));
+  }
+  identUpdateLog('update check: refused three times, last HTTP ' + last.status + ' - this build is unchanged and the refusal is recorded');
+  return last;
+}
+
 
   const send = (pct) => {
     try {
