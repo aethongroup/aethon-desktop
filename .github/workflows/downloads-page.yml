@@ -400,7 +400,14 @@ jobs:
       - name: Generate the feed without touching a single download link
         if: steps.sweep.outputs.behind != 'false'
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # RELEASE_TOKEN, not the job token, because this reads releases in repositories this run does not own.
+          # Measured 2026-12-19 on the lucid-android-v1.10.78 tag push (run 50501079729): the generator refused with
+          # "refusing to publish orion-iso/part-1: https://api.github.com/repos/aethongroup/orion-os/releases/tags/
+          # orion-v0.9.0-b158 did not answer" - orion-os is private and secrets.GITHUB_TOKEN reaches this repository
+          # only, so a release that had just shipped (1.10.78) could not reach the page. The download page served
+          # LUCID 1.10.77 while 1.10.78 was published. The rest of this file already uses RELEASE_TOKEN where it
+          # reads or writes across repositories; this step was the one that did not.
+          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
           VISIBILITY_CACHE: ${{ runner.temp }}/visibility.json
           # The daily rebuild reads every page of the release list. Every other run reads only back to
           # the previous generation and carries the rest, which is right for cost and wrong as a
