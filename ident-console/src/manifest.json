@@ -1016,8 +1016,8 @@
  {
   "file": "170-VERSION.mjs",
   "bytes": 22,
-  "sha256": "c4a0621100bb0f02e7ffb47905d55fbb7241bb9dfcdc5647b723e08a6ad6a37d",
-  "starts_with": "var VERSION = \"2.1.4\";"
+  "sha256": "c25499e2644b4ad2664abd1cd7bc97b75d8656856347f5c32b41038bf2d0f017",
+  "starts_with": "var VERSION = \"2.1.5\";"
  },
  {
   "file": "171-CHANGELOG_TEXT.mjs",
