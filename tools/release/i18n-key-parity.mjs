@@ -20,6 +20,10 @@
 
      node tools/release/i18n-key-parity.mjs
      node tools/release/i18n-key-parity.mjs --web lucid-web
+
+   THE DEBT RECORD IS PER PRODUCT. --debt defaults to LUCID's record, which is right only for LUCID;
+   CI passes the matching one for every product. A hand run against another tree refuses rather than
+   reporting LUCID's ~90 entries as that tree's gaps. Pass --debt <record>, or --debt none on purpose.
      node tools/release/i18n-key-parity.mjs --fault     # plant a missing key and prove the check fails
 */
 import fs from 'node:fs';
@@ -160,14 +164,31 @@ if (argv.includes('--properties-fault') || argv.includes('--self-test')) {
    and a gate that stays red for a known reason stops being read - so it cannot report the accidental
    gap it exists to catch. The debt record is the count, so an accident still fails and a fix moves
    the number in the same commit that moves the packs. */
-const DEBT_PATH = opt('debt', path.join('tools', 'release', 'i18n-key-parity-debt.json'));
+/* THE DEBT RECORD IS PER PRODUCT, AND THIS DEFAULT IS LUCID'S. CI passes --debt for every product, so a
+   workflow run is right; a hand run against another tree inherits LUCID's entries and reports ~90 gaps
+   that belong to a different product, which is a report about the wrong tree in the same words as a real
+   one. That is the destination trap in another shape: a default that is right in one place and silent
+   everywhere else. So when the record's own `owner` does not name the web tree being measured, this
+   refuses instead of defaulting - pass --debt, or pass --debt none to measure against nothing on purpose. */
+const DEBT_ARG = opt('debt');
+const DEBT_PATH = DEBT_ARG || path.join('tools', 'release', 'i18n-key-parity-debt.json');
 let debt = { entries: {} };
 /* A tree this check has never been pointed at has no record yet. That is not a failure and it is not a
    pass either: a missing record starts empty, so every short key is reported as absent from it - the
    honest first-run answer - while a record that exists and does not parse is still a failure. */
-if (fs.existsSync(DEBT_PATH)) {
+if (DEBT_ARG === 'none') {
+  console.log('note: --debt none, so this run measures the gap against nothing on purpose');
+} else if (fs.existsSync(DEBT_PATH)) {
   try { debt = JSON.parse(fs.readFileSync(DEBT_PATH, 'utf8')); }
   catch (e) { fails.push('debt record unreadable at ' + DEBT_PATH + ': ' + e.message); }
+  const owner = String(debt.owner || '');
+  const web = String(opt('web') || '');
+  if (!DEBT_ARG && owner && web && !owner.includes(web.split('/')[0]) && !web.includes(owner.split('/')[0])) {
+    console.error('FAIL: the debt record at ' + DEBT_PATH + ' belongs to "' + owner + '" and this run measures "' + web + '".');
+    console.error('      The record is per product: pass --debt <this product\'s record>, or --debt none to measure against nothing.');
+    console.error('      Refusing rather than reporting another product\'s gaps as this tree\'s.');
+    process.exit(2);
+  }
 } else {
   console.log('note: no debt record at ' + DEBT_PATH + ', so this run measures the gap with nothing recorded');
 }
