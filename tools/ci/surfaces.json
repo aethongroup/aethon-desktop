@@ -71,7 +71,10 @@
       "repo": "aethongroup/eon",
       "workflow": "",
       "doc": "https://aethon-eon.pages.dev/version.json",
-      "recorded_by": "this repository's surface-record.yml watch job: it reads the host on a clock and appends the line here, because the workflow_run listener cannot see another repository's workflows at all"
+      "recorded_by": "this repository's surface-record.yml watch job: it reads the host on a clock and appends the line here, because the workflow_run listener cannot see another repository's workflows at all",
+      "unverified_accepted_by": "the main agent (accepted in this file, 2026-12-20)",
+      "unverified_until": "2026-12-27",
+      "_unverified_note": "Accepted with an end date, not open-ended, because eon's own site-deploy cannot publish: AETHON_DESKTOP_TOKEN answers 401 and there is no CLOUDFLARE_API_TOKEN for the aeon-eon Pages project, which is a standing owner ask. On 2026-12-28 this surface goes red again if the token is still missing - an acceptance with an end date is a reminder, and one without is a way of forgetting."
     },
     {
       "surface": "alhayat-789",
