@@ -142,7 +142,7 @@ generated-tree: cortex's site tree is what its build produces|bash tools/ci/gene
 ident-changelog: the desktop version already has its in-app release notes|node sentrix-desk-src/scripts/release-notes.js "$(node -p 'require("./sentrix-desk-src/package.json").version')"|sentrix-desk-src/package.json sentrix-desk-src/CHANGELOG.md sentrix-desk-src/scripts/release-notes.js
 generated-tree: ident-web is what the console it derives from produces|node ident-web/build.mjs --check|ident-web/ ident-console/
 generated-tree: prism's language manifest is what its packs produce|bash tools/ci/generator-current.sh prism/desk-src/app/i18n -- sh -c 'cd prism/desk-src && node tools/gen-lang-manifest.mjs'|prism/desk-src/
-pipe-status: a pipeline used as a verdict reads the command it means to read|python3 tools/ci/lint-pipe-status.py|tools/ci/ .github/workflows/
+pipe-status: a pipeline used as a verdict reads the command it means to read|bash tools/ci/pipe-status-changed.sh|tools/ .github/workflows/
 # A step whose shell does not parse cannot run at all, and nothing says so until the step is executed or a
 # post-push job parses it. Measured 2026-12-14: cortex-android-build.yml carried a stray `fi` from a refactor
 # and main was red for every lane for a day, because that step only runs when publish=true. This is the same
