@@ -1,0 +1,6 @@
+{
+  "product": "datum-tv",
+  "version": "1.0.5",
+  "versionCode": 10005,
+  "note": "One number for the package. versionName is the number a person sees; versionCode must be above the 10004 that 1.0.4 carries, because 1.0.5 is a fresh install of the same applicationId (com.datum.tv) under a new signing key - Android refuses an update signed by a different key, so 1.0.4 is uninstalled first. Written here and read by app/build.gradle, so the package cannot carry a number this file does not say."
+}

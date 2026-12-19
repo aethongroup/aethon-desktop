@@ -1,0 +1,126 @@
+plugins {
+    id 'com.android.application'
+}
+
+/* The number is read, never typed here: datum-tv/android/VERSION.json is the one place the package's
+   versionName and versionCode live, and a build that disagrees with it cannot exist. */
+def versionFile = file('../VERSION.json')
+def productVersion = new groovy.json.JsonSlurper().parse(versionFile)
+def siteVersionFile = file('../../web/version.json')
+def siteVersion = siteVersionFile.exists() ? new groovy.json.JsonSlurper().parse(siteVersionFile) : [:]
+
+android {
+    namespace "com.datum.tv"
+    compileSdk 34
+
+    defaultConfig {
+        /* The same id 1.0.4 carries (read from its own manifest, 2026-12-19), so this is the same app to the
+           phone. The key is new, so Android refuses to install it over 1.0.4: the user uninstalls the old one
+           and this is a fresh install. That is decision 1 in datum-tv/LANE.md, and the cost is one uninstall. */
+        applicationId "com.datum.tv"
+        minSdk 23
+        targetSdk 34
+        versionCode productVersion.versionCode as int
+        versionName productVersion.version
+
+        /* Where the updater asks for its release row. The static route, not the Worker: measured 2026-12-19,
+           the Worker (aethon-dl.aethongroup.workers.dev) was serving a stale eon row while datum-dl.pages.dev
+           served the same row correctly, and CORTEX moved off the Worker for 429s on 2026-12-13. Both routes
+           exist; the one that answers is the one a shipped app can afford. -PfeedBase overrides it, which is
+           what the emulator proof uses. */
+        buildConfigField "String", "FEED_BASE",
+                "\"${project.findProperty('feedBase') ?: 'https://datum-dl.pages.dev'}\""
+        buildConfigField "String", "PRODUCT", '"datum-tv"'
+    }
+
+    buildFeatures { buildConfig true }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    /* The site is bundled, not downloaded at first run: an app that needs the network to show anything is an
+       app that shows an empty screen when the network is not there. version.json and build.json are left out
+       of the payload on purpose - the package's identity is assets/version.json (the schema's one path), and
+       the lane refuses assets/www/version.json as an identity carrier so nobody reintroduces the old shape. */
+    def bundled = layout.buildDirectory.dir('generated/bundledAssets')
+    sourceSets {
+        main {
+            assets.srcDirs += bundled
+        }
+    }
+
+    def keystoreProps = new Properties()
+    def keystoreFile = rootProject.file('keystore.properties')
+    if (keystoreFile.exists()) keystoreProps.load(new FileInputStream(keystoreFile))
+
+    signingConfigs {
+        release {
+            /* The key is never in this tree. CI materialises it from the vault and writes keystore.properties
+               beside this build; a build without it produces an unsigned APK, which is refused below rather
+               than published as a package nothing can update. */
+            if (keystoreProps['storeFile']) {
+                storeFile file(keystoreProps['storeFile'])
+                storePassword keystoreProps['storePassword']
+                keyAlias keystoreProps['keyAlias']
+                keyPassword keystoreProps['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+        debug {
+            applicationIdSuffix ".debug"
+            versionNameSuffix "-debug"
+        }
+    }
+}
+
+/* The payload: the site this repository builds, byte for byte, minus the two files that are not payload. */
+def bundleSite = tasks.register('bundleSite', Copy) {
+    from('../../web') {
+        exclude 'version.json'
+        exclude 'build.json'
+    }
+    into layout.buildDirectory.dir('generated/bundledAssets/www')
+}
+
+/* The identity document, written from the tree at build time so it cannot describe a different package:
+   product and version from VERSION.json, build and payload from the site's own id, commit from git. */
+def writeIdentity = tasks.register('writeIdentity') {
+    dependsOn bundleSite
+    def out = layout.buildDirectory.dir('generated/bundledAssets').get().asFile
+    def product = productVersion.product
+    def version = productVersion.version
+    def buildId = siteVersion.build ?: null
+    def commit = 'unknown'
+    try {
+        /* ProcessBuilder, not project.exec: exec at configuration time is deprecated in Gradle 8 and gone in 9,
+           and a build that breaks on a Gradle upgrade is a build nobody can trust to write this field. */
+        def p = new ProcessBuilder('git', 'rev-parse', 'HEAD').directory(rootProject.projectDir).redirectErrorStream(true).start()
+        commit = p.inputStream.text.trim()
+        p.waitFor()
+    } catch (Exception ignored) { }
+    doLast {
+        out.mkdirs()
+        def doc = [product: product, version: version, build: buildId, commit: commit, payload: buildId]
+        new File(out, 'version.json').text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(doc)) + '\n'
+    }
+}
+
+tasks.named('preBuild').configure { dependsOn writeIdentity }
+
+/* A release build with no signing config would produce an APK nobody can install over, and the lane would
+   still call it published. Refused here instead. */
+tasks.register('requireSigning') {
+    doLast {
+        if (!rootProject.file('keystore.properties').exists()) {
+            throw new GradleException('no keystore.properties: a release build of DATUM TV must be signed with the lane key, and an unsigned APK is not a release')
+        }
+    }
+}
+tasks.named('assembleRelease').configure { dependsOn requireSigning }

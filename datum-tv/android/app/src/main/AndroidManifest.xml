@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DATUM TV: a WebView over the site this repository builds, with CORTEX's updater and nothing else.
+     The five decisions this file serves are in datum-tv/LANE.md: CORTEX's shell cut down, no notifications,
+     no flavours, no splash of our own, and the identity document at assets/version.json (the schema's path),
+     never at assets/www/version.json.
+
+     leanback is REQUIRED="false" on purpose. A TV app that demands it cannot be installed on the phone that
+     holds 1.0.4, and the lane's own proof is "a phone with 1.0.4 on it finds 1.0.5 and replaces itself" -
+     requiring a TV feature would make the proof unrunnable. The launcher category is declared as well, so the
+     same package appears on a TV home screen and in a phone's app list. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The self-updater: Updater.java opens a PackageInstaller session and falls back to ACTION_VIEW with
+         application/vnd.android.package-archive. Android 8+ refuses both from an app that does not declare
+         this, so without it the updater is code the system will not run. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+    <application
+        android:label="@string/app_name"
+        android:icon="@drawable/ic_launcher"
+        android:banner="@drawable/tv_banner"
+        android:allowBackup="false"
+        android:usesCleartextTraffic="false"
+        android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize|uiMode|density">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity android:name=".BrowserActivity" android:exported="false" />
+
+        <!-- Stays after an update lands, so the system's side of "this package was replaced" is heard even
+             when the app is not in the foreground. -->
+        <receiver android:name=".AfterUpdateReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>
