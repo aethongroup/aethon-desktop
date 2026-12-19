@@ -22,6 +22,10 @@ name: Al-Mahdy site deploy
 on:
   workflow_dispatch:
     inputs:
+      destination:
+        description: "Which of ALMAHDY's recorded destinations this deploy publishes to: production or gate. Required, with no default - a destination is a fact about the product, not a choice a dispatch makes, so the value is checked against tools/android/publish-destinations.txt and a name that is not in it is refused by name. The gate store is reseeded with destination=gate; production is the ordinary case."
+        required: true
+        type: string
       note:
         description: 'what this deploy is for, recorded in the run log'
         required: false
@@ -141,6 +145,27 @@ jobs:
             --tree-version /tmp/dist/version.json \
             --tree-build "$(python3 -c "import json;print(json.load(open('/tmp/dist/version.json'))['id'])")"
 
+      - name: The destination comes from the record, not from the dispatch
+        shell: bash
+        run: |
+          set -e
+          REC=tools/android/publish-destinations.txt
+          WANT="${{ inputs.destination }}"
+          test -n "$WANT" || { echo "FAIL: no destination was named, and this lane will not guess one"; exit 1; }
+          # A blank third column means production; the word 'gate' means the gate store.
+          URL=$(awk -v want="$WANT" 'BEGIN{IGNORECASE=0} /^ALMAHDY/ { dest=($3=="gate")?"gate":"production"; if (dest==want) { print $2; exit } }' "$REC")
+          if [ -z "$URL" ]; then
+            ALLOWED=$(awk '/^ALMAHDY/ { print ($3=="gate")?"gate":"production" }' "$REC" | sort -u | tr '\n' ' ')
+            echo "FAIL: this dispatch said destination=$WANT and the record names no such destination for ALMAHDY."
+            echo "      The record allows: $ALLOWED"
+            echo "      A dispatch cannot publish to a store the record does not name."
+            exit 1
+          fi
+          PROJECT=${URL#https://}; PROJECT=${PROJECT%%.pages.dev}
+          echo "destination $WANT is $URL (project $PROJECT), read from $REC"
+          echo "PROJECT=$PROJECT" >> "$GITHUB_ENV"
+          echo "BASE=$URL" >> "$GITHUB_ENV"
+
       - name: The product's own gated deploy
         # From the product's own directory: deploy.sh calls gate/ and buildstamp.py by relative path.
         working-directory: almahdy-store-src
@@ -154,7 +179,8 @@ jobs:
         run: |
           set -e
           # --publish is the script's own switch: without it every gate runs and nothing is uploaded.
-          D=/tmp/dist bash deploy.sh --publish
+          # PROJECT and BASE come from the record, read by the step above - never typed here.
+          D=/tmp/dist PROJECT="$PROJECT" BASE="$BASE" bash deploy.sh --publish
 
       - name: Record it, so provenance can trace this surface to this run
         env:
