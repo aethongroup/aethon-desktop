@@ -132,7 +132,7 @@ jobs:
           script: |
             set -euo pipefail
             adb install -r "$GITHUB_WORKSPACE/datum-tv-debug.apk"
-            adb shell pm list packages | grep -q 'package:com.datum.tv' || { echo "FAIL: the package did not install"; exit 1; }
+            adb shell pm list packages | grep -qx 'package:com.datum.tv' || { echo "FAIL: the package did not install"; exit 1; }
             adb shell am start -W -n "$APP_ID/$MAIN_ACTIVITY" || { echo "FAIL: the activity did not start"; exit 1; }
             sleep 15
             # THE APP MUST BE THE THING ON THE GLASS. Measured 2026-12-19 (run 50537073484): the manifest named

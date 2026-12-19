@@ -74,7 +74,11 @@ android {
             signingConfig signingConfigs.release
         }
         debug {
-            applicationIdSuffix ".debug"
+            /* NO applicationIdSuffix. Measured 2026-12-19 (run 50537877930): with ".debug" the gate installed
+               com.datum.tv.debug while the workflow started com.datum.tv/com.aethon.omniverse.MainActivity, so
+               am start answered "Activity class does not exist" and the foreground assertion refused - after a
+               "pm list packages | grep package:com.datum.tv" that passed on a substring. The gate package
+               carries the real id, and the workflow's package check is an exact match now. */
             versionNameSuffix "-debug"
         }
     }
