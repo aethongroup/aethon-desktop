@@ -43,6 +43,7 @@ import { resolve } from 'node:path';
 
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const REPO = arg('repo', 'aethongroup/aethon-desktop');
+const GRACE = Number(arg('grace-seconds', '180'));
 const FEED = resolve(arg('feed', fileURLToPath(new URL('../../downloads/versions.json', import.meta.url))));
 const FAMILIES = resolve(arg('families', fileURLToPath(new URL('./router-families.json', import.meta.url))));
 const RELEASES_JSON = arg('releases-json', '');
@@ -201,9 +202,19 @@ export function check(feed, releasesByRepo, families, sources = {}, defaultRepo 
           row: `${product}/${platform}`, names: row.tag, file: row.file || '',
           newest: newest.tag, newest_file: newest.asset, published: newest.published, attached: newest.attached
         };
+        /* A release that landed in the seconds around the feed's own generation is late, not a failure.
+           The generator reads the release list and then writes its stamp a moment later, and that list is
+           eventually consistent - the same window the release resolver exists for. Measured 2026-12-19:
+           orion-android-v0.6.0 published 12:42:46Z, the feed for that event was generated 12:42:50Z and
+           named 0.5.9, and this assertion redded the site deploy at 12:50:12Z for a four-second window
+           nobody could have closed. The window is a parameter so it can be argued about in one place. */
+        const GRACE_MS = GRACE * 1000;
         const attachedAt = Date.parse(newest.attached || '') || null;
-        if (generated && attachedAt && attachedAt > generated) late.push({ ...entry, generated: feed.generated });
-        else failures.push(entry);
+        const publishedAt = Date.parse(newest.published || '') || null;
+        const newestAt = Math.max(attachedAt || 0, publishedAt || 0) || null;
+        if (generated && newestAt && newestAt > generated - GRACE_MS) {
+          late.push({ ...entry, generated: feed.generated, within_grace_seconds: GRACE });
+        } else failures.push(entry);
       }
     }
   }
@@ -478,6 +489,25 @@ function selfTest() {
     ok(/version regression/.test(outText), 'and it names the regression it set aside');
     ok(!/is not defined/.test(outText), 'and nothing in its output is a ReferenceError from the printer');
   }
+
+  /* A release that landed inside the feed's own generation window is late, not a failure - the generator
+     reads the release list a moment before it writes its stamp, and that list is eventually consistent.
+     Measured 2026-12-19: orion-android-v0.6.0 published 12:42:46Z, the feed generated 12:42:50Z named
+     0.5.9, and the site deploy redded at 12:50:12Z on a four-second window. */
+  const graceFeed = { generated: '2026-12-19T12:42:50Z', products: { lucid: { platforms: {
+    windows: { tag: 'lucid-desktop-v1.10.64', file: 'LUCID.Setup.1.10.64.exe', published: '2026-12-15T23:11:52Z' } } } } };
+  r = check(graceFeed, [
+    rel('lucid-desktop-v1.10.64', '2026-12-15T23:11:52Z', ['LUCID.Setup.1.10.64.exe']),
+    rel('lucid-desktop-v1.10.65', '2026-12-19T12:42:46Z', ['LUCID.Setup.1.10.65.exe'])
+  ], families);
+  ok(r.failures.length === 0 && r.late.length === 1 && r.late[0].newest === 'lucid-desktop-v1.10.65',
+    'a release published inside the grace window before the feed stamp is late, not a failure');
+  r = check(graceFeed, [
+    rel('lucid-desktop-v1.10.64', '2026-12-15T23:11:52Z', ['LUCID.Setup.1.10.64.exe']),
+    rel('lucid-desktop-v1.10.65', '2026-12-19T12:30:00Z', ['LUCID.Setup.1.10.65.exe'])
+  ], families);
+  ok(r.failures.length === 1 && r.late.length === 0,
+    'a release published well before the feed stamp is still a failure (' + r.failures.length + ')');
 
   console.log(`\nself-test: ${n} checks passed`);
 }
