@@ -43,6 +43,10 @@ asar_verdict() { # log-file -> could-not-run | fail
     echo fail
   fi
 }
+release_from_url() { # asset url -> "owner/repo<TAB>tag" or nothing
+  # https://github.com/<owner>/<repo>/releases/download/<tag>/<asset>
+  printf '%s' "$1" | sed -nE 's#^https://github\.com/([^/]+/[^/]+)/releases/download/([^/]+)/[^/]+$#\1\t\2#p'
+}
 unpack_kind() { # file name -> appimage | exe | deb | unknown
   case "$1" in
     *.AppImage) echo appimage ;;
@@ -69,6 +73,8 @@ if [ "${1:-}" = "--self-test" ]; then
   printf 'Error: Cannot find module electron\n' > "$TMPLOG"
   st_case "an extractor that ran and failed is a red" fail "$(asar_verdict "$TMPLOG")"
   rm -f "$TMPLOG"
+  st_case "a release download URL names its repo and tag" "aethongroup/aethon-desktop	cortex-desktop-v5.87.7" "$(release_from_url https://github.com/aethongroup/aethon-desktop/releases/download/cortex-desktop-v5.87.7/CORTEX-Setup-5.87.7-57.exe)"
+  st_case "a plain asset URL names no release" "" "$(release_from_url https://example.test/x/CORTEX-Setup.exe)"
   st_case "an AppImage is unpacked by running it" appimage "$(unpack_kind X.AppImage)"
   st_case "an .exe is compared by bytes" exe "$(unpack_kind X.exe)"
   st_case "a .deb is unpacked with ar" deb "$(unpack_kind X.deb)"
@@ -103,8 +109,30 @@ case "$(http_verdict "$code")" in
     echo "  That is the network or the origin, not a verdict about $LABEL."
     exit 3 ;;
   *)
-    echo "::error::FAIL: $URL answered HTTP $code; $NAME is not published where the record says it is"
-    exit 1 ;;
+    # A DRAFT release does not serve its assets at the public download URL to anyone - that URL answers 404
+    # for a draft that is sitting there complete. gate-lessons.md records the same shape for
+    # GET /releases/tags/<tag>, which answers 404 for a draft too, and two PRISM runs reported "the release
+    # is not there" about a draft holding eight installers. So a 404 is not yet a verdict: if this is a
+    # GitHub release URL and a token is available, read the same asset through the API and say which path
+    # was read. The byte comparison below is unchanged - this changes where the bytes come from, not what
+    # counts as a pass. Measured 2026-12-19 on cortex-desktop-v5.87.7: the draft carried
+    # CORTEX-Setup-5.87.7-57.exe, the publisher had already compared its bytes with the build's, and this
+    # guard graded the draft's 404 as "not published where the record says it is".
+    read_release="" tag=""
+    if [ -n "${GH_TOKEN:-}" ]; then read_release=$(release_from_url "$URL") || true; fi
+    if [ -n "$read_release" ]; then
+      repo=$(printf '%s' "$read_release" | cut -f1); tag=$(printf '%s' "$read_release" | cut -f2)
+      rm -f "$W/dl/$NAME"
+      if gh release download "$tag" --repo "$repo" --pattern "$NAME" -D "$W/dl" --clobber >/dev/null 2>&1 && [ -f "$W/dl/$NAME" ]; then
+        echo "note: $URL answered HTTP $code, which is what a DRAFT release's asset URL answers to anyone; the bytes were read through the API instead, from release $tag in $repo"
+      else
+        echo "::error::FAIL: $URL answered HTTP $code and $NAME could not be read from release $tag through the API either, so it is not published where the record says it is"
+        exit 1
+      fi
+    else
+      echo "::error::FAIL: $URL answered HTTP $code; $NAME is not published where the record says it is"
+      exit 1
+    fi ;;
 esac
 echo "sha256 $(sha256sum "$W/dl/$NAME" | cut -d' ' -f1)"
 

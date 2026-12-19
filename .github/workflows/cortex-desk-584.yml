@@ -809,7 +809,10 @@ jobs:
           # --built: the installer the build produced, from the artifact this job downloaded. A Windows Setup.exe
           # cannot be unpacked into a comparable tree, so publish time answers the question it can: are the
           # bytes on the release the bytes the build made. The package's contents are proven by the build job.
-          bash tools/release/guard-published.sh "$URL" "cortex-windows-$TAG" --built win/CORTEX-Setup.exe || rc=$?
+          # GH_TOKEN is here for one reason: this release is a DRAFT until the family is complete, and a draft's
+          # asset URL answers 404 to everyone. The guard reads the bytes through the API in that case and says
+          # so in its output; the byte comparison is the same one.
+          GH_TOKEN="${{ secrets.RELEASE_TOKEN }}" bash tools/release/guard-published.sh "$URL" "cortex-windows-$TAG" --built win/CORTEX-Setup.exe || rc=$?
           case "$rc" in
             0) echo "PASS: the published $ASSET carries every file its main.js loads" ;;
             3) echo "COULD-NOT-RUN: the published $ASSET could not be measured (guard-published.sh exited 3, reason above). This run does not claim the package people download is intact, and the release is already up - it needs a person, not a re-run."; exit 1 ;;
