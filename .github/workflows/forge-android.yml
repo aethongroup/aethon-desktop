@@ -438,6 +438,34 @@ jobs:
           echo "-- permissions in the built APK:"
           "$AAPT" dump permissions "$APK" | sed -n '1,20p'
           python3 tools/release/perm-audit.py "$APK" | tee /tmp/perms.txt
+
+      - name: The page inside the APK is the payload's page, read from the APK's own bytes
+        # "WHAT DOES THIS APK CARRY" IS A BYTE QUESTION, NOT A DEVICE QUESTION. Until now the only thing
+        # that read the packaged page back was the emulator gate, so a guest that ran out of tile memory
+        # could hold a correct build hostage - and on 19 December it did, seventeen times, while the APK
+        # itself was the right page. This reads the page's own build id out of the archive and compares it
+        # with the payload the build was told to pack. No device, nothing to kill.
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$GITHUB_WORKSPACE/FORGE-Android-$VERSION-release.apk"
+          WANT=$(jq -r '.web_build' "$RUNNER_TEMP/payload/payload.json" 2>/dev/null || true)
+          if [ -z "$WANT" ] || [ "$WANT" = "null" ]; then
+            echo "COULD-NOT-RUN: the payload manifest does not name its build id, so what the APK packs was not measured"
+            exit 3
+          fi
+          CARRIER=$(unzip -Z1 "$APK" | grep -E '(^|/)sw\.js$' | head -1)
+          if [ -z "$CARRIER" ]; then
+            echo "COULD-NOT-RUN: the APK carries no sw.js, so the page's build id cannot be read from its bytes"
+            exit 3
+          fi
+          GOT=$(unzip -p "$APK" "$CARRIER" | grep -oE 'const C="forge-v[0-9a-z]+"' | head -1 | sed -E 's/.*forge-(v[0-9a-z]+)".*/\1/')
+          echo "the APK's own page: $CARRIER carries ${GOT:-nothing}; the payload is $WANT"
+          if [ "$GOT" != "$WANT" ]; then
+            echo "FAIL: the APK packages $CARRIER carrying ${GOT:-nothing} and the payload it was built from is $WANT, so this APK is not the page that was packed"
+            exit 1
+          fi
+          echo "PASS: the APK packages the payload's own page ($WANT), read out of the archive"
           grep -q "READ_CONTACTS" /tmp/perms.txt && { echo "FAIL: contacts still in the built APK"; exit 1; } || true
           grep -q "SYSTEM_ALERT_WINDOW" /tmp/perms.txt && { echo "FAIL: overlay still in the built APK"; exit 1; } || true
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
