@@ -57,6 +57,15 @@ def can_run_on_windows(job):
     if isinstance(runs, list) and any("windows" in str(r).lower() for r in runs):
         return True
     matrix = (job.get("strategy") or {}).get("matrix") or {}
+    if not isinstance(matrix, dict):
+        # An expression (`${{ fromJSON(needs.plan.outputs.matrix) }}`) cannot be read statically, and this
+        # function only runs on the offline workflow text. Measured 2026-12-19 on run 50458773199: the two
+        # jobs that use that form made this line raise AttributeError, so the whole gate died with a
+        # traceback and measured nothing - install-probe-win.yml and token-reach-probe.yml.
+        # The reading is the conservative one: a job whose OS set cannot be read is treated as able to run
+        # on Windows, because missing a Windows job is the failure this gate exists to prevent, and the
+        # cost of the other direction is a step that declares `shell: bash` and did not need to.
+        return True
     for value in matrix.values():
         if isinstance(value, list):
             for item in value:
