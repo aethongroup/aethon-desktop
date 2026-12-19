@@ -82,6 +82,34 @@ if [ "$PUBLISH" != "1" ]; then
   echo "DRY RUN: every check above passed and nothing was uploaded. Pass --publish to publish $ID ($WANT)."
   exit 0
 fi
+# NEW BYTES UNDER AN OLD LABEL ARE REFUSED HERE, BEFORE THE UPLOAD.
+#
+# Every host comparison this script made until 2026-12-19 happened AFTER wrangler had uploaded - it read the
+# site back to check what had just landed, which cannot refuse anything. So a tree whose bytes had moved while
+# its label had not was uploaded and then reported, which is the shape that stranded LUCID's release on
+# 2026-12-16 and the one web-bytes-guard.sh refuses at the edge for the other products.
+#
+# The comparison is the same rule, over the two values this script already holds: $ID, derived from the built
+# tree by buildstamp.py, and $WANT, the label that tree carries. The site's answer is read from the host rather
+# than from a record, because a record is what goes stale. An unreadable host is a refusal, not a pass: a guard
+# that could not look has not answered.
+LIVE_JSON=$(curl -sS --max-time 20 "$BASE/version.json?cb=$RANDOM$$" 2>/dev/null || true)
+LIVE_ID=$(printf '%s' "$LIVE_JSON" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("id") or "")' 2>/dev/null || true)
+LIVE_B=$(printf '%s' "$LIVE_JSON" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("b") or "")' 2>/dev/null || true)
+if [ -z "$LIVE_ID" ]; then
+  echo "STOP: $BASE/version.json could not be read or names no id, so whether this tree moves the site forward is unmeasured. Nothing was uploaded."
+  exit 9
+fi
+if [ "$LIVE_ID" = "$ID" ]; then
+  echo "the site already serves $ID ($WANT); this deploy uploads the same bytes"
+elif [ "$LIVE_B" = "$WANT" ]; then
+  echo "STOP: this tree derives $ID and the site serves $LIVE_ID, and both are labelled $WANT."
+  echo "      New bytes under a label that did not move: a person cannot tell which of the two is newer, and the"
+  echo "      APK cut from this label would not be the page it names. Move the label in build.py, rebuild, then deploy."
+  exit 12
+else
+  echo "the bytes move and the label moves with them: $LIVE_ID ($LIVE_B) -> $ID ($WANT)"
+fi
 OUT=$(mktemp)
 if ! CLOUDFLARE_API_TOKEN="$(tr -d '\n' < "$TOK")" CLOUDFLARE_ACCOUNT_ID=$ACCT \
   npx -y wrangler@3 pages deploy "$D" --project-name "$PROJECT" --branch main \
