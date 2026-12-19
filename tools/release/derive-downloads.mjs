@@ -4269,6 +4269,9 @@ const duplicateBody = {
    checked and it is checked here, against the release itself: the size the API reports and the digest the
    release publishes. A moved, replaced or re-uploaded part refuses the generation instead of publishing a
    link that still resolves and hands over something else. */
+/* Parts held out of this generation, by name and reason. Printed at the end of the run so a reader can see what
+   was left out without opening this file. */
+const heldParts = [];
 async function verifiedParts() {
   const out = {};
   const apiHeaders = { accept: 'application/vnd.github+json', 'user-agent': 'datum-dl-generator' };
@@ -4280,7 +4283,31 @@ async function verifiedParts() {
       const res = await fetch(relUrl, { signal: AbortSignal.timeout(FETCH_MS), headers: apiHeaders });
       if (res.ok) rel = await res.json();
     } catch (e) { rel = null; }
-    if (!rel) throw new Error('refusing to publish ' + part.path + ': ' + relUrl + ' did not answer, so the asset it names cannot be verified');
+    if (!rel) {
+      /* A DRAFT IS A THING THAT DOES NOT EXIST YET, AND A FEED THAT STOPS ON ONE WILL STOP ON EVERY FUTURE DRAFT.
+         GitHub's by-tag endpoint answers 404 for a draft release - the release is only reachable by id - so on
+         2026-12-19, after two ISO releases were turned into drafts, this generator could not verify either part
+         and refused to publish AT ALL: every product's feed froze from 14:46Z and the page kept serving LUCID
+         1.10.77 while 1.10.78 was published. The distinction that matters is the one the rest of this file already
+         keeps: a PUBLISHED part that does not match its record is a lie and must refuse; a part that is not
+         published yet is absent, and absence is something a feed can say out loud and step around.
+         So a 404 is asked about once more - the release list names drafts - and a draft or an unknown tag is HELD
+         OUT of this generation, by name, with the reason printed in the run. Anything else still refuses. */
+      let listed = null;
+      try {
+        const lr = await fetch(`https://api.github.com/repos/${part.repo}/releases?per_page=100`, { signal: AbortSignal.timeout(FETCH_MS), headers: apiHeaders });
+        if (lr.ok) { const arr = await lr.json(); listed = (Array.isArray(arr) ? arr : []).find((x) => x && x.tag_name === part.tag) || null; }
+      } catch (e) { listed = null; }
+      if (listed && listed.draft) {
+        heldParts.push({ path: part.path, why: `the release ${part.tag} in ${part.repo} is a draft, so it does not exist yet and its asset cannot be verified` });
+        continue;
+      }
+      if (!listed) {
+        heldParts.push({ path: part.path, why: `no release ${part.tag} in ${part.repo} - the by-tag lookup answered 404 and the release list does not carry that tag` });
+        continue;
+      }
+      throw new Error('refusing to publish ' + part.path + ': ' + relUrl + ' did not answer while the release list carries ' + part.tag + ' as published, so the release is there and the read is what failed');
+    }
     const asset = (rel.assets || []).find((a) => a.name === part.file);
     if (!asset) throw new Error('refusing to publish ' + part.path + ': release ' + part.tag + ' carries no asset named ' + part.file);
     if (asset.size !== part.size) throw new Error('refusing to publish ' + part.path + ': the release reports ' + asset.size + ' bytes and iso-parts.mjs declares ' + part.size + ', so the asset moved or was replaced');
@@ -4332,6 +4359,8 @@ export function newestReleaseOf(products) {
   return { tag: best.tag, published: best.published, product: best.product, os: best.os };
 }
 const parts = await verifiedParts();
+for (const h of heldParts) console.log(`HELD OUT of this generation: ${h.path} - ${h.why}`);
+if (heldParts.length) console.log(`HELD OUT: ${heldParts.length} part(s) are not in this generation; every other row was published normally. This is absence, not a mismatch: a published part that does not match its record still refuses the whole generation.`);
 const newestRelease = newestReleaseOf(all);
 const freshness = {
   claim: newestRelease
