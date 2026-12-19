@@ -4093,3 +4093,20 @@ number it spends is one the app already claimed.
 
 Companion to the rebuild rule above: the artifact hash is not the release hash, and a page edit after a
 cut is a new release.
+
+## A fix is landed when the line is on origin/main, not when the commit exists
+
+Measured 2026-12-19, on this fleet, by me. The NUR chrome-language gate patch was committed, reported as
+landed, and was not on origin/main: a later rebase discarded the branch that carried it. The page had
+already been fixed and marked its dhikr [data-content]; the gate that reads that marker had no marker in
+it, so the row kept counting content as chrome and kept failing. The report said "landed". The file that
+runs said otherwise.
+
+So a fix is landed when the marker is read back from origin/main, in the file the job checks out - not
+"the commit exists", not "my branch has it", not "the push printed nothing". Grep the line:
+
+    gh api repos/<org>/<repo>/contents/<path> --jq '.content' | base64 -d | grep -n '<the marker>'
+
+That is the same discipline as reading the stamp out of the archive instead of trusting the build log,
+and the version out of the dmg instead of trusting the release name. It is cheap and it is the only
+version of "done" that survives a rebase.
