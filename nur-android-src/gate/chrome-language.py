@@ -80,7 +80,14 @@ JS = r"""
     t = (t || '').replace(/\s+/g, ' ').trim();
     if (!t) continue;
     if (t.length > 120) continue;          /* a long run of text is a passage, not a control */
-    seen.push({tag: e.tagName.toLowerCase(), role: e.getAttribute('role') || '', text: t.slice(0, 120)});
+    /* Whether the element carries a declared-content descendant at all. The 2026-12-19 dhikr button
+       failed with its phrase still in its text after the sweep learned to cut [data-content] out, and
+       the two possible causes are opposite: the marker is not in the packaged page, or the phrase is
+       written straight into the button rather than into a marked span. Printing this makes the next
+       red say which, instead of sending the next person to guess. */
+    var marked = 0;
+    try { marked = e.querySelectorAll ? e.querySelectorAll('[data-content]').length : 0; } catch (x) { marked = -1; }
+    seen.push({tag: e.tagName.toLowerCase(), role: e.getAttribute('role') || '', text: t.slice(0, 120), marked: marked});
   }
   var opts = [];
   var sels = document.querySelectorAll('select');
@@ -162,7 +169,7 @@ def main():
     if bad:
         print('FAIL: %d of %d chrome strings still carry Arabic characters in %s mode:' % (len(bad), len(chrome), a.lang))
         for c in bad:
-            print('  %-8s %s' % (c['tag'], c['text']))
+            print('  %-8s %s  [data-content descendants: %s]' % (c['tag'], c['text'], c.get('marked', '?')))
         print('  Each one is a string the app itself wrote and did not translate. Content is exempt; this is not content.')
         return 1
     print('PASS: all %d chrome strings are free of Arabic characters in %s mode (content exempt)' % (len(chrome), a.lang))
