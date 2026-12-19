@@ -254,7 +254,13 @@ def _selftest():
             bad += 1
 
     # The whole-document path, on a planted feed whose row says one number and whose bytes say another.
+    # THE FIXTURE MUST NOT WRITE THE REAL STATE FILE. main() records every shape it saw, so the self-test's
+    # planted product "x" was written into /downloads/watch/row-bytes-shape.json, and the next real run
+    # reported "SHAPE CHANGE x/web: was root, no longer read this generation" about a product that exists in
+    # no feed - a false alarm on the one line this check prints to catch a real re-cut (measured 2026-12-19).
+    saved_state = globals().get("STATE")
     with tempfile.TemporaryDirectory() as d:
+        globals()["STATE"] = _os.path.join(d, "row-bytes-shape.json")
         feedp = _os.path.join(d, "versions.json")
         json.dump({"generated": "2026-01-01T00:00:00Z",
                    "products": {"x": {"platforms": {"web": {"version": "1.0.0",
@@ -281,6 +287,8 @@ def _selftest():
         if rc != 0:
             print(f"FAIL selftest: a correct row exited {rc}, expected 0")
             bad += 1
+    if saved_state is not None:
+        globals()["STATE"] = saved_state
 
     if bad:
         return 1
