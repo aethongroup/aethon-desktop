@@ -159,6 +159,11 @@ else:
     except Exception:
         _op = 0.0
     chevron_shown = _chev.get('display') not in (None, 'none') and _op > 0.9
+    # WHAT "HIT-TESTABLE" MEANS HERE, so nobody later reads this as a true hit test: the probe reports the
+    # chevron's own rect and whether it is on the screen, not the element that would receive a tap at its
+    # centre. Rect inside the viewport plus painted is the evidence this gate has, and main accepted it for
+    # the 0.6.4 cut on 2026-12-19. A real hit field belongs in the probe (a page change); when it lands,
+    # this line should require it rather than treat rect-plus-visible as equivalent.
     chevron_in_screen = d.get('chevronInScreen') is True and bool(_chev.get('rect'))
     if judged >= floor:
         fit_branch = 'all-inside'
