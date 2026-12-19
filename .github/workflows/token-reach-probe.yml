@@ -1,0 +1,78 @@
+name: Which secret can reach which repository
+# One question, asked by using the credential rather than by looking at it: can this named secret read this
+# repository right now?
+#
+# Why it exists. On 2026-12-19 the REDLINE lanes stopped being able to check out aethongroup/overdrive with
+# FORGE_ORG_READ_TOKEN - "fatal: could not read Username for 'https://github.com'" - on a step that had
+# succeeded at 03:50 the same night. Nothing in the repository could answer "which secret still reaches that
+# repository", because a secret's value cannot be read back and the credential ledger did not carry an entry
+# for it. So the answer is produced the only way it can be: run git against the repository with each candidate
+# and report which one comes back with a ref.
+#
+# It never prints a token. The value goes from the secrets context into git's environment, git's output is
+# sanitised before anything is echoed, and the only thing this workflow reports is READ-OK, REFUSED, NOT-PRESENT.
+on:
+  workflow_dispatch:
+    inputs:
+      secrets:
+        description: 'comma-separated secret names to try, e.g. FORGE_ORG_READ_TOKEN,RELEASE_TOKEN'
+        required: true
+        type: string
+      repos:
+        description: 'comma-separated owner/name repositories to try them against'
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - id: m
+        shell: bash
+        env:
+          SECRETS: ${{ inputs.secrets }}
+          REPOS: ${{ inputs.repos }}
+        run: |
+          set -euo pipefail
+          python3 - "$SECRETS" "$REPOS" <<'PY' >> "$GITHUB_OUTPUT"
+          import json, sys
+          secrets = [s.strip() for s in sys.argv[1].split(',') if s.strip()]
+          repos = [r.strip() for r in sys.argv[2].split(',') if r.strip()]
+          print('matrix=' + json.dumps({'include': [{'secret': s, 'repo': r} for s in secrets for r in repos]}))
+          PY
+          echo "asking ${{ inputs.secrets }} about ${{ inputs.repos }}"
+  probe:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - name: Read ${{ matrix.repo }} with ${{ matrix.secret }}
+        shell: bash
+        env:
+          TOKEN: ${{ secrets[matrix.secret] }}
+          SECRET_NAME: ${{ matrix.secret }}
+          REPO: ${{ matrix.repo }}
+        run: |
+          set -uo pipefail
+          if [ -z "${TOKEN:-}" ]; then
+            echo "RESULT $SECRET_NAME -> $REPO: NOT-PRESENT (no such secret in this repository)"
+            exit 0
+          fi
+          out=$(GIT_TERMINAL_PROMPT=0 git ls-remote "https://x-access-token:${TOKEN}@github.com/${REPO}" HEAD 2>&1)
+          rc=$?
+          # git can echo the URL it failed on, and that URL carries the token. Nothing raw goes out.
+          safe=$(printf '%s' "$out" | sed -E 's#https://[^@ ]*@#https://***@#g' | tail -2)
+          if [ "$rc" = "0" ]; then
+            echo "RESULT $SECRET_NAME -> $REPO: READ-OK"
+          else
+            echo "RESULT $SECRET_NAME -> $REPO: REFUSED (git exit $rc)"
+            printf '%s\n' "$safe"
+          fi
