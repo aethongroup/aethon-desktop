@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# The pin row's floor, fed readings it did not have to go to a phone for.
+# The pin row's verdict, fed readings it did not have to go to a phone for.
 #
-# The case that matters is the third one: the same reading - a launcher that came
-# back with 8 tiles out of 24 seeded pins - is a FAIL on a build whose default
-# launcher carries eight tiles and a PASS on one whose default carries five. That
-# is the floor moving with the default count, and it is the whole reason this
-# judge exists: run 50532587544 read 8 tiles against the constant 9, and a build
-# whose default set grew to nine would have called the same lost pins a pass.
+# The case that matters is the fourth one: a launcher that comes back with eight
+# tiles - the same count a launcher nobody pinned carries - while the store still
+# holds all 24 seeded ids and the dock carries six plus a +18 chip. That reading
+# is a PASS, and until 2026-12-19 this row called it lost pins, because it was
+# counting tiles. The other cases keep the two failure modes apart: a store that
+# lost the ids is the WebView's storage, a store that held them while the dock
+# came back short is the dock failing to draw what it was given.
 set -u
 G=$(cd "$(dirname "$0")" && pwd)
 J="$G/pins-floor.py"
@@ -24,45 +25,49 @@ case_run() {  # <label> <json> <want exit> <must appear in the output>
   fi
 }
 
-# A launcher that came back carrying its pins.
-case_run "pins survived, 24 of 24 on an 8-tile default" \
-  '{"late_tiles":24,"soon_tiles":24,"pinned":24,"default":8}' 0 \
-  "PASS: a pinned launcher survives the app being killed"
+SEEDED24='["files","term","notes","set","mon","calc","about","edit","browser","clock","weather","privacy","product","pdf","img","media","a","b","c","d","e","f","g","h"]'
 
-# The reading run 50532587544 produced.
-case_run "the same 8 tiles on an 8-tile default is the lost-pin FAIL" \
-  '{"late_tiles":8,"soon_tiles":8,"pinned":24,"default":8}' 1 \
-  "a pinned launcher does not survive the app being killed"
+# The pins came back and the dock draws every one of them.
+case_run "every pin back on the dock, no chip needed" \
+  "{\"seeded\":$SEEDED24,\"late\":{\"tiles\":24,\"store\":$SEEDED24,\"dock\":$SEEDED24,\"chip\":null},\"soon\":{\"tiles\":24},\"default\":8}" \
+  0 "the store still holds all 24 seeded ids"
 
-# The floor moves: one reading, two defaults, two verdicts.
-case_run "8 tiles on a 5-tile default passes, because the floor moved" \
-  '{"late_tiles":8,"soon_tiles":8,"pinned":24,"default":5}' 0 \
-  "floor 6 on a 5-tile default"
-case_run "9 tiles on an 8-tile default passes on the next floor up" \
-  '{"late_tiles":9,"soon_tiles":9,"pinned":24,"default":8}' 0 \
-  "floor 9 on a 8-tile default"
-case_run "9 tiles on a 10-tile default fails, because the default grew past it" \
-  '{"late_tiles":9,"soon_tiles":9,"pinned":24,"default":10}' 1 \
-  "a launcher nobody pinned carries 10"
+# The reading run 50532587544 produced, which the old row called lost pins.
+case_run "eight tiles, store intact, six pins plus a +18 chip is a PASS" \
+  "{\"seeded\":$SEEDED24,\"late\":{\"tiles\":8,\"store\":$SEEDED24,\"dock\":[\"files\",\"term\",\"notes\",\"set\",\"mon\",\"calc\"],\"chip\":\"+18\"},\"soon\":{\"tiles\":8},\"default\":8}" \
+  0 "dock draws 6 of them plus +18"
 
-# The flush window is named, not called a defect.
-case_run "late survives and soon does not is a caveat, not a fail" \
-  '{"late_tiles":24,"soon_tiles":8,"pinned":24,"default":8}' 0 \
-  "PASS with a caveat"
+# A store that lost the ids: the WebView's storage, named as such.
+case_run "a store that came back empty is a storage failure" \
+  "{\"seeded\":$SEEDED24,\"late\":{\"tiles\":8,\"store\":null,\"dock\":[\"files\"],\"chip\":null},\"soon\":{\"tiles\":8},\"default\":8}" \
+  1 "the shell's store after the restart"
+
+# The store held them and the dock did not draw them: a different owner.
+case_run "a store that held them with a short dock is the dock's failure" \
+  "{\"seeded\":$SEEDED24,\"late\":{\"tiles\":8,\"store\":$SEEDED24,\"dock\":[\"files\",\"term\"],\"chip\":null},\"soon\":{\"tiles\":8},\"default\":8}" \
+  1 "what did not is the dock drawing them"
+
+# The tile count decides nothing: the same store and dock pass at any tile count.
+case_run "the tile count does not decide the row" \
+  "{\"seeded\":$SEEDED24,\"late\":{\"tiles\":31,\"store\":$SEEDED24,\"dock\":[\"files\",\"term\",\"notes\",\"set\",\"mon\",\"calc\"],\"chip\":\"+18\"},\"soon\":{\"tiles\":31},\"default\":8}" \
+  0 "the 10s restart came back with 31 tiles against a default launcher of 8"
 
 # A missing input is a could-not-run, never a pass.
-case_run "no default count is a could-not-run" \
-  '{"late_tiles":24,"soon_tiles":24,"pinned":24}' 3 \
-  "no default tile count"
-case_run "no late reading is a could-not-run" \
-  '{"soon_tiles":24,"pinned":24,"default":8}' 3 \
-  "no tile count after the 10s wait"
-case_run "no seeded pins is a could-not-run" \
-  '{"late_tiles":8,"soon_tiles":8,"pinned":0,"default":8}' 3 \
+case_run "no seeded ids is a could-not-run" \
+  '{"seeded":[],"late":{"tiles":8,"store":[],"dock":[],"chip":null},"soon":{"tiles":8},"default":8}' 3 \
   "seeded no pins"
-case_run "a launcher with no tiles at all is a could-not-run" \
-  '{"late_tiles":8,"soon_tiles":8,"pinned":24,"default":0}' 3 \
-  "no default count to derive a floor from"
+case_run "no 10s reading is a could-not-run" \
+  "{\"seeded\":$SEEDED24,\"soon\":{\"tiles\":8},\"default\":8}" 3 \
+  "the 10s restart gave no reading"
+case_run "no 3s reading is a could-not-run" \
+  "{\"seeded\":$SEEDED24,\"late\":{\"tiles\":8,\"store\":$SEEDED24,\"dock\":$SEEDED24,\"chip\":null},\"default\":8}" 3 \
+  "the 3s restart gave no reading"
+case_run "no default count is a could-not-run" \
+  "{\"seeded\":$SEEDED24,\"late\":{\"tiles\":8,\"store\":$SEEDED24,\"dock\":$SEEDED24,\"chip\":null},\"soon\":{\"tiles\":8}}" 3 \
+  "no default count"
+case_run "a page that raised while being read is a could-not-run" \
+  "{\"seeded\":$SEEDED24,\"late\":{\"tiles\":8,\"err\":\"pins is not defined\"},\"soon\":{\"tiles\":8},\"default\":8}" 3 \
+  "the page raised while the row read the pins"
 case_run "an empty reading is a could-not-run" \
   '' 3 \
   "passed no reading to the pin judge"

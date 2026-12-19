@@ -647,6 +647,23 @@ css:[Math.round(q.left),Math.round(q.top),Math.round(q.width),Math.round(q.heigh
     'restore-pins': ("(function(){try{if(S.settings&&S.settings.mx){delete S.settings.mx.pins;"
                      "try{save(true)}catch(e){}try{buildHomeGrid()}catch(e){}}"
                      "return 'pins restored to the app defaults';}catch(e){return 'err '+e}})()"),
+    # What a person's pins look like in the two places they can survive a kill: the shell's own store, and
+    # the dock that draws them. The grid cannot answer this. Since 2026-12-19 the launcher's tiles are the
+    # app list (index.html: HOME_APPS, eight of them) and the dock is the shortcuts, so a restarted app that
+    # carries eight tiles is the app list doing its job, not lost pins - run 50532587544 read "8 of 24 tiles"
+    # and called it lost pins for that reason. The store is read raw (S.settings.mx.pins, not pins(), which
+    # falls back to DEFPINS) so a store that lost its pins cannot hide behind that fallback, and the dock is
+    # read as the ids it drew plus the +N chip that carries the rest.
+    'pins-state': ("(function(){try{"
+                   "var raw=(S&&S.settings&&S.settings.mx&&Array.isArray(S.settings.mx.pins))?S.settings.mx.pins.slice():null;"
+                   "var d=document.getElementById('mdock');"
+                   "var dock=d?[].slice.call(d.querySelectorAll('[data-a]')).map(function(b){return b.getAttribute('data-a')}):[];"
+                   "var more=d?d.querySelector('.mdk.more'):null;"
+                   "var chip=more?String(more.textContent||'').replace(/\\s+/g,''):null;"
+                   "return JSON.stringify({store:raw,dock:dock,chip:chip,"
+                   "defpins:(typeof DEFPINS!=='undefined'?DEFPINS.slice():null),"
+                   "hasStore:!!(S&&S.settings&&S.settings.mx&&Object.prototype.hasOwnProperty.call(S.settings.mx,'pins'))});"
+                   "}catch(e){return JSON.stringify({err:''+e})}})()"),
     # The Performance panel's own state, read from the page rather than from a line a probe invents. The shell
     # keeps PERF{data,loaded,why,waiting,since} and fills it through hostCall('perfJson'), retrying on its own
     # clock; that state is what a person sees in the panel, so it is the row's subject. The "[perf] host=" line

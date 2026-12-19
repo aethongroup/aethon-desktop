@@ -2070,66 +2070,78 @@ fi
 # {"pinned":32,"tiles":31,"sh":684,"ch":380,"scrolls":true} before the kill, tiles 5 after it. That is either a
 # write that had not reached disk or a shell that does not persist pins at all, and those two have different
 # owners - a flush window versus a product defect a person would notice. One reading cannot tell them apart, so
-# it is measured twice with different waits: seed, wait, force-stop, restart, count.
+# it is measured twice with different waits: seed, wait, force-stop, restart, read.
+#
+# What it reads changed on 2026-12-19, on the ORION lane's reading of the page: the count it used to read was
+# tiles, and tiles cannot answer this. index.html builds the launcher's grid from HOME_APPS - eight apps - and
+# the dock from S.settings.mx.pins, so a restarted app carries eight tiles whether or not a person's pins
+# survived. Run 50532587544 read "8 of 24 tiles" and reported lost pins; the store still held all 24 and the
+# dock carried six plus a +18 chip. So the reading is the store and the dock, kept apart because they have
+# different owners: a store that lost its ids is the WebView's storage, a store that held them while the dock
+# came back short is the dock not drawing what it was given. The tile count is printed with the reading and
+# decides nothing.
 echo "--- do pinned tiles survive the app being killed"
-count_after_restart() {  # <seconds to wait before the kill> -> prints "<tiles> <pinned>" or nothing
-  local seed json pinned
+restart_reading() {  # <seconds to wait before the kill> -> one JSON object, or nothing
+  # Seeds the whole catalogue, waits, force-stops, restarts, and reads the two places a pin can survive in:
+  # the shell's store and the dock. The tile count is read too, and printed, but it decides nothing - the
+  # grid is the app list since 2026-12-19, so its count answers a question nobody asked here.
+  local seed before fit after
   seed=$(python3 "$G/bridges.py" pin-all 2>/dev/null || true)
-  json=$(printf '%s\n' "$seed" | grep -m1 '^{.*}$' || true)
-  pinned=$(printf '%s' "$json" | python3 -c 'import json,sys
-try: print(json.load(sys.stdin).get("pinned") or 0)
-except Exception: print(0)' 2>/dev/null || true)
+  before=$(python3 "$G/bridges.py" pins-state 2>/dev/null | grep -m1 '^{.*}$' || true)
   sleep "$1"
   adb shell am force-stop com.aethon.orion >/dev/null 2>&1 || true
   adb logcat -c >/dev/null 2>&1 || true
   adb shell am start -n com.aethon.orion/.MainActivity >/dev/null 2>&1 || true
   wait_layout >/dev/null 2>&1 || true
-  local full tiles
-  full=$(python3 "$G/bridges.py" fit 2>/dev/null || true)
-  tiles=$(printf '%s\n' "$full" | grep -m1 '^{.*}$' | python3 -c 'import json,sys
-try: print(json.load(sys.stdin).get("tiles") or 0)
-except Exception: print(0)' 2>/dev/null || true)
-  if [ "${tiles:-0}" -gt 0 ] && [ "${pinned:-0}" -gt 0 ]; then printf '%s %s' "$tiles" "$pinned"; fi
+  fit=$(python3 "$G/bridges.py" fit 2>/dev/null | grep -m1 '^{.*}$' || true)
+  after=$(python3 "$G/bridges.py" pins-state 2>/dev/null | grep -m1 '^{.*}$' || true)
+  printf '%s\n%s\n%s\n' "$before" "$fit" "$after" | python3 -c '
+import json,sys
+rows=[l for l in sys.stdin.read().splitlines() if l.strip().startswith("{")]
+def load(i):
+    try: return json.loads(rows[i]) if len(rows)>i else {}
+    except Exception: return {}
+before,fit,after=load(0),load(1),load(2)
+if "tiles" not in fit and "store" not in after: raise SystemExit(0)
+print(json.dumps({"tiles":fit.get("tiles"),"store":after.get("store"),
+                  "dock":after.get("dock") or [],"chip":after.get("chip"),
+                  "err":after.get("err"),"seeded":before.get("store") or []}))
+' || true
 }
-readable() {  # "<tiles> <pinned>" -> "<tiles> of <pinned> tiles", or nothing
-  if [ -n "$1" ]; then printf '%s of %s tiles' "${1%% *}" "${1##* }"; fi
+reading_line() {  # <json> -> one readable line, or the sentence that says it did not answer
+  printf '%s' "$1" | python3 -c '
+import json,sys
+try: d=json.load(sys.stdin)
+except Exception: print("the probe did not answer"); raise SystemExit
+if not isinstance(d,dict) or "tiles" not in d: print("the probe did not answer"); raise SystemExit
+s=d.get("store")
+print("%s tiles, store %s, dock %d%s" % (d.get("tiles"),
+      ("holds %d ids"%len(s)) if isinstance(s,list) else "holds no pins",
+      len(d.get("dock") or []), (" + "+str(d["chip"])) if d.get("chip") else ""))
+'
 }
-# The floor this row passes against is the default count the app itself reports, read here rather than
-# written down. It used to be the literal 9, on the reasoning that a default launcher carries five tiles,
-# and on 2026-12-19 the default set grew to eight: run 50532587544 read 8 tiles against that 9, one tile
-# of margin, and a build whose default set grew to nine would have called the same lost pins a PASS.
-# pins-floor.py derives the floor from the default count and pins-floor-test.sh proves the verdict moves
-# with it. A default count that does not arrive stops the row: it decides the verdict, so it is required.
-default_tiles() {  # -> prints the tile count a launcher with no pins seeded on it carries, or 0
-  python3 "$G/bridges.py" restore-pins >/dev/null 2>&1 || true
-  wait_layout >/dev/null 2>&1 || true
-  local full
-  full=$(python3 "$G/bridges.py" fit 2>/dev/null || true)
-  printf '%s\n' "$full" | grep -m1 '^{.*}$' | python3 -c 'import json,sys
-try: print(json.load(sys.stdin).get("tiles") or 0)
-except Exception: print(0)' || true
-}
-DEFAULT_TILES=$(default_tiles)
-echo "  a launcher with no pins on it carries $DEFAULT_TILES tile(s), so the floor is one more than that"
-P_SOON=$(count_after_restart 3)
-echo "  after a 3s wait:  $(readable "$P_SOON")"
-P_LATE=$(count_after_restart 10)
-echo "  after a 10s wait: $(readable "$P_LATE")"
-if [ -z "$P_SOON" ] || [ -z "$P_LATE" ]; then
-  echo "  NOT MEASURED: this row reads both restarts - the 3s one to tell a save window from lost pins, and the"
-  echo "      10s one to give the write time to land - and one of them did not answer, so nothing about pins was"
-  echo "      measured."
+P_SOON=$(restart_reading 3)
+echo "  after a 3s wait:  $(reading_line "$P_SOON")"
+P_LATE=$(restart_reading 10)
+echo "  after a 10s wait: $(reading_line "$P_LATE")"
+PINS_IN=$(printf '%s\n%s\n%s\n' "$P_SOON" "$P_LATE" "$DEFAULT_TILES" | python3 -c '
+import json,sys
+lines=[l for l in sys.stdin.read().splitlines() if l.strip()]
+def load(i):
+    try: return json.loads(lines[i]) if len(lines)>i and lines[i].startswith("{") else {}
+    except Exception: return {}
+soon,late=load(0),load(1)
+d=lines[2].strip() if len(lines)>2 else ""
+print(json.dumps({"seeded":late.get("seeded") or soon.get("seeded") or [],
+                  "late":late,"soon":soon,"default":int(d) if d.isdigit() else None}))
+')
+PINS_OUT=$(printf '%s' "$PINS_IN" | python3 "$G/pins-floor.py") && PINS_RC=0 || PINS_RC=$?
+printf '%s\n' "$PINS_OUT"
+if [ "$PINS_RC" -eq 3 ]; then
+  echo "  NOT MEASURED: the pin row could not be judged; its COULD-NOT-RUN line above says why"
   NM=1
-else
-  PINS_OUT=$(printf '{"late_tiles":%s,"soon_tiles":%s,"pinned":%s,"default":%s}' \
-    "${P_LATE%% *}" "${P_SOON%% *}" "${P_LATE##* }" "$DEFAULT_TILES" | python3 "$G/pins-floor.py") && PINS_RC=0 || PINS_RC=$?
-  printf '%s\n' "$PINS_OUT"
-  if [ "$PINS_RC" -eq 3 ]; then
-    echo "  NOT MEASURED: the pin row could not be judged; its COULD-NOT-RUN line above says why"
-    NM=1
-  elif [ "$PINS_RC" -ne 0 ]; then
-    verdict_fail "a pinned launcher does not survive the app being killed: the restarted app carries ${P_LATE%% *} of ${P_LATE##* } tiles against a default launcher of $DEFAULT_TILES, so what came back is the default set and not the pins - the reading above is the row's own"
-  fi
+elif [ "$PINS_RC" -ne 0 ]; then
+  verdict_fail "the pins a person set did not survive the app being killed - the reading above names which half failed: the store that lost the ids, or the dock that did not draw them"
 fi
 echo "  $(python3 "$G/bridges.py" restore-pins 2>/dev/null || echo 'the pins were not restored')"
 
