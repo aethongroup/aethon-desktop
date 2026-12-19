@@ -48,3 +48,31 @@ exception in the workflow.
    regex over `gh release create` called nineteen real publishers checks and four checks publishers, and a family
    batch gave a workflow a group it had deliberately not declared. Plan a sweep from the coarse reading, execute it
    from a per-file check, and say which one produced each line.
+
+## A group belongs on the job that writes, and on no other job
+
+Added 2026-12-19, after a family release lost a leg on every dispatch for a day.
+
+The rule above is about workflows. This one is about jobs inside them, and it is the same mistake one
+level down: a group that exists to protect a write had been put on every job that might have written,
+rather than on the one that does.
+
+LUCID's three desktop legs each appended the same provenance line to the release body, so each carried
+`concurrency: group: release-body-lucid`. GitHub keeps one running and one pending job per group, and a
+full-family dispatch starts three legs at once - so the third was cancelled at the second it was created,
+with zero steps, no runner and no annotation. `lucid-desktop-v1.10.78` and `-v1.10.79` each lost the linux
+leg that way and each built on a re-run once the other legs had finished. A release path that loses a leg
+on every dispatch and depends on someone noticing the red is not a release path.
+
+The line was identical on all three legs - one run id, one sha - so one writer is the same guarantee
+without the race. The write moved to the publisher job in `lucid-desktop-release.yml`, which already needs
+every leg and is the only job that publishes, and that job now holds the group alone. The legs write
+nothing to the body and hold no group.
+
+  When a group appears on more than one job, ask what it protects and whether every member performs that
+  write. A member that does not is a job being cancelled for someone else's protection. Where several jobs
+  contribute to one artifact, they publish their parts and one later job composes and writes.
+
+CORTEX has the same group name across two legs and is NOT the same case: its legs write different sections
+(`body2.md`, `body.md`) and nothing runs after both of them, so its fix is a composer, not a move. See the
+gate-lessons entry for the prerequisites.

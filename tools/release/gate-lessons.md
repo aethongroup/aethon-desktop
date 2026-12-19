@@ -4279,3 +4279,27 @@ reads as someone covering something up:
           as a person who has never seen the product, top to bottom, asking what is in the wrong language,
           the wrong place or the wrong state. Say what else was seen. A report that names only the target is
           a claim about the target, never about the frame.
+
+### CORTEX's worker sentences: what the next person needs before touching it
+
+  Added 2026-12-19, after a first pass that stopped short on purpose. Main's instruction for CORTEX is the
+  LUCID shape one step further: the code is the truth, the display renders from the code through the pack at
+  read time, existing rows are not migrated, and new rows stop carrying the English sentence.
+
+  TWO PREREQUISITES, neither established yet, and the work is not safe to start without both:
+
+  1. **Which copy deploys.** The worker exists twice in this repository -
+     `cortex/site-src/api-d1/cortex-worker.js` and `api-d1/cortex-worker.js` - and it is not recorded
+     anywhere which one is deployed or whether one is generated from the other. A DB-writing change made to
+     the wrong copy changes nothing and looks finished.
+  2. **Whether anything renders the column.** `cortex_org_risk_alerts.message` is written by the worker and
+     the client library exposes `listCloudOrganizationRiskAlerts` in `cortex/site-src/src/cloud-sync.js`,
+     but nothing in the monorepo calls it, and a code search of `aethongroup/cortex` returns no hits for
+     `riskAlerts` or `risk-alerts`. The only candidate is the auditor portal, a minified bundle - and a
+     string search of a minified file is not a read. Run it, or unpack it, and say what it renders.
+
+  WHY IT MATTERS WHICH: if nothing renders the column, the change is the write half alone and is safe. If
+  something does, the change is the pair and must land as one unit - writing a bare code like
+  `stale_pending_backlog` into a column that a console displays raw is worse than the English it replaces.
+  Stopping short and writing this down is the correct outcome; a half change would have made a console
+  speak in codes at midnight.
