@@ -1440,9 +1440,21 @@ body.narrowside #desktop > .widget .dt{display:none}
    whole, so no card is half-shown at any viewport height. Measured at 844x260 and 800x360, both before and
    after: before, the first card's top border was above the viewport and its title sliced; after, the top card
    is whole and the rest scrolls. */
-.mxw{max-height:calc(100dvh - var(--topbar,56px) - 56px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-     overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:none}
+.mxw{max-height:calc(100dvh - var(--topbar,56px) - var(--bandh,104px) - 6px - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 8px);
+     overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:none;
+     /* AND THE TOP OF THE BOX LANDS ON A CARD EDGE. A bounded box was not enough: at 800x360 the stack's own
+        top still fell mid-card, so the first thing on screen was a sliced "orion-pc" above a whole card -
+        which is the same broken look the bound was meant to remove. Snapping to the cards' own start makes
+        the first visible thing a whole card at every height, without a magic offset that would drift when the
+        gap changes. */
+     scroll-snap-type:y proximity;scroll-padding-block-start:0;
+     /* AND THE CONTENT STARTS AT THE BOX TOP. Bottom-anchored, the stack was also bottom-aligned, so when the
+        content was taller than the bound the overflow went to the TOP - which a scroll container cannot reach,
+        so the first card stayed sliced however the box was sized. Starting the content at the top puts the
+        overflow where scrolling can reach it, and the first card is whole. */
+     justify-content:flex-start;align-content:flex-start}
 .mxw::-webkit-scrollbar{display:none}
+.mxw .mwc{scroll-snap-align:start}
 .mxw .mwc{padding:7px 10px;border-radius:12px;font-size:.72em;min-width:0}
 .mxw .mwh{margin-bottom:3px}
 .mxw .mxr{padding:1px 0}
@@ -1453,6 +1465,11 @@ body.narrowside .mxw #mwsys,body.narrowside .mxw #mxnote{display:none}
    a toast is 37px, so the bottom of the screen cannot hold one without landing on the row. The phone has no
    such strip and its bottom band is measured clear at 360 and 480, so the phone keeps the bottom. */
 @media (min-width:561px){#toasts{top:calc(var(--tbar-b,var(--topbar)) + 8px);bottom:auto;flex-direction:column}}
+/* the strip above the grid is the notice's, not the grid's: the first-run toast was painted over the top row
+   and read through the Files, Notes and Terminal icons, which looks like a rendering accident rather than a
+   notice. While a toast is on screen the grid moves down by the toast's own height, so the notice sits in its
+   own space and nothing is behind it. The grid returns when the toast goes. */
+body:has(#toasts .toast) .homegrid{top:calc(56px + 28px + env(safe-area-inset-top) + 46px)!important}
 /* dock: shared bits for the ten directions */
 #mdock .msep2{display:none}
 #mdock .mtrash{display:none}
