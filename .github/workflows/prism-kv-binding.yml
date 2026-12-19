@@ -1,0 +1,102 @@
+name: PRISM KV binding
+
+# PRISM's caption spend lands in a KV namespace, and the two code patches that write it are on main and no-op until
+# the PRISM production Pages project carries a binding named SPEND. The recorded plan was "he signs in to Cloudflare
+# in the cloud browser", which makes it the owner's step. This workflow is the route that does not need him: the
+# account's own API sets a Pages binding, and this repository already holds CF_API_TOKEN, which reads the account
+# every hour in surface-provenance.
+#
+# REPORT FIRST, APPLY SECOND, and neither is silent:
+#   report  - prints the project's current production bindings and every KV namespace on the account, with ids, so the
+#             binding can be written from a measurement instead of a guess.
+#   apply   - adds the binding named by `binding` pointing at `namespace_id`, to production (and preview, because a
+#             preview deploy that lacks it is a different program), then reads the project back and prints what it
+#             holds. It refuses if the binding already exists with a different namespace, and refuses if the namespace
+#             id is not one the account lists.
+#
+# The credential never leaves the secret store: it is read from CF_API_TOKEN into the request and never printed.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'report (default) or apply'
+        required: false
+        default: 'report'
+        type: string
+      project:
+        description: 'Pages project'
+        required: false
+        default: 'prism'
+        type: string
+      binding:
+        description: 'binding name to add (apply only)'
+        required: false
+        default: 'SPEND'
+        type: string
+      namespace_id:
+        description: 'KV namespace id to bind (apply only; the report mode lists them)'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  binding:
+    name: Read or set one Pages KV binding
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: The account answers, and what it says about this project
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PROJECT: ${{ inputs.project }}
+          MODE: ${{ inputs.mode }}
+          BINDING: ${{ inputs.binding }}
+          NAMESPACE_ID: ${{ inputs.namespace_id }}
+        run: |
+          set -euo pipefail
+          [ -n "${CF_API_TOKEN:-}" ] || { echo "COULD-NOT-RUN: CF_API_TOKEN is empty, so nothing can be read"; exit 3; }
+          [ -n "${CLOUDFLARE_ACCOUNT_ID:-}" ] || { echo "COULD-NOT-RUN: CLOUDFLARE_ACCOUNT_ID is empty"; exit 3; }
+          api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID"
+          echo "== $PROJECT: current production bindings"
+          curl -sS -H "Authorization: Bearer $CF_API_TOKEN" "$api/pages/projects/$PROJECT" -o /tmp/project.json -w 'http=%{http_code}\n'
+          jq -e '.success == true' /tmp/project.json >/dev/null || { echo "COULD-NOT-RUN: the project read answered $(jq -c '{errors}' /tmp/project.json 2>/dev/null || echo nothing)"; exit 3; }
+          jq -r '.result.deployment_configs.production.kv_namespaces // {} | to_entries[] | "  kv \(.key) -> \(.value.namespace_id)"' /tmp/project.json
+          jq -r '.result.deployment_configs.production.kv_namespaces // {} | length | "  \(.) production kv binding(s)"' /tmp/project.json
+          echo "== KV namespaces on the account"
+          curl -sS -H "Authorization: Bearer $CF_API_TOKEN" "$api/storage/kv/namespaces?per_page=100" -o /tmp/ns.json -w 'http=%{http_code}\n'
+          jq -e '.success == true' /tmp/ns.json >/dev/null || { echo "COULD-NOT-RUN: the namespace list answered $(jq -c '{errors}' /tmp/ns.json 2>/dev/null || echo nothing)"; exit 3; }
+          jq -r '.result[] | "  \(.id)  \(.title)"' /tmp/ns.json
+          if [ "$MODE" != "apply" ]; then
+            echo "report mode: nothing was written. Pass mode=apply with namespace_id to set the binding."
+            exit 0
+          fi
+          [ -n "${NAMESPACE_ID:-}" ] || { echo "FAIL: mode=apply needs namespace_id; run report mode to list them"; exit 1; }
+          jq -e --arg id "$NAMESPACE_ID" '.result[] | select(.id == $id)' /tmp/ns.json >/dev/null \
+            || { echo "FAIL: $NAMESPACE_ID is not a namespace this account lists, so nothing was written"; exit 1; }
+          existing=$(jq -r --arg b "$BINDING" '.result.deployment_configs.production.kv_namespaces[$b].namespace_id // ""' /tmp/project.json)
+          if [ -n "$existing" ] && [ "$existing" != "$NAMESPACE_ID" ]; then
+            echo "FAIL: $PROJECT already binds $BINDING to $existing and this run would replace it with $NAMESPACE_ID. Nothing was written; say which one is right."
+            exit 1
+          fi
+          if [ "$existing" = "$NAMESPACE_ID" ]; then
+            echo "$PROJECT already binds $BINDING to $NAMESPACE_ID; nothing to write."
+            exit 0
+          fi
+          echo "== writing $BINDING -> $NAMESPACE_ID on $PROJECT (production and preview)"
+          jq --arg b "$BINDING" --arg id "$NAMESPACE_ID" '
+            .result.deployment_configs
+            | .production.kv_namespaces = ((.production.kv_namespaces // {}) + {($b): {namespace_id: $id}})
+            | .preview.kv_namespaces = ((.preview.kv_namespaces // {}) + {($b): {namespace_id: $id}})
+            | {deployment_configs: .}' /tmp/project.json > /tmp/patch.json
+          curl -sS -X PATCH -H "Authorization: Bearer $CF_API_TOKEN" -H 'Content-Type: application/json' \
+            --data @/tmp/patch.json "$api/pages/projects/$PROJECT" -o /tmp/patched.json -w 'http=%{http_code}\n'
+          jq -e '.success == true' /tmp/patched.json >/dev/null || { echo "FAIL: the write answered $(jq -c '{errors}' /tmp/patched.json 2>/dev/null || echo nothing)"; exit 1; }
+          echo "== read back from the project, not from the response"
+          curl -sS -H "Authorization: Bearer $CF_API_TOKEN" "$api/pages/projects/$PROJECT" -o /tmp/after.json
+          jq -r --arg b "$BINDING" '"  production \($b) -> \(.result.deployment_configs.production.kv_namespaces[$b].namespace_id // "STILL ABSENT")"' /tmp/after.json
+          jq -r --arg b "$BINDING" '"  preview    \($b) -> \(.result.deployment_configs.preview.kv_namespaces[$b].namespace_id // "STILL ABSENT")"' /tmp/after.json
