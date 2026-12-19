@@ -452,6 +452,15 @@ jobs:
           bash tools/release/cleanup-failed-publish.sh "redline-desktop-v${{ inputs.version }}" \
             --repo aethongroup/redline-downloads --glob 'redline/out/*'
 
+      - name: The release says which commit built its bytes
+        # Runs even when the publish did not: the record of what built these installers must exist whether the
+        # release went out or stopped at a gate. An unmeasurable release is annotated, not passed quietly.
+        if: always()
+        shell: bash
+        run: |
+          bash tools/release/provenance-step.sh "redline-desktop-v${{ inputs.version }}" \
+            --repo aethongroup/redline-downloads
+
       - name: The combined checksum list names every file in this release
         if: inputs.publish == 'true'
         env:

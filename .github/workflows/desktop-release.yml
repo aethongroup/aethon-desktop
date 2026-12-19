@@ -2184,6 +2184,14 @@ jobs:
 
       # A release that is public and a feed that says it is not is the failure that cost three
       # agents a night: every status green, the feed a version behind. The publish path asks.
+      - name: The release says which commit built its bytes
+        # Runs even when the publish did not. This is the shared desktop lane, so every product that publishes
+        # through it gets the provenance line the fleet's six original paths already carried.
+        if: always()
+        shell: bash
+        run: |
+          bash tools/release/provenance-step.sh "${{ inputs.tag }}" --repo "${{ github.repository }}"
+
       - name: Ask the download feed to rebuild
         if: inputs.publish == 'true'
         env:

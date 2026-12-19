@@ -120,6 +120,16 @@ jobs:
             *) echo "::error::FAIL: publish-platforms refused to publish $TAG (exit $rc), so it stays a draft rather than going public with an incomplete set"; exit "$rc" ;;
           esac
 
+      - name: The release says which commit built its bytes
+        # Runs even when the publish did not: the record of what built these installers must exist whether the
+        # release went out or stopped at a gate.
+        if: always()
+        shell: bash
+        run: |
+          TAG="${{ inputs.tag }}"
+          [ -n "$TAG" ] || TAG="cortex-desktop-v$VERSION"
+          bash tools/release/provenance-step.sh "$TAG" --repo "$GITHUB_REPOSITORY"
+
       - name: The routes agree with what was just published
         shell: bash
         env:

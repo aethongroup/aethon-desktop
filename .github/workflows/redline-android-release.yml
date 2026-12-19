@@ -371,6 +371,18 @@ jobs:
           bash tools/release/cleanup-failed-publish.sh "redline-android-v${{ inputs.version }}" \
             --repo aethongroup/redline-downloads --glob '/tmp/REDLINE-*'
 
+      - name: The release says which commit built its bytes
+        # The guard the fleet's six publishing paths already carry, on this one too. It runs even when the
+        # publish did not, so the record exists whether the release went out or stopped at a gate; a release
+        # it cannot measure is annotated loudly rather than passed quietly.
+        if: always()
+        shell: bash
+        run: |
+          bash tools/release/provenance-step.sh "redline-android-v${{ inputs.version }}" \
+            --repo aethongroup/redline-downloads \
+            --asset "REDLINE-${{ inputs.version }}-android.apk" \
+            --sidecar "REDLINE-${{ inputs.version }}-android.apk.sha256"
+
       - name: The combined checksum list names every file in this release
         # The desktop lane used to write SHA256SUMS.txt before this job had published, so the list named five files and
         # omitted the APK. The list belongs to the release, not to a lane: this writes it after both have published.
