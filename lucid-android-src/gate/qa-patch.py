@@ -45,10 +45,15 @@ else:
 if "versionCode 1" in g:
     print("build.gradle already carries the QA versionCode")
 else:
-    g2 = re.sub(r"versionCode \d+", "versionCode 1", g, count=1)
-    g2 = re.sub(r'versionName "[^"]*"', 'versionName "0.0.0-qa"', g2, count=1)
+    # ANCHORED TO THE LINE, because the first "versionCode 0" in this file is inside a comment that
+    # explains why it is 0 - a first-match substitution edited the comment and left the real line alone,
+    # and gradle went on refusing to configure while the patch printed success.
+    g2 = re.sub(r"(?m)^(\s*)versionCode \d+\s*$", r"\1versionCode 1", g, count=1)
+    g2 = re.sub(r'(?m)^(\s*)versionName "[^"]*"\s*$', r'\1versionName "0.0.0-qa"', g2, count=1)
     if g2 == g:
         sys.exit("FAIL: build.gradle has no versionCode line, so the QA variant would build as 0 and be refused")
+    if re.search(r"(?m)^\s*versionCode 0\s*$", g2):
+        sys.exit("FAIL: build.gradle still sets versionCode 0 after the patch, so the variant would be refused")
     open(gradle, "w", encoding="utf-8").write(g2)
     print("patched build.gradle: QA variant carries versionCode 1")
 

@@ -123,9 +123,11 @@ grep -q 'applicationId "com.aethon.lucidprobe"' android/app/build.gradle \
 # The version is stamped at build time and the tree carries 0 on purpose - a build that forgets to stamp
 # cannot install over anything. This probe is not a release, so it stamps its own positive value; without
 # it gradle refuses to configure and the gate reports a build failure that is about the harness, not the app.
-sed -i -E 's/versionCode [0-9]+/versionCode 1/' android/app/build.gradle
-sed -i -E 's/versionName "[^"]*"/versionName "0.0.0-probe"/' android/app/build.gradle
-grep -qE 'versionCode 1' android/app/build.gradle || { echo "FAIL: the probe's versionCode did not land in build.gradle"; exit 1; }
+# Anchored to the line: the first "versionCode 0" in build.gradle is inside the comment that explains why
+# it is 0, and a substitution that edits the comment leaves the real line at 0.
+sed -i -E 's/^([[:space:]]*)versionCode [0-9]+/\1versionCode 1/' android/app/build.gradle
+sed -i -E 's/^([[:space:]]*)versionName "[^"]*"/\1versionName "0.0.0-probe"/' android/app/build.gradle
+grep -qE '^[[:space:]]*versionCode 1' android/app/build.gradle || { echo "FAIL: the probe's versionCode did not land in build.gradle"; exit 1; }
 
 # Cleartext for 127.0.0.1 and the probe Application. Both only in this copy.
 python3 - <<'PY'

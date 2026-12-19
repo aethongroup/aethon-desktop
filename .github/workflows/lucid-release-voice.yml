@@ -51,7 +51,14 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/dl"
-          gh release download "${{ inputs.tag }}" --pattern "${{ inputs.asset }}" --dir "$RUNNER_TEMP/dl" --repo "$GITHUB_REPOSITORY"
+          # By id, through the API, because a release waiting for its gates is a DRAFT and `gh release
+          # download` cannot see one by tag: "release not found" is what run 50480511844 got while the
+          # file it was told to test was sitting there.
+          RID=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[]|select(.tag_name==\"${{ inputs.tag }}\")|.id" | head -1)
+          [ -n "$RID" ] || { echo "FAIL: no release, draft or published, carries the tag ${{ inputs.tag }}"; exit 1; }
+          AID=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RID/assets" --jq ".[]|select(.name==\"${{ inputs.asset }}\")|.id" | head -1)
+          [ -n "$AID" ] || { echo "FAIL: ${{ inputs.tag }} carries no asset named ${{ inputs.asset }}"; exit 1; }
+          gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$AID" > "$RUNNER_TEMP/dl/${{ inputs.asset }}"
           GOT=$(sha256sum "$RUNNER_TEMP/dl/${{ inputs.asset }}" | cut -d' ' -f1)
           [ "$GOT" = "${{ inputs.sha256 }}" ] || { echo "FAIL: the asset hashes to $GOT, not ${{ inputs.sha256 }}"; exit 1; }
           cp "$RUNNER_TEMP/dl/${{ inputs.asset }}" "$GITHUB_WORKSPACE/release.apk"
