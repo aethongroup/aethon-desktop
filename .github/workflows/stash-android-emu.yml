@@ -103,7 +103,11 @@ concurrency:
   # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
   # deploy that never re-runs leaves the tree ahead of the site.
   group: ${{ github.workflow }}-${{ github.sha }}
-  cancel-in-progress: true
+  # A PUBLISHER IS NEVER CANCELLED. This workflow writes to a release, so a newer arrival killing it
+  # mid-write leaves a release holding half of one run's bytes and nothing that says so. A gate may be
+  # superseded by a newer arrival of the same kind; a publisher may not, and a file that does both is a
+  # publisher (main's ruling, 2026-12-19). Concurrency still stops two of these running at once.
+  cancel-in-progress: false
 jobs:
   emu:
     # An arm64 probe dispatch asks one question about the machine and measures no product row, so it must

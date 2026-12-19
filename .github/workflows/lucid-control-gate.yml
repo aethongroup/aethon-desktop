@@ -58,8 +58,11 @@ permissions:
 
 concurrency:
   group: lucid-control-gate-${{ inputs.tag }}
-  cancel-in-progress: true
-
+  # A PUBLISHER IS NEVER CANCELLED. This workflow writes to a release, so a newer arrival killing it
+  # mid-write leaves a release holding half of one run's bytes and nothing that says so. A gate may be
+  # superseded by a newer arrival of the same kind; a publisher may not, and a file that does both is a
+  # publisher (main's ruling, 2026-12-19). Concurrency still stops two of these running at once.
+  cancel-in-progress: false
 jobs:
   # THE RETURN LEG'S AUTOMATED HALF, AS A STEP THE RELEASE PASSES THROUGH.
   # Until 15 December this proof was a run somebody remembered to dispatch: the harness existed, its green

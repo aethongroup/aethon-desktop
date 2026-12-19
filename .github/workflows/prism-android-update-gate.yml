@@ -8,8 +8,11 @@ name: PRISM Android update gate (install over the previous release, keep the dat
 # of every short page read.
 concurrency:
   group: prism-android-language-gate
-  cancel-in-progress: true
-
+  # A PUBLISHER IS NEVER CANCELLED. This workflow writes to a release, so a newer arrival killing it
+  # mid-write leaves a release holding half of one run's bytes and nothing that says so. A gate may be
+  # superseded by a newer arrival of the same kind; a publisher may not, and a file that does both is a
+  # publisher (main's ruling, 2026-12-19). Concurrency still stops two of these running at once.
+  cancel-in-progress: false
 permissions:
   # The last step writes the measured sentence into the release note, so this job needs to edit a release.
   contents: write
