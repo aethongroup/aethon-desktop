@@ -1,0 +1,61 @@
+{
+ "id": "i18n-two-jobs-allow",
+ "question": "Which label collisions did a person read and decide are correct as they stand?",
+ "measured_at": "2026-12-19",
+ "method": "One entry per collision the check reports and a reader cleared. A bare array applies in every pack; an object with locales applies only there. Each carries the reason, because an allowance without a reason is the thing this record exists to prevent. A plural pair is skipped by the rule itself, not by an entry here, so a pack whose singular word is wrong (vi chủ đề is a topic, not a thread) stays visible.",
+ "pairs": [
+  {
+   "keys": [
+    "position",
+    "location"
+   ],
+   "why": "one word covers both in these packs: where the overlay sits, and where the machine is"
+  },
+  {
+   "keys": [
+    "n/a",
+    "none"
+   ],
+   "why": "both say nothing is there; a reader sees no difference between the two cells"
+  },
+  {
+   "keys": [
+    "n/a",
+    "none",
+    "not available"
+   ],
+   "why": "the same absence across three keys, as above"
+  },
+  {
+   "keys": [
+    "not available",
+    "none"
+   ],
+   "why": "the same absence"
+  },
+  {
+   "keys": [
+    "fps",
+    "fps overlay"
+   ],
+   "why": "the overlay label contains the metric name; the short label is the metric itself"
+  },
+  {
+   "keys": [
+    "close",
+    "lock"
+   ],
+   "why": "Swahili, Kinyarwanda and Haitian Creole use one verb for shutting and locking; both buttons read correctly"
+  },
+  {
+   "keys": [
+    "settings",
+    "set"
+   ],
+   "locales": [
+    "ko"
+   ],
+   "why": "ruled 2026-12-19 by main, on the user’s behalf: which of Set and Settings moves is a product decision, left as it stands"
+  }
+ ]
+}

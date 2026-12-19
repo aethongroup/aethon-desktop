@@ -1,0 +1,650 @@
+{
+ "id": "i18n-known-wrong",
+ "question": "Which strings were read by a person, found wrong, fixed, and must not come back?",
+ "measured_at": "2026-12-19",
+ "source": "A hand read of the REDLINE 0.8.52 packs in every language a reader here could judge: 78 cells, all of them filled, so no gate counted them as anything but translated.",
+ "caveat": "This list cannot find a defect. It only refuses to let a fixed one return; the reading is the instrument, and a wrong word nobody has read yet is still invisible.",
+ "method": "Each entry names a locale, a key, the value a person rejected, and why. The gate fails when a pack carries one of those values again.",
+ "entries": [
+  {
+   "locale": "ml",
+   "key": "Settings",
+   "bad": [
+    "അയ്യപ്പം"
+   ],
+   "why": "അയ്യപ്പം is a temple offering, not a setting; the word for settings is ക്രമീകരണങ്ങൾ"
+  },
+  {
+   "locale": "ml",
+   "key": "Apply",
+   "bad": [
+    "അപേക്ഷിക്കുക"
+   ],
+   "why": "അപേക്ഷിക്കുക means to petition (as for a job); a settings Apply button wants പ്രയോഗിക്കുക"
+  },
+  {
+   "locale": "fr",
+   "key": "Apply",
+   "bad": [
+    "Postuler"
+   ],
+   "why": "Apply was translated in its petition sense (apply for a job), not its settings sense"
+  },
+  {
+   "locale": "ms",
+   "key": "Apply",
+   "bad": [
+    "Mohon"
+   ],
+   "why": "Apply was translated in its petition sense (apply for a job), not its settings sense"
+  },
+  {
+   "locale": "hi",
+   "key": "Apply",
+   "bad": [
+    "आवेदन करना"
+   ],
+   "why": "Apply was translated in its petition sense (apply for a job), not its settings sense"
+  },
+  {
+   "locale": "ur",
+   "key": "Apply",
+   "bad": [
+    "لگائیں"
+   ],
+   "why": "Apply was translated in its petition sense (apply for a job), not its settings sense"
+  },
+  {
+   "locale": "fa",
+   "key": "Apply",
+   "bad": [
+    "درخواست کنید"
+   ],
+   "why": "Apply was translated in its petition sense (apply for a job), not its settings sense"
+  },
+  {
+   "locale": "bn",
+   "key": "Apply",
+   "bad": [
+    "আবেদন করুন"
+   ],
+   "why": "Apply was translated in its petition sense (apply for a job), not its settings sense"
+  },
+  {
+   "locale": "ta",
+   "key": "Apply",
+   "bad": [
+    "விண்ணப்பிக்கவும்"
+   ],
+   "why": "Apply was translated in its petition sense (apply for a job), not its settings sense"
+  },
+  {
+   "locale": "te",
+   "key": "Apply",
+   "bad": [
+    "దరఖాస్తు చేసుకోండి"
+   ],
+   "why": "Apply was translated in its petition sense (apply for a job), not its settings sense"
+  },
+  {
+   "locale": "gu",
+   "key": "Apply",
+   "bad": [
+    "અરજી કરો"
+   ],
+   "why": "Apply was translated in its petition sense (apply for a job), not its settings sense"
+  },
+  {
+   "locale": "zh-CN",
+   "key": "Apply",
+   "bad": [
+    "申请"
+   ],
+   "why": "Apply was translated in its petition sense (apply for a job), not its settings sense"
+  },
+  {
+   "locale": "zh-TW",
+   "key": "Apply",
+   "bad": [
+    "申請"
+   ],
+   "why": "Apply was translated in its petition sense (apply for a job), not its settings sense"
+  },
+  {
+   "locale": "sv",
+   "key": "Apply",
+   "bad": [
+    "Ansök"
+   ],
+   "why": "Apply was translated in its petition sense (apply for a job), not its settings sense"
+  },
+  {
+   "locale": "da",
+   "key": "Apply",
+   "bad": [
+    "Ansøg"
+   ],
+   "why": "Apply was translated in its petition sense (apply for a job), not its settings sense"
+  },
+  {
+   "locale": "no",
+   "key": "Apply",
+   "bad": [
+    "Søk"
+   ],
+   "why": "Apply was translated in its petition sense (apply for a job), not its settings sense"
+  },
+  {
+   "locale": "sw",
+   "key": "Apply",
+   "bad": [
+    "Omba"
+   ],
+   "why": "Apply was translated in its petition sense (apply for a job), not its settings sense"
+  },
+  {
+   "locale": "gl",
+   "key": "Apply",
+   "bad": [
+    "Solicitar"
+   ],
+   "why": "Apply was translated in its petition sense (apply for a job), not its settings sense"
+  },
+  {
+   "locale": "af",
+   "key": "Apply",
+   "bad": [
+    "Doen aansoek"
+   ],
+   "why": "Apply was translated in its petition sense (apply for a job), not its settings sense"
+  },
+  {
+   "locale": "bg",
+   "key": "Apply",
+   "bad": [
+    "Кандидатствайте"
+   ],
+   "why": "Apply was translated in its petition sense (apply for a job), not its settings sense"
+  },
+  {
+   "locale": "sr",
+   "key": "Apply",
+   "bad": [
+    "Пријавите се"
+   ],
+   "why": "Apply was translated in its petition sense (apply for a job), not its settings sense"
+  },
+  {
+   "locale": "bs",
+   "key": "Apply",
+   "bad": [
+    "Prijavite se"
+   ],
+   "why": "Apply was translated in its petition sense (apply for a job), not its settings sense"
+  },
+  {
+   "locale": "mk",
+   "key": "Apply",
+   "bad": [
+    "Пријавете се"
+   ],
+   "why": "Apply was translated in its petition sense (apply for a job), not its settings sense"
+  },
+  {
+   "locale": "is",
+   "key": "Apply",
+   "bad": [
+    "Sækja um"
+   ],
+   "why": "Apply was translated in its petition sense (apply for a job), not its settings sense"
+  },
+  {
+   "locale": "tl",
+   "key": "Settings",
+   "bad": [
+    "Mga Pagkakayari"
+   ],
+   "why": "Mga Pagkakayari means capabilities; the word for settings is Setting"
+  },
+  {
+   "locale": "hu",
+   "key": "Settings",
+   "bad": [
+    "Beállítások elemre"
+   ],
+   "why": "carries a screen-reader fragment (elemre, \"to the element\") that no reader should see"
+  },
+  {
+   "locale": "hi",
+   "key": "Save",
+   "bad": [
+    "बचाना"
+   ],
+   "why": "बचाना means to rescue; a file is सहेजा जाता है"
+  },
+  {
+   "locale": "ko",
+   "key": "Save",
+   "bad": [
+    "구하다"
+   ],
+   "why": "구하다 means to rescue; 저장 is the save word, and the button form is 저장"
+  },
+  {
+   "locale": "ja",
+   "key": "Close",
+   "bad": [
+    "近い"
+   ],
+   "why": "近い is the adjective \"near\"; closing is 閉じる"
+  },
+  {
+   "locale": "hi",
+   "key": "Reset to default",
+   "bad": [
+    "वितथ पर ले जाएं"
+   ],
+   "why": "वितथ is not a Hindi word at all"
+  },
+  {
+   "locale": "ko",
+   "key": "Games",
+   "bad": [
+    "계략"
+   ],
+   "why": "계략 means a stratagem or scheme; the game word is 게임"
+  },
+  {
+   "locale": "ko",
+   "key": "Monitor",
+   "bad": [
+    "감시 장치"
+   ],
+   "why": "감시 장치 is a surveillance device; the screen is 모니터"
+  },
+  {
+   "locale": "ko",
+   "key": "Contacts",
+   "bad": [
+    "콘택트 렌즈"
+   ],
+   "why": "콘택트 렌즈 is contact lenses; the address book is 연락처"
+  },
+  {
+   "locale": "ko",
+   "key": "Power",
+   "bad": [
+    "힘"
+   ],
+   "why": "힘 is physical strength; a power state is 전원"
+  },
+  {
+   "locale": "ko",
+   "key": "Look",
+   "bad": [
+    "바라보다"
+   ],
+   "why": "바라보다 is the verb \"to look at\"; a theme is 테마"
+  },
+  {
+   "locale": "ko",
+   "key": "light",
+   "bad": [
+    "빛"
+   ],
+   "why": "빛 is illumination; the light theme is 밝은"
+  },
+  {
+   "locale": "ko",
+   "key": "Network up",
+   "bad": [
+    "네트워크 구축"
+   ],
+   "why": "네트워크 구축 means building a network; up is 연결됨"
+  },
+  {
+   "locale": "ko",
+   "key": "Assign",
+   "bad": [
+    "양수인"
+   ],
+   "why": "양수인 is the person an assignment is transferred to; the action is 지정"
+  },
+  {
+   "locale": "ko",
+   "key": "Done moving",
+   "bad": [
+    "이사 완료"
+   ],
+   "why": "이사 완료 is a house move; moving the overlay is 이동 완료"
+  },
+  {
+   "locale": "ko",
+   "key": "Applying...",
+   "bad": [
+    "신청 중..."
+   ],
+   "why": "신청 중 is applying for something; applying a setting is 적용 중..."
+  },
+  {
+   "locale": "ko",
+   "key": "Benchmark",
+   "bad": [
+    "기준"
+   ],
+   "why": "기준 is a standard; the benchmark is 벤치마크, as the pack already says in 벤치마크 실행"
+  },
+  {
+   "locale": "ko",
+   "key": "overlay",
+   "bad": [
+    "씌우다"
+   ],
+   "why": "씌우다 is the verb \"to overlay\"; the pack uses 오버레이 everywhere else"
+  },
+  {
+   "locale": "ko",
+   "key": "thread",
+   "bad": [
+    "실"
+   ],
+   "why": "실 is sewing thread; the pack already says 스레드 for threads"
+  },
+  {
+   "locale": "ko",
+   "key": "to",
+   "bad": [
+    "에게"
+   ],
+   "why": "에게 marks a person as recipient; the connector is 에"
+  },
+  {
+   "locale": "hi",
+   "key": "dark",
+   "bad": [
+    "تاریک"
+   ],
+   "why": "تاریک is Persian in Arabic script inside a Devanagari pack; it renders as a script switch in the middle of the UI"
+  },
+  {
+   "locale": "hi",
+   "key": "Position",
+   "bad": [
+    "पद"
+   ],
+   "why": "पद is a post or a job position; the place on screen is स्थिति"
+  },
+  {
+   "locale": "hi",
+   "key": "Monitor",
+   "bad": [
+    "निगरानी करना"
+   ],
+   "why": "निगरानी करना is the verb \"to keep watch\"; the screen is मॉनिटर"
+  },
+  {
+   "locale": "hi",
+   "key": "Applying...",
+   "bad": [
+    "आवेदन कर रहा हूँ..."
+   ],
+   "why": "आवेदन कर रहा हूँ is \"I am applying for a job\"; applying a setting is लागू किया जा रहा है..."
+  },
+  {
+   "locale": "hi",
+   "key": "Open settings",
+   "bad": [
+    "खुली सेटिंग"
+   ],
+   "why": "खुली सेटिंग is the adjective \"open settings\"; the action is सेटिंग खोलें"
+  },
+  {
+   "locale": "hi",
+   "key": "Overlay",
+   "bad": [
+    "उपरिशायी"
+   ],
+   "why": "उपरिशायी is a literal \"superimposed\"; the rest of the pack says ओवरले, so one screen shows two words for one thing"
+  },
+  {
+   "locale": "hi",
+   "key": "Supported",
+   "bad": [
+    "का समर्थन किया"
+   ],
+   "why": "का समर्थन किया is \"gave support to\"; the state is समर्थित"
+  },
+  {
+   "locale": "hi",
+   "key": "light",
+   "bad": [
+    "रोशनी"
+   ],
+   "why": "रोशनी is illumination; the light theme is हल्का"
+  },
+  {
+   "locale": "hi",
+   "key": "Network up",
+   "bad": [
+    "नेटवर्क ऊपर"
+   ],
+   "why": "नेटवर्क ऊपर is the word up taken literally; a live link is नेटवर्क चालू"
+  },
+  {
+   "locale": "hi",
+   "key": "thread",
+   "bad": [
+    "धागा"
+   ],
+   "why": "धागा is sewing thread; the pack already says थ्रेड for threads"
+  },
+  {
+   "locale": "hi",
+   "key": "NOT REPORTED",
+   "bad": [
+    "सूचना नहीं की"
+   ],
+   "why": "सूचना नहीं की is \"did not inform\"; the state is सूचित नहीं"
+  },
+  {
+   "locale": "ms",
+   "key": "Save",
+   "bad": [
+    "Jimat"
+   ],
+   "why": "Jimat means thrifty, to save money; a file is disimpan"
+  },
+  {
+   "locale": "ms",
+   "key": "Applying...",
+   "bad": [
+    "Memohon..."
+   ],
+   "why": "Memohon is applying for something; applying a setting is Menggunakan..."
+  },
+  {
+   "locale": "ms",
+   "key": "Network up",
+   "bad": [
+    "Rangkaian meningkat"
+   ],
+   "why": "Rangkaian meningkat says the network increased; up is hidup"
+  },
+  {
+   "locale": "ms",
+   "key": "light",
+   "bad": [
+    "ringan"
+   ],
+   "why": "ringan is light in weight; the light theme is cerah"
+  },
+  {
+   "locale": "ms",
+   "key": "Look",
+   "bad": [
+    "Tengok"
+   ],
+   "why": "Tengok is the colloquial \"look!\"; a theme is Rupa"
+  },
+  {
+   "locale": "ms",
+   "key": "Launch",
+   "bad": [
+    "Pelancaran"
+   ],
+   "why": "Pelancaran is a launch ceremony; the action is Lancar"
+  },
+  {
+   "locale": "ms",
+   "key": "Remove",
+   "bad": [
+    "Alih keluar"
+   ],
+   "why": "Alih keluar is eject; remove is Buang"
+  },
+  {
+   "locale": "bn",
+   "key": "none",
+   "bad": [
+    "কোনটি"
+   ],
+   "why": "কোনটি means \"which one\"; none is কোনোটিই না"
+  },
+  {
+   "locale": "bn",
+   "key": "Applying...",
+   "bad": [
+    "আবেদন করা হচ্ছে..."
+   ],
+   "why": "আবেদন করা হচ্ছে is applying for something; applying a setting is প্রয়োগ করা হচ্ছে..."
+  },
+  {
+   "locale": "bn",
+   "key": "dark",
+   "bad": [
+    "অন্ধকার"
+   ],
+   "why": "অন্ধকার is the noun darkness; the dark theme is গাঢ়"
+  },
+  {
+   "locale": "bn",
+   "key": "light",
+   "bad": [
+    "আলো"
+   ],
+   "why": "আলো is illumination; the light theme is হালকা"
+  },
+  {
+   "locale": "ko",
+   "key": "Apply",
+   "bad": [
+    "적용하다"
+   ],
+   "why": "the pack labels buttons with nouns (설정, 저장, 최대화, 열기); 적용하다 is the dictionary verb"
+  },
+  {
+   "locale": "ko",
+   "key": "Close",
+   "bad": [
+    "닫다"
+   ],
+   "why": "same: 닫다 is the dictionary verb, the pack uses the noun form"
+  },
+  {
+   "locale": "ko",
+   "key": "Launch",
+   "bad": [
+    "시작하다"
+   ],
+   "why": "시작하다 is the dictionary verb; the pack uses 시작"
+  },
+  {
+   "locale": "ko",
+   "key": "Lock",
+   "bad": [
+    "잠그다"
+   ],
+   "why": "잠그다 is the dictionary verb; the pack uses 잠금 in GPU 클럭 잠금"
+  },
+  {
+   "locale": "ko",
+   "key": "Refresh",
+   "bad": [
+    "새로 고치다"
+   ],
+   "why": "새로 고치다 is the dictionary verb; the noun is 새로 고침"
+  },
+  {
+   "locale": "ko",
+   "key": "Remove",
+   "bad": [
+    "제거하다"
+   ],
+   "why": "제거하다 is the dictionary verb; the noun is 제거"
+  },
+  {
+   "locale": "hi",
+   "key": "Close",
+   "bad": [
+    "बंद करना"
+   ],
+   "why": "बंद करना is the infinitive; every other hi button uses करें (खोलें, दिखाएँ, रोकें)"
+  },
+  {
+   "locale": "hi",
+   "key": "Refresh",
+   "bad": [
+    "ताज़ा करना"
+   ],
+   "why": "ताज़ा करना is the infinitive; the pack uses the करें imperative"
+  },
+  {
+   "locale": "hi",
+   "key": "Remove",
+   "bad": [
+    "निकालना"
+   ],
+   "why": "निकालना is the infinitive; imperative निकालें"
+  },
+  {
+   "locale": "hi",
+   "key": "Launch",
+   "bad": [
+    "शुरू करना"
+   ],
+   "why": "शुरू करना is the infinitive; imperative शुरू करें"
+  },
+  {
+   "locale": "hi",
+   "key": "Minimize",
+   "bad": [
+    "छोटा करना"
+   ],
+   "why": "छोटा करना is the infinitive; imperative छोटा करें"
+  },
+  {
+   "locale": "ms",
+   "key": "Settings",
+   "bad": [
+    "tetapan"
+   ],
+   "why": "the pack capitalises its labels (Tindanan, Kunci jam, Profil); this one is lowercase"
+  },
+  {
+   "locale": "ms",
+   "key": "Close",
+   "bad": [
+    "tutup"
+   ],
+   "why": "lowercase label in a pack whose labels are capitalised"
+  },
+  {
+   "locale": "bn",
+   "key": "Close",
+   "bad": [
+    "বন্ধ"
+   ],
+   "why": "বন্ধ alone is the adjective \"closed\"; every other bn button is an imperative with করুন"
+  }
+ ]
+}

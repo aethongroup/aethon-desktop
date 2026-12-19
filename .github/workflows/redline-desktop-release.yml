@@ -88,6 +88,20 @@ jobs:
           ref: ${{ inputs.ref }}
           token: ${{ secrets.RELEASE_TOKEN }}
           path: redline
+      - name: The strings a person read and rejected do not come back
+        shell: bash
+        # A GATE THAT COUNTS CELLS CANNOT READ ONE. Tonight a hand read of the REDLINE packs found 80
+        # cells that were wrong words and that every gate had passed: Malayalam Settings was a temple
+        # offering, Apply was the apply-for-a-job verb in 22 packs, Korean Contacts was contact lenses.
+        # This reads the shipped table against that list of 80. --report until the fill that fixes them
+        # lands; the flag comes off in the same commit that lands the fill.
+        run: node tools/release/i18n-known-wrong.mjs --table redline/src/ui/i18n-data.js --report
+      - name: One word may not do two jobs in a pack
+        shell: bash
+        # Report-only until its remaining hits are read: a gate that fires nineteen times on day one
+        # and blocks the build is a gate a lane turns off. The seven allowances are collisions a person
+        # read and cleared, each with its reason.
+        run: node tools/release/i18n-two-jobs.mjs --table redline/src/ui/i18n-data.js
       - name: The commit this platform was built from
         shell: bash
         # The ref is a dispatch input and can be a branch, so the run's own SHA is not the tree that was
