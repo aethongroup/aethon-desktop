@@ -35,6 +35,10 @@ permissions:
 on:
   workflow_dispatch:
     inputs:
+      plant_route_sha256:
+        description: "Plant a sha256 the download route can never name, to prove the route check refuses while the release stays public (blank = off). 64 hex characters, not a commit."
+        required: false
+        default: ""
       expect_cert_sha256:
         description: "Plant a different certificate SHA-256 fingerprint to prove this check refuses (blank = the recorded one). 64 hex characters, not a commit."
         required: false
@@ -1634,6 +1638,15 @@ jobs:
             -n "orion-android-$VERSION-release" -p "ORION-Android-$VERSION-release.apk.sha256" -D /tmp/built
           SHA=$(cut -d' ' -f1 "/tmp/built/ORION-Android-$VERSION-release.apk.sha256")
           ROUTE="${{ vars.DL_WORKER_HOST }}/version/orion/android"
+          # THE PLANT. A route that has not caught up cannot be asked to stay behind on demand, so this input
+          # makes the check require a sha256 the route can never carry - the same shape as expect_cert_sha256
+          # above, and the only way to prove on a real release that a red here leaves the release public.
+          PLANT='${{ inputs.plant_route_sha256 }}'
+          WANT="$SHA"
+          if [ -n "$PLANT" ]; then
+            WANT="$PLANT"
+            echo "PLANTED: this run requires the route to name sha256 $WANT, which is not this build's ($SHA) - the route check must go red and the release must stay public"
+          fi
           ROUNDS=40
           i=0
           BODY=""
@@ -1645,8 +1658,8 @@ jobs:
               continue
             fi
             GOT=$(printf '%s' "$BODY" | python3 -c "import json,sys;d=json.load(sys.stdin);print(d.get('version',''),d.get('sha256',''))" 2>/dev/null || echo "")
-            echo "route round $i/$ROUNDS: version/sha256 = ${GOT:-unreadable} wanted $VERSION $SHA"
-            if [ "$GOT" = "$VERSION $SHA" ]; then
+            echo "route round $i/$ROUNDS: version/sha256 = ${GOT:-unreadable} wanted $VERSION $WANT"
+            if [ "$GOT" = "$VERSION $WANT" ]; then
               echo "PASS: $ROUTE offers $VERSION at the sha256 this run built"
               exit 0
             fi
