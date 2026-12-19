@@ -315,10 +315,14 @@ jobs:
           self="$GITHUB_RUN_ID"
           deadline=$(( $(date +%s) + QUEUE_WAIT_SECONDS ))
           waited=0
+          # A settle first. Two arrivals that start in the same second both read "nobody else is running" and
+          # both go ahead - measured today, 50477444824 and 50477445007 ran side by side for that reason. Fifteen
+          # seconds is enough for a sibling to register, and it costs a queued run almost nothing.
+          sleep 15
           while :; do
             others=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml --limit 20 \
               --json databaseId,status \
-              --jq "[.[] | select(.status==\"in_progress\") | select(.databaseId != $self)] | length" 2>/dev/null || echo unreadable)
+              --jq "[.[] | select(.status==\"in_progress\") | select(.databaseId < $self)] | length" 2>/dev/null || echo unreadable)
             if [ "$others" = "unreadable" ]; then
               echo "COULD-NOT-RUN: the run list could not be read, so whether another generation is in flight was not measured. Going ahead: this arrival is not the one that stops the feed."
               break
