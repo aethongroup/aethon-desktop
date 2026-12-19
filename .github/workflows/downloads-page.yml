@@ -271,7 +271,10 @@ jobs:
   # deploys, because the check still runs before every deploy that happens.
   decide:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # The queue guard above can wait up to QUEUE_WAIT_SECONDS (20 minutes) for the generation in flight, so
+    # this job's own ceiling has to sit above that wait. A job timeout under the wait would kill the arrival
+    # that was behaving correctly and leave the arrival that misbehaved untouched.
+    timeout-minutes: 35
     outputs:
       run: ${{ steps.cmp.outputs.run }}
     steps:
@@ -287,6 +290,40 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+
+      - name: One generation at a time - queue behind any run already in flight
+        # Queue, do not cancel. cancel-in-progress is already false in this file, and that protects the RUNNING
+        # run; it does not stop a new arrival from taking the single pending slot in the group and cancelling
+        # the run that was waiting there. Measured 2026-12-19: four arrivals in ten minutes, three cancelled,
+        # none finished, and the feed kept answering ORION android 0.5.2 while the published release was 0.5.8.
+        # So an arrival waits for the generation already in flight and then decides on its own tree, which is
+        # what a queue does. Bounded: a stuck run must not hold every later arrival forever, and two decisions
+        # are better than none.
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          QUEUE_WAIT_SECONDS: '1200'
+        run: |
+          set -euo pipefail
+          self="$GITHUB_RUN_ID"
+          deadline=$(( $(date +%s) + QUEUE_WAIT_SECONDS ))
+          waited=0
+          while :; do
+            others=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml --limit 20 \
+              --json databaseId,status \
+              --jq "[.[] | select(.status==\"in_progress\") | select(.databaseId != $self)] | length" 2>/dev/null || echo unreadable)
+            if [ "$others" = "unreadable" ]; then
+              echo "COULD-NOT-RUN: the run list could not be read, so whether another generation is in flight was not measured. Going ahead: this arrival is not the one that stops the feed."
+              break
+            fi
+            [ "$others" = "0" ] && break
+            if [ "$(date +%s)" -ge "$deadline" ]; then
+              echo "another generation was still running after $(( QUEUE_WAIT_SECONDS / 60 )) minutes: going ahead, because a run that never decides is worse than two that do"
+              break
+            fi
+            waited=$((waited+15))
+            sleep 15
+          done
+          if [ "$waited" = "0" ]; then echo "no other generation was in flight: this arrival decided on its own tree"; else echo "queued behind the generation in flight for ${waited}s, then decided on its own tree"; fi
 
       - name: Sweep - is the live generation older than the newest successful one?
         id: sweep

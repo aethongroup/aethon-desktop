@@ -58,6 +58,27 @@ rely_decision() {
   return 0
 }
 
+# The debounce, as a function for the same reason: the self-test drives every ending with no network and
+# no sleeping. Prints "rely <id> <status>", "wait", or "dispatch".
+#
+# Why "wait" exists at all. rely_decision refuses to rely on a run that is already in progress when the
+# caller named nothing, and it is right to: that run may have read the releases before this push existed,
+# and a caller with no feed gate has only the run's own green as its proof. The old answer was to dispatch
+# anyway, and with cancel-in-progress false a new arrival does not kill the running run - it takes the
+# single PENDING slot, and the next arrival cancels it. That is the 2026-12-19 thrash: ORION's android
+# release published 0.5.8, the feed kept answering 0.5.2, and four arrivals in ten minutes left three
+# cancelled and none finished. So a caller that cannot rely on the running run waits for it to end and
+# then asks: waiting adds no arrival, so nothing is cancelled, and the ask still happens. The wait is
+# bounded - when it runs out this asks anyway, which costs one pending arrival and still cancels nothing
+# that is running.
+debounce_decision() { # <inflight> <running> <have> <expired 0|1>
+  local inflight="$1" running="$2" have="$3" expired="$4" r
+  r=$(rely_decision "$inflight" "$running" "$have")
+  if [ -n "$r" ]; then printf 'rely %s' "$r"; return 0; fi
+  if [ -n "$running" ] && [ "$expired" = 0 ]; then printf 'wait'; return 0; fi
+  printf 'dispatch'
+}
+
 # What the feed does name for this release's family, so the red says what it saw instead of only what it
 # wanted. "the feed still names ident-android-v2.2.51 after 900s" is a measurement; "does not carry the tag"
 # leaves the reader to go and look. The family is the tag minus its -v... suffix, which is how the feed names
@@ -88,6 +109,16 @@ self_test() {
   [ -z "$got" ] && ok 0 "a running regeneration is NOT relied on by a caller with no feed gate - it may have read the releases before this release" "$got" || ok 1 "a running regeneration is NOT relied on by a caller with no feed gate - it may have read the releases before this release" "$got"
   got=$(rely_decision "" "" 1)
   [ -z "$got" ] && ok 0 "an empty group dispatches" "$got" || ok 1 "an empty group dispatches" "$got"
+  got=$(debounce_decision "" "905 in_progress" 0 0)
+  [ "$got" = "wait" ] && ok 0 "a caller with no feed gate waits for the run in progress instead of adding an arrival" "$got" || ok 1 "a caller with no feed gate waits for the run in progress instead of adding an arrival" "$got"
+  got=$(debounce_decision "" "905 in_progress" 0 1)
+  [ "$got" = "dispatch" ] && ok 0 "the wait is bounded: when it runs out the ask still happens" "$got" || ok 1 "the wait is bounded: when it runs out the ask still happens" "$got"
+  got=$(debounce_decision "" "905 in_progress" 1 0)
+  [ "$got" = "rely 905" ] && ok 0 "a caller that named its release relies on the running run and is gated by the feed read" "$got" || ok 1 "a caller that named its release relies on the running run and is gated by the feed read" "$got"
+  got=$(debounce_decision "906 queued" "905 in_progress" 0 0)
+  [ "$got" = "rely 906" ] && ok 0 "a pending arrival is relied on ahead of the running one, so it is not cancelled" "$got" || ok 1 "a pending arrival is relied on ahead of the running one, so it is not cancelled" "$got"
+  got=$(debounce_decision "" "" 0 0)
+  [ "$got" = "dispatch" ] && ok 0 "nothing running and nothing pending: a caller with no gate dispatches" "$got" || ok 1 "nothing running and nothing pending: a caller with no gate dispatches" "$got"
   echo ""
   if [ "$fail" != 0 ]; then echo "FAIL: ask-feed-rebuild self-test"; exit 1; fi
   echo "ask-feed-rebuild self-test: $n checks passed, and every dedupe ending is reachable from a fixture"
@@ -110,11 +141,32 @@ if [ "${1:-}" = "--self-test" ]; then self_test; fi
 #                   published is gated by the feed read below, so relying on it fails honestly; a caller
 #                   that named nothing has only the run's own green as its gate, so it still dispatches -
 #                   and with no pending run in the group, that arrival cancels nothing.
-inflight=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml --limit 10 \
-  --json databaseId,status --jq '[.[] | select(.status=="queued" or .status=="waiting" or .status=="pending" or .status=="requested")] | sort_by(.databaseId) | last | select(. != null) | "\(.databaseId) \(.status)"' 2>/dev/null || true)
-running=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml --limit 10 \
-  --json databaseId,status --jq '[.[] | select(.status=="in_progress")] | sort_by(.databaseId) | last | select(. != null) | "\(.databaseId) \(.status)"' 2>/dev/null || true)
-rely_on=$(rely_decision "$inflight" "$running" "$have_target")
+read_group() {
+  inflight=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml --limit 10 \
+    --json databaseId,status --jq '[.[] | select(.status=="queued" or .status=="waiting" or .status=="pending" or .status=="requested")] | sort_by(.databaseId) | last | select(. != null) | "\(.databaseId) \(.status)"' 2>/dev/null || true)
+  running=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml --limit 10 \
+    --json databaseId,status --jq '[.[] | select(.status=="in_progress")] | sort_by(.databaseId) | last | select(. != null) | "\(.databaseId) \(.status)"' 2>/dev/null || true)
+}
+# The group is read, the decision is taken, and - when this caller may not rely on the run in flight - the
+# script waits rather than arriving on top of it. The group is re-read after every wait, so an arrival that
+# was queued while we waited is the one this caller relies on.
+expired=0
+deadline=$(( $(date +%s) + ${FEED_DEBOUNCE_WAIT_SECONDS:-600} ))
+while :; do
+  read_group
+  action=$(debounce_decision "$inflight" "$running" "$have_target" "$expired")
+  case "$action" in
+    "rely "*) rely_on="${action#rely }"; break ;;
+    dispatch) rely_on=""; break ;;
+    wait)
+      if [ "$(date +%s)" -ge "$deadline" ]; then expired=1; continue; fi
+      echo "a download feed rebuild is already running (run ${running%% *}): this caller adds no arrival while it runs,"
+      echo "  because a third arrival in the same group cancels the pending one. Waiting for it to end, then asking."
+      sleep 15 ;;
+    *) echo "COULD-NOT-RUN: the debounce decision was '${action}', which is not one of rely/wait/dispatch. Nothing was dispatched."
+       exit 3 ;;
+  esac
+done
 if [ -n "$rely_on" ]; then
   run_id="$rely_on"
   run_url="https://github.com/$GITHUB_REPOSITORY/actions/runs/$run_id"
