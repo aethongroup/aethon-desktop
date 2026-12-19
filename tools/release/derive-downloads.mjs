@@ -4586,6 +4586,17 @@ for (const [alias, target] of RENAMED) {
   lines.push(`/version/${alias}/* /version/${target}/:splat 302`);
   lines.push(`/version/${alias} /version/${target} 302`);
 
+  /* Every desktop app's update bridge asks /version/<product>/win, and this tree only ever wrote the long
+     spelling: measured 2026-12-19, /version/redline/windows answered 0.8.52 while /version/redline/win
+     answered 404, and the same for forge, lucid, eon, prism, cortex, orion, nur and alhayat. The Worker
+     host normalises win to windows, so the apps were only ever right by luck of which host they asked.
+     One rule per product, 302 onto the document that exists - the caller is not the thing to change,
+     because a shipped app cannot be edited. */
+  for (const p of Object.keys(PRODUCTS)) {
+    if (!resolved[p] || !resolved[p].windows) continue;
+    lines.push(`/version/${p}/win /version/${p}/windows 302`);
+  }
+
   {
     const builds = PLATFORMS.map((os) => resolved[target] && resolved[target][os]).filter((r) => r && r.ok);
     if (EMIT_ROLLUPS) {
