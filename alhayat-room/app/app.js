@@ -1634,17 +1634,24 @@ function boot() {
   battery(); setInterval(battery, 60000);
   const savedView = state.view[sectionOf(state.route)];
   if (savedView && savedView.route === state.route) pendingScroll = savedView.scroll || 0;   // a reload lands where he was
-  render();
   /* The splash leaves when the first screen is painted, not after a fixed wait. It used to be a 1,250 ms
      timer: measured on a mid-range phone profile the door was ready at 566 ms and the person sat looking at
      the opening until 1,791 ms - 1.2 s of waiting while nothing was loading. The opening still plays; it
      just stops holding the app back. The floor keeps the mark from blinking for a frame on a fast device. */
   const born = performance.now();
-  requestAnimationFrame(() => requestAnimationFrame(() => {
+  const splashAway = () => requestAnimationFrame(() => requestAnimationFrame(() => {
     const left = Math.max(0, 600 - (performance.now() - born));
     setTimeout(() => { const el = document.getElementById("splash"); if (el) el.classList.add("gone"); }, left);
   }));
-  ensureContent().then(() => { if (needsContent(state.route)) render(); }).catch(() => {});
+  /* A reload that lands on a screen made of the course waits for it rather than rendering a view with no
+     content in it: the splash is what covers that moment, so it is the thing that must wait. */
+  if (needsContent(state.route) && !window.CONTENT) {
+    ensureContent().then(() => { render(); splashAway(); }).catch(() => { render(); splashAway(); });
+  } else {
+    render();
+    splashAway();
+    ensureContent().catch(() => {});
+  }
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("sw.js").then((reg) => {
       reg.addEventListener("updatefound", () => {
