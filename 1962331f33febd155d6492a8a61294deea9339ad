@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-19T16:23:14Z
+commit: 1962331f33febd155d6492a8a61294deea9339ad
+branch: main
+reason: build-id invariant red on the eon tree (unstamped, eon lane); Hygiene full run reds from other lanes
+rules the gate reported: build-id: a tree that must carry its id carries the id its own bytes derive;build-id: no tree a lane edited describes bytes it no longer has;generated-tree: cortex's site tree is what its build produces
