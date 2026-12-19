@@ -38,6 +38,16 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
 
+      - name: The harness the emulator action runs its checkers from
+        # The shared android-emu action copies harness/tools over tools/ and refuses to run a checker it cannot
+        # vouch for, so the caller has to check the harness out at path: harness. Without it the gate stops with
+        # "this workspace has no harness/tools" (run 50536625326, step 8) before the emulator even boots.
+        uses: actions/checkout@v4
+        with:
+          repository: aethongroup/aethon-desktop
+          ref: ${{ github.sha }}
+          path: harness
+
       - name: The version is the tree's, and a dispatch cannot disagree with it
         run: |
           set -euo pipefail
