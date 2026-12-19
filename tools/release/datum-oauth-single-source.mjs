@@ -50,6 +50,11 @@ const SURFACES = [
   { name: 'cortex-src', dir: 'cortex/site-src/src', origin: 'https://cortex-datum.pages.dev', kind: 'source' },
   { name: 'cortex-desk', dir: 'cortex/desk-src/app',   origin: 'https://cortex-datum.pages.dev', callback: { via: 'file', file: 'auth.html' }, page: 'template' },
   { name: 'prism',      dir: 'prism/desk-src/app',   origin: 'https://prism-axd.pages.dev',    callback: { via: 'file', file: 'auth.html' }, page: 'template' },
+  /* The APK's own copy of the callback page: the app has no Pages edge to rewrite /auth, so this file is
+     what /auth resolves to inside LUCID, on the app's own origin where the PKCE verifier lives. It is the
+     shared account UI, read before registering: it holds no logic of its own and hands the code to the
+     handler, which is exactly what a surface looks like. */
+  { name: 'lucid-android', dir: 'lucid-android-src/www', origin: 'https://lucid-aethon.pages.dev', callback: { via: 'file', file: 'auth/index.html' }, page: 'own' },
   /* Held to the handler rules and not to the callback rules: this tree ships the desk app, and its
      sign-in page is built in aethongroup/forge, so there is no callback file here to measure. */
   { name: 'forge-desk', dir: 'forge-desk-src/app',   origin: 'https://aethonforge.pages.dev',  kind: 'source' }
@@ -302,6 +307,16 @@ function stampTemplate(pin) {
 const REGISTRY_EXEMPT = new Set(['tools', '.github', 'node_modules', 'dist', 'build', '.git']);
 const TEST_PATHS = [/(^|\/)tests?\//];
 
+/* R7's fourth answer: a snapshot. site.html at the repo root is a recorded copy of the ORION shell that
+   the web-parity gates download and compare against; nothing in this repository deploys it, it has no
+   route, and it is not a directory, so there is no surface to register and registering the repository
+   root as one would swallow every tree. It is not exempt from the handler rules: R8 still reads it and
+   still fails on an unpinned load, which is the rule that matters for a page nobody deploys. The skip is
+   printed, so a reader can tell it from a surface that is merely missing from the list. */
+const SNAPSHOTS = [
+  { file: 'site.html', why: 'a recorded snapshot of the ORION shell used by the web-parity gates, not a tree this repository deploys' }
+];
+
 /* R7's third answer: a mirror. A mirror is a copy of a tree the site already serves, packed by the release
    chain; no page is built in it and nobody signs in through it, so it is not a surface and registering it as
    one would make R2, R4, R5 and R6 grade a copy as if it were the source - and R1 would then report the
@@ -342,6 +357,11 @@ function checkRegistry(root, surfaces, mirrors = []) {
     const text = fs.readFileSync(file, 'utf8');
     if (!/datum-account\.js|datumhq\.pages\.dev\/datum-oauth/.test(text)) continue;
     if (dirs.some(d => rel.startsWith(d))) continue;
+    const snapshot = SNAPSHOTS.find(x => x.file === rel);
+    if (snapshot) {
+      console.log(`R7 SKIP ${rel}: ${snapshot.why}; its handler load is still graded by R8`);
+      continue;
+    }
     const mirror = mirrors.find(m => rel.startsWith(m.dir));
     if (mirror) {
       /* Out loud, per the rule that a guard may skip what it genuinely cannot apply but must say so: a

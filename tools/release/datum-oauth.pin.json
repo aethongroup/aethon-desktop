@@ -1,5 +1,6 @@
 {
   "url": "https://datumhq.pages.dev/datum-oauth.v1.js",
   "sha256": "b627e04408004f2032c58954cc482ab483131ae865c8f2a5ee2d26ed3bd719e3",
-  "v": "b627e044"
+  "v": "b627e044",
+  "_note": "A pin names what is served, never what is about to be served. Setting it forward in anticipation of an unpublished handler is how a tree asks for a version that does not exist: on 2026-12-19 the pages were pinned to d84e2c66 while datumhq served b627e044, and 28 R8 findings refused every push that touched those trees for a reason nobody could act on. Re-pin with --pin after the deploy, never before."
 }
