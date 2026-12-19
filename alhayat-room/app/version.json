@@ -1,13 +1,13 @@
 {
-  "version": "1.5.28",
+  "version": "1.5.29",
   "date": "2026-12-19",
   "notes": {
-    "ar": "شعار المركز بقى من غير الحلقة اللي حواليه، في كل مكان يظهر فيه.\nوزرار التحديث بقى يقول الحقيقة لو التنزيل مش ماشي، بدل ما يقول إن النت واقف.",
-    "en": "The centre's seal no longer has the ring around it, wherever it appears.\nThe update button now tells you the truth when a download cannot go through, instead of blaming your connection."
+    "ar": "الدخول بقى باب واحد: تكتب اسمك والـ PIN وتدخل. لو الاسم جديد، الحساب بيتعمل وبتدخل على طول.\nوالسطر اللي تحت بقى ليه مكانه، فمش بيغطي آخر حاجة في الشاشة.",
+    "en": "One way in: type your name and PIN and enter. A new name makes the account and goes straight in.\nThe credit line has its own band now, so it no longer sits over the last card on a screen."
   },
-  "versionCode": 10528,
-  "versionName": "1.5.28",
-  "webVersion": "1.5.28",
+  "versionCode": 10529,
+  "versionName": "1.5.29",
+  "webVersion": "1.5.29",
   "size": 3778093,
   "sha256": "b51dc5f49c3617d5400bf3cf517003d1a22b0b7f3bff7a033039f85e6e2b20e0",
   "apk": "https://github.com/aethongroup/aethon-desktop/releases/download/alhayat-room-android-v1.5.28/AlHayat-Room-1.5.28.apk"

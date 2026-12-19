@@ -873,6 +873,12 @@ html[data-theme="dark"] .stage video{background:rgba(255,255,255,.07) !important
    the glass and collided with the bar's own labels - doubled text at the bottom of every screen. The credit now
    clears the bar's box (64px tall, 12px from the bottom) instead of sitting inside it. */
 #credit{padding-bottom:90px !important;margin-bottom:var(--sa-b)}
+/* THE CREDIT BAND IS A BAND. It has its own 137px of the screen (measured at 430x932: view ends at 796,
+   credit runs 796-932 with 90px of padding under it to clear the floating bar) and the content stops at its
+   top edge - so the line was never painted over a card. What made it read that way in three frames was that
+   the card is cut at that edge by the scroll viewport and the credit had no ground of its own, so the two
+   ran together as one block. A ground and a hairline make the edge say "the list ends here". */
+#credit{background:var(--page);border-top:1px solid var(--line)}
 
 /* the switch rows: the two lines of text get their own width and the control sits at the far end, because a control
    drawn on top of its own label is the defect he has already complained about twice tonight */

@@ -753,21 +753,19 @@ function viewSettings() {
 }
 
 function viewWelcome() {
+  /* ONE DOOR. This offered three at once - sign in, new account, and enter the room - over two fields, and
+     he looked at it and said people will not know how to get in. His instruction was that a student enters
+     immediately, not that he picks a route first: so the two fields and one button, and the button decides.
+     A name and PIN that match an account sign in; a name that has no account yet creates one and signs in.
+     There is no second confirmation screen, and the room is the next screen rather than a button here. */
   return `<div class="wel">
     <div class="wel-h"><img class="cmark" src="brand/alhayat-mark.png" alt=""><h1>الحياة</h1><span class="lic">${t("licence")}</span></div>
     <div class="card wel-card">
-      <span class="lbl">${t("name_lbl")}</span>
-      <b class="cont-t" style="font-size:15px">${t("name_q")}</b>
-      <small style="display:block;margin-top:6px;font-size:11px;color:var(--txt-55);line-height:1.6">${t("name_hint")}</small>
       <input id="nameIn" class="namein" placeholder="${t("name_ph")}" maxlength="40" autocomplete="username">
       <input id="pinIn" class="namein" placeholder="${t("pin_ph")}" inputmode="numeric" maxlength="8" autocomplete="current-password">
-      <div class="wel-modes">
-        <button class="btn-sm ${state.authMode === "login" ? "" : "ghost"}" data-mode="login">${t("sign_in")}</button>
-        <button class="btn-sm ${state.authMode === "create" ? "" : "ghost"}" data-mode="create">${t("create_account")}</button>
-      </div>
-      <small style="display:block;margin-top:10px;font-size:10.5px;color:var(--txt-55);line-height:1.6">${t("offline_hint")}</small>
       <div class="why" id="nameErr" hidden></div>
-      <button class="btn" id="nameBtn">${state.authMode === "create" ? t("create_and_enter") : t("enter_room")}</button>
+      <button class="btn" id="nameBtn">${t("enter")}</button>
+      <small class="wel-quiet">${t("forgot_pin")}</small>
     </div>
   </div>`;
 }
@@ -781,14 +779,17 @@ async function submitName() {
   const btn = document.getElementById("nameBtn");
   btn.disabled = true; btn.textContent = t("saving");
   try {
-    const r = await fetch(ROOM + "/account", { method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name, pin, mode: state.authMode }) });
-    const d = await r.json();
+    const post = (mode) => fetch(ROOM + "/account", { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name, pin, mode }) }).then((r) => r.json());
+    let d = await post("login");
+    /* A NAME WITH NO ACCOUNT IS A NEW STUDENT, NOT AN ERROR. The server answers no_account for a name it has
+       never seen; that is the one case where the same button creates the account and signs in, so the student
+       never has to know which of the two he is. Every other refusal is shown as it is. */
+    if (!d.ok && d.error === "no_account") d = await post("create");
     if (!d.ok) {
-      btn.disabled = false; btn.textContent = state.authMode === "create" ? t("create_and_enter") : t("enter_room");
+      btn.disabled = false; btn.textContent = t("enter");
       if (d.error === "taken") return fail(t("name_taken"));
       if (d.error === "wrong_pin") return fail(t("pin_wrong"));
-      if (d.error === "no_account") return fail(t("no_account"));
       return fail(t("name_fail"));
     }
     LS.set("ah.token", d.token);
@@ -800,7 +801,7 @@ async function submitName() {
     connect();
     go("room");
   } catch {
-    btn.disabled = false; btn.textContent = t("enter_room");
+    btn.disabled = false; btn.textContent = t("enter");
     fail(t("offline_entry"));
   }
 }
