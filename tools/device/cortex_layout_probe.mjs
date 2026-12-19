@@ -58,6 +58,11 @@ const probe = `
         ' wrapFlex=' + (ws ? ws.flex : '-') + ' wrapDisplay=' + (ws ? ws.display : '-') + ' wrapMinH=' + (ws ? ws.minHeight : '-') +
         ' trackFlex=' + (ts ? ts.flex : '-') + ' trackDisplay=' + (ts ? ts.display : '-') +
         ' screenH=' + (scr ? Math.round(scr.getBoundingClientRect().height) : '-'));
+      var wdg = document.querySelector('.os-widgets');
+      var rct = function (el) { if (!el) return '-'; var r = el.getBoundingClientRect(); return Math.round(r.top) + '-' + Math.round(r.bottom); };
+      console.log('layout-boxes widget=' + rct(wdg) + ' widgetParent=' + (wdg && wdg.parentElement ? wdg.parentElement.className : '-') +
+        ' wrap=' + rct(wrapEl) + ' page0=' + rct(pg0) + ' dots=' + rct(document.querySelector('.pg-dots')) +
+        ' dock=' + rct(dock) + ' viewport=' + window.innerHeight);
       var first = document.querySelector('.pg-page .os-grid .app-icon');
       if (first) {
         var cs = getComputedStyle(first), pg = first.closest('.pg-page'), inn = first.closest('.pg-in');

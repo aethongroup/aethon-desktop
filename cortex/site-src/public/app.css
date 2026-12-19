@@ -890,11 +890,19 @@ body[data-dock="top"] .home.os { padding-top: 84px; }
 .home.os:not(.pg-mode) { display: flex; flex-direction: column; min-height: 100%; }
 .home.os:not(.pg-mode) > .os-grid:first-of-type, .home.os:not(.pg-mode) > .app-grid.os-grid { flex: 1 1 auto; align-content: space-evenly; }
 .pg-page { display: flex; flex-direction: column; }
-.pg-page .os-grid { flex: 1 1 auto; align-content: space-evenly; }
+/* The paged grid fills its page: first row at the page's top edge, last row at its bottom, the slack
+   spread between the rows. space-evenly put half a gap above the first row and below the last, which on
+   2026-12-19 read as a page that had not finished loading - a band of empty panel above the tiles on the
+   phone and a third of the panel empty under them at 1440. */
+.pg-page .os-grid { flex: 1 1 auto; align-content: space-between; }
 body[data-ui="desktop"] .home.os { display: grid; }
+/* In pages mode the two-column desktop grid does not apply: the page chain needs the column flex, or the
+   grid stops stretching and the tiles collect at the top of a panel with empty floor beneath them. */
+body[data-ui="desktop"] .home.os.pg-mode { display: flex; flex-direction: column; }
+body[data-ui="desktop"] .home.os.pg-mode .pg-page .os-grid { align-content: space-between; }
 body[data-ui="desktop"] .os-grid { align-content: start; }
 .pg-page > .pg-in { display: flex; flex-direction: column; height: 100%; }
-.pg-page > .pg-in > .os-grid, .pg-page > .pg-in .os-grid { flex: 1 1 auto; align-content: space-evenly; }
+.pg-page > .pg-in > .os-grid, .pg-page > .pg-in .os-grid { flex: 1 1 auto; align-content: space-between; }
 /* v3.5 applets */
 .calc-hist { display: flex; flex-direction: column; gap: 4px; min-height: 22px; margin-bottom: 6px; }
 .calc-h { background: none; border: 0; color: var(--muted); font-size: 12px; text-align: end; cursor: pointer; padding: 2px 4px; direction: ltr; }
