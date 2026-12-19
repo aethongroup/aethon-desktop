@@ -8,6 +8,11 @@ name: CORTEX sign-in return gate
 # deliberately does not depend on either.
 on:
   workflow_dispatch:
+    inputs:
+      qa_token:
+        description: 'A DATUM session token for the signed-in paint. Empty runs only the two synthetic cases.'
+        required: false
+        default: ''
   pull_request:
     paths:
       - 'cortex-android-src/app/src/main/AndroidManifest.xml'
@@ -78,4 +83,12 @@ jobs:
         with:
           target: default
           app-id: com.aethon.omniverse
-          script: bash tools/device/cortex_signin_return_run.sh "$RUNNER_TEMP/cortex.apk"
+          script: bash tools/device/cortex_signin_return_run.sh "$RUNNER_TEMP/cortex.apk" "${{ inputs.qa_token }}"
+
+      - name: Keep the signed-in screen
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cortex-signed-in-screen
+          path: /tmp/cx-signed.png
+          if-no-files-found: ignore

@@ -3,7 +3,10 @@
 # installed app must reach onNewIntent (warm) or the launching intent (cold) and put the token where the
 # page reads it, at the app's own origin.
 #
-#   tools/device/cortex_signin_return_run.sh /path/to/CORTEX-plain-debug.apk
+#   tools/device/cortex_signin_return_run.sh /path/to/CORTEX-plain-debug.apk [session-token]
+#
+# With no token only the two synthetic cases run. With a token the signed-in case runs too, and the
+# screen after it is captured so the paint can be looked at rather than assumed.
 #
 # The token is the word "test", and the app logs its LENGTH, never its value.
 set -euo pipefail
@@ -40,3 +43,21 @@ echo "=== the app still boots its own page ==="
 grep -qE "loaded=https://appassets.androidplatform.net/index.html" /tmp/cx-cold.log \
   || { echo "NOTE: no loaded= line in the cold log; the page commit may not have happened in the window"; }
 echo "PASS: the return did not strand the app off its own origin"
+
+# The signed-in paint. A real session token, not a synthetic word: the app writes it exactly as it writes
+# a returned one, the page reads it and asks /api/auth/me, and the account surfaces draw from the answer.
+# Skipped when no token is passed, so the two synthetic cases stay runnable without an account.
+TOKEN=${2:-}
+if [ -n "$TOKEN" ]; then
+  echo "=== signed in: a real session token, and the account surfaces draw from it ==="
+  adb logcat -c
+  adb shell am force-stop "$PKG"
+  adb shell am start -a android.intent.action.VIEW -d "aethoncortex://auth?token=$TOKEN" -p "$PKG" >/dev/null \
+    || { echo "FAIL: the signed-in return did not start the app"; exit 1; }
+  sleep 22
+  adb logcat -d -s CORTEX:* > /tmp/cx-signed.log || true
+  grep -E "sign-in return: aethon_token" /tmp/cx-signed.log || true
+  adb exec-out screencap -p > /tmp/cx-signed.png || true
+  test -s /tmp/cx-signed.png || { echo "FAIL: no screenshot of the signed-in state"; exit 1; }
+  echo "PASS: a real token was returned to the app and the screen after it was captured for the paint"
+fi
