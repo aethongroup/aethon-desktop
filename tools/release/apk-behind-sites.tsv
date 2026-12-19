@@ -90,7 +90,15 @@ stash-android	-	STASH	NO-LANE-NAMED	the feed publishes no web platform for STASH
 # Two rows for one package is the same defect as two version documents or two deploy paths, and the answer is
 # one row, not a marker on two. The row below is the product's only row; the sentrix-2NN workflow files are
 # marked superseded in their own headers, pointing at ident-android.yml.
-orion-android	https://orion-2t5.pages.dev	ORION	ORION lane, with the APK itself built by the APK and wrapper lane	the site serves a shell he has not approved - putting an unapproved shell on his phone is worse than a phone that is behind. Measured 14 Dec: the APK packages orion-web-v280 (0.3.3) and the site serves orion-web-v562 (0.3.16), thirteen versions of drift that were invisible until this row had a site to compare with. The pairing is stamp against stamp - the APK calls its stamp "build", so a comparison by key name put it against the site's fingerprint instead.
+# ORION's hold was RETIRED on 2026-12-19, on his instruction relayed by main, and it is retired rather
+# than failed. What it said: "the site serves a shell he has not approved - putting an unapproved shell on his
+# phone is worse than a phone that is behind." That premise expired: the shell the site serves is the one he
+# approved - he sent v713, v714 and v720 himself tonight and asked for each to be deployed - and his standing
+# order is that every new version goes live in every program without asking him. So the row measures from here
+# and ORION reads BEHIND like any other family. The drift it was excusing is real and now visible: the APK
+# packages orion-web-v569 at version 0.5.7 and the site serves orion-web-v720 at the same 0.5.7, so nothing
+# downstream can order them.
+orion-android	https://orion-2t5.pages.dev	ORION	ORION lane, with the APK itself built by the APK and wrapper lane
 #
 # UNCONFIRMED, recorded as guesses and NOT used above - main supplied these names on 2026-12-13 and none of
 # them is visible in the repo (no lane-signed commits in the product's tree, no owner field anywhere):
