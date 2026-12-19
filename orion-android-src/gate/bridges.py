@@ -644,9 +644,16 @@ css:[Math.round(q.left),Math.round(q.top),Math.round(q.width),Math.round(q.heigh
                 "return JSON.stringify({pinned:ids.length,tiles:n,sh:g?g.scrollHeight:0,"
                 "ch:g?g.clientHeight:0,scrolls:g?g.scrollHeight>g.clientHeight+1:false});"
                 "}catch(e){return JSON.stringify({err:''+e})}})()"),
+    # AND THE DOCK IS REDRAWN. Run 50544672133 failed its own control case with "the dock holds all 4 pins
+    # (344 of 344 px) and still draws a +18 chip": the store had gone back to the defaults, but this bridge
+    # only rebuilt the home grid, so the chip the overflow case had drawn stayed on a dock that no longer
+    # overflowed. The app does not have that bug - its own unpin path calls renderDock() (site.html:7916) -
+    # so the probe was the thing leaving a stale chip, and it now redraws the dock the way the app does.
     'restore-pins': ("(function(){try{if(S.settings&&S.settings.mx){delete S.settings.mx.pins;"
-                     "try{save(true)}catch(e){}try{buildHomeGrid()}catch(e){}}"
-                     "return 'pins restored to the app defaults';}catch(e){return 'err '+e}})()"),
+                     "try{save(true)}catch(e){}try{buildHomeGrid()}catch(e){}"
+                     "try{renderDock()}catch(e){}}"
+                     "var n=(typeof pins==='function')?pins().length:null;"
+                     "return JSON.stringify({restored:true,pins:n});}catch(e){return JSON.stringify({err:''+e})}})()"),
     # What a person's pins look like in the two places they can survive a kill: the shell's own store, and
     # the dock that draws them. The grid cannot answer this. Since 2026-12-19 the launcher's tiles are the
     # app list (index.html: HOME_APPS, eight of them) and the dock is the shortcuts, so a restarted app that

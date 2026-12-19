@@ -2196,11 +2196,22 @@ judge_dock() {  # <reading> <label>
   return 0
 }
 # The control first: the launcher's own pins must fit, and a dock that fits must not offer a way to see more.
-python3 "$G/bridges.py" restore-pins >/dev/null 2>&1 || true
+RESTORE=$(python3 "$G/bridges.py" restore-pins 2>/dev/null | grep -m1 '^{.*}$' || true)
 wait_layout >/dev/null 2>&1 || true
+case "$RESTORE" in
+  *'"err"'*) echo "  NOT MEASURED: the pins could not be put back to the app's defaults ($RESTORE), so the control case was not measured"; NM=1 ;;
+esac
 DEF=$(dock_reading)
-if [ -n "$DEF" ]; then
+DEFPINS=$(printf '%s' "$DEF" | python3 -c 'import json,sys
+try: print(json.load(sys.stdin).get("pins"))
+except Exception: print("")' 2>/dev/null || true)
+if [ -n "$DEF" ] && [ "${DEFPINS:-99}" -le 6 ] 2>/dev/null; then
   judge_dock "$DEF" "a dock that holds the launcher's own pins draws no +N chip"
+elif [ -n "$DEF" ]; then
+  # The control is a launcher whose pins fit the dock. Six is the dock's own cap (site.html renderDock: _CAP=6).
+  # If the store still holds more than that, the overflow case's pins are still there and this is not the control.
+  echo "  NOT MEASURED: the store still holds ${DEFPINS:-an unknown number of} pins after the restore, so this launcher is not the control case - the pins were not put back"
+  NM=1
 else
   echo "  NOT MEASURED: the page did not answer for its dock with the default pins, so the control case was not measured"
   NM=1
