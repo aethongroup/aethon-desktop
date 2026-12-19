@@ -1,25 +1,41 @@
 {
- "what": "Cells that still hold the English source string in a build that asks for them, so a fill has exactly these to replace. Rebuilt on 2026-12-18 against the asked list of the build it sits in, after the night's m2m100 values were reverted: the old quota wording the app no longer asks was dropped, and every cell still reading English is listed here.",
- "count": 309,
- "locales": 97,
+ "what": "Cells that still hold the English source string in a build that asks for them, so a fill has exactly these to replace. Rebuilt on 2026-12-18 against the asked list of the build it sits in, after the night's m2m100 values were reverted: the old quota wording the app no longer asks was dropped, and every cell still reading English is listed here. 2026-12-19: the four updater strings (Up to date, Update ready, No build for this platform, Update check failed) were added to the 60 locales the language lane labelled english-term, so they are declared rather than silently English; the 38 authored locales got values and are not listed.",
+ "count": 549,
+ "locales": 99,
  "cells": {
   "af": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "am": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "az": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "be": [
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "bg": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
@@ -29,7 +45,11 @@
   ],
   "bn": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "bs": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
@@ -43,7 +63,11 @@
   ],
   "ceb": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "cs": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
@@ -51,7 +75,11 @@
   ],
   "cy": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "da": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
@@ -80,7 +108,11 @@
   "et": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "eu": [
    "Words per card",
@@ -108,11 +140,19 @@
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "ga": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "gl": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
@@ -121,16 +161,28 @@
   "gu": [
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "ha": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "haw": [
    "Words per card",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "he": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
@@ -142,7 +194,11 @@
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "hr": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
@@ -150,7 +206,11 @@
   ],
   "ht": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "hu": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
@@ -159,7 +219,11 @@
   "hy": [
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "id": [
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
@@ -168,7 +232,11 @@
   ],
   "ig": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "is": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
@@ -189,17 +257,29 @@
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "kk": [
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "km": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "ko": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
@@ -210,43 +290,75 @@
   "ku": [
    "Words per card",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "ky": [
    "Words per card",
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "la": [
    "Words per card",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "lb": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "lo": [
    "Words per card",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "lt": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "lv": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "mg": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "mk": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
@@ -257,39 +369,67 @@
   "ml": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "mn": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "mr": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "ms": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "mt": [
    "Words per card",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "my": [
    "Words per card",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "ne": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "nl": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
@@ -304,12 +444,20 @@
   "ny": [
    "Words per card",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "pa": [
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "pl": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
@@ -319,7 +467,11 @@
   "ps": [
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "pt": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
@@ -338,23 +490,39 @@
   "rw": [
    "Words per card",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "sd": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "si": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "sk": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "sl": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
@@ -363,20 +531,36 @@
   "sm": [
    "Words per card",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "sn": [
    "Words per card",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "so": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "sq": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "sr": [
    "Words per card",
@@ -391,7 +575,11 @@
   ],
   "sw": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "ta": [
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
@@ -404,27 +592,43 @@
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "tg": [
    "Words per card",
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "th": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "Words per card",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "tl": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "Words per card",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "tr": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
@@ -444,13 +648,21 @@
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "Words per card",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "uz": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "Words per card",
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "vi": [
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
@@ -462,21 +674,33 @@
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "Words per card",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "yi": [
    "Words per card",
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "yo": [
    "Words per card",
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "zh-CN": [
    "Words per card",
@@ -496,7 +720,11 @@
    "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "Words per card",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ],
   "ar": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
@@ -504,7 +732,23 @@
   ],
   "kn": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed."
+   "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
+  ],
+  "index": [
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
+  ],
+  "terms": [
+   "Up to date",
+   "Update ready",
+   "No build for this platform",
+   "Update check failed"
   ]
  },
  "declared_dates": {
@@ -516,7 +760,11 @@
   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": "2026-12-17",
   "Test": "2026-12-17",
   "Refresh": "2026-12-17",
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": "2026-12-19"
+  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": "2026-12-19",
+  "Up to date": "2026-12-19",
+  "Update ready": "2026-12-19",
+  "No build for this platform": "2026-12-19",
+  "Update check failed": "2026-12-19"
  },
  "declared_window_days": 30,
  "regenerated": "2026-12-18",

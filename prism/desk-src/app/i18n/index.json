@@ -208,5 +208,9 @@
  "PRISM was updated": "PRISM was updated",
  "Language pack unavailable, showing English": "Language pack unavailable, showing English",
  "Sample failed: ": "Sample failed: ",
- "Sample photo": "Sample photo"
+ "Sample photo": "Sample photo",
+ "Up to date": "Up to date",
+ "Update ready": "Update ready",
+ "No build for this platform": "No build for this platform",
+ "Update check failed": "Update check failed"
 }
