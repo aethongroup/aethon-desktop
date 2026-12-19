@@ -49,5 +49,23 @@ if [ "$rc" -ne 0 ]; then
   fi
   exit "$rc"
 fi
-gh release edit "$TAG" --repo "$REPO" --draft=false "${EXTRA[@]}"
-echo "PUBLISHED: $TAG is public"
+# Published by ID, because the tag cannot address a draft. `gh release edit <tag>` resolves the tag through
+# GET /releases/tags/<tag>, which answers 404 for a draft - the exact state this script exists to leave - so
+# the promote failed with "Not Found" on a release sitting right there. Measured 2026-12-19 on PRISM desktop
+# 1.0.143, run 50444366499: eight installers, ten assets with their identity documents, digests matching, and
+# then "FAIL: the draft could not be published" about release 488767936, which answered 200 by id and 404 by tag.
+RELID=$(gh api "repos/$REPO/releases?per_page=100" --paginate \
+          --jq "[.[] | select(.tag_name == \"$TAG\")][0].id" 2>/dev/null || true)
+case "$RELID" in
+  ""|"null"|"None")
+    echo "COULD-NOT-MEASURE: $TAG could not be found among $REPO's releases, so nothing was published. That is a"
+    echo "  read that failed, not a refusal: the version check above passed, and a release that exists but cannot"
+    echo "  be located is a problem with this script or with the API."
+    exit 2 ;;
+esac
+gh api -X PATCH "repos/$REPO/releases/$RELID" -F draft=false "${EXTRA[@]}" > /dev/null
+# Read it back by id as well: `gh release view <tag>` resolves through the same tag endpoint and would report a
+# draft as absent even when it has just been published.
+NOW=$(gh api "repos/$REPO/releases/$RELID" --jq '.draft')
+[ "$NOW" = "false" ] || { echo "FAIL: the edit returned and $TAG still reads draft=$NOW (release $RELID)"; exit 1; }
+echo "PUBLISHED: $TAG is public (release $RELID)"
