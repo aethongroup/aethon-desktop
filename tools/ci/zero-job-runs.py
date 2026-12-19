@@ -12,7 +12,25 @@ Usage: zero-job-runs.py [hours] [--repos a,b,c]    default 24 hours, the 18 enum
 Exit:  0 nothing found, 1 zero-job run(s) found, 2 COULD-NOT-RUN (no token, or a repository that could
        not be read - a scan that could not see is never a pass and never borrows the word FAIL)
 """
-import datetime, json, os, re, sys, urllib.error, urllib.request
+import datetime, json, os, re, signal, sys, urllib.error, urllib.request
+
+# A CHECK THAT CAN HANG WILL ONE DAY BE READ AS GREEN, because nobody watching a hung job sees a verdict at all
+# and the next reader sees only that it is quiet. Measured 2026-12-19: this scan ran past 105 seconds in a
+# sandbox and was killed with no output, so the watch had to report "could not run" and check by hand. It now
+# times itself out with a verdict in its own voice and a non-zero exit, so a scan that did not finish reads as
+# COULD-NOT-MEASURE rather than as silence.
+WATCHDOG_SECONDS = int(os.environ.get('ZERO_JOB_TIMEOUT', '240'))
+
+
+def _watchdog(signum, frame):
+    print('COULD-NOT-MEASURE: the scan did not finish within %d seconds, so no repository was judged - this is '
+          'not a pass and not a failure, it is a scan that ran out of its own window. Raise ZERO_JOB_TIMEOUT if '
+          'the org has grown past what fits.' % WATCHDOG_SECONDS)
+    sys.exit(2)
+
+
+signal.signal(signal.SIGALRM, _watchdog)
+signal.alarm(WATCHDOG_SECONDS)
 
 # THE LIST IS THE COVERAGE, and it is enumerated, not remembered. On 2026-12-14 the org had 33 repositories
 # visible to the CI token; 18 of them carry a .github/workflows directory and the other 15 cannot hold a refused
@@ -278,4 +296,7 @@ def main():
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    finally:
+        signal.alarm(0)

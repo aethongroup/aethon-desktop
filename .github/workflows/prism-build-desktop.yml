@@ -340,11 +340,36 @@ jobs:
         run: |
           set -e
           npm ci --no-audit --no-fund
-          case "${{ matrix.target }}" in
-            linux) npm run pack:linux -- --publish never ;;
-            win)   npm run pack:win -- --publish never ;;
-            mac)   npm run pack:mac -- --publish never ;;
-          esac
+          pack() {
+            case "${{ matrix.target }}" in
+              linux) npm run pack:linux -- --publish never ;;
+              win)   npm run pack:win -- --publish never ;;
+              mac)   npm run pack:mac -- --publish never ;;
+            esac
+          }
+          # One retry, for one known runner flake and nothing else.
+          #
+          # Measured 2026-12-19 on run 50443564920: the mac packer died with
+          #   dmgbuild.core.DMGError: Unable to detach device cleanly: hdiutil: couldn't eject "disk2" - Resource busy
+          # after the app had built. That is the runner's own mounted disk image, not our bytes - the same mac
+          # job packed successfully on two runs the same morning - and it costs an eleven-minute re-dispatch to
+          # answer by hand. So it is retried once, on that signature only, and the retry is counted and named
+          # here. Anything else fails as it did before: a retry that covers everything hides the failures that
+          # matter, which is the opposite of what a gate is for.
+          if pack > /tmp/pack.log 2>&1; then
+            tail -20 /tmp/pack.log
+          else
+            rc=$?
+            tail -40 /tmp/pack.log
+            if [ "${{ matrix.target }}" = "mac" ] && grep -qE "Unable to detach device cleanly|couldn't eject" /tmp/pack.log; then
+              echo "RETRY 1 of 1: the mac packer could not detach its own disk image (hdiutil could not eject). That is the runner's disk, not this build, so the pack is retried once - this retry covers that signature and nothing else."
+              pack
+              echo "the retry packed: the first attempt failed detaching a disk image and the second did not"
+            else
+              echo "FAIL: the pack failed for a reason that is not the known disk-detach flake, so nothing is retried (exit $rc)"
+              exit "$rc"
+            fi
+          fi
           ls -l dist
 
       - name: Prove the Windows exe names the app version, not Electron's
