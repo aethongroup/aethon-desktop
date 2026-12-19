@@ -125,14 +125,23 @@ patterns.update(own)
 # publishes a page nobody can download, so it counts as absent and is named with its size.
 sized = [(a.get('name', ''), int(a.get('size') or 0)) for a in rel.get('assets', [])]
 present, missing, why = [], [], {}
+# A suffix in the table is one spelling of a required file. A list inside the list is one requirement with
+# several accepted spellings - the checksum a lane may write as <name>.apk.sha256 or <name>.sha256 - and any one
+# of them satisfies it. A flat list stays an AND: every suffix in it must be present. Added 2026-12-19, after
+# eon-android-v1.12.31 was annotated MISSING on a release that carried EON-Android-1.12.31.sha256, because a
+# single-spelling table cannot tell a file named differently from a file that is not there.
+def spellings(s):
+    return s if isinstance(s, list) else [s]
+def label(s):
+    return ' or '.join(x.lstrip('.') for x in spellings(s))
 for p in expected:
-    absent = [s for s in patterns.get(p, []) if not any(n.endswith(s) and sz > 0 for n, sz in sized)]
+    absent = [s for s in patterns.get(p, []) if not any(n.endswith(x) and sz > 0 for n, sz in sized for x in spellings(s))]
     if absent:
         missing.append(p)
         said = []
         for s in absent:
-            hit = [n for n, sz in sized if n.endswith(s)]
-            said.append('%s (attached with 0 bytes: %s)' % (s.lstrip('.'), ', '.join(hit)) if hit else s.lstrip('.'))
+            hit = [n for n, sz in sized if any(n.endswith(x) for x in spellings(s))]
+            said.append('%s (attached with 0 bytes: %s)' % (label(s), ', '.join(hit)) if hit else label(s))
         why[p] = ', '.join(said)
     else:
         present.append(p)
@@ -143,7 +152,7 @@ for p in missing:
     print('WHY %s %s' % (p, why[p]))
 # What the refusal needs to be actionable: the suffixes this family declares for the platform, and the
 # file names the release actually carries. A naming mismatch and a real gap look identical without both.
-print('LOOKFOR ' + ' '.join('%s=%s' % (p, ','.join(patterns.get(p, []))) for p in missing))
+print('LOOKFOR ' + ' '.join('%s=%s' % (p, ','.join(label(x) for x in patterns.get(p, []))) for p in missing))
 print('HAVE ' + ' '.join(n for n, sz in sized))
 PY
 )

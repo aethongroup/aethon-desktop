@@ -162,11 +162,13 @@
       "assets": {
         "android": [
           ".apk",
-          ".apk.sha256",
-          ".sha256"
+          [
+            ".apk.sha256",
+            ".sha256"
+          ]
         ]
       },
-      "_note_assets": "Its own suffixes, not the shared android list, because this lane names its checksum EON-Android-<v>.sha256 while the shared list looks for .apk.sha256. Both spellings are accepted: a naming difference must not make a file that is on the release read as absent, and the table should know both rather than the lane renaming its assets to satisfy a table. Measured 2026-12-19 on eon-android-v1.12.31: annotate-platforms.sh wrote \"android: MISSING (apk.sha256 not on the release)\" about a release that carries the file, so the page told a reader the android package was absent when it was there. A suffix list that does not match the lane is a check that reports absence."
+      "_note_assets": "Its own suffixes, not the shared android list, because this lane names its checksum EON-Android-<v>.sha256 while the shared list looks for .apk.sha256. A nested list is a requirement with more than one accepted spelling: the checksum is satisfied by either .apk.sha256 or .sha256, so a naming difference cannot make a file that is on the release read as absent. A flat list stays an AND - every suffix in it must be present - and that is what every other family still gets. Measured 2026-12-19 on eon-android-v1.12.31: annotate-platforms.sh wrote \"android: MISSING (apk.sha256 not on the release)\" about a release that carries the file, so the page told a reader the android package was absent when it was there. A suffix list that does not match the lane is a check that reports absence."
     },
     "eon-desktop": [
       "windows",

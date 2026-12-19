@@ -52,11 +52,15 @@ missing = []
 for plat, pats in groups:
     found, absent = [], []
     for p in pats:
-        hit = [n for n in names if n.endswith(p)]
+        # A list inside the list is one requirement with more than one accepted spelling: the checksum a lane
+        # may write as <name>.apk.sha256 or <name>.sha256. Any one of them satisfies it, and the block names
+        # them joined with "or" so a reader is never told a file is absent because of how it was spelled.
+        alts = p if isinstance(p, list) else [p]
+        hit = [n for n in names if any(n.endswith(a) for a in alts)]
         if hit:
             found.extend(hit)
         else:
-            absent.append(p.lstrip('.'))
+            absent.append(' or '.join(a.lstrip('.') for a in alts))
     if absent:
         missing.append(plat)
         lines.append('- **%s: MISSING** (%s not on the release)' % (plat, ', '.join(absent)))

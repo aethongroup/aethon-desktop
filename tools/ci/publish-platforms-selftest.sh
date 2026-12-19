@@ -121,14 +121,33 @@ out=$(RELJSON="$st/r-missing.json" EDITS="$st/e2" bash "$gate" ferry-v0.1.15 2>&
 printf '%s' "$out" | grep -q 'missing: mac' && echo "PASS self-test: it names mac as the missing platform" \
   || { bad=$((bad+1)); echo "SELF-TEST FAIL: the missing platform was not named"; printf '%s\n' "$out" | sed 's/^/    /'; }
 
-# 2. the same release, with its own block saying mac is missing: allowed, because the page tells the truth
+# 2. the same release, with its own block saying mac is missing: REFUSED, and this case used to assert the
+# opposite. Until 2026-12-19 a set that read incomplete could publish because "its own block says so" - the
+# reasoning being that a page honest about a gap was acceptable. It was not honest, it was wrong: on
+# eon-android-v1.12.31 that branch published a page saying "android: MISSING (apk.sha256 not on the release)"
+# about a release carrying EON-Android-1.12.31.apk and its checksum. A page that says a package is missing is
+# not permission to publish it; it is the reason to find out why. So the block no longer opens the door.
 mkrel "$st/r-stated.json" true 'FERRY-x64.exe,FERRY-windows.sha256,latest.yml,FERRY-x86_64.AppImage,FERRY-amd64.deb,FERRY-linux.sha256,FERRY.apk,FERRY.apk.sha256' "$BLOCK_MAC_MISSING"
-run ferry-missing-but-stated "$st/r-stated.json" 0 "Publishing with that stated" ferry-v0.1.15
-# Publishing is a PATCH through gh api now (promote-release.sh), so the edit log carries "-F draft=false"
-# rather than the gh-release-edit spelling "--draft=false". Either is a publish; asserting only the old
-# spelling made this case fail after the promote moved, for a mechanism change that was correct.
-grep -qE -- '(--draft=false|-F draft=false)' <<< "$(edits_of ferry-missing-but-stated)" && echo "PASS self-test: ferry-missing-but-stated published the release" \
-  || { bad=$((bad+1)); echo "SELF-TEST FAIL ferry-missing-but-stated: it exited 0 without publishing"; }
+run ferry-missing-but-stated "$st/r-stated.json" 1 "its own block says so. Nothing was published" ferry-v0.1.15
+[ -z "$(edits_of ferry-missing-but-stated)" ] && echo "PASS self-test: ferry-missing-but-stated published nothing" \
+  || { bad=$((bad+1)); echo "SELF-TEST FAIL ferry-missing-but-stated: it published a release whose own block said a platform was missing"; }
+# ...and the refusal names the file it looked for and the files it saw, so a naming mismatch and a real gap are
+# told apart by reading the line instead of by guessing
+out=$(RELJSON="$st/r-stated.json" EDITS="$st/e2b" bash "$gate" ferry-v0.1.15 2>&1 || true)
+if printf '%s' "$out" | grep -q 'the suffixes declared for mac: mac=dmg,-mac.sha256' \
+   && printf '%s' "$out" | grep -q 'the files the release carries:'; then
+  echo "PASS self-test: the refusal names what it looked for and what it saw"
+else
+  bad=$((bad+1)); echo "SELF-TEST FAIL: the refusal did not name the suffixes and the files"; printf '%s\n' "$out" | sed 's/^/    /'
+fi
+
+# 2b. one requirement, two accepted spellings: the eon-android lane writes EON-Android-<v>.sha256 while the
+# shared list looks for .apk.sha256, and before the declaration accepted both, a release carrying the file read
+# as absent and the page said "android: MISSING" about a package that was right there.
+mkrel "$st/r-eonandroid.json" true 'EON-Android-1.12.31.apk,EON-Android-1.12.31.sha256' ''
+run eon-android-sha-spelling "$st/r-eonandroid.json" 0 "every platform in that set is on the release" eon-android-v1.12.31
+grep -qE -- '(-F draft=false)' <<< "$(edits_of eon-android-sha-spelling)" && echo "PASS self-test: eon-android-sha-spelling published the release" \
+  || { bad=$((bad+1)); echo "SELF-TEST FAIL eon-android-sha-spelling: it exited 0 without publishing"; }
 
 # 3. a block that is stale - it says linux and mac are missing, but linux is on the release: refused
 mkrel "$st/r-stale.json" true 'FERRY-x64.exe,FERRY-windows.sha256,latest.yml,FERRY-x86_64.AppImage,FERRY-amd64.deb,FERRY-linux.sha256,FERRY.apk,FERRY.apk.sha256' "$BLOCK_MAC_STALE"
@@ -225,7 +244,7 @@ mkrel "$st/r-forgemac-shared.json" true 'FORGE-macOS-arm64.dmg,FORGE-macOS-x64.d
 run forgemac-shared-suffix "$st/r-forgemac-shared.json" 3 "missing: mac" forge-mac-v1.0.18
 
 if [ "$bad" -eq 0 ]; then
-  echo "SELF-TEST PASS: $n cases - the two CORTEX android families publish on an apk and its digest and are refused without the digest; a release missing a platform its family builds for does not publish and names the platform; the same release publishes when its own block says so; a stale block is refused and prints what the page says beside what the assets say; a complete release publishes; an android-only family publishes on its apk; an undeclared family is refused rather than guessed; --verify-only writes nothing; an already-public release is left alone; and an asset with the right name and no bytes keeps the release a draft, naming the file, while the same file with bytes publishes; --latest reaches the publish only when it is asked for; a web family publishes on a zip and a tarball; and a family whose own suffix map is the only one that describes it publishes under that map and is refused under the shared one"
+  echo "SELF-TEST PASS: $n cases - the two CORTEX android families publish on an apk and its digest and are refused without the digest; a release missing a platform its family builds for does not publish and names the platform; the same release is refused when its own block says a platform is missing, and the refusal names the suffix it looked for beside the files the release carries; a family that accepts two spellings of its checksum publishes on either; a stale block is refused and prints what the page says beside what the assets say; a complete release publishes; an android-only family publishes on its apk; an undeclared family is refused rather than guessed; --verify-only writes nothing; an already-public release is left alone; and an asset with the right name and no bytes keeps the release a draft, naming the file, while the same file with bytes publishes; --latest reaches the publish only when it is asked for; a web family publishes on a zip and a tarball; and a family whose own suffix map is the only one that describes it publishes under that map and is refused under the shared one"
   exit 0
 fi
 echo "SELF-TEST FAILED: $bad of $n cases did not behave"
