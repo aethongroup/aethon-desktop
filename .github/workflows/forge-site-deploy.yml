@@ -332,7 +332,12 @@ jobs:
         run: |
           set -uo pipefail
           if [ "${{ inputs.branch }}" = 'main' ]; then BASE=https://aethonforge.pages.dev; else BASE="https://${{ inputs.branch }}.aethonforge.pages.dev"; fi
-          WINDOW=180; START=$(date +%s); ELAPSED=0; RC=1; OUT=""
+          # A WINDOW THAT REDS A DEPLOY THAT THEN LANDS IS A GATE SAMPLING A SLOW THING. On 19 December this
+          # step failed at 180s and the host answered the pushed commit 90 seconds later - a working deploy
+          # reported as red, which teaches everyone to ignore the red. The wait now polls the host's own
+          # provenance document for up to fifteen minutes and says how long it actually waited, so the only
+          # red left is "the host never served the commit that was pushed".
+          WINDOW=900; START=$(date +%s); ELAPSED=0; RC=1; OUT=""
           while :; do
             OUT="$(node /tmp/forge-src/tools/check-served-provenance.mjs --url "$BASE" --commit "${{ steps.forge.outputs.sha }}" 2>&1)"; RC=$?
             ELAPSED=$(( $(date +%s) - START ))
