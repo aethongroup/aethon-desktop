@@ -1,7 +1,7 @@
 # Which providers exist, which are drawn, which are proven
 
 One read of the shipped shared code on 15 Dec 2026 (`https://datumhq.pages.dev/datum-oauth.v1.js`,
-17,755 bytes, sha256 begins `b627e044` - the same value `tools/release/datum-oauth.pin.json` pins, so what
+17,755 bytes, sha256 begins `b627e044` (re-pinned to `72ad38ca` on 2026-12-19 after the eight-origin deploy; the value below is what was measured then) - the same value `tools/release/datum-oauth.pin.json` pins, so what
 was read is what ships) plus one read of `datum-account.js` (45,957 bytes), and the labels each product
 tree carries. No production request was repeated for this.
 
