@@ -67,5 +67,5 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          echo "build.json:"; curl -fsSL https://nur-bpc.pages.dev/build.json | head -c 400; echo
-          echo "version.json:"; curl -fsSL https://nur-bpc.pages.dev/version.json | head -c 400; echo
+          echo "build.json:"; curl -fsSL https://nur-bpc.pages.dev/build.json | cut -c1-400; echo
+          echo "version.json:"; curl -fsSL https://nur-bpc.pages.dev/version.json | cut -c1-400; echo

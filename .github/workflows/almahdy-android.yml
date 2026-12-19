@@ -588,7 +588,7 @@ jobs:
           for f in assets/version.json assets/build-stamp.json assets/build-identity.json; do
             unzip -p "$APK" "$f" > /tmp/id.json 2>/dev/null || { echo "FAIL: $APK carries no $f, so nothing can say which build is inside it"; exit 1; }
             python3 -c 'import json;json.load(open("/tmp/id.json"))' || { echo "FAIL: $f in the APK is not JSON"; exit 1; }
-            echo "$f: $(tr -d '\n' < /tmp/id.json | head -c 140)"
+            echo "$f: $(tr -d '\n' < /tmp/id.json | cut -c1-140)"
           done
           STAMP=$(unzip -p "$APK" assets/build-stamp.json | python3 -c 'import sys,json;print(json.load(sys.stdin).get("stamp",""))')
           test "$STAMP" = "$PAGE_STAMP" || { echo "FAIL: the APK's stamp is '$STAMP' and this build was ordered for '$PAGE_STAMP'"; exit 1; }

@@ -549,14 +549,14 @@ jobs:
               exit 3
             fi
             if ! FIELD=$(printf '%s' "$BODY" | jq -r '[.tag, (if .document_behind == true then "behind" else "current" end), (.observed_tag // "")] | @tsv' 2>/dev/null); then
-              echo "COULD NOT MEASURE: $URL did not answer JSON this step can read: $(printf '%s' "$BODY" | head -c 200)"
+              echo "COULD NOT MEASURE: $URL did not answer JSON this step can read: $(printf '%s' "$BODY" | cut -c1-200)"
               exit 3
             fi
             SERVED=$(printf '%s' "$FIELD" | cut -f1)
             BEHIND=$(printf '%s' "$FIELD" | cut -f2)
             OBS=$(printf '%s' "$FIELD" | cut -f3)
             if [ -z "$SERVED" ] || [ -z "$BEHIND" ]; then
-              echo "COULD NOT MEASURE: $URL answered a body with no tag or no document_behind field: $(printf '%s' "$BODY" | head -c 200)"
+              echo "COULD NOT MEASURE: $URL answered a body with no tag or no document_behind field: $(printf '%s' "$BODY" | cut -c1-200)"
               exit 3
             fi
             echo "read: served '$SERVED' ($BEHIND) observed '${OBS:-none}'"
