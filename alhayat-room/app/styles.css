@@ -879,6 +879,12 @@ html[data-theme="dark"] .stage video{background:rgba(255,255,255,.07) !important
    the card is cut at that edge by the scroll viewport and the credit had no ground of its own, so the two
    ran together as one block. A ground and a hairline make the edge say "the list ends here". */
 #credit{background:var(--page);border-top:1px solid var(--line)}
+/* THE CREDIT BAND IS THE DOOR'S, NOT THE APP'S. Inside the room, a lesson or the subjects it sat between the
+   content and the bottom bar and sliced the last card through its own title - at rest that reads as a broken
+   card, and a student would see it every time. It stays on the door screen, where anyone opening the app sees
+   the centre and the licence, and inside the app the content and the bar get that space back. Not moved under
+   the bar and not shrunk: removed from those screens. */
+body:not(.gated) #credit{display:none}
 
 /* the switch rows: the two lines of text get their own width and the control sits at the far end, because a control
    drawn on top of its own label is the defect he has already complained about twice tonight */

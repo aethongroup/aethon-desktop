@@ -4333,3 +4333,17 @@ stderr, printed from an exit hook so no early refusal can skip it.
 
 Two tools coupled by English is a coupling that breaks the first time someone improves a sentence. If a caller needs a
 value, the tool that knows the value says it as a value.
+
+## 2026-12-19: the feed step of a cut owns version.json until it has written the row
+
+Al-Hayat Room 1.5.28 published at 17:02 and its release carries the APK, but the feed still answers 1.5.27 two
+hours later, because the next version was bumped two minutes after the publish. The publish run writes the feed
+row (version, size, sha256, url) into alhayat-room/app/version.json and commits it; a bump that lands first makes
+that commit a version the tree no longer says, and the row never reaches the host. Nothing was lost - the APK is
+on its release and the next cut's feed write moves the row - but until then every installed copy was offered the
+previous version, which is the one thing a feed exists to prevent.
+
+The rule: a version number is not free to move again until its own cut has finished writing the row. While a cut
+is in flight, version.json belongs to that cut's feed step. If a fix must go out before the row is written, it
+waits for the row; cutting the next version on top of an unfinished feed leaves a published build that nobody is
+offered.

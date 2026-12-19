@@ -502,7 +502,7 @@ function viewRoom() {
   const vals = [1, 4, 9, 16, 25];
   return `
   <div class="hd"><div class="hbrand"><img class="cmark" src="brand/alhayat-mark.png" alt=""><div><h1>الحياة</h1><span class="lic">${t("licence")}</span></div></div>
-    <span class="live"><b>${state.room.people.length}</b> ${t("live")}</span></div>
+    <span class="live"><b>${Math.max(state.room.people.length, 1)}</b> ${t("live")}</span></div>
   <div class="ppl">${state.room.people.length
     ? state.room.people.map((p) => {
         const pp = (p.id === state.room.me ? state.pic : p.pic) || null;
