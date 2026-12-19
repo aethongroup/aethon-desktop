@@ -88,7 +88,22 @@ case "$RELID" in
     echo "  be located is a problem with this script or with the API."
     exit 2 ;;
 esac
-gh api -X PATCH "repos/$REPO/releases/$RELID" -F draft=false "${EXTRA[@]}" > /dev/null
+# --latest is a `gh release edit` flag and `gh api` does not have it: passing it through ended the publish
+# with "unknown flag: --latest" AFTER every check had passed, which is how lucid-android-v1.10.77 stayed a
+# draft on 2026-12-19 with its gates green. The API's spelling of the same thing is the make_latest field,
+# so the flag is translated here rather than forwarded.
+API_EXTRA=()
+MAKE_LATEST=false
+for _a in ${EXTRA[@]+"${EXTRA[@]}"}; do
+  case "$_a" in
+    --latest) MAKE_LATEST=true ;;
+    *) API_EXTRA+=("$_a") ;;
+  esac
+done
+PATCH_ARGS=(-X PATCH "repos/$REPO/releases/$RELID" -F draft=false)
+[ "$MAKE_LATEST" = true ] && PATCH_ARGS+=(-F make_latest=true)
+[ "${#API_EXTRA[@]}" -gt 0 ] && PATCH_ARGS+=("${API_EXTRA[@]}")
+gh api "${PATCH_ARGS[@]}" > /dev/null
 # Read it back by id as well: `gh release view <tag>` resolves through the same tag endpoint and would report a
 # draft as absent even when it has just been published.
 NOW=$(gh api "repos/$REPO/releases/$RELID" --jq '.draft')
