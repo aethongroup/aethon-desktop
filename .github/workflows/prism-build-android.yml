@@ -763,7 +763,9 @@ jobs:
         # Only when this run published: a build-only run has no release to read, and a step that reads one
         # anyway reports success about something that does not exist. Same shape as EON's two reds on
         # 2026-12-14, where the readback passed and the feed ask then failed for a release never made.
-        if: ${{ inputs.publish == 'true' }}
+        # Runs even when an earlier step failed: the record of what built these bytes must exist whether
+        # the publish got as far as the release or stopped at a gate before it.
+        if: ${{ always() && inputs.publish == 'true' }}
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}

@@ -932,7 +932,9 @@ jobs:
         # did not exist, and the feed step below then waited for a pointer to it and went red with
         # NO-ANSWER-YET - a red that said the feed was behind when the truth was that nothing had been
         # published at all.
-        if: ${{ inputs.publish == 'true' }}
+        # Runs even when an earlier step failed: the record of what built these bytes must exist whether
+        # the publish got as far as the release or stopped at a gate before it.
+        if: ${{ always() && inputs.publish == 'true' }}
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}

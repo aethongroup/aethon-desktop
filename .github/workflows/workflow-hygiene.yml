@@ -89,6 +89,20 @@ permissions:
 env:
   GH_TOKEN: ${{ github.token }}
 jobs:
+  publish-provenance:
+    # A workflow that can publish a release must call tools/release/provenance-step.sh, so the release says
+    # which commit built its bytes. Measured 2026-12-19: nur-android-v1.0.14 went public with no provenance
+    # line because the guard lived inside a publish job that had failed earlier. 179 workflows publish and do
+    # not call it; that is the debt this row counts, and it may only shrink.
+    name: A workflow that publishes a release calls the provenance guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Every publishing workflow calls the guard
+        run: python3 tools/ci/lint-publish-provenance.py
   pin-wiring:
     # Every workflow that restores a signing keystore must compare what it signed to the certificate the
     # product ships under, after the build and before the publish. The script existed and nothing ran it:

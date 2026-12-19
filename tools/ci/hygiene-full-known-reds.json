@@ -118,6 +118,10 @@
     "Every self-test in the tree runs, or the record says why it cannot": {
       "owner": "this lane",
       "reason": "18 scripts are unread and not named in the record: tools/android/gate-home.sh, tools/ci/fleet-verdicts.py, tools/ci/lint-asset-names-from-tags.py, tools/ci/lint-dispatch-through-guard.py and 14 more. Each needs a case or a recorded reason."
+    },
+    "A workflow that publishes a release calls the provenance guard": {
+      "owner": "every lane that publishes a release, and this lane for the gate",
+      "reason": "179 workflows can create or upload a release and never call tools/release/provenance-step.sh, so nothing says which commit built the bytes they publish. Measured on 2026-12-19: nur-android-v1.0.14 went public with no provenance line in its body, and the guard was not missing from the repository - it lived inside a publish job that had failed earlier, so the one release whose provenance mattered never reached it. The gate names each workflow and the line that publishes, and the number may only shrink."
     }
   }
 }

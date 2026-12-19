@@ -1228,6 +1228,10 @@ jobs:
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
 
       - name: The release's provenance, read back from the release itself
+        # RUNS EVEN WHEN THE PUBLISH DID NOT. The line this step writes is the record of what built these bytes,
+        # and a publish job that fails before it leaves a release nobody can trace - measured 2026-12-19 on
+        # nur-android-v1.0.14, whose body carries no provenance line because the step lived behind a gate that refused.
+        if: always()
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
