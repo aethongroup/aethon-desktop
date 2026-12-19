@@ -657,7 +657,7 @@ css:[Math.round(q.left),Math.round(q.top),Math.round(q.width),Math.round(q.heigh
     'pins-state': ("(function(){try{"
                    "var raw=(S&&S.settings&&S.settings.mx&&Array.isArray(S.settings.mx.pins))?S.settings.mx.pins.slice():null;"
                    "var d=document.getElementById('mdock');"
-                   "var dock=d?[].slice.call(d.querySelectorAll('[data-a]')).map(function(b){return b.getAttribute('data-a')}):[];"
+                   "var dock=[];if(d){[].forEach.call(d.querySelectorAll('[data-a],[data-pin],.tb-pin'),function(b){var id=b.getAttribute('data-a')||b.getAttribute('data-pin');if(id&&dock.indexOf(id)<0)dock.push(id)});}"
                    "var more=d?d.querySelector('.mdk.more'):null;"
                    "var chip=more?String(more.textContent||'').replace(/\\s+/g,''):null;"
                    "return JSON.stringify({store:raw,dock:dock,chip:chip,"
