@@ -395,3 +395,4 @@
 {"surface":"cortex-datum","deployment_id":"0f1b19c4-0cf8-49fd-bfcc-6f4b52e60c7e","commit":"b9193edb802e59d1a34a0286676ed576925ed252","run_id":50511045669,"workflow":"cortex-web-deploy.yml","at":"2026-12-19T16:28:52.416Z"}
 {"surface":"cortex-datum","deployment_id":"e69fddb8-3bdd-4319-8739-580895d07aaf","commit":"90fee0f1d6985993f2c841a64f252608c9b24e0b","run_id":50511437678,"workflow":"cortex-web-deploy.yml","at":"2026-12-19T16:32:19.143Z"}
 {"surface":"datum-dl","deployment_id":"f3953d73-5c65-4593-946c-47fd46c2adeb","commit":"1cbafe582951737790e3ab59ad50eefcd06dd4fd","run_id":50509743866,"workflow":"downloads-page.yml","at":"2026-12-19T16:44:49.181Z"}
+{"surface":"datum-dl","deployment_id":"483173db-5b8a-4687-8d98-75e362fe9fe5","commit":"606d6d580c250f0df16cd71bab35989abf0d1d1c","run_id":50512086331,"run_conclusion":"failure","failed_step":"Record this deployment here, where it happened","workflow":"downloads-page.yml","at":"2026-12-19T16:52:22.827Z"}
