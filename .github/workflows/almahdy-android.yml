@@ -1345,6 +1345,20 @@ jobs:
           # whose bytes differ, printing both digests.
           bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" "$APK" "$APK.sha256"
 
+      - name: Say what the release was built from
+        # The body is the only place a person can read what the bytes are. The publish step below can refuse,
+        # and a run whose publish failed used to leave a release whose body said nothing about its source -
+        # nur-android-v1.0.14 is the case that had to be repaired by hand. This runs whatever that step did.
+        if: always()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          # 0 the tag's commit, the asset's bytes and the build identity inside it agree - silent
+          # 1 they disagree - the job fails, because that is a release nobody should install
+          # 3 it could not be measured - the job carries on and annotates NOT MEASURED with the reason
+          bash tools/release/provenance-step.sh "$TAG" --asset "Almahdy-Android-$VERSION-release.apk" --sidecar "Almahdy-Android-$VERSION-release.apk.sha256" --repo "${{ github.repository }}"
+
       - name: Publish the draft, now that its asset is up
         # The release is created as a draft so a run cancelled mid-upload leaves a draft nobody can fetch rather
         # than a tag behind its assets. The publisher above uploads the APK and its sidecar in one call, so the only

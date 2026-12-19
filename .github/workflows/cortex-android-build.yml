@@ -830,6 +830,22 @@ jobs:
             *) echo "FAIL: publish-platforms refused to publish $TAG (exit $rc), so the release stays a draft"; exit "$rc" ;;
           esac
 
+      - name: Say what the release was built from
+        # THE BODY IS THE ONLY PLACE A PERSON CAN READ WHAT THE BYTES ARE. The step below asks the same
+        # question of the tag, but it is a publish-run check and it skips when an earlier step failed - so a
+        # publish that failed after the upload left a release whose body said nothing about its source, which
+        # is how nur-android-v1.0.14 came to be repaired by hand. This runs whatever the publish step did.
+        if: always() && inputs.publish == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          # 0 the tag's commit, the asset's bytes and the build identity inside it agree - silent
+          # 1 they disagree - the job fails, because that is a release nobody should install
+          # 3 it could not be measured - the job carries on and annotates NOT MEASURED with the reason
+          if [ "$EDITION" = "full" ]; then TAG="cortex-full-android-v$VERSION"; else TAG="cortex-android-v$VERSION"; fi
+          bash tools/release/provenance-step.sh "$TAG" --asset "$NAME" --sidecar "$NAME.sha256" --repo "${{ github.repository }}"
+
       - name: The tag names the commit the APK was built from
         shell: bash
         env:
