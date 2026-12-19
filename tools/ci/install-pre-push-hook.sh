@@ -109,7 +109,7 @@ HP=$(git config --get core.hooksPath 2>/dev/null || true)
 if [ -n "$HP" ]; then
   case "$HP" in /*) HOOKS=$HP ;; *) HOOKS="$ROOT/$HP" ;; esac
   if [ ! -d "$HOOKS" ]; then
-    echo "FAIL: this clone sets core.hooksPath=$HP, which is not a directory, so git runs no hooks here and a hook installed into .git/hooks would never fire. Run \`git config --unset core.hooksPath\` (or point it at a real directory) and run this again. Until then, run bash $CHECK yourself before pushing."
+    echo "FAIL: this clone sets core.hooksPath=$HP, which is not a directory, so git runs no hooks here and a hook installed into .git/hooks would never fire. Run \`git config --unset core.hooksPath\` (or point it at a real directory) and run this again. Until then, push with bash tools/ci/push.sh, which runs the same gate itself."
     exit 1
   fi
   WHERE="core.hooksPath"
