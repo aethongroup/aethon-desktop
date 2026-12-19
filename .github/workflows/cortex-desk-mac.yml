@@ -213,13 +213,20 @@ jobs:
           set -uo pipefail
           # 5.87.3 lost ./updatelog.cjs from the Windows and Linux packages because build.files is an
           # allowlist; the macOS package takes the same list. Read the built bundles, not the source tree.
-          node tools/release/check-packaged-requires.selftest.mjs
+          #
+          # The bundles are in work/dist, because the packaging step above runs `cd work`. This step read
+          # `dist/mac*/*.app` from the repository root, matched nothing, and failed with "nothing was checked"
+          # on a build that had just printed the hash of both bundles (run 50442962416, 2026-12-19). The tools
+          # are named by absolute path so that the `cd` cannot move them. A check pointed at a path the thing
+          # is not at is the same mistake as the launcher grid and the home-app chooser.
+          cd work
+          node "$GITHUB_WORKSPACE/tools/release/check-packaged-requires.selftest.mjs"
           n=0
           for d in dist/mac*/*.app; do
             [ -d "$d" ] || continue
             # Carried, not flattened: 3 is could-not-measure and must not arrive as 1.
             rc=0
-            node tools/release/check-packaged-requires.mjs "$d/Contents/Resources/app" || rc=$?
+            node "$GITHUB_WORKSPACE/tools/release/check-packaged-requires.mjs" "$d/Contents/Resources/app" || rc=$?
             [ "$rc" = 0 ] || { echo "FAIL: the packaged requires check on $d exited $rc (3 is could-not-measure)"; exit "$rc"; }
             n=$((n+1))
           done
