@@ -47,6 +47,20 @@ const probe = `
                ' gridScrollH=' + grid.scrollHeight + ' gridClientH=' + grid.clientHeight;
       }
       console.log(out);
+      var first = document.querySelector('.pg-page .os-grid .app-icon');
+      if (first) {
+        var cs = getComputedStyle(first), pg = first.closest('.pg-page'), inn = first.closest('.pg-in');
+        var pcs = getComputedStyle(pg), ics = inn ? getComputedStyle(inn) : null;
+        var r = first.getBoundingClientRect(), tr = first.querySelector('.itile');
+        console.log('layout-icon name=' + ((first.querySelector('.ai-name') || {}).textContent || '-') +
+          ' rect=' + Math.round(r.left) + ',' + Math.round(r.top) + ',' + Math.round(r.width) + 'x' + Math.round(r.height) +
+          ' opacity=' + cs.opacity + ' visibility=' + cs.visibility + ' display=' + cs.display +
+          ' color=' + cs.color + ' transform=' + cs.transform +
+          ' tile=' + (tr ? Math.round(tr.getBoundingClientRect().width) + 'x' + Math.round(tr.getBoundingClientRect().height) : 'none') +
+          ' pageH=' + Math.round(pg.getBoundingClientRect().height) + ' pageOverflow=' + pcs.overflow +
+          ' innH=' + (ics ? Math.round(inn.getBoundingClientRect().height) : '-') + ' innTransform=' + (ics ? ics.transform : '-') +
+          ' innOpacity=' + (ics ? ics.opacity : '-'));
+      }
     } catch (e) { console.log('layout-gate error ' + (e && e.message)); }
     if (n >= 26) clearInterval(t);
   }, 1500);
