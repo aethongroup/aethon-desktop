@@ -2,7 +2,7 @@
  "id": "i18n-known-wrong",
  "question": "Which strings were read by a person, found wrong, fixed, and must not come back?",
  "measured_at": "2026-12-19",
- "source": "A hand read of the REDLINE 0.8.52 packs in every language a reader here could judge: 78 cells, all of them filled, so no gate counted them as anything but translated.",
+ "source": "A hand read of the REDLINE 0.8.52 packs in every language a reader here could judge: 94 cells, all of them filled, so no gate counted them as anything but translated.",
  "caveat": "This list cannot find a defect. It only refuses to let a fixed one return; the reading is the instrument, and a wrong word nobody has read yet is still invisible.",
  "method": "Each entry names a locale, a key, the value a person rejected, and why. The gate fails when a pack carries one of those values again.",
  "entries": [
@@ -645,6 +645,118 @@
     "বন্ধ"
    ],
    "why": "বন্ধ alone is the adjective \"closed\"; every other bn button is an imperative with করুন"
+  },
+  {
+   "locale": "es",
+   "key": "Set",
+   "bad": [
+    "Aplicar"
+   ],
+   "why": "Set was translated as Apply; the two buttons did the same thing. The frame limiter needs its own word for setting the value."
+  },
+  {
+   "locale": "gl",
+   "key": "Set",
+   "bad": [
+    "Aplicar"
+   ],
+   "why": "Set was translated as Apply; the two buttons did the same thing. The frame limiter needs its own word for setting the value."
+  },
+  {
+   "locale": "id",
+   "key": "Set",
+   "bad": [
+    "Terapkan"
+   ],
+   "why": "Set was translated as Apply; the two buttons did the same thing. The frame limiter needs its own word for setting the value."
+  },
+  {
+   "locale": "zh-CN",
+   "key": "Set",
+   "bad": [
+    "设置"
+   ],
+   "why": "Set was translated as Apply; the two buttons did the same thing. The frame limiter needs its own word for setting the value."
+  },
+  {
+   "locale": "zh-TW",
+   "key": "Set",
+   "bad": [
+    "設定"
+   ],
+   "why": "Set was translated as Apply; the two buttons did the same thing. The frame limiter needs its own word for setting the value."
+  },
+  {
+   "locale": "ja",
+   "key": "Set",
+   "bad": [
+    "設定"
+   ],
+   "why": "Set was translated as Apply; the two buttons did the same thing. The frame limiter needs its own word for setting the value."
+  },
+  {
+   "locale": "ne",
+   "key": "Apply",
+   "bad": [
+    "आवेदन दिनुहोस्"
+   ],
+   "why": "आवेदन दिनुहोस् is to petition; a settings Apply is लागू गर्नुहोस्"
+  },
+  {
+   "locale": "ne",
+   "key": "Applying...",
+   "bad": [
+    "आवेदन गर्दै..."
+   ],
+   "why": "same word, same defect"
+  },
+  {
+   "locale": "ne",
+   "key": "Save",
+   "bad": [
+    "बचत गर्नुहोस्"
+   ],
+   "why": "बचत is savings of money; a file is सुरक्षित"
+  },
+  {
+   "locale": "ne",
+   "key": "none",
+   "bad": [
+    "कुनै पनि"
+   ],
+   "why": "कुनै पनि alone means any; none is कुनै पनि छैन"
+  },
+  {
+   "locale": "ne",
+   "key": "Settings",
+   "bad": [
+    "सेटिङ्ग्स"
+   ],
+   "why": "the pack spells it सेटिङ्हरू in Open settings; one word, one spelling"
+  },
+  {
+   "locale": "ne",
+   "key": "dark",
+   "bad": [
+    "अँध्यारो"
+   ],
+   "why": "अँध्यारो is the noun darkness; the dark theme is गाढा"
+  },
+  {
+   "locale": "ne",
+   "key": "light",
+   "bad": [
+    "प्रकाश"
+   ],
+   "why": "प्रकाश is illumination; the light theme is हल्का"
+  },
+  {
+   "locale": "ne",
+   "key": "thread",
+   "bad": [
+    "धागो"
+   ],
+   "why": "धागो is sewing thread; the pack already says थ्रेडहरू for threads"
   }
  ]
 }
