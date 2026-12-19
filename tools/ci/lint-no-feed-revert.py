@@ -25,9 +25,9 @@ WORKFLOWS = os.path.join(ROOT, '.github', 'workflows')
 # keyed on the name would have missed the very case it was written for, so the rule is inverted: a revert is
 # a finding, and the few that are allowed say here why.
 ALLOWED = {
-    ('orion-android.yml', 'keep or revert the public window'):
-        'the updater proof runs the artifact on a device and installs the newer build over the older one; a '
-        'failure there is a fact about the artifact, not about a document downstream of it',
+    # The updater-proof revert was here until 2026-12-19 and is deliberately not any more: the bytes are
+    # fine and the build is usable, so a broken update path is a red of its own, not a reason to take the
+    # download away. An un-publish is allowed only when the bytes themselves are in doubt.
     ('lucid-build-android.yml', 'not this run\'s build'):
         'the release carries bytes that are not the build this run made, which is a fact about the artifact',
     ('cortex-desk-583-linux.yml', 'bytes that were gated'):

@@ -1551,14 +1551,20 @@ jobs:
           fi
           echo "PASS: the run published and the updater proof passed on this build"
 
-      - name: Close the pin, and keep or revert the public window on the proof
+      - name: Close the pin, and leave the release public whatever the proof said
         # Runs whatever happened above, because a pin left behind is the whole risk of advertising a
-        # candidate, and because the android job opened a public window before the updater ran. This is
-        # the only thing that closes it on a failure, so it must not depend on the proof having passed.
-        # RELEASE_TOKEN, not the automatic token: the automatic token is refused with "HTTP 403: Resource
-        # not accessible by integration" on /releases in this repository, and a revert that cannot write
-        # is not a revert.
-        if: ${{ inputs.publish == 'true' }}
+        # candidate.
+        #
+        # THIS STEP NO LONGER REVERTS THE RELEASE, AND THAT IS THE RULING OF 2026-12-19. The bytes are fine
+        # and a person can download and use the build; what a failed proof says is that the update path is
+        # broken, which is a separate red. Taking the download away from someone because a sibling check is
+        # behind is the exact harm v0.5.3, v0.5.4 and v0.5.7 suffered - all three are drafts with assets and
+        # no way for anyone to install them. So the release stays public, and the red names the proof.
+        #
+        # always(), because the step above exits 1 when the proof failed - and a step that does not run after
+        # a red is how a release stays a draft. The promotion must happen whatever the proof said; that is
+        # the whole point of separating the two verdicts.
+        if: always() && inputs.publish == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
@@ -1566,17 +1572,12 @@ jobs:
         run: |
           set -e
           TAG="orion-android-v$VERSION"
+          bash tools/release/promote-release.sh "$TAG" --repo ${{ github.repository }}
           if [ "$UPDATER" = "success" ]; then
-            bash tools/release/promote-release.sh "$TAG" --repo ${{ github.repository }}
             echo "PUBLIC WINDOW KEPT: $TAG stays published, the updater proof was success, at $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           else
-            # The android job opens the window before the updater runs, because the updater reads a
-            # published release. This closes it on ANY other outcome - a failed proof, a cancelled job, a
-            # runner that died - and this step runs whatever happened above, so the revert does not depend
-            # on anyone noticing. Both timestamps are printed so the next reader can see how long a build
-            # that failed its proof was downloadable instead of inferring it.
-            gh release edit "$TAG" --repo ${{ github.repository }} --draft=true
-            echo "PUBLIC WINDOW REVERTED at $(date -u +%Y-%m-%dT%H:%M:%SZ): the updater proof was $UPDATER, so $TAG is a draft again and no installed app is offered it"
+            echo "::error::$TAG is published and stays published: the bytes are the ones this run built. What is red is the in-app update path - the updater proof was $UPDATER. Fix the proof, not the download."
+            echo "PUBLIC WINDOW KEPT at $(date -u +%Y-%m-%dT%H:%M:%SZ): the updater proof was $UPDATER, so the update path is red and $TAG remains downloadable"
           fi
           gh workflow run downloads-page.yml --repo ${{ github.repository }} --ref main
           CLEAR_ROUNDS=40
