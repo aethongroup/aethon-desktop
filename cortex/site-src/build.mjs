@@ -251,7 +251,7 @@ writeFileSync('public/version.json', JSON.stringify({ product: 'cortex', build: 
  * The .js form already followed public/i18n/<code>.json (emitPacks, below); this makes the .json follow the desk.
  */
 {
-  const deskDir = new URL('../../desk-src/app/i18n/', import.meta.url);
+  const deskDir = new URL('../desk-src/app/i18n/', import.meta.url);
   const siteDir = new URL('./public/i18n/', import.meta.url);
   let copied = 0;
   for (const f of readdirSync(deskDir)) {
