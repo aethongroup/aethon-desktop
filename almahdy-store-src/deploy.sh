@@ -174,6 +174,14 @@ echo "deploy verified"
 # so the line says by: local and names the operator. It is reported as could-not-run, never as a pass: the
 # deployment is real and visible, and no workflow run proves it, which is the truth of this path rather than a
 # reason to hide it. A failure here does not undo a deployment that is already live and verified; it says so.
-node tools/ci/record-deployment.mjs --surface "$PROJECT" --project "$PROJECT" --from-host \
-  --commit "$(git rev-parse HEAD)" --by local --operator "${ALMAHDY_OPERATOR:-$(git config user.name || echo unknown)}" \
-  || echo "NOTE: the deployment is live and verified, and the provenance line was not written (see the reason above)"
+# A deployment that landed with no record is not a failed deploy and it is not a recorded one: it is the one
+# state the record exists to make impossible, so it says so in those words instead of leaving a generic NOTE
+# that a reader can take for "nothing deployed". Measured 2026-12-19 on the gate-store reseed: the site went to
+# 1.0.29 and the record step refused because no CF token had been passed to it.
+if [ -z "${CF_API_TOKEN:-${CLOUDFLARE_API_TOKEN:-}}" ]; then
+  echo "DEPLOYED, UNRECORDED: $PROJECT is live and verified, and no provenance line was written, because no CF API token reached this script. The site is serving; provenance cannot trace it. Pass CF_API_TOKEN to this step."
+else
+  node tools/ci/record-deployment.mjs --surface "$PROJECT" --project "$PROJECT" --from-host \
+    --commit "$(git rev-parse HEAD)" --by local --operator "${ALMAHDY_OPERATOR:-$(git config user.name || echo unknown)}" \
+    || echo "DEPLOYED, UNRECORDED: $PROJECT is live and verified, and the provenance line was not written (the reason is above). The deployment is real; the record is missing."
+fi
