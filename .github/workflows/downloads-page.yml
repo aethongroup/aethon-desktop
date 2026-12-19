@@ -1790,8 +1790,17 @@ jobs:
             exit 1
           fi
           printf '%s\n' "$out" | sed 's/^/  /'
-          REC_ID=$(printf '%s' "$out" | jq -r '.deployment_id // empty' 2>/dev/null || true)
-          [ -n "$REC_ID" ] || { echo "DEPLOY LANDED, NOT RECORDED: the recorder wrote no deployment id, so there is no line to commit"; exit 1; }
+          # THE ID COMES FROM THE LINE THE RECORDER PRINTED, NOT FROM --json. Measured 2026-12-19 on run 50512086331,
+          # this step's first execution: record-deployment.mjs wrote the line ("recorded datum-dl deployment
+          # 483173db-5b8a-4687-8d98-75e362fe9fe5 on 606d6d58 (run 50512086331)") and printed it as text, not as JSON,
+          # so a jq read of .deployment_id came back empty and this step failed the run with "the recorder wrote no
+          # deployment id" - a red that was wrong about the thing it named, on a deployment that had recorded itself
+          # correctly. The id is a UUID in that line; the file is the fallback, read for the newest line this surface.
+          REC_ID=$(printf '%s' "$out" | grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' | head -1 || true)
+          if [ -z "$REC_ID" ]; then
+            REC_ID=$(grep -oE '\{"surface":"datum-dl","deployment_id":"[^"]+"' tools/ci/surface-deployments.jsonl 2>/dev/null | tail -1 | cut -d'"' -f8 || true)
+          fi
+          [ -n "$REC_ID" ] || { echo "DEPLOY LANDED, NOT RECORDED: the recorder printed no deployment id and the record file names none for datum-dl, so there is no line to commit"; exit 1; }
           # The address the recorded deployment carries, against the address this run uploaded. They are the
           # same deployment unless a sibling run published between this upload and this question - in which
           # case the line is wrong rather than merely late, and a wrong line is worse than none: it would let
