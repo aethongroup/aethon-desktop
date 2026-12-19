@@ -22,7 +22,7 @@ a{color:#8ab4ff;text-decoration:none;font-weight:600}small{color:#9aa4b8}</style
     : /Windows/i.test(ua) ? 'windows'
     : /Macintosh|Mac OS X/i.test(ua) ? 'mac'
     : /Linux/i.test(ua) ? 'linux' : '';
-  var NAME = { android: 'Android', ios: 'iPhone or iPad', windows: 'Windows', mac: 'Mac', linux: 'Linux' };
+  var NAME = { android: 'Android', ios: 'iPhone or iPad', windows: 'Windows', mac: 'Mac', 'mac-intel': 'Intel Mac', linux: 'Linux', 'linux-deb': 'Linux (.deb)' };
   var TITLE = { android: 'Download for Android', windows: 'Download for Windows', mac: 'Download for Mac', 'mac-intel': 'Download for Intel Mac', linux: 'Download for Linux', 'linux-deb': 'Download for Linux (.deb)' };
   fetch('https://datum-dl.pages.dev/versions.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (feed) {
     var p = (feed.products || {})['alhayat-room'] || {};
