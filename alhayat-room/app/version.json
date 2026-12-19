@@ -1,13 +1,13 @@
 {
-  "version": "1.5.27",
+  "version": "1.5.28",
   "date": "2026-12-19",
   "notes": {
-    "ar": "لو التحديث ماشتغلش لوحده، البرنامج بيحفظ لك الملف وتثبته بنفسك من مدير الملفات.\nمفيش حاجة تانية في الشكل اتغيرت.",
-    "en": "If the update does not go through on its own, the app saves the file so you can install it yourself from your file manager.\nNothing else looks different."
+    "ar": "شعار المركز بقى من غير الحلقة اللي حواليه، في كل مكان يظهر فيه.\nوزرار التحديث بقى يقول الحقيقة لو التنزيل مش ماشي، بدل ما يقول إن النت واقف.",
+    "en": "The centre's seal no longer has the ring around it, wherever it appears.\nThe update button now tells you the truth when a download cannot go through, instead of blaming your connection."
   },
-  "versionCode": 10527,
-  "versionName": "1.5.27",
-  "webVersion": "1.5.27",
+  "versionCode": 10528,
+  "versionName": "1.5.28",
+  "webVersion": "1.5.28",
   "size": 3321332,
   "sha256": "0613caf15e213b138fca38cc9357d795bb288334cc81b06c3158281221a3cd17",
   "apk": "https://github.com/aethongroup/aethon-desktop/releases/download/alhayat-room-android-v1.5.27/AlHayat-Room-1.5.27.apk"
