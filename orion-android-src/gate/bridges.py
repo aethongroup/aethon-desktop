@@ -341,7 +341,13 @@ JS = {
             "clipd.push(nm(e)+' label '+Math.round(sr.top)+'..'+Math.round(sr.bottom)+'x'+Math.round(sr.left)+'..'+Math.round(sr.right)+' outside its own tile '+Math.round(r.top)+'..'+Math.round(r.bottom)+'x'+Math.round(r.left)+'..'+Math.round(r.right));}}"
             "var x=Math.round(r.left+r.width/2),y=Math.round(r.top+r.height/2);"
             "var h=document.elementFromPoint(x,y);"
-            "if(!h||!(h===e||e.contains(h)))cov.push(nm(e)+' under '+((h&&(h.id||h.className||h.tagName))||'nothing'));}"
+            "if(!h||!(h===e||e.contains(h))){"
+            # An SVG element's className is an SVGAnimatedString, not a string, so the old expression
+            # printed "[object SVGAnimatedString]" as the name of whatever covered a tile - measured on run
+            # 50467331093 at 412x684, where two tiles were covered and the row could not say by what. A row
+            # that names the wrong thing is worse than one that names nothing.
+            "var cn=(h&&(h.className&&h.className.baseVal!==undefined?h.className.baseVal:h.className))||'';"
+            "cov.push(nm(e)+' under '+((h&&(h.id||cn||h.tagName))||'nothing'));}}"
             "out[tag+'_partial']=part.slice(0,8);out[tag+'_partialN']=part.length;"
             "out[tag+'_iconOut']=part.slice(0,8);out[tag+'_iconOutN']=part.length;"
             "out[tag+'_labelsClipped']=clipd.slice(0,8);out[tag+'_labelsClippedN']=clipd.length;"
