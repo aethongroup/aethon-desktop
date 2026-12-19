@@ -536,6 +536,12 @@ if launch_and_wait; then
 else
   fail "the page never ran its own JS at 360, so the keyboard case was not measured"
 fi
+# THE WINDOW THIS PASS ACTUALLY RAN IN, kept on a pass as well as on a failure. "No dialog" is a
+# statement about a window of time, and until now a passing 360 row left no log to say which window it
+# was: the marker above starts it at the resize, and this line ends it after the keyboard case. A
+# failing run has already written its own copy at the dialog; this overwrites it with the longer one.
+adb logcat -d -v threadtime > ev/logcat-360.txt 2>/dev/null
+note "the logcat window from the resize marker to the end of the 360 case: ev/logcat-360.txt ($(wc -l < ev/logcat-360.txt 2>/dev/null | tr -d ' ') lines)"
 adb shell wm size reset; adb shell wm density reset
 
 echo "=== summary"
