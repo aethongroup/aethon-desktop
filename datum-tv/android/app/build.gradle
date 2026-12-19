@@ -84,6 +84,14 @@ android {
     }
 }
 
+dependencies {
+    /* One dependency, for one job: WebViewAssetLoader serves the bundled site on a real https origin, so the
+       page's fetches are ordinary same-origin requests. The alternative - allowing universal access from file
+       URLs - turns off the same-origin policy for every host the page touches, in an app that fetches from
+       arbitrary stream hosts, and that is the one setting that turns a bundled page into an open door. */
+    implementation 'androidx.webkit:webkit:1.11.0'
+}
+
 /* The payload: the site this repository builds, byte for byte, minus the two files that are not payload. */
 def bundleSite = tasks.register('bundleSite', Copy) {
     from('../../web') {

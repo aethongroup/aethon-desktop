@@ -7,7 +7,11 @@ import android.view.ViewGroup;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebViewClient;
+
+import androidx.webkit.WebViewAssetLoader;
 import android.widget.FrameLayout;
 
 /**
@@ -33,6 +37,8 @@ public class MainActivity extends Activity {
     /** Package-visible: UpdateBridge and Updater reach the page through it. */
     WebView web;
 
+    private WebViewAssetLoader assetLoader;
+
     private FrameLayout root;
     private View customView;
     private WebChromeClient.CustomViewCallback customCallback;
@@ -48,11 +54,28 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         /* The streams a TV app plays are not all https, and a WebView that refuses cleartext shows an empty
-           player with no error the person can act on. The page itself is local (file:///android_asset). */
+           player with no error the person can act on. The page itself is bundled and served on the asset
+           loader's https origin, so cleartext only concerns the streams. */
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         s.setAllowFileAccess(true);
 
-        web.setWebViewClient(new WebViewClient());
+        /* THE PAGE FETCHES ITS OWN CATALOGUE, AND A file:// ORIGIN MAY NOT. Measured 2026-12-19 (run
+           50539076425): the app opened, drew its header and showed "This stream did not start... Failed to
+           fetch", because datum-tv/web/app.js line 52 fetches ./data/catalogue.json and a WebView blocks a
+           fetch from a file:// document by default.
+           The fix is not an exemption. setAllowUniversalAccessFromFileURLs would turn off the same-origin
+           policy for every host this page touches, in an app that fetches from arbitrary stream hosts. The
+           bundled site is served on a real https origin instead, through WebViewAssetLoader, so its fetches
+           are ordinary same-origin requests and the page behaves as it does when the site serves it. */
+        assetLoader = new WebViewAssetLoader.Builder()
+                .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
+                .build();
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                return assetLoader.shouldInterceptRequest(request.getUrl());
+            }
+        });
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onShowCustomView(View view, CustomViewCallback callback) {
@@ -80,7 +103,9 @@ public class MainActivity extends Activity {
 
         /* The page is bundled, so it opens with no network at all. A shell that fetched its own UI would show
            an empty screen on a TV with no connection, which is the defect this app exists to avoid. */
-        web.loadUrl("file:///android_asset/www/index.html");
+        /* The asset loader's https origin, not file://: the page's own fetches are then ordinary requests and
+           no file-origin exemption is needed. */
+        web.loadUrl("https://appassets.androidplatform.net/assets/www/index.html");
         root.addView(web, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(root);
