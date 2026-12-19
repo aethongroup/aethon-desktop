@@ -334,11 +334,15 @@ jobs:
         # step is that reading, in front of every build: the commit that cuts a release moves the tree with
         # `tools/release/version-agrees.py --set`, so a dispatch that disagrees with the tree is a dispatch that
         # skipped the cut, and it is refused here rather than shipped as a build nobody can name.
+        # No env block here on purpose. It used to set VERSION/VCODE from the dispatch inputs, which shadowed
+        # the tree's own values written to $GITHUB_ENV a few steps above: a dispatch that left the inputs blank
+        # (the documented way to say "use the tree") passed empty strings to this check, which refused with
+        # exit 3 and took the whole build with it (run 50449024297, 2026-12-19). The dispatch-vs-tree comparison
+        # already happened above; this step reads what the build will actually be stamped with.
         shell: bash
-        env:
-          VERSION: ${{ inputs.version }}
-          VCODE: ${{ inputs.version_code }}
-        run: python3 tools/release/version-agrees.py --tree cortex-android-src/app/build.gradle --version "$VERSION" --version-code "$VCODE"
+        run: |
+          echo "the build will be stamped: versionName=$VERSION versionCode=$VCODE (the tree's own values)"
+          python3 tools/release/version-agrees.py --tree cortex-android-src/app/build.gradle --version "$VERSION" --version-code "$VCODE"
       - name: Stamp the version
         run: |
           set -e

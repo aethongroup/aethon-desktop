@@ -239,10 +239,21 @@ jobs:
           APPDIR=$(ls -d $D/*.app 2>/dev/null | head -1)
           test -n "$APPDIR" || { echo "FAIL: no $D/*.app to run the update self-test on"; ls dist; exit 1; }
           BIN=$(ls "$APPDIR"/Contents/MacOS/* | head -1)
-          AETHON_UPDATE_SELFTEST=1 timeout 90 "$BIN" --no-sandbox > /tmp/selftest.log 2>&1 || true
+          # macOS does not ship GNU timeout: `timeout 90 "$BIN"` answered "timeout: command not found", the app
+          # never ran, the log was empty, and this step then reported "the updater was not reached" about a
+          # program it had not started (run 50448753848, 2026-12-19). Fourth time tonight that a check graded
+          # its own harness as a product finding. So: use timeout when it exists, and when the app produced no
+          # output at all, say that the app was not run rather than that the updater was not reached.
+          TO=()
+          if command -v timeout >/dev/null 2>&1; then TO=(timeout 90); else echo "note: this runner has no timeout(1); running the app without a wall-clock limit"; fi
+          AETHON_UPDATE_SELFTEST=1 "${TO[@]}" "$BIN" --no-sandbox > /tmp/selftest.log 2>&1 || true
           if grep -q 'Cannot find module' /tmp/selftest.log; then echo "FAIL: the packaged app cannot load a module:"; grep -m3 'Cannot find module' /tmp/selftest.log; exit 1; fi
+          if [ ! -s /tmp/selftest.log ]; then
+            echo "COULD-NOT-RUN: $BIN produced no output at all when run with AETHON_UPDATE_SELFTEST=1, so whether the updater was reached was not measured. This is the harness or the binary not running, not a verdict about the updater."
+            exit 3
+          fi
           LINE=$(grep -m1 '^update-selftest ' /tmp/selftest.log || true)
-          test -n "$LINE" || { echo "FAIL: the packaged app never printed an update-selftest line, so the updater was not reached (no window was asserted on this leg)"; head -15 /tmp/selftest.log; exit 1; }
+          test -n "$LINE" || { echo "FAIL: the packaged app ran and printed $(wc -l < /tmp/selftest.log | tr -d ' ') line(s) but never the update-selftest line, so the updater was not reached (no window was asserted on this leg)"; head -15 /tmp/selftest.log; exit 1; }
           case "$LINE" in "update-selftest error"*) echo "FAIL: the update self-test reported an error: $LINE"; exit 1;; esac
           echo "PASS: $LINE (no window asserted on this leg)"
 
