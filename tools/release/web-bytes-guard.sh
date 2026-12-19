@@ -49,6 +49,16 @@ done
 # The verdict as a function, so --self-test drives the code the real path runs rather than a copy of it.
 decide() { # <served_version> <served_build> <tree_version> <tree_build> [<reid_from> <reid_to>]
   local sv="$1" sb="$2" tv="$3" tb="$4" rf="${5:-}" rt="${6:-}"
+  # A SITE THAT NAMES NO BUILD CANNOT COLLIDE WITH ONE. Measured 2026-12-19: DATUM TV's site served version
+  # 1.0.4 with no build field at all, so the guard answered COULD-NOT-RUN and the deploy that would have given
+  # it a build was the deploy it blocked - a bootstrap that could never finish, and the exact state the guard
+  # exists to end. An absent build is not an unreadable one: when the host states no build and both versions
+  # were read, this deploy is the one that gives the site an id, and there is nothing for it to collide with.
+  case "$sb" in
+    ''|'<none>'|'none'|'null')
+      if [ -n "$sv" ] && [ -n "$tv" ]; then printf 'firstbuild\n'; return; fi
+      printf 'couldnotrun\n'; return ;;
+  esac
   if [ -z "$sv" ] || [ -z "$sb" ] || [ -z "$tv" ] || [ -z "$tb" ]; then printf 'couldnotrun\n'; return; fi
   if [ "$tb" = "$sb" ]; then printf 'same\n'; return; fi
   if [ "$tv" != "$sv" ]; then printf 'moved\n'; return; fi
@@ -77,7 +87,14 @@ strip_product_prefix() { local p="${2:-$PRODUCT}"; printf '%s' "$1" | sed -E "s/
 
 if [ "$SELFTEST" = "1" ]; then
   F=0
+  N=0
+  # THE COUNT IS COUNTED. Until 2026-12-19 this suite ended with a hardcoded "13 of 13", so three cases added
+  # that day ran and passed without the number moving - the same defect as a suite that cannot tell "all
+  # passed" from "none ran", one step smaller. It counts what it runs now, and a shortfall against the
+  # declared number is a failure with both numbers in it.
+  WANT_CASES=16
   want() { # <wanted> <sv> <sb> <tv> <tb> [<reid_from> <reid_to>]
+    N=$((N+1))
     got=$(decide "$2" "$3" "$4" "$5" "${6:-}" "${7:-}")
     if [ "$got" = "$1" ]; then echo "PASS self-test: served $2/$3 vs tree $4/$5 -> $got"
     else echo "SELF-TEST FAIL: served $2/$3 vs tree $4/$5 wanted $1, got $got"; F=$((F+1)); fi
@@ -87,7 +104,13 @@ if [ "$SELFTEST" = "1" ]; then
   want moved      1.10.65 vc3144b7 1.10.66 va20d303   # a release being named
   want couldnotrun ''      ''       1.10.66 va20d303   # the host said nothing
   want couldnotrun 1.10.65 vc3144b7 ''      ''         # the tree could not be derived
-  want couldnotrun 1.10.65 ''       1.10.65 vc3144b7   # a build id nobody could read
+  # RECLASSIFIED 2026-12-19: a version document with no build field used to be graded couldnotrun, which read
+  # as "the instrument could not look" and blocked the one deploy that would have given the site a build.
+  # It is a real document shape - DATUM TV served exactly it - so it is firstbuild, not a failure to read.
+  want firstbuild  1.10.65 ''       1.10.65 vc3144b7   # a site that names no build at all
+  want firstbuild  1.0.4   '<none>' 1.0.4   v9d5d24b   # a site that names no build at all: this deploy gives it one
+  want firstbuild  1.0.5   none     1.0.5   v9d5d24b   # the same, spelled the other way
+  want couldnotrun 1.0.4   '<none>' ''      v9d5d24b   # no served version either: still nothing compared
   # The declared one-time re-id, and the three ways it must NOT fire. These are the cases that keep the
   # exception single-use: it is one named pair, at one label, and nothing else gets through.
   want reid       1.5.20 vaa9248f 1.5.20 v9e0a206 vaa9248f v9e0a206   # the declared pair, exactly
@@ -97,6 +120,7 @@ if [ "$SELFTEST" = "1" ]; then
   # The served-side pre-check: two spellings of one id are one build, and two ids are two builds. Run 50079763528
   # is the first case - FORGE's site deploy refused for a prefix.
   same_id() { # <a> <b> <want same|differ>
+    N=$((N+1))
     if [ "$(strip_product_prefix "$1" forge)" = "$(strip_product_prefix "$2" forge)" ]; then got=same; else got=differ; fi
     if [ "$got" = "$3" ]; then echo "PASS self-test: served $1 vs $2 -> $got"
     else echo "SELF-TEST FAIL: served $1 vs $2 wanted $3, got $got"; F=$((F+1)); fi
@@ -104,8 +128,12 @@ if [ "$SELFTEST" = "1" ]; then
   same_id forge-v13bb264 v13bb264 same     # run 50079763528: one build, two spellings
   same_id v13bb264 v13bb264 same           # neither carries the prefix
   same_id forge-v13bb264 forge-vc331498 differ   # two builds, both prefixed
-  [ "$F" = 0 ] && { echo "self-test: 13 of 13 outcomes correct, a collision is one of them, the one declared re-id fires for exactly one pair, and two spellings of one served id are one build"; exit 0; }
-  echo "self-test: $F outcome(s) wrong"; exit 1
+  if [ "$N" -ne "$WANT_CASES" ]; then
+    echo "SELF-TEST FAIL: $N case(s) ran and $WANT_CASES are declared, so 'all passed' is not something this run can say"
+    exit 1
+  fi
+  [ "$F" = 0 ] && { echo "self-test: $N of $N cases correct, a collision is one of them, a site that names no build gets one without a collision, the one declared re-id fires for exactly one pair, and two spellings of one served id are one build"; exit 0; }
+  echo "self-test: $F of $N outcome(s) wrong"; exit 1
 fi
 
 if [ "$PREVIEW" = "1" ]; then
@@ -274,6 +302,11 @@ case "$(decide "$SERVED_VERSION" "$SERVED_BUILD" "$TREE_VERSION" "$TREE_BUILD" "
     exit 0 ;;
   moved)
     echo "$PRODUCT: the bytes move and the version moves with them: $SERVED_BUILD/$SERVED_VERSION -> $TREE_BUILD/$TREE_VERSION"
+    exit 0 ;;
+  firstbuild)
+    echo "$PRODUCT: the site names no build yet (it serves version $SERVED_VERSION with no build field), and this tree derives"
+    echo "  $TREE_BUILD. This deploy is the one that gives the site an id, so there is nothing for it to collide with - and"
+    echo "  until it lands, no check downstream can say which build the site holds."
     exit 0 ;;
   reid)
     echo "$PRODUCT: THE ID DERIVATION CHANGED, and this is the one deploy that re-establishes the id."
