@@ -189,9 +189,14 @@ OPEN_STORY = r"""
   // (run 48889927790, rounds 1 and 2 PASS). A probe that cannot see what the tree can see has the
   // wrong selector. This is the chooser's rule in JS: find the stories heading, then take the first
   // card after it in document order.
-  const heading = Array.from(document.querySelectorAll('h1,h2,h3'))
-    .filter(e => vis(e) && /قصص|stories/i.test(txt(e)))
-    .pop();
+  /* EVERY matching heading, not the last one. `.pop()` took the last heading in the document whose text
+     contains القصص/stories, and on the 2026-12-19 home that was a heading below the story list: the page
+     then answered "the stories heading is in the page and no story card follows it - the first thing
+     after the heading is الخصوصية". The page was right; the probe had chosen a heading that has no cards
+     after it and then reported the absence as the product's. A probe reads what is painted: it now tries
+     each matching heading and takes the one that actually has a card after it. */
+  const headings = Array.from(document.querySelectorAll('h1,h2,h3'))
+    .filter(e => vis(e) && /قصص|stories/i.test(txt(e)));
   const view = () => {
     const seen = [];
     Array.from(document.querySelectorAll('h1,h2,h3,header,nav,a,button'))
@@ -201,19 +206,26 @@ OPEN_STORY = r"""
              heading: heading ? txt(heading).slice(0, 60) : '',
              visible: seen.slice(0, 10), visible_count: seen.length };
   };
-  if (!heading) return { opened: false, why: 'the stories heading is not in the page', view: view() };
+  const heading = headings[0] || null;
+  if (!headings.length) return { opened: false, why: 'the stories heading is not in the page', view: view() };
   /* A STORY CARD, NOT "WHATEVER COMES NEXT". This used to fall back to after[0] - the first element after the
      stories heading - and on 2026-12-18 that was the privacy card: the run reported "opening a story took the
      app out of the foreground" about a link the app had correctly opened outside itself, and the sentence
      blamed the product for a selector that named a position instead of a thing. The page marks its cards
      itself: <button class="story-card" data-go="#/s/<id>">, so the card is found by that, or by a label that
      starts like a story, and when neither is there this says so instead of clicking something else. */
-  const after = Array.from(document.querySelectorAll('a,button,article,li,div'))
-    .filter(e => vis(e) && txt(e) && e !== heading
-                 && (heading.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING)
-                 && !(e.contains(heading)));
-  const cards = after.filter(e => e.matches('.story-card, [data-go^="#/s/"], [data-story]'));
-  const card = cards[0] || after.find(e => /^(رسول إلى|قصة|سيرة)/.test(txt(e).slice(0, 20)));
+  const afterOf = (h) => Array.from(document.querySelectorAll('a,button,article,li,div'))
+    .filter(e => vis(e) && txt(e) && e !== h
+                 && (h.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING)
+                 && !(e.contains(h)));
+  const pick = (h) => {
+    const list = afterOf(h);
+    const cards = list.filter(e => e.matches('.story-card, [data-go^="#/s/"], [data-story]'));
+    return cards[0] || list.find(e => /^(رسول إلى|قصة|سيرة)/.test(txt(e).slice(0, 20))) || null;
+  };
+  let card = null, headingWithCard = null;
+  for (const h of headings) { const c = pick(h); if (c) { card = c; headingWithCard = h; break; } }
+  const after = afterOf(headingWithCard || heading);
   if (!card) return { opened: false, why: 'the stories heading is in the page and no story card follows it - '
     + 'looked for .story-card, [data-go^="#/s/"] and a label starting رسول إلى/قصة/سيرة, and found none. The '
     + 'first thing after the heading is "' + (after[0] ? txt(after[0]).slice(0, 40) : 'nothing') + '", which '
