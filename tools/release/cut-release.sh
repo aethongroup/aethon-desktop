@@ -7,6 +7,12 @@
 # releases behind. This is the half that moves it: one command, in the commit that cuts the release, and
 # the dispatch values it prints are read from the tree it just wrote, not typed.
 #
+# THE CUT IS THE LAST STEP OF A BATCH, NOT THE FIRST STEP OF A RELEASE. Anything that changes the page's
+# bytes - a translation fill, a copy fix, a bidi or legibility change, an asset - lands before the cut.
+# Measured twice on 2026-12-19: PRISM 1.0.142 was cut and published, then the translation fill moved the
+# page, so one number named two pages; and 1.0.143 was cut, then the RTL timecode fix arrived, which cost
+# 1.0.144. If a fix arrives after a cut it waits for the next batch rather than forcing a number.
+#
 # usage: cut-release.sh --tree PATH --version V --version-code C [--format gradle|properties|json]
 #                        [--name-key K] [--code-key K] [--product LABEL] [--push]
 #
