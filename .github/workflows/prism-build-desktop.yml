@@ -555,8 +555,17 @@ jobs:
           # at the public URL is never a previous attempt's while this one is being checked. (REDLINE's
           # Windows gate downloaded a stale draft, gated it, and then uploaded a different installer over
           # it; Android got the same guard in 691b662 and this is the desktop half of it.)
-          OLD=$(gh release view "${{ (inputs.tag || needs.resolve.outputs.tag) }}" --repo ${{ github.repository }} --json assets \
-                  --jq '.assets[].name' 2>/dev/null | grep -E '\.exe$|\.AppImage$|\.deb$|\.zip$|\.dmg$|SHA256SUMS\.txt$' || true)
+          # Resolved by LISTING, not by name or tag. gh release view <tag> and GET /releases/tags/<tag> both
+          # answer 404 for a draft - measured twice on 2026-12-19: the tag endpoint 404'd while
+          # releases/488767936 answered 200, and the run after that fix still died because gh release view
+          # resolves a tag through the same endpoint. A draft is exactly what this job publishes onto, so the
+          # release is found the one way that cannot miss it: list the releases, match the tag name.
+          RELID=$(gh api "repos/${{ github.repository }}/releases?per_page=100" \
+                    --jq '[.[] | select(.tag_name == "${{ (inputs.tag || needs.resolve.outputs.tag) }}")][0].id')
+          test -n "$RELID" && test "$RELID" != "null" || {
+            echo "FAIL: the release could not be found by name among the repository's releases, so nothing can be read back"; exit 1; }
+          OLD=$(gh api "repos/${{ github.repository }}/releases/$RELID" \
+                  --jq '.assets[].name' | grep -E '\.exe$|\.AppImage$|\.deb$|\.zip$|\.dmg$|SHA256SUMS\.txt$' || true)
           if [ -n "$OLD" ]; then
             echo "deleting assets a previous attempt left under ${{ (inputs.tag || needs.resolve.outputs.tag) }}: $OLD"
             for a in $OLD; do gh release delete-asset "${{ (inputs.tag || needs.resolve.outputs.tag) }}" "$a" --repo ${{ github.repository }} --yes; done
@@ -569,17 +578,8 @@ jobs:
           # Our own SHA256SUMS.txt agreeing with our own files proves they are self-consistent, not that
           # GitHub stores the bytes we think it does. GitHub computes a digest per asset on upload; compare
           # against that as well, so the release itself is the witness.
-          # Resolved by id, not by the tag endpoint. GET /releases/tags/<tag> answers 404 for a DRAFT, and a
-          # draft is exactly what this job publishes onto before the identity step flips it public - so the
-          # tag read made every fresh draft fail its own read-back with "Not Found" while the release sat
-          # there with all eight installers. Measured 2026-12-19 on run 50441255997 (PRISM desktop 1.0.143):
-          # releases/tags/prism-desktop-v1.0.143 answered 404 while releases/488767936 answered 200 with
-          # eight assets and their sha256 digests. The same lesson is already written in
-          # publish-release-asset.sh (EON 1.12.15, run 48566933243) and deploy-prism.sh; this was the last
-          # place still reading a draft through the tag.
-          RELID=$(gh release view "${{ (inputs.tag || needs.resolve.outputs.tag) }}" --repo ${{ github.repository }} --json id --jq '.id')
-          test -n "$RELID" && test "$RELID" != "null" || {
-            echo "FAIL: the release could not be resolved by name, so its assets cannot be read back"; exit 1; }
+          # RELID was resolved by listing the releases, above; a draft is invisible to the tag endpoint and
+          # to gh release view, which resolves a tag through it. Read back by id.
           gh api "repos/${{ github.repository }}/releases/$RELID" \
             --jq '.assets[] | select(.name | test("SHA256SUMS") | not) | "\(.name) \(.digest // "none")"' > /tmp/gh-digests.txt
           python3 - <<'PY2'
