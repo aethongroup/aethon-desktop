@@ -11,6 +11,7 @@
  *                                                                   removed; every depth case must fail
  */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { chrome, connect, serve, measure, report } from './lift-press.mjs';
 
@@ -45,7 +46,7 @@ const maxBlur = (ls) => (ls.length ? Math.max(...ls.map((l) => l.blur)) : 0);
 
 /* The signed-out controls only render when the page can read an auth status, so the tree's own page is
    staged beside a stub answer for that one route. Nothing else about the page changes. */
-const STAGE = fs.mkdtempSync('/tmp/ident-depth-');
+const STAGE = fs.mkdtempSync(path.join(os.tmpdir(), 'ident-depth-'));
 fs.cpSync(ROOT, STAGE, { recursive: true });
 fs.mkdirSync(path.join(STAGE, 'api'), { recursive: true });
 fs.writeFileSync(path.join(STAGE, 'api', 'auth-status'),

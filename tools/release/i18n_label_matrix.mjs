@@ -40,7 +40,12 @@ else {
   matrix = { note: 'Reviewed table of short labels. Read a row, not a cell. `rows` holds one entry per label with the value and its back-translation per locale; `refused` holds what the route would not produce.', labels, rows: {}, refused: {} };
 }
 
-const dump = JSON.parse(fs.readFileSync('/tmp/d2.json', 'utf8'));
+/* The dump is an input, so it is an argument and not a path from the machine this was written on: a script
+ * that reads /tmp/d2.json before it does anything fails with ENOENT everywhere else, and a silent default
+ * would hide that rather than fix it. */
+const DUMP = (process.argv.find((a) => a.endsWith('.json')) || '');
+if (!DUMP || !fs.existsSync(DUMP)) { console.error('FAIL: this needs the route dump as an argument (a .json of the answers to read); it was ' + (DUMP ? DUMP + ', which does not exist' : 'not given') + ', and there is no default because the path it used to read was one machine\'s /tmp.'); process.exit(3); }
+const dump = JSON.parse(fs.readFileSync(DUMP, 'utf8'));
 const locales = [...new Set(Object.values(dump).flatMap((p) => Object.keys(p)))].sort();
 const only = (opt('locales', '') || '').split(',').filter(Boolean);
 const list = only.length ? only : locales;
