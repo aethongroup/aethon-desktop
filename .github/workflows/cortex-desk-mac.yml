@@ -244,9 +244,12 @@ jobs:
           # program it had not started (run 50448753848, 2026-12-19). Fourth time tonight that a check graded
           # its own harness as a product finding. So: use timeout when it exists, and when the app produced no
           # output at all, say that the app was not run rather than that the updater was not reached.
-          TO=()
-          if command -v timeout >/dev/null 2>&1; then TO=(timeout 90); else echo "note: this runner has no timeout(1); running the app without a wall-clock limit"; fi
-          AETHON_UPDATE_SELFTEST=1 "${TO[@]}" "$BIN" --no-sandbox > /tmp/selftest.log 2>&1 || true
+          # Not an array: the macOS runner's bash is 3.2, where `set -u` makes an empty "${TO[@]}" an unbound
+          # variable, and the step died on its own shell before starting the app (run 50450970870). One word
+          # list, unquoted, is the portable form.
+          TO=""
+          if command -v timeout >/dev/null 2>&1; then TO="timeout 90"; else echo "note: this runner has no timeout(1); running the app without a wall-clock limit"; fi
+          AETHON_UPDATE_SELFTEST=1 $TO "$BIN" --no-sandbox > /tmp/selftest.log 2>&1 || true
           if grep -q 'Cannot find module' /tmp/selftest.log; then echo "FAIL: the packaged app cannot load a module:"; grep -m3 'Cannot find module' /tmp/selftest.log; exit 1; fi
           if [ ! -s /tmp/selftest.log ]; then
             echo "COULD-NOT-RUN: $BIN produced no output at all when run with AETHON_UPDATE_SELFTEST=1, so whether the updater was reached was not measured. This is the harness or the binary not running, not a verdict about the updater."
