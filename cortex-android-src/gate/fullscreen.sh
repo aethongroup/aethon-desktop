@@ -541,7 +541,9 @@ fi
 # was: the marker above starts it at the resize, and this line ends it after the keyboard case. A
 # failing run has already written its own copy at the dialog; this overwrites it with the longer one.
 adb logcat -d -v threadtime > ev/logcat-360.txt 2>/dev/null
-note "the logcat window from the resize marker to the end of the 360 case: ev/logcat-360.txt ($(wc -l < ev/logcat-360.txt 2>/dev/null | tr -d ' ') lines)"
+# The window's own first and last timestamps, so "it covers the resize" is checkable from the row and
+# not only from the script's word: the buffer is cleared at the resize, so the first line is at it.
+note "the logcat window from the resize marker to the end of the 360 case: ev/logcat-360.txt ($(wc -l < ev/logcat-360.txt 2>/dev/null | tr -d ' ') lines, $(sed -n '2p' ev/logcat-360.txt 2>/dev/null | cut -c1-18) to $(tail -1 ev/logcat-360.txt 2>/dev/null | cut -c1-18))"
 adb shell wm size reset; adb shell wm density reset
 
 echo "=== summary"
