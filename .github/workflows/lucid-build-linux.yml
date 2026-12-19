@@ -223,22 +223,30 @@ jobs:
           # A red from this step has to say why. Without the app's own output a "no page found" reads
           # as a missing window when it was a window that never opened.
           node tools/release/window-dots.mjs --port 9355 --evidence ev-dots --label LUCID || { echo "--- app output"; tail -40 /tmp/lucid-dots.log || true; echo "--- xvfb"; ps aux | grep -c '[X]vfb' || true; exit 1; }
-      - name: The union pack resolves its labels by name, not by a hand-written slot
+      - name: The union pack resolves its labels by name, through the page's resolver
         shell: bash
         run: |
           set -e
           F=rb/www/lucid-union.js
           test -f "$F" || { echo "FAIL: the union pack is not in the packaged app"; exit 1; }
-          grep -q 'window.LUCID_SRC' "$F" || { echo "FAIL: the union pack does not read the label source"; exit 1; }
-          grep -q 'indexOf(en)' "$F" || { echo "FAIL: the union pack does not look a label up by name (no indexOf of the English source)"; exit 1; }
+          # Name lookup, not a slot number - the rule this step has always protected. Until 1.10.81 the
+          # lookup was written out here, so this step grepped for `indexOf(en)`. Since 1.10.81 the file asks
+          # window.LUCID_T, which is the app's own resolver and does the name lookup there; requiring the
+          # old literal would fail a tree that resolves names correctly, which is what happened to the
+          # 1.10.81 linux leg. What the rule needs is the name path, wherever it lives.
+          grep -q 'window.LUCID_T' "$F" || { echo "FAIL: the union pack does not resolve its labels through the page's resolver (window.LUCID_T)"; exit 1; }
           # A hand-written slot number is what this replaces: LUCID_PACK[41], or t(41).
           if grep -nE 'LUCID_PACK\[[0-9]+\]|[^A-Za-z_$]t\([0-9]+\)' "$F"; then
             echo "FAIL: a numeric slot lookup is still in the shipped bytes"; exit 1
           fi
-          echo "union labels resolve by name in the packaged bytes:"
-          grep -n 'indexOf(en)' "$F" | head -3
-          echo "and the pack is present for a non-English language:"
-          grep -c 'LUCID_PACK' "$F"
+          # And the reason 1.10.81 exists: the positional pack global is not defined for every language the
+          # page can be in, so a reader of it outside the packs renders English and says nothing. Fifty
+          # labels shipped that way in 1.10.80.
+          if grep -n 'window.LUCID_PACK' "$F"; then
+            echo "FAIL: the union pack reads the positional pack global directly; it is undefined for every language served from the keyed pack, so those labels render English with no error"; exit 1
+          fi
+          echo "union labels resolve by name through the resolver in the packaged bytes:"
+          grep -n 'LUCID_T(en)' "$F" | head -3
       - name: Verify the published bytes
         shell: bash
         env:
