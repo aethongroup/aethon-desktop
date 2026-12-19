@@ -249,7 +249,15 @@ concurrency:
   # anybody watched, twice in one morning. Keyed on the input, a full read can neither be cancelled by an
   # ordinary arrival nor cancel one. The deploy jobs keep their own groups, so deployments still serialise
   # where it matters.
-  group: ${{ github.workflow }}-${{ inputs.full_release_list == 'true' && 'full-read' || (github.event.release.tag_name || 'shared') }}
+  # A PUSH GETS ITS OWN GROUP, AND THAT IS THE OTHER HALF OF "QUEUE, DO NOT CANCEL".
+  # GitHub keeps one pending run per group and a new arrival evicts it, whatever cancel-in-progress says. With
+  # pushes sharing one key, measured 2026-12-19: 50475903663, 50476990688 and 50477219455 were each cancelled
+  # while still pending, by the next push arriving behind them - so a push whose generator change mattered could
+  # be evicted before it ever started, and the feed kept answering the old version. A push carries its own tree
+  # and its own question, so it gets its own group: nothing evicts it, and the "One generation at a time" step
+  # in the decide job serialises the generations so they still do not run at once. Releases and dispatches keep
+  # the shared key, because two arrivals about the same release are the same page and superseding is right there.
+  group: ${{ github.workflow }}-${{ inputs.full_release_list == 'true' && 'full-read' || (github.event.release.tag_name || (github.event_name == 'push' && format('push-{0}', github.run_id)) || 'shared') }}
   cancel-in-progress: false
 
 env:
