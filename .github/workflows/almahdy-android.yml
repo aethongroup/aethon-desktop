@@ -1403,7 +1403,13 @@ jobs:
         run: |
           set -uo pipefail
           VERSION='${{ inputs.version }}'
-          gh workflow run almahdy-site-deploy.yml --ref main -f note="almahdy $VERSION published by run $GITHUB_RUN_ID" \
+          # destination is required by the deploy lane since 2026-12-19: a destination is a fact about the
+          # product, not a choice a dispatch makes, and the lane reads the address from
+          # tools/android/publish-destinations.txt and refuses a name that is not in it. A publish asks the
+          # store to move, which is the production line by definition - the gate store is reseeded by hand
+          # with destination=gate and never by a publish.
+          gh workflow run almahdy-site-deploy.yml --ref main -f destination=production \
+            -f note="almahdy $VERSION published by run $GITHUB_RUN_ID" \
             || { echo "FAIL: the site deploy could not be dispatched, so nothing asked the store to move"; exit 1; }
           # Read the run back: a dispatch that created nothing would otherwise read as success.
           for i in $(seq 1 20); do
