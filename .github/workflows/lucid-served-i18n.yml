@@ -22,6 +22,8 @@ on:
       - 'lucid-web/i18n-src.json'
       - 'lucid-web/app.js'
       - 'tools/release/i18n-served-gate.mjs'
+      - 'tools/release/i18n-resolver-gate.mjs'
+      - 'lucid-web/lucid-union.js'
       - 'tools/release/i18n-english-words.mjs'
       - 'tools/release/i18n-english-words.baseline.json'
       - 'tools/release/i18n-english-words-common.mjs'
@@ -149,6 +151,23 @@ jobs:
           rc=$?
           echo "$rc" > /tmp/res-debt
           exit $rc
+      - name: Every served script resolves labels through the page's resolver, not the positional pack
+        # The pack gates above cannot see this class: the pack cell is present, non-empty and correctly
+        # translated, and the code still renders English, because it asked a global the page never defined
+        # for that language. Measured on the live 1.10.80 page: fifty labels in lucid-union.js were English
+        # in all 104 non-Arabic languages, and Arabic looked right only because that file's fallback returns
+        # the Arabic literal. The gate's own planted fault is the production shape, so a pass here means the
+        # rule fired when it should and stayed quiet when it should not.
+        if: always()
+        run: |
+          set +e
+          node tools/release/i18n-resolver-gate.mjs --self-test
+          a=$?
+          node tools/release/i18n-resolver-gate.mjs
+          b=$?
+          if [ "$a" = "0" ] && [ "$b" = "0" ]; then echo 0 > /tmp/res-resolver; else echo 1 > /tmp/res-resolver; fi
+          cat /tmp/res-resolver
+          exit 0
       - name: The same gate must go red where there is no LUCID pack
         if: always()
         run: |
@@ -190,6 +209,7 @@ jobs:
           row served
           row debt
           row nopack
+          row resolver
           if [ "$rc" -ne 0 ]; then echo "::error::at least one check above failed or did not report; the table names which"; fi
           exit $rc
 
