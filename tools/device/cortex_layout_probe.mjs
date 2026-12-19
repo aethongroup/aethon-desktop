@@ -47,6 +47,17 @@ const probe = `
                ' gridScrollH=' + grid.scrollHeight + ' gridClientH=' + grid.clientHeight;
       }
       console.log(out);
+      // Where the height goes missing: every box in the chain from the fixed #screen down to a page.
+      var scr = document.getElementById('screen'), home = document.querySelector('.home.os');
+      var wrapEl = document.querySelector('.pg-wrap'), trackEl = document.querySelector('.pg-track');
+      var pg0 = document.querySelector('.pg-page'), in0 = document.querySelector('.pg-page > .pg-in');
+      var h = function (el) { return el ? Math.round(el.getBoundingClientRect().height) : '-'; };
+      var hs = home ? getComputedStyle(home) : null, ws = wrapEl ? getComputedStyle(wrapEl) : null, ts = trackEl ? getComputedStyle(trackEl) : null;
+      console.log('layout-chain screen=' + h(scr) + ' home=' + h(home) + ' wrap=' + h(wrapEl) + ' track=' + h(trackEl) + ' page=' + h(pg0) + ' inn=' + h(in0) +
+        ' homeDisplay=' + (hs ? hs.display : '-') + ' homeHeight=' + (hs ? hs.height : '-') + ' homeDir=' + (hs ? hs.flexDirection : '-') +
+        ' wrapFlex=' + (ws ? ws.flex : '-') + ' wrapDisplay=' + (ws ? ws.display : '-') + ' wrapMinH=' + (ws ? ws.minHeight : '-') +
+        ' trackFlex=' + (ts ? ts.flex : '-') + ' trackDisplay=' + (ts ? ts.display : '-') +
+        ' screenH=' + (scr ? Math.round(scr.getBoundingClientRect().height) : '-'));
       var first = document.querySelector('.pg-page .os-grid .app-icon');
       if (first) {
         var cs = getComputedStyle(first), pg = first.closest('.pg-page'), inn = first.closest('.pg-in');
