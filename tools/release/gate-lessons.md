@@ -3961,3 +3961,27 @@ already in. If it is not empty, grep main for the function or assertion the patc
 answers in a second and costs nothing. The queue rule follows: order patches by what depends on what, not by which
 one happens to apply, because a patch that fits cleanly into lines another patch is queued behind will land first
 and leave that one to be re-cut.
+
+## A document that names a build and a digest but not a release makes every ordering check pass
+
+Found 2026-12-19 by sweeping every product's served version document, cache-busted, for a `version` field.
+Eight carried one (alhayat-room 1.5.27, lucid 1.10.73, prism 1.0.141, cortex 5.162.6, almahdy 1.0.29,
+forge 1.0.47, eon 1.12.29, ident 2.2.70). Two did not:
+
+- nur (`https://nur-bpc.pages.dev/version.json`): apk, build, generated, id, id_def, note, product, reciter,
+  stamp, web. It could name the cut (nur-web-v273), the build (eded098a5563472f) and a digest, and not one
+  release number. Fixed at the generator, `nur-web/version_json.py`, which now writes `version` (read from
+  apk-bundle.json, the package measured against a cut) and `version_source`, so an absent version says "no
+  package was measured" rather than implying a match.
+- datumhq (`https://datumhq.pages.dev/version.json`): site, build, fingerprint, cache, documents, repinned,
+  source_commit, commit_at, pins_at. This one is a deploy record, not a product version document. Do not
+  bend it into one: point whatever orders against it at the document that actually names a release.
+
+The rule, next to "no product ships an APK that cannot name its own build": no product serves a version
+document that can name a build and a digest but not a release. `apk-vs-site.py` reads `version` or
+`site_version` out of the document and compares; when neither is there it has nothing to compare and the
+row reads in step. That is worse than a check that fails, because it reads green - the failure mode is
+silence, not red.
+
+So the sweep is part of onboarding a product to the ordering check: fetch the served document with a
+cache-buster, list its keys, and if no key names a release, the product is not being checked at all.
