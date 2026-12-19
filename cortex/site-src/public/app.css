@@ -849,9 +849,15 @@ body[data-ui="phone"] .home.os:not(.pg-mode) { padding-bottom: 16px; }
    and six rows at the 58px glyph did not fit. Under 760px the glyph and the name shrink so the rows do:
    46px glyph, 10.5px name, six rows and the header inside 618px. Above that height nothing changes. */
 @media (max-height: 760px) {
-  body[data-ui="phone"] .home.os .os-grid .ai-glyph { width: 46px; height: 46px; font-size: 22px; }
-  body[data-ui="phone"] .home.os .os-grid .ai-name { font-size: 10.5px; line-height: 1.1; }
-  body[data-ui="phone"] .home.os .os-grid { row-gap: 2px; }
+  /* The first attempt here targeted .ai-glyph and changed nothing: that element is display:none in the OS
+     grid (see the .os-grid .ai-glyph rule above), so the row is the .itile plus its label. Measured from
+     the frame at 1080x1920 / 411x731 CSS: six rows at ~84px pitch plus a ~179px header is ~683px against
+     the 635px the screen leaves above the dock, so the sixth row was cut mid-icon with the dock's edge
+     right under it. Eight px a row closes the gap: no row gap, a 10px label at line-height 1, and a 34px
+     tile. Above 760px of viewport height nothing changes. */
+  body[data-ui="phone"] .home.os .os-grid { row-gap: 0; }
+  body[data-ui="phone"] .home.os .os-grid .ai-name { font-size: 10px; line-height: 1; }
+  body[data-ui="phone"] .home.os .os-grid .itile { width: 34px; height: 34px; }
 }
 /* Six rows have to clear the floating dock at rest. On 2026-12-10 the launcher's last row of names sat
    behind it on every phone size he named - at 412x915 the label bottoms were 14px under the dock and at
