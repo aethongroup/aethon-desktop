@@ -4110,3 +4110,25 @@ So a fix is landed when the marker is read back from origin/main, in the file th
 That is the same discipline as reading the stamp out of the archive instead of trusting the build log,
 and the version out of the dmg instead of trusting the release name. It is cheap and it is the only
 version of "done" that survives a rebase.
+
+## The record that reports the wrong origin is worse than no record.
+
+Measured 2026-12-19 on nur-web. Its deployment record carried three lines like
+
+  {"surface":"nur-bpc","by":"local","operator":"unknown","workflow":"heads"}
+
+for deploys that ran inside workflow runs. Two defects made that line: deploy.sh passed `--by local`
+unconditionally and read the operator from a git config a runner never sets, and the recorder derived the
+workflow name by slicing `GITHUB_WORKFLOW_REF` on '/', which takes the branch segment - so every line said
+"heads", a value that names nothing.
+
+  a missing line reads as unaccounted for, and a line that says "local" reads as accounted for. The second is
+  worse: a reader who finds no record goes looking, and a reader who finds "local by unknown" stops. A record
+  must name the run that made it, and refuse to claim a person when the environment says a workflow did it.
+
+The same night produced the same shape three more times, and they are one family with the other four above:
+`GET /releases/tags/<tag>` answers 404 for a draft, so two PRISM desktop runs reported "the release is not
+there" about a draft holding eight installers - and the first fix for it failed the same way because
+`gh release view <tag>` resolves a tag through that same endpoint. The lesson inside the lesson: when a read
+is replaced, the replacement has to be proved to read the thing the old one could not, not assumed to.
+
