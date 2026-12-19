@@ -673,10 +673,17 @@ jobs:
             echo "FAIL: $RELTAG carries installers but no identity document for:$MISSING. It stays a draft: a release that cannot be compared with the site it was cut for is not published here."
             exit 1
           fi
-          bash tools/release/promote-release.sh "$RELTAG" --repo ${{ github.repository }} --draft=false \
-            || { echo "FAIL: the draft could not be published"; exit 1; }
-          NOW=$(gh release view "$RELTAG" --repo ${{ github.repository }} --json isDraft --jq '.isDraft')
-          [ "$NOW" = "false" ] || { echo "FAIL: the edit returned and $RELTAG still reads isDraft=$NOW"; exit 1; }
+          # Absolute, because this step has cd'd into /tmp/back: the relative path resolved inside the
+          # directory the artifacts were staged in and bash answered "No such file or directory" about a
+          # script that is in the tree - the same defect the desk-identity call two blocks up already
+          # documents, in the same step. Measured 2026-12-19 on run 50445175315: everything else passed and
+          # the promote never ran.
+          bash "$GITHUB_WORKSPACE/tools/release/promote-release.sh" "$RELTAG" --repo ${{ github.repository }} --draft=false \
+            || { echo "FAIL: the draft could not be published (the promote's own line above says why)"; exit 1; }
+          # Read back by id: gh release view resolves a tag through the endpoint that 404s on drafts, so it
+          # would report the release as absent in the one moment it matters.
+          NOW=$(gh api "repos/${{ github.repository }}/releases/$RELID" --jq '.draft')
+          [ "$NOW" = "false" ] || { echo "FAIL: the promote returned and $RELTAG still reads draft=$NOW (release $RELID)"; exit 1; }
           echo "published $RELTAG: every container with bytes on it carries its identity document"
 
       - name: Publish the web build the download router reads
