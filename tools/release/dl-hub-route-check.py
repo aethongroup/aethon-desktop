@@ -77,6 +77,28 @@ TRACE = os.environ.get("DL_TRACE") == "1"
 STARTED = time.time()
 
 
+def cached_row_counts(seen, feed_digest, now, hours):
+    """Whether a cache entry may be counted as assumed proof, and why not when it may not.
+
+    A cached row is an ASSUMPTION, not a measurement, and it is only worth assuming while three
+    things hold: the entry was a pass, it is inside the window, and the feed still states the digest
+    that was read. The third one is what a tag-keyed cache otherwise leaves open - the key is
+    product/platform@tag, and a published release's asset can be replaced without the tag changing,
+    so the digest is the only thing that would move. Measured 2026-12-19: the cache compared nothing
+    against the feed, so a row whose bytes changed under a fixed tag was counted as serving file
+    bytes for up to 24h with no line anywhere saying so.
+    """
+    if not isinstance(seen, dict) or not seen.get("ok"):
+        return False, "no entry"
+    if (now - float(seen.get("at") or 0)) >= hours * 3600:
+        return False, "outside the window"
+    got = str(seen.get("sha256") or "").lower()
+    want = str(feed_digest or "").lower()
+    if want and got and got != want:
+        return False, "the feed states %s and this entry read %s" % (want[:12], got[:12])
+    return True, ""
+
+
 def out_of_time():
     return DEADLINE > 0 and (time.time() - STARTED) > DEADLINE
 HOPS = 6
@@ -307,12 +329,18 @@ def main():
         cache = {}
     now = time.time()
     fresh, cached = [], 0
+    moved = []
     for (slug, plat), u in sorted(routes.items()):
         key = f"{slug}/{plat}@{(u.split('/')[-2] if len(u.split('/')) > 1 else '')}"
         seen = cache.get(key) or {}
-        if seen.get("ok") and (now - float(seen.get("at") or 0)) < CACHE_HOURS * 3600:
+        counts, why = cached_row_counts(seen, feed_sha.get((slug, plat)), now, CACHE_HOURS)
+        if counts:
             cached += 1
             continue
+        if seen.get("ok") and why.startswith("the feed states"):
+            # The tag did not change and the digest did. That is the one thing a tag-keyed cache cannot
+            # see for itself, so it is re-read here rather than assumed.
+            moved.append(f"{slug}/{plat}: {why}")
         fresh.append((slug, plat, u))
     # The cache is assumed proof, so each pass re-proves the oldest entries in it: without that the window
     # is a claim nobody re-checks.
@@ -503,6 +531,8 @@ def main():
     except Exception:
         pass
     print(f"INFO links fresh={len(fresh)} cached={cached} (cache {CACHE_HOURS:.0f}h)")
+    for line in moved:
+        print(f"INFO cache entry not assumed, re-proving it: {line}")
     # The number, not a verdict: how many rows this pass actually compared a digest for, where the digest
     # came from, and how many it could not read. A row that was not read is not a row that agreed.
     by = ", ".join("%d from the %s" % (n, k) for k, n in sorted(PROVEN.items())) or "none"
@@ -748,6 +778,19 @@ def self_test():
     if with_room != ["alhayat"]:
         bad.append("the substring trap this rule exists to avoid is not reproducible, so the fixture proves nothing")
 
+    # 4b. The cache rule. A tag-keyed cache cannot see a replaced asset, so a cached row counts only
+    #     while the feed still states the digest that was read. Planted shapes, not the live feed.
+    t0 = 1000000.0
+    good = {"ok": True, "at": t0, "sha256": "aa" * 32}
+    if not cached_row_counts(good, "aa" * 32, t0 + 60, 24)[0]:
+        bad.append("a fresh cache entry whose digest the feed still states was not counted as assumed proof")
+    if cached_row_counts(good, "bb" * 32, t0 + 60, 24)[0]:
+        bad.append("a cache entry whose digest the feed no longer states was counted as assumed proof")
+    if cached_row_counts(good, "", t0 + 25 * 3600, 24)[0]:
+        bad.append("a cache entry outside the window was counted as assumed proof")
+    if cached_row_counts({"ok": False}, "aa" * 32, t0, 24)[0]:
+        bad.append("a cache entry that did not pass was counted as assumed proof")
+
     # 5. The floor. A run that measured no click path must not be able to print OK.
     if not (0 < MIN_ROUTES):
         bad.append("MIN_ROUTES is not positive, so a run could measure nothing and still pass")
@@ -757,7 +800,8 @@ def self_test():
     if bad:
         return 1
     print("SELFTEST OK: relative Location resolved, Al-Hayat and Al-Hayat Room kept apart, "
-          "a relative two-hop chain to bytes passes, an HTML page and a 404 both fail, route floor positive")
+          "a relative two-hop chain to bytes passes, an HTML page and a 404 both fail, route floor positive, "
+          "a cached row counts only while the feed still states its digest")
     return 0
 
 
