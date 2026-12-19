@@ -261,7 +261,7 @@ concurrency:
   # 50478206476 - were cancelled while pending with zero jobs, which is a hand asking for a deploy and being told
   # nothing happened. The generations still serialise: the "One generation at a time" step in the decide job is
   # what queues them now, not the concurrency group.
-  group: ${{ github.workflow }}-${{ inputs.full_release_list == 'true' && 'full-read' || (github.event.release.tag_name || (github.event_name == 'push' && format('push-{0}', github.run_id)) || (github.event_name == 'workflow_dispatch' && format('dispatch-{0}', github.run_id)) || 'shared') }}
+  group: ${{ github.workflow }}-${{ inputs.full_release_list == 'true' && 'full-read' || (github.event.release.tag_name || 'shared') }}
   cancel-in-progress: false
 
 env:
