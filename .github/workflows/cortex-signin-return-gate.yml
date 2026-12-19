@@ -98,4 +98,5 @@ jobs:
           path: |
             /tmp/cx-signed.png
             /tmp/cx-home.png
+            /tmp/cx-home-bottom.png
           if-no-files-found: ignore

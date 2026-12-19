@@ -33,6 +33,23 @@ echo "PASS: cold start - the launching intent carried the return and aethon_toke
 adb exec-out screencap -p > /tmp/cx-home.png || true
 test -s /tmp/cx-home.png && echo "PASS: the home screen after the cold return was captured for the layout"
 
+# Which home the launcher is actually drawing, read from the app's own store rather than assumed: the
+# paged launcher only exists when homeScroll is "pages", and with no key stored the vertical grid is what
+# a fresh install shows. A layout proved against the wrong mode is a layout proved against nothing.
+echo "=== the launcher's home mode, from the app's own local storage ==="
+adb shell run-as "$PKG" sh -c 'cat "app_webview/Default/Local Storage/leveldb/"*.log 2>/dev/null' 2>/dev/null \
+  | grep -a -o 'homeScroll[^[:space:]]\{0,24\}' | sort -u || true
+echo "(no homeScroll line above means the store has no such key and the vertical default applies)"
+
+# The end of the list is where a dock overlap hides: at the top of the page a partial row is just the
+# next row of a scrolling grid, but if the last row cannot be scrolled clear of the dock it is cut off
+# for good. Scroll to the bottom and capture what the end actually looks like.
+echo "=== the bottom of the home list ==="
+for i in 1 2 3 4; do adb shell input swipe 540 1500 540 260 240; sleep 1; done
+sleep 2
+adb exec-out screencap -p > /tmp/cx-home-bottom.png || true
+test -s /tmp/cx-home-bottom.png && echo "PASS: the bottom of the home list was captured"
+
 echo "=== warm: the app is already running ==="
 adb logcat -c
 adb shell am start -a android.intent.action.VIEW -d "aethoncortex://auth?token=tester" -p "$PKG" >/dev/null
