@@ -1146,8 +1146,16 @@ function render() {
   drawBanner();
 }
 
-function go(r) {
-  if (needsContent(r) && !window.CONTENT) { ensureContent().then(() => go(r)).catch(() => {}); return; }
+function go(r, anyway) {
+  /* THE ROOM IS ALWAYS OPEN, so a course that does not arrive is not a locked door. It used to be one: the
+     press asked for content.js, the load failed, the promise was swallowed, and the student sat on the door
+     with nothing happening and nothing said. A failed course now opens the room, whose lessons section is the
+     part that waits. `anyway` is how the retry below gets past this check once. */
+  if (!anyway && needsContent(r) && !window.CONTENT) {
+    ensureContent().then(() => go(r))
+      .catch(() => { try { console.error("the course did not arrive; the room opens without it"); } catch (_) {} go(r, true); });
+    return;
+  }
   const from = sectionOf(state.route), to = sectionOf(r);
   let jump = null;
   if (to === r && from !== to) {                    // entering a section by its own nav button
@@ -1633,7 +1641,11 @@ function ensureContent() {
     contentLoad = new Promise((res, rej) => {
       const el = document.createElement("script");
       el.src = "content.js";
-      el.onload = () => res();
+      /* ONLOAD IS NOT ARRIVAL. A script that comes back as HTML - which is what a server answers for a file
+         it does not have - loads, fails to parse, and fires onload anyway. Resolving on onload alone sent the
+         caller round again with no course and no error, which is how a press on the door froze the page on
+         2026-12-19. The promise is kept only when the course is actually there. */
+      el.onload = () => { if (window.CONTENT) res(); else { contentLoad = null; rej(new Error("content.js loaded but carried no course")); } };
       el.onerror = () => { contentLoad = null; rej(new Error("content.js did not load")); };
       document.head.appendChild(el);
     });

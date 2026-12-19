@@ -1,14 +1,11 @@
 {
-  "version": "1.5.36",
-  "date": "2026-12-19",
+  "version": "1.5.37",
+  "date": "2026-12-20",
   "notes": {
-    "ar": "الغرفة فيها دلوقتي ملفات ومجلدات بتفضل معاك بعد ما تقفل التطبيق: افتح أكتر من ملف في تابات، والمحرر فيه أرقام السطور وتلوين الكود واقتراحات وأنت بتكتب وبحث واستبدال، وتقدر تشغّل أي ملف من جوّه الغرفة. والغرفة بقت تفتح حتى لو الدروس لسه بتوصل.",
-    "en": "The room has files and folders now, and they stay after you close the app: open more than one file in tabs, an editor with line numbers, colouring, suggestions as you type, and find and replace, and you can run a file from inside the room. The room also opens even while the lessons are still arriving."
+    "ar": "لو دخلت باسمك والـ PIN والدروس لسه بتوصل، الغرفة بتفتح على طول بدل ما الشاشة تقف مكانها. والدروس بتيجي بعد كده لوحدها.",
+    "en": "If you sign in while the lessons are still arriving, the room opens straight away instead of the screen standing still. The lessons arrive on their own after that."
   },
-  "versionCode": 10536,
-  "versionName": "1.5.36",
-  "webVersion": "1.5.36",
-  "size": 2867475,
-  "sha256": "cebc1aea22c4e6aa1e704f565752b55e967027a68695e1417e3eca2ee9e95cf3",
-  "apk": "https://github.com/aethongroup/aethon-desktop/releases/download/alhayat-room-android-v1.5.36/AlHayat-Room-1.5.36.apk"
+  "versionCode": 10537,
+  "versionName": "1.5.37",
+  "webVersion": "1.5.37"
 }

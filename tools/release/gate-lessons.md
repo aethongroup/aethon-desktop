@@ -4330,3 +4330,38 @@ reads as someone covering something up:
   the write half alone when someone wants it: stop composing the sentence into new rows, keep the column, and
   render from the code if a reader is ever built. Nothing is urgent, and nothing should be migrated: the rows
   that exist are read by nobody, and a migration would be the only way to break something.
+
+## A change that makes one path independent of a dependency can cut the dependency off from the paths that still need it
+
+2026-12-19, the Al-Hayat room, 1.5.36. The student's door froze: press ادخل on a clean install and the screen
+does not move. Nothing was slow and nothing was mistyped. The chain, read out of the published APK and the
+device's own log:
+
+- 1.5.36 made the door paint before the course, so `index.html` stopped carrying `<script src="content.js">`.
+  That was the fix for the door waiting on 158 KB of lessons.
+- The bundler inlines only the scripts the DOCUMENT names. So the course stopped travelling: the APK carried
+  app.html, classroom.html, content.json, i18n.json and the images, and no content.js at all.
+- The door's press calls go("room"), go() needs the course, and the course is fetched at runtime by
+  ensureContent() as a script element. The local server answers every unknown path with app.html, so the page
+  received HTML as JavaScript: `chromium [INFO:CONSOLE(1)] "Uncaught SyntaxError: Unexpected token '<'", source:
+  http://127.0.0.1:8731/content.js`.
+- A script that fails to parse still fires `onload`, so ensureContent resolved, go() ran again, still found no
+  course, and asked again - an endless retry with nothing on screen. The frozen door was a loop, not a hang.
+
+THE LESSON IS NOT "content.js was missing". It is the shape: the door-first change removed the only thing that had
+been carrying content.js into the package, and nothing in the build knew that a second path still needed it. A
+dependency that is invisible - one that arrives because something else happens to mention it - disappears
+silently when that something stops mentioning it.
+
+So the guard is at the build and it is general: `alhayat-room-android-src/tools/asset-scripts.py` reads the page's
+own code for every script it loads (`.src = "<name>.js"`, dynamic import) and refuses the build when one of them
+is neither inlined in the packaged page nor present in the assets. It is called by build-apk.sh, before an APK
+exists. A walk could have caught this too - and did, on the fifth clean-install run - but a walk catches it after
+a release; the build catches it before one.
+
+Two more things came out of the same fault, both kept:
+- `assetFor` answered every unknown path with app.html. A missing file now answers 404. A wrong answer that looks
+  like a right one is worse than a missing answer: the page could not tell "no such script" from "here is HTML".
+- `ensureContent` resolved on `onload` alone, and go() swallowed the failure. The promise is now kept only when
+  the course is actually there, and a course that does not arrive opens the room anyway, because the room is
+  always open and its lessons section is the part that waits.

@@ -17,6 +17,14 @@ ASSETS="$HERE/app/src/main/assets"
 PAGE="$ASSETS/app.html"
 [ -f "$PAGE" ] || { echo "FAIL: no page at $ASSETS/app.html - the publish run fetches it before this script runs"; exit 1; }
 
+# EVERY SCRIPT THE PAGE CAN ASK FOR AT RUNTIME IS IN THE PACKAGE. The door froze on 1.5.36 because the page
+# asked for content.js at runtime and the package carried only the scripts the document named - and the
+# document had stopped naming it. This reads the page's own code for the scripts it mentions and refuses the
+# build when one of them is neither inlined in the page nor sitting in assets. It runs here, before any APK
+# exists, because it is the general shape of that fault and not one file's mistake.
+python3 "$HERE/tools/asset-scripts.py" --page "$PAGE" --src "$(cd "$HERE/../alhayat-room/app" 2>/dev/null && pwd || echo "$HERE/../alhayat-room/app")" --assets "$ASSETS" \
+  || { echo "FAIL: the packaged page can ask for a script the package does not carry"; exit 1; }
+
 # The classroom page, fetched at build time and never copied from the tree: the tree copy is stamped
 # 2.7.5 while the live page is 2.7.7, so a build from the tree would ship a stale classroom inside a
 # current app. The stamp is read back out of the bytes and the build stops if it is not a classroom.

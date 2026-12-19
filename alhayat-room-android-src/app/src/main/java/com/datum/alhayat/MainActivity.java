@@ -599,6 +599,16 @@ public class MainActivity extends Activity {
                 if (h == null || h.length() == 0) break;
             }
             byte[] body = assetFor(path);
+            if (body == null) {
+                /* A MISSING FILE IS A 404, NOT THE PAGE. Answering every unknown path with app.html is how a
+                   missing content.js reached the page as HTML and died as "Unexpected token '<'" - a silent
+                   wrong answer instead of one the page could see and report. */
+                OutputStream o = c.getOutputStream();
+                o.write(("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").getBytes("UTF-8"));
+                o.flush();
+                c.close();
+                return;
+            }
             String type = path.endsWith(".webmanifest") ? "application/manifest+json"
                     : path.endsWith(".png") ? "image/png" : "text/html; charset=utf-8";
             String head = "HTTP/1.1 200 OK\r\n"
@@ -623,6 +633,9 @@ public class MainActivity extends Activity {
         try {
             return readAsset(name);
         } catch (IOException e) {
+            /* Paths with no extension keep the page: the page's own routes are bare words. Anything that names
+               a file gets null, which the caller answers with a 404 rather than with the page. */
+            if (name.lastIndexOf('.') > name.lastIndexOf('/')) return null;
             return readAsset("app.html");
         }
     }

@@ -146,6 +146,18 @@ def main():
         sys.exit('refusing: the page still points at files it would have to fetch: %s' % left)
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
     open(a.out, 'w', encoding='utf-8').write(html)
+    # THE COURSE TRAVELS AS ITS OWN FILE, BECAUSE THE PAGE ASKS FOR IT AT RUNTIME. 1.5.36 took the
+    # <script src="content.js"> out of index.html so the door could paint before the course, and this bundler
+    # inlines only the scripts the document names - so the course stopped travelling at all. The packaged page
+    # then asked the local server for /content.js, got the page back, and died on "Unexpected token '<'" with
+    # the student still standing on the door. Inlined when the document names it, shipped beside the page when
+    # it does not: either way it is in the package, and the build's asset check reads this file.
+    if '<script src="content.js"></script>' in html:
+        sys.exit('refusing: index.html names content.js, so it should have been inlined above')
+    out_course = os.path.join(os.path.dirname(a.out), 'content.js')
+    course = read('content.js')
+    open(out_course, 'wb').write(course)
+    print('course: %d bytes -> %s, loaded by the page at runtime' % (len(course), out_course))
     print('%s  %d bytes  alhayat-web-%s' % (a.out, os.path.getsize(a.out), a.version))
 
 if __name__ == '__main__':
