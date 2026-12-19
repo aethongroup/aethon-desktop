@@ -94,6 +94,20 @@ for (const [name, spec] of Object.entries(products)) {
    * check, and a probe that changed one pack left the tree stale while it printed "already agrees".
    * So the derived id is read here, and the carriers are held to it. */
   const dir = web.dir || treeKey;
+  /* A tree whose version carrier is generated and not tracked has no version.json in a clean clone, and the
+   * restamp below refused at every commit because there was nothing to edit (CORTEX: public/version.json is in
+   * cortex/site-src/.gitignore, written by build.mjs). The descriptor now names that generator; running it
+   * writes every carrier from the tree's own bytes, which is the repair, not a guess at the id. */
+  const generator = web.build && web.build.generator;
+  if (generator && !fs.existsSync(path.join(root, dir, 'version.json'))) {
+    try {
+      execFileSync('sh', ['-c', generator], { cwd: root, encoding: 'utf8', stdio: 'pipe' });
+      console.error(`restamp: ${name} had no version.json - ran its generator (${generator})`);
+    } catch (e) {
+      skipped.push(`${name}: no version.json in ${dir} and its generator failed - ${String((e.stderr || e.stdout || e.message)).trim().split('\n')[0]}`);
+      continue;
+    }
+  }
   let derived = '';
   try {
     derived = execFileSync('python3', [path.join(root, 'tools/release/build-id.py'), name, '--from-tree', dir], { encoding: 'utf8' }).trim();

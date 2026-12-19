@@ -622,6 +622,8 @@
     "regex": "const CACHE = 'cortex-([^']+)'",
     "content_addressed": true,
     "stamped_in_tree": true,
+    "generator": "cd cortex/site-src && node build.mjs",
+    "generator_note": "public/version.json is generated and not tracked (cortex/site-src/.gitignore:23 - committed it is stale by construction), so a clean clone has no version carrier for the restamp to edit. This command is the same one the gate's generated-tree rule runs; it writes all four carriers from the tree's own bytes.",
     "served": [
      "cortex/site-src/public"
     ],

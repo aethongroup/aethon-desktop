@@ -103,7 +103,7 @@ i18n-plurals: no locale carries one form where its language needs several|node t
 # The category card is a cache of Intl.PluralRules, not a source of truth: two languages had gone missing from
 # it (ht and la) and nobody noticed because nothing compared the two. A cache nobody compares to its source is
 # a second truth waiting to be wrong.
-i18n-plural-card: the plural category card agrees with Intl.PluralRules|node tools/release/i18n_plural_forms.mjs --check-card|
+i18n-plural-card: the plural category card agrees with Intl.PluralRules|node tools/release/i18n_plural_forms.mjs --check-card|tools/release/ cortex/ prism/ ident-web/ ident-console/ lucid-web/ eon-web/
 i18n-half-strings: eon pack keys are the English keys, by count|node tools/release/i18n-key-identity.mjs --dir eon-android-src/www/i18n --by-count --ext js|eon-android-src/
 i18n-half-strings: eon packs hold no English sentence|node tools/release/i18n-english-words.mjs --dir eon-android-src/www/i18n|eon-android-src/
 brand-names: lucid packs translate no brand name outside the recorded debt|node tools/i18n-pack-gate.mjs --web lucid-web --all --brands|lucid-web/
@@ -118,7 +118,7 @@ product-names: every product name survives as written in every pack|node tools/r
 name-transliterations: no value carries a known spelling of a product name in another script|node tools/release/i18n-name-transliterations.mjs|lucid-web/ cortex/ prism/ eon-web/ eon-android-src/ sentrix-desk-src/ tools/release/
 two-sided-packs: a product that keeps two copies of its strings has no slot where they disagree|node tools/release/i18n-two-sided-sweep.mjs --gate|lucid-web/ cortex/ prism/ eon-web/ eon-android-src/ sentrix-desk-src/
 page-integrity: prism's inline script compiles and its cache name is a real build number|node tools/release/page-integrity.mjs prism/desk-src/app|prism/desk-src/
-build-id: a tree that must carry its id carries the id its own bytes derive|node tools/release/tree-carries-its-id.mjs|
+build-id: a tree that must carry its id carries the id its own bytes derive|node tools/release/tree-carries-its-id.mjs|lucid-web/ cortex/ prism/ eon-web/ eon-android-src/ ident-web/ sentrix-desk-src/ alhayat-room/ tools/release/
 # The same invariant, through the guard, for the case that produced a red in the fleet on 2026-12-14: a fill
 # restamped its own tree, then a later edit moved one byte and nothing looked again. --check restamps nothing
 # and names the one command that fixes it. Scoped to the trees a lane can write a pack into.
@@ -128,7 +128,7 @@ build-id: no tree a lane edited describes bytes it no longer has|node tools/rele
 # and the console's tree stopped rebuilding the bytes provenance.json records. Both are offline,
 # both are cheap, and both name the command that fixes them - a hook that says "inconsistent" at
 # 1am costs ten minutes; one that names the command costs ten seconds.
-routes-current: cortex's _routes.json is what its tree produces|node cortex/site-src/tools/gen-routes.mjs --check || { echo "FAIL: run node cortex/site-src/tools/gen-routes.mjs from the repo root, then commit cortex/site-src/public/_routes.json"; exit 1; }|cortex/
+routes-current: cortex's _routes.json is what its tree produces|node cortex/site-src/tools/gen-routes.mjs --check || { echo "FAIL: run node cortex/site-src/tools/gen-routes.mjs from the repo root, then commit cortex/site-src/public/_routes.json"; exit 1; }|cortex/site-src/
 console-rebuilds: ident-console's tree rebuilds the bytes provenance records|cd ident-console && node build.mjs || { echo "FAIL: run node ident-console/build.mjs; if you changed the console, deploy and commit the ident-console/provenance.json the deploy writes"; exit 1; }|ident-console/
 # THE GENERATED TREES, RUN BEFORE THE COMMIT EXISTS. Three trees went red on 2026-12-14 for one reason: a
 # generator writes into the tree it ships from, CI runs it, and the output is committed by hand in a later step
@@ -143,7 +143,7 @@ generated-tree: cortex's site tree is what its build produces|bash tools/ci/gene
 ident-changelog: the desktop version already has its in-app release notes|node sentrix-desk-src/scripts/release-notes.js "$(node -p 'require("./sentrix-desk-src/package.json").version')"|sentrix-desk-src/package.json sentrix-desk-src/CHANGELOG.md sentrix-desk-src/scripts/release-notes.js
 generated-tree: ident-web is what the console it derives from produces|node ident-web/build.mjs --check|ident-web/ ident-console/
 generated-tree: prism's language manifest is what its packs produce|bash tools/ci/generator-current.sh prism/desk-src/app/i18n -- sh -c 'cd prism/desk-src && node tools/gen-lang-manifest.mjs'|prism/desk-src/
-pipe-status: a pipeline used as a verdict reads the command it means to read|python3 tools/ci/lint-pipe-status.py|tools/ci/
+pipe-status: a pipeline used as a verdict reads the command it means to read|python3 tools/ci/lint-pipe-status.py|tools/ci/ .github/workflows/
 # A step whose shell does not parse cannot run at all, and nothing says so until the step is executed or a
 # post-push job parses it. Measured 2026-12-14: cortex-android-build.yml carried a stray `fi` from a refactor
 # and main was red for every lane for a day, because that step only runs when publish=true. This is the same
@@ -157,8 +157,11 @@ RULES
 split_rule() {
   R_NAME=${1%%|*}; local rest=${1#*|}; local maybe_scope=${rest##*|}; local maybe_cmd=${rest%|*}
   local ok=1 t
-  for t in $maybe_scope; do case $t in */) ;; *) ok=0 ;; esac; done
-  if [ "$ok" = "1" ] && [ "$maybe_scope" != "$rest" ]; then R_CMD=$maybe_cmd; R_SCOPE=$maybe_scope
+  # A scope token is a directory (trailing /) or a file path. Both are needed: a rule that guards one file -
+  # ident-changelog guards three - was silently unscoped before this, because a file does not end in a slash,
+  # and an unscoped rule refuses pushes that never touched it.
+  for t in $maybe_scope; do case $t in */*) ;; *) ok=0 ;; esac; done
+  if [ "$ok" = "1" ] && [ "$maybe_scope" != "$rest" ] && [ -n "$maybe_scope" ]; then R_CMD=$maybe_cmd; R_SCOPE=$maybe_scope
   else R_CMD=$rest; R_SCOPE=; fi
 }
 
@@ -211,7 +214,12 @@ export CHANGED
 # Does any path this push touches start with one of a rule's prefixes?
 scope_hit() {
   local pre
-  for pre in $1; do grep -q "^$pre" "$CHANGED" && return 0; done
+  for pre in $1; do
+    case $pre in
+      */) grep -q "^$pre" "$CHANGED" && return 0 ;;
+      *) grep -qx "$pre" "$CHANGED" && return 0 ;;
+    esac
+  done
   return 1
 }
 ran=0; failed=0; failed_names=; skipped=0; skipped_names=
