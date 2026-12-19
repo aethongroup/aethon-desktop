@@ -855,7 +855,7 @@ html[data-theme] :is(button:not(.g):not(.tabs *), #wfb button, button.sx-lift) {
   background:linear-gradient(135deg, var(--liftA, var(--c1)), var(--liftB, var(--c2)));
   color:var(--liftFg, #070a14);
   border-color:transparent;
-  box-shadow:0 8px 20px var(--liftGlow, color-mix(in srgb, var(--c2) 44%, transparent));
+  box-shadow:var(--depTop), var(--depNear), 0 10px 22px var(--liftGlow, color-mix(in srgb, var(--c2) 44%, transparent));
   transform:translateY(0);
   transition:transform .09s ease, box-shadow .09s ease, filter .09s ease;
   -webkit-backdrop-filter:none;
@@ -863,7 +863,7 @@ html[data-theme] :is(button:not(.g):not(.tabs *), #wfb button, button.sx-lift) {
 }
 html[data-theme] :is(button:not(.g):not(.tabs *), #wfb button, button.sx-lift):active:not(:disabled):not([aria-disabled="true"]) {
   transform:translateY(3px);
-  box-shadow:none;
+  box-shadow:var(--depIn), 0 1px 2px rgba(0,0,0,.28);
   filter:brightness(.96);
 }
 html[data-theme] :is(button:not(.g):not(.tabs *), #wfb button, button.sx-lift):is(:disabled,[aria-disabled="true"]) {
@@ -873,8 +873,66 @@ html[data-theme] :is(button:not(.g):not(.tabs *), #wfb button, button.sx-lift):i
   transform:none;
   cursor:not-allowed;
 }
+/* ---- DEPTH-BEGIN: every button, in every theme ----
+   Measured on the served page before this block: the filled primary carried one shadow layer - an accent
+   glow with no raised surface above it and no contact below - and every ghost and tab button carried
+   either no shadow at all (dark) or one soft 22px blur that did not move under a held press (light).
+   One raised surface, three layers and a pressed state that reads as pressed, in each theme's own
+   colours: the accent for filled actions, the theme's neutral for ghost and tab actions. */
+html[data-theme] {
+  --depTop: inset 0 1px 0 rgba(255,255,255,.24), inset 0 -1px 0 rgba(0,0,0,.42);
+  --depNear: 0 2px 5px rgba(0,0,0,.52);
+  --depFar: 0 12px 26px rgba(0,0,0,.46);
+  --depIn: inset 0 2px 4px rgba(0,0,0,.55);
+}
+html[data-theme=light] {
+  --depTop: inset 0 1px 0 rgba(255,255,255,1), inset 0 -1px 0 rgba(16,24,40,.10);
+  --depNear: 0 2px 3px rgba(16,24,40,.24);
+  --depFar: 0 10px 20px rgba(16,24,40,.14);
+  --depIn: inset 0 2px 4px rgba(16,24,40,.26);
+}
+html[data-theme=aurora] {
+  --depTop: inset 0 1px 0 oklch(0.900 0.020 var(--h) / .22), inset 0 -1px 0 oklch(0.080 0.020 var(--h) / .46);
+  --depNear: 0 2px 5px oklch(0.080 0.020 var(--h) / .52);
+  --depFar: 0 12px 26px oklch(0.080 0.020 var(--h) / .44);
+  --depIn: inset 0 2px 4px oklch(0.080 0.020 var(--h) / .56);
+}
+html[data-theme=aurora-light] {
+  --depTop: inset 0 1px 0 oklch(1 0 0 / .95), inset 0 -1px 0 oklch(0.560 0.030 var(--h) / .12);
+  --depNear: 0 2px 3px oklch(0.560 0.030 var(--h) / .22);
+  --depFar: 0 10px 20px oklch(0.560 0.030 var(--h) / .12);
+  --depIn: inset 0 2px 4px oklch(0.560 0.030 var(--h) / .26);
+}
+/* The selected tab is a filled action; it takes the filled depth, not the ghost one. */
+html[data-theme] :is(button:not(.g):not(.tabs *), #wfb button, button.sx-lift, .tabs button.on) {
+  box-shadow:var(--depTop), var(--depNear), 0 10px 22px var(--liftGlow, color-mix(in srgb, var(--c2) 44%, transparent));
+}
+html[data-theme] :is(button:not(.g):not(.tabs *), #wfb button, button.sx-lift, .tabs button.on):active:not(:disabled):not([aria-disabled="true"]) {
+  box-shadow:var(--depIn), 0 1px 2px rgba(0,0,0,.28);
+}
+/* Ghost and tab actions: the same three layers in the theme's own neutral, and a press that sinks. The
+   surface itself is lit from above with a neutral sheen, not a tint, so each theme keeps its own colour. */
+html[data-theme] :is(button.g, .tabs button:not(.on)) {
+  background-image:linear-gradient(180deg, rgba(255,255,255,.07), rgba(0,0,0,.10));
+  box-shadow:var(--depTop), var(--depNear), var(--depFar);
+  transition:transform .09s ease, box-shadow .09s ease, filter .09s ease;
+}
+html[data-theme=light] :is(button.g, .tabs button:not(.on)),
+html[data-theme=aurora-light] :is(button.g, .tabs button:not(.on)) {
+  background-image:linear-gradient(180deg, rgba(255,255,255,.60), rgba(16,24,40,.05));
+}
+html[data-theme] :is(button.g, .tabs button):active:not(:disabled):not([aria-disabled="true"]) {
+  transform:translateY(1px);
+  box-shadow:var(--depIn);
+}
+html[data-theme] :is(button.g, .tabs button):is(:disabled, [aria-disabled="true"]) {
+  box-shadow:none;
+  transform:none;
+}
+/* ---- DEPTH-END ---- */
 @media (prefers-reduced-motion:reduce) {
   html[data-theme] :is(button:not(.g):not(.tabs *), #wfb button, button.sx-lift) { transition:none; }
+  html[data-theme] :is(button.g, .tabs button) { transition:none; }
 }
 
 /* ---- PLACEMENT: one height per row in the header ----

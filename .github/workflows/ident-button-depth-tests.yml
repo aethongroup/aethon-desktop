@@ -1,0 +1,31 @@
+name: IDENT button depth
+
+# The rule is behavioural, so the check is a browser: every button on IDENT's own page must carry a raised
+# surface and a layered shadow at rest, and a press that sinks - at phone and computer width, in light and
+# dark. The same check runs with the depth block removed and must then fail; a check that passes against a
+# page with no rule in it is measuring nothing.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'ident-console/src/063-console_default.mjs'
+      - 'ident-web/index.html'
+      - 'tools/release/lift-press.mjs'
+      - 'tools/release/ident-button-depth.test.mjs'
+      - '.github/workflows/ident-button-depth-tests.yml'
+
+jobs:
+  depth:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+
+      - name: Every button carries depth, at phone and computer width, light and dark
+        run: node tools/release/ident-button-depth.test.mjs
+
+      - name: The same check fails when the depth block is removed
+        run: node tools/release/ident-button-depth.test.mjs --plant-failure
