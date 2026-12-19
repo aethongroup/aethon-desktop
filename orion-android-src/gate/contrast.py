@@ -171,6 +171,25 @@ def core_mask(lit_px, bare_px, x0, y0, x1, y1):
     return mask
 
 
+def thin_margins(rows, floor, margin):
+    """Labels that clear the floor by less than `margin`.
+
+    A floor is a cliff if the only question it answers is "is this above 4.5". Terminal's label passed at
+    4.661 on 2026-12-19 and read as green, which is true and useless: the next font or wallpaper change puts
+    it under, and the first anyone hears of it is a red. So a label inside the margin is reported as THIN,
+    with the number and the room it has left, and it is still a pass - the floor is the standard, and this
+    row does not raise it.
+    """
+    out = []
+    for r in rows:
+        value = r.get('whole_p05')
+        if value is None:
+            continue
+        if floor <= value < floor + margin:
+            out.append((r.get('label'), value))
+    return out
+
+
 def plausible_core(mask, x0, y0, x1, y1, floor=12, raw=None):
     """Whether a mask is a glyph at all. Returns (ok, why) - the guards that stop the relative mask from
     becoming the next thing that measures something else and keeps its name.
@@ -307,6 +326,10 @@ def main():
                          'number, gates on its tolerance) or "wall" for the real wallpaper (the product '
                          'number, printed with no verdict).')
     ap.add_argument('--floor', type=float, default=4.5)
+    # How close to the floor counts as thin. A pass inside this margin is still a pass and still
+    # exit 0: the floor is the standard, and this row exists so a label sitting on it is seen
+    # before a font or a wallpaper change puts it under.
+    ap.add_argument('--margin', type=float, default=0.5)
     a = ap.parse_args()
 
     # The reason is checked before any device work, on purpose: a refusal that sits after the fit reading
@@ -723,6 +746,12 @@ def main():
         return 3
     for r in under:
         print('under %s:1 - %s at %.2f (core median)' % (a.floor, r['label'], r['median']))
+    thin_margin = thin_margins(rows, a.floor, a.margin)
+    if thin_margin:
+        print('  THIN MARGIN: %s - each clears the %.2f:1 floor by less than %.2f, so a font or a background '
+              'change puts it under and the next red is the first anyone hears of it'
+              % (', '.join('%s %.3f (%.3f of room)' % (label, value, value - a.floor)
+                           for label, value in thin_margin), a.floor, a.margin))
     if unbaselined:
         print('%d label(s) have no baseline yet: %s'
               % (len(unbaselined), ', '.join(r['label'] for r in unbaselined)))
@@ -1004,6 +1033,27 @@ def self_test():
     else:
         print("FAIL a wrong ink read %r (%s) against the ink's %r, and it must read far worse"
               % (wrong, why_wrong, right))
+    # THE MARGIN ROW: a label inside the margin is thin, one with room is not, and one under the floor is
+    # reported by the row that already exists rather than by this one.
+    total += 3
+    planted = [{'label': 'on the floor', 'whole_p05': 4.661},
+               {'label': 'with room', 'whole_p05': 9.606},
+               {'label': 'under it', 'whole_p05': 4.2},
+               {'label': 'not measured', 'whole_p05': None}]
+    thin = dict(thin_margins(planted, 4.5, 0.5))
+    if thin == {'on the floor': 4.661}:
+        ok += 1; print('ok   a label 0.161 over the floor is thin, one with room is not, and one under it '
+                       'is left to the under row')
+    else:
+        print('FAIL the margin row reported %r, and only the label inside the margin is thin' % (thin,))
+    if thin_margins([{'label': 'exactly the floor', 'whole_p05': 4.5}], 4.5, 0.5):
+        ok += 1; print('ok   a label exactly on the floor is thin, not green')
+    else:
+        print('FAIL a label exactly on the floor was not reported as thin')
+    if thin_margins([{'label': 'with room', 'whole_p05': 5.0}], 4.5, 0.5) == []:
+        ok += 1; print('ok   a label exactly at the margin edge has room and is not thin')
+    else:
+        print('FAIL a label at the margin edge was called thin, and the margin is the boundary it clears')
     print('contrast self-test: %d of %d' % (ok, total))
     return 0 if ok == total else 1
 
