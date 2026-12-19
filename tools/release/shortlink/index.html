@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DATUM downloads</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;margin:0;padding:24px;background:#0b0e14;color:#e9edf6}
+h1{font-size:20px;margin:0 0 4px}p.sub{margin:0 0 20px;color:#9aa4b8}
+ul{list-style:none;padding:0;margin:0}li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #1d2330}
+a{color:#8ab4ff;text-decoration:none;font-weight:600}small{color:#9aa4b8}</style></head>
+<body>
+<h1>DATUM downloads</h1>
+<p class="sub" id="sub">Reading the current releases...</p>
+<ul id="rows"></ul>
+<p class="sub"><a href="https://datum-dl.pages.dev/">Every platform and every product</a></p>
+<script>
+/* This page's whole job is to be short. It reads the same feed the download site reads, so every link here is the
+   current release rather than a copy that ages, and it puts the device's own platform first. Links point at our
+   host's /dl route, which resolves to the release asset, so GitHub is never the address a person sees. */
+(function () {
+  var ua = navigator.userAgent || '';
+  var os = /Android/i.test(ua) ? 'android'
+    : /iPhone|iPad|iPod/i.test(ua) ? 'ios'
+    : /Windows/i.test(ua) ? 'windows'
+    : /Macintosh|Mac OS X/i.test(ua) ? 'mac'
+    : /Linux/i.test(ua) ? 'linux' : '';
+  var label = { android: 'Android', ios: 'iPhone or iPad', windows: 'Windows', mac: 'Mac', linux: 'Linux' }[os] || 'your device';
+  document.getElementById('sub').textContent = os === 'ios'
+    ? 'This is ' + label + ' - there is no iOS build; here is everything we publish.'
+    : 'Showing the current release for ' + label + ' first.';
+  fetch('https://datum-dl.pages.dev/versions.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (feed) {
+    var rows = (feed.rows || feed).filter(function (x) { return x && x.product && x.os; });
+    var mine = rows.filter(function (x) { return os && x.os === os; });
+    var rest = rows.filter(function (x) { return !os || x.os !== os; });
+    var list = document.getElementById('rows');
+    mine.concat(rest).forEach(function (x) {
+      var li = document.createElement('li');
+      var a = document.createElement('a');
+      a.href = 'https://datum-dl.pages.dev/dl/' + x.product + '/' + x.os;
+      a.textContent = x.product + ' - ' + x.os;
+      var v = document.createElement('small');
+      v.textContent = x.version || x.tag || '';
+      li.appendChild(a); li.appendChild(v); list.appendChild(li);
+    });
+    if (!rows.length) document.getElementById('sub').textContent = 'The release feed answered with no rows, so there is nothing to offer right now.';
+  }).catch(function () { document.getElementById('sub').textContent = 'The release feed could not be read from this page; the full download page still works.'; });
+})();
+</script>
+</body></html>

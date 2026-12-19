@@ -1,0 +1,71 @@
+name: Short download link
+# One short link to the downloads, on a Pages project whose whole name is the link. The page it serves reads the same
+# release feed the download site reads, so every link on it is the current release, and it puts the visitor's own
+# platform first. Run by hand, because creating a project is a decision, not a schedule.
+on:
+  workflow_dispatch:
+    inputs:
+      project:
+        description: 'Pages project name (the link becomes <name>.pages.dev)'
+        required: true
+        default: 'dl'
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: The token this job needs, read before it is used
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: bash tools/ci/require-secret.sh CF_API_TOKEN --why "creating and deploying a Pages project"
+      - name: Create the project if it does not exist, and say which happened
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          set -uo pipefail
+          ACCOUNT=958e5017e0e74e6858938ea978382ae9
+          P='${{ inputs.project }}'
+          case "$P" in ''|*[!a-z0-9-]*) echo "FAIL: '$P' is not a valid Pages project name (lowercase letters, digits, hyphens)"; exit 1;; esac
+          code=$(curl -sS -o /tmp/p.json -w '%{http_code}' --max-time 30 \
+            "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/pages/projects/$P" \
+            -H "Authorization: Bearer $CF_API_TOKEN")
+          if [ "$code" = 200 ]; then
+            echo "the project $P already exists in this account, so nothing is created; this run deploys the page into it"
+          else
+            echo "the project $P is not in this account (read: HTTP $code). Creating it:"
+            code=$(curl -sS -o /tmp/p.json -w '%{http_code}' --max-time 30 -X POST \
+              "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/pages/projects" \
+              -H "Authorization: Bearer $CF_API_TOKEN" -H 'content-type: application/json' \
+              -d "{\"name\":\"$P\",\"production_branch\":\"main\"}")
+            echo "create answered HTTP $code"
+            if [ "$code" != 200 ] && [ "$code" != 201 ]; then
+              echo "FAIL: the name $P could not be created, so the link $P.pages.dev is not ours to hand out. The account's own words:"
+              jq -r '.errors[]? | "  " + (.code|tostring) + " " + .message' /tmp/p.json 2>/dev/null || head -c 400 /tmp/p.json
+              echo "This is a name that is taken, not a broken deploy: pick the next shortest and run this again."
+              exit 1
+            fi
+            jq -r '"created project " + .result.name + " (" + .result.subdomain + ")"' /tmp/p.json 2>/dev/null || true
+          fi
+      - name: Deploy the short page
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
+        run: |
+          set -uo pipefail
+          npx --yes wrangler@4 pages deploy tools/release/shortlink --project-name '${{ inputs.project }}' --branch main --commit-dirty=true 2>&1 | tee /tmp/deploy.txt
+          grep -qE 'Deployment complete|Uploaded|Success' /tmp/deploy.txt || { echo "FAIL: wrangler printed no success line"; exit 1; }
+      - name: Read the short link back from the host
+        run: |
+          set -uo pipefail
+          U="https://${{ inputs.project }}.pages.dev/"
+          for i in 1 2 3 4 5 6 7 8; do
+            code=$(curl -sS -o /tmp/live.html -w '%{http_code}' --max-time 20 "$U?refresh=$i")
+            [ "$code" = 200 ] && grep -q 'DATUM downloads' /tmp/live.html && break
+            echo "attempt $i: $U answered $code"; sleep 10
+          done
+          echo "the link is $U and it answered $code"
+          grep -o 'DATUM downloads' /tmp/live.html | head -1
+          test "$code" = 200 || { echo "FAIL: the short link did not answer 200 with the page"; exit 1; }
