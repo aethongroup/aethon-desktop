@@ -8,6 +8,12 @@
      holds 1.0.4, and the lane's own proof is "a phone with 1.0.4 on it finds 1.0.5 and replaces itself" -
      requiring a TV feature would make the proof unrunnable. The launcher category is declared as well, so the
      same package appears on a TV home screen and in a phone's app list. -->
+<!-- FULLY-QUALIFIED ACTIVITY NAMES, and the reason is a measured failure. The manifest has no package
+     attribute (AGP uses the namespace, com.datum.tv), so ".MainActivity" resolves to com.datum.tv.MainActivity,
+     which does not exist: the classes are com.aethon.omniverse.*, kept from CORTEX. The package installed, adb
+     started nothing, and the emulator gate photographed the launcher home screen with a long-press menu open
+     and called it "the app drew something" (run 50537073484). A gate that measures whatever is on the glass is
+     not a gate; the names are qualified here, and the workflow asserts the resumed activity is ours. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
@@ -29,7 +35,7 @@
         android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
 
         <activity
-            android:name=".MainActivity"
+            android:name="com.aethon.omniverse.MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize|uiMode|density">
@@ -40,11 +46,11 @@
             </intent-filter>
         </activity>
 
-        <activity android:name=".BrowserActivity" android:exported="false" />
+        <activity android:name="com.aethon.omniverse.BrowserActivity" android:exported="false" />
 
         <!-- Stays after an update lands, so the system's side of "this package was replaced" is heard even
              when the app is not in the foreground. -->
-        <receiver android:name=".AfterUpdateReceiver" android:exported="false">
+        <receiver android:name="com.aethon.omniverse.AfterUpdateReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>

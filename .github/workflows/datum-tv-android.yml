@@ -133,8 +133,18 @@ jobs:
             set -euo pipefail
             adb install -r "$GITHUB_WORKSPACE/datum-tv-debug.apk"
             adb shell pm list packages | grep -q 'package:com.datum.tv' || { echo "FAIL: the package did not install"; exit 1; }
-            adb shell am start -W -n "$APP_ID/$MAIN_ACTIVITY"
+            adb shell am start -W -n "$APP_ID/$MAIN_ACTIVITY" || { echo "FAIL: the activity did not start"; exit 1; }
             sleep 15
+            # THE APP MUST BE THE THING ON THE GLASS. Measured 2026-12-19 (run 50537073484): the manifest named
+            # .MainActivity against namespace com.datum.tv while the class is com.aethon.omniverse.MainActivity, so
+            # nothing launched, the screenshot was the launcher with a long-press menu open, and the colour count
+            # below called it content. The resumed activity is asserted first, by name.
+            RESUMED=$(adb shell dumpsys activity activities | grep -m1 -o "mResumedActivity.*" || true)
+            echo "resumed: $RESUMED"
+            case "$RESUMED" in
+              *"$APP_ID/com.aethon.omniverse.MainActivity"*) echo "the app is in front" ;;
+              *) echo "FAIL: what is in front is not DATUM TV - the picture would be of something else"; exit 1 ;;
+            esac
             adb exec-out screencap -p > "$GITHUB_WORKSPACE/datum-tv-screen.png"
             ls -l "$GITHUB_WORKSPACE/datum-tv-screen.png"
 
