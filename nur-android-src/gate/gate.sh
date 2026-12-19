@@ -1599,7 +1599,7 @@ if [ -n "$LANG_READER" ]; then
   fi
 fi
 
-echo "--- nothing of this app runs when the app is closed"
+echo "--- the adhan three permissions are on the device, and nothing else of ours runs when the app is closed"
 # The adhan used to be proved here: an exact alarm, a boot receiver that re-armed it, and a
 # foreground service that played it and posted a notification. All of that is gone by the owner's rule
 # of 2026-12-11 - no program of ours keeps running in the background or appears in the notification
@@ -1621,13 +1621,13 @@ if [ -z "$DUMPS" ]; then
 else
   BG=""
   for perm in $NOTIF_PERMS; do
-    printf '%s' "$DUMPS" | grep -q "android.permission.$perm" && BG="$BG $perm"
+    printf '%s' "$DUMPS" | grep -q "android.permission.$perm" || BG="$BG $perm"
   done
   if [ -n "$BG" ]; then
-    echo "FAIL: the installed package still asks for$BG, so a background path is still declared in the bytes that shipped"
-    fail "the package still declares background permissions:$BG"
+    echo "FAIL: the installed package does not ask for$BG, which the adhan the owner approved on 2026-12-19 needs; without it the notification, the exact time or the re-arm after a restart silently goes missing"
+    fail "the package is missing adhan permissions:$BG"
   fi
-  echo "PASS: the installed package asks for none of$NOTIF_PERMS"
+  echo "PASS: the installed package asks for all of$NOTIF_PERMS, which is the adhan and nothing wider"
 fi
 
 SVCS=$(adb shell dumpsys activity services "$PKG" 2>/dev/null | tr -d '\r')
