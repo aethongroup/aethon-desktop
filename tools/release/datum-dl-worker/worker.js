@@ -1576,6 +1576,27 @@ function staleJson(body, why) {
   return r;
 }
 
+/* Timing for one read, only when a caller asked for it with ?trace=1.
+   Written because two numbers that sum to an observed wait are still a coincidence until the log says
+   which read spent them: 14.63s of TTFB on a cold /version fitted two 8-second ceilings exactly, and a
+   fit is not a cause. The array lives on env for the one invocation and rides back on the response body,
+   so a cold invocation names each read, its duration and whether it answered, failed or threw. It costs
+   nothing when nobody asks: no trace array, no wrapper. */
+function traced(env, name, p) {
+  if (!env || !env.__trace) return p;
+  var t0 = Date.now();
+  return p.then(
+    function (v) {
+      env.__trace.push({ read: name, ms: Date.now() - t0, outcome: v && v.ok === false ? "failed" : "ok" });
+      return v;
+    },
+    function (e) {
+      env.__trace.push({ read: name, ms: Date.now() - t0, outcome: "threw: " + String((e && e.message) || e) });
+      throw e;
+    }
+  );
+}
+
 function describe(product, os, env, origin, refresh, memo, light) {
   var key = canonical(product);
   var p = PRODUCTS[key];
@@ -1604,7 +1625,7 @@ function describe(product, os, env, origin, refresh, memo, light) {
      only while it names the newest tag the family has, and why a fallback that reads the tags themselves
      is kept rather than deleted as an optimisation nobody needed. */
   if (light) return walkAnswer(env, repo, product, os, prefixes, refresh, memo, true, origin);
-  return documentRows(env, refresh).then(function (read) {
+  return traced(env, "document", documentRows(env, refresh)).then(function (read) {
     var row = read.ok ? rowFromDocument(read.doc, key, os, repo) : null;
     if (!row) {
       /* Which of the two happened is in the answer, because they are different problems: a document that
@@ -1616,7 +1637,7 @@ function describe(product, os, env, origin, refresh, memo, light) {
     /* The document answers only while it names the newest tag this family has. When it names an older
        one the document is behind, and an update check answered from it tells a person they are current
        when they are not - so that answer comes from the walk, which reads the tags themselves. */
-    return newestTagFor(env, repo, prefixes, refresh).then(function (newest) {
+    return traced(env, "newest-tag", newestTagFor(env, repo, prefixes, refresh)).then(function (newest) {
       var behind = !!(newest && newest !== row.tag && documentIsBehind(newest, row.tag, prefixes));
       if (!behind) return jsonOut(row, 200, refresh ? "no-store" : null);
       /* The document is behind the release list. This route answers the document anyway, and names the
@@ -2650,11 +2671,35 @@ function cdnCache(path, res, method) {
 export default {
   async fetch(request, env, ctx) {
     var started = Date.now();
+    var trace = null;
+    try {
+      if (new URL(request.url).searchParams.get("trace")) {
+        trace = [];
+        env.__trace = trace;
+        env.__ctx = ctx;
+      }
+    } catch (e) {}
     var oldName = SENTRIX_COMPAT_ROUTE.test(new URL(request.url).pathname);
     var res = oldName ? await compatibilityResponse(request, env)
       : await edgeCached(request, ctx, function () { return handle(request, env); });
     try { res = cdnCache(new URL(request.url).pathname, res, request.method); } catch (e) {}
     try { countRequest(env, request, res, started); } catch (e) {}
+    if (trace) {
+      /* The trace rides on the answer rather than in a log nobody on this side can read: a cold
+         invocation is the only one that can say what a cold invocation waited for, and it happens on a
+         client, not on a schedule. No-store, because a cached copy of a timing is a lie about now. */
+      try {
+        var body = await res.clone().text();
+        var obj = JSON.parse(body);
+        obj._trace = trace;
+        var h = new Headers(res.headers);
+        h.set("cache-control", "no-store");
+        h.set("content-type", "application/json");
+        res = new Response(JSON.stringify(obj), { status: res.status, statusText: res.statusText, headers: h });
+      } catch (e) {
+        try { trace.push({ read: "trace-attach", outcome: "failed: " + String((e && e.message) || e) }); } catch (e2) {}
+      }
+    }
     return res;
   },
 
