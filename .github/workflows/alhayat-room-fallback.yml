@@ -133,9 +133,17 @@ jobs:
           adb logcat -c >/dev/null 2>&1 || true
           adb shell am start -W -n "$LAUNCHER" >/dev/null 2>&1
           sleep "$SETTLE"
+          # THE OFFER IS A RACE WITH THE APP'S OWN CHECK, NOT A MOMENT. Run 50420561538 read the screen
+          # once at 14 s, saw no offer, and called it COULD-NOT-RUN while the previous run had seen the
+          # offer at the same 14 s. So the walk waits for the offer instead of sampling for it.
+          OFFER=0
+          for i in $(seq 1 12); do
+            if case "$(texts)" in *"$WANT_VERSION"*) true ;; *) false ;; esac; then OFFER=1; say "the screen offers $WANT_VERSION (attempt $i)"; break; fi
+            echo "  offer wait $i/12: not on screen yet"
+            sleep 5
+          done
           shot a1-launch
-          case "$(texts)" in *"$WANT_VERSION"*) say "the screen offers $WANT_VERSION" ;;
-            *) could "no offer on screen after $SETTLE s, so there is nothing to cancel" ;; esac
+          [ "$OFFER" = "1" ] || could "no offer on screen within 60 s of launch, so there is nothing to cancel - the app's own check never named $WANT_VERSION and this is the instrument not seeing an offer, not a verdict"
           tap "$WANT_VERSION" >/dev/null 2>&1 || true
           tap "تحديث" >/dev/null 2>&1 || tap "Update" >/dev/null 2>&1 || { fail "FAIL: the offer was on screen but its Update button could not be pressed"; exit 1; }
           wait_installer 12 || { shot a2-no-installer; fail "FAIL: no system installer window came up on the normal path (focus stayed on $(focus_line)), so the cancel half cannot be measured"; exit 1; }
@@ -166,9 +174,14 @@ jobs:
           adb shell am force-stop "$PKG" >/dev/null 2>&1
           adb shell am start -W -n "$LAUNCHER" >/dev/null 2>&1
           sleep "$SETTLE"
+          OFFER_B=0
+          for i in $(seq 1 12); do
+            if case "$(texts)" in *"$WANT_VERSION"*) true ;; *) false ;; esac; then OFFER_B=1; say "the screen still offers $WANT_VERSION (attempt $i)"; break; fi
+            echo "  offer wait $i/12: not on screen yet"
+            sleep 5
+          done
           shot b1-launch
-          case "$(texts)" in *"$WANT_VERSION"*) say "the screen still offers $WANT_VERSION" ;;
-            *) could "no offer on screen after relaunch, so the fallback cannot be reached" ;; esac
+          [ "$OFFER_B" = "1" ] || could "no offer on screen within 60 s of the relaunch, so the fallback cannot be reached"
           tap "$WANT_VERSION" >/dev/null 2>&1 || true
           tap "تحديث" >/dev/null 2>&1 || tap "Update" >/dev/null 2>&1 || { fail "FAIL: the offer was on screen but its Update button could not be pressed"; exit 1; }
           B_FALLBACK=0
