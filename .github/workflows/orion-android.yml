@@ -720,6 +720,17 @@ jobs:
           # judge costs seconds rather than a guest.
           python3 orion-android-src/gate/contrast.py --self-test
 
+      - name: The pin floor proves it moves with the launcher's own default count
+        shell: bash
+        run: |
+          set -e
+          # No device needed: the floor is arithmetic on four numbers the row reads. The case that matters is
+          # one reading - 8 tiles back out of 24 seeded pins - judged twice, PASS on a five-tile default and
+          # FAIL on an eight-tile one. That is the constant 9 this row used to carry, retired: on 2026-12-19
+          # the default set grew to eight and left one tile of margin between "a default launcher" and "the
+          # pins came back". Runs before the emulator, so a floor that stopped moving costs seconds.
+          bash orion-android-src/gate/pins-floor-test.sh
+
       - name: Install, open and prove the landscape desktop layout on an emulator
         timeout-minutes: 45
         uses: ./.github/actions/android-emu

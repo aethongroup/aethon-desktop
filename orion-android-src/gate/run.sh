@@ -2089,29 +2089,46 @@ except Exception: print(0)' 2>/dev/null || true)
   tiles=$(printf '%s\n' "$full" | grep -m1 '^{.*}$' | python3 -c 'import json,sys
 try: print(json.load(sys.stdin).get("tiles") or 0)
 except Exception: print(0)' 2>/dev/null || true)
-  if [ "${tiles:-0}" -gt 0 ] && [ "${pinned:-0}" -gt 0 ]; then printf '%s of %s tiles' "$tiles" "$pinned"; fi
+  if [ "${tiles:-0}" -gt 0 ] && [ "${pinned:-0}" -gt 0 ]; then printf '%s %s' "$tiles" "$pinned"; fi
 }
+readable() {  # "<tiles> <pinned>" -> "<tiles> of <pinned> tiles", or nothing
+  if [ -n "$1" ]; then printf '%s of %s tiles' "${1%% *}" "${1##* }"; fi
+}
+# The floor this row passes against is the default count the app itself reports, read here rather than
+# written down. It used to be the literal 9, on the reasoning that a default launcher carries five tiles,
+# and on 2026-12-19 the default set grew to eight: run 50532587544 read 8 tiles against that 9, one tile
+# of margin, and a build whose default set grew to nine would have called the same lost pins a PASS.
+# pins-floor.py derives the floor from the default count and pins-floor-test.sh proves the verdict moves
+# with it. A default count that does not arrive stops the row: it decides the verdict, so it is required.
+default_tiles() {  # -> prints the tile count a launcher with no pins seeded on it carries, or 0
+  python3 "$G/bridges.py" restore-pins >/dev/null 2>&1 || true
+  wait_layout >/dev/null 2>&1 || true
+  local full
+  full=$(python3 "$G/bridges.py" fit 2>/dev/null || true)
+  printf '%s\n' "$full" | grep -m1 '^{.*}$' | python3 -c 'import json,sys
+try: print(json.load(sys.stdin).get("tiles") or 0)
+except Exception: print(0)' || true
+}
+DEFAULT_TILES=$(default_tiles)
+echo "  a launcher with no pins on it carries $DEFAULT_TILES tile(s), so the floor is one more than that"
 P_SOON=$(count_after_restart 3)
-echo "  after a 3s wait:  ${P_SOON:-the probe did not answer}"
+echo "  after a 3s wait:  $(readable "$P_SOON")"
 P_LATE=$(count_after_restart 10)
-echo "  after a 10s wait: ${P_LATE:-the probe did not answer}"
-if [ -z "$P_SOON$P_LATE" ]; then
-  echo "  NOT MEASURED: the probe answered neither restart, so whether pinned tiles survive a kill was not measured"
+echo "  after a 10s wait: $(readable "$P_LATE")"
+if [ -z "$P_SOON" ] || [ -z "$P_LATE" ]; then
+  echo "  NOT MEASURED: this row reads both restarts - the 3s one to tell a save window from lost pins, and the"
+  echo "      10s one to give the write time to land - and one of them did not answer, so nothing about pins was"
+  echo "      measured."
   NM=1
 else
-  LATE_TILES=${P_LATE%% *}
-  SOON_TILES=${P_SOON%% *}
-  # Nine is the floor: a default launcher carries five tiles, so nine or more is a seeded launcher that came back.
-  if [ -n "$P_LATE" ] && [ "${LATE_TILES:-0}" -ge 9 ]; then
-    if [ -n "$P_SOON" ] && [ "${SOON_TILES:-0}" -lt 9 ]; then
-      echo "  PASS with a caveat: a pinned launcher survives a 10s wait and a kill ($P_LATE), and does not"
-      echo "                     survive a 3s one ($P_SOON) - the shell's own save window, named rather than"
-      echo "                     called a defect, because it comes back once the write has landed."
-    else
-      echo "  PASS: a pinned launcher survives the app being killed ($P_LATE after 10s)"
-    fi
-  elif [ -n "$P_LATE" ]; then
-    verdict_fail "a pinned launcher does not survive the app being killed: after a 10s wait and a force-stop the restarted app carries $P_LATE (a 3s wait gave ${P_SOON:-no answer}), so the pins a person set are lost when the app is killed"
+  PINS_OUT=$(printf '{"late_tiles":%s,"soon_tiles":%s,"pinned":%s,"default":%s}' \
+    "${P_LATE%% *}" "${P_SOON%% *}" "${P_LATE##* }" "$DEFAULT_TILES" | python3 "$G/pins-floor.py") && PINS_RC=0 || PINS_RC=$?
+  printf '%s\n' "$PINS_OUT"
+  if [ "$PINS_RC" -eq 3 ]; then
+    echo "  NOT MEASURED: the pin row could not be judged; its COULD-NOT-RUN line above says why"
+    NM=1
+  elif [ "$PINS_RC" -ne 0 ]; then
+    verdict_fail "a pinned launcher does not survive the app being killed: the restarted app carries ${P_LATE%% *} of ${P_LATE##* } tiles against a default launcher of $DEFAULT_TILES, so what came back is the default set and not the pins - the reading above is the row's own"
   fi
 fi
 echo "  $(python3 "$G/bridges.py" restore-pins 2>/dev/null || echo 'the pins were not restored')"
