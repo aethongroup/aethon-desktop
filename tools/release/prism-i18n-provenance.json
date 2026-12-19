@@ -246,12 +246,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -274,6 +268,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -386,12 +386,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -415,6 +409,12 @@
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
    "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
+   "route": "declaration"
   }
  },
  "ar": {
@@ -436,10 +436,10 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
    "at": "2026-12-19",
    "source": "hand",
-   "reason": "hand-written Egyptian Arabic for the new wording: the interface Arabic is hand-written and never machine, and the pack is not loaded by the app for this language",
+   "reason": "hand-written Egyptian Arabic for the approved wording: the interface Arabic is hand-written and never machine",
    "route": "hand-written"
   }
  },
@@ -750,12 +750,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -778,6 +772,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -854,12 +854,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -882,6 +876,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -976,10 +976,10 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
    "at": "2026-12-19",
    "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -1068,12 +1068,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -1096,6 +1090,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -1322,10 +1322,10 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
    "at": "2026-12-19",
    "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -1636,10 +1636,10 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
    "at": "2026-12-19",
    "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -1782,12 +1782,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -1810,6 +1804,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -2078,10 +2078,10 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
    "at": "2026-12-19",
    "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -2308,12 +2308,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -2336,6 +2330,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -2538,10 +2538,10 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
    "at": "2026-12-19",
    "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -2858,10 +2858,10 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
    "at": "2026-12-19",
    "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -2974,10 +2974,10 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
    "at": "2026-12-19",
    "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -3060,10 +3060,10 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
    "at": "2026-12-19",
    "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -3218,10 +3218,10 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
    "at": "2026-12-19",
    "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -3454,12 +3454,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -3482,6 +3476,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -3600,10 +3600,10 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
    "at": "2026-12-19",
    "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -3710,10 +3710,10 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
    "at": "2026-12-19",
    "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -3916,10 +3916,10 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
    "at": "2026-12-19",
    "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -4182,10 +4182,10 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
    "at": "2026-12-19",
    "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -4514,12 +4514,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -4542,6 +4536,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -4768,12 +4768,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -4796,6 +4790,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -5052,10 +5052,10 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
    "at": "2026-12-19",
    "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -5168,12 +5168,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -5196,6 +5190,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -5554,12 +5554,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -5582,6 +5576,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -5736,12 +5736,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -5764,6 +5758,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -5870,10 +5870,10 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
    "at": "2026-12-19",
    "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -5968,12 +5968,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -5996,6 +5990,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -6240,10 +6240,10 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
    "at": "2026-12-19",
    "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -6590,12 +6590,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -6618,6 +6612,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -6892,10 +6892,10 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
    "at": "2026-12-19",
    "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -7050,12 +7050,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -7078,6 +7072,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -7280,10 +7280,10 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
    "at": "2026-12-19",
    "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -7354,12 +7354,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -7382,6 +7376,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -7548,10 +7548,10 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
    "at": "2026-12-19",
    "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -7772,10 +7772,10 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
    "at": "2026-12-19",
    "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -7876,10 +7876,10 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
    "at": "2026-12-19",
    "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -8052,12 +8052,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -8080,6 +8074,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -8168,12 +8168,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -8196,6 +8190,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -8320,12 +8320,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -8348,6 +8342,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -8442,12 +8442,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -8470,6 +8464,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -8564,10 +8564,10 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
    "at": "2026-12-19",
    "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -8710,12 +8710,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -8738,6 +8732,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -8832,12 +8832,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -8860,6 +8854,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -8984,12 +8984,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -9012,6 +9006,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -9346,12 +9346,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -9374,6 +9368,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -9528,12 +9528,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -9556,6 +9550,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -9674,12 +9674,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -9702,6 +9696,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -9868,12 +9868,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -9896,6 +9890,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -10140,12 +10140,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -10168,6 +10162,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -10268,10 +10268,10 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
    "at": "2026-12-19",
    "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -10378,12 +10378,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -10406,6 +10400,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -10500,12 +10500,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -10528,6 +10522,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -10622,12 +10622,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -10650,6 +10644,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -10924,12 +10924,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -10952,6 +10946,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -11112,12 +11112,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -11140,6 +11134,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -11342,12 +11342,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -11370,6 +11364,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -11482,12 +11482,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -11510,6 +11504,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -11802,10 +11802,10 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
    "at": "2026-12-19",
    "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -12164,10 +12164,10 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
    "at": "2026-12-19",
    "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -12304,12 +12304,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -12332,6 +12326,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -12438,12 +12438,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -12466,6 +12460,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -12680,10 +12680,10 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
    "at": "2026-12-19",
    "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -12790,12 +12790,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -12818,6 +12812,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -12990,10 +12990,10 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
    "at": "2026-12-19",
    "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -13352,10 +13352,10 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
    "at": "2026-12-19",
    "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -13438,10 +13438,10 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
    "at": "2026-12-19",
    "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -13620,12 +13620,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -13648,6 +13642,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -13742,12 +13742,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -13770,6 +13764,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -13930,12 +13930,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -13958,6 +13952,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -14262,12 +14262,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -14290,6 +14284,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -14552,10 +14552,10 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
    "at": "2026-12-19",
    "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -14944,12 +14944,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -14972,6 +14966,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -15612,12 +15612,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -15640,6 +15634,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -15962,12 +15962,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -15990,6 +15984,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -16216,12 +16216,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -16244,6 +16238,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -16422,10 +16422,10 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
    "at": "2026-12-19",
    "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -16616,10 +16616,10 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
    "at": "2026-12-19",
    "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -16858,12 +16858,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -16886,6 +16880,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -17070,10 +17070,10 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
    "at": "2026-12-19",
    "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -17204,12 +17204,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -17232,6 +17226,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -17242,12 +17242,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -17270,6 +17264,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -17484,12 +17484,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -17512,6 +17506,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -17606,12 +17606,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -17634,6 +17628,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -17704,12 +17704,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -17732,6 +17726,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -17880,10 +17880,10 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
    "at": "2026-12-19",
    "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -17972,10 +17972,10 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
    "at": "2026-12-19",
    "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -18082,12 +18082,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -18110,6 +18104,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -18384,12 +18384,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -18412,6 +18406,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -18554,10 +18554,10 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
    "at": "2026-12-19",
    "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -18808,12 +18808,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -18836,6 +18830,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -18960,12 +18960,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -18988,6 +18982,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -19316,12 +19316,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -19344,6 +19338,12 @@
    "at": "2026-12-19",
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
+   "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -19426,10 +19426,10 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
    "at": "2026-12-19",
    "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -19512,10 +19512,10 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
    "at": "2026-12-19",
    "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
@@ -19766,12 +19766,6 @@
    "reason": "declared English fallback: this cell ships in English until it is translated",
    "route": "declaration"
   },
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
-   "at": "2026-12-19",
-   "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
-   "route": "declaration"
-  },
   "Up to date": {
    "at": "2026-12-19",
    "source": "fallback",
@@ -19795,13 +19789,19 @@
    "source": "fallback",
    "reason": "declared English fallback: the updater card ships in English in this locale until it is translated",
    "route": "declaration"
+  },
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
+   "at": "2026-12-19",
+   "source": "fallback",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
+   "route": "declaration"
   }
  },
  "en": {
-  "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.": {
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": {
    "at": "2026-12-19",
    "source": "fallback",
-   "reason": "new wording, not yet translated: the previous translation carried a reset time at midnight UTC that this account does not keep, so it could not be reused",
+   "reason": "new wording, not yet translated: the sentence now names the shared AI allowance as the cause, and no translation of that wording exists yet",
    "route": "declaration"
   }
  },
