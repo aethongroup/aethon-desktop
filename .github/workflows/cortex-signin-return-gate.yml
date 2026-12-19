@@ -47,6 +47,12 @@ jobs:
       - name: Build the web layer the shell serves from assets
         run: |
           set -e
+          # The build's opening-screen mark check needs Pillow. Without it the check can only answer
+          # COULD-NOT-RUN, and this step used to read that as a failed build: on 2026-12-19 it stopped
+          # here with "this needs Pillow (PIL) and the environment has none", which is the environment
+          # rather than drift in the marks. A gate that cannot look must not report a failure, so the
+          # dependency is installed where the check runs.
+          python3 -m pip install --quiet pillow || { echo "FAIL: Pillow did not install, so the build's opening-screen mark check cannot run"; exit 1; }
           cd cortex/site-src
           npm ci --no-audit --no-fund
           node build.mjs
