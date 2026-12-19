@@ -35,6 +35,9 @@ if (!Array.isArray(CELLS)) { console.error(`FAIL [i18n_repair_unproven]: ${CELLS
 const WRITE = has('write');
 const OUT = opt('json', '');
 const UA = 'aethon-translate-client/1.0 (+https://aethongroup.com)';
+/* Every call names the product it fills for: an unlabelled fill arrives at the door as one anonymous
+ * client shape, which is why nobody could see that the fill scripts were spending the account's pool. */
+const UA_HEADERS = { 'user-agent': UA, 'x-aethon-product': 'aethon-desktop' };
 const BASE = 'https://datum-tr.aethongroup.workers.dev';
 const DIRS = { 'lucid-web': 'lucid-web/i18n', 'eon-web': 'eon-web/i18n' };
 

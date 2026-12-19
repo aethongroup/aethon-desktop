@@ -45,7 +45,7 @@ for (const f of all) {
     const payload = route === '/translate' ? { strings: [f.key], source: 'en', target: f.locale } : { strings: [f.key], source: 'en', target: f.locale, model: 'llama', max_tokens: 320 };
     const r = await fetch('https://datum-tr.aethongroup.workers.dev' + route, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)' },
+      headers: { 'content-type': 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)', 'x-aethon-product': 'aethon-desktop' },
       body: JSON.stringify(payload),
     });
     const j = await r.json().catch(() => ({}));

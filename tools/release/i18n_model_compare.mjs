@@ -47,7 +47,7 @@ const loose = (s) => norm(s).toLowerCase().replace(/[.!?。！？:;]+$/, '');
 async function ask(strings, code, model) {
   const base = /^zh-TW$/i.test(code) ? 'zh-TW' : code.split('-')[0];
   const r = await fetch('https://datum-tr.aethongroup.workers.dev/translate-instruct', {
-    method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)' },
+    method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)', 'x-aethon-product': 'aethon-desktop' },
     body: JSON.stringify({ strings, source: 'en', target: base, model, max_tokens: 320, concurrency: 4 }),
   });
   const j = await r.json().catch(() => ({}));

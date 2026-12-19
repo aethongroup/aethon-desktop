@@ -21,6 +21,9 @@
  */
 const BASE = 'https://datum-tr.aethongroup.workers.dev';
 const UA = 'aethon-translate-client/1.0 (+https://aethongroup.com)';
+/* Every call names the product it fills for: an unlabelled fill arrives at the door as one anonymous
+ * client shape, which is why nobody could see that the fill scripts were spending the account's pool. */
+const UA_HEADERS = { 'user-agent': UA, 'x-aethon-product': 'aethon-desktop' };
 /* Function words across the languages these packs are in. A content comparison that keeps them would
    agree on "não ... prontos" while the noun underneath is wrong, which is exactly the failure this
    check exists to catch. */

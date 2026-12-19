@@ -56,6 +56,9 @@ const WORKERS = Number(opt('workers', '6')) || 6;
 const CONSEC_FAIL = Number(opt('consec', '6')) || 6;
 const SIDECAR = path.resolve(opt('sidecar', 'tools/release/prism-i18n-provenance.json'));
 const UA = 'aethon-translate-client/1.0 (+https://aethongroup.com)';
+/* Every call names the product it fills for: an unlabelled fill arrives at the door as one anonymous
+ * client shape, which is why nobody could see that the fill scripts were spending the account's pool. */
+const UA_HEADERS = { 'user-agent': UA, 'x-aethon-product': 'prism' };
 /* Both hosts are inputs, never defaults: a fill that falls back to a live endpoint fills production
    when someone runs it to see what it does. The translate route is always required; the Google host is
    required only when --allow-google asks for it, and its empty default is paired with that test. */
@@ -195,7 +198,7 @@ async function viaGoogle(code, one) {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const url = `${GOOGLE_BASE}?client=gtx&sl=en&tl=${code}&dt=t&q=${encodeURIComponent(one)}`;
-      const r = await fetch(url, { headers: { 'user-agent': UA }, signal: AbortSignal.timeout(12000) });
+      const r = await fetch(url, { headers: UA_HEADERS, signal: AbortSignal.timeout(12000) });
       if (!r.ok) throw new Error('http ' + r.status);
       const j = await r.json();
       const v = (j[0] || []).map((s) => (s && s[0]) || '').join('').trim();

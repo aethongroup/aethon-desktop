@@ -26,6 +26,9 @@ const LIMIT = Number(opt('limit', '0')) || 0;
 const SIDECAR = path.resolve(opt('sidecar', 'tools/release/prism-i18n-provenance.json'));
 const WORKER = 'https://datum-tr.aethongroup.workers.dev';
 const UA = 'aethon-translate-client/1.0 (+https://aethongroup.com)';
+/* Every call names the product it fills for: an unlabelled fill arrives at the door as one anonymous
+ * client shape, which is why nobody could see that the fill scripts were spending the account's pool. */
+const UA_HEADERS = { 'user-agent': UA, 'x-aethon-product': 'prism' };
 const AT = '2026-12-09';
 
 /* One entry per filled string: the English source, and what a back-translation has to still mention.

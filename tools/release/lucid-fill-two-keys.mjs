@@ -37,6 +37,9 @@ const LIMIT = Number(opt('--limit', '9999'));
 const ONLY = (opt('--codes', '') || '').split(',').map((c) => c.trim()).filter(Boolean);
 const PRIORITY = ['es-ES', 'fr-FR', 'de-DE', 'it-IT', 'pt-BR', 'ru-RU', 'tr-TR', 'pl-PL', 'nl-NL', 'uk-UA', 'vi-VN', 'id-ID', 'th-TH', 'ja-JP', 'ko-KR', 'zh-CN', 'zh-TW', 'hi-IN', 'fa-IR', 'ur-PK', 'sw-KE', 'ro-RO', 'cs-CZ', 'el-GR', 'hu-HU', 'sv-SE', 'da-DK', 'fi-FI', 'no-NO', 'he-IL'];
 const UA = 'aethon-translate-client/1.0 (+https://aethongroup.com)';
+/* Every call names the product it fills for: an unlabelled fill arrives at the door as one anonymous
+ * client shape, which is why nobody could see that the fill scripts were spending the account's pool. */
+const UA_HEADERS = { 'user-agent': UA, 'x-aethon-product': 'lucid' };
 const BASE = 'https://datum-tr.aethongroup.workers.dev';
 const DIR = 'lucid-web/i18n';
 const ALL_KEYS = ['Could not check for updates.', 'Follow the phone'];

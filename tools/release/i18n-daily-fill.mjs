@@ -303,7 +303,9 @@ if (!queue.length) { console.log('nothing to do: every key of ' + refPath + ' is
 console.log('slice: ' + queue.length + ' cell(s), ' + shortKeys.length + ' key(s) short in total, via ' + ROUTE_TAG);
 
 /* ---- the route ---- */
-const UA = { 'content-type': 'application/json', accept: 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)' };
+/* Every call names the product it is filling for. Until it did, the whole fleet's fills arrived at the door as
+ * one anonymous client shape, so nobody could see that it was the fill scripts spending the account's pool. */
+const UA = { 'content-type': 'application/json', accept: 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)', 'x-aethon-product': 'aethon-desktop/' + PRODUCT };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let refusedAll = false;
 let emptyStreak = 0;
@@ -312,10 +314,29 @@ let emptyStreak = 0;
 let refusal = null;
 const EMPTY_STREAK_STOP = Number(opt('empty-stop', '5'));
 async function post(route, body) {
+  /* Once the door has refused on the pool, nothing else is asked - not this route again, not the other one.
+   * A second route is still a spend attempt, and a refusal is not a verdict on a string that another route
+   * could overturn. */
+  if (refusedAll) return null;
   for (let a = 0; a < 3; a++) {
     try {
       const r = await fetch(BASE + PATHS[route], { method: 'POST', headers: UA, body: JSON.stringify(body) });
-      if (!r.ok) { if (r.status === 429) { await sleep(1500 + a * 1500); continue; } return null; }
+      if (!r.ok) {
+        /* A pool refusal is not a retryable error. pool_cooling and the 4006 code mean the account's ration is
+         * gone: every retry is charged and none of them can succeed. Measured 2026-12-18: 305 instruct requests
+         * answered 429 were retried three times each, which cost about 9,800 neurons and spent half the day's
+         * allowance in half an hour. So this stops the run and reports, and it asks nothing further. */
+        if (r.status === 429) {
+          let why = 'http 429 with no body';
+          try { const b = await r.json(); why = (b && (b.error || b.code)) || why; if (b && b.message) why += ' - ' + b.message; } catch (e) { /* a 429 with no body is still a 429 */ }
+          refusal = 'pool refused: ' + why;
+          refusedAll = true;
+          console.error('\nSTOPPED: the door refused with ' + why + ' - this is the account pool, not a verdict on a string.');
+          console.error('Nothing further is asked: a retry through a pool refusal is charged and cannot succeed.');
+          return null;
+        }
+        return null;
+      }
       const j = await r.json();
       const res = j.results || [];
       spend({ product: PRODUCT, route: 'daily-fill-' + route + ' via ' + BASE.replace(/^https?:\/\//, '') + PATHS[route], model: j.model || 'unknown',

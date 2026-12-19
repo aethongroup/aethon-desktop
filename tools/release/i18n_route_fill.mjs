@@ -234,7 +234,7 @@ for (const code of (list.length ? list : codes)) {
       ? { strings: batch, source: 'en', target }
       : { strings: batch, source: 'en', target, model: 'llama', max_tokens: 320, concurrency: 4 };
     const r = await fetch('https://datum-tr.aethongroup.workers.dev' + endpoint, {
-      method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)' },
+      method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)', 'x-aethon-product': 'aethon-desktop' },
       body: JSON.stringify(payload),
     });
     const j = await r.json().catch(() => ({}));

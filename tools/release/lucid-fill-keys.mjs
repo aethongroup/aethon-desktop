@@ -66,6 +66,9 @@ const EXT = String(opt('ext', 'js')).replace(/^\./, '');
 /* The default route lives in i18n_route.mjs: m2m100 unless the run asks for instruct by name. */
 const ROUTE = resolveRoute(opt('route')).key;
 const UA = 'aethon-translate-client/1.0 (+https://aethongroup.com)';
+/* Every call names the product it fills for: an unlabelled fill arrives at the door as one anonymous
+ * client shape, which is why nobody could see that the fill scripts were spending the account's pool. */
+const UA_HEADERS = { 'user-agent': UA, 'x-aethon-product': 'lucid' };
 /* The instruct route refuses some short labels outright (it returns nothing for them). The m2m route
    has no such gate, so it is the second attempt for exactly those keys, not a replacement: the same
    script and identical-answer checks below still decide what gets written. */

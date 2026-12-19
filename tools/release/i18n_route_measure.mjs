@@ -8,7 +8,7 @@ const strings = JSON.parse(fs.readFileSync(process.argv[2] || '/tmp/sample.json'
 const rows = [];
 for (const target of codes) {
   const r = await fetch('https://datum-tr.aethongroup.workers.dev/translate-instruct', {
-    method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)' },
+    method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)', 'x-aethon-product': 'aethon-desktop' },
     body: JSON.stringify({ strings, source: 'en', target, model: 'llama', max_tokens: 256, concurrency: 6 }),
   });
   const j = await r.json().catch(() => ({}));

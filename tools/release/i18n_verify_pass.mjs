@@ -65,7 +65,7 @@ for (const code of locales) {
   const send = async (batch) => {
     const r = await fetch('https://datum-tr.aethongroup.workers.dev/translate', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)' },
+      headers: { 'content-type': 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)', 'x-aethon-product': 'aethon-desktop' },
       body: JSON.stringify({ strings: batch, source: code, target: 'en' }),
     });
     const j = await r.json().catch(() => ({}));
