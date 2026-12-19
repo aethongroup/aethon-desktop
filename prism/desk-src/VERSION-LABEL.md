@@ -1,3 +1,18 @@
+## prism-web-va660efe carries a 1.0.143 document, and that is recorded rather than fixed
+
+prism-web-va660efe was published at 2026-12-19 05:17 UTC, when the push-triggered deploy promoted that
+build while the site's label was still 1.0.143. The payload cut then moved package.json to 1.0.144, so the
+tree at that same build says 1.0.144 while the release's own bundled version.json says 1.0.143.
+
+Nothing is wrong with what a person touches: prism-axd serves 1.0.144 at build va660efe, and
+prism-android-v1.0.144 carries va660efe. What disagrees is the release record's document.
+
+The release lane refuses to upload different bytes under a published name, which is the rule and is why
+this was not repaired by a re-publish - and deleting a published tag to re-publish it is the same act with
+a step in between, so it is not an option either. The next real change to this page produces a new build
+id and records 1.0.144 cleanly. A rebuild for the record's sake would spend a deploy to make a document
+look tidier than the thing it documents.
+
 # Why the site advertises 1.0.144
 
 Site advertises PRISM 1.0.144 on 2026-12-19 07:45 EET. prism-android-v1.0.144 (release 488810306) and
