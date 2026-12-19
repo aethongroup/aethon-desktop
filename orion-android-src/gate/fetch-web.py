@@ -559,6 +559,17 @@ if not families or not icon_ids:
 # is read here and used instead, so the bundle is asked for what the page will actually load.
 SRC_TPL = re.compile(
     r"src:\s*function\s*\(\s*base\s*,\s*id\s*\)\s*\{\s*return\s+base\s*\+\s*'([^']*)'\s*\+\s*id\s*\+\s*'([^']*)'")
+# A family that also takes the theme and names its files with it. The ORBIT 'ink' row borrows another
+# family's directory and needs the theme in the file name:
+#   src: function (base, id, theme) { return base + 'orion/' + id + '-' + theme + SVGEXT; }
+# This reader refused that shape on 2026-12-19 ("resolves its own file paths with a src() this build cannot
+# read") rather than guess a path, which was right - so the reader learns the shape instead. The tail may be
+# a quoted extension or a named constant; SVGEXT is the one the page defines, and an unknown name still
+# refuses rather than guessing.
+SRC_TPL_THEME = re.compile(
+    r"src:\s*function\s*\(\s*base\s*,\s*id\s*,\s*theme\s*\)\s*\{\s*return\s+base\s*\+\s*'([^']*)'"
+    r"\s*\+\s*id\s*\+\s*'([^']*)'\s*\+\s*theme\s*\+\s*(?:'([^']*)'|([A-Za-z_$][\w$]*))")
+EXT_CONSTS = {'SVGEXT': '.svg'}
 # The family list is read as a list: the blocks are cut inside the FAMILIES array, so the last family cannot
 # run on into the API object below it and be judged by a src() that belongs to the resolver, not to it.
 _arr = re.search(r"FAMILIES\s*=\s*\[", icons_src)
@@ -575,6 +586,8 @@ if _arr:
                 break
     _scan = _scan[:_end]
 family_paths = []
+# families whose file name carries the theme: (key, prefix, mid, tail, ids)
+theme_family_paths = []
 for m in re.finditer(r"\{\s*key:\s*'([^']+)'", _scan):
     key = m.group(1)
     block = _scan[m.start():]
@@ -592,6 +605,16 @@ for m in re.finditer(r"\{\s*key:\s*'([^']+)'", _scan):
         if own:
             ids_here = own
     tpl = SRC_TPL.search(block)
+    tpl_theme = SRC_TPL_THEME.search(block)
+    if tpl_theme and not tpl:
+        prefix_t, mid_t, tail_q, tail_name = tpl_theme.group(1), tpl_theme.group(2), tpl_theme.group(3), tpl_theme.group(4)
+        tail = tail_q if tail_q is not None else EXT_CONSTS.get(tail_name or '')
+        if tail is None:
+            raise SystemExit('FAIL: family %r names its files with a src() whose extension is the constant %r, '
+                             'which this build does not know. Add it to EXT_CONSTS rather than guessing .svg.'
+                             % (key, tail_name))
+        theme_family_paths.append((key, prefix_t, mid_t, tail, ids_here))
+        continue
     if not tpl and re.search(r"src:\s*function", block):
         raise SystemExit('FAIL: family %r resolves its own file paths with a src() this build cannot read, so '
                          'what the page will ask for is unknown. Refusing rather than guessing the generic '
@@ -607,6 +630,14 @@ for m in re.finditer(r"\{\s*key:\s*'([^']+)'", _scan):
 
 want_icons = []
 seen_icons = set()
+for fam, prefix, mid, tail, ids_here in theme_family_paths:
+    for i in ids_here:
+        for theme in ('l', 'd'):
+            n = 'assets/%s%s%s%s%s' % (prefix, i, mid, theme, tail)
+            if n not in seen_icons:
+                seen_icons.add(n)
+                want_icons.append(n)
+
 for fam, prefix, suffix, resolved, ids_here in family_paths:
     for i in ids_here:
         names = ['assets/%s%s%s' % (prefix, i, suffix)] if resolved else \
