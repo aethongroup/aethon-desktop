@@ -360,12 +360,21 @@ echo "== 6/8 the build ids and /auth on the host"
 # still be read as the previous build for a few seconds. On 2026-12-09 run 48297777051 reported itself
 # failed while the site was already serving the new id - a good deploy calling itself broken, which costs
 # more trust than a real failure. Retry with a bounded budget and fail with the last answer actually seen.
+# The thing this step grades is /auth, so /auth is what the poll watches. Polling version.json and
+# sw.js and then hashing /auth is the proxy shape gate rule 49 refuses: a proxy that updates first
+# proves the deploy started, not that the page landed, and the page's alias lands a moment after the
+# document's - which fails a good deploy and, worse, can pass on the previous page. The two ids are
+# still read, because they say which build the host thinks it has; the loop does not break until the
+# page it grades is the page this tree publishes.
+WANT_AUTH=$(sha256sum tools/release/datum-auth-page.html | cut -d' ' -f1)
 tries=0
 while :; do
   HOSTV=$(curl -fsS -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$BASE/version.json" 2>/dev/null | jq -r '.build // "none"' 2>/dev/null || echo unreadable)
   HOSTW=$(curl -fsS -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$BASE/sw.js" 2>/dev/null | grep -o 'cortex-[0-9a-z]*' | head -1 || true)
   [ -n "$HOSTW" ] || HOSTW=none
-  [ "$HOSTV" = "$V" ] && [ "$HOSTW" = "cortex-$V" ] && break
+  HOSTA=$(curl -fsS -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$BASE/auth" 2>/dev/null | sha256sum | cut -d' ' -f1 || true)
+  [ -n "$HOSTA" ] || HOSTA=none
+  [ "$HOSTV" = "$V" ] && [ "$HOSTW" = "cortex-$V" ] && [ "$HOSTA" = "$WANT_AUTH" ] && break
   tries=$((tries + 1))
   if [ "$tries" -ge 12 ]; then
     # Two different facts used to leave here as one failure. "unreadable" means the host never answered, so
@@ -375,14 +384,13 @@ while :; do
       echo "cannot compare: after $((tries * 5))s the host never answered $BASE/version.json, so what it serves is unknown (sw.js said $HOSTW)"
       exit 3
     fi
-    fail "after $((tries * 5))s the host still says version.json=$HOSTV and sw.js=$HOSTW, not build $V"
+    fail "after $((tries * 5))s the host still says version.json=$HOSTV, sw.js=$HOSTW, and /auth $HOSTA (want $WANT_AUTH), not build $V"
   fi
-  echo "   host not switched yet: version.json=$HOSTV sw.js=$HOSTW (attempt $tries of 12)"
+  echo "   host not switched yet: version.json=$HOSTV sw.js=$HOSTW /auth=$HOSTA (attempt $tries of 12)"
   sleep 5
 done
-SERVED_AUTH=$(curl -fsS -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$BASE/auth" | sha256sum | cut -d' ' -f1)
+SERVED_AUTH="$HOSTA"
 echo "   edge says: $(cache_note /version.json)"
-WANT_AUTH=$(sha256sum tools/release/datum-auth-page.html | cut -d' ' -f1)
 [ "$SERVED_AUTH" = "$WANT_AUTH" ] || fail "/auth serves $SERVED_AUTH, not the template $WANT_AUTH"
 echo "   version.json and sw.js agree on $V, /auth is the template"
 echo "done: $BASE serves build $V"
