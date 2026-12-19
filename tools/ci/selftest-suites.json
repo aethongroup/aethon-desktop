@@ -225,6 +225,7 @@
     "tools/release/redline-publish-install.sh",
     "tools/release/release-exists.sh",
     "tools/release/resolve-version.mjs",
+    "tools/release/sentrix-health-route.test.mjs",
     "tools/release/stamp-build.mjs",
     "tools/release/stamp-scan.mjs",
     "tools/release/tag-from-url.mjs",
