@@ -464,6 +464,7 @@ const MY_NAME = () => LS.get("ah.name", null) || ("طالب " + DEVICE.slice(0, 
 let es = null;
 function connect() {
   if (es) { try { es.close(); } catch {} }
+  try { syncAccount(); } catch (e) {}
   const tok = LS.get("ah.token", null);
   es = new EventSource(ROOM + "/events?name=" + encodeURIComponent(MY_NAME()) + "&device=" + DEVICE +
     (tok ? "&token=" + encodeURIComponent(tok) : ""));
@@ -769,6 +770,11 @@ function viewWelcome() {
     </div>
   </div>`;
 }
+/* THE DOOR IS LOCAL. Registration used to be a server call, so a slow connection blocked the way in and a
+   student who could not reach the server was told "الشبكة ضعيفة" and left outside - which he reported from a
+   student's own words. His rule is that a student enters immediately and the room is always open, so the name
+   and PIN are written on the device and the student is in the room in the same press, with no server call in
+   the path. The account syncs when there is a connection, on the first request that has one. */
 async function submitName() {
   const name = (document.getElementById("nameIn").value || "").trim();
   const pin = (document.getElementById("pinIn").value || "").trim();
@@ -776,38 +782,50 @@ async function submitName() {
   const fail = (msg) => { err.hidden = false; err.textContent = msg; };
   if (name.length < 2) return fail(t("name_short"));
   if (!/^[0-9]{4,8}$/.test(pin)) return fail(t("pin_bad"));
-  const btn = document.getElementById("nameBtn");
-  btn.disabled = true; btn.textContent = t("saving");
-  try {
-    const post = (mode) => fetch(ROOM + "/account", { method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name, pin, mode }) }).then((r) => r.json());
-    let d = await post("login");
-    /* A NAME WITH NO ACCOUNT IS A NEW STUDENT, NOT AN ERROR. The server answers no_account for a name it has
-       never seen; that is the one case where the same button creates the account and signs in, so the student
-       never has to know which of the two he is. Every other refusal is shown as it is. */
-    if (!d.ok && d.error === "no_account") d = await post("create");
-    if (!d.ok) {
-      btn.disabled = false; btn.textContent = t("enter");
-      if (d.error === "taken") return fail(t("name_taken"));
-      if (d.error === "wrong_pin") return fail(t("pin_wrong"));
-      return fail(t("name_fail"));
-    }
-    LS.set("ah.token", d.token);
-    LS.set("ah.name", d.name);
-    state.progress = d.progress || {};
-    if (d.view && typeof d.view === "object") { state.view = mergeView(state.view, d.view); LS.set("ah.view", state.view); }
-    LS.set("ah.progress", state.progress);
-    adoptPic(d.pic, d.picAt);
-    connect();
-    go("room");
-  } catch {
-    btn.disabled = false; btn.textContent = t("enter");
-    fail(t("offline_entry"));
-  }
+  LS.set("ah.name", name);
+  LS.set("ah.pending", { name: name, pin: pin });
+  state.progress = state.progress || {};
+  go("room");
+  syncAccount();
 }
 
-/* progress belongs to the account on the server; local storage is only the cache */
-let pushTimer = null;   // eslint-disable-next-line no-use-before-define
+/* The sync, quiet and retried. Called from the door and from every connect, so a student who entered with no
+   connection is synced by the first request that has one - not by a timer and not by asking him to press
+   anything. A refusal the server makes about the NAME is told to the student inside the app; a failure to
+   reach the server at all is not a message at all, it is just left pending for next time. */
+let syncingAccount = false;
+async function syncAccount() {
+  const pend = LS.get("ah.pending", null);
+  if (!pend || !pend.name || !pend.pin || syncingAccount) return;
+  syncingAccount = true;
+  try {
+    const post = (mode) => fetch(ROOM + "/account", { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: pend.name, pin: pend.pin, mode: mode }) }).then((r) => r.json());
+    let d = await post("login");
+    if (!d.ok && d.error === "no_account") d = await post("create");
+    if (d.ok) {
+      LS.set("ah.token", d.token);
+      LS.set("ah.pending", null);
+      LS.set("ah.name", d.name);
+      state.progress = d.progress || state.progress || {};
+      if (d.view && typeof d.view === "object") { state.view = mergeView(state.view, d.view); LS.set("ah.view", state.view); }
+      LS.set("ah.progress", state.progress);
+      adoptPic(d.pic, d.picAt);
+      connect();
+      if (state.route === "room") render();
+    } else if (d.error === "taken" || d.error === "wrong_pin") {
+      /* TWO STUDENTS PICKED THE SAME NAME WHILE OFFLINE. The server decides, the student is told which name is
+         theirs, and nobody is merged or dropped - and the entry that already happened is not undone. */
+      LS.set("ah.pending", null);
+      LS.set("ah.clash", pend.name);
+      toast(t("name_clash"));
+    }
+  } catch (e) {
+    /* no connection: the account stays pending and the next request tries again */
+  }
+  syncingAccount = false;
+}
+
 function pushProgress() {
   const token = LS.get("ah.token", null);
   if (!token) return;
