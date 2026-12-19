@@ -47,7 +47,18 @@ jobs:
               echo "This is a name that is taken, not a broken deploy: pick the next shortest and run this again."
               exit 1
             fi
-            jq -r '"created project " + .result.name + " (" + .result.subdomain + ")"' /tmp/p.json 2>/dev/null || true
+            SUB=$(jq -r '.result.subdomain // empty' /tmp/p.json 2>/dev/null)
+            echo "created project $P, whose subdomain is ${SUB:-unknown}"
+            # THE SUBDOMAIN IS THE LINK, AND PAGES WILL HAND OUT A DIFFERENT ONE WITHOUT SAYING SO. Measured 2026-12-19:
+            # asking for "hayat" created a project whose subdomain is hayat-29l.pages.dev, because hayat.pages.dev is
+            # another account's site - a Persian cafe menu. The link we would have handed out was a stranger's page,
+            # and the read-back passed because it only asked for a 200. A name is only ours if the subdomain is exactly
+            # the name, so that is what this refuses on.
+            if [ "${SUB:-}" != "$P.pages.dev" ]; then
+              echo "FAIL: the name $P is taken. This account was given ${SUB:-no subdomain} instead, so $P.pages.dev belongs to someone else and is not a link we can hand out."
+              echo "Nothing is published from this run; pick the next shortest name."
+              exit 1
+            fi
           fi
       - name: Deploy the short page
         env:
@@ -63,9 +74,10 @@ jobs:
           U="https://${{ inputs.project }}.pages.dev/"
           for i in 1 2 3 4 5 6 7 8; do
             code=$(curl -sS -o /tmp/live.html -w '%{http_code}' --max-time 20 "$U?refresh=$i")
-            [ "$code" = 200 ] && grep -q 'Al-Hayat Room' /tmp/live.html && break
+            [ "$code" = 200 ] && grep -qE 'غرفة الحياة|Al-Hayat Room' /tmp/live.html && break
             echo "attempt $i: $U answered $code"; sleep 10
           done
           echo "the link is $U and it answered $code"
           grep -oE '<title>[^<]*</title>' /tmp/live.html | head -1
           test "$code" = 200 || { echo "FAIL: the short link did not answer 200 with the page"; exit 1; }
+          grep -qE 'غرفة الحياة|Al-Hayat Room' /tmp/live.html || { echo "FAIL: the short link answered 200 but served a page that is not this one - a 200 is not proof that the link is ours"; exit 1; }
