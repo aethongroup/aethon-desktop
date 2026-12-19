@@ -88,7 +88,12 @@ html[data-theme="light"] .topbar{background:color-mix(in srgb,#FFFFFF 84%,transp
    what the control is, so the dot goes. */
 .topbar .acct-mount .datum-account-btn .dot{display:none}
 @media (max-width:720px){
-  .topbar .top-actions{display:none}
+  /* The theme control has to exist on a phone. Hiding the whole action row (the export button and the
+     theme button together) left the theme reachable only through the drawer, three taps in. The row now
+     stays as a flex container holding the theme button alone; export stays desktop-only, which is what
+     the hidden row was buying. */
+  .topbar .top-actions{display:flex;order:2}
+  .topbar .top-actions #exportBtn{display:none}
   .topbar{padding-top:calc(10px + var(--sat))}
 }
 
