@@ -1204,14 +1204,18 @@ jobs:
     # Proves the in-app updater on a real Android runtime: install the older published build, let the
     # app find this run's newer release by itself, and read the installed version back afterwards.
     #
-    # No needs: and no input condition, both learned on 2026-12-09. `needs: [android]` meant a viewport
-    # check or a layout failure in an unrelated step decided whether the updater was tested, and the
-    # input condition meant an empty prove_update_from skipped it: two different causes producing the
-    # same word, "skipped", which reads as "not needed" rather than "not run". It went unrun for two
-    # days that way. The job now always runs, resolves which release to prove itself (the input, or the
-    # newest published one), and if there is nothing to prove it says COULD-NOT-RUN and fails with that
-    # word instead of disappearing from the run.
-    if: always()
+    # IT DEPENDS ON THE RELEASE, AND READS THAT JOB'S RESULT RATHER THAN A CLOCK. The twenty-minute wait
+    # this replaces was a timer standing in for a dependency: on 2026-12-19 run 50473117984 it spent the
+    # full twenty minutes on a release the android job had not made yet and reported "never appeared" -
+    # a red about the updater for a build that was still running. A wait that exists to cover a race is a
+    # race that has not been fixed.
+    #
+    # The 2026-12-09 lesson (a viewport check in an unrelated step deciding whether the updater ran) is
+    # the reason this is not a bare `needs:`. The distinction it taught is still respected: the android
+    # job's own red is named where it happens, with its own step, and this job no longer invents a second
+    # verdict for it. What it must never do is report a red of its own for a build that has not finished.
+    needs: [android]
+    if: needs.android.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -1278,93 +1282,22 @@ jobs:
             echo "      the release-gate job, so this state cannot become permanent."
             exit 0
           fi
-          # This job has no dependency on the android job, so it starts while that job is still
-          # building and the release it needs does not exist yet. Reading once, as it used to, meant it
-          # could only pass when the release already existed before the run began: on 9 Dec run
-          # 48343732603 failed here with "orion-android-v0.5.2 was never published" while the android
-          # job was still building it. The dependency had been doing the work of a wait, badly. So it
-          # waits, and says what it is waiting for.
-          #
-          # The bound is evidence, not a round number. The longest android job on record is 9m48s (run
-          # 48311891393, 13:24:19Z to 13:34:07Z; 48326903764 was 9m23s, and 48329922473 was 2m02s
-          # because it failed early). No run has yet completed build + publish + verify, so the true
-          # full length is unmeasured; 20 minutes is that longest job doubled, which leaves room for a
-          # slow runner and for the publish step no run has reached yet. Re-derive it the first time a
-          # run publishes end to end, and write the number and its runs here when you do.
-          # 80 attempts of 15 s is the 20 minutes above, counted rather than read off the clock, so
-          # that nothing here depends on the runner's time agreeing with anything.
-          # A consequence of an earlier red is not a finding. The publish step lives in the android job,
-          # after the emulator row, so a red row there means no release can ever appear - and this loop
-          # would spend twenty minutes learning that and then report it as an updater failure. So read
-          # whether the publish step has already ended without publishing; if it has, say so once, name
-          # the step that stopped it, and stop waiting.
-          # <http code>:<state>, because an unreadable answer and "the step has not run yet" are not the same
-          # fact and must not read the same. Run 48512556354 proved the point: this workflow granted only
-          # contents: write, the job-list call answered 403, the state came back unreadable, and the wait ran
-          # its full twenty minutes for a release whose build had already failed. The code is carried so the
-          # row can name that instead of quietly polling.
-          jobs_json() {
-            curl -sS -o /tmp/jobs.json -w '%{http_code}' -H "Authorization: Bearer $GITHUB_TOKEN" \
-              -H "Accept: application/vnd.github+json" \
-              "https://api.github.com/repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs?per_page=100" 2>/dev/null || echo 000
-          }
-          publish_state() {
-            local code
-            code=$(jobs_json)
-            if [ "$code" != "200" ]; then printf '%s:unknown' "$code"; return 0; fi
-            printf '%s:%s' "$code" "$(jq -r '[.jobs[]? | select(.name=="android") | .steps[]? | select(.name=="Publish the APK to its release")][0] | (.conclusion // .status // "unknown")' /tmp/jobs.json 2>/dev/null || echo unknown)"
-          }
-          first_red() {
-            local code
-            code=$(jobs_json)
-            if [ "$code" != "200" ]; then printf '%s' "the job list could not be read (HTTP $code)"; return 0; fi
-            jq -r '[.jobs[]? | select(.name=="android") | .steps[]? | select(.conclusion=="failure")][0] | .name' /tmp/jobs.json 2>/dev/null || echo "an unnamed step"
-          }
-          stop_if_no_publish() {  # <publish step state>
-            case "$1" in
-              skipped|failure|cancelled)
-                # Not a green. Run 48537072484 printed this and then ran anyway: it booted an emulator,
-                # installed the older published build, waited four minutes for a system installer that
-                # could never appear, and failed at "the Android installer never came to the front" - a
-                # red that reads as a broken updater and was really a publish step that ended as
-                # 'skipped'. A consequence of an earlier red is not a finding, and a job that knows it
-                # cannot measure must stop rather than spend the emulator and report a verdict it did not
-                # reach. COULD-NOT-RUN with exit 3, the same word the rest of this file uses.
-                echo "::error::COULD-NOT-RUN - the android job did not publish (the publish step ended as '$1'), so orion-android-v$VERSION never appeared and the installed build has nothing newer to find. The cause is the earlier red in the android job - '$(first_red)' - not the updater. The updater proof stops here instead of booting an emulator for a release that cannot come."
-                echo "COULD-NOT-RUN: the android job did not publish (the publish step ended as '$1'), so"
-                echo "      orion-android-v$VERSION never appeared and the installed build has nothing newer to find."
-                echo "      The cause is the earlier red in the android job - '$(first_red)' - not the updater. Stopping"
-                echo "      here rather than waiting twenty minutes for a release that cannot come, and rather than"
-                echo "      booting an emulator whose installer row could only fail for the same reason."
-                exit 3 ;;
-            esac
-          }
-          PSC=$(publish_state)
-          case "$PSC" in
-            200:*) ;;
-            *) echo "NOTE: this run's job list could not be read (HTTP ${PSC%%:*}), so whether the publish step ran" \
-                 "is unknown. The wait continues and ends on its own bound, and this note says which of the two it was." ;;
-          esac
-          stop_if_no_publish "${PSC#*:}"
+          # The four helpers that used to live here - jobs_json, publish_state, first_red and
+          # stop_if_no_publish - existed to answer one question inside the twenty-minute wait: has the
+          # android job's publish step already ended without publishing? With the dependency in place
+          # that question is answered by the dependency itself, and this job does not start unless the
+          # android job was green. They are removed rather than left unused, because a function that
+          # describes a wait this file no longer performs reads like the wait is still there.
+          # NO WAIT. The android job this job depends on is green, and its own publish step asserts the
+          # release exists before it ends - so an absent release here is not a race to wait out, it is a
+          # contradiction worth failing on. The only lag this tolerates is the API's own: four reads over a
+          # minute, each saying what it saw, and then a FAIL that names both facts rather than a timeout
+          # that reads like a verdict.
           got=0
-          # A counter the loop itself sets, not a list some command printed. `for attempt in $(seq 1 80)`
-          # makes the arithmetic below decidable by an empty read: if seq printed nothing the body never
-          # ran, the arithmetic never happened, and the row fell through to its verdict as though it had
-          # waited the full twenty minutes. That is the same fault as a gate whose default state is pass.
-          # Run 48515490640's empty-verdict rule named this shape on this line; it is fixed here by
-          # removing the read, not by guarding it.
-          ATTEMPTS=80
-          attempt=0
-          while [ "$attempt" -lt "$ATTEMPTS" ]; do
-            attempt=$((attempt + 1))
-            if [ $((attempt % 4)) -eq 0 ]; then PSC=$(publish_state); stop_if_no_publish "${PSC#*:}"; fi
+          for attempt in 1 2 3 4; do
             JSON=$(curl -sS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" \
                      "https://api.github.com/repos/${{ github.repository }}/releases/tags/orion-android-v$VERSION" || true)
             DRAFT=$(printf '%s' "$JSON" | jq -r 'if .tag_name then (.draft|tostring) else empty end' 2>/dev/null || true)
-            # The tag is not the artifact. A release object appears before the APK finishes uploading,
-            # so this waits for a non-draft release carrying an APK of non-zero size AND the sha256 the
-            # publish step wrote beside it. A poll that stops at the tag passes on a release with no
-            # file in it, which is the empty-artifact failure we already treat as a fail.
             ANAME=$(printf '%s' "$JSON" | jq -r '.assets[]? | select(.name | test("^ORION-Android-.*\\.apk$")) | select(.size > 0) | .name' 2>/dev/null | head -1 || true)
             AURL=$(printf '%s' "$JSON" | jq -r '.assets[]? | select(.name | test("^ORION-Android-.*\\.apk$")) | select(.size > 0) | .url' 2>/dev/null | head -1 || true)
             SURL=$(printf '%s' "$JSON" | jq -r '.assets[]? | select(.name | endswith(".apk.sha256")) | select(.size > 0) | .url' 2>/dev/null | head -1 || true)
@@ -1374,10 +1307,10 @@ jobs:
               GOT=$(sha256sum /tmp/pub.apk 2>/dev/null | cut -d' ' -f1 || true)
               WANT=$(cut -d' ' -f1 /tmp/pub.sha256 2>/dev/null || true)
               if [ -z "$GOT" ] || [ -z "$WANT" ]; then
-                echo "attempt $attempt: release and asset are there, but the download or its .sha256 did not arrive (got='${GOT:-none}' want='${WANT:-none}'); still waiting"
+                echo "attempt $attempt: release and asset are there, but the download or its .sha256 did not arrive (got='${GOT:-none}' want='${WANT:-none}')"
               elif [ "$GOT" != "$WANT" ]; then
                 echo "FAIL: the published $ANAME hashes to $GOT and the .sha256 the build wrote beside it says $WANT."
-                echo "      Those two must be the same bytes. Waiting cannot fix a mismatch, so this stops here."
+                echo "      Those two must be the same bytes, and the release is public, so this is a red now rather than later."
                 exit 1
               else
                 echo "PASS: orion-android-v$VERSION is published with $ANAME, and its sha256 ($GOT) is the one written beside it"
@@ -1385,21 +1318,15 @@ jobs:
                 break
               fi
             else
-              echo "attempt $attempt: release draft=${DRAFT:-missing}, apk=${ANAME:-none}, sha256 asset=$([ -n "$SURL" ] && echo present || echo none); still waiting"
+              echo "attempt $attempt: the android job is green and the release reads draft=${DRAFT:-missing}, apk=${ANAME:-none}, sha256 asset=$([ -n "$SURL" ] && echo present || echo none)"
             fi
             sleep 15
           done
-          # The rounds are asserted in their own statement with their own message, so "waited twenty minutes
-          # and saw nothing" can never be printed by a loop that never ran.
-          if [ "$attempt" -ne "$ATTEMPTS" ] && [ "$got" -ne 1 ]; then
-            echo "FAIL: the wait ran $attempt of $ATTEMPTS round(s), so it did not wait the twenty minutes it says it did."
-            exit 1
-          fi
           if [ "$got" -ne 1 ]; then
-            echo "FAIL: in 20 minutes orion-android-v$VERSION never appeared as a non-draft release with a"
-            echo "      non-zero APK and the sha256 written beside it (last seen: draft=${DRAFT:-missing}, apk=${ANAME:-none})."
-            echo "      The updater proof needs a published release first, and the android job's own log"
-            echo "      says whether it published at all."
+            echo "FAIL: the android job succeeded, so orion-android-v$VERSION must exist with an APK and its"
+            echo "      sha256 - and it does not (draft=${DRAFT:-missing}, apk=${ANAME:-none}). This is not a"
+            echo "      timing problem: the publish step in that job asserts the release before the job ends,"
+            echo "      so the two disagree and one of them is wrong. Read the android job's publish step."
             exit 1
           fi
           # THE RELEASE IS THE AUTHORITY; THE FEED IS CONFIRMED, NOT REQUIRED.
