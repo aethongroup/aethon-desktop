@@ -74,12 +74,9 @@ jobs:
           echo "installing $(basename "$APK") (sha256 $(sha256sum "$APK" | cut -d' ' -f1))"
           curl -fsS --max-time 30 https://alhayat-room.aethongroup.workers.dev/version.json -o /tmp/feed.json \
             || { echo "COULD-NOT-RUN: the production feed could not be read from this runner"; exit 3; }
-          python3 -c "
-import json,os
-f=json.load(open('/tmp/feed.json'))
-open(os.environ['GITHUB_ENV'],'a').write('WANT_CODE=%s\n' % f['versionCode'])
-print('the feed offers', f['versionName'], f['versionCode'])
-"
+          CODE=$(python3 -c "import json;print(json.load(open('/tmp/feed.json'))['versionCode'])")
+          echo "WANT_CODE=$CODE" >> "$GITHUB_ENV"
+          echo "the feed offers versionCode $CODE"
       - name: The walk the guest runs
         shell: bash
         run: |
