@@ -269,8 +269,13 @@ while IFS= read -r line; do
       if [ "$out_lines" -le "${GATE_VERBOSE_LINES:-20}" ]; then
         sed 's/^/      /' "$TMP/out"
       else
-        head -n "${GATE_VERBOSE_LINES:-20}" "$TMP/out" | sed 's/^/      /'
-        echo "      ... $((out_lines - ${GATE_VERBOSE_LINES:-20})) more line(s) of this rule's own output were not shown; run it to read them all: $cmd"
+        # The first lines say what the rule was reading and the LAST line is almost always the reason it
+        # failed, so the cap never elides the end: it shows the first budget-1 lines, says how many middle
+        # lines it left out and which command prints them, then shows the last line. A cap that can swallow
+        # the reason puts the defect it replaced back in a smaller place.
+        head -n "$(( ${GATE_VERBOSE_LINES:-20} - 1 ))" "$TMP/out" | sed 's/^/      /'
+        echo "      ... $((out_lines - ${GATE_VERBOSE_LINES:-20})) line(s) elided from the middle; run it to read them all: $cmd"
+        tail -n 1 "$TMP/out" | sed 's/^/      /'
       fi
     else
       echo "      (it exited $rc and printed nothing, so it did not say why)"
