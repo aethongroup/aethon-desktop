@@ -1321,6 +1321,20 @@ function newestWithAsset(list, prefixes, os) {
 }
 
 // One line that is true for the exact file being downloaded, or a loud JSON 404.
+// The digest GitHub computed over the bytes it actually holds for an asset, as hex, or null.
+// It is the answer of last resort for /sha256: a sidecar is written by the build and names the file the
+// build made, while GitHub renames an upload - "Al-Hayat Room-1.5.29-x64.exe" is stored as
+// "Al-Hayat.Room-1.5.29-x64.exe" - so a sidecar can be present and still have no line for the asset that
+// is published. Before this, that answered 404 and the download page's gate read it as a broken row on
+// every run from 2026-12-19 18:00 while the page itself was correct. A gate that is red on a good page
+// teaches everyone to ignore it, which is worse than the naming defect behind it.
+function assetDigest(rel, asset) {
+  try {
+    var d = rel && rel.digests && asset ? rel.digests[asset] : null;
+    return d ? String(d).replace(/^sha256:/i, "").toLowerCase() : null;
+  } catch (e) { return null; }
+}
+
 async function hashLine(env, product, os, refresh) {
   var key = canonical(product);
   var p = PRODUCTS[key];
@@ -1362,7 +1376,9 @@ async function hashLine(env, product, os, refresh) {
   if (!r.rel || !r.asset) return jsonOut({ error: "no_asset", product: product, os: os, tag: r.rel ? r.rel.tag : null }, 404);
   var hs = hashSource(r.rel.assets, r.asset, os, r.rel.digests);
   if (!hs) {
-    return jsonOut({ error: "no_hash", product: product, os: os, tag: r.rel.tag, file: r.asset, message: "this release publishes no hash file at all" }, 404);
+    var onlyDigest = assetDigest(r.rel, r.asset);
+    if (onlyDigest) return textOut(onlyDigest + "  " + r.asset + "\n", 200);
+    return jsonOut({ error: "no_hash", product: product, os: os, tag: r.rel.tag, file: r.asset, message: "this release publishes no hash file at all, and carries no digest for this file either" }, 404);
   }
   if (hs.kind === "digest") return textOut(hs.hash + "  " + r.asset + "\n", 200);
   var upstream = "https://github.com/" + repo + "/releases/download/" + encodeURIComponent(r.rel.tag) + "/" + hs.name.split("/").map(encodeURIComponent).join("/");
@@ -1376,7 +1392,11 @@ async function hashLine(env, product, os, refresh) {
   var text = await res.text();
   var hash = pickLine(text, r.asset);
   if (!hash) {
-    return jsonOut({ error: "no_hash_line", product: product, os: os, tag: r.rel.tag, file: r.asset, source: hs.name, message: "the hash file has no line for this file" }, 404);
+    // The sidecar is present but names the file as the build made it, not as GitHub stored it. The
+    // release's own digest covers exactly the bytes on the release, so it answers instead of a 404.
+    var dg = assetDigest(r.rel, r.asset);
+    if (dg) return textOut(dg + "  " + r.asset + "\n", 200);
+    return jsonOut({ error: "no_hash_line", product: product, os: os, tag: r.rel.tag, file: r.asset, source: hs.name, message: "the hash file has no line for this file, and the release carries no digest for it either" }, 404);
   }
   return textOut(hash + "  " + r.asset + "\n", 200);
 }
