@@ -57,13 +57,26 @@ JS = r"""
      exempting content by length alone missed it, because a dhikr is six words. The marker is explicit
      so the app states which strings are content instead of the gate guessing from their size. */
   var isContent = function (e) { try { return !!(e.closest && e.closest('[data-content]')); } catch (x) { return false; } };
+  /* The element's own text with every declared-content descendant cut out. A dhikr button is a control
+     whose label is chrome and whose phrase is content: measured 2026-12-19, the sweep read
+     "Tasbih 0 / 33 · سُبْحَانَ اللَّهِ ›" off the button and failed it, because the marker sits on the span
+     inside and the button's own text still carried the Arabic. Exempting the whole button would excuse
+     its label too, which is the chrome this row exists to check, so the content is removed instead. */
+  var ownText = function (e) {
+    try {
+      var c = e.cloneNode(true);
+      var marked = c.querySelectorAll ? c.querySelectorAll('[data-content]') : [];
+      for (var m = 0; m < marked.length; m++) { if (marked[m].parentNode) marked[m].parentNode.removeChild(marked[m]); }
+      return (c.innerText || c.textContent || '');
+    } catch (x) { return (e.innerText || e.textContent || ''); }
+  };
   var els = document.querySelectorAll(sel);
   for (var i = 0; i < els.length; i++) {
     var e = els[i];
     if (isContent(e)) continue;
     var t = (e.tagName === 'INPUT' || e.tagName === 'SELECT')
       ? (e.getAttribute('placeholder') || (e.options && e.selectedIndex >= 0 ? e.options[e.selectedIndex].textContent : '') || '')
-      : (e.innerText || e.textContent || '');
+      : ownText(e);
     t = (t || '').replace(/\s+/g, ' ').trim();
     if (!t) continue;
     if (t.length > 120) continue;          /* a long run of text is a passage, not a control */
