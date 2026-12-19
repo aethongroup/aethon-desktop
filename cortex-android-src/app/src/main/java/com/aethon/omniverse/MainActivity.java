@@ -1245,24 +1245,30 @@ public class MainActivity extends Activity {
             view.post(new Runnable() {
                 public void run() {
                     view.evaluateJavascript(js, null);
+                    /* The readback runs BEFORE the reload, and that order is load-bearing: since the page
+                       verifies the token against /api/auth/me and clears the session on a 401, a readback
+                       after the reload measures the page's refusal rather than the app's write. On
+                       2026-12-19 the gate read len=0 for that reason and looked like a lost token. The
+                       product behaviour is unchanged - write, then reload - and the line still carries the
+                       length and never the value. */
+                    view.postDelayed(new Runnable() {
+                        public void run() {
+                            view.evaluateJavascript("(function(){try{var v=localStorage.getItem('aethon_token')||'';return 'len='+v.length}catch(e){return 'err'}})()",
+                                    new ValueCallback<String>() {
+                                        public void onReceiveValue(String v) {
+                                            android.util.Log.i("CORTEX", "sign-in return: aethon_token " + v);
+                                        }
+                                    });
+                        }
+                    }, 120);
                     view.postDelayed(new Runnable() {
                         public void run() {
                             view.loadUrl(HOME);
                         }
-                    }, 250);
+                    }, 400);
                 }
             });
             android.util.Log.i("CORTEX", "sign-in returned to the app");
-            view.postDelayed(new Runnable() {
-                public void run() {
-                    view.evaluateJavascript("(function(){try{var v=localStorage.getItem('aethon_token')||'';return 'len='+v.length}catch(e){return 'err'}})()",
-                            new ValueCallback<String>() {
-                                public void onReceiveValue(String v) {
-                                    android.util.Log.i("CORTEX", "sign-in return: aethon_token " + v);
-                                }
-                            });
-                }
-            }, 900);
         } catch (Throwable e) {
             android.util.Log.w("CORTEX", "sign-in return failed: " + e);
         }
