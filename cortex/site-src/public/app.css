@@ -841,28 +841,7 @@ body[data-dock="top"] .pg-wrap { margin-bottom: 8px; margin-top: 90px; }
 .pg-wrap .pg-page { padding-top: 2px; }
 /* v2.9: keep the last lines clear of the fixed dock */
 #screen { scroll-padding-bottom: 140px; }
-body[data-ui="phone"] .home.os:not(.pg-mode) { padding-bottom: 16px; }
-
-/* Short viewports: the dock already sits outside the scroll area (see the #screen rule above), so what is
-   left at rest is the grid being taller than the space it has - the last row is clipped by the scroll edge
-   mid-tile, which reads exactly like a row behind the dock. The emulator panel is ~714 CSS px of viewport
-   and six rows at the 58px glyph did not fit. Under 760px the glyph and the name shrink so the rows do:
-   46px glyph, 10.5px name, six rows and the header inside 618px. Above that height nothing changes. */
-@media (max-height: 820px) {
-  /* The first attempt here targeted .ai-glyph and changed nothing: that element is display:none in the OS
-     grid (see the .os-grid .ai-glyph rule above), so the row is the .itile plus its label. Measured from
-     the frame at 1080x1920 / 411x731 CSS: six rows at ~84px pitch plus a ~179px header is ~683px against
-     the 635px the screen leaves above the dock, so the sixth row was cut mid-icon with the dock's edge
-     right under it. Eight px a row closes the gap: no row gap, a 10px label at line-height 1, and a 34px
-     tile. Above 820px of viewport height nothing changes.
-
-     The threshold was 760 first and nothing changed, for a measured reason: the dock is 80 CSS px tall
-     and 198 device px in the frame, so this panel is ~776 CSS px of viewport - above 760, so the block
-     never matched. The number now comes from that measurement rather than from the device resolution. */
-  body[data-ui="phone"] .home.os .os-grid { row-gap: 0; }
-  body[data-ui="phone"] .home.os .os-grid .ai-name { font-size: 10px; line-height: 1; }
-  body[data-ui="phone"] .home.os .os-grid .itile { width: 34px; height: 34px; }
-}
+body[data-ui="phone"] .home.os:not(.pg-mode) { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
 /* Six rows have to clear the floating dock at rest. On 2026-12-10 the launcher's last row of names sat
    behind it on every phone size he named - at 412x915 the label bottoms were 14px under the dock and at
    360x800 the whole row was - because the grid stretched to the bottom of the home (flex 1 1 auto) and
@@ -870,13 +849,7 @@ body[data-ui="phone"] .home.os:not(.pg-mode) { padding-bottom: 16px; }
    same as visible: a row behind the dock reads as a clipped row. So on phone the grid keeps its natural
    height, the row gap and tile compress with viewport height, and the pitch is derived from the space
    that is actually there. Measured with the dock at rest, English and Arabic: 360x800 27/12px clear,
-   390x844 40/19px, 412x915 55/31px, and no label below the dock at any of them.
-
-   2026-12-19: those measurements were at 800px and taller. On the emulator panel the viewport is
-   ~714 CSS px tall, the clamp shrinks the tiles and the row gap but the dock does not shrink - it is
-   58px of icon plus 22px of padding plus the 14px offset, ~94px from the bottom - so 84px left the
-   last row 10px under it and the frame showed four tile tops peeking above the dock edge. The
-   clearance is now derived from the dock itself with 10px of air, and the frame is the check. */
+   390x844 40/19px, 412x915 55/31px, and no label below the dock at any of them. */
 /* The selector is the long one on purpose: .home.os:not(.pg-mode) > .app-grid.os-grid is what gives this
    grid flex: 1 1 auto further up this sheet, at five classes, and a shorter selector here loses to it and
    leaves the grid stretching under the dock again - which is exactly how the first attempt at this fix
@@ -1407,7 +1380,7 @@ body[data-ui="desktop"] #screen { bottom: calc(52px + var(--sab)); }
 body[data-ui="phone"] #screen { inset: 0 !important; padding: var(--sat) var(--sar) var(--sab) var(--sal); }
 body[data-ui="phone"] .window.sheet { inset: var(--sat) var(--sar) var(--sab) var(--sal) !important; }
 body[data-ui="phone"] .os-dock { bottom: calc(14px + var(--sab)); }
-body[data-ui="phone"] .home.os:not(.pg-mode) { padding-bottom: 16px; }
+body[data-ui="phone"] .home.os:not(.pg-mode) { padding-bottom: calc(84px + var(--sab)); }
 
 /* v5.139 — landscape phone layout. In landscape the phone is ~390px tall: the home grid used to run
    under the top bar and behind the floating dock. Here the scrolling area ends above the dock strip,
@@ -1993,6 +1966,3 @@ body[data-ui="phone"] .window.sheet .w-body {
   box-shadow: none;
   transform: none;
 }
-
-/* PROBE 2026-12-19: if this file reaches the device, the dock border is red. Reverted in the next commit. */
-body[data-ui="phone"] .os-dock { border-color: #ff0000 !important; }
