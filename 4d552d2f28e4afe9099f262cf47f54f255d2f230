@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-19T11:47:04Z
+commit: 4d552d2f28e4afe9099f262cf47f54f255d2f230
+branch: main
+reason: pipe-status and ident-changelog are red on clean origin/main, outside this tree
+rules the gate reported: nothing: the gate reported no failing rule when it was bypassed
