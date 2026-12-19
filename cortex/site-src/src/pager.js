@@ -51,6 +51,12 @@ export function applyPager(screen) {
   const sz = SZ[store.get('pgSize', 'm')] || SZ.m;
   wrap.style.setProperty('--pcols', cols); wrap.style.setProperty('--tile', sz[0] + 'px'); wrap.style.setProperty('--pitch', sz[1] + 'px'); wrap.style.setProperty('--pfont', sz[2] + 'px');
   let pages = [];
+  let rowCap = 0; // rows per page after the measured correction; 0 means "use the computed capacity"
+  const fits = () => {
+    const pg = pages[0]; if (!pg) return true;
+    const g = pg.querySelector('.os-grid'); if (!g) return true;
+    return (g.getBoundingClientRect().bottom - pg.getBoundingClientRect().bottom) <= 0.5;
+  };
   function build() {
     track.innerHTML = ''; pages = [];
     const fixed = store.get('pgRows', 'auto');
@@ -58,7 +64,13 @@ export function applyPager(screen) {
     let pitch = sz[1];
     if (fixed !== 'auto') { const want = Math.max(2, Math.min(10, +fixed || 6)); pitch = Math.max(56, Math.min(sz[1], Math.floor(avail / want))); }
     wrap.style.setProperty('--pitch', pitch + 'px'); wrap.style.setProperty('--tile', Math.min(sz[0], pitch - 26) + 'px');
-    const rowsFor = (extra) => fixed === 'auto' ? Math.max(2, Math.min(10, Math.floor((avail - extra) / pitch))) : Math.max(2, Math.min(10, Math.min(+fixed || 6, Math.floor((avail - extra) / pitch))));
+    /* One row is allowed, not two: on a short viewport the honest answer is a single row per page, and a
+       floor of two is what forces a row past the page's edge. rowCap is the measured correction below. */
+    const rowsFor = (extra) => {
+      const byAuto = Math.floor((avail - extra) / pitch);
+      const base = fixed === 'auto' ? byAuto : Math.min(+fixed || 6, byAuto);
+      return Math.max(1, Math.min(10, rowCap ? Math.min(base, rowCap) : base));
+    };
     const wh = widgets ? (widgets.offsetHeight || 118) + 10 : 0;
     let i = 0, n = 0;
     while (i < icons.length || n === 0) {
@@ -71,6 +83,13 @@ export function applyPager(screen) {
       inn.appendChild(g); track.appendChild(pg); pages.push(pg); n++;
       if (i >= icons.length) break;
     }
+    /* NEVER A PARTIAL ROW. The capacity above comes from the wrapper's height, and the page has its own
+       padding while the grid has its own row boxes, so the last row can end a few pixels below the page -
+       clipped mid-icon, which reads exactly like a row behind the dock (measured on 2026-12-19 at 411x731
+       CSS px: the last row sat 27px under the page's edge and the dock's top edge was right beneath it).
+       Modelling that precisely is a losing game against every phone size; measuring is not. Build, measure
+       the first page, and if the grid ends below it, drop one row and build again - down to a single row. */
+    if (!fits() && rowCap !== 1) { rowCap = Math.max(1, (rowCap || rowsFor(wh)) - 1); build(); return; }
     dots.classList.toggle('many', pages.length > 6);
     dots.innerHTML = pages.length > 6 ? `<b></b>` : pages.map((_, k) => `<i data-k="${k}"></i>`).join('');
     dots.querySelectorAll('i').forEach(d => d.onclick = () => { gesturePage = +d.dataset.k; track.scrollTo({ left: (rtl() ? -1 : 1) * +d.dataset.k * track.clientWidth, behavior: 'smooth' }); });
