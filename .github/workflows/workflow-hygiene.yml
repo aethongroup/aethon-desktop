@@ -109,6 +109,8 @@ jobs:
         run: python3 tools/ci/lint-no-feed-revert.py
       - name: The route check goes red without un-publishing, proved on its own code
         run: python3 tools/ci/prove-route-no-revert.py
+      - name: No workflow file is named for the version it cuts
+        run: python3 tools/ci/lint-workflow-filenames.py
   publish-provenance:
     # A workflow that can publish a release must call tools/release/provenance-step.sh, so the release says
     # which commit built its bytes. Measured 2026-12-19: nur-android-v1.0.14 went public with no provenance
