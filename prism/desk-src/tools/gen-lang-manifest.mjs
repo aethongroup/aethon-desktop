@@ -13,9 +13,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const dir = path.join(process.cwd(), 'app', 'i18n');
+/* A locale code, not any file that parses. PRISM's directory also holds terms.json - a glossary the
+   translator reads, not a pack - and treating it as a language made this generator exit 3 on a clean
+   tree with "no name for terms": a gate nobody could pass, which is how a rule stops being run. The
+   same rule is written beside the daily fill (tools/release/i18n-daily-fill.mjs:146), for the same
+   reason, after it counted 637 phantom cells there. */
+const LOCALE = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
+const NOT_A_PACK = new Set(['index', 'terms', 'keys', 'glossary', 'meta']);
 const codes = fs.readdirSync(dir)
-  .filter((f) => f.endsWith('.json') && f !== 'index.json')
+  .filter((f) => f.endsWith('.json'))
   .map((f) => f.slice(0, -5))
+  .filter((c) => !NOT_A_PACK.has(c) && LOCALE.test(c))
   .sort();
 if (!codes.length) {
   console.error('no packs in ' + dir + ': refusing to write a manifest that says the app has no languages');
