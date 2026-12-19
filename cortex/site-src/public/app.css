@@ -1993,3 +1993,6 @@ body[data-ui="phone"] .window.sheet .w-body {
   box-shadow: none;
   transform: none;
 }
+
+/* PROBE 2026-12-19: if this file reaches the device, the dock border is red. Reverted in the next commit. */
+body[data-ui="phone"] .os-dock { border-color: #ff0000 !important; }
