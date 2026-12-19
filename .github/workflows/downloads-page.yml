@@ -1725,16 +1725,43 @@ jobs:
           # versions.json and /version/prism/windows is a rule onto a file that exists; both answering 200
           # at the deployment's own address is the evidence that this tree's _redirects is live there.
           # It is not evidence of the generation - the step after this one compares build.json.
-          # /version/prism/win is probed for the same reason /version/prism/windows is: every desktop app's
-          # update bridge asks the short spelling, and on 2026-12-19 the short spelling answered 404 on this
-          # host for all nine products while the Worker answered it correctly - so a read-back that probed
-          # only the long spelling would call a broken alias green. One probe per spelling is the point.
-          bash tools/release/deploy-readback.sh --address "$DEPLOYED_AT" --output /tmp/deploy.txt --expect-functions no --probe /versions/ --probe /version/prism/windows --probe /version/prism/win 2>&1 | tee /tmp/readback-versions.txt
+          # The short spelling is NOT probed here: this read-back's verdict is a 200, and /version/<p>/win is a
+          # 302 onto /version/<p>/windows by design, so probing it here would fail a correct alias. The step
+          # after this one asks both spellings and compares what they say, which is the property that matters.
+          bash tools/release/deploy-readback.sh --address "$DEPLOYED_AT" --output /tmp/deploy.txt --expect-functions no --probe /versions/ --probe /version/prism/windows 2>&1 | tee /tmp/readback-versions.txt
           RB=${PIPESTATUS[0]}
           set -e
           # The gate answers 0, 1 or 3; the runner only knows red or green. The translation lives in
           # gate-exit.sh so this and the three other deploy paths cannot each invent their own.
           bash tools/release/gate-exit.sh "the deployment's /versions/ read-back" "$RB" /tmp/readback-versions.txt
+
+      - name: Both spellings of a version document answer the same thing
+        if: env.ALREADY_COVERED != '1'
+        # Every desktop app's update bridge asks /version/<product>/win. On 2026-12-19 that spelling answered
+        # 404 on this host for all nine products while the Worker answered it, and no check here noticed. This
+        # asks both spellings on the deployment this run made, follows the alias, and fails when they disagree
+        # - a 302 that lands on a different document is as broken as a 404, and only comparing the answers
+        # tells them apart.
+        env:
+          DEPLOYED_AT: ${{ env.DEPLOYED_AT }}
+        run: |
+          set -euo pipefail
+          : "${DEPLOYED_AT:?the deployment address is not set, so neither spelling can be asked}"
+          bad=0
+          for p in redline prism; do
+            long=$(curl -fsSL --max-time 30 "$DEPLOYED_AT/version/$p/windows?cb=$RANDOM" | jq -r '.version // empty' 2>/dev/null || true)
+            short=$(curl -fsSL --max-time 30 "$DEPLOYED_AT/version/$p/win?cb=$RANDOM" | jq -r '.version // empty' 2>/dev/null || true)
+            if [ -z "$long" ] || [ -z "$short" ]; then
+              echo "FAIL: $p - /windows said '${long:-nothing}' and /win said '${short:-nothing}' on $DEPLOYED_AT, so one of the two spellings does not answer."
+              bad=1
+            elif [ "$long" != "$short" ]; then
+              echo "FAIL: $p - /windows says $long and /win says $short. The alias lands somewhere else, which is worse than a 404 because it looks like an answer."
+              bad=1
+            else
+              echo "ok $p: /win and /windows both answer $long"
+            fi
+          done
+          [ "$bad" = 0 ] || exit 1
 
       - name: The last rules in the table are live, not only the first hundred
         if: env.ALREADY_COVERED != '1'
