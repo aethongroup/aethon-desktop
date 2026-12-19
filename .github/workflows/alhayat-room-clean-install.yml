@@ -108,7 +108,12 @@ jobs:
             [ -n "$ACT" ] || could "the device resolves no launchable activity for $PKG, so nothing was opened"
             say "the device resolves $ACT"
             adb logcat -c >/dev/null 2>&1 || true
-            adb shell am start -W -n "$ACT" >/dev/null 2>&1
+            # THE DEVTOOLS SOCKET IS OPENED ON PURPOSE, so the walk can ask the page what it is showing instead of
+            # reading an accessibility tree. On run 50551667625 that tree still carried the door's words 37
+            # seconds after the press while the frame had the room on it, and the walk redded a pass. The extra
+            # is the app's own device-probe gate (MainActivity.java): a launch from the icon never carries it, and
+            # it changes nothing the app draws - it only opens a socket.
+            adb shell am start -W -n "$ACT" --ez webdebug true >/dev/null 2>&1
             sleep "$SETTLE"
             shot 01-door
 
@@ -167,12 +172,28 @@ jobs:
             ROOM=$(texts) || ROOM=""   # texts() exits with its last pipeline stage; with -e that would end the walk
             echo "the room says: ${ROOM:-<nothing readable>}"
             timeout 60 adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || echo "COULD-NOT-RUN: no logcat within 60s" > "$OUT/logcat.txt"
-            # A room that drew something is the pass; an empty view with a lone pill is the failure this lane
-            # exists for, and it is judged by what is on the glass rather than by an exit code.
-            if [ -z "${ROOM//|/}" ]; then
-              fail "after the door's button the screen carried no readable text at all - look at 06-room.png"
+            # THE PAGE ANSWERS FOR ITSELF. The accessibility dump above can lag a route change inside the page,
+            # so it is context, not the verdict: the verdict is what the page says it is showing, read through
+            # its own devtools socket. door=true means the student is still on the door; a view over 40 characters
+            # means something was drawn. A page that cannot be asked is COULD-NOT-RUN naming the instrument -
+            # never a pass and never a verdict about the app.
+            PAGE=$(python3 tools/android/page-state.py --port 9331 --timeout 25 2>&1); PRC=$?
+            echo "  the page says: $PAGE"
+            if [ "$PRC" = "3" ]; then
+              could "$PAGE"
+            elif [ "$PRC" != "0" ]; then
+              could "the page state reader exited $PRC without a reading: $PAGE"
             fi
-            say "PASS: the room drew - the frames are the evidence, 01-door through 06-room"
+            DOOR=$(printf '%s' "$PAGE" | python3 tools/android/page-state.py --field door)
+            VLEN=$(printf '%s' "$PAGE" | python3 tools/android/page-state.py --field viewLen)
+            if [ "$DOOR" = "True" ]; then
+              fail "the page still has the door's own button after the press (view length ${VLEN:-unknown}) - the student did not get in"
+            fi
+            case "${VLEN:-}" in
+              ''|*[!0-9]*) fail "the page answered without a view length (${VLEN:-nothing}), so what it drew was not measured" ;;
+            esac
+            [ "$VLEN" -gt 40 ] || fail "the door is gone but the page drew $VLEN characters of view - look at 06-room.png"
+            say "PASS: the room drew - the page says the door is gone and its view is $VLEN characters, and the frames are 01-door through 06-room"
 
       - name: Keep the frames, whatever happened
         if: always()
