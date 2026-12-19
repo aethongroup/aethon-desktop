@@ -354,7 +354,9 @@ jobs:
           say_tap "enter the room" "ادخل الغرفة" "Enter the room" || true
           sleep 6
           shot 2-rooms
-          if texts | grep -qE "افتح الغرفة|الدروس|Open the room|Lessons"; then
+          T=$(texts); TRC=$?
+          [ "$TRC" = "0" ] || could "texts could not read the guest (exit $TRC), so whether this row's screen was up was not measured"
+          if grep -qE "افتح الغرفة|الدروس|Open the room|Lessons" <<< "$T"; then
             GOT="$GOT rooms"; say "the rooms screen is up"
           else
             BAD="$BAD rooms"
@@ -371,7 +373,9 @@ jobs:
             GOT="$GOT update-offer"
             say "the update check offered $OFFER"
           fi
-          if texts | grep -q "9.9.9-smoke"; then
+          T=$(texts); TRC=$?
+          [ "$TRC" = "0" ] || could "texts could not read the guest (exit $TRC), so whether this row's screen was up was not measured"
+          if grep -q "9.9.9-smoke" <<< "$T"; then
             shot 2a-update-line-ar
             say "the rooms screen carries a line naming the build the feed offers"
           else
@@ -381,7 +385,9 @@ jobs:
           if tap "update-row"; then
             sleep 2
             shot 2a-update-confirm-ar
-            if texts | grep -q "9.9.9-smoke"; then
+            T=$(texts); TRC=$?
+            [ "$TRC" = "0" ] || could "texts could not read the guest (exit $TRC), so whether this row's screen was up was not measured"
+            if grep -q "9.9.9-smoke" <<< "$T"; then
               say "the confirmation names the build before anything is downloaded"
             else
               BAD="$BAD update-confirm"
@@ -418,7 +424,9 @@ jobs:
               BAD="$BAD update-failure"
               fail "FAIL: the dead address was never reported back to the shell as a download failure"
             fi
-            if texts | grep -qE "النزيل وقف|The download stopped"; then
+            T=$(texts); TRC=$?
+            [ "$TRC" = "0" ] || could "texts could not read the guest (exit $TRC), so whether this row's screen was up was not measured"
+            if grep -qE "النزيل وقف|The download stopped" <<< "$T"; then
               shot 2a-update-failed-ar
               GOT="$GOT update-words"
               say "the line says why in words a person can act on"
@@ -453,13 +461,17 @@ jobs:
           if say_tap "room lessons" "room-lessons" "دروس الغرفة"; then
             sleep 4
             shot 2b-room-subjects-ar
-            if texts | grep -q "دروس الغرفة"; then
+            T=$(texts); TRC=$?
+            [ "$TRC" = "0" ] || could "texts could not read the guest (exit $TRC), so whether this row's screen was up was not measured"
+            if grep -q "دروس الغرفة" <<< "$T"; then
               say "the room's subjects screen is up, under its own header"
             else
               BAD="$BAD room-subjects"
               echo "the room's subjects screen did not come up with its own header"
             fi
-            if texts | grep -qE "English|الانجليزي"; then
+            T=$(texts); TRC=$?
+            [ "$TRC" = "0" ] || could "texts could not read the guest (exit $TRC), so whether this row's screen was up was not measured"
+            if grep -qE "English|الانجليزي" <<< "$T"; then
               say "the six subjects are listed with the pack's own names"
             else
               BAD="$BAD room-subjects-names"
@@ -475,7 +487,9 @@ jobs:
             BACK_OK=0
             for _i in 1 2 3 4 5 6; do
               sleep 2
-              if texts | grep -qE "افتح الغرفة|Open the room"; then BACK_OK=1; break; fi
+              T=$(texts); TRC=$?
+              [ "$TRC" = "0" ] || could "texts could not read the guest (exit $TRC), so whether this row's screen was up was not measured"
+              if grep -qE "افتح الغرفة|Open the room" BACK_OK=1; break; fi <<< "$T"; then
             done
             if [ "$BACK_OK" = 1 ]; then
               say "the subjects screen's back returned to the rooms screen"
@@ -525,7 +539,9 @@ jobs:
               say "  the same control by coordinate: الفصول centre $XY"
               adb shell input tap $XY
               sleep 8
-              if texts | grep -qE "Lessons|الدروس|Back|رجوع"; then CLASS_COORD=yes; else CLASS_COORD=no; fi
+              T=$(texts); TRC=$?
+              [ "$TRC" = "0" ] || could "texts could not read the guest (exit $TRC), so whether this row's screen was up was not measured"
+              if grep -qE "Lessons|الدروس|Back|رجوع" CLASS_COORD=yes; else CLASS_COORD=no; fi <<< "$T"; then
               shot 3-classroom-by-coordinate
             else
               say "  the dump carried no الفصول bounds, so no coordinate tap was made"
@@ -535,7 +551,9 @@ jobs:
           if [ "$CLASS_TEXT" = yes ] || [ "$CLASS_COORD" = yes ]; then
             sleep 9
             shot 3-classroom
-            if texts | grep -qE "Lessons|الدروس|Back|رجوع"; then :; else
+            T=$(texts); TRC=$?
+            [ "$TRC" = "0" ] || could "texts could not read the guest (exit $TRC), so whether this row's screen was up was not measured"
+            if grep -qE "Lessons|الدروس|Back|رجوع" :; else <<< "$T"; then
               BAD="$BAD classroom-screen"
               fail "FAIL: the classroom screen never came up - the lessons control was pressed and the screen is not the classroom"
             fi
@@ -564,7 +582,9 @@ jobs:
           say "4. back out of the classroom, then the room, two people"
           say_tap "back from the classroom" "رجوع" "Back" || true
           sleep 3
-          if texts | grep -qE "افتح الغرفة|الدروس|Open the room|Lessons"; then
+          T=$(texts); TRC=$?
+          [ "$TRC" = "0" ] || could "texts could not read the guest (exit $TRC), so whether this row's screen was up was not measured"
+          if grep -qE "افتح الغرفة|الدروس|Open the room|Lessons" <<< "$T"; then
             say "back on the rooms screen"
           else
             BAD="$BAD back-from-classroom"
@@ -581,7 +601,9 @@ jobs:
             || could "the harness could not post to the room server it started, so nothing was asked of the app"
           sleep 3
           shot 5-received
-          if texts | grep -q "$HARNESS_TEXT"; then
+          T=$(texts); TRC=$?
+          [ "$TRC" = "0" ] || could "texts could not read the guest (exit $TRC), so whether this row's screen was up was not measured"
+          if grep -q "$HARNESS_TEXT" <<< "$T"; then
             GOT="$GOT room"; say "the app showed a message another person sent: $HARNESS_TEXT"
           else
             BAD="$BAD chat-receive"
@@ -629,7 +651,9 @@ jobs:
               *com.alhayat.room*) ;;
               *) BAD="$BAD code-back"; fail "FAIL: the back press out of the code section left the app - focused window: $FOCUS" ;;
             esac
-            if texts | grep -qE "ابعت|Send|اكتب رسالة|Write a message"; then
+            T=$(texts); TRC=$?
+            [ "$TRC" = "0" ] || could "texts could not read the guest (exit $TRC), so whether this row's screen was up was not measured"
+            if grep -qE "ابعت|Send|اكتب رسالة|Write a message" <<< "$T"; then
               GOT="$GOT code"; say "back in the room after the system's own back press"
             else
               BAD="$BAD code-back-screen"

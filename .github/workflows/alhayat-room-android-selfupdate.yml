@@ -103,7 +103,10 @@ jobs:
           tap() { local o rc; o=$(timeout 30 python3 tools/android/tap-text.py "$1" --timeout 15 2>&1); rc=$?; echo "    tap '$1' -> exit $rc${o:+: $o}"; return $rc; }
           version_code() { adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | sed -n 's/.*versionCode=\([0-9]*\).*/\1/p' | sed -n '1p'; }
 
-          adb get-state 2>/dev/null | grep -qx device || could "the emulator is not answering adb, so nothing was installed and no press happened - that is the runner, not the app"
+          # Captured, then compared: no pipe into grep -q can take SIGPIPE under pipefail, and a failed
+          # adb still says so through the empty value rather than through a reader's exit code.
+          ADBSTATE=$(adb get-state 2>/dev/null || true)
+          [ "$ADBSTATE" = "device" ] || could "the emulator is not answering adb, so nothing was installed and no press happened - that is the runner, not the app"
           adb install -r "$APK" > /tmp/i.txt 2>&1 || { cat /tmp/i.txt; fail "FAIL: the published old build did not install on the guest, so the update was never offered"; exit 1; }
           say "installed the old build: $(tail -1 /tmp/i.txt)"
           BEFORE=$(version_code)
@@ -185,13 +188,19 @@ jobs:
             exit 0
           fi
           shot 05-not-updated
-          if timeout 20 adb logcat -d 2>/dev/null | grep -q "update failed"; then
-            fail "FAIL: the press started the update and it failed at $(timeout 20 adb logcat -d | grep -m1 'update failed' | sed 's/.*update failed: //') - the guest still carries $AFTER"
-          elif timeout 20 adb logcat -d 2>/dev/null | grep -q "update download started"; then
-            fail "FAIL: the download started and the guest still carries $AFTER after 60s - the install step is the one that does not finish"
-          else
-            fail "FAIL: pressing Update started nothing at all - no 'update download started' in the log and the guest still carries $AFTER. That is the no-op a person reports as 'nothing happens'."
-          fi
+          # ONE READ, THREE ANSWERS. The log is captured once and matched with case, so "adb could not read the
+          # log" and "the log carried nothing about the update" stay two different findings - and no pipe into
+          # grep -q can take SIGPIPE under pipefail and turn a hit into a red.
+          ULOG=$(timeout 20 adb logcat -d 2>/dev/null); URC=$?
+          [ "$URC" = "0" ] || could "adb logcat could not read the log (exit $URC), so whether the press did anything was not measured"
+          case "$ULOG" in
+            *"update failed"*)
+              fail "FAIL: the press started the update and it failed at $(sed -n 's/.*update failed: //p' <<< "$ULOG" | sed -n '1p') - the guest still carries $AFTER" ;;
+            *"update download started"*)
+              fail "FAIL: the download started and the guest still carries $AFTER after 60s - the install step is the one that does not finish" ;;
+            *)
+              fail "FAIL: pressing Update started nothing at all - no 'update download started' in the log and the guest still carries $AFTER. That is the no-op a person reports as 'nothing happens'." ;;
+          esac
           exit 1
           WALK
           bash -n "$GITHUB_WORKSPACE/update.sh"
