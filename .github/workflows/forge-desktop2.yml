@@ -24,6 +24,11 @@ on:
 permissions:
   contents: write
 env:
+  # The feed instrument refuses to guess which feed it is asking about, so the host is named once, at
+  # workflow level, where no copied job can lose it. On 2026-12-19 the desktop publish job's announce step
+  # called feed-ask-step.sh without it and ended "COULD-NOT-RUN: FEED_BASE is not set" after the release
+  # was already public - a shipped release reported as a failed publish.
+  FEED_BASE: https://datum-dl.pages.dev
   # No version is typed in this file. A number pinned here is a fourth place a version lives, and it is
   # always the one that lags: on 12 Dec it still said 1.0.35 while the payload, the site and the APK were
   # all 1.0.37, so this lane could only have published a version the other three surfaces disagreed with.

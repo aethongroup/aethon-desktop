@@ -16,6 +16,11 @@ permissions:
   # forge-desktop2.yml has carried this permission for exactly this reason; the mac lane never did, which is
   # why the fix added after the 9 Dec red had never worked.
   actions: write
+env:
+  # The feed instrument refuses to guess which feed it is asking about, so the host is named once, at
+  # workflow level, where no copied job can lose it - the same fault that redded FORGE's desktop publish on
+  # 2026-12-19 (COULD-NOT-RUN: FEED_BASE is not set, after the release was already public).
+  FEED_BASE: https://datum-dl.pages.dev
 jobs:
   mac:
     # Intel, on purpose. macos-15 is arm64-only and its hosted capacity is constrained: the first

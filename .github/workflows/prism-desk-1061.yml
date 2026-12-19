@@ -856,6 +856,9 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          # The feed host, named here for the same reason: the instrument will not guess which feed it
+          # is asking about, so a caller that leaves it out goes red only after its release is public.
+          FEED_BASE: https://datum-dl.pages.dev
         run: bash tools/release/feed-ask-step.sh "whether the download feed carries the release this run published" --
           echo "every published artifact carries its own checksum"
       - name: Every secret this run needed was read through the guard
