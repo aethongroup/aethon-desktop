@@ -1,0 +1,38 @@
+name: A cancelled router deploy is asked for again
+# A shared concurrency group keeps one running and one pending run. A third arrival cancels the pending
+# one, and a cancelled deploy looks exactly like a deploy that was never asked for: nothing red, nothing to
+# notice, and the Worker keeps serving the previous commit while main says otherwise.
+#
+# Measured 2026-12-19: run 50439526985 sat pending sixteen minutes behind 50437838189, which spent
+# thirty-two minutes in one step and then failed. It deployed only because the holder died; a fourth
+# arrival in that window would have cancelled it silently.
+#
+# So a cancelled deploy is followed by one question, asked by tools/release/router-deploy-resent.sh: is this
+# commit covered by any other run, queued, running or successful? If yes, nothing happens - the ordinary
+# reason a run is cancelled is that a newer one superseded it, and re-asking would deploy backwards. If no,
+# the deploy is asked for again.
+on:
+  workflow_run:
+    workflows: ["Download router deploys on push, and proves itself after"]
+    types: [completed]
+permissions:
+  contents: read
+  actions: write
+jobs:
+  resent:
+    if: ${{ github.event.workflow_run.conclusion == 'cancelled' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Say what happened, before deciding anything
+        run: |
+          echo "run ${{ github.event.workflow_run.id }} for ${{ github.event.workflow_run.head_sha }} concluded cancelled"
+          echo "a cancelled deploy deployed nothing; the script below decides whether anything covers the commit"
+      - name: Ask again only if nothing covers the commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: bash tools/release/router-deploy-resent.sh "${{ github.event.workflow_run.id }}"
