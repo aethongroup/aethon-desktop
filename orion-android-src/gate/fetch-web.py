@@ -34,6 +34,30 @@ def _fetch_rules():
 
 excluded, report_exclusions = _fetch_rules()
 
+
+def fault(kind, message, code=1):
+    """Refuse, and say which fault it was to the machine that called this - not only to a person.
+
+    The desktop wrapper used to classify a failure by grepping this file's output for three sentences.
+    On 2026-12-19 those sentences had long since changed, so every failure fell through to "the fetcher
+    exited without saying which files it compared" - and said it while this file had printed all 29 paths
+    it refused, on the next line. A report carried in prose breaks silently when the prose changes, and
+    the reader then chases the wrong thing, which is what cost a day and a half of desktop legs.
+
+    So every refusal ends with one line a caller can read without reading English:
+
+        FETCH-FAULT {"fault": "...", "exit": N, "summary": "..."}
+
+    The human sentences stay exactly as they were for whoever reads the log. The exit code keeps its old
+    meaning - 1 for a finding about the site or the bundle, 3 for could-not-run - so nothing that already
+    reads the code changes behaviour.
+    """
+    print(message)
+    print('FETCH-FAULT ' + json.dumps({'fault': kind, 'exit': code,
+                                      'summary': message.splitlines()[0][:400]}))
+    sys.exit(code)
+
+
 SITE = sys.argv[1]
 DEST = sys.argv[2]
 
@@ -134,21 +158,20 @@ def fetch_bytes(name):
 try:
     SITE_MANIFEST = json.loads(fetch_bytes('manifest-files.json'))
 except urllib.error.HTTPError as exc:
-    print('FAIL: the site does not serve a usable manifest-files.json (HTTP %s). The bundle list comes from the'
+    fault('site_manifest_unreadable',
+          'FAIL: the site does not serve a usable manifest-files.json (HTTP %s). The bundle list comes from the'
           ' site, so a build that cannot read it has nothing it can trust to package.' % exc.code)
-    sys.exit(1)
 except ValueError as exc:
-    print('FAIL: the site served a manifest-files.json that is not JSON (%s), so the bundle list cannot be read.'
+    fault('site_manifest_unreadable',
+          'FAIL: the site served a manifest-files.json that is not JSON (%s), so the bundle list cannot be read.'
           % exc)
-    sys.exit(1)
 except Exception as exc:
-    print('COULD-NOT-RUN: the site\'s manifest-files.json could not be fetched (%s), so whether the bundle'
-          ' matches what is published was not measured. This is a transport failure, not a difference.' % exc)
-    sys.exit(3)
+    fault('could_not_run',
+          'COULD-NOT-RUN: the site\'s manifest-files.json could not be fetched (%s), so whether the bundle'
+          ' matches what is published was not measured. This is a transport failure, not a difference.' % exc, 3)
 SERVED_FILES = SITE_MANIFEST.get('files') or {}
 if not SERVED_FILES:
-    print('FAIL: manifest-files.json names no files')
-    sys.exit(1)
+    fault('site_manifest_empty', 'FAIL: manifest-files.json names no files')
 print('the site publishes %d files, build %s' % (len(SERVED_FILES), SITE_MANIFEST.get('build')))
 
 # The page and the manifest verify each other. version.json names the sha256 of the index it serves,
@@ -157,14 +180,14 @@ print('the site publishes %d files, build %s' % (len(SERVED_FILES), SITE_MANIFES
 try:
     VERSION_JSON = json.loads(fetch_bytes('version.json'))
 except Exception as exc:
-    print('FAIL: the site served no usable version.json (%s), so the index the manifest names cannot be'
+    fault('page_manifest_disagree',
+          'FAIL: the site served no usable version.json (%s), so the index the manifest names cannot be'
           ' checked against the build the site says it is' % exc)
-    sys.exit(1)
 WANT_INDEX = VERSION_JSON.get('indexSha256')
 if WANT_INDEX and SERVED_FILES.get('index.html') and SERVED_FILES['index.html'] != WANT_INDEX:
-    print('FAIL: version.json says index.html is %s and manifest-files.json says %s, so the page and'
+    fault('page_manifest_disagree',
+          'FAIL: version.json says index.html is %s and manifest-files.json says %s, so the page and'
           ' the file list describe different builds' % (WANT_INDEX[:12], SERVED_FILES['index.html'][:12]))
-    sys.exit(1)
 
 ok, bad, stale_pin, redirect_pin = [], [], [], []
 
@@ -307,17 +330,14 @@ for line in stale_pin:
 for line in redirect_pin:
     print('  ' + line)
 if bad:
-    print('FAIL: %d file(s) the manifest names did not arrive as published:' % len(bad))
-    for line in bad[:20]:
-        print('  ' + line)
-    sys.exit(1)
+    _lines = '\n  '.join(bad[:20])
+    fault('manifest_files_missing',
+          'FAIL: %d file(s) the manifest names did not arrive as published:\n  %s' % (len(bad), _lines))
 if unreachable:
-    print('COULD-NOT-RUN: %d file(s) the manifest names could not be fetched from the live site, so whether the '
+    fault('could_not_run',
+          'COULD-NOT-RUN: %d file(s) the manifest names could not be fetched from the live site, so whether the '
           'bundle matches what is published was not measured. These are transport failures, not differences:'
-          % len(unreachable))
-    for line in unreachable[:20]:
-        print('  ' + line)
-    sys.exit(3)
+          '\n  %s' % (len(unreachable), '\n  '.join(unreachable[:20])), 3)
 # Whatever this fetcher leaves out, it says so: an exclusion that says nothing is how a file goes
 # missing for a month without anyone noticing. The rule itself is in tools/release/fetch_rules.py.
 report_exclusions(sorted(set(SERVED_FILES) | set(EXCLUDE)))
@@ -730,25 +750,25 @@ for name, body, why, kind in got:
 print('icon families: %d families x %d ids x 2 themes = %d files, %d bytes'
       % (len(families), len(icon_ids), len(want_icons), icon_bytes))
 if bad:
-    raise SystemExit('FAIL: %d of the %d icon files the page asks for are not in the '
-                     'bundle, so the launcher would draw fallbacks instead:\n  %s'
-                     % (len(bad), len(want_icons), '\n  '.join(bad[:40])))
+    fault('icons_missing',
+          'FAIL: %d of the %d icon files the page asks for are not in the '
+          'bundle, so the launcher would draw fallbacks instead:\n  %s'
+          % (len(bad), len(want_icons), '\n  '.join(bad[:40])))
 
 # Nothing the page can build from a string may be absent. A bundle that passes while
 # every tile is a fallback is the same vacuous gate the rest of this build has been
 # killing all night, so the files are counted on disk, not assumed from the fetch.
 if unreachable_icons:
-    print('COULD-NOT-RUN: %d of the %d icon files the page asks for could not be fetched from the live site, so '
+    fault('could_not_run',
+          'COULD-NOT-RUN: %d of the %d icon files the page asks for could not be fetched from the live site, so '
           'whether the bundle carries them was not measured. These are transport failures, not differences:'
-          % (len(unreachable_icons), len(want_icons)))
-    for line in unreachable_icons[:20]:
-        print('  ' + line)
-    sys.exit(3)
+          '\n  %s' % (len(unreachable_icons), len(want_icons), '\n  '.join(unreachable_icons[:20])), 3)
 
 missing_icons = [n for n in want_icons if not os.path.isfile(DEST + '/' + n)]
 if missing_icons:
-    raise SystemExit('FAIL: %d icon files were fetched but are not on disk: %s'
-                     % (len(missing_icons), ', '.join(missing_icons[:20])))
+    fault('icons_not_on_disk',
+          'FAIL: %d icon files were fetched but are not on disk: %s'
+          % (len(missing_icons), ', '.join(missing_icons[:20])))
 
 # ---------- the language corpus ----------
 # The page loads lang/index.json and then one lang/<code>.json at a time over
