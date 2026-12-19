@@ -2,6 +2,8 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.71 - 2026-12-19
+- Every button in the console now has depth: a light layer, a dark layer and a pressed state, so a control reads as something you can press. Disabled actions stay flat. // كل الأزرار في الكونسول بقى ليها عمق: طبقة فاتحة وطبقة غامقة وحالة ضغط، فالأزرار بقت تبان حاجة تتضغط. الأزرار المعطّلة بتفضل مبطّحة.
 ## 2.2.70 - 2026-12-18
 - Log in now carries Lift like the other primary actions, so the front door behaves like the rest of the console. Nothing else changes. // زرار تسجيل الدخول بقى شايل Lift زي باقي الأزرار الأساسية، فباب الدخول بقى بيتصرف زي باقي الكونسول. مفيش أي تغيير تاني.
 ## 2.2.69 - 2026-12-18
