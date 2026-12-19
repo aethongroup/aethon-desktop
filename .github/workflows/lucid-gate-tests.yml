@@ -72,6 +72,12 @@ jobs:
           echo "building $GITHUB_SHA, which is what the run record says"
       - name: The pair's decision table, each row with its fault planted in the stub
         run: bash tests/lucid-control-gate-pair.sh
+      - name: The family publishes once, at the end, and only when every platform is on it
+        run: bash tools/ci/publish-platforms-legs-selftest.sh
+      - name: A publish stands only on a verdict about the commit the run measured
+        run: bash tools/ci/require-gate-store-run-selftest.sh
+      - name: A clone that is not set up says so before anything measures in it
+        run: bash tools/ci/setup-clone.sh --self-test
       - name: The publish gate's own verdicts, against a stub gh
         # 19 cases, and until 2026-12-19 no workflow ran them: the file had been red since the promote moved
         # to gh api, and nobody saw it because nothing asked. A fixture nobody runs is not a fixture.

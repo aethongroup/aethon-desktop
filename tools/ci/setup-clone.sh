@@ -49,10 +49,14 @@ if [ "${1:-}" = "--self-test" ]; then
     env GIT_CEILING_DIRECTORIES="$st" bash -c "cd '$st/notaclone' && bash '$HERE/setup-clone.sh'"
 
   # 2. A program the gates call is missing: named, and the run stops before claiming anything is set up.
+  # The case has to run inside a clone, or the first thing the script says is "not a git clone" and the
+  # missing-program branch is never reached. Both of the two cases below were red for that reason: they
+  # ran from whatever directory the self-test was started in, and this file is not a repository.
   mkdir -p "$st/bin"
   for t in bash git node; do ln -sf "$(command -v "$t")" "$st/bin/$t"; done
+  mkdir -p "$st/clone" && git -C "$st/clone" init -q
   case_run "a gate program is missing" 1 "install what is missing above" \
-    env PATH="$st/bin" bash "$HERE/setup-clone.sh"
+    env PATH="$st/bin" GIT_CEILING_DIRECTORIES="$st" bash -c "cd '$st/clone' && bash '$HERE/setup-clone.sh'"
 
   # 3. Git here runs no hooks, so the hooks cannot be installed: exit 3 with the commands to run by hand,
   #    which is a state of the clone and not a defect in it. core.hooksPath is the exact condition the
@@ -63,7 +67,7 @@ if [ "${1:-}" = "--self-test" ]; then
   git -C "$st/repo" init -q
   case_run "git runs no hooks in this clone" 3 "the hooks could not be installed in this clone" \
     env GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null \
-        bash "$st/repo/tools/ci/setup-clone.sh"
+        bash -c "cd '$st/repo' && bash tools/ci/setup-clone.sh"
 
   echo "SELF-TEST $([ "$bad" = 0 ] && echo PASS || echo FAIL): $((n-bad)) of $n case(s) held"
   [ "$bad" = 0 ] || exit 1

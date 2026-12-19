@@ -35,7 +35,60 @@ case "${1:-} ${2:-}" in
       *isDraft*) python3 -c 'import json,sys;print(str(json.load(open(sys.argv[1]))["draft"]).lower())' "${RELJSON:?}"; exit 0 ;;
     esac
     exit 0 ;;
-  "api "*) cat "${RELJSON:?}"; exit 0 ;;
+  "api "*)
+    # The promote is a PATCH through gh api now, not `gh release edit`. A stub that prints the release and
+    # ignores the write lets the script read back its own unchanged state and refuse a publish that did
+    # happen - or, worse, lets it believe one that did not. So the write is applied to the state file.
+    case "$*" in
+      *-X\ PATCH*|*--method\ PATCH*)
+        printf '%s\n' "$*" >> "${EDITS:-/dev/null}"
+        case "$*" in
+          *draft=false*|*draft=false*)
+            python3 - "${RELJSON:?}" <<'PY'
+import json, sys
+p = sys.argv[1]
+d = json.load(open(p))
+d['draft'] = False
+json.dump(d, open(p, 'w'))
+PY
+            ;;
+        esac ;;
+    esac
+    # A read-back asks for one field with --jq, and the answer to "is it public yet" is the whole point of
+    # this fixture. A stub that answers a field request with the whole object makes the script compare an
+    # object to the word false, which reads as "the edit did not land" on a publish that did.
+    JQEXPR=""; PREV=""
+    for a in "$@"; do [ "$PREV" = "--jq" ] && JQEXPR="$a"; PREV="$a"; done
+    if [ -n "$JQEXPR" ]; then
+      python3 - "${RELJSON:?}" "$JQEXPR" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+expr = sys.argv[2].strip()
+if expr in ('.draft', 'draft'):
+    print(str(d['draft']).lower())
+elif expr in ('.id', 'id'):
+    print(d['id'])
+elif expr in ('.tag_name', 'tag_name'):
+    print(d['tag_name'])
+else:
+    print(json.dumps(d))
+PY
+      exit 0
+    fi
+    cat "${RELJSON:?}"; exit 0 ;;
+  "release list")
+    # assert-version-forward reads the release list to decide whether this tag is forward of what is
+    # already out. The stub answered every gh call as if it were `gh api`, so this call came back as a
+    # release object where an array was expected and the gate reported COULD-NOT-MEASURE - exit 2 - while
+    # the leg's own decision was a correct refusal at exit 3. A stub that answers one shape cannot prove a
+    # script that asks in two.
+    python3 - "${RELJSON:?}" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+print(json.dumps([{"tagName": d["tag_name"], "isDraft": d["draft"],
+                   "publishedAt": None if d["draft"] else "2026-12-19T00:00:00Z"}]))
+PY
+    exit 0 ;;
   "release edit")
     printf '%s\n' "$*" >> "${EDITS:?}"
     case "$*" in
@@ -73,7 +126,7 @@ LINUX='LUCID-1.10.66.AppImage,lucid-desktop_1.10.66_amd64.deb'
 bad=0; n=0
 leg() { # <name> <state file> <want rc> <want text>
   local name=$1 rel=$2 want_rc=$3 want=$4
-  local d="$st/$name"; mkdir -p "$d"; : > "$d/edits"
+  local d="$st/$name"; mkdir -p "$d"; : > "$d/edits"; printf '%s\n' "$rel" > "$d/state"
   local out rc
   out=$(RELJSON="$rel" EDITS="$d/edits" bash "$gate" lucid-desktop-v1.10.66 --repo aethongroup/aethon-desktop 2>&1) && rc=0 || rc=$?
   n=$((n+1))
@@ -85,7 +138,16 @@ leg() { # <name> <state file> <want rc> <want text>
     echo "PASS self-test: $name -> exit $rc, and it said why"
   fi
 }
-published() { grep -q -- '--draft=false' "$st/$1/edits" 2>/dev/null; }
+# "It published" is the release being public, read from the release's own state - not the spelling of the
+# call that made it so. Until 2026-12-19 this grepped the edit log for `--draft=false`, which is how the
+# publish was spelled before it moved to a PATCH through promote-release.sh; the publish happened and the
+# fixture said it had not.
+published() {
+  local st_file="$st/$1/state"
+  [ -f "$st_file" ] || return 1
+  [ -s "$st/$1/edits" ] || return 1
+  python3 -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1])).get("draft") is False else 1)' "$(cat "$st_file")" 2>/dev/null
+}
 never_published() { # <name> <why>
   if published "$1"; then bad=$((bad+1)); echo "SELF-TEST FAIL $1: it published, and $2"
   else echo "PASS self-test: $1 published nothing, because $2"; fi
@@ -126,5 +188,5 @@ if [ "$bad" -eq 0 ]; then
   echo "SELF-TEST PASS: $n legs - mac alone does not publish and names windows and linux; mac and windows do not publish and name linux; the leg that brings linux publishes once; a leg running after the release is public leaves it alone; and with linux never arriving the release stays a draft naming it, however many legs ask"
   exit 0
 fi
-echo "SELF-TEST FAILED: $bad of $n leg(s) did not behave"
+echo "SELF-TEST FAILED: $bad check(s) across $n leg(s) did not behave"
 exit 1

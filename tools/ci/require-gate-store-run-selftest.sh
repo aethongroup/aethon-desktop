@@ -105,9 +105,20 @@ esac
 GITSTUB
 chmod +x "$T/bin/git"
 
-green_meta; good_verdict
+# A verdict is about the commit the run measured, so on a moved main the run measures OTHER_SHA and its
+# verdict names OTHER_SHA while the publish ships GOOD_SHA. That is the case --source exists to bridge.
+# Until 2026-12-19 this case planted a verdict naming GOOD_SHA - the shipping commit - and expected exit 0,
+# which asked the check to accept a verdict about a commit the run never measured. The check was right and
+# the fixture was stale; the case below is the one the header describes.
+green_meta; verdict verdict=PASS version=1.0.26 version_code=10026 store=almahdy-store-gate.pages.dev commit=$OTHER_SHA passed=22 failed=0 could_not_run=0 could_not_measure=0 not_applicable=0
 meta completed success $OTHER_SHA "Almahdy Android build, gate and publish"
 run "commits that differ with an unchanged app source still permit the publish" 0 "${args[@]}" --source almahdy-android-src
+
+# The mirror: the run measured OTHER_SHA and its verdict claims GOOD_SHA. A verdict is about the commit it
+# measured and about no other, so this refuses even though --source would bridge the two.
+meta completed success $OTHER_SHA "Almahdy Android build, gate and publish"
+good_verdict
+run "a verdict naming the shipping commit when the run measured another is refused" 1 "${args[@]}" --source almahdy-android-src
 
 GH_DIFF=dirty run "an app source that changed between the two commits refuses the publish" 1 "${args[@]}" --source almahdy-android-src
 GH_DIFF=clean
