@@ -158,6 +158,16 @@ AUDIO_RELEASE=${NUR_AUDIO_RELEASE:-nur-audio-980-v2}
 AUDIO_TARBALL=nur-audio-980-64kbps.tar
 AUDIO_MANIFEST=audio-manifest-64k.tsv
 AUDIO_DIR=/tmp/nur-audio-release
+# The payload is published in two halves, and this is why. nur-audio-980-v2 was cut when the stories
+# recited 980 verses. Nine stories added since then recite 118 more, so a package built from that one
+# release alone would carry 118 verses fewer than the page says it needs, and those verses would fall
+# back to the network on a phone with no signal - the exact thing the packaged audio exists to prevent.
+# The 118 are their own release rather than a re-cut of the 980 so that the published bytes stay the
+# published bytes: nur-audio-extra-118-v1 carries only the new files, and its manifest carries every
+# row (1,098) so this script still verifies the whole payload in one pass, base half included.
+AUDIO_EXTRA_RELEASE=${NUR_AUDIO_EXTRA_RELEASE:-nur-audio-extra-118-v1}
+AUDIO_EXTRA_TARBALL=nur-audio-extra-118-64kbps.tar
+AUDIO_EXTRA_DIR=/tmp/nur-audio-extra
 REPO=${GITHUB_REPOSITORY:-aethongroup/aethon-desktop}
 echo "recitation payload: release $AUDIO_RELEASE of $REPO"
 # gh without a token calls the API anonymously, from an address shared with every other runner on the
@@ -183,11 +193,26 @@ done
 mkdir -p "$DEST/audio"
 tar -xf "$AUDIO_DIR/$AUDIO_TARBALL" -C "$DEST/audio"
 echo "  payload unpacked: $(find "$DEST/audio" -name '*.mp3' | wc -l) recitation file(s)"
+
+# The second half. Same rule as the first: it comes from a published release, never from a crawl, and a
+# missing payload fails the build by name instead of quietly shipping a package with holes in its audio.
+rm -rf "$AUDIO_EXTRA_DIR"; mkdir -p "$AUDIO_EXTRA_DIR"
+if ! GH_TOKEN="${GH_TOKEN:-${GITHUB_TOKEN:-}}" gh release download "$AUDIO_EXTRA_RELEASE" --repo "$REPO" \
+      --pattern "$AUDIO_EXTRA_TARBALL" --pattern "$AUDIO_MANIFEST" --dir "$AUDIO_EXTRA_DIR" --clobber; then
+  echo "FAIL: the second half of the recitation payload could not be read from release $AUDIO_EXTRA_RELEASE of $REPO."
+  echo "      The stories recite 1,098 verses; without these 118 the package is 118 verses short of what it promises."
+  exit 1
+fi
+for f in "$AUDIO_EXTRA_TARBALL" "$AUDIO_MANIFEST"; do
+  [ -s "$AUDIO_EXTRA_DIR/$f" ] || { echo "FAIL: release $AUDIO_EXTRA_RELEASE carried no $f"; exit 1; }
+done
+tar -xf "$AUDIO_EXTRA_DIR/$AUDIO_EXTRA_TARBALL" -C "$DEST/audio"
+echo "  payload unpacked: $(find "$DEST/audio" -name '*.mp3' | wc -l) recitation file(s) in both halves"
 # The manifest is the authority, not the tarball's listing and not a count: every line has to be
 # present, the right size and the right hash, and every verse the story data implies has to be in the
 # payload, or the build fails with the files named. That last part is the one a checksum cannot say:
 # a payload can be perfectly intact and still be missing the verse a story plays.
-python3 - "$AUDIO_DIR/$AUDIO_MANIFEST" "$DEST" "$AUDIO_LIST" /tmp/nur-audio.txt <<'PYAUDIO'
+python3 - "$AUDIO_EXTRA_DIR/$AUDIO_MANIFEST" "$DEST" "$AUDIO_LIST" /tmp/nur-audio.txt <<'PYAUDIO'
 import hashlib, io, os, sys
 manifest, dest, audio_list, implied = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 rows = []
