@@ -362,6 +362,15 @@ jobs:
           fi
           echo "DELIVERED: https://github.com/$DOWNLOADS_REPO/releases/tag/$TAG ($NAME, $WANT)"
 
+      - name: A failed publish leaves nothing behind
+        # The same cleanup as the other publish jobs: a failed publish takes back what it uploaded, so a
+        # half-built draft cannot be finished by hand. Draft only, in the repository the release lives in.
+        if: failure()
+        shell: bash
+        run: |
+          bash tools/release/cleanup-failed-publish.sh "redline-android-v${{ inputs.version }}" \
+            --repo aethongroup/redline-downloads --glob '/tmp/REDLINE-*'
+
       - name: The combined checksum list names every file in this release
         # The desktop lane used to write SHA256SUMS.txt before this job had published, so the list named five files and
         # omitted the APK. The list belongs to the release, not to a lane: this writes it after both have published.

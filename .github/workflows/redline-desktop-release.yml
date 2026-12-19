@@ -443,6 +443,15 @@ jobs:
           echo '--- published'; cat /tmp/published.txt
           diff -u /tmp/produced.txt /tmp/published.txt || { echo "::error::the release does not carry the same files the build produced"; exit 1; }
           echo "PUBLISHED https://github.com/aethongroup/redline-downloads/releases/tag/$TAG"
+      - name: A failed publish leaves nothing behind
+        # A publish job that failed takes back what it uploaded, so a half-built draft cannot be finished by
+        # hand. Draft only, and in the repository the release actually lives in.
+        if: failure()
+        shell: bash
+        run: |
+          bash tools/release/cleanup-failed-publish.sh "redline-desktop-v${{ inputs.version }}" \
+            --repo aethongroup/redline-downloads --glob 'redline/out/*'
+
       - name: The combined checksum list names every file in this release
         if: inputs.publish == 'true'
         env:

@@ -1473,43 +1473,16 @@ jobs:
           TAG="nur-android-v$VERSION"
           bash tools/release/provenance-step.sh "$TAG" --sidecar Nour.apk.txt --repo "${{ github.repository }}"
       - name: A failed publish leaves nothing behind
-        # A RELEASE EITHER EXISTS COMPLETE OR DOES NOT EXIST. Measured 2026-12-19: this job uploaded Nour.apk
-        # at 06:21:01, publish-platforms refused at 06:21:15 because the release carried no platform set, and
-        # the release went public by hand at 06:24:21 with no provenance line in its body - the step that
-        # writes that line lives in this job, which had already failed. The assets were the only thing left
-        # standing between a failed publish and a public release, and they were removed by nobody.
-        # So this step removes them. It touches a draft only: a public release's assets are immutable, and
-        # deleting one would be the damage this step exists to prevent.
+        # A release either exists complete or does not exist: this removes what the failed publish uploaded,
+        # so nothing half-built is left for a hand to finish. The reasoning and the draft guard live in the
+        # shared script, so every publish job that calls it behaves the same way.
         if: failure()
         shell: bash
         env:
           TAG: ${{ env.TAG }}
         run: |
-          set -uo pipefail
-          REPO="${{ github.repository }}"
-          RELID=$(gh api "repos/$REPO/releases?per_page=100" --paginate \
-                    --jq "[.[] | select(.tag_name == \"$TAG\")][0].id" 2>/dev/null || true)
-          if [ -z "$RELID" ] || [ "$RELID" = "null" ]; then
-            echo "NOTE: no release tagged $TAG was found, so there is nothing to remove and nothing was removed."
-            exit 0
-          fi
-          DRAFT=$(gh api "repos/$REPO/releases/$RELID" --jq '.draft' 2>/dev/null || echo unknown)
-          if [ "$DRAFT" != "true" ]; then
-            echo "NOTE: $TAG reads draft=$DRAFT, so nothing was removed. A public release keeps its assets and"
-            echo "      this step does not touch them; what went public is now a fact to report, not to undo."
-            exit 0
-          fi
-          REMOVED=0
-          for NAME in Nour.apk Nour.apk.txt Nour.apk.sha256; do
-            AID=$(gh api "repos/$REPO/releases/$RELID" --jq ".assets[] | select(.name == \"$NAME\") | .id" 2>/dev/null | head -1)
-            if [ -n "$AID" ]; then
-              gh api -X DELETE "repos/$REPO/releases/assets/$AID" >/dev/null 2>&1 \
-                && { echo "removed $NAME from the draft"; REMOVED=$((REMOVED+1)); } \
-                || echo "COULD-NOT-REMOVE: $NAME (asset $AID) is still on the draft - a hand could still promote it"
-            fi
-          done
-          echo "failed publish cleanup: $REMOVED asset(s) removed; $TAG is a draft and this job's failure left no"
-          echo "  half-built release behind. If a name above says COULD-NOT-REMOVE, that asset is still there."
+          bash tools/release/cleanup-failed-publish.sh "$TAG" --repo "${{ github.repository }}" \
+            --name Nour.apk --name Nour.apk.txt --name Nour.apk.sha256
 
       - name: Ask the download feed to rebuild
         shell: bash

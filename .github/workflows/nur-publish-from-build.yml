@@ -250,6 +250,15 @@ jobs:
           grep -qF "$BUILD_SHA" <<< "$BODY" || { echo "FAIL: the body of $TAG does not name $BUILD_SHA, which is the commit these bytes were built from"; exit 1; }
           echo "body after the write: one signing line, one provenance line naming $BUILD_SHA, one install line"
 
+      - name: A failed publish leaves nothing behind
+        # The same cleanup as the build lane: a publish job that failed takes back what it uploaded, so a
+        # half-built draft cannot be finished by hand. Draft only; a public release keeps its assets.
+        if: failure()
+        shell: bash
+        run: |
+          bash tools/release/cleanup-failed-publish.sh "$TAG" --repo "${{ github.repository }}" \
+            --name Nour.apk --name Nour.apk.txt
+
       - name: Ask the download feed to rebuild
         shell: bash
         env:
