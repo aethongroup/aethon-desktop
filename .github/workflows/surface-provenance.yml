@@ -89,7 +89,13 @@ jobs:
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # A PAT, not the workflow's own token. Most surfaces record in another repository - site-datum, orion-web,
+          # the eon tree - and secrets.GITHUB_TOKEN reaches aethon-desktop only. On 2026-12-19 that made every
+          # cross-repository read answer 404, which the check reported as "no record file there" and then condemned a
+          # deployment whose line was on site-datum's main. RELEASE_TOKEN is the cross-repository credential the rest
+          # of this fleet already uses; the check's own read now refuses to condemn anything when a repository cannot
+          # be read, and this stops the reads from failing in the first place.
+          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           rc=0
           # No pipeline: the default shell has no pipefail, so `node ... | tee` returns tee's status and the

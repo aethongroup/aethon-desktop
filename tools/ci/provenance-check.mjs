@@ -120,7 +120,20 @@ async function readRecord(ctx, repo, recordPath) {
      mistakes the fallback for a pin. */
   const ref = await ctx.http(`https://api.github.com/repos/${repo}/git/ref/heads/main`,
     { Authorization: `Bearer ${ctx.ghToken}`, Accept: 'application/vnd.github+json', 'cache-control': 'no-cache' });
-  const refSha = ref && ref.ok && ref.body && ref.body.object && ref.body.object.sha ? String(ref.body.object.sha) : '';
+  /* A REPOSITORY THIS TOKEN CANNOT READ IS NOT A REPOSITORY WITH NO RECORD. Measured 2026-12-19: this workflow
+     passed secrets.GITHUB_TOKEN, which reaches aethon-desktop and nothing else, so the ref request for the private
+     aethongroup/site-datum answered 404. The read was reported as "no record file in site-datum", the check fell
+     back to this repository's own record, did not find the line there, and printed "datumhq: ... which is not in
+     aethongroup/site-datum/tools/ci/surface-deployments.jsonl - something deployed outside the workflow" about a
+     deployment whose line had been on site-datum's main for fifteen minutes. The owner's path was named in a
+     verdict built from another repository's bytes, and the sentence was specific and wrong. So the repository read
+     is answered first, and an answer that is not 200 is unreadable - naming the repo and the status - never
+     "missing". */
+  if (!ref || !ref.ok) {
+    const st = (ref && ref.status) || 'nothing';
+    return { unreadable: `could not read ${repo} with this token - its ref request answered ${st}${st === 404 ? ' (a private repository this token cannot see answers 404, not 403)' : ''}`, repo, path: recordPath, pinned: false };
+  }
+  const refSha = ref.body && ref.body.object && ref.body.object.sha ? String(ref.body.object.sha) : '';
   /* THE PIN IS THE POINT, AND A FALLBACK IS NOT A READ. When the ref cannot be resolved the contents request
      falls back to main, which GitHub answers from a cache - and a cached copy of a record that has since moved
      reads exactly like a deployment nobody recorded. Measured on 2026-12-16 and again on 2026-12-17, and on
@@ -391,9 +404,20 @@ async function checkSurface(ctx, s) {
      record is read instead. Measured 2026-12-16: datumhq, aethongroup, aethon-eon, nur-bpc and datum-legal were
      all reported as "the deploy path does not write its record yet" while their lines sat in this repository's
      record, written minutes earlier by that clock. */
-  if (rec.missing && ctx.writerRepo && ctx.writerRepo !== s.repo) {
+  let recFrom = { repo: s.repo, path: s.record || ctx.recordDefault, fallback: false };
+  if ((rec.missing || rec.unreadable) && ctx.writerRepo && ctx.writerRepo !== s.repo) {
     const fromWriter = await readRecord(ctx, ctx.writerRepo, ctx.recordDefault);
-    if (fromWriter.rows && fromWriter.rows.some((r) => r.surface === s.surface)) rec = fromWriter;
+    if (fromWriter.rows && fromWriter.rows.some((r) => r.surface === s.surface)) {
+      rec = fromWriter;
+      /* A FALLBACK MAY CLEAR A SURFACE AND MAY NOT CONDEMN ONE. The writer's record is a clock's copy: it can show
+         that a deployment is recorded, and its silence about one proves nothing, because the owner may have
+         recorded it a second later in a file this read never saw. So `fallback: true` is carried and the red
+         below refuses to be printed from it. */
+      recFrom = { repo: ctx.writerRepo, path: ctx.recordDefault, fallback: true };
+    }
+  }
+  if (rec.unreadable) {
+    return { surface: s.surface, verdict: 'could-not-run', line: `${s.surface}: ${rec.unreadable}, so the deployment ${host.id} (${(host.commit || 'no commit').slice(0, 12)}) cannot be judged - this is a read that failed, not a deployment nothing recorded` };
   }
   if (rec.missing) {
     return { surface: s.surface, verdict: 'could-not-run', line: `${s.surface}: ${rec.missing}, so the deployment ${host.id} (${(host.commit || 'no commit').slice(0, 12)}) cannot be traced to a run - the deploy path does not write its record yet` };
@@ -446,8 +470,11 @@ async function checkSurface(ctx, s) {
   }
     const newest = rows.slice().sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')))[0];
     const has_ = newest ? `the record's newest entry is ${String(newest.deployment_id).slice(0, 12)} on ${String(newest.commit || '').slice(0, 12)} at ${newest.at}` : `the record holds no entry for ${s.surface} at all`;
-    const identity = await recordProvenance(ctx, s.repo, s.record, rec);
-    return { surface: s.surface, verdict: 'red', line: `${s.surface}: ${subject}, which is not in ${s.repo}/${s.record || ctx.recordDefault} - something deployed outside the workflow. ${has_}${identity}` };
+    if (recFrom.fallback) {
+      return { surface: s.surface, verdict: 'could-not-run', line: `${s.surface}: ${subject} has no line in ${recFrom.repo}/${recFrom.path}, which is this repository's clock record and not the owner's - the owner's ${s.repo}/${s.record || ctx.recordDefault} could not be read, so a missing line there is not established. ${has_}` };
+    }
+    const identity = await recordProvenance(ctx, recFrom.repo, recFrom.path, rec);
+    return { surface: s.surface, verdict: 'red', line: `${s.surface}: ${subject}, which is not in ${recFrom.repo}/${recFrom.path} - something deployed outside the workflow. ${has_}${identity}` };
   }
   /* A deployment recorded from a run that shipped and then failed is a red with a name: something is live that no
      successful run accounts for, and the line says which run and which step. */
@@ -785,7 +812,7 @@ async function main() {
     };
     const unpinnedVerdict = await checkSurface(staleCtx, { surface: 's-unpinned', project: 'p', repo: 'o/r', workflow: 'w.yml', doc: 'https://h/version.json' });
     if (unpinnedVerdict.verdict !== 'could-not-run') { bad++; console.log(`FAIL an unpinned record read produced ${unpinnedVerdict.verdict} about a missing line; absence cannot be established from a cached copy`); }
-    if (!/could not be pinned/.test(unpinnedVerdict.line)) { bad++; console.log('FAIL the unpinned verdict does not say the read could not be pinned, so nobody can tell it from a real miss: ' + unpinnedVerdict.line); }
+    if (!/could not be pinned|could not read/.test(unpinnedVerdict.line)) { bad++; console.log('FAIL the unpinned verdict does not say the read failed, so nobody can tell it from a real miss: ' + unpinnedVerdict.line); }
     const fallbackCtx = {
       ghToken: 't',
       http: async (url) => {
@@ -794,9 +821,30 @@ async function main() {
         return { ok: false, status: 404, body: 'unexpected ' + url };
       },
     };
+    /* AN UNRESOLVABLE REF IS A READ THAT FAILED, NOT A READ OF main. This case used to plant the opposite - a 404
+       on the ref fell back to ?ref=main and read whatever cache answered - and that is exactly how the datumhq red of
+       2026-12-19 was produced: site-datum answered 404 because this workflow's token cannot see it, the read fell
+       back, and the check condemned a deployment whose line was on site-datum's main. A repository this token
+       cannot read must say so. */
     const fellBack = await readRecord(fallbackCtx, 'o/r', 'rec.jsonl');
-    if (fellBack.ref !== 'main' || !(fellBack.rows || []).length) { bad++; console.log('FAIL an unresolvable ref did not fall back to main'); }
-    if (!String(await recordProvenance(fallbackCtx, 'o/r', 'rec.jsonl', fellBack)).includes('@main')) { bad++; console.log('FAIL the fallback is not named as main in the identity line'); }
+    if (!fellBack.unreadable) { bad++; console.log('FAIL an unresolvable ref was read as if it were a record; it must be unreadable, naming the repo and the status'); }
+    if (!/could not read o\/r with this token/.test(String(fellBack.unreadable))) { bad++; console.log('FAIL the unreadable read does not name the repository and the token: ' + fellBack.unreadable); }
+    /* AND A FALLBACK RECORD MAY NOT CONDEMN A SURFACE. The writer's clock record is a copy; its silence about a
+       deployment proves nothing about the owner's file. Planted with the writer's record holding an older line for
+       the same surface and no line for this deployment: the verdict must be could-not-run, not red. */
+    const fbCondemnCtx = {
+      ghToken: 't', account: 'acct', recordDefault: 'rec.jsonl', writerRepo: 'w/r',
+      http: async (url) => {
+        if (url.includes('/repos/o/r/git/ref/heads/main')) return { ok: false, status: 404, body: 'Not Found' };
+        if (url.includes('/repos/w/r/git/ref/heads/main')) return { ok: true, status: 200, body: { object: { sha: 'def456def456def456def456def456def456def4' } } };
+        if (url.includes('/repos/w/r/contents/rec.jsonl')) return { ok: true, status: 200, body: JSON.stringify({ surface: 's-fb', deployment_id: 'dep-old', commit: 'aaaa', run_id: 1, workflow: 'w.yml', at: '2026-12-16T17:07:20Z' }), etag: 'b' };
+        if (url.includes('/pages/projects/p/')) return { ok: true, status: 200, body: { result: [{ id: 'depnew', created_on: new Date(Date.now() - 30 * 60000).toISOString(), deployment_trigger: { metadata: { commit_hash: 'ffeeddccbbaa' } } }] } };
+        return { ok: false, status: 404, body: 'unexpected ' + url };
+      },
+    };
+    const fbVerdict = await checkSurface(fbCondemnCtx, { surface: 's-fb', project: 'p', repo: 'o/r', workflow: 'w.yml', doc: 'https://h/version.json' });
+    if (fbVerdict.verdict !== 'could-not-run') { bad++; console.log(`FAIL a fallback record condemned a surface (${fbVerdict.verdict}); the owner's file could not be read, so its silence proves nothing: ${fbVerdict.line}`); }
+    if (!/could not be read/.test(fbVerdict.line)) { bad++; console.log('FAIL the fallback verdict does not say the owner record could not be read: ' + fbVerdict.line); }
     /* The ownership rule, driven directly: a could-not-run surface with no owner is unowned, one with an owner
        and a future date is carried, and one whose date has passed is unowned again - which is the whole point of
        the date. */

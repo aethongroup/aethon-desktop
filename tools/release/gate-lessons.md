@@ -4264,3 +4264,24 @@ reads as someone covering something up:
 
   The common thread is worth one line of its own, because it is the thing to look for while writing the next
   check: A GREEN MUST BE A STATEMENT ABOUT THE THING, NOT ABOUT THE CODE PATH THAT RAN.
+
+  4. A RED WHOSE WORDS WERE NEVER CHECKED AGAINST THE THING THEY NAME.
+     Instances, all on 2026-12-19:
+       - provenance said "datumhq: the host is serving deployment 76e50c5c ..., which is not in
+         aethongroup/site-datum/tools/ci/surface-deployments.jsonl - something deployed outside the workflow" about a
+         deployment whose line had been on site-datum's main for fifteen minutes. The bytes behind the sentence came
+         from aethon-desktop's record: the token could not read the private owner repository, the read was reported as
+         "no record there", the check fell back to its own repository's clock record, and the message still printed the
+         owner's path. Specific, confident and wrong, which is worse than a check that did not run.
+       - the same day, reading site-datum's tools/deploy.sh for a record write and finding none, because the write
+         lives in the recorder the script calls. A grep that misses is not a script that does not record.
+       - and the build-id invariant, red for hours as COULD-NOT-RUN, turned out to be a real finding once it could
+         read: an unstamped tree. Its words changed meaning between one watch and the next and nobody noticed for two
+         hours, because "red" was treated as one thing.
+     Tell:     the sentence names a file, a deployment or a run that was not the thing actually read; or a grep with
+               no hits is reported as an absence in the artefact rather than an absence in the search.
+     Fix:      a verdict names the source its bytes came from, not the source it meant to read; a read that fails is
+               COULD-NOT-RUN and never a finding; a fallback copy may clear a surface and may never condemn one; and
+               when a grep is the instrument, say which pattern over which files produced nothing.
+     Rule:     "the host serves a deployment its repository does not record" may be printed only after that file has
+               been read. Not after a lookup failed.
