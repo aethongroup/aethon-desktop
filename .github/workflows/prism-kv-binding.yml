@@ -70,7 +70,11 @@ jobs:
           echo "== KV namespaces on the account"
           curl -sS -H "Authorization: Bearer $CF_API_TOKEN" "$api/storage/kv/namespaces?per_page=100" -o /tmp/ns.json -w 'http=%{http_code}\n'
           jq -e '.success == true' /tmp/ns.json >/dev/null || { echo "COULD-NOT-RUN: the namespace list answered $(jq -c '{errors}' /tmp/ns.json 2>/dev/null || echo nothing)"; exit 3; }
-          jq -r '.result[] | "  \(.id)  \(.title)"' /tmp/ns.json
+          jq -r '.result[] | "  id=\(.id) title=\(.title|tojson) supports_url_encoding=\(.supports_url_encoding // "?")"' /tmp/ns.json
+          # The ids alone are not a reading: a namespace with no title cannot be chosen by name, and choosing by
+          # position is how spend lands in a bucket nobody reads. If every title comes back empty, print the raw
+          # objects too, so the next reader has everything this call returned rather than a summary of it.
+          jq -c '.result[] | {id, title, supports_url_encoding}' /tmp/ns.json
           if [ "$MODE" != "apply" ]; then
             echo "report mode: nothing was written. Pass mode=apply with namespace_id to set the binding."
             exit 0
