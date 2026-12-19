@@ -1986,7 +1986,7 @@ jobs:
           test "$fn" = 200 || {
             echo "FAIL: $SITE/versions/ answered ${fn:-nothing} after following its redirect. It is a rule onto versions.json, so this deployment's _redirects is not live and no route on the site can be trusted."
             exit 1; }
-          head -c 1 /tmp/fn-versions.out | grep -qE '[\[{]' || { echo "FAIL: $SITE/versions/ answered 200 with something that is not a JSON document"; exit 1; }
+          case "$(head -c 1 /tmp/fn-versions.out)" in '['|'{') ;; *) echo "FAIL: $SITE/versions/ answered 200 with something that is not a JSON document"; exit 1;; esac
           # The path below is one of the six /dl rules the generated table holds, so it proves the table is
           # live without depending on the Worker: since 2026-12-13 only those six are static and every other
           # /dl path falls through to the Worker, which throttles a probing client with a 429 and would make
@@ -3113,7 +3113,7 @@ jobs:
               T="$(gh api "${u#https://api.github.com/}" --jq '.[].message' 2>/dev/null || true)"
               ANS="${ANS}${T}"$'\n'
             done
-            if [ -n "${ANS:-}" ] && printf '%s' "$ANS" | grep -qE 'COULD-NOT-RUN|COULD-NOT-MEASURE|UNMEASURED'; then
+            if [ -n "${ANS:-}" ] && grep -qE 'COULD-NOT-RUN|COULD-NOT-MEASURE|UNMEASURED' <<< "$ANS"; then
               echo "UNMEASURED: a job failed because it could not measure, not because what it measured was wrong. Its own sentence:"
               printf '%s\n' "$ANS" | grep -E 'COULD-NOT-RUN|COULD-NOT-MEASURE|UNMEASURED' | sed -n '1,5p' | sed 's/^/    /'
               echo "This run is neither a pass nor a failure. The hourly watch counts UNMEASURED on its own line, and an UNMEASURED older than a day is a defect in the instrument rather than in the product."

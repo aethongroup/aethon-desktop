@@ -251,7 +251,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          DEB=$(ls work/dist/*.deb | sed -n '1p'); APPIMG=$(ls work/dist/*.AppImage | head -1)
+          DEB=$(ls work/dist/*.deb | sed -n '1p'); APPIMG=$(ls work/dist/*.AppImage | sed -n '1p')
           mkdir -p out
           cp "$DEB" "out/CORTEX-Linux-$VERSION-amd64.deb"
           cp "$APPIMG" "out/CORTEX-Linux-$VERSION-x86_64.AppImage"

@@ -1397,7 +1397,7 @@ jobs:
                       tools/ci/lint-windows-image.py tools/ci/lint-workflow-needs.py \
                       tools/ci/lint-workflow-shape.py tools/ci/lint-job-permissions.py; do
             out=$(PYTHONPATH="$stub" python3 "$lint" 2>&1); got=$?
-            if [ "$got" = 3 ] && printf '%s' "$out" | grep -q 'COULD-NOT-RUN: PyYAML is not installed'; then
+            if [ "$got" = 3 ] && grep -q 'COULD-NOT-RUN: PyYAML is not installed' <<< "$out"; then
               echo "PASS self-test: $lint stops as could-not-run when yaml cannot be imported"
             else
               echo "FAIL self-test: $lint exited $got with '$out' when yaml could not be imported, so a tree with no yaml would read as a clean tree"
