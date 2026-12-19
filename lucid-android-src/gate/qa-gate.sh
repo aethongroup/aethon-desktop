@@ -137,7 +137,7 @@ adb_t shell am force-stop "$QA_PKG" > /dev/null 2>&1
 adb_t shell monkey -p "$QA_PKG" -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
 sleep 6
 set +e
-node tools/release/voice-play.mjs --cdp http://127.0.0.1:9222 --out "$OUT/voice-play.png" > "$OUT/voice-play.txt" 2>&1
+node tools/release/voice-play.mjs --cdp http://127.0.0.1:9222 --out "$OUT/voice-play.png" --variant "$QA_PKG (debuggable QA variant, not the release APK)" > "$OUT/voice-play.txt" 2>&1
 VP_RC=$?
 set -e
 sed 's/^/  /' "$OUT/voice-play.txt"

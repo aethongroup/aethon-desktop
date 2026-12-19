@@ -15,6 +15,10 @@ const opt = (k, d) => { const i = argv.indexOf('--' + k); return i >= 0 ? argv[i
 const CDP = opt('cdp', 'http://127.0.0.1:9222');
 const OUT = opt('out', '');
 const WANT = opt('voice', '');
+/* Which build was measured. The debuggable variant and the release APK are different builds of the same
+   tree - minified, signed and stripped differently - so a verdict that does not name its binary is a
+   verdict about an unnamed one. */
+const VARIANT = opt('variant', 'unnamed build');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function cnm(msg) { console.log(msg); }
@@ -143,16 +147,16 @@ if (OUT) {
   if (shot.result && shot.result.data) writeFileSync(OUT, Buffer.from(shot.result.data, 'base64'));
 }
 
-console.log(JSON.stringify({ voice: vp && vp.voice, bytes: vp && vp.bytes, mime: vp && vp.type,
+console.log(JSON.stringify({ variant: VARIANT, voice: vp && vp.voice, bytes: vp && vp.bytes, mime: vp && vp.type,
   duration: vp && vp.duration, playedTo: vp && vp.playedTo, started: vp && vp.started, ended: vp && vp.ended,
   error: vp && vp.error }, null, 1));
 
 const ok = vp && vp.bytes > 500 && /audio/.test(vp.type || '') && vp.duration > 0.5 && vp.started && vp.playedTo > 0.3;
 if (!ok) {
-  cnm('FAIL: the preview did not play - bytes=' + (vp && vp.bytes) + ' duration=' + (vp && vp.duration) +
+  cnm('FAIL (' + VARIANT + '): the preview did not play - bytes=' + (vp && vp.bytes) + ' duration=' + (vp && vp.duration) +
       ' started=' + (vp && vp.started) + ' playedTo=' + (vp && vp.playedTo) + ' error=' + (vp && vp.error));
   process.exit(1);
 }
-cnm('PASS: voice ' + vp.voice + ' - ' + vp.bytes + ' bytes of ' + vp.type + ', ' + vp.duration.toFixed(2) +
+cnm('PASS (' + VARIANT + '): voice ' + vp.voice + ' - ' + vp.bytes + ' bytes of ' + vp.type + ', ' + vp.duration.toFixed(2) +
     's of audio, played to ' + vp.playedTo.toFixed(2) + 's in the app itself');
 process.exit(0);
