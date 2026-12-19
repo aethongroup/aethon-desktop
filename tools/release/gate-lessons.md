@@ -4150,3 +4150,23 @@ reads as someone covering something up:
   RULE    A published release is never deleted or unpublished to fix an ordering. A tag with no release behind
           it is not that: it is a claim about a build nobody received, and a claim that blocks the honest cut.
           Record the read that proves it before deleting, and the read that proves it after.
+
+## 2026-12-19 - the Al-Mahdy page did not move under 1.0.29, and that was the guard doing its job
+
+  WHAT    After the 1.0.29 publish, its site-deploy dispatch failed on a missing `destination` input. I
+          dispatched `almahdy-site-deploy.yml -f destination=production` by hand (run 50451872775) to make
+          the page catch up with the release. It refused: "almahdy's web tree derives vfd5ae02 and
+          https://almahdy-store.pages.dev already serves v99bc06e, and both are labelled 1.0.29."
+  WHY     The tree's id is derived from the whole tree, and the only change since that deploy was
+          `almahdy-store-src/deploy.sh` (+11/-3, a CI script). Nothing a reader sees changed, but the
+          derived id did - so the deploy was refused rather than allowed to move user bytes under a
+          version that had already shipped.
+  STATE   The production page serves v99bc06e and the published APK carries v99bc06e in
+          assets/build-stamp.json: the app and the page name the same build, which is what 1.0.29 means.
+          The committed `almahdy-store-src/version.json` still reads vb09b8e0 and is stale; the next real
+          change to the page is what makes it agree, and it must carry a new label when it does.
+  RULE    A publish that ends by asking for a deploy is asking on the release's behalf, not on the tree's:
+          when the bytes on the page are already the bytes the APK carries, the honest answer to "deploy
+          again under the same number" is no. Do not re-dispatch it to turn a red step green. A derived
+          build id that covers CI scripts will differ from the deployed one for reasons no reader can see -
+          compare the deployed stamp against the artifact's stamp before concluding the page is behind.
