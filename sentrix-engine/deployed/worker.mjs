@@ -5415,6 +5415,7 @@ a.big{display:block;margin:6px auto 0;padding:16px 22px;font-size:17px;max-width
 <div class="hero"><a class="b big" id="hero" href="/dl" data-t>Download the app</a><div class="hsub" data-t>Latest version for your device, always.</div></div>
 <div class="grid">
 <section class="card" data-os="android"><h2>Android <span class="tag" data-t>real app</span></h2><p data-t>The latest version as a normal Android app file (APK).</p>
+<!-- Still the Worker host, deliberately: datum-dl.pages.dev carries no sentrix row at all (measured 2026-12-19: /dl/sentrix/android 404, and .products.sentrix is null in its versions.json), so moving this link would break the download rather than offload it. -->
 <a class="b" id="and-link" href="https://aethon-dl.aethongroup.workers.dev/latest/sentrix/android" data-t>Download for Android</a>
 <p class="meta" id="and-meta" hidden></p>
 <p class="meta" id="and-blocked" hidden data-t>Closed for now: the file the server serves is not the file the version feed describes, so the download is withheld until they match.</p>
