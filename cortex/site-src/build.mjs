@@ -73,6 +73,21 @@ execFileSync(process.execPath, [new URL('./tools/guard-bundle-freshness.mjs', im
 //
 // A tree that is not its commit cannot be labelled with that commit's id, so the build refuses to run
 // on one. The files this build writes are exempt: they are its output, not its input.
+//
+// MOVING THE VERSION IS THE ONE CASE THAT NEEDS THE ALLOWANCE, AND THIS IS HOW TO DO IT. The guard
+// exists to stop a build on somebody's half-edited tree, not to stop a version moving with its own
+// bytes - but a version bump is by definition a tracked change, so the front door is shut on the
+// one change that is always correct. On 2026-12-19 that cost three attempts and a stale tree.
+// The procedure, in one commit:
+//
+//   1. edit package.json's version
+//   2. CORTEX_ALLOW_DIRTY=1 node build.mjs     (it logs a warning: the id describes the bytes)
+//   3. git add package.json public/ && git commit
+//
+// That leaves one commit carrying the version, the regenerated output and the id they derive, which
+// is what the deploy and the pre-push rule both read. The allowance is not a way to commit a stale
+// tree: a commit whose version moved without its output is refused by the pre-push rule that reads
+// exactly that.
 const GENERATED = new Set(['public/app.js', 'public/sw.js', 'public/version.json', 'public/manifest-files.json', 'public/index.html', 'public/i18n-src.json']);
 const PLACEHOLDER = 'vplaceholder';
 
