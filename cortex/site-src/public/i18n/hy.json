@@ -1153,5 +1153,6 @@
  "visits on this device": "այցելություններ այս սարքում",
  "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX Բարձրորակ Հսկողություն և Սինխրոնիզացիա",
  "More actions": "Ավելի շատ գործողություններ",
- "More": "Ավելին"
+ "More": "Ավելին",
+ "This build of CORTEX cannot ask for this permission.": "Այս CORTEX բաղադրիչը չի կարող պահանջել այս թույլը:"
 }

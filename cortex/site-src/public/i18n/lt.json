@@ -1159,5 +1159,7 @@
  "Press again to erase everything on this device": "Spauskite dar kartą, kad ištrintumėte viską šiame įrenginyje",
  "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": "Privatumo politika ir naudojimo sąlygos, anglų ir arabų kalbomis.",
  "Turn on CORTEX in Notification access. If it is greyed out, open App info first: the three dots, then Allow restricted settings. Until then CORTEX shows only its own notifications.": "Įjunkite CORTEX per pranešimų prieigą. Jei jis yra pilkas, pirmiausia atidarykite programos informaciją: tris taškus, tada leiskite apriboti nustatymus.",
- "Turn on phone notifications - two screens": "Įjungti telefono pranešimus - du ekranai"
+ "Turn on phone notifications - two screens": "Įjungti telefono pranešimus - du ekranai",
+ "This build of CORTEX cannot ask for this permission.": "Šis CORTEX kūrimas negali prašyti tokio leidimo.",
+ "Press again to delete": "Spauskite dar kartą, kad ištrintumėte"
 }

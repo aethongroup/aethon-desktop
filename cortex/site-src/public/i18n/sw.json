@@ -1158,5 +1158,6 @@
  "Android 13 and newer keeps the next step greyed out until this is on, because CORTEX was installed from a file rather than from Play.": "Android 13 na baadaye inahifadhi hatua inayofuata mpaka hii iko juu, kwa sababu CORTEX iliwekwa kutoka kwa faili badala ya Play.",
  "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": "Tafuta hii na paneli itakuwa tupu: CORTEX inaonyesha taarifa zake mwenyewe tu, na hakuna kitu kutoka kwenye simu yako kinaweza kufikia.",
  "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": "Sera ya faragha na masharti ya matumizi, kwa Kiingereza na Kiarabu.",
- "Turn on CORTEX in Notification access. If it is greyed out, open App info first: the three dots, then Allow restricted settings. Until then CORTEX shows only its own notifications.": "Kuwezesha CORTEX katika upatikanaji wa taarifa. Ikiwa ni kijivu, kufungua maelezo ya programu kwanza: pointi tatu, kisha kuruhusu mipangilio ya kikomo."
+ "Turn on CORTEX in Notification access. If it is greyed out, open App info first: the three dots, then Allow restricted settings. Until then CORTEX shows only its own notifications.": "Kuwezesha CORTEX katika upatikanaji wa taarifa. Ikiwa ni kijivu, kufungua maelezo ya programu kwanza: pointi tatu, kisha kuruhusu mipangilio ya kikomo.",
+ "This build of CORTEX cannot ask for this permission.": "Muundo huu wa CORTEX hauwezi kuomba ruhusa hii."
 }

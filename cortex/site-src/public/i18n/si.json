@@ -1157,5 +1157,6 @@
  "Press again to erase everything on this device": "මෙම උපාංගය මත සෑම දෙයක්ම ඉවත් කිරීම සඳහා නැවත ක්ලික් කරන්න.",
  "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": "මෙම පින්තූරය හිස්වනු ඇත: CORTEX එහිම දැනුම් දීම පමණක් පෙන්වයි, ඔබේ දුරකථනයෙන් කිසිවක් එය ළඟා නොවේ.",
  "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": "පෞද්ගලිකත්ව ප්රතිපත්තිය සහ භාවිත කොන්දේසි, ඉංග්රීසි සහ අරාබි.",
- "Turn on phone notifications - two screens": "දුරකථන දැනුම් දීමනා වළක්වා ගැනීම - රූප දෙකක්"
+ "Turn on phone notifications - two screens": "දුරකථන දැනුම් දීමනා වළක්වා ගැනීම - රූප දෙකක්",
+ "This build of CORTEX cannot ask for this permission.": "මෙම CORTEX ගොඩනැගිල්ල මෙම අවසරය ඉල්ලන්නේ නැත."
 }

@@ -1159,5 +1159,6 @@
  "Press again to erase everything on this device": "Nospiediet vēlreiz, lai izdzēstu visu šajā ierīcē",
  "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": "Pārslēdziet to un panelis paliek tukšs: CORTEX rāda tikai savus paziņojumus, un nekas no jūsu tālruņa to nesasniedz.",
  "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": "Privātuma politika un lietošanas noteikumi, angļu un arābu valodā.",
- "Turn on CORTEX in Notification access. If it is greyed out, open App info first: the three dots, then Allow restricted settings. Until then CORTEX shows only its own notifications.": "Ieslēdziet CORTEX paziņojumu piekļuvē.Ja tas ir pelēks, vispirms atveriet lietojumprogrammas informāciju: trīs punktus, pēc tam Atļaut ierobežotus iestatījumus."
+ "Turn on CORTEX in Notification access. If it is greyed out, open App info first: the three dots, then Allow restricted settings. Until then CORTEX shows only its own notifications.": "Ieslēdziet CORTEX paziņojumu piekļuvē.Ja tas ir pelēks, vispirms atveriet lietojumprogrammas informāciju: trīs punktus, pēc tam Atļaut ierobežotus iestatījumus.",
+ "This build of CORTEX cannot ask for this permission.": "Šī CORTEX izveide nevar pieprasīt šo atļauju."
 }
