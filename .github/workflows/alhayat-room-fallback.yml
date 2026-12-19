@@ -118,7 +118,8 @@ jobs:
             return 1
           }
 
-          adb get-state 2>/dev/null | grep -qx device || could "the emulator is not answering adb"
+          ADBSTATE=$(adb get-state 2>/dev/null || true)
+          [ "$ADBSTATE" = "device" ] || could "the emulator is not answering adb"
           adb install -r "$APK" > /tmp/i.txt 2>&1 || { cat /tmp/i.txt; fail "FAIL: the published old build did not install on the guest"; exit 1; }
           BEFORE=$(version_code)
           [ -n "$BEFORE" ] || could "the package manager reported no versionCode for $PKG"

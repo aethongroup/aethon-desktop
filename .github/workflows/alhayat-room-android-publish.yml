@@ -306,7 +306,10 @@ jobs:
               echo "COULD-NOT-RUN: the APK this run built is not at $APK, so no device was asked to install anything - that is the build step, not the app"
               exit 3
             fi
-            if ! adb get-state 2>/dev/null | grep -qx device; then
+            # Captured, then compared: no pipe into grep -q can take SIGPIPE under pipefail, and a guest that
+            # stopped answering reads as an empty value rather than as a reader's exit code.
+            ADBSTATE=$(adb get-state 2>/dev/null || true)
+            if [ "$ADBSTATE" != "device" ]; then
               echo "COULD-NOT-RUN: the emulator is not answering adb, so the APK was never handed to a device - that is the runner, not the app"
               exit 3
             fi

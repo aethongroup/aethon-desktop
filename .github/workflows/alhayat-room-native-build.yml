@@ -274,7 +274,8 @@ jobs:
           say "classroom asset rows inside the APK: $(unzip -l "$APK" 2>/dev/null | grep -c 'assets/classroom.html' || true)"
           say "app.html asset rows inside the APK: $(unzip -l "$APK" 2>/dev/null | grep -c 'assets/app.html' || true)"
 
-          adb get-state 2>/dev/null | grep -qx device || could "the emulator is not answering adb, so the APK was never handed to a device - that is the runner, not the app"
+          ADBSTATE=$(adb get-state 2>/dev/null || true)
+          [ "$ADBSTATE" = "device" ] || could "the emulator is not answering adb, so the APK was never handed to a device - that is the runner, not the app"
           if ! adb install -r "$APK" > /tmp/install.txt 2>&1; then
             cat /tmp/install.txt
             fail "FAIL: the APK this run built did not install on the guest, so nothing was opened"
@@ -393,7 +394,9 @@ jobs:
               BAD="$BAD update-confirm"
               fail "FAIL: pressing the update line opened nothing that names the build; the guest is showing: $(texts)"
             fi
-            if timeout 40 adb logcat -d 2>/dev/null | grep -q "update download started"; then
+            ULOG=$(timeout 40 adb logcat -d 2>/dev/null); URC=$?
+            [ "$URC" = "0" ] || could "adb logcat did not answer (exit $URC), so whether the update started was not measured"
+            if grep -q "update download started" <<< "$ULOG"; then
               BAD="$BAD update-downloads-early"
               fail "FAIL: a download started while the confirmation was open, before anyone answered it"
             else
@@ -401,7 +404,9 @@ jobs:
             fi
             say_tap "later" "لاحقاً" "Later" || true
             sleep 1
-            if timeout 40 adb logcat -d 2>/dev/null | grep -q "update download started"; then
+            ULOG=$(timeout 40 adb logcat -d 2>/dev/null); URC=$?
+            [ "$URC" = "0" ] || could "adb logcat did not answer (exit $URC), so whether the update started was not measured"
+            if grep -q "update download started" <<< "$ULOG"; then
               BAD="$BAD update-later"
               fail "FAIL: Later started a download"
             else
@@ -411,14 +416,18 @@ jobs:
             sleep 2
             say_tap "update" "تحديث" "Update" || true
             sleep 10
-            if timeout 40 adb logcat -d 2>/dev/null | grep -q "update download started: 9.9.9-smoke"; then
+            ULOG=$(timeout 40 adb logcat -d 2>/dev/null); URC=$?
+            [ "$URC" = "0" ] || could "adb logcat did not answer (exit $URC), so whether the update started was not measured"
+            if grep -q "update download started: 9.9.9-smoke" <<< "$ULOG"; then
               GOT="$GOT update-start"
               say "the press started the download of the build it named"
             else
               BAD="$BAD update-start"
               fail "FAIL: pressing Update did not start the download - the log has no 'update download started' for 9.9.9-smoke"
             fi
-            if timeout 40 adb logcat -d 2>/dev/null | grep -q "update failed: failed download"; then
+            ULOG=$(timeout 40 adb logcat -d 2>/dev/null); URC=$?
+            [ "$URC" = "0" ] || could "adb logcat did not answer (exit $URC), so whether the update started was not measured"
+            if grep -q "update failed: failed download" <<< "$ULOG"; then
               say "the download failed and the updater reported which step failed"
             else
               BAD="$BAD update-failure"
@@ -520,7 +529,7 @@ jobs:
           if say_tap "الفصول" "Classroom"; then CLASS_TEXT=yes; fi
           CLASS_COORD=not-run
           if [ "$CLASS_TEXT" = no ]; then
-            XY=$(adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' | grep 'text="الفصول"' | sed -n '1p' | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1 | sed -E 's/[^0-9]+/ /g' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}')
+            XY=$(adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' | grep 'text="الفصول"' | sed -n '1p' | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | sed -n '1p' | sed -E 's/[^0-9]+/ /g' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}')
             if [ -n "${XY:-}" ]; then
               # The display, and whether that centre is inside it. A control below the fold still appears in
               # the dump with bounds outside the screen, and `adb shell input tap` with an off-screen y exits
@@ -617,7 +626,8 @@ jobs:
           if tap "message-field"; then adb shell input text "$APP_TEXT"; else say "  the message field did not answer"; fi
           # Only close the keyboard if one is actually up: a BACK press with no keyboard is a BACK press on
           # the screen, which leaves the room and makes the send tap fail for the wrong reason.
-          if adb shell dumpsys input_method 2>/dev/null | grep -q "mInputShown=true"; then
+          IMS=$(adb shell dumpsys input_method 2>/dev/null || true)
+          if grep -q "mInputShown=true" <<< "$IMS"; then
             adb shell input keyevent 4 >/dev/null 2>&1 || true
             sleep 1
           fi

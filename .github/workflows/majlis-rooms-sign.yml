@@ -170,7 +170,9 @@ jobs:
         run: |
           set -euo pipefail
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -qx "$NAME"; then
+            ASSETS=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'); ARC=$?
+          [ "$ARC" = "0" ] || could "the release $TAG could not be read (exit $ARC), so whether it already carries $NAME was not measured"
+          if grep -qx "$NAME" <<< "$ASSETS"; then
               echo "FAIL: $TAG already carries $NAME. A published asset is never replaced - a new build gets a new tag."; exit 1
             fi
             gh release upload "$TAG" "$SIGNED" --repo "$GITHUB_REPOSITORY" --clobber=false
