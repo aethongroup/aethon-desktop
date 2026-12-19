@@ -353,6 +353,11 @@ html[data-theme=dark] .abdmkl{display:inline-block}
    and the buttons behind them were unreachable. Now the strip scrolls under a 22px fade and the numbers
    never move. */
 #timeLabel,#tlInfo{flex:0 0 auto;background:var(--panel);border-inline-start:1px solid var(--line);padding-inline:8px}
+/* The timecode pair is a playhead and a duration in that order, and it is written as one string, so an
+   RTL paragraph reverses the two numbers on screen while the markup keeps them in order: Arabic showed
+   "0:04.0 / 0:00.0" where English showed "0:00.0 / 0:04.0". Numbers are not language, so the pair is
+   isolated to its own left-to-right run in every language. */
+#timeLabel{direction:ltr;unicode-bidi:isolate}
 /* The timeline keeps its left-to-right axis in every language, and #tlInner was already dir=ltr for that
    reason: time runs that way and flipping it would make the ruler fight the playhead. The scroller
    itself was still RTL, so on an Arabic page it opened at its far end and the sticky track-label
@@ -944,7 +949,7 @@ setTimeout(function(){var b=document.getElementById("prismOpenBoot");if(b&&b.par
     <button id="btnMark" title="Marker">◆</button>
     <button id="btnLoop" title="Loop">🔁</button>
    </div>
-    <span class="time" id="timeLabel">0:00.0 / 0:00.0</span>
+    <span class="time" id="timeLabel" dir="ltr">0:00.0 / 0:00.0</span>
   </div>
 
   <div id="panel">
