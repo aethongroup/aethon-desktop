@@ -1576,6 +1576,28 @@ function staleJson(body, why) {
   return r;
 }
 
+/* The newest-tag cross-check gets a bounded wait, because it is a cross-check and the answer is not.
+   Measured 2026-12-19: a cold /version spent 14.63s in TTFB while the same route answered in 0.077s warm -
+   the cold invocation paying the release-list read, whose own ceiling is 8000ms. A person's first click is
+   the one reading that matters, and it was the one paying for a check that cannot change the answer: the
+   document states the version this route serves, and the cross-check only decides whether to ADD
+   document_behind. So the row is served on the document's word, and the check gets 400ms to say otherwise;
+   past that the answer goes out marked cross_check "not_answered" - the same version, with the absence said
+   out loud instead of a document_behind:false nobody verified - and the read keeps running so the next
+   caller in this location finds it cached. */
+var CROSS_CHECK_BUDGET_MS = 400;
+var BOUNDED_TIMEOUT = { bounded_timeout: true };
+function bounded(p, ms) {
+  var t;
+  var timer = new Promise(function (resolve) {
+    t = setTimeout(function () { resolve(BOUNDED_TIMEOUT); }, ms);
+  });
+  return Promise.race([p, timer]).then(
+    function (v) { try { clearTimeout(t); } catch (e) {} return v; },
+    function (e) { try { clearTimeout(t); } catch (e) {} throw e; }
+  );
+}
+
 /* Timing for one read, only when a caller asked for it with ?trace=1.
    Written because two numbers that sum to an observed wait are still a coincidence until the log says
    which read spent them: 14.63s of TTFB on a cold /version fitted two 8-second ceilings exactly, and a
@@ -1637,7 +1659,25 @@ function describe(product, os, env, origin, refresh, memo, light) {
     /* The document answers only while it names the newest tag this family has. When it names an older
        one the document is behind, and an update check answered from it tells a person they are current
        when they are not - so that answer comes from the walk, which reads the tags themselves. */
-    return traced(env, "newest-tag", newestTagFor(env, repo, prefixes, refresh)).then(function (newest) {
+    var tagRead = traced(env, "newest-tag", newestTagFor(env, repo, prefixes, refresh));
+    return bounded(tagRead, CROSS_CHECK_BUDGET_MS).then(function (newest) {
+      if (newest === BOUNDED_TIMEOUT) {
+        /* The fallback serves the same row the document states, not a lesser one: the cross-check cannot
+           change the version this route serves, it only adds the document_behind flag, so what is missing
+           here is an annotation and never an answer. Saying that in the body is the difference between a
+           fast answer and a silent one - an update check that guessed "you are current" would be the one
+           lie this route must never tell, and cross_check "not_answered" is not that guess. */
+        try {
+          if (env && env.__ctx && env.__ctx.waitUntil) env.__ctx.waitUntil(Promise.resolve(tagRead).catch(function () {}));
+        } catch (e) {}
+        try {
+          if (env && env.__trace) env.__trace.push({ read: "newest-tag", ms: CROSS_CHECK_BUDGET_MS, outcome: "not_answered" });
+        } catch (e) {}
+        return jsonOut(Object.assign({}, row, {
+          cross_check: "not_answered",
+          cross_check_note: "the release list did not answer within " + CROSS_CHECK_BUDGET_MS + "ms, so this is the row the feed serves, answered without the newest-tag cross-check. That check cannot change the version served here - it only reports whether the document is behind - so the version is unchanged; document_behind is absent rather than false."
+        }), 200, refresh ? "no-store" : null);
+      }
       var behind = !!(newest && newest !== row.tag && documentIsBehind(newest, row.tag, prefixes));
       if (!behind) return jsonOut(row, 200, refresh ? "no-store" : null);
       /* The document is behind the release list. This route answers the document anyway, and names the

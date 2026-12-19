@@ -13,6 +13,7 @@ on:
     paths:
       - 'tools/release/datum-dl-worker/**'
       - 'tests/dl-route-families.mjs'
+      - 'tests/dl-cold-path-budget.mjs'
       - 'tests/dl-sentrix-fallback.mjs'
       - 'tests/dl-asset-binding.mjs'
       - 'tests/dl-asset-preference.mjs'
@@ -63,6 +64,8 @@ jobs:
           node-version: '20'
       - name: Ask the worker about the products it must not confuse
         run: node tests/dl-route-families.mjs
+      - name: A person's first click never waits on the cross-check behind it
+        run: node tests/dl-cold-path-budget.mjs
       - name: Legacy SENTRIX checks and downloads stay on the published IDENT row
         run: node tests/dl-sentrix-fallback.mjs
       - name: The versions table must stay well inside the subrequest ceiling
