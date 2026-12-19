@@ -90,11 +90,12 @@ export function applyPager(screen) {
     if (fixed !== 'auto') { const want = Math.max(2, Math.min(10, +fixed || 6)); pitch = Math.max(56, Math.min(sz[1], Math.floor(avail / want))); }
     wrap.style.setProperty('--pitch', pitch + 'px'); wrap.style.setProperty('--tile', Math.min(sz[0], pitch - 26) + 'px');
     /* One row is allowed, not two: on a short viewport the honest answer is a single row per page, and a
-       floor of two is what forces a row past the page's edge. rowCap is the measured correction below. */
+       floor of two is what forces a row past the page's edge. The measured correction is rowCaps, below,
+       applied per page in rowsOn. */
     const rowsFor = (extra) => {
       const byAuto = Math.floor((avail - extra) / pitch);
       const base = fixed === 'auto' ? byAuto : Math.min(+fixed || 6, byAuto);
-      return Math.max(1, Math.min(10, rowCap ? Math.min(base, rowCap) : base));
+      return Math.max(1, Math.min(10, base));
     };
     const wh = widgets ? (widgets.offsetHeight || 118) + 10 : 0;
     const rowsOn = (k) => Math.max(1, Math.min(rowsFor(k === 0 ? wh : 0), rowCaps[k] || 99));
