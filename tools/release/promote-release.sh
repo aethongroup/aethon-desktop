@@ -88,21 +88,20 @@ case "$RELID" in
     echo "  be located is a problem with this script or with the API."
     exit 2 ;;
 esac
-# --latest is a `gh release edit` flag and `gh api` does not have it: passing it through ended the publish
-# with "unknown flag: --latest" AFTER every check had passed, which is how lucid-android-v1.10.77 stayed a
-# draft on 2026-12-19 with its gates green. The API's spelling of the same thing is the make_latest field,
-# so the flag is translated here rather than forwarded.
-API_EXTRA=()
-MAKE_LATEST=false
-for _a in ${EXTRA[@]+"${EXTRA[@]}"}; do
-  case "$_a" in
-    --latest) MAKE_LATEST=true ;;
-    *) API_EXTRA+=("$_a") ;;
-  esac
-done
+# The flags the caller passed are translated by api-flags.sh, which has its own cases and refuses a flag
+# it does not know. Inline translation here is what shipped "--latest" to `gh api` and left a green release
+# as a draft on 2026-12-19.
 PATCH_ARGS=(-X PATCH "repos/$REPO/releases/$RELID" -F draft=false)
-[ "$MAKE_LATEST" = true ] && PATCH_ARGS+=(-F make_latest=true)
-[ "${#API_EXTRA[@]}" -gt 0 ] && PATCH_ARGS+=("${API_EXTRA[@]}")
+if [ "${#EXTRA[@]}" -gt 0 ]; then
+  if ! API_OUT=$(bash "$HERE/api-flags.sh" "${EXTRA[@]}"); then
+    echo "REFUSED: this script will not pass a flag to gh api that api-flags.sh does not know, so nothing was published."
+    exit 2
+  fi
+  if [ -n "$API_OUT" ]; then
+    mapfile -t API_EXTRA <<< "$API_OUT"
+    PATCH_ARGS+=("${API_EXTRA[@]}")
+  fi
+fi
 gh api "${PATCH_ARGS[@]}" > /dev/null
 # Read it back by id as well: `gh release view <tag>` resolves through the same tag endpoint and would report a
 # draft as absent even when it has just been published.
