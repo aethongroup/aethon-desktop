@@ -136,7 +136,7 @@ export function renderSettings(body) {
       <label class="fav-row"><span class="fav-name">${t('Lock screen')}</span><input type="checkbox" id="st-lock" ${lockEnabled() ? 'checked' : ''}></label>
       <button class="ghost small" id="st-lock-now">${t('Lock now')}</button>
       <h3>${t('Account')}</h3>
-      <p class="muted small">${t('Sign in to your DATUM account.')}</p>
+      <p class="muted small" id="st-account-line">${t('Sign in to your DATUM account.')}</p>
       <button class="cta small" id="st-signin">${t('Sign in')}</button>
       <h3>${t('Data')}</h3>
       <p class="muted small">${t('All CORTEX data in this build is stored in this browser only.')}</p>
@@ -145,6 +145,37 @@ export function renderSettings(body) {
     renderPerms(body.querySelector('#st-perms'));
     { const lc = body.querySelector('#st-lock'); if (lc) lc.onchange = () => store.set('lockScreen', lc.checked); const ln = body.querySelector('#st-lock-now'); if (ln) ln.onclick = () => window.__omniLock && window.__omniLock(); }
     { const sb = body.querySelector('#st-signin'); if (sb) sb.onclick = () => { try { window.AethonAuth.open(); } catch {} }; }
+    /* The row shows who is signed in, from the provider's answer rather than from whatever is in
+       storage: the same check the shared control makes, so "signed in" means one thing in both places.
+       A definite 401 leaves the row as it was; a network failure does too, because a check that could
+       not look must not claim a session or deny one. The avatar is initials in a circle - a rendering
+       decision, not a dependency - and a real image can replace it later. */
+    (function paintAccount() {
+      var line = body.querySelector('#st-account-line'), sb = body.querySelector('#st-signin');
+      var tok = null;
+      try { tok = localStorage.getItem('aethon_token'); } catch (e) { return; }
+      if (!tok || !line) return;
+      fetch('https://datumhq.pages.dev/api/auth/me', { headers: { Authorization: 'Bearer ' + tok }, cache: 'no-store' })
+        .then(function (r) { return r && r.ok ? r.json() : null; })
+        .then(function (d) {
+          if (!d || !(d.email || d.sub || d.id)) return;
+          var label = d.email || d.name || d.sub || '';
+          var local = String(d.email || d.name || '').split('@')[0].replace(/[^A-Za-z\u0600-\u06FF]/g, '');
+          var ini = local ? local.slice(0, 2).toUpperCase() : '';
+          var hue = 0; for (var i = 0; i < label.length; i++) hue = (hue * 31 + label.charCodeAt(i)) % 6;
+          var colours = ['#3b6cf6', '#0f9d58', '#c2410c', '#7c3aed', '#0e7490', '#b91c1c'];
+          var av = document.createElement('span');
+          av.setAttribute('aria-hidden', 'true');
+          av.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;' +
+            'font:600 12px/1 system-ui,sans-serif;color:#fff;margin-inline-end:8px;vertical-align:middle;background:' + colours[hue];
+          av.textContent = ini || 'D';
+          line.textContent = '';
+          line.appendChild(av);
+          line.appendChild(document.createTextNode(label));
+          if (sb) sb.hidden = true;
+        })
+        .catch(function () {});
+    })();
     body.querySelector('#st-lang').onclick = () => { document.getElementById('lang-modal').hidden = false; };
     body.querySelectorAll('[data-theme]').forEach(b => b.onclick = () => {
       store.set('theme', b.dataset.theme); store.set('accent', '');
