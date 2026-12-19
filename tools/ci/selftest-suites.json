@@ -204,6 +204,7 @@
     "tools/release/i18n_pack_diff.mjs",
     "tools/release/icon-gate.mjs",
     "tools/release/icon-png-check.py",
+    "tools/release/identity-for-tree.py",
     "tools/release/in-app-update-step.sh",
     "tools/release/latest-version-window.mjs",
     "tools/release/latest-version.sh",

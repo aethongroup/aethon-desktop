@@ -33,20 +33,31 @@ sh ../../tools/release/gate/web-parity.sh --own-page assets || exit 1
 # build is inside this APK" by reading a packaged document; without one the row is NOT MEASURED and a stale
 # APK is invisible rather than a mismatch. Values come from the payload and the build's own inputs - never
 # typed, never defaulted.
-python3 - "$VN" "$VC" > assets/build-identity.json <<'IDEOF'
+#
+# THE PRODUCT NAME IS NOT TYPED HERE. Measured 2026-12-19: this file wrote "product": "sentrix" and
+# "site": "https://sentrix.aethongroup.workers.dev" long after the product was renamed IDENT, and that
+# console address is a different surface from the app's own page - so the published 2.2.71 carried a name
+# that no longer exists and an address that is not this app's. A name written down in a second place
+# survives every rename. tools/release/identity-for-tree.py reads it from tools/release/products.json,
+# where the product key is the one name, and refuses when no product declares this tree.
+IDENTITY=$(python3 ../../tools/release/identity-for-tree.py --tree android/sentrix) || {
+  echo "FAIL: the product this tree belongs to is not named in tools/release/products.json, so the identity document would have to invent one"; exit 1; }
+echo "identity: $IDENTITY"
+python3 - "$VN" "$VC" "$IDENTITY" > assets/build-identity.json <<'IDEOF'
 import datetime, hashlib, json, subprocess, sys
-version, code = sys.argv[1], int(sys.argv[2])
+version, code, ident = sys.argv[1], int(sys.argv[2]), json.loads(sys.argv[3])
+product, site = ident["product"], ident["site"]
 page = open("assets/index.html", "rb").read()
 sha = hashlib.sha256(page).hexdigest()
 md5 = hashlib.md5(page).hexdigest()
 commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip() or "unknown"
 print(json.dumps({
-    "product": "sentrix",
+    "product": product,
     "commit": commit,
     "version": version,
     "versionCode": code,
-    "site": "https://sentrix.aethongroup.workers.dev",
-    "pageId": "sentrix/" + sha[:12],
+    "site": site,
+    "pageId": product + "/" + sha[:12],
     "pageStamp": "own-page/" + sha[:7],
     "pageMd5": md5,
     "pageSha256": sha,

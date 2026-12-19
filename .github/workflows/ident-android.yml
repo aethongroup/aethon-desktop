@@ -366,6 +366,28 @@ jobs:
             grep -q '^sha256=' /tmp/apk-build.txt || { echo "FAIL: $apk carries a build.txt with no sha256= line"; exit 1; }
             cat /tmp/apk-build.txt
           done
+      - name: The identity inside each APK names the product this tree belongs to
+        shell: bash
+        # Measured 2026-12-19: the published 2.2.71 carried "product": "sentrix" and the console's address,
+        # because android/sentrix/build.sh typed both into the document. The name now comes from
+        # tools/release/products.json through identity-for-tree.py, and this reads it back out of the
+        # package, because a file in a directory is not a file in an APK.
+        run: |
+          set -euo pipefail
+          WANT=$(python3 tools/release/identity-for-tree.py --tree android/sentrix) || {
+            echo "FAIL: no product in tools/release/products.json declares android/sentrix, so this build cannot say which product it belongs to"; exit 1; }
+          echo "declared: $WANT"
+          WP=$(printf '%s' "$WANT" | python3 -c 'import json,sys;print(json.load(sys.stdin)["product"])')
+          WS=$(printf '%s' "$WANT" | python3 -c 'import json,sys;print(json.load(sys.stdin)["site"])')
+          for apk in "$APK_STORE" "$APK_FULL"; do
+            unzip -p "$apk" assets/build-identity.json > /tmp/apk-identity.json 2>/dev/null || {
+              echo "FAIL: $apk carries no assets/build-identity.json, so nothing in its bytes says which product built it"; exit 1; }
+            GP=$(python3 -c 'import json;print(json.load(open("/tmp/apk-identity.json")).get("product") or "")')
+            GS=$(python3 -c 'import json;print(json.load(open("/tmp/apk-identity.json")).get("site") or "")')
+            [ "$GP" = "$WP" ] || { echo "FAIL: $apk names product '$GP' and this tree belongs to '$WP'"; cat /tmp/apk-identity.json; exit 1; }
+            [ "$GS" = "$WS" ] || { echo "FAIL: $apk names site '$GS' and $WP serves '$WS'"; cat /tmp/apk-identity.json; exit 1; }
+            echo "   $apk: product $GP, site $GS"
+          done
       - name: Both APKs carry the phone page derived from the live IDENT console
         shell: bash
         run: |
