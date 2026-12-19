@@ -115,6 +115,18 @@ jobs:
       - name: The bytes do not move under a version that did not
         run: bash tools/release/web-bytes-guard.sh alhayat-room
 
+      # THE FEED NEVER GOES LIVE HALF-BUILT. version.json is the update feed an installed app reads, and a
+      # row that names a version with no apk, no sha256 and no size is not a broken page - it is a phone that
+      # is offered an update it cannot download, with nothing on screen to say why. That reached the live host
+      # twice on 2026-12-19: 1.5.35's feed commit could not rebase onto main and the previous feed stayed up,
+      # and 1.5.36's version.json was served while its APK did not exist yet.
+      #
+      # tools/release/app-feed.mjs already refuses such a row and names each missing key; nothing ran it
+      # before this deploy. So the deploy refuses first, and the order that makes it pass is: publish the APK,
+      # which writes apk, sha256 and size in the same commit, and deploy the web after it.
+      - name: The feed this deploy would publish names bytes that exist
+        run: node tools/release/app-feed.mjs --file alhayat-room/app/version.json
+
       - name: Deploy the Worker
         # CF_API_TOKEN is the account's Worker deploy token, the one dl-worker-deploy.yml deploys aethon-dl
         # with. The repository's CLOUDFLARE_API_TOKEN is scoped to other services and answers "No access to
