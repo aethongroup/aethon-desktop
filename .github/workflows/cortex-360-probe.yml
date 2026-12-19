@@ -1,0 +1,90 @@
+name: CORTEX at 360 dp, and the trace when it stops answering
+# The device gate's 360 row says "not responding" and stops there. This probe answers the next
+# question: which frame blocked. It takes the same APK from a build run's artifact, puts the display
+# at 360 dp two ways (a live resize, and a cold start already at 360), and keeps the logcat window,
+# the accessibility tree, the ANR record and the /data/anr trace for each.
+#
+# This is a probe, not a gate: nothing here publishes, and its verdict is evidence for a person.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: The build run whose artifact holds the APK
+        required: true
+        type: string
+      artifact:
+        description: Artifact name from that run
+        required: true
+        type: string
+      cases:
+        description: A (live resize), B (cold start at 360), or AB
+        required: false
+        default: 'AB'
+        type: string
+      api_level:
+        description: API level of the emulator
+        required: false
+        default: '34'
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: cortex-360-probe-${{ github.sha }}
+  cancel-in-progress: true
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: harness
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "measuring $GITHUB_SHA"
+      - name: The APK that was built
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.run_id }}
+          name: ${{ inputs.artifact }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: apk
+      - name: Name it the way the probe looks for it
+        run: |
+          set -e
+          found=$(ls apk/CORTEX-*Android-*.apk 2>/dev/null | head -1)
+          test -n "$found" || { echo "FAIL: the artifact holds no CORTEX APK"; exit 1; }
+          cp "$found" .
+          sha256sum CORTEX-*Android-*.apk
+      - name: The package the APK declares
+        run: |
+          set -e
+          pkg=$(python3 cortex-android-src/gate-port/apk-package.py CORTEX-*Android-*.apk)
+          test -n "$pkg" || { echo "FAIL: the APK manifest gave no package id"; exit 1; }
+          echo "package: $pkg"
+          echo "$pkg" > apk-package.txt
+      - name: Two ways to 360 dp, measured
+        uses: ./.github/actions/android-emu
+        with:
+          script: |
+            APK=$(realpath CORTEX-*Android-*.apk | head -1) PKG=$(cat apk-package.txt) CASES='${{ inputs.cases }}' bash cortex-android-src/gate-port/at360.sh
+      - name: The evidence, whatever happened
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cortex-360-probe
+          path: |
+            ${{ github.workspace }}/ev/at360/
+          if-no-files-found: warn
+          retention-days: 7
