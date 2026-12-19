@@ -65,10 +65,23 @@ const DROPPED = /^\/dl\/\S+\s+https?:\/\/[^ ]*(?:workers\.dev|pages\.dev)\/gh\//
    datum link still died whenever the account's daily allowance was spent. The splat stays, last, as the
    fallback for a path nobody holds - it is no longer the answer for a path the feed knows.
    Order matters and the vendor says so: the first matching rule wins, so per-product lines come first. */
-const rules = () => [
+/* Every desktop app's update bridge asks /version/<product>/win, the short spelling, and this table only
+   ever answered the long one. Measured 2026-12-19 on the deployed host: /version/redline/windows answered
+   0.8.52 and /version/redline/win answered 404, for all nine products, while the Worker answered both
+   spellings with the same version. A shipped app cannot be edited, so the alias belongs here - in the file
+   that writes the deployed table, which is the one thing a request actually reads. The generator writes a
+   rule for the long spelling and nothing for the short one; a second producer is how the alias got lost the
+   first time, so it is written here and nowhere else. One line per product that has a windows route, taken
+   from the table itself rather than a list kept by hand. */
+const WIN_ALIAS = /^\/version\/([a-z0-9-]+)\/win\s/;
+const productsWithWindows = (current) => [...new Set(
+  [...String(current).matchAll(/^\/version\/([a-z0-9-]+)\/windows\s/gm)].map((m) => m[1]),
+)].sort();
+const rules = (current = '') => [
   // Same host, onto /dl, which is itself a static rule onto the release asset: one entry instead of 74,
   // and no Worker in the path of a download click.
   `/latest/* /dl/:splat 302`,
+  ...productsWithWindows(current).map((p) => `/version/${p}/win /version/${p}/windows 302`),
 ];
 /* Nothing the generator writes is superseded any more: /version, /sha256 and /latest are all facts the feed
    knows at generation time, and each one is written onto the release asset or onto our own document. The
@@ -119,7 +132,10 @@ export function applyRedirects(current) {
   /* A per-product /latest line is dropped rather than kept: the splat answers every one of them onto
      /dl, and a per-product line would beat the splat on the host that serves it. */
   const PER_PRODUCT_LATEST = /^\/latest\/(?!\*)\S+\s/;
-  const kept = lines.filter((l) => l.trim() !== '' && !COVERED.test(l) && !DROPPED.test(l) && !PER_PRODUCT_LATEST.test(l) && l !== MARK);
+  /* The short-spelling alias is regenerated from the table on every run, so an alias line is dropped here
+     rather than kept: keeping it would stack a second copy each time this script runs, and a duplicate
+     source line can never fire. */
+  const kept = lines.filter((l) => l.trim() !== '' && !COVERED.test(l) && !DROPPED.test(l) && !PER_PRODUCT_LATEST.test(l) && !WIN_ALIAS.test(l) && l !== MARK);
   const stale = lines.filter((l) => COVERED.test(l) || DROPPED.test(l) || PER_PRODUCT_LATEST.test(l));
   /* The /latest splat goes FIRST, not last. The host applies this table up to about the hundredth entry and
      drops the rest in silence - measured three times on 2026-12-13 and again on 2026-12-16, when the table
@@ -127,7 +143,7 @@ export function applyRedirects(current) {
      answered 404 on datum-dl.pages.dev for all 84 rows while /dl on the same host answered 302, because /dl is
      written earlier in the table. A rule that must always answer cannot sit where a growing table pushes it past
      the cut, and nothing per-product is left to beat it: the per-product /latest lines are dropped below. */
-  const body = [MARK, ...rules(), ...kept].join('\n');
+  const body = [MARK, ...rules(current), ...kept].join('\n');
   return { body: body.endsWith('\n') ? body : body + '\n', stale };
 }
 
@@ -160,6 +176,9 @@ function selfTest() {
   ok(out.some((l) => l.startsWith('/version/lucid/windows /version/lucid/windows.json 200')), 'the generated /version rule survives: the feed knows the answer, so no Function is in an update check');
   ok(out.some((l) => l.startsWith('/sha256/lucid/windows /sha256/lucid/windows.txt 200')), 'the generated /sha256 rule survives');
   ok(!out.some((l) => /^\/version\/\* /.test(l)), 'no /version splat to the Worker is written');
+  ok(out.includes('/version/lucid/win /version/lucid/windows 302'), 'the short spelling /version/<p>/win is written here, in the file that the deployed table actually comes from');
+  ok(out.filter((l) => l.startsWith('/version/lucid/win ')).length === 1, 'one alias line per product, not one per run: a duplicate source line can never fire');
+  ok(!out.some((l) => /^\/version\/(?!lucid\/win )/.test(l) && l.includes('/win ')), 'an alias is written only for a product that has a windows route, so no line points at a document that does not exist');
   ok(out.some((l) => l.startsWith('/dl/lucid/windows https://github.com/')), 'a /dl rule naming the release asset survives: with no _worker.js it is the only thing that answers the download');
   const doorFixture = fixture + '\n/dl/eon/windows https://datum-dl.pages.dev/gh/aethongroup/aethon-desktop/eon-desktop-v1.0.0/EON.exe 302';
   const doorOut = applyRedirects(doorFixture).body.split('\n');
@@ -209,7 +228,8 @@ export function overBudget(staticCount, dynamicCount) {
   return { staticCount, dynamicCount };
 }
 
-const { body, stale } = applyRedirects(readFileSync(file, 'utf8'));
+const generated = readFileSync(file, 'utf8');
+const { body, stale } = applyRedirects(generated);
 const allRules = body.split('\n').filter((l) => l.trim() && !l.startsWith('#'));
 const staticCount = allRules.filter((l) => STATIC_CODES.has((l.trim().split(/\s+/)[2] || '302'))).length;
 const ruleCount = allRules.length - staticCount;
@@ -225,9 +245,9 @@ writeFileSync(file, body);
 /* Read back what was written. A rule that silently failed to land is the failure this whole file
    exists to prevent, so the check is on the bytes on disk, not on the array we just built. */
 const written = readFileSync(file, 'utf8').split('\n').filter((l) => l.trim() !== '');
-const splat = rules()[0];
+const splat = rules(generated)[0];
 const firstRule = written[1];
-const missing = rules().filter((r) => !written.includes(r));
+const missing = rules(generated).filter((r) => !written.includes(r));
 if (written[0] !== MARK || missing.length || firstRule !== splat) {
   console.error('FAIL: the mirror rules did not land as written in ' + file + (missing.length ? ': missing ' + missing.join(', ') : '') + (firstRule !== splat ? ': the /latest rule is not the first rule, so a table that grows past the host cut would drop it and every /latest path would answer 404' : ''));
   process.exit(1);
