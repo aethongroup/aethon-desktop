@@ -1735,30 +1735,45 @@ jobs:
           # gate-exit.sh so this and the three other deploy paths cannot each invent their own.
           bash tools/release/gate-exit.sh "the deployment's /versions/ read-back" "$RB" /tmp/readback-versions.txt
 
-      - name: Both spellings of a version document answer the same thing
+      - name: The two hosts agree on the long spelling of a version document
         if: env.ALREADY_COVERED != '1'
-        # Every desktop app's update bridge asks /version/<product>/win. On 2026-12-19 that spelling answered
-        # 404 on this host for all nine products while the Worker answered it, and no check here noticed. This
-        # asks both spellings on the deployment this run made, follows the alias, and fails when they disagree
-        # - a 302 that lands on a different document is as broken as a 404, and only comparing the answers
-        # tells them apart.
+        # WHAT THIS COMPARES, AND WHY NOT THE SHORT SPELLING. The six updaters in this tree ask the long
+        # spelling - /version/<product>/windows - on the host each one is configured with: prism/desk-src,
+        # forge-desk-src, cortex/desk-src/updater.cjs, sentrix-desk-src/updater.js, lucid-desk-src and
+        # tools/desktop/shell/main.js all resolve a platform token of "windows" (or mac/mac-intel/linux).
+        # The short /win spelling answered 404 on this host on 2026-12-19 while the Worker answered it, and
+        # the step that used to sit here compared those two spellings - which passed by having nothing that
+        # asks either of them. It is replaced, not deleted: the short spelling stays in the redirect table
+        # until an installed build is opened and shown not to ask it, because an older release's bridge may
+        # still ask it and would break silently on a machine nobody can inspect.
+        # The invariant that can fail here is the mirror: the same document, the same version and the same
+        # sha256, from both hosts. A mirror that drifts sends a Windows machine to an installer the site
+        # does not offer, and the app's own updater would accept it as current.
         env:
           DEPLOYED_AT: ${{ env.DEPLOYED_AT }}
+          MIRROR: https://aethon-dl.aethongroup.workers.dev
         run: |
-          set -euo pipefail
-          : "${DEPLOYED_AT:?the deployment address is not set, so neither spelling can be asked}"
+          set -uo pipefail
+          : "${DEPLOYED_AT:?the deployment address is not set, so neither host can be asked}"
           bad=0
           for p in redline prism; do
-            long=$(curl -fsSL --max-time 30 "$DEPLOYED_AT/version/$p/windows?cb=$RANDOM" | jq -r '.version // empty' 2>/dev/null || true)
-            short=$(curl -fsSL --max-time 30 "$DEPLOYED_AT/version/$p/win?cb=$RANDOM" | jq -r '.version // empty' 2>/dev/null || true)
-            if [ -z "$long" ] || [ -z "$short" ]; then
-              echo "FAIL: $p - /windows said '${long:-nothing}' and /win said '${short:-nothing}' on $DEPLOYED_AT, so one of the two spellings does not answer."
+            here=$(curl -fsSL --max-time 30 "$DEPLOYED_AT/version/$p/windows?cb=$RANDOM" 2>/dev/null || true)
+            there=$(curl -fsSL --max-time 30 "$MIRROR/version/$p/windows?cb=$RANDOM" 2>/dev/null || true)
+            hv=$(printf '%s' "$here" | jq -r '.version // empty' 2>/dev/null || true)
+            tv=$(printf '%s' "$there" | jq -r '.version // empty' 2>/dev/null || true)
+            hs=$(printf '%s' "$here" | jq -r '.sha256 // empty' 2>/dev/null || true)
+            ts=$(printf '%s' "$there" | jq -r '.sha256 // empty' 2>/dev/null || true)
+            if [ -z "$hv" ] || [ -z "$tv" ]; then
+              echo "FAIL: $p - /version/$p/windows answered '${hv:-nothing}' on $DEPLOYED_AT and '${tv:-nothing}' on $MIRROR, so one of the two hosts is not answering."
               bad=1
-            elif [ "$long" != "$short" ]; then
-              echo "FAIL: $p - /windows says $long and /win says $short. The alias lands somewhere else, which is worse than a 404 because it looks like an answer."
+            elif [ "$hv" != "$tv" ]; then
+              echo "FAIL: $p - $DEPLOYED_AT says $hv and $MIRROR says $tv for /version/$p/windows. A mirror that drifts sends a Windows machine to an installer the site does not offer."
+              bad=1
+            elif [ -n "$hs" ] && [ -n "$ts" ] && [ "$hs" != "$ts" ]; then
+              echo "FAIL: $p - both hosts say version $hv and their sha256 differs: $hs here, $ts on the mirror."
               bad=1
             else
-              echo "ok $p: /win and /windows both answer $long"
+              echo "ok $p: both hosts answer $hv, sha256 $hs"
             fi
           done
           [ "$bad" = 0 ] || exit 1
