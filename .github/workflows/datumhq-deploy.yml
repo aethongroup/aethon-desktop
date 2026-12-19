@@ -99,6 +99,11 @@ jobs:
         working-directory: datumhq
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          # record-deployment asks the host which deployment is live, and that question needs the account
+          # id as well as the token. Without it the deploy landed and the record line did not: run
+          # 50479085962 shipped datum-account.js and datum-oauth.v1.js to datumhq and then reported
+          # "DEPLOY LANDED, NOT RECORDED", which is exactly the state a record exists to prevent.
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || '958e5017e0e74e6858938ea978382ae9' }}
           DEPLOY_LOG_DIR: ${{ runner.temp }}/deploy-logs
           # tools/deploy.sh runs two gates that read aethongroup/aethon-desktop's releases, drafts
           # included. Without a token that can see them the gate exits 3, "could not ask", and the
