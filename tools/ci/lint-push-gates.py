@@ -17,6 +17,13 @@ A declaration is written by hand and is allowed to be short, which is the point:
 workflows still to convert, and it can only shrink. A new whole-tree push gate fails this lint until someone
 writes an entry for it, and that entry is a decision someone made rather than something the lint inferred.
 
+A `paths:` filter on the push trigger counts as diff-scoped, because it is: the workflow does not run at all
+unless a file it grades changed, which is strictly narrower than a runtime diff and costs no job on the pushes
+it ignores. Measured 2026-12-19: four workflows already did exactly that (ident-button-depth-tests,
+lift-press-tests, page-vs-feed, proof-selftests) and this lint was counting them as whole-tree push gates.
+`paths-ignore` does not count: it runs on every push that touches anything else, which is the volume this
+rule exists to stop.
+
 Exit codes: 0 every push workflow is diff-scoped or declared; 1 an undeclared whole-tree push gate, or a
 stale entry naming a workflow that no longer triggers on push; 3 the tree could not be read.
 
@@ -51,8 +58,73 @@ def push_triggered(text):
     return False
 
 
+def push_tags_only(text):
+    """True when the push trigger fires on tags only, which is the release path rather than a per-push gate.
+
+    A tag is cut once and builds what it names: the whole tree is the subject, and there is no earlier commit
+    to scope against. That is the release path the rule above already exempts, arriving through `push` because
+    GitHub has no separate tag event. A trigger that names `branches:` as well is not this: the branch half
+    still runs on every push, so it needs a paths filter or a runtime diff like any other.
+    """
+    lines = text.split("\n")
+    in_on = False
+    push_indent = None
+    saw_tags = False
+    for line in lines:
+        if not in_on:
+            if re.match(r"^on:\s*$", line):
+                in_on = True
+            continue
+        if re.match(r"^[A-Za-z_]", line):
+            break
+        if push_indent is None:
+            m = re.match(r"^(\s+)push:\s*$", line)
+            if m:
+                push_indent = len(m.group(1))
+            continue
+        indent = len(line) - len(line.lstrip())
+        if line.strip() and indent <= push_indent:
+            break
+        if re.match(r"^\s+branches(_ignore)?:\s*(\[.*\])?\s*$", line):
+            return False
+        if re.match(r"^\s+tags:\s*(\[.*\])?\s*$", line):
+            saw_tags = True
+    return saw_tags
+
+
 def diff_scoped(text):
     return any(m in text for m in DIFF_MARKERS)
+
+
+def push_paths_filtered(text):
+    """True when the push trigger itself carries a `paths:` filter.
+
+    A trigger that names the paths it grades is diff-scoping done before the runner is ever asked for one: a
+    push that touches none of them starts no job at all. Only `paths:` counts. `paths-ignore` is the opposite
+    shape - it runs on every push except a few - and a `paths:` somewhere other than the push trigger (a
+    pull_request filter, say) does not narrow the push.
+    """
+    lines = text.split("\n")
+    in_on = False
+    push_indent = None
+    for line in lines:
+        if not in_on:
+            if re.match(r"^on:\s*$", line):
+                in_on = True
+            continue
+        if re.match(r"^[A-Za-z_]", line):  # the next top-level key ends the on: block
+            break
+        if push_indent is None:
+            m = re.match(r"^(\s+)push:\s*$", line)
+            if m:
+                push_indent = len(m.group(1))
+            continue
+        indent = len(line) - len(line.lstrip())
+        if line.strip() and indent <= push_indent:
+            break  # the next trigger under on:
+        if re.match(r"^\s+paths:\s*(\[.*\])?\s*$", line):
+            return True
+    return False
 
 
 def scan(root):
@@ -67,7 +139,8 @@ def scan(root):
         with open(path, encoding="utf-8", errors="replace") as fh:
             text = fh.read()
         if push_triggered(text):
-            out.append({"file": name, "diff_scoped": diff_scoped(text)})
+            out.append({"file": name,
+                        "diff_scoped": diff_scoped(text) or push_paths_filtered(text) or push_tags_only(text)})
     return out
 
 
@@ -133,6 +206,38 @@ def self_test():
         ("jobs:\n  x:\n    steps:\n      - run: echo push\n", False, "push inside a step"),
     ]:
         got = push_triggered(text)
+        if got != want:
+            ok = False
+            print(f"self-test FAILED: {label} read as {got}, expected {want}")
+
+    # The paths filter: a push trigger that names its paths is diff-scoped, and one that does not is not.
+    for text, want, label in [
+        ("on:\n  push:\n    branches: [main]\n    paths:\n      - 'a.mjs'\njobs:\n", True,
+         "a push trigger with a paths list"),
+        ("on:\n  push:\n    paths: ['a.mjs']\njobs:\n", True, "a push trigger with an inline paths list"),
+        ("on:\n  push:\n    branches: [main]\njobs:\n", False, "a push trigger with no paths filter"),
+        ("on:\n  push:\n    paths-ignore:\n      - 'docs/**'\njobs:\n", False,
+         "paths-ignore, which runs on everything else"),
+        ("on:\n  push:\n    branches: [main]\n  pull_request:\n    paths:\n      - 'a.mjs'\njobs:\n", False,
+         "a paths filter on pull_request only"),
+        ("on:\n  push:\n    branches: [main]\n# paths:\njobs:\n", False, "paths only in a comment"),
+    ]:
+        got = push_paths_filtered(text)
+        if got != want:
+            ok = False
+            print(f"self-test FAILED: {label} read as {got}, expected {want}")
+
+    case("a paths-filtered push workflow passes with no debt entry",
+         [{"file": "a.yml", "diff_scoped": True}], [], 0)
+
+    for text, want, label in [
+        ("on:\n  push:\n    tags:\n      - 'hub-v*'\njobs:\n", True, "a tag-only push trigger"),
+        ("on:\n  push:\n    branches: [main]\n    tags:\n      - 'hub-v*'\njobs:\n", False,
+         "branches and tags, where the branch half still runs on every push"),
+        ("on:\n  push:\n    branches: [main]\njobs:\n", False, "branches only"),
+        ("on:\n  push:\n    branches-ignore: [wip/**]\njobs:\n", False, "branches-ignore only"),
+    ]:
+        got = push_tags_only(text)
         if got != want:
             ok = False
             print(f"self-test FAILED: {label} read as {got}, expected {want}")

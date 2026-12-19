@@ -25,6 +25,12 @@ on:
   # is compared whenever main changes and, as well as the platform manages it, every hour as well.
   push:
     branches: [main]
+    # Scoped to the files whose change can change the answer: the pin itself and this workflow. A push
+    # that touches neither cannot make the comparison say anything new, and the schedule above is what
+    # catches datum-hub moving while this repository is quiet.
+    paths:
+      - 'tools/release/datum-hub.pin'
+      - '.github/workflows/hub-pin-drift.yml'
   workflow_dispatch:
 
 permissions:
