@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Tap the nth text field on screen, by its own bounds.
 
-    python3 tools/android/tap-field.py [--index 0] [--timeout 20] [--dump]
+    python3 tools/android/tap-field.py [--index 0 | --desc field:name] [--timeout 20] [--dump]
+
+--desc finds the field by its own content description, which is better than counting when the screen says
+which field is which: the Al-Hayat room's door names its two inputs "field:name" and "field:pin".
 
 A field has no label to tap. tools/android/tap-text.py finds a control by the words on it, and that is the
 right way to press a button - but a text input carries a placeholder, and a WebView does not expose a
@@ -27,12 +30,16 @@ def dump():
     return out.stdout
 
 
-def fields(xml):
+def fields(xml, desc=None):
     try:
         root = ET.fromstring(xml)
     except Exception:
         return None
-    return [n for n in root.iter("node") if "EditText" in (n.get("class") or "")]
+    nodes = [n for n in root.iter("node") if "EditText" in (n.get("class") or "")]
+    if desc:
+        named = [n for n in nodes if desc in (n.get("content-desc") or "")]
+        return named
+    return nodes
 
 
 def main():
@@ -40,15 +47,27 @@ def main():
     idx = 0
     if "--index" in args:
         idx = int(args[args.index("--index") + 1])
+    desc = None
+    if "--desc" in args:
+        desc = args[args.index("--desc") + 1]
     timeout = 20
     if "--timeout" in args:
         timeout = int(args[args.index("--timeout") + 1])
     deadline = time.time() + timeout
     while True:
-        nodes = fields(dump())
+        nodes = fields(dump(), desc)
         if nodes is None:
             print("COULD-NOT-RUN: the accessibility dump could not be parsed, so no field was tapped")
             return 3
+        if desc:
+            if nodes:
+                idx = 0
+            else:
+                if time.time() >= deadline:
+                    print("COULD-NOT-RUN: no text field carries the description %r after %ds" % (desc, timeout))
+                    return 3
+                time.sleep(1)
+                continue
         if len(nodes) > idx:
             b = nodes[idx].get("bounds") or ""
             m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", b)

@@ -125,31 +125,40 @@ jobs:
               *ادخل*|*Enter*) echo "    the door is on screen" ;;
               *) shot 02-no-door; fail "the door's own button was not on screen, so the app never got to the door" ;;
             esac
-            # TAP, WAIT, TYPE, AND READ IT BACK. On run 50543735065 the taps landed and the text did not: the
-            # door refused with "type your full name" and the walk stopped there with every other step working.
-            # A WebView takes focus a frame or two after the tap, and input text sent into that gap goes
-            # nowhere, so the field is read back after typing and typed once more if it is still empty.
-            type_into() {  # <field index> <text>
-              local idx=$1 text=$2 got
-              python3 tools/android/tap-field.py --index "$idx" --dump || return 3
-              sleep 2
-              adb shell input text "$text" >/dev/null 2>&1 || true
-              sleep 2
-              got=$(python3 tools/android/field-text.py --index "$idx")
-              if [ -z "$got" ]; then
-                echo "    field $idx read back empty after typing, tapping and typing once more"
-                python3 tools/android/tap-field.py --index "$idx" >/dev/null 2>&1 || true
+            # THE DOOR IS NATIVE, AND IT NAMES ITS OWN FIELDS: EntryScreen.java sets contentDescription
+            # "field:name" and "field:pin" on the two inputs, so the walk finds them by that rather than by
+            # counting. Run 50543735065 tapped both and the text still did not land: the frame carries "1" in
+            # the name field and "234" in the PIN, the first keystroke went to the field the keyboard had just
+            # left, and the door answered "type your full name". So each field is tapped, typed, read back,
+            # and the keyboard is put away before the next one is touched - the relayout it causes is what
+            # moved the next field out from under the tap.
+            hide_keyboard() {
+              if adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true'; then
+                adb shell input keyevent 4 >/dev/null 2>&1 || true   # BACK closes the keyboard while it is up
+                sleep 1
+              fi
+            }
+            type_into() {  # <content description> <text>
+              local desc=$1 text=$2 got attempt
+              for attempt in 1 2 3; do
+                python3 tools/android/tap-field.py --desc "$desc" || return 3
                 sleep 2
                 adb shell input text "$text" >/dev/null 2>&1 || true
                 sleep 2
-                got=$(python3 tools/android/field-text.py --index "$idx")
-              fi
-              echo "    field $idx now reads: $got"
-              [ -n "$got" ] || return 1
-              return 0
+                got=$(python3 tools/android/field-text.py --desc "$desc")
+                echo "    $desc attempt $attempt reads: $got"
+                [ -n "$got" ] && { hide_keyboard; return 0; }
+                hide_keyboard
+              done
+              return 1
             }
-            type_into 0 "saeed" || { shot 02-no-door; fail "the door's first field would not take the name"; }
-            type_into 1 "1234" || { shot 03-no-pin; fail "the door's second field would not take the PIN"; }
+            type_into field:name "saeed" || { shot 02-no-door; fail "the door's name field would not take a name after three tries"; }
+            type_into field:pin "1234" || { shot 03-no-pin; fail "the door's PIN field would not take four digits after three tries"; }
+            # The door's own refusal must be gone before its button is pressed, or the walk would photograph
+            # the door again and call it a room.
+            case "$(texts)" in
+              *"اكتب اسمك كامل"*|*"Write your full name"*) shot 03-refused; fail "the door still refuses the name after typing - the frame shows what it says" ;;
+            esac
             shot 04-filled
             tap "ادخل" || tap "Enter" || { shot 05-no-button; fail "the door's one button could not be found by its own label"; }
             sleep "$SETTLE"
