@@ -17,7 +17,12 @@
  *   exit 3  COULD-NOT-RUN: the live build could not be read, so nothing was compared
  *   exit 4  ALREADY COVERED: the live build is newer AND carries the same commit, so the live site
  *           already has this change and this run has nothing to publish. Not a failure: a sibling run
- *           of the same commit published after this one generated. A different commit is still exit 1.
+ *           of the same commit published after this one generated.
+ *   exit 5  SUPERSEDED: the live build is newer, it carries a DIFFERENT commit, and that commit is a
+ *           descendant of this run's - so a later generation already published a tree that contains
+ *           this change. Not a failure, and not a pass either: the caller says so in its own words.
+ *           A commit that cannot be shown to descend (unknown to this clone, or a different line of
+ *           history) is still exit 1, because an unknown lineage is exactly what this guard exists for.
  *
  * A live build that cannot be read is never a pass. The one case that is allowed through is a project
  * that has never been published, and that has to be said out loud with --first-deploy rather than
@@ -25,6 +30,7 @@
  * over a broken build is exactly the moment the comparison matters most.
  */
 import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 
 const args = process.argv.slice(2);
@@ -114,6 +120,32 @@ if (inWhen < liveWhen && live.commit && incoming.commit && live.commit === incom
   console.log(`  live:     generated ${live.generated}, commit ${live.commit}`);
   console.log('  A sibling run of the same commit published after this run generated its tree. Nothing is deployed and nothing is wrong.');
   process.exit(4);
+}
+
+if (inWhen < liveWhen && live.commit && incoming.commit && live.commit !== incoming.commit) {
+  /* A later generation has already published. On a linear main the later commit's tree contains this
+     run's change, so nothing is lost by standing down - but only when the lineage can be shown, because
+     "a later tree probably contains mine" is the assumption that publishes the wrong thing. Descendancy
+     is asked of git in this tree; a commit this clone does not have, or a different line of history,
+     answers "not established" and falls through to the refusal below. */
+  const known = (c) => /^[0-9a-f]{7,64}$/i.test(String(c || ''));
+  let descends = 'not established';
+  if (known(incoming.commit) && known(live.commit)) {
+    try {
+      execFileSync('git', ['merge-base', '--is-ancestor', incoming.commit, live.commit], { stdio: 'ignore' });
+      descends = 'yes';
+    } catch (e) {
+      descends = e && e.status === 1 ? 'no' : 'not established';
+    }
+  }
+  if (descends === 'yes') {
+    console.log('SUPERSEDED: a later generation has already published, and this run\'s commit is in its history, so the live page already carries this change.');
+    console.log(`  this run: generated ${incoming.generated}, commit ${incoming.commit}`);
+    console.log(`  live:     generated ${live.generated}, commit ${live.commit} (descendant of this run's commit)`);
+    console.log('  Nothing is deployed from this run, and nothing is wrong: the newer generation is live.');
+    process.exit(5);
+  }
+  console.log(`deploy guard: the live build is newer and carries a different commit, and descendancy is ${descends}, so this is judged by the ordering rule below.`);
 }
 
 if (inWhen < liveWhen) {
