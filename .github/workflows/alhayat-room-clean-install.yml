@@ -126,10 +126,18 @@ jobs:
             # EditText nodes in the same tree, so tools/android/tap-field.py taps them by their own bounds.
             # Presence, not a press: pressing the door's button with nothing typed is an error message, not a
             # step towards the room. The door's own word being on the glass is what says it drew.
-            case "$(texts)" in
-              *ادخل*|*Enter*) echo "    the door is on screen" ;;
-              *) shot 02-no-door; fail "the door's own button was not on screen, so the app never got to the door" ;;
-            esac
+            # THE DOOR GETS TIME, BECAUSE THE TREE THAT REPORTS IT LAGS THE SCREEN. Run 50552441867 redded here
+            # with an empty reading two seconds after a cold start: 01-door's own dump was empty too, and the
+            # same check passed on the run before. One reading of a tree that refreshes on its own clock is a
+            # race, not a measurement, so this waits for the door's word instead of reading once.
+            door_up=0
+            for i in $(seq 1 15); do
+              case "$(texts)" in
+                *ادخل*|*Enter*) door_up=1; echo "    the door is on screen (after ${i} reading(s))"; break ;;
+              esac
+              sleep 2
+            done
+            [ "$door_up" = "1" ] || { shot 02-no-door; fail "the door's own button was not on screen after 30s of readings, so the app never got to the door"; }
             # THE DOOR IS THE PAGE, AND ITS FIELDS HAVE NO NAME TO FIND THEM BY. Run 50544794475 looked for the
             # native door's "field:name" and the guest answered that no field carries it: the running door is
             # app.html in the WebView, so the fields are found by their order, which is the one thing that run
