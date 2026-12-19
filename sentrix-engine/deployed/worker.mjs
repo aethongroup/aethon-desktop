@@ -8049,16 +8049,6 @@ var handler = {
       }
       if (method === "GET" && path === "/health")
         return jsonResponse(200, { ok: true, engine: "sentrix-worker", version: VERSION2, apiKeyRequired: !!env.SENTRIX_API_KEY });
-      /* The same answer at the path a monitor is pointed at. /api/health used to fall through to the key
-         gate, so a monitor saw 401 - the body a wrong key gets - and could not tell "down" from "not
-         allowed". Nothing private is added here: exactly the three fields /health already publishes. */
-      if (method === "GET" && path === "/api/health")
-        return jsonResponse(200, { ok: true, engine: "sentrix-worker", version: VERSION2, apiKeyRequired: !!env.SENTRIX_API_KEY });
-      /* The same answer at the path a monitor is pointed at. /api/health used to fall through to the key
-         gate, so a monitor saw 401 - the body a wrong key gets - and could not tell "down" from "not
-         allowed". Nothing private is added here: exactly the three fields /health already publishes. */
-      if (method === "GET" && path === "/api/health")
-        return jsonResponse(200, { ok: true, engine: "sentrix-worker", version: VERSION2, apiKeyRequired: !!env.SENTRIX_API_KEY });
       if ((method === "GET" || method === "HEAD") && path === "/version")
         return jsonResponse(200, { version: VERSION2 });
       if (path === "/logout") {
