@@ -432,3 +432,4 @@
 {"surface":"datum-dl","deployment_id":"aa208550-49a2-447b-a5af-f490796da885","commit":"7c19ed24b1743080e4d61c66f793aa68a64aec93","run_id":50529835021,"workflow":"downloads-page.yml","at":"2026-12-19T19:59:05.780Z"}
 {"surface":"datum-dl","deployment_id":"e71a7217-b5b8-4505-b11f-7c801b5132b0","commit":"7c19ed24b1743080e4d61c66f793aa68a64aec93","run_id":50529834052,"workflow":"downloads-page.yml","at":"2026-12-19T20:04:29.847Z"}
 {"surface":"datum-dl","deployment_id":"ee921395-b177-4920-ac31-fd132c013b17","commit":"e72e977499629200e34805e48c921ef2f891bd48","run_id":50532978109,"workflow":"downloads-page.yml","at":"2026-12-19T20:17:47.491Z"}
+{"surface":"aethon-eon","deployment_id":"59a94550-2103-4e50-b3a1-6c16af721d56","commit":"99a5d369ecefdbcbc0435a03fa29d7054a323354","by":"host-watch","deployed_from":"aethongroup/eon","workflow":"heads","at":"2026-12-19T20:18:04.492Z"}
