@@ -125,37 +125,38 @@ jobs:
               *ادخل*|*Enter*) echo "    the door is on screen" ;;
               *) shot 02-no-door; fail "the door's own button was not on screen, so the app never got to the door" ;;
             esac
-            # THE DOOR IS NATIVE, AND IT NAMES ITS OWN FIELDS: EntryScreen.java sets contentDescription
-            # "field:name" and "field:pin" on the two inputs, so the walk finds them by that rather than by
-            # counting. Run 50543735065 tapped both and the text still did not land: the frame carries "1" in
-            # the name field and "234" in the PIN, the first keystroke went to the field the keyboard had just
-            # left, and the door answered "type your full name". So each field is tapped, typed, read back,
-            # and the keyboard is put away before the next one is touched - the relayout it causes is what
-            # moved the next field out from under the tap.
+            # THE DOOR IS THE PAGE, AND ITS FIELDS HAVE NO NAME TO FIND THEM BY. Run 50544794475 looked for the
+            # native door's "field:name" and the guest answered that no field carries it: the running door is
+            # app.html in the WebView, so the fields are found by their order, which is the one thing that run
+            # got right - it read "field 0 now reads: saeed" and "field 1 now reads: 1234" back off the glass.
+            # What it then did wrong was press the door's button with the keyboard still up: the button sits at
+            # y=772 and the keyboard's inset was 504px, so the tap went into the keyboard and the door never
+            # moved. So: type, read back, put the keyboard away, let the layout settle, and only then press.
             hide_keyboard() {
               if adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true'; then
                 adb shell input keyevent 4 >/dev/null 2>&1 || true   # BACK closes the keyboard while it is up
-                sleep 1
+                sleep 2
               fi
             }
-            type_into() {  # <content description> <text>
-              local desc=$1 text=$2 got attempt
+            type_into() {  # <field index> <text>
+              local idx=$1 text=$2 got attempt
               for attempt in 1 2 3; do
-                python3 tools/android/tap-field.py --desc "$desc" || return 3
+                python3 tools/android/tap-field.py --index "$idx" || return 3
                 sleep 2
                 adb shell input text "$text" >/dev/null 2>&1 || true
                 sleep 2
-                got=$(python3 tools/android/field-text.py --desc "$desc")
-                echo "    $desc attempt $attempt reads: $got"
+                got=$(python3 tools/android/field-text.py --index "$idx")
+                echo "    field $idx attempt $attempt reads: $got"
                 [ -n "$got" ] && { hide_keyboard; return 0; }
                 hide_keyboard
               done
               return 1
             }
-            type_into field:name "saeed" || { shot 02-no-door; fail "the door's name field would not take a name after three tries"; }
-            type_into field:pin "1234" || { shot 03-no-pin; fail "the door's PIN field would not take four digits after three tries"; }
-            # The door's own refusal must be gone before its button is pressed, or the walk would photograph
-            # the door again and call it a room.
+            type_into 0 "saeed" || { shot 02-no-door; fail "the door's name field would not take a name after three tries"; }
+            type_into 1 "1234" || { shot 03-no-pin; fail "the door's PIN field would not take four digits after three tries"; }
+            hide_keyboard
+            # The door's own refusal must be gone before its button is pressed, or the walk photographs the door
+            # again and calls it a room.
             case "$(texts)" in
               *"اكتب اسمك كامل"*|*"Write your full name"*) shot 03-refused; fail "the door still refuses the name after typing - the frame shows what it says" ;;
             esac
