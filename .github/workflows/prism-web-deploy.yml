@@ -44,6 +44,11 @@ on:
         required: false
         default: ''
         type: string
+      promote:
+        description: 'the word yes, and nothing else, to promote a push-triggered preview to production. A push previews and stops; production moves when a release exists for it.'
+        required: false
+        default: ''
+        type: string
       allow_older:
         description: 'the word rollback, and nothing else, to publish a build whose commit is not ahead of the published one. Any other value leaves the forward-only guard in place'
         required: false
@@ -257,8 +262,15 @@ jobs:
           # than a red that marks a good deploy as bad.
           echo "NOT PROVEN HERE: /api/health - a preview has no production bindings. It is read after the promote."
 
+      # A PUSH PREVIEWS; IT DOES NOT PROMOTE. Measured 2026-12-19: a push that carried two page fixes
+      # (an RTL timecode fix and a legibility fix) matched the path filter, deployed and promoted on its
+      # own, and moved production while the published APK carried the previous build - so the only way to
+      # land a fix was to spend a version number, and "land it, then cut" was impossible on this page.
+      # The gate refusing new bytes under a published label was right; the problem was that a fix could
+      # not land without also moving production. A push now stops at the preview, and production moves
+      # only when a release exists for it - a dispatch, or a promote after the cut.
       - name: "Promote: deploy, publish and prove the route"
-        if: steps.preview.outputs.noop == ''
+        if: steps.preview.outputs.noop == '' && (github.event_name == 'workflow_dispatch' || inputs.promote == 'yes')
         shell: bash
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
@@ -317,7 +329,7 @@ jobs:
       # leave prism-axd serving a build nothing accounted for. The deployment happened whether or not the proof
       # that follows it does, so the line is written first and the proof is what the red is for.
       - name: The ship's record line exists, and this step does not write one
-        if: steps.preview.outputs.noop == ''
+        if: steps.preview.outputs.noop == '' && (github.event_name == 'workflow_dispatch' || inputs.promote == 'yes')
         shell: bash
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
@@ -361,7 +373,7 @@ jobs:
           exit 3
 
       - name: /api/health answers as data, not as the shell page
-        if: steps.preview.outputs.noop == ''
+        if: steps.preview.outputs.noop == '' && (github.event_name == 'workflow_dispatch' || inputs.promote == 'yes')
         shell: bash
         run: |
           set -euo pipefail
@@ -387,7 +399,7 @@ jobs:
           bash tools/release/gate-exit.sh "PRISM's /api/health on the promoted site" "$rc" /tmp/prism-api-step.txt
 
       - name: The whole site, read back through the shared gate
-        if: steps.preview.outputs.noop == ''
+        if: steps.preview.outputs.noop == '' && (github.event_name == 'workflow_dispatch' || inputs.promote == 'yes')
         shell: bash
         # Four questions, not one: the API answers as data, the sign-in page loads the canonical
         # handler, a path that once served a local handler does not serve it now, and the served
@@ -402,7 +414,7 @@ jobs:
             --document ''
 
       - name: The page loads the pack for the language it offers
-        if: steps.preview.outputs.noop == ''
+        if: steps.preview.outputs.noop == '' && (github.event_name == 'workflow_dispatch' || inputs.promote == 'yes')
         shell: bash
         # A product can ship ninety-eight pack files that no code path reads. The served-i18n gate above
         # counts files and keys; this reads the rendered page in a real browser, with the language chosen
