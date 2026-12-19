@@ -125,15 +125,36 @@ jobs:
               *ادخل*|*Enter*) echo "    the door is on screen" ;;
               *) shot 02-no-door; fail "the door's own button was not on screen, so the app never got to the door" ;;
             esac
-            python3 tools/android/tap-field.py --index 0 --dump || { shot 02-no-door; fail "the door's first text field could not be tapped"; }
-            adb shell input text "saeed" || true
-            python3 tools/android/tap-field.py --index 1 --dump || { shot 03-no-pin; fail "the door's second text field could not be tapped after the name was typed"; }
-            adb shell input text "1234" || true
+            # TAP, WAIT, TYPE, AND READ IT BACK. On run 50543735065 the taps landed and the text did not: the
+            # door refused with "type your full name" and the walk stopped there with every other step working.
+            # A WebView takes focus a frame or two after the tap, and input text sent into that gap goes
+            # nowhere, so the field is read back after typing and typed once more if it is still empty.
+            type_into() {  # <field index> <text>
+              local idx=$1 text=$2 got
+              python3 tools/android/tap-field.py --index "$idx" --dump || return 3
+              sleep 2
+              adb shell input text "$text" >/dev/null 2>&1 || true
+              sleep 2
+              got=$(python3 tools/android/field-text.py --index "$idx")
+              if [ -z "$got" ]; then
+                echo "    field $idx read back empty after typing, tapping and typing once more"
+                python3 tools/android/tap-field.py --index "$idx" >/dev/null 2>&1 || true
+                sleep 2
+                adb shell input text "$text" >/dev/null 2>&1 || true
+                sleep 2
+                got=$(python3 tools/android/field-text.py --index "$idx")
+              fi
+              echo "    field $idx now reads: $got"
+              [ -n "$got" ] || return 1
+              return 0
+            }
+            type_into 0 "saeed" || { shot 02-no-door; fail "the door's first field would not take the name"; }
+            type_into 1 "1234" || { shot 03-no-pin; fail "the door's second field would not take the PIN"; }
             shot 04-filled
             tap "ادخل" || tap "Enter" || { shot 05-no-button; fail "the door's one button could not be found by its own label"; }
             sleep "$SETTLE"
             shot 06-room
-            ROOM=$(texts)
+            ROOM=$(texts) || ROOM=""   # texts() exits with its last pipeline stage; with -e that would end the walk
             echo "the room says: ${ROOM:-<nothing readable>}"
             timeout 60 adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || echo "COULD-NOT-RUN: no logcat within 60s" > "$OUT/logcat.txt"
             # A room that drew something is the pass; an empty view with a lone pill is the failure this lane
