@@ -229,15 +229,23 @@ async function verifyRun(ctx, repo, row) {
   if (!r) return `recorded, but the run it names (${row.run_id}) does not exist in ${candidates.join(' or ')}`;
   const fromElsewhere = usedRepo !== repo;
   if (!r.ok) return { unreadable: `the run lookup answered ${r.status || 'nothing'}: ${short(r.body)}` };
-  const run = r.body || {};
+  let run = r.body || {};
   /* A RECORD LINE CAN NAME A RUN THAT HAS NOT FINISHED. The recorder writes its line after it reads the upload
      back, and a deploy job that records and then keeps working leaves a line naming a run that is still going -
      a deployment nothing has judged yet, not a run that failed. Measured 2026-12-17: datumhq's newest line
      named run 49978986663, still in_progress, and the check answered "nothing successful deployed this" about
      a deploy that had not finished happening. Pending, with the run's state and how long it has been running. */
   if (run.status && run.status !== 'completed') {
-    const ageMin = ageMinutes(run.created_at);
-    return { named: `run ${row.run_id} is ${run.status}${ageMin === null ? '' : `, ${ageMin} minute(s) in`}, so the deployment it recorded has not finished - nothing to judge yet` };
+    /* THE DEPLOY IS STILL RUNNING, SO WAIT FOR IT RATHER THAN JUDGE IT. One re-read after it finishes is the
+       whole difference between "not judged yet" and a red that asks for a signature on a healthy surface. */
+    const finished = await waitForRunToFinish(ctx, usedRepo, row.run_id);
+    if (finished && finished.status === 'completed') {
+      run = finished;
+    } else {
+      const still = (finished && finished.status) || run.status;
+      const ageMin = ageMinutes((finished && finished.created_at) || run.created_at);
+      return { named: `run ${row.run_id} is ${still}${ageMin === null ? '' : `, ${ageMin} minute(s) in`}, so the deployment it recorded has not finished - nothing to judge yet` };
+    }
   }
   if (run.conclusion !== 'success') return `recorded, but run ${row.run_id} concluded ${run.conclusion || run.status}, so nothing successful deployed this`;
   const sameCommit = (a, b) => {
@@ -320,6 +328,27 @@ function short(v) {
    has waited; after PENDING_LIMIT_MINUTES the same state is reported as "the listener never ran", still
    could-not-run and still not a pass. Red is unchanged: no listener run at all, or a listener that refused. */
 const PENDING_LIMIT_MINUTES = 120;
+/* HOW LONG TO WAIT FOR A RUN THAT IS STILL GOING BEFORE CALLING A DEPLOYMENT UNJUDGED. A line naming a run that
+   is in progress is a deploy that has not finished, and the honest answer is to read the run again rather than to
+   report a state that clears itself. Measured 2026-12-20: surface provenance was red on datum-dl because its
+   deploy run 50553094012 was 24 minutes in, and the red then demanded an owner and an end date for a surface that
+   was perfectly healthy - the kind of red that teaches people to pre-sign acceptances. Ten minutes of waiting is
+   cheaper than that habit. The wait is tunable so the self-test does not sleep. */
+const PENDING_WAIT_SECONDS = Number(process.env.PROVENANCE_PENDING_WAIT_SECONDS || 600);
+const PENDING_POLL_MS = Number(process.env.PROVENANCE_PENDING_POLL_MS || 20000);
+/* Read a run again until it finishes, or until the wait is spent. Returns the run's body either way, so the caller
+   judges a finished run and reports the state of one that is still going. */
+async function waitForRunToFinish(ctx, repo, runId) {
+  const deadline = Date.now() + PENDING_WAIT_SECONDS * 1000;
+  let body = null;
+  for (;;) {
+    const res = await ctx.http(`https://api.github.com/repos/${repo}/actions/runs/${runId}`, { Authorization: `Bearer ${ctx.ghToken}`, Accept: 'application/vnd.github+json' });
+    if (res.ok) body = res.body || null;
+    if (body && body.status === 'completed') return body;
+    if (Date.now() + PENDING_POLL_MS > deadline) return body;
+    await new Promise((resolve) => setTimeout(resolve, PENDING_POLL_MS));
+  }
+}
 /* How young a deployment may be before "no record line" means anything. See the grace branch below. */
 const GRACE_MINUTES = 15;
 /* The age of a deployment in whole minutes, or null when its stamp cannot be read. Pure, so the self-test
@@ -444,7 +473,7 @@ async function checkSurface(ctx, s) {
       const waited = listener.ageMin >= PENDING_LIMIT_MINUTES
         ? `${who} has been ${listener.status} for ${listener.ageMin} minutes, past the ${PENDING_LIMIT_MINUTES}-minute limit, so nothing has written this line`
         : `pending: ${who} is ${listener.status}, waiting ${listener.ageMin} minute(s), so its line cannot be written yet`;
-      return { surface: s.surface, verdict: 'could-not-run', line: `${s.surface}: ${subject} and it is not in the record yet - ${waited}` };
+      return { surface: s.surface, verdict: 'could-not-run', waiting: listener.ageMin < PENDING_LIMIT_MINUTES, line: `${s.surface}: ${subject} and it is not in the record yet - ${waited}` };
     }
   /* TOO NEW TO JUDGE. A deployment younger than the grace window is not a finding: the ship writes its line
      after it has read the upload back, and a check that runs in between reports a deployment nobody has had
@@ -494,7 +523,7 @@ async function checkSurface(ctx, s) {
   }
   const why = await verifyRun(ctx, s.repo, row);
   if (why && why.unverified) return { surface: s.surface, verdict: 'unverified', line: `${s.surface}: ${why.unverified}` };
-  if (why && why.named) return { surface: s.surface, verdict: 'could-not-run', line: `${s.surface}: ${why.named}` };
+  if (why && why.named) return { surface: s.surface, verdict: 'could-not-run', waiting: true, line: `${s.surface}: ${why.named}` };
   if (why && why.unreadable) return { surface: s.surface, verdict: 'could-not-run', line: `${s.surface}: could not verify the run - ${why.unreadable}` };
   if (why) return { surface: s.surface, verdict: 'red', line: `${s.surface}: ${why}` };
   return { surface: s.surface, verdict: 'pass', line: `${s.surface}: ${isWorker ? `build ${host.id}` : `deployment ${host.id}`} is recorded and run ${row.run_id} succeeded on ${String(row.commit || '').slice(0, 12)}` };
@@ -743,6 +772,9 @@ function unverifiedUnaccepted(unverifiedVerdicts, declared) {
 function cnrUnowned(cnrVerdicts, declared) {
   const out = [];
   for (const v of cnrVerdicts) {
+    /* A deploy that is still running is waiting, not unreadable: it clears itself, so it asks nobody for a
+       signature. Only the states that will not clear on their own need an owner and a date. */
+    if (v.waiting) continue;
     const s = (declared || []).find((x) => x.surface === v.surface) || {};
     const owner = String(s.cnr_owner || '').trim();
     const until = String(s.cnr_until || '').trim();
@@ -767,6 +799,14 @@ async function main() {
       const ok = v.verdict === want;
       if (!ok) bad++;
       console.log(`${ok ? 'ok  ' : 'FAIL'} ${s.surface}: ${v.verdict} (wanted ${want}) - ${v.line}`);
+    }
+    /* A DEPLOY THAT IS STILL RUNNING IS WAITING, NOT UNOWNED. It is not a red that needs a signature: it is a
+       state that clears itself, so the owner-and-date rule must never fire on it. Measured 2026-12-20: surface
+       provenance was red on datum-dl for a deploy 24 minutes in, and asked for an acceptance on a healthy surface. */
+    for (const name of ['s-running', 's-deploying']) {
+      const v = await checkSurface(ctx, cfg.surfacesList.find((s) => s.surface === name));
+      if (!v.waiting) { bad++; console.log(`FAIL ${name} was not marked as waiting for a run that has not finished`); }
+      if (cnrUnowned([v], cfg.surfacesList).length) { bad++; console.log(`FAIL ${name} demanded an owner and a date for a deploy that is still running`); }
     }
     /* The two properties that matter more than the verdicts: an unreadable host is never a pass, and a
        hand-added id with no run behind it is never a pass. */
@@ -936,8 +976,8 @@ async function main() {
 
   const verdicts = [];
   for (const s of list) verdicts.push(await checkSurface(ctx, s));
-  const label = (verdict) => (verdict === 'pass' ? 'PASS' : verdict === 'red' ? 'FAIL' : verdict === 'unverified' ? 'UNVERIFIED' : 'COULD-NOT-RUN');
-  for (const v of verdicts) console.log(`${label(v.verdict)}: ${v.line}`);
+  const label = (verdict, v) => (verdict === 'pass' ? 'PASS' : verdict === 'red' ? 'FAIL' : verdict === 'unverified' ? 'UNVERIFIED' : (v && v.waiting) ? 'WAITING' : 'COULD-NOT-RUN');
+  for (const v of verdicts) console.log(`${label(v.verdict, v)}: ${v.line}`);
 
   /* THE TABLE: three columns per surface, because a build id without the run that produced it cannot be audited.
      Same readers as the verdicts above - the host document, the Pages deployment, the record - and the same
@@ -972,7 +1012,11 @@ async function main() {
     for (const r of rows) console.log(`| ${r.surface} | ${r.id || '-'} | ${r.commit ? r.commit.slice(0, 12) : '-'} | ${r.run} | ${r.verdict} |`);
   }
   const red = verdicts.filter((v) => v.verdict === 'red');
-  const cnr = verdicts.filter((v) => v.verdict === 'could-not-run');
+  /* A surface whose deploy run is still going is waiting, not unreadable: it is not a state anyone has to own,
+     because it clears itself. It is counted apart so the owner-and-date rule never asks for a signature on a
+     deploy that simply has not finished. */
+  const waiting = verdicts.filter((v) => v.verdict === 'could-not-run' && v.waiting);
+  const cnr = verdicts.filter((v) => v.verdict === 'could-not-run' && !v.waiting);
   const pass = verdicts.filter((v) => v.verdict === 'pass');
   /* Declared here, with the other three, because the summary line below counts it. It used to be declared
      forty lines further down, so the first line that mentioned it threw "Cannot access 'unverified' before
@@ -981,7 +1025,7 @@ async function main() {
      A check that cannot print its own summary has not finished measuring. */
   const unverified = verdicts.filter((v) => v.verdict === 'unverified');
   const na = verdicts.filter((v) => v.verdict === 'not-applicable');
-  console.log(`\n${pass.length} traced to a run, ${red.length} deployed outside their workflow, ${unverified.length} unverified, ${na.length} not applicable (a declared document the host does not serve yet), ${cnr.length} could not be read`);
+  console.log(`\n${pass.length} traced to a run, ${red.length} deployed outside their workflow, ${unverified.length} unverified, ${na.length} not applicable (a declared document the host does not serve yet), ${cnr.length} could not be read, ${waiting.length} still deploying (not judged yet)`);
   /* WHICH SURFACES THIS RUN COULD SEE AT ALL. Two runs holding different Cloudflare tokens measure different
      sets of projects, and their summary lines look like a disagreement when they are two different questions.
      Measured 2026-12-17: the same tree read with the Pages token said "6 traced", and the workflow's own

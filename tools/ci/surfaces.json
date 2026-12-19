@@ -54,7 +54,10 @@
       "repo": "aethongroup/site-datum",
       "workflow": "",
       "note": "measured 2026-12-16 12:39Z: the token DOES read this project - the provenance check reported its newest deployment 8663c204 on 872da494 - so the 2026-12-15 not_on_this_account note was a token that could not see it, and the clock records it like the others",
-      "recorded_by": "this repository's surface-record.yml watch job: it reads the host on a clock and appends the line here, because the workflow_run listener cannot see another repository's workflows at all"
+      "recorded_by": "this repository's surface-record.yml watch job: it reads the host on a clock and appends the line here, because the workflow_run listener cannot see another repository's workflows at all",
+      "cnr_owner": "the main agent (accepted in this file, 2026-12-20)",
+      "cnr_until": "2026-12-27",
+      "_cnr_note": "The host serves deployment 8663c204-674e-48b9-a27d-5e64c5294c3f on commit 872da4940fc5, made 2026-12-10T13:36:06Z - six days before this record's first line, so no line can attribute it. Attribution was tried before accepting: that commit exists only in aethongroup/site-datum (aethon-desktop answers 422 for it), and site-datum has zero workflow runs on it (checked 2026-12-20, actions/runs?head_sha=872da494, total_count 0), so no run anywhere made it. The record's own line for it is a host-watch line whose run_id is the surface clock's run, not a deploy. Accepted until 2026-12-27, then it is red again."
     },
     {
       "surface": "aethonforge",
