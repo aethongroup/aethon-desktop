@@ -39,16 +39,26 @@ done
 # judge <isDraft:true|false|unreadable> <requested> <outcome> <control-run> : prints the verdict, returns 0/1/3
 judge() {
   local draft=$1 requested=$2 outcome=$3 crun=$4
+  # ORDER MATTERS: a run that never asked to publish cannot have failed to publish. The order used to read the
+  # release first, so a build-only run against a tag that does not exist yet - which is every build-only run,
+  # because publish=false creates no release - ended in COULD NOT MEASURE and exited 3. Measured on
+  # lucid-android 1.10.80, run 50532715255: the APK was built and uploaded, the run did exactly what it was
+  # asked, and the verdict step failed it. Published-but-not-asked still reports PUBLISHED, so the message does
+  # not go quiet about a release that did go out.
+  if [ "$requested" != "true" ]; then
+    if [ "$draft" = "false" ]; then
+      echo "PUBLISHED: $TAG is not a draft"
+    else
+      echo "BUILD ONLY: publish was not asked for, so $TAG stays a draft and that is what this run did"
+    fi
+    return 0
+  fi
   if [ "$draft" = "unreadable" ] || [ -z "$draft" ]; then
     echo "COULD NOT MEASURE: the release's own isDraft could not be read, so whether this run published was not measured"
     return 3
   fi
   if [ "$draft" = "false" ]; then
     echo "PUBLISHED: $TAG is not a draft"
-    return 0
-  fi
-  if [ "$requested" != "true" ]; then
-    echo "BUILD ONLY: publish was not asked for, so $TAG stays a draft and that is what this run did"
     return 0
   fi
   if [ "$outcome" = "handed-off" ] && [ -n "$crun" ]; then
@@ -86,6 +96,10 @@ self_test() {
   t "a held draft fails" true true held "" 1 "nothing is running that will publish it"
   t "an unrecorded outcome on a draft fails" true true "" "" 1 "recorded no handoff outcome"
   t "an unreadable release is could-not-measure" unreadable true held "" 3 "COULD NOT MEASURE"
+  # The production shape: publish=false creates no release, so there is nothing to read, and the run still did
+  # exactly what it was asked. This case is the one that failed on run 50532715255 and is why judge() reads
+  # requested first.
+  t "a build-only run with no release to read still passes" unreadable false "" "" 0 "BUILD ONLY"
   ASSET=LUCID-1.10.73-release.apk; SHA=d53a72f7; REPO=o/n
   out=$(judge true true held "" 2>&1)
   printf '%s' "$out" | grep -q "lucid-signin-gate.yml" && printf '%s' "$out" | grep -q "lucid-control-gate.yml" \
@@ -93,7 +107,7 @@ self_test() {
   ASSET=; SHA=
   rm -rf "${T:-}"
   if [ $fails -gt 0 ]; then echo "SELF-TEST FAIL: $fails case(s)"; return 1; fi
-  echo "selftest: 8/8 case(s) behaved"
+  echo "selftest: 9/9 case(s) behaved"
   return 0
 }
 if [ "${SELF_TEST:-0}" = "1" ]; then self_test; exit $?; fi
