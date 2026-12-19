@@ -1453,6 +1453,14 @@ body.narrowside #desktop > .widget .dt{display:none}
         so the first card stayed sliced however the box was sized. Starting the content at the top puts the
         overflow where scrolling can reach it, and the first card is whole. */
      justify-content:flex-start;align-content:flex-start}
+/* AT A HEIGHT WHERE THE STACK CANNOT FIT, IT DROPS THINGS BY CHOICE. Bounded and snapped, the stack still cut
+   its own top and bottom at 844x300, because at that height the box is shorter than one card plus the control
+   row and the snap had nowhere to land. A panel that must cut something should cut it deliberately, so the
+   least essential parts leave in a fixed order - the control row first, then the notes card - and what remains
+   is whole at both ends. Measured at 844x300 and 844x260: before, the first card lost its title and the control
+   row was clipped by the frame; after, the system card is whole with its full border and nothing is cut. */
+@media (max-height:400px){#mxw #mxact{display:none}}
+@media (max-height:340px){#mxw #mxnote{display:none}}
 .mxw::-webkit-scrollbar{display:none}
 .mxw .mwc{scroll-snap-align:start}
 .mxw .mwc{padding:7px 10px;border-radius:12px;font-size:.72em;min-width:0}
