@@ -82,6 +82,25 @@ jobs:
           npx --yes wrangler@4 pages deploy /tmp/refusal --project-name=lucid-aethon --branch="$BRANCH" --commit-dirty=true 2>&1 | tee /tmp/dep.txt
           grep -qE 'Deployment complete|Success' /tmp/dep.txt || { echo 'FAIL: wrangler did not report a completed deployment'; exit 1; }
           SITE="https://$BRANCH.lucid-aethon.pages.dev"
+          # THE ALIAS HAS TO SERVE BEFORE ANYTHING IS GRADED ON IT. On 2026-12-19 (run 50493233705) wrangler
+          # reported a completed deployment and the alias answered 404 text/html to the probe seconds later,
+          # so the probe was never given its subject: it refused to grade (exit 3, which is right) and the
+          # whole run said nothing about the refusal path while reading as a product failure. The deploy is
+          # what has to prove it landed, here, before the probe is asked anything.
+          code=""; tries=0
+          for i in $(seq 1 30); do
+            tries=$i
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$SITE/" || echo 000)
+            [ "$code" = "200" ] && break
+            sleep 4
+          done
+          if [ "$code" != "200" ]; then
+            echo "FAIL: the preview alias $SITE never served the copy under test - $tries attempt(s) over about $((tries*4))s, last HTTP $code."
+            echo "      The probe was therefore never given its subject, so nothing about LUCID's refusal path was measured."
+            echo "      This is the deploy's failure, not the app's: the copy was built and uploaded, and the alias did not answer."
+            exit 1
+          fi
+          echo "the alias answers HTTP 200 after $tries attempt(s): $SITE"
           echo "SITE=$SITE" >> "$GITHUB_ENV"
           echo "deployed the broken copy at $SITE; nothing else reads it"
       - name: The refusal is visible, and the probe is shown to be able to fail
@@ -95,6 +114,14 @@ jobs:
           RC=${PIPESTATUS[0]}
           set -e
           echo "--- probe against the broken copy exited $RC"
+          # A probe that could not establish its own subject is its own verdict, and it must not read as a
+          # product failure: 3 means "I never proved I was talking to the copy under test", and the run list
+          # has to say that in one line, with the reason the probe gave, rather than leaving it to be dug out
+          # of the log beside a red that looks like LUCID refused wrongly.
+          if [ "$RC" = "3" ]; then
+            why=$(grep -m1 'COULD-NOT-RUN' /tmp/probe.txt 2>/dev/null || echo 'the probe gave no reason')
+            echo "::error title=the probe could not establish its subject::the refusal probe never proved it was talking to the copy under test, so nothing about LUCID's refusal path was measured. $why"
+          fi
           # The control: the same probe, same code, against a site where a provider answers. It must NOT
           # report PASS there, or the PASS above says nothing about the refusal path.
           # Each exit code is read on the line after its own command. The first version of this block ran the
