@@ -37,7 +37,7 @@ export function steps(text) {
   let indent = 0;
   for (const line of lines) {
     const m = /^(\s*)- name:\s*(.*)$/.exec(line);
-    if (m) { if (body !== null) out.push({ name, body }); name = m[2].replace(/^['"]|['"]$/g, ''); body = null; indent = m[1].length; continue; }
+    if (m) { if (body !== null) out.push({ name, body: body.join('\n') }); name = m[2].replace(/^['"]|['"]$/g, ''); body = null; indent = m[1].length; continue; }
     const r = /^(\s*)run:\s*\|/.exec(line);
     if (r) { body = []; indent = r[1].length; continue; }
     if (body !== null) {
@@ -84,6 +84,22 @@ function selfTest() {
   if (ok2.problems.some((p) => p.includes('says'))) { bad++; console.log('FAIL a step that prints its own sentence was reported'); }
   const ok3 = judge([mk('a.yml', { name: 'old step', run: 'x || rc=$?\nexit "$rc"' })], decl);
   if (ok3.problems.some((p) => p.includes('old step'))) { bad++; console.log('FAIL a named step was reported'); }
+  /* THE STEP IN THE MIDDLE OF A FILE. Every case above ends its step at EOF, where the reader closed the body
+     itself; a step followed by another `- name:` used to come back as an array of lines rather than one body,
+     so `body.includes('gate-exit.sh')` compared a string to an array and was false however the step was written.
+     That is how cortex-desk-publish.yml's publish step stayed red after it was routed through the adapter, and
+     why the self-test never saw it: no fixture had a second step after the one under test. */
+  const twoSteps = (first, second) => ({ file: 'c.yml', text:
+    `jobs:\n  j:\n    steps:\n      - name: ${first.name}\n        run: |\n${first.run.split('\n').map((l) => '          ' + l).join('\n')}\n` +
+    `      - name: ${second.name}\n        run: |\n          echo after\n` });
+  const midAdapter = judge([twoSteps(
+    { name: 'adapter middle', run: 'x || rc=$?\nbash tools/release/gate-exit.sh "l" "$rc" log' },
+    { name: 'after' })], decl);
+  if (midAdapter.problems.some((p) => p.includes('adapter middle'))) { bad++; console.log('FAIL a step in the middle of a file that goes through the adapter was reported'); }
+  const midRaw = judge([twoSteps(
+    { name: 'raw middle', run: 'x || rc=$?\nexit "$rc"' },
+    { name: 'after' })], decl);
+  if (!midRaw.problems.some((p) => p.includes('raw middle'))) { bad++; console.log('FAIL a step in the middle of a file that re-exits a code was not reported'); }
   const stale = judge([], decl);
   if (!stale.problems.some((p) => p.includes('old step'))) { bad++; console.log('FAIL a stale entry was not reported'); }
   console.log(bad ? `self-test: ${bad} case(s) wrong` : 'self-test: every case behaved');

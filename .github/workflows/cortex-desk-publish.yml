@@ -112,13 +112,16 @@ jobs:
             bash tools/release/publish-platforms.sh "$TAG" --repo "$GITHUB_REPOSITORY" > /tmp/publish-gate.txt 2>&1 || rc=$?
           fi
           cat /tmp/publish-gate.txt
-          case "$rc" in
-            0) echo "the release is public with every platform its family declares" ;;
-            # 3 is the publisher saying a declared platform is missing and the release does not name it. That is
-            # not a pass and not a crash: the release stays a draft, and the run says which of the two it was.
-            3) echo "::error::title=$TAG stays a draft::a platform the cortex-desktop family declares is missing from $TAG and the release's platform set does not name it, so nothing was published. Run annotate-platforms.sh with allow_missing, or wait for the missing leg."; exit 3 ;;
-            *) echo "::error::FAIL: publish-platforms refused to publish $TAG (exit $rc), so it stays a draft rather than going public with an incomplete set"; exit "$rc" ;;
-          esac
+          # THE PUBLISHER'S 3 IS NOT THIS REPOSITORY'S 3. Here 3 means "the gate could not look"; the publisher's
+          # 3 means it looked, found a platform the cortex-desktop family declares missing from this tag, and
+          # refused to publish. That is a fail with a named cause, so it is translated to 1 rather than passed to
+          # the adapter as a blind instrument - and the step goes through gate-exit.sh so the publisher's own
+          # last line reaches the annotation instead of a bare number.
+          if [ "$rc" = "3" ]; then
+            echo "the publisher refused: a platform the cortex-desktop family declares is missing from $TAG and the release's platform set does not name it, so nothing was published. Run annotate-platforms.sh with allow_missing, or wait for the missing leg."
+            rc=1
+          fi
+          bash tools/release/gate-exit.sh "$TAG is public with every platform its family declares" "$rc" /tmp/publish-gate.txt
 
       - name: The release says which commit built its bytes
         # Runs even when the publish did not: the record of what built these installers must exist whether the
