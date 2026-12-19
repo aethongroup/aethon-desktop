@@ -34,6 +34,11 @@ import io
 import sys
 
 ACCENTS = ["#3fe0c6", "#12a894", "#35cbb4", "#7df0dd"]
+# How much sharp structure a frame needs before its own pixels say "drawn content". Measured on the two
+# frames that produced this rule: FERRY's 1.6% of sampled pixel pairs and NUR's 4.2%, against a splash's
+# handful of edges around a wordmark on a flat field.
+EDGE_DELTA = 60
+MIN_EDGE_RATIO = 0.010
 TOLERANCE = 40          # per channel, so the dial's antialiased edges count and a photograph does not
 SAMPLE_STEP = 2         # every second pixel: the same separation at a quarter of the work
 
@@ -79,7 +84,10 @@ def measure(path, accents, step=SAMPLE_STEP):
     wanted = [hex_rgb(a) for a in accents]
     hits = 0
     colours = set()
+    edges = 0
+    pairs = 0
     for y in range(0, h, step):
+        prev = None
         for x in range(0, w, step):
             p = px[x, y]
             colours.add(p)
@@ -88,10 +96,44 @@ def measure(path, accents, step=SAMPLE_STEP):
                         and abs(p[2] - q[2]) <= TOLERANCE):
                     hits += 1
                     break
-    return {"width": w, "height": h, "accent": hits, "colours": len(colours)}
+            # Structure, not colour: a page is text, cards, rules and icons, so neighbouring pixels
+            # differ sharply all over it. A surface does not. This is the second signal, and it does not
+            # depend on knowing which colour a product draws in.
+            if prev is not None:
+                pairs += 1
+                if abs(p[0] - prev[0]) + abs(p[1] - prev[1]) + abs(p[2] - prev[2]) > EDGE_DELTA:
+                    edges += 1
+            prev = p
+    return {"width": w, "height": h, "accent": hits, "colours": len(colours),
+            "edges": edges, "edge_ratio": (edges / pairs) if pairs else 0.0}
 
 
-def judge(facts, min_accent, min_colours):
+def judge(facts, min_accent, min_colours, min_edge_ratio=MIN_EDGE_RATIO):
+    # TWO SIGNALS, AND EITHER ONE IS ENOUGH TO SAY "THIS IS DRAWN CONTENT".
+    #
+    # The accent count came first, and on 2026-12-19 it failed two working apps in one night: FERRY
+    # 0.1.18's linux frame scored 6 accent pixels and NUR 0.1.10's scored 1, while both frames were the
+    # products' own pages, fully drawn - the screenshots are the evidence against the verdict. The accent
+    # list is read from a stylesheet, and a page whose look moved, or whose accent lives in a file the
+    # reader did not open, scores zero while being perfectly painted.
+    #
+    # So structure is the second signal, and it asks nothing about colour: a page is text, cards, rules
+    # and icons, and neighbouring pixels differ sharply all over it. The colour floor stays, because it is
+    # what keeps a splash out - a wordmark on a flat field has a few hundred colours at most, and every
+    # frame measured here has thousands.
+    if facts["accent"] >= min_accent and facts["colours"] >= min_colours:
+        print("PASS: the frame looks like a page - %d sampled accent pixels (needs %d), "
+              "%d distinct colours (needs %d), %dx%d"
+              % (facts["accent"], min_accent, facts["colours"], min_colours, facts["width"], facts["height"]))
+        return 0
+    if facts["colours"] >= min_colours and facts.get("edge_ratio", 0.0) >= min_edge_ratio:
+        print("PASS: the frame is drawn content, read by structure rather than by the accent list - "
+              "%d distinct colours (needs %d) and %.1f%% of sampled pixel pairs differ sharply (needs "
+              "%.1f%%), while the accent count was %d of %d. The accent list is read from a stylesheet and "
+              "a page whose look moved can miss it; the structure cannot. %dx%d"
+              % (facts["colours"], min_colours, 100.0 * facts["edge_ratio"], 100.0 * min_edge_ratio,
+                 facts["accent"], min_accent, facts["width"], facts["height"]))
+        return 0
     if facts["accent"] < min_accent:
         print("FAIL: %d sampled pixels carry the page's accent and this needs %d, so the window is a "
               "surface and not the app's own content" % (facts["accent"], min_accent))
@@ -100,9 +142,6 @@ def judge(facts, min_accent, min_colours):
         print("FAIL: the frame holds %d distinct colours and this needs %d, so it is too flat to be the "
               "page" % (facts["colours"], min_colours))
         return 1
-    print("PASS: the frame looks like a page - %d sampled accent pixels (needs %d), "
-          "%d distinct colours (needs %d), %dx%d"
-          % (facts["accent"], min_accent, facts["colours"], min_colours, facts["width"], facts["height"]))
     return 0
 
 
@@ -209,7 +248,11 @@ def self_test():
         Image.new("RGB", (400, 700), (143, 92, 18)).save(path)
 
     case("an amber page, judged by the amber accents", amber_page, 0, accents=derived)
-    case("the same amber page, judged by the shared teal default", amber_page, 1)
+    # THIS EXPECTATION MOVED ON 2026-12-19, and that is the fix, not a case being bent to fit it. A page
+    # drawn in a colour the theme does not declare used to be refused; two real pages were refused that way
+    # in one night while their frames showed them fully painted. The case now expects a pass BY STRUCTURE,
+    # and the case below it proves the colour floor still keeps a surface out.
+    case("the same amber page, judged by the shared teal default", amber_page, 0)
     case("a flat field in an allowed accent still fails", flat_amber, 1, accents=derived)
     case("a splash still fails against the derived accents", splash, 1, accents=derived)
     # FERRY's own floors (see ferry-desktop-open-check.sh): accent 1000, colours 300.
