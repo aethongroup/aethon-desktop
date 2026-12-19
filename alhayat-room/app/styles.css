@@ -924,3 +924,74 @@ html[dir="rtl"] .send svg{transform:scaleX(-1)}
 }
 :where(button,a,[role="button"],[tabindex],summary):focus:not(:focus-visible){outline:none}
 ::-moz-focus-inner{border:0;padding:0}
+
+/* ---------- the file workspace ----------
+   A tree on the right, tabs and the editor on the left, and the console under both. The colours are the
+   code block's own (--k, --num, --fn, .str, .cm), so a file looks like the sample it replaced. */
+.ws{padding:0;overflow:hidden}
+.ws .ws-bar{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line-2);font-size:11px;color:var(--txt-55)}
+.ws .ws-bar .lbl{font-weight:600;color:var(--txt-80)}
+.ws .ws-bar .sp{flex:1}
+.ws .ws-bar .btn-sm{flex:0 0 auto;padding:4px 10px;font-size:10.5px;border-radius:9px}
+.ws .ws-bar .run{display:flex;align-items:center;gap:4px;color:var(--accent);font-weight:600;background:var(--accent-soft);border-radius:8px;padding:4px 9px;cursor:pointer;border:0}
+.ws .ws-bar .run svg{width:10px;height:10px}
+.ws .ws-bar .run.busy{opacity:.6;pointer-events:none}
+.ws .ws-body{display:flex;min-height:230px;direction:ltr}
+.ws .ws-tree{width:132px;flex:0 0 132px;border-right:1px solid var(--line-2);padding:8px 4px;overflow:auto;max-height:320px;direction:rtl}
+.ws .ws-dir,.ws .ws-file{display:flex;align-items:center;gap:5px;font-size:11.5px;padding:4px 6px;border-radius:7px;cursor:pointer;color:var(--txt-70);white-space:nowrap;overflow:hidden}
+.ws .ws-dir{color:var(--txt-55);font-weight:600}
+.ws .ws-file:hover,.ws .ws-dir:hover{background:var(--s2)}
+.ws .ws-file.on{background:var(--accent-soft);color:var(--accent)}
+.ws .ws-file span,.ws .ws-dir span{overflow:hidden;text-overflow:ellipsis}
+.ws .ws-x{margin-inline-start:auto;opacity:0;font-size:12px;padding:0 2px}
+.ws .ws-file:hover .ws-x{opacity:.6}
+.ws .ws-edit{flex:1;min-width:0;display:flex;flex-direction:column}
+.ws .ws-tabs{display:flex;gap:2px;padding:6px 6px 0;overflow:auto;border-bottom:1px solid var(--line-2);direction:ltr}
+.ws .ws-tab{display:flex;align-items:center;gap:6px;font-size:11px;padding:5px 9px;border-radius:8px 8px 0 0;color:var(--txt-55);cursor:pointer;white-space:nowrap;font-family:'JetBrains Mono',ui-monospace,monospace}
+.ws .ws-tab.on{background:var(--s3);color:var(--txt)}
+.ws .ws-tab b{opacity:.45;font-weight:400}
+.ws .ws-tab b:hover{opacity:1}
+.ws .ws-findbar{display:flex;align-items:center;gap:6px;padding:6px 8px;border-bottom:1px solid var(--line-2);background:var(--s1);direction:rtl}
+.ws .ws-findbar[hidden]{display:none}
+.ws .ws-findbar .btn-sm{flex:0 0 auto;padding:4px 9px;font-size:10.5px;border-radius:9px}
+.ws .ws-findbar input{flex:1 1 70px;min-width:0;background:var(--s2);border:1px solid var(--hair);border-radius:8px;padding:5px 8px;font-size:11.5px;color:var(--txt);outline:0}
+.ws .ws-findbar .ws-count{font-size:10.5px;color:var(--txt-55);min-width:34px;text-align:center}
+.ws .ws-code{position:relative;display:flex;flex:1;min-height:168px;background:var(--s1);direction:ltr;overflow:hidden}
+.ws .ws-gutter{flex:0 0 34px;padding:8px 6px 8px 0;text-align:right;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;line-height:1.7;color:var(--txt-40);background:var(--s1);overflow:hidden;user-select:none;white-space:pre}
+.ws .ws-layer{position:relative;flex:1;min-width:0}
+.ws .ws-hl,.ws .ws-ta{margin:0;padding:8px 10px;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;line-height:1.7;border:0;white-space:pre;tab-size:2;letter-spacing:0}
+.ws .ws-hl{position:absolute;inset:0;overflow:auto;color:#E8F1F6;pointer-events:none;scrollbar-width:none}
+.ws .ws-hl::-webkit-scrollbar{display:none}
+.ws .ws-ta{position:absolute;inset:0;width:100%;height:100%;resize:none;background:transparent;color:transparent;caret-color:var(--accent);outline:0;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--hair) transparent}
+.ws .ws-ta::-webkit-scrollbar{height:6px;width:6px}
+.ws .ws-ta::-webkit-scrollbar-thumb{background:var(--hair);border-radius:9px}
+.ws .ws-ta::-webkit-scrollbar-track{background:transparent}
+.ws .ws-ta::selection{background:rgba(47,158,143,.35);color:transparent}
+.ws .ws-hl .k{color:var(--accent)}
+.ws .ws-hl .num{color:#FFD08A}
+.ws .ws-hl .fn{color:#A8B8FF}
+.ws .ws-hl .str{color:#9BE3A8}
+.ws .ws-hl .cm{color:var(--txt-40);font-style:italic}
+.ws .ws-sug{position:absolute;z-index:5;background:var(--s4);border:1px solid var(--hair);border-radius:9px;padding:3px;display:flex;flex-direction:column;min-width:120px;box-shadow:0 8px 20px rgba(0,0,0,.35);direction:ltr}
+.ws .ws-sug span{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11.5px;padding:3px 7px;border-radius:6px;cursor:pointer;color:var(--txt-70)}
+.ws .ws-sug span.on{background:var(--accent-soft);color:var(--accent)}
+.ws .ws-out{margin:0;border-top:1px solid var(--line-2);padding:9px 12px;background:var(--s1);font-size:11.5px;direction:rtl}
+.ws .ws-out .lbl{font-weight:600;color:var(--txt-55);font-size:10.5px;display:block;margin-bottom:4px}
+.ws .ws-out pre{margin:4px 0 0;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11.5px;line-height:1.65;color:var(--txt);direction:ltr;text-align:left;white-space:pre-wrap;background:var(--s2);border:1px solid var(--line-2);border-radius:9px;padding:8px 10px;max-height:150px;overflow:auto}
+.ws .ws-out.bad pre{color:#FFB4A8}
+.ws .ws-frame{width:100%;height:180px;border:1px solid var(--hair);border-radius:8px;background:#fff}
+.ws .ws-hint{padding:7px 12px;border-top:1px solid var(--line-2);font-size:10.5px;color:var(--txt-40);direction:rtl}
+@media (max-width:420px){.ws .ws-tree{width:104px;flex-basis:104px}}
+/* the editor's colours in the light theme, taken from the code block's own light rules so a file reads the
+   same as the sample it replaced - white on white is the failure this prevents */
+html[data-theme="light"] .ws .ws-code{background:#F7FAFE}
+html[data-theme="light"] .ws .ws-hl{color:#1F2A3A}
+html[data-theme="light"] .ws .ws-gutter{background:#F7FAFE;color:rgba(31,42,58,.35)}
+html[data-theme="light"] .ws .ws-hl .k{color:var(--accent-strong)}
+html[data-theme="light"] .ws .ws-hl .num{color:#B26A00}
+html[data-theme="light"] .ws .ws-hl .fn{color:#3B5BDB}
+html[data-theme="light"] .ws .ws-hl .str{color:#1E7B3C}
+html[data-theme="light"] .ws .ws-hl .cm{color:#5D7280}
+html[data-theme="light"] .ws .ws-ta{caret-color:#1F2A3A}
+html[data-theme="light"] .ws .ws-bar .run{color:var(--accent-strong);border:1px solid rgba(15,95,85,.28)}
+html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}

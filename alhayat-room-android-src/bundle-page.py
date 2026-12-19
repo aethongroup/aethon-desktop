@@ -82,7 +82,7 @@ def main():
     html = html.replace('<link rel="manifest" href="manifest.webmanifest">', '')
     html = html.replace('brand/alhayat-centre.png', datauri('brand/alhayat-centre.png', 'image/png'))
 
-    for js in ('i18n.js', 'content.js', 'sim.js', 'code.js', 'explain.js', 'app.js'):
+    for js in ('i18n.js', 'content.js', 'sim.js', 'code.js', 'workspace.js', 'explain.js', 'app.js'):
         src = read(js).decode('utf-8')
         if js == 'app.js':
             old = ('const ROOM = LS.get("ah.room", location.protocol === "https:" ? '

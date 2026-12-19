@@ -509,20 +509,8 @@ function viewRoom() {
         return `<div class="pi"><span class="av ${p.id === state.room.me ? "w" : ""} ${pp ? "has" : ""}">${pp ? `<img src="${pp}" alt="">` : initialOf(p.name)}${p.id === state.room.me ? '<i class="adot"></i>' : ""}</span><span class="pn" dir="auto">${p.name}</span></div>`;
       }).join("")
     : `<span class="pn">${t(state.room.connected ? "room_empty" : "room_offline")}</span>`}</div>
-  <section class="card">
-    <div class="tabs"><span class="on">main.js</span><span>index.html</span><span class="sp"></span>
-      <span class="run" id="runBtn">${I.play}${t("run")}</span></div>
-    <div class="code" dir="ltr">
-      <div class="cl"><span class="ln">1</span><span class="ct"><span class="k">const</span> n = <span class="num">5</span>;</span></div>
-      <div class="cl"><span class="ln">2</span><span class="ct"><span class="k">for</span> (<span class="k">let</span> i = <span class="num">1</span>; i &lt;= n; i++) {</span></div>
-      <div class="cl"><span class="ln">3</span><span class="ct">  console.<span class="fn">log</span>(i * i);</span></div>
-      <div class="cl"><span class="ln">4</span><span class="ct">}</span></div>
-      </div>
-  </section>
-  <section class="expl"><span class="lbl">${t("explain")}</span>
-    <p dir="auto">${(window.EXPLAIN ? window.EXPLAIN.explain("const n = 5;\nfor (let i = 1; i <= n; i++) {\n  console.log(i * i);\n}", "javascript", state.lang).summary : "")}</p></section>
-  <div class="out"><span class="lbl">${t("console")}</span><div class="vals" id="vals"><span class="hint">${t("console_idle")}</span></div></div>
-  ${(() => {
+  <div id="wsHost"></div>
+  ${window.CONTENT ? (() => {
     const tg = resumeTarget();
     if (!tg) return "";
     const got = Object.keys((state.progress[tg.lesson.id] || {}).ex || {}).length;
@@ -533,10 +521,10 @@ function viewRoom() {
       <div class="bar"><i style="width:${Math.round((got / tg.lesson.ex.length) * 100)}%"></i></div>
       <button class="btn-sm" style="width:100%;margin-top:10px" data-go="lesson/${tg.lesson.id}">${t("open_lesson")}</button>
     </section>`;
-  })()}
+  })() : ""}
   <section class="sect">
     <div class="sect-h"><h2>${t("subjects")}</h2><span>${t("subjects_hint")}</span></div>
-    ${window.CONTENT.subjects.map((s) => {
+    ${window.CONTENT ? window.CONTENT.subjects.map((s) => {
       const st = subjectStats(s);
       return `<button class="subj" data-go="subject/${s.id}">
         <span class="ic p${s.id}">${window.APPICON(s.id, 30) || s.code}</span>
@@ -544,7 +532,7 @@ function viewRoom() {
           <span class="bar"><i style="width:${st.pct}%"></i></span>
           <small class="snext">${st.done}/${st.total} ${t("lessons")} · ${t("next_lesson")}: <b dir="auto">${tt(st.next.title)}</b></small></span>
         <span class="ar">${fwdArrow()}</span></button>`;
-    }).join("")}
+    }).join("") : `<div class="pn" style="margin-top:6px">${t("ws_loading_course")}</div>`}
   </section>
   <section class="card share">
     <div class="share-h">
@@ -1077,6 +1065,13 @@ function render() {
   document.documentElement.setAttribute("data-simstyle", LS.get("ah.simstyle", "t1"));
   document.documentElement.setAttribute("data-btns", LS.get("ah.btns", "5"));
   const view = document.getElementById("view");
+  /* A shell without its view is a shell from another build, and every line below writes into it. Returning
+     here rather than throwing keeps that state where the boot can see it: drawFirstScreen finds no view, and
+     says the sentence into the body instead of leaving a gradient. */
+  if (!view) {
+    state.renderError = { route: state.route, message: "this shell has no #view, so there is nowhere to draw" };
+    return;
+  }
   let html = "";
   /* A view is never left empty. Two things used to be able to do it: a route nothing matches, which
      renders "" while the nav below is drawn normally, and a builder that throws, which leaves whatever
@@ -1099,8 +1094,22 @@ function render() {
     html = "";
   }
   if (!html) {
-    html = state.lastHtml || viewRoom();
-    if (!state.lastHtml) state.renderError = state.renderError || { route: state.route, message: "no view for route" };
+    /* The fallback is guarded too. It used to be `state.lastHtml || viewRoom()`, and on a first render
+       lastHtml is empty - so the recovery called the builder that had just thrown, outside the catch above,
+       and left the view empty. A recovery that can throw the same way as the thing it recovers from is not a
+       recovery. If neither the last screen nor the room can be built, the person gets a sentence, which is
+       always drawable because it is a string. */
+    try { html = state.lastHtml || viewRoom(); }
+    catch (e) {
+      state.renderError = state.renderError || { route: state.route, message: String(e && e.message || e) };
+      try { console.error("the fallback view failed too", e); } catch (_) {}
+      html = "";
+    }
+    if (!html) {
+      state.renderError = state.renderError || { route: state.route, message: "no view for route" };
+      html = '<div class="pn" style="padding:24px 18px;text-align:center;line-height:1.8" dir="auto">'
+        + 'الشاشة مش جاهزة. اقفل التطبيق وافتحه تاني.</div>';
+    }
   } else {
     state.lastHtml = html;
   }
@@ -1159,6 +1168,12 @@ function go(r) {
 
 /* ---------- interaction ---------- */
 function wire() {
+  /* The room's file workspace draws itself: it owns its tree, its tabs and its editor, and it reads its own
+     state, so the room hands it a host element and nothing else. Wrapped because a workspace that failed to
+     wire must not take the rest of the room's controls with it - the chat and the people strip still work. */
+  if (window.WS && document.getElementById("wsHost")) {
+    try { WS.render(); } catch (e) { try { console.error("the workspace failed to draw", e); } catch (_) {} }
+  }
   document.querySelectorAll("[data-nav]").forEach((b) => b.onclick = () => go(b.dataset.nav));
   document.querySelectorAll("[data-clang]").forEach((b) => b.onclick = () => {
     const ed = document.getElementById("codeEd");
@@ -1664,23 +1679,39 @@ function boot() {
      can serve an index.html from one build beside an app.js from another), the throw was caught, and the
      view stayed empty - the splash was gone, so the person was left looking at a gradient. Caught is not
      the same as drawn. So the first screen is checked: if the view came out empty, the door is drawn
-     instead, and if even that comes out empty the person is told, in words, rather than shown nothing. */
+     instead, and if even that comes out empty the person is told, in words, rather than shown nothing.
+
+     THE SENTENCE IS UNCONDITIONAL, AND IT DOES NOT DEPEND ON THE VIEW EXISTING. It used to be written into
+     #view - so the one case it was written for, a shell whose index.html and app.js are not from the same
+     build, could take the view itself away and leave the sentence nowhere to go: render() threw on a null
+     #view, the check below found no view to test, and the screen stayed a gradient. Now the sentence is a
+     string that is put wherever there is to put it - the view if it is there, the document body if it is
+     not - and nothing in that path calls anything that can throw the same way the render did. */
+  const sayItPlainly = () => {
+    const html = '<div id="plain" style="padding:28px 18px;text-align:center;font:16px/1.8 Cairo,system-ui,sans-serif">'
+      + '<div style="font-size:18px;font-weight:700;margin-bottom:10px">التطبيق محتاج يتقفل ويتفتح</div>'
+      + '<div style="opacity:.8">اقفل التطبيق من الزرار الأخير وافتحه تاني. لو فضل كده، كلّم المدرّب.</div></div>';
+    try {
+      const v = document.getElementById("view");
+      if (v) { v.innerHTML = html; return; }
+    } catch (_) {}
+    try {
+      if (document.body) document.body.insertAdjacentHTML("beforeend", html);
+    } catch (_) {}
+  };
   const drawFirstScreen = () => {
     try { render(); } catch (e) { try { console.error("the first screen failed to draw", e); } catch (_) {} }
-    const v = document.getElementById("view");
-    if (v && !String(v.innerHTML || "").trim()) {
+    const drawn = () => {
+      const v = document.getElementById("view");
+      return !!(v && String(v.innerHTML || "").trim());
+    };
+    if (!drawn()) {
       try {
         state.route = "welcome";
         render();
       } catch (e) { try { console.error("the door failed to draw too", e); } catch (_) {} }
     }
-    if (v && !String(v.innerHTML || "").trim()) {
-      try {
-        v.innerHTML = '<div style="padding:28px 18px;text-align:center;font:16px/1.8 Cairo,system-ui,sans-serif">'
-          + '<div style="font-size:18px;font-weight:700;margin-bottom:10px">التطبيق محتاج يتقفل ويتفتح</div>'
-          + '<div style="opacity:.8">اقفل التطبيق من الزرار الأخير وافتحه تاني. لو فضل كده، كلّم المدرّب.</div></div>';
-      } catch (_) {}
-    }
+    if (!drawn()) sayItPlainly();
     splashAway();
   };
   const firstScreen = drawFirstScreen;
