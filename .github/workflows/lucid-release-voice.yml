@@ -55,7 +55,16 @@ jobs:
           # download` cannot see one by tag: "release not found" is what run 50480511844 got while the
           # file it was told to test was sitting there.
           RID=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[]|select(.tag_name==\"${{ inputs.tag }}\")|.id" | head -1)
-          [ -n "$RID" ] || { echo "FAIL: no release, draft or published, carries the tag ${{ inputs.tag }}"; exit 1; }
+          if [ -z "$RID" ]; then
+            # PRECONDITION: distinguish "the tag is not there" from "this token cannot see it". A release
+            # waiting for its gates is a draft, and a token whose release list omits drafts reports a file
+            # that exists as a file that does not - which is what run 50481778120 did.
+            TOTAL=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq 'length')
+            DRAFTS=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '[.[]|select(.draft)]|length')
+            echo "COULD-NOT-MEASURE: the tag ${{ inputs.tag }} is not in this token's release list, which shows $TOTAL release(s) and $DRAFTS draft(s)."
+            echo "  If $DRAFTS is 0 while a draft is known to exist, this token cannot see drafts and nothing was measured."
+            exit 3
+          fi
           AID=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RID/assets" --jq ".[]|select(.name==\"${{ inputs.asset }}\")|.id" | head -1)
           [ -n "$AID" ] || { echo "FAIL: ${{ inputs.tag }} carries no asset named ${{ inputs.asset }}"; exit 1; }
           gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$AID" > "$RUNNER_TEMP/dl/${{ inputs.asset }}"

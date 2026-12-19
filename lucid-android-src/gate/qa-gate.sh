@@ -88,7 +88,14 @@ fi
 # build lands under apk/<flavour>/debug/, not apk/debug/. Run 50481774584 built it and then reported "no
 # debug APK was produced" while app-direct-debug.apk sat in the outputs - a path assumption read as a
 # missing build.
+# PRECONDITION, before any verdict: does this project produce flavours at all? A gate that assumes one
+# shape and reports the other as a product fault has already cost two runs today. The shape is read from
+# the tree, and the run says which shape it read.
+FLAVOURS=$(ls -d "$OUT/src"/android/app/build/outputs/apk/*/ 2>/dev/null | sed 's#.*/apk/##; s#/$##' | tr '\n' ' ')
+[ -n "$FLAVOURS" ] || FLAVOURS="(none - a plain debug build)"
+echo "  build outputs: $FLAVOURS"
 APK=$(ls "$OUT/src"/android/app/build/outputs/apk/*/debug/*.apk "$OUT/src"/android/app/build/outputs/apk/debug/*.apk 2>/dev/null | head -1)
+[ -z "$APK" ] || echo "  the APK under test: ${APK#$OUT/src/android/}"
 if [ -z "$APK" ]; then
   echo "  gradle succeeded but no APK is in app/build/outputs/apk/debug/:"
   find "$OUT/src/android/app/build/outputs" -name "*.apk" 2>/dev/null | head -5 | sed 's/^/  /'
