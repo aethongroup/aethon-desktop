@@ -438,6 +438,7 @@ jobs:
             --probe 'Projects' --probe 'Export' --probe 'Media' | tee /tmp/reach.json
 
       - name: The published page is the page this release expects
+        if: steps.preview.outputs.noop == '' && (github.event_name == 'workflow_dispatch' || inputs.promote == 'yes')
         shell: bash
         env:
           BUILD: ${{ inputs.build }}
