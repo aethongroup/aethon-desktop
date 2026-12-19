@@ -26,7 +26,7 @@
 # which is below every IDENT code ever published, so the guard could not fail for this package.
 app.sentrix 20233
 com.aethon.almahdy 10018
-com.aethon.eon 11228
+com.aethon.eon 11231
 com.aethon.lucid 20030 minor1000
 com.aethon.nur 10008
 com.aethon.omniverse 51624
