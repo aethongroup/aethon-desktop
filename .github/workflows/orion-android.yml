@@ -1618,10 +1618,10 @@ jobs:
           node tools/release/feed-diff.mjs --before /tmp/before/feed-before-pin.json --after /tmp/after.json \
             --product orion --os android --expect "$VERSION"
 
-      - name: What a person's app reads names this build, or the release goes back to draft
+      - name: What a person's app reads names this build, or the feed is named as the thing that has not caught up
         # The proof that matters is the route an installed app actually reads. It is asserted after the
-        # promotion, not before it, so it measures what was published rather than predicting it; and the
-        # release goes back to draft on failure, so a build the feed does not carry is not left public.
+        # promotion, not before it, so it measures what was published rather than predicting it. A failure
+        # here is a red naming the feed, and the release stays public: see the note at the exit.
         if: ${{ inputs.publish == 'true' && needs.updater.result == 'success' }}
         shell: bash
         env:
@@ -1651,11 +1651,16 @@ jobs:
             fi
             sleep 15
           done
+          # NOTHING IS UN-PUBLISHED HERE, AND THAT IS DELIBERATE. This step used to revert the release to a
+          # draft when the route had not caught up - so a build whose bytes were correct and downloadable
+          # was made undownloadable to satisfy a document downstream of it. The route and the feed are
+          # downstream of the release: their staleness is a fact about them, not about the artifact. A draft
+          # is a silent loss - v0.5.3, v0.5.4 and v0.5.7 are all drafts with assets and no way for anyone to
+          # install them - while a red that names the feed is actionable by whoever owns the feed.
+          echo "::error::orion-android-v$VERSION is published and stays published; what has not caught up is the route: $ROUTE still does not name $VERSION at this run's sha256 after ten minutes. The release is untouched. The feed rebuild is downloads-page.yml, dispatched above, and the route is what reads its output."
           echo "FAIL: $ROUTE never named $VERSION at this run's sha256, so what a person would be offered is not what this run made"
           echo "      route called: $ROUTE"
           echo "      last body: $(printf '%s' "$BODY" | head -c 2000)"
-          gh release edit "$TAG" --repo ${{ github.repository }} --draft=true
-          echo "REVERTED: $TAG is a draft again, so nothing the feed does not carry stays public"
           exit 1
       - name: Every secret this job needed was read through the guard
         working-directory: harness
