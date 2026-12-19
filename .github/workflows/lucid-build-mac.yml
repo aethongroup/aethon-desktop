@@ -78,9 +78,6 @@ jobs:
     # What it costs, stated because it is a real trade: GitHub keeps one running and one pending run per
     # group, so a third publish to this family while one runs and one waits is dropped. A dropped job shows
     # as skipped, which someone can see; a concurrent body write is a silent overwrite, which nobody sees.
-    concurrency:
-      group: release-body-lucid
-      cancel-in-progress: false
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
@@ -536,12 +533,9 @@ jobs:
           # published at 13:14:07Z and was cancelled at 13:29:25Z while waiting for the feed, leaving a
           # release whose proof is a run that says "cancelled". The run id and the tree go into the body,
           # which a cancel cannot reach, so a reader can always name what published these bytes.
-          _body=$(gh release view "$TAG" --repo aethongroup/aethon-desktop --json body -q .body 2>/dev/null || echo "")
-          _prov="Published by run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} from ${GITHUB_SHA}"
-          case "$_body" in
-            *"$_prov"*) : ;;
-            *) printf '%s\n\n%s\n' "$_body" "$_prov" | gh release edit "$TAG" --repo aethongroup/aethon-desktop --notes-file - >/dev/null && echo "provenance recorded: $_prov" ;;
-          esac
+          # The provenance line this block used to append moved to the publisher job, which is the one writer
+          # of this release's body. Three legs appending the same line needed a shared concurrency group to
+          # keep from duplicating it, and that group cancelled a leg at dispatch on every full-family run.
           # THIS LEG DOES NOT ANNOUNCE, AND CANNOT. Publishing moved to the one job that needs every leg
           # (lucid-desktop-release.yml), and the announcement stayed behind: every leg still asked the feed
           # to name a tag that was a draft, waited out its bound, and red. Measured 2026-12-18 on

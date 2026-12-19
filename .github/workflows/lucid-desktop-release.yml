@@ -108,6 +108,16 @@ jobs:
     # decide. A skipped or failed leg leaves its artifact off the release, and the gate names it.
     if: always() && !cancelled()
     runs-on: ubuntu-latest
+    # The one writer of this release's body, and therefore the one holder of the family's body group. Until
+    # 2026-12-19 every leg held it too, because every leg appended the provenance line - and GitHub keeps one
+    # running and one pending per group, so a full-family dispatch cancelled a leg at the second it was
+    # created. Measured twice that day: lucid-desktop-v1.10.78 and -v1.10.79 each lost linux with zero steps
+    # and no runner, and each built fine on a re-run once the other legs had finished. The line every leg
+    # appended is the same line - one run id, one sha - so one writer is not a weaker guarantee, it is the
+    # same guarantee without the race.
+    concurrency:
+      group: release-body-lucid
+      cancel-in-progress: false
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -116,6 +126,21 @@ jobs:
       # actually bite rather than in a place someone remembers to look.
       - name: No other door into this release
         run: bash tools/release/only-the-gate-publishes.sh
+      - name: The body names the run and the tree that published these bytes
+        # Written before the release is published, so a reader always has it: a release whose proof is a run
+        # that says "cancelled" is a release nobody can name. The guard keeps it to one line if this job is
+        # re-run, exactly as the legs' own guard did.
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -e
+          TAG="${{ inputs.tag }}"
+          _body=$(gh release view "$TAG" --repo "${{ github.repository }}" --json body -q .body 2>/dev/null || echo "")
+          _prov="Published by run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} from ${GITHUB_SHA}"
+          case "$_body" in
+            *"$_prov"*) echo "provenance already recorded: $_prov" ;;
+            *) printf '%s\n\n%s\n' "$_body" "$_prov" | gh release edit "$TAG" --repo "${{ github.repository }}" --notes-file - >/dev/null && echo "provenance recorded: $_prov" ;;
+          esac
       - name: Every leg's artifact, and every leg's identity, or nothing
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
