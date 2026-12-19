@@ -1754,6 +1754,65 @@ jobs:
           # gate-exit.sh so this and the three other deploy paths cannot each invent their own.
           bash tools/release/gate-exit.sh "the deployment's /versions/ read-back" "$RB" /tmp/readback-versions.txt
 
+      - name: Record this deployment here, where it happened
+        if: env.ALREADY_COVERED != '1'
+        # THE LINE IS WRITTEN WHERE THE DEPLOY IS, NOT AT THE END OF THE JOB. This job deployed datum-dl for
+        # months without recording it at all, so every datum-dl deployment could only be traced to "a run
+        # nothing accounts for", and the provenance check reported the surface red for a site that was serving
+        # fine. Measured 2026-12-19: run 50504743602 uploaded deployment e82b8d00, then failed a later alias
+        # step, and the only way that deployment's id and commit got into tools/ci/surface-deployments.jsonl
+        # was a person reading the run by hand afterwards. A record written at the end of the job only exists
+        # when everything after the upload succeeded, which is backwards: the deployment exists the moment
+        # the upload returns.
+        #
+        # The id comes from the account, not from wrangler's short address: a Pages deployment address
+        # carries only the first eight characters of the id and the provenance check compares the full one.
+        # --from-host asks the project which production deployment is newest, and the comparison below is
+        # what stops that answer being a sibling run's deployment wearing this run's id.
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
+          # This job's own GITHUB_TOKEN is contents:read, so the record's push carries the release token
+          # through a git config header. Never a URL with the token in it, and never printed: the header is
+          # base64 of the token and is the one thing this step must not echo.
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -uo pipefail
+          echo "this run uploaded $DEPLOYED_AT; recording it now, before any gate reads the host"
+          git config http.https://github.com/.extraheader "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$RELEASE_TOKEN" | base64 -w0)"
+          rc=0
+          out=$(node tools/ci/record-deployment.mjs --surface datum-dl --project datum-dl --from-host \
+            --commit "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" --workflow downloads-page.yml --json 2>&1) || rc=$?
+          if [ "$rc" -ne 0 ]; then
+            echo "COULD-NOT-RUN: the record line for this deployment was not written, so $DEPLOYED_AT is live and nothing traces it. What the recorder said:"
+            printf '%s\n' "$out" | sed 's/^/  /'
+            echo "DEPLOY LANDED, NOT RECORDED: the deployment is live at $DEPLOYED_AT and no line names it"
+            exit 1
+          fi
+          printf '%s\n' "$out" | sed 's/^/  /'
+          REC_ID=$(printf '%s' "$out" | jq -r '.deployment_id // empty' 2>/dev/null || true)
+          [ -n "$REC_ID" ] || { echo "DEPLOY LANDED, NOT RECORDED: the recorder wrote no deployment id, so there is no line to commit"; exit 1; }
+          # The address the recorded deployment carries, against the address this run uploaded. They are the
+          # same deployment unless a sibling run published between this upload and this question - in which
+          # case the line is wrong rather than merely late, and a wrong line is worse than none: it would let
+          # provenance grade a run against a deployment it never made. The recorder's own answer carries no
+          # address, so the account is asked directly rather than the check being quietly skipped.
+          ADDR_JSON=$(curl -sS --max-time 20 -H "Authorization: Bearer $CF_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/datum-dl/deployments/$REC_ID" 2>&1) || ADDR_JSON=""
+          REC_URL=$(printf '%s' "$ADDR_JSON" | jq -r '.result.url // empty' 2>/dev/null || true)
+          if [ -z "$REC_URL" ]; then
+            echo "COULD-NOT-CHECK: the account did not name an address for deployment $REC_ID, so whether the line records this run's deployment was not checked. What it answered: $(printf '%s' "$ADDR_JSON" | head -c 300)"
+          elif [ "$REC_URL" != "$DEPLOYED_AT" ]; then
+            echo "DEPLOY LANDED, RECORD NAMES ANOTHER DEPLOYMENT: this run uploaded $DEPLOYED_AT and the line names $REC_URL (deployment $REC_ID). The line is on the record and wrong; a person has to reconcile it."
+            exit 1
+          else
+            echo "the account confirms deployment $REC_ID is $REC_URL, the address this run uploaded"
+          fi
+          bash tools/ci/commit-record.sh datum-dl "$REC_ID" || {
+            echo "DEPLOY LANDED, RECORD NOT ON THE REMOTE: $DEPLOYED_AT is live and its line for $REC_ID could not be pushed, so the provenance check will report it as a deployment nothing accounts for"
+            exit 1; }
+          echo "recorded deployment $REC_ID for $DEPLOYED_AT at commit $GITHUB_SHA, and the line is on origin/main"
+
       - name: The two hosts agree on the long spelling of a version document
         if: env.ALREADY_COVERED != '1'
         # WHAT THIS COMPARES, AND WHY NOT THE SHORT SPELLING. The six updaters in this tree ask the long
