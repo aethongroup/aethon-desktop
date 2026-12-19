@@ -4074,3 +4074,22 @@ fifteen seconds on every first click.
   as "it answered": the route now serves the row and names `cross_check: "not_answered"`, because the one
   thing it must never do is quietly decide that an unverified answer is a verified one.
 
+
+## A translation is part of the page, so it lands before the cut and never after the publish
+
+Measured 2026-12-19 on PRISM. The 1.0.142 APK was cut from prism-payload-v2706 at web build v92cee4a and
+published; the site's deploy was then refused by its own served-i18n gate, because 94 locales were short
+of four updater strings. Filling those strings changed the page's bytes, and the build id is
+content-addressed, so the site now serves 1.0.142 at vb8e5ba7 while the published APK at 1.0.142 carries
+v92cee4a. One number, two pages - the fault this fleet has spent the night fixing, created by the fix.
+
+Neither run lied. The APK was correct when it was cut and the deploy was correct when it refused. The two
+gates are each right and the ordering between them was missing, which is the same shape as the payload
+lane building the served tree before it wrote the version bump.
+
+So: anything that changes the page's bytes - a translation fill, a copy fix, an asset - lands before the
+cut. The cut is the last thing that happens. An edit after the cut spends a version number, and the
+number it spends is one the app already claimed.
+
+Companion to the rebuild rule above: the artifact hash is not the release hash, and a page edit after a
+cut is a new release.
