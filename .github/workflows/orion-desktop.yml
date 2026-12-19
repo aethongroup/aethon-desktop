@@ -69,8 +69,16 @@ jobs:
       # the repo and is still the same mark, it is simply not what this input accepts now.
       icon: orion-mark/orion-mark-1024.png
       fetcher: orion-android-src/gate/fetch-web.py
+      shell_kind: content-id
       background: '#04050A'
       # No expected-stamp input here: desktop-release.yml reads the stamp out of the page it fetches and
       # prints it (the "shell stamp" line), so the build records which site build it wrapped instead of
       # being told which one to expect. The comment above used to name orion-web-v330 as a literal guard;
       # that input no longer exists, and a comment describing a removed check is worse than none.
+      # WHICH IDENTITY THE NOTE AND THE SITE ARE COMPARED BY. 0.6.3 built every platform and then stayed a
+      # draft on one line: "the note names shell 222564e770df, and https://orion-2t5.pages.dev serves
+      # orion-web-v756 at 0.6.3". Both halves were right - 222564e770df is the page's own <meta name="build">
+      # and orion-web-v756 is its display stamp - and the check compared a content id against a stamp, so it
+      # could never pass. The package records the content id (it is what a page's bytes hash to and what the
+      # APK carries too), so that is the kind the site is asked for: like is compared with like, and the
+      # failure prints both values and the kind so the next reader sees which is which.

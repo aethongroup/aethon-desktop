@@ -2135,10 +2135,13 @@ jobs:
                   exit 1; }
                 [ "$body_shell" = "$site_shell" ] || {
                   echo "FAIL: the note names shell $body_shell, and $SITE serves $site_shell at $VERSION."
+                  echo "      Compared as kind '${SHELL_KIND:-display stamp}': the note's value is the shell the package"
+                  echo "      carries and the site's is what it answers for that kind. Two different kinds can never be"
+                  echo "      equal, which is how ORION 0.6.3 stayed a draft with every platform built."
                   echo "      A release whose shell the site does not serve hands people a page that does not match"
                   echo "      the app it came in. $TAG stays a draft."
                   exit 1; }
-                echo "the note names shell $body_shell and $SITE serves $site_shell at $VERSION - the app and the page agree"
+                echo "the note names shell $body_shell and $SITE serves $site_shell at $VERSION (kind '${SHELL_KIND:-display stamp}') - the app and the page agree"
                 ;;
             esac
           fi
