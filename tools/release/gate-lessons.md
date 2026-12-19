@@ -4132,3 +4132,21 @@ there" about a draft holding eight installers - and the first fix for it failed 
 `gh release view <tag>` resolves a tag through that same endpoint. The lesson inside the lesson: when a read
 is replaced, the replacement has to be proved to read the thing the old one could not, not assumed to.
 
+
+## 2026-12-19 - the CORTEX desktop 5.87.7 tag was deleted, and why that was not unpublishing
+
+Four lines, recorded before and after the act, because a tag created twice in a reflog with no note beside it
+reads as someone covering something up:
+
+  BEFORE  `GET /releases/tags/cortex-desktop-v5.87.7` answered 404, and a scan of 500 releases in every state
+          (drafts included, since the token has push access) found no release carrying that tag. The only
+          5.87.7 release in the repository was `cortex-android-v5.87.7`, published, a different tag.
+          The tag `cortex-desktop-v5.87.7` pointed at d90bea9131ea.
+  WHY     Run 50441252597 created that tag at 04:20 and then died at exit 127 on the secret-guard step, before
+          the publish job ran; run 50443011319 built and checked its installer and refused to move the tag,
+          correctly, because a version tag is a fixed point. So the tag marked a build that never shipped and
+          blocked the cut. Deleting it unpublished nothing: there was no release, no asset and no draft.
+  AFTER   The ref answered 404. It was recreated by the Windows lane on the commit that produced the artifacts.
+  RULE    A published release is never deleted or unpublished to fix an ordering. A tag with no release behind
+          it is not that: it is a claim about a build nobody received, and a claim that blocks the honest cut.
+          Record the read that proves it before deleting, and the read that proves it after.
