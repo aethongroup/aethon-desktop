@@ -730,6 +730,10 @@ jobs:
           # the default set grew to eight and left one tile of margin between "a default launcher" and "the
           # pins came back". Runs before the emulator, so a floor that stopped moving costs seconds.
           bash orion-android-src/gate/pins-floor-test.sh
+          # And the row itself, with the probes stubbed: on 2026-12-19 four dispatches died six minutes in
+          # on `DEFAULT_TILES: unbound variable`, because the read was written and never wired. This runs
+          # the row out of run.sh under the same set -u and proves it reaches a verdict on both paths.
+          bash orion-android-src/gate/pin-row-test.sh
 
       - name: Install, open and prove the landscape desktop layout on an emulator
         timeout-minutes: 45

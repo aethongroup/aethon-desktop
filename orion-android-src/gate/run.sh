@@ -2120,6 +2120,23 @@ print("%s tiles, store %s, dock %d%s" % (d.get("tiles"),
       len(d.get("dock") or []), (" + "+str(d["chip"])) if d.get("chip") else ""))
 '
 }
+# The default count the launcher reports with no pins on it. The tile count is printed with the reading and
+# decides nothing, but it is still a number this row promises to print, and a constant would go stale the way
+# the floor of 9 did when the launcher's default set grew from five tiles to eight. This function was written
+# once and never wired in, and the row then died on `DEFAULT_TILES: unbound variable` under set -u - four
+# dispatches at 2026-12-19 died that way, at ~6.5 minutes each, with everything before this row green. The
+# stub run in tools/ci is what catches that shape without a device.
+default_tiles() {  # -> prints the tile count a launcher with no pins seeded on it carries, or 0
+  python3 "$G/bridges.py" restore-pins >/dev/null 2>&1 || true
+  wait_layout >/dev/null 2>&1 || true
+  local full
+  full=$(python3 "$G/bridges.py" fit 2>/dev/null || true)
+  printf '%s\n' "$full" | grep -m1 '^{.*}$' | python3 -c 'import json,sys
+try: print(json.load(sys.stdin).get("tiles") or 0)
+except Exception: print(0)' || true
+}
+DEFAULT_TILES=$(default_tiles)
+echo "  a launcher with no pins on it carries $DEFAULT_TILES tile(s)"
 P_SOON=$(restart_reading 3)
 echo "  after a 3s wait:  $(reading_line "$P_SOON")"
 P_LATE=$(restart_reading 10)
