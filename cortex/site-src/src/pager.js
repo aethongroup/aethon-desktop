@@ -116,6 +116,19 @@ export function applyPager(screen) {
        CSS px: the last row sat 27px under the page's edge and the dock's top edge was right beneath it).
        Modelling that precisely is a losing game against every phone size; measuring is not. Build, measure
        the first page, and if the grid ends below it, drop one row and build again - down to a single row. */
+    /* How the slack is spent depends on how much of it there is. A page that nearly fills gets its rows
+       spread to the edges (space-between); a page with a lot of room - the desktop width, where 24 tiles
+       make three rows in a 700px panel - gets them centred instead, because spread rows there are three
+       islands in a field of black. Measured per page, on the page that was just built. */
+    pages.forEach((pg, k) => {
+      const g = pg.querySelector('.os-grid'); if (!g) return;
+      const n = g.querySelectorAll('.app-icon').length; if (!n) return;
+      const rows = Math.ceil(n / cols);
+      const pgH = pg.getBoundingClientRect().height - 8;
+      const used = rows * pitch + (k === 0 && widgets ? (widgets.offsetHeight || 118) + 10 : 0);
+      const slack = pgH - used;
+      g.style.alignContent = (slack / Math.max(1, rows) > 26) ? 'center' : 'space-between';
+    });
     for (let k = 0; k < pages.length; k++) {
       if (!fitsPage(pages[k])) {
         const cur = rowsOn(k);

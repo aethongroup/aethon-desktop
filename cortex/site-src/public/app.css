@@ -838,7 +838,7 @@ body[data-dock="top"] .pg-wrap { margin-bottom: 8px; margin-top: 90px; }
 .pg-page .os-grid .itile { width: var(--tile); height: var(--tile); border-radius: calc(var(--tile) * .3); flex: none; }
 .pg-page .os-grid .itile svg { width: 56%; height: 56%; }
 .pg-page .os-grid .ai-name { font-size: var(--pfont); line-height: 1.12; }
-.pg-wrap .pg-page { padding-top: 2px; }
+.pg-wrap .pg-page { padding-top: 2px; padding-bottom: 10px; }
 /* v2.9: keep the last lines clear of the fixed dock */
 #screen { scroll-padding-bottom: 140px; }
 body[data-ui="phone"] .home.os:not(.pg-mode) { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
