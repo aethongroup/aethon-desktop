@@ -43,6 +43,11 @@ PATH_RULES = {
     'tests/': 'build-time test pages, not app assets',
     '_headers': 'Cloudflare Pages configuration, not a client file - the site answers 404 for it',
     '_redirects': 'Cloudflare Pages configuration, not a client file - the site answers 404 for it',
+    'probe.html': ('a diagnostic copy of the page, not payload: the site\'s clean URLs map /probe.html to '
+                   '/probe, which is a Pages Function route answering 14 bytes of its own, so this path can '
+                   'never be fetched or compared as the file the manifest names - measured 2026-12-19, it '
+                   'stopped ORION 0.6.2 on both legs with "probe.html (served df6948704f8b, the manifest '
+                   'says 79eb05a34620)"'),
 }
 
 
