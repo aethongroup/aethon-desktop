@@ -369,6 +369,11 @@ CASES = [
      '{"product":"x","version":"1.0.0"}', 0, 'IN STEP'),
     ('behind, with the site version named', {'assets/version.json': '{"product":"x","site_version":"1.0.0","package":{"name":"x","version":"9.9.9","versionCode":999}}'},
      '{"product":"x","version":"1.0.2"}', 1, 'BEHIND'),
+    # Measured 2026-12-19 on datum-tv: the package names a version and nothing else, the site names a build.
+    # This used to pair version against version and print IN STEP, which is a green about a comparison nobody
+    # made. It is a cannot-say, with the sentence saying which side had nothing to compare with.
+    ('the package names no build and the site does', {'assets/www/version.json': '{"version":"1.0.4"}'},
+     '{"version":"1.0.4","build":"v9d5d24b"}', 3, 'artifact names none'),
     ('behind by version', {'assets/version.json': '{"product":"x","build":"vAAAA","version":"1.0.0"}'},
      '{"product":"x","build":"vCCCC","version":"1.0.2"}', 1, 'BEHIND'),
     ('ahead by version', {'assets/version.json': '{"product":"x","build":"vBBBB","version":"1.0.1"}'},
@@ -472,7 +477,7 @@ def suite(script, tmp):
 # The cases this file has. The suite counts them as it runs them and fails when the two disagree, so this
 # number is checked by the run rather than believed: tools/ci/lint-fixture-coverage.py reads it as the file's
 # claim and refuses a declaration that nothing backs.
-CASES_DECLARED = 24
+CASES_DECLARED = 25
 
 
 def self_test():
@@ -733,6 +738,24 @@ def main():
     else:
         print('comparing the artifact\'s %s against the site\'s %s - the only pair of the same kind (%s against %s)'
               % (pk, sk, kind(P), kind(S)))
+
+    # ONE SIDE NAMES A BUILD AND THE OTHER NAMES NONE. Measured 2026-12-19: datum-tv's APK carried
+    # {"version": "1.0.4"} and nothing else, and its site had just been given build v9d5d24b. Pairing version
+    # against version answered IN STEP - "what he installs is what the page shows" - for a package that cannot
+    # name the build it holds. That is exactly the silence the ordering check exists to end: a row that reads
+    # green because there was nothing to compare. When both sides name no build, comparing versions is the
+    # honest comparison and it still happens; when only one does, this cannot say and says so.
+    def names_a_build(groups):
+        return any(kind(v) in ('build', 'stamp', 'fingerprint') for ids in groups for v in ids.values())
+    p_build = names_a_build([ids for _src, ids in cands])
+    s_build = names_a_build([sids])
+    if p_build != s_build:
+        print('COULD-NOT-RUN %s: %s, so whether they are the same build was not measured - the other side has '
+              'no build id to compare with.' % (
+                  label,
+                  'the artifact names a build and the site names none' if p_build
+                  else 'the site names a build and the artifact names none'))
+        return 3
 
     if P == S:
         print('IN STEP: %s packages the build its site is serving (%s). What he installs is what the page shows.' % (label, P))
