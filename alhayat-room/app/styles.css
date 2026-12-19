@@ -412,7 +412,13 @@ body.gated .view{padding-bottom:24px}
   .subcard{padding:14px}
 }
 @media (min-width: 900px){
-  .view{padding:0 32px 40px;max-width:1180px;margin:0 auto}
+  /* width:100% is not decoration. The view is a flex item, and margin:0 auto on a flex item replaces the
+     stretch it would otherwise get, so without a width the whole room collapsed to the width of its own
+     content on a wide screen - measured 380px in a 1280px window on 2026-12-19, with the file workspace
+     squeezed into a 182px editor. */
+  /* 40px of bottom padding put the last card under the dock on a wide screen: the dock is 64px tall with a
+     12px inset, so the room keeps room for it the way the phone layout already does. */
+  .view{padding:0 32px 96px;max-width:1180px;margin:0 auto;width:100%}
   .hd h1{font-size:32px}
   .stats{grid-template-columns:repeat(3,1fr);gap:16px}
   .st{padding:16px}
