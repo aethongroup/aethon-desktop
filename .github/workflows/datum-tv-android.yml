@@ -139,11 +139,24 @@ jobs:
             # .MainActivity against namespace com.datum.tv while the class is com.aethon.omniverse.MainActivity, so
             # nothing launched, the screenshot was the launcher with a long-press menu open, and the colour count
             # below called it content. The resumed activity is asserted first, by name.
-            RESUMED=$(adb shell dumpsys activity activities | grep -m1 -o "mResumedActivity.*" || true)
+            RESUMED=$(adb shell dumpsys activity activities | grep -m1 -oE "(mResumedActivity|topResumedActivity).*" || true)
             echo "resumed: $RESUMED"
             case "$RESUMED" in
               *"$APP_ID/com.aethon.omniverse.MainActivity"*) echo "the app is in front" ;;
-              *) echo "FAIL: what is in front is not DATUM TV - the picture would be of something else"; exit 1 ;;
+              *)
+                # A refusal that does not say why costs a whole run. Measured 2026-12-19: this check fired with
+                # an empty resumed activity and nothing else, so the next step was a guess about whether the app
+                # crashed, never started, or was covered. The crash, the stack and the installed package are
+                # printed here, before the exit.
+                echo "FAIL: what is in front is not DATUM TV - the picture would be of something else"
+                echo "--- what the system says is on top"
+                adb shell dumpsys activity activities | grep -E "ResumedActivity|mFocusedApp" | head -5 || true
+                echo "--- why it may have died"
+                adb logcat -d -t 400 | grep -iE "AndroidRuntime|FATAL EXCEPTION|com\.datum\.tv|ActivityManager: Start proc" | tail -40 || true
+                echo "--- the package the system installed"
+                adb shell dumpsys package "$APP_ID" | grep -E "versionName|versionCode|Activity" | head -10 || true
+                exit 1
+                ;;
             esac
             adb exec-out screencap -p > "$GITHUB_WORKSPACE/datum-tv-screen.png"
             ls -l "$GITHUB_WORKSPACE/datum-tv-screen.png"
