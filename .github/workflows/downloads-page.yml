@@ -2556,6 +2556,16 @@ jobs:
           # that for routes that were healthy minutes later, and it was reported as this run's row defects.
           # Flattening 3 to 1 is how a reader loses the difference between "broken" and "I could not see".
           overall=0
+          # WAKE THE ROUTER BEFORE MEASURING IT. Measured 2026-12-19: the host sleeps in about ninety seconds
+          # and takes fifteen to wake (14.77s and 15.27s on the first read after idle, against 0.07s warm),
+          # while this step gives each request 20 seconds and pauses 20 between attempts - so every attempt in
+          # the retry ladder paid a fresh cold start and the step reported COULD-NOT-RUN three times for a host
+          # that was healthy. One throwaway read with a budget longer than the cold start turns that into one
+          # wake. The verdicts below are unchanged: a host that cannot be read is still COULD-NOT-RUN.
+          warm=$(curl -s -o /dev/null -w '%{http_code} %{time_total}' --max-time 40 \
+                   "$WORKER/version/cortex/linux?cb=warm-$GITHUB_RUN_ID" || echo '000 0')
+          echo "router warm-up: $warm (status seconds) - paid here so the reads below measure a warm host"
+
           for host in "$SITE" "$WORKER"; do
             # A route this generation has just published is not at the edge yet, so the first read is a
             # readiness question. The retry budget and the three outcomes live in one helper now, because
