@@ -569,7 +569,18 @@ jobs:
           # Our own SHA256SUMS.txt agreeing with our own files proves they are self-consistent, not that
           # GitHub stores the bytes we think it does. GitHub computes a digest per asset on upload; compare
           # against that as well, so the release itself is the witness.
-          gh api "repos/${{ github.repository }}/releases/tags/${{ (inputs.tag || needs.resolve.outputs.tag) }}" \
+          # Resolved by id, not by the tag endpoint. GET /releases/tags/<tag> answers 404 for a DRAFT, and a
+          # draft is exactly what this job publishes onto before the identity step flips it public - so the
+          # tag read made every fresh draft fail its own read-back with "Not Found" while the release sat
+          # there with all eight installers. Measured 2026-12-19 on run 50441255997 (PRISM desktop 1.0.143):
+          # releases/tags/prism-desktop-v1.0.143 answered 404 while releases/488767936 answered 200 with
+          # eight assets and their sha256 digests. The same lesson is already written in
+          # publish-release-asset.sh (EON 1.12.15, run 48566933243) and deploy-prism.sh; this was the last
+          # place still reading a draft through the tag.
+          RELID=$(gh release view "${{ (inputs.tag || needs.resolve.outputs.tag) }}" --repo ${{ github.repository }} --json id --jq '.id')
+          test -n "$RELID" && test "$RELID" != "null" || {
+            echo "FAIL: the release could not be resolved by name, so its assets cannot be read back"; exit 1; }
+          gh api "repos/${{ github.repository }}/releases/$RELID" \
             --jq '.assets[] | select(.name | test("SHA256SUMS") | not) | "\(.name) \(.digest // "none")"' > /tmp/gh-digests.txt
           python3 - <<'PY2'
           import sys
