@@ -29,6 +29,14 @@ import { whyFailed } from '../ci/child-failure.mjs';
  * changes is one field changing, and anything else moving in the same write is a content change wearing a
  * restamp's name.
  *
+ * ONE THING THAT LOOKS LIKE A BUG IN THE ID AND IS NOT. If a restamp is run twice and the two ids differ, do not
+ * conclude that the id derives from itself. Measured 2026-12-19: two runs on lucid-web produced vafc52e3 then
+ * v0008a0f, which reads exactly like a self-referential identity; the cause was the old behaviour still rewriting
+ * lucid-web/i18n/ar.js between the runs, so the second run hashed different bytes. With the narrow default the same
+ * tree stamps to the same id every time. A non-deterministic id and an id disturbed by a stale write look identical
+ * from the outside, and the stale write is the likelier of the two - check what else is writing before touching the
+ * derivation, which is the one part of this that cannot be wrong quietly.
+ *
  * Usage:
  *   node tools/release/stamp-build.mjs --src prism/desk-src/app --out /tmp/deploy
  *   node tools/release/stamp-build.mjs --src prism/desk-src/app          (stamps in place)
