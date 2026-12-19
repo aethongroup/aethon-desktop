@@ -24,6 +24,9 @@ on:
     branches: [main]
     paths:
       - 'lucid-web/i18n/**'
+      - 'lucid-web/l/**'
+      - 'tools/i18n-name-gate.mjs'
+      - 'tools/release/i18n-product-transliterations.json'
       - 'lucid-web/i18n-src.json'
       - 'cortex/desk-src/app/i18n/**'
       - 'prism/desk-src/app/i18n/**'
@@ -43,6 +46,9 @@ on:
   pull_request:
     paths:
       - 'lucid-web/i18n/**'
+      - 'lucid-web/l/**'
+      - 'tools/i18n-name-gate.mjs'
+      - 'tools/release/i18n-product-transliterations.json'
       - 'lucid-web/i18n-src.json'
       - 'cortex/desk-src/app/i18n/**'
       - 'prism/desk-src/app/i18n/**'
@@ -181,6 +187,14 @@ jobs:
       # one-line diff rather than a change to a matcher.
       - name: No value carries a known spelling of a product name in another script
         run: node tools/release/i18n-name-transliterations.mjs
+      - name: The product name is Latin in every pack, judged by the class and not by a list
+        # The list above only knows the spellings someone wrote down, and its own output says so. This
+        # asks the question the list cannot: does every cell whose English source names the product
+        # carry the name in Latin letters? It read 6 of 106 packs until 2026-12-19 because it accepted
+        # only one of the two spellings the packs are written in, and the 100 it skipped held ten packs
+        # with the name transliterated - Pashto, Sindhi, Bengali, Tajik, Turkmen, Uyghur, Yiddish,
+        # Frisian, Kinyarwanda, Sundanese. A gate that skips its subject reports a clean tree.
+        run: node tools/i18n-name-gate.mjs --web lucid-web
       - name: Two copies of the same strings agree, slot by slot
         # LUCID ships a positional array (what the app renders) built from a keyed pack (what a person edits). On
         # 14 Dec the deploy gate found sd-PK slot 73 still carrying a transliterated product name after the pack

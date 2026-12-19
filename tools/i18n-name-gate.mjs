@@ -22,7 +22,10 @@ const NAME = /lucid/i;
 
 function parsePack(file) {
   const raw = readFileSync(file, 'utf8');
-  const m = raw.match(/window\.LUCIDTR\['([^']+)'\]\s*=\s*(\{[\s\S]*\});?\s*$/);
+  /* The packs were written in two spellings and this gate only knew one: 100 of the 106 packs
+     bracket their code with double quotes, so they were skipped as "not a keyed pack" and never
+     read. A gate that silently skips 94% of its subject reports a clean tree it never looked at. */
+  const m = raw.match(/window\.LUCIDTR\[['"]([^'"]+)['"]\]\s*=\s*(\{[\s\S]*\});?\s*$/);
   if (!m) return null;
   let body = m[2];
   try { return { code: m[1], obj: JSON.parse(body) }; }

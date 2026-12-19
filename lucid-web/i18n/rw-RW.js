@@ -29,7 +29,7 @@ window.LUCIDTR["rw-RW"] = {
  "Data": "Amakuru",
  "About Lucid": "Ibyerekeye Lucid",
  "Interface language": "Ururimi rwimbere",
- "Lucid reply language (98 languages)": "Ururimi rusubiza (indimi 98)",
+ "Lucid reply language (98 languages)": "Lucid ururimi rusubiza (indimi 98)",
  "Auto": "Imodoka",
  "Changes Lucid's replies only. The interface stays in the language above.": "Hindura ibisubizo bya Lucid gusa. Imigaragarire iguma mururimi hejuru.",
  "Your name": "Izina ryawe",

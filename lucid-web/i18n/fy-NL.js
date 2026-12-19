@@ -35,7 +35,7 @@ window.LUCIDTR["fy-NL"] = {
  "Mode": "Yn Mode",
  "Sign in": "Signal yn",
  "Auto (same as your message)": "Auto (samme as jo berjocht)",
- "Lucid reply language (98 languages)": "It earste krantsje kaam út yn april (98 talen)",
+ "Lucid reply language (98 languages)": "Lucid antwurdtaal (98 talen)",
  "Hi, I'm Lucid": "Hi, ik bin lucid",
  "Dark": "De donkere",
  "System": "Yn systeem",

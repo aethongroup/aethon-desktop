@@ -7,6 +7,15 @@
     { "product": "IDENT", "spelling": "أيدنت", "script": "Arabic", "seen": "reported by main 2026-12-14 as the spelling Arabic uses for the product" },
     { "product": "DATUM", "spelling": "داتوم", "script": "Arabic", "seen": "PRISM/ar pack before it was fixed at d6afad7b4" },
     { "product": "CORTEX", "spelling": "ЦОРТЕКС", "script": "Cyrillic", "seen": "CORTEX desk sr before it was fixed at 409d3812d" },
-    { "product": "LUCID", "spelling": "קאָד קאַנוואַס", "script": "Hebrew", "seen": "LUCID yi for the feature name Code Canvas, fixed at 409d3812d; listed under LUCID because that is the product whose interface it is", "note": "a feature name rather than a product name" }
+    { "product": "LUCID", "spelling": "קאָד קאַנוואַס", "script": "Hebrew", "seen": "LUCID yi for the feature name Code Canvas, fixed at 409d3812d; listed under LUCID because that is the product whose interface it is", "note": "a feature name rather than a product name" },
+    { "product": "LUCID", "spelling": "لوسیډ", "script": "Pashto Arabic", "seen": "ps-AF 2026-12-19, eight strings; the Pashto yeh and the retroflex dal make it a different string from the Arabic لوسيد already listed" },
+    { "product": "LUCID", "spelling": "لوسید", "script": "Persian Arabic", "seen": "ps-AF 2026-12-19, the Message Lucid string; Persian yeh" },
+    { "product": "LUCID", "spelling": "لوسڊ", "script": "Sindhi Arabic", "seen": "sd-PK 2026-12-19" },
+    { "product": "LUCID", "spelling": "لۇسىد", "script": "Uyghur Arabic", "seen": "ug-CN 2026-12-19" },
+    { "product": "LUCID", "spelling": "لۇكىد", "script": "Uyghur Arabic", "seen": "ug-CN 2026-12-19, a second spelling in the same pack" },
+    { "product": "LUCID", "spelling": "লুসিড", "script": "Bengali", "seen": "bn-BD 2026-12-19, six strings" },
+    { "product": "LUCID", "spelling": "Люсид", "script": "Cyrillic", "seen": "tg-TJ 2026-12-19" },
+    { "product": "LUCID", "spelling": "לוסיד", "script": "Hebrew", "seen": "yi 2026-12-19, six strings" },
+    { "product": "LUCID", "spelling": "Lusid", "script": "Latin", "seen": "tk-TM 2026-12-19, ten strings: the name written in Latin letters but spelled phonetically, so a search for the name itself never finds it" }
   ]
 }

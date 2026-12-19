@@ -29,7 +29,7 @@ window.LUCIDTR["su-ID"] = {
  "Data": "Data",
  "About Lucid": "Ngeunaan Lucid",
  "Interface language": "Basa panganteur",
- "Lucid reply language (98 languages)": "Basa jawaban anu jelas (98 basa)",
+ "Lucid reply language (98 languages)": "Basa jawaban Lucid (98 basa)",
  "Auto": "Otomatis",
  "Changes Lucid's replies only. The interface stays in the language above.": "Ngarobah waleran Lucid wungkul. Antarbeungeut tetep dina basa di luhur.",
  "Your name": "Ngaran anjeun",
