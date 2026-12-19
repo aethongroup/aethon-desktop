@@ -1502,6 +1502,14 @@ async function checkForUpdate(manual) {
 }
 async function applyUpdate() {
   const nat = nativeUpd();
+  /* THE SHELL INSTALLS ON A PHONE, AND A TAP THAT CANNOT START SAYS SO. This used to fall through to the
+     service-worker path when the banner carried no apk, and in the packaged app that path has no worker to
+     talk to: the button was pressed and nothing happened, with no line anywhere. A phone that has the shell
+     but no feed row to install says so instead of going quiet. */
+  if (nat && typeof nat.installUpdate === "function" && !(state.banner && state.banner.apk)) {
+    toast(t("update_fail"));
+    return;
+  }
   if (nat && typeof nat.installUpdate === "function" && state.banner && state.banner.apk) {
     const f = state.banner;
     state.updateState = "applying";
@@ -1537,10 +1545,12 @@ window.__upd = function (kind, a, b, c) {
      give. The phone half never sends these two; a shell that does is answered here rather than ignored. */
   if (kind === "uptodate" || kind === "failed") {
     state.updateState = "idle"; state.banner = null;
-    if (state.manualCheck) {
-      if (kind === "uptodate") toast(t("up_to_date") + " · " + (String(b || a || "") || APP_VERSION));
-      else toast(t("update_fail") + (a ? " · " + String(a) : ""));
-    }
+    /* A FAILURE AFTER A TAP IS ALWAYS SAID. This only spoke when the student had reached the banner through a
+       manual check in Settings; an install that failed after he pressed the button on the banner cleared the
+       banner and said nothing at all, which is exactly what he recorded on 1.5.28 - the ripple, then nothing.
+       "Nothing newer" stays quiet unless he asked, because that is not news; "it did not install" is. */
+    if (kind === "failed") toast(t("update_fail") + (a ? " · " + String(a) : ""));
+    else if (state.manualCheck) toast(t("up_to_date") + " · " + (String(b || a || "") || APP_VERSION));
     if (state.route === "settings") render(); else drawBanner();
     return;
   }
