@@ -69,9 +69,16 @@ const isEvidence = (n) => /^build-identity-[a-z0-9._-]*\.json$/i.test(n)
   || /\.log$/i.test(n) || /\.build\.txt$/i.test(n)
   || /^latest(-[a-z0-9._-]+)?\.ya?ml$/i.test(n);
 const digestRequired = (n) => !isSum(n) && !isEvidence(n);
-const digestGaps = (assets, sumText) => {
-  const sums = assets.filter((a) => isSum(a.name));
-  const payloads = assets.filter((a) => digestRequired(a.name));
+/* A checksum file is not a payload, whatever it is called. The name test above covers the shapes the
+   fleet writes today (<asset>.sha256, sha256.txt, SHA256SUMS.txt), and NUR writes its digest as
+   Nour.apk.txt - sha256sum's own output, saved under the artifact's name. Measured 2026-12-19: run
+   50454108477 failed nur-android-v1.0.14 with "Nour.apk.txt has no digest naming it" while the APK
+   beside it was covered, so the release was marked unservable for carrying a checksum. So a .txt whose
+   content parses as digest lines is a digest file too, and the caller passes the names it proved. */
+const digestGaps = (assets, sumText, contentSums = []) => {
+  const isSumAsset = (a) => isSum(a.name) || contentSums.includes(a.name);
+  const sums = assets.filter(isSumAsset);
+  const payloads = assets.filter((a) => !isSumAsset(a) && !isEvidence(a.name));
   const gaps = [];
   for (const a of payloads) {
     const exact = assets.some((x) => x.name === a.name + '.sha256');
@@ -85,8 +92,8 @@ if (argv.includes('--self-test')) {
   /* Fixtures, no network: the rule has to fail on a payload without a digest and pass on evidence
      without one, or it is not a gate but a shape nobody can satisfy. */
   const cases = [];
-  const check = (name, assets, sumText, wantGaps) => {
-    const got = digestGaps(assets, sumText).gaps.map((g) => g.name);
+  const check = (name, assets, sumText, wantGaps, contentSums) => {
+    const got = digestGaps(assets, sumText, contentSums).gaps.map((g) => g.name);
     const okCase = JSON.stringify(got) === JSON.stringify(wantGaps);
     console.log((okCase ? 'PASS self-test: ' : 'SELF-TEST FAIL: ') + name
       + (okCase ? '' : ` - gaps ${JSON.stringify(got)}, expected ${JSON.stringify(wantGaps)}`));
@@ -114,6 +121,10 @@ if (argv.includes('--self-test')) {
     [inst('LUCID-1.10.73.msi')], '', ['LUCID-1.10.73.msi']);
   check('a release of evidence only has no gaps',
     [inst('build-identity-win.json'), inst('latest.yml')], '', []);
+  check('a digest file named <asset>.txt is not a payload',
+    [inst('Nour.apk'), inst('Nour.apk.txt')], 'abc  Nour.apk', [], ['Nour.apk.txt']);
+  check('a .txt that is not digest text is still a payload',
+    [inst('Nour.apk'), inst('release-notes.txt')], 'abc  Nour.apk', ['release-notes.txt'], []);
   if (cases.some((c) => !c)) { console.log(`SELF-TEST FAIL: ${cases.filter((c) => !c).length} of ${cases.length} case(s)`); process.exit(1); }
   console.log(`selftest: ${cases.length}/${cases.length} case(s) behaved`);
   process.exit(0);
@@ -163,8 +174,16 @@ const fetchText = (url) => {
   try { return execFileSync('curl', ['-sSL', '--max-time', '25', url], { encoding: 'utf8' }); } catch { return ''; }
 };
 const sums = assets.filter((a) => isSum(a.name));
-const sumText = sums.map((x) => fetchText(x.browser_download_url)).join('\n');
-const graded = digestGaps(assets, sumText);
+let sumText = sums.map((x) => fetchText(x.browser_download_url)).join('\n');
+/* The digest may be saved under the artifact's own name (Nour.apk.txt), so a .txt is read before it is
+   graded: if its content is digest lines it is a checksum file, and its text joins the digests every
+   payload is checked against. */
+const contentSums = [];
+for (const a of assets.filter((x) => !isSum(x.name) && /\.txt$/i.test(x.name) && x.size > 0)) {
+  const t = fetchText(a.browser_download_url);
+  if (/^\s*[0-9a-f]{64}\s+\S+/im.test(t)) { contentSums.push(a.name); sumText += '\n' + t; }
+}
+const graded = digestGaps(assets, sumText, contentSums);
 for (const g of graded.gaps) {
   fail(g.name + ' has no digest naming it' + (g.sums.length
     ? ` (the release carries ${g.sums.length} digest file(s): ${g.sums.join(', ')}, and none names this artifact)`
