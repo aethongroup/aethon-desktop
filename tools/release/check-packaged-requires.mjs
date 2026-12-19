@@ -23,6 +23,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+const TEST_SEGMENT = /(^|[\\/])(test|tests|__tests__)([\\/]|$)/;
+const TEST_FILE = /[.](test|spec)[.](c|m)?js$/;
+
+function isTestPath(p) {
+  return TEST_SEGMENT.test(p) || TEST_FILE.test(p);
+}
+
 export function walk(dir) {
   const entry = path.join(dir, 'main.js');
   if (!fs.existsSync(entry)) return { error: `no main.js in ${dir}, so what the package requires is unknown` };
@@ -36,7 +43,13 @@ export function walk(dir) {
       if (n === 'node_modules' || n === 'app') continue;
       const f = path.join(d, n);
       if (fs.statSync(f).isDirectory()) all(f);
-      else if (/\.(c|m)?js$/.test(n) && f !== entry) scripts.push(f);
+      // A TEST FILE IS NOT A FILE THE APP LOADS. 0.6.0's Linux leg failed here on
+      // renderer/workers/lang-fill/test/prover.test.mjs, which requires ../tools/prover.mjs - a test the package
+      // was carrying and a require that only exists because the test is in the package. The app never loads it,
+      // so walking it turns a test that is not shipped into a "Cannot find module" the app cannot throw.
+      // The rule is by path, not by name: a directory called test, tests, __tests__ or a *.test.* / *.spec.*
+      // file. Everything else is still walked, and the self-test proves a real missing app module still fails.
+      else if (/\.(c|m)?js$/.test(n) && f !== entry && !isTestPath(f)) scripts.push(f);
     }
   })(dir);
   queue.push(...scripts);
@@ -93,7 +106,7 @@ export function walk(dir) {
         .find((q) => fs.existsSync(q) && fs.statSync(q).isFile());
       if (!hit) { missing.push({ by: path.relative(dir, file), asks: rel }); continue; }
       resolved++;
-      if (/\.(c|m)?js$/.test(hit)) queue.push(hit);
+      if (/\.(c|m)?js$/.test(hit) && !isTestPath(hit)) queue.push(hit);
     }
   }
   return { files: seen.size, resolved, missing };
