@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-19T19:43:35Z
+commit: 6842b7ebedd335bb0348bf7ae4b6345a6eb3f649
+branch: main
+reason: build-id invariant red on the eon tree (unstamped, eon lane); Hygiene full run reds from other lanes
+rules the gate reported: pipe-status: a pipeline used as a verdict reads the command it means to read
