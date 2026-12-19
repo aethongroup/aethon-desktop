@@ -71,14 +71,14 @@ jobs:
           MADE=$(curl -fsS -m 15 -X POST "$BASE/account" -H 'content-type: application/json' \
             -d "{\"mode\":\"create\",\"name\":\"$NAME\",\"pin\":\"$PIN\"}")
           echo "made: $MADE"
-          echo "$MADE" | grep -q '"ok":true' || { echo "FAIL: the account could not be created on the live Worker"; exit 1; }
+          grep -q '"ok":true' <<< "$MADE" || { echo "FAIL: the account could not be created on the live Worker"; exit 1; }
           TOKEN=$(echo "$MADE" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("token",""))')
           [ -n "$TOKEN" ] || { echo "FAIL: the create reply carried no token"; exit 1; }
 
           WROTE=$(curl -fsS -m 15 -X POST "$BASE/progress" -H 'content-type: application/json' \
             -d "{\"token\":\"$TOKEN\",\"progress\":{\"durability\":{\"ex\":{\"1\":true},\"done\":false}}}")
           echo "wrote progress: $WROTE"
-          echo "$WROTE" | grep -q '"ok":true' || { echo "FAIL: the progress write was refused, so there is nothing to look for afterwards"; exit 1; }
+          grep -q '"ok":true' <<< "$WROTE" || { echo "FAIL: the progress write was refused, so there is nothing to look for afterwards"; exit 1; }
           echo "account $NAME has lesson durability exercise 1 marked, on the Worker that is about to be replaced"
 
   deploy:
@@ -235,7 +235,7 @@ jobs:
               sleep 6
               continue
             fi
-            if echo "$REPLY" | grep -q '"ok":true'; then break; fi
+            if grep -q '"ok":true' <<< "$REPLY"; then break; fi
             echo "  attempt $i: $REPLY"
             sleep 6
           done
@@ -243,11 +243,11 @@ jobs:
           [ -n "$REPLY" ] || { echo "COULD-NOT-RUN: the Worker never answered the sign-in, so nothing was proved either way"; exit 3; }
           echo "sign-in reply: $REPLY"
 
-          if echo "$REPLY" | grep -q '"error":"no_account"'; then
+          if grep -q '"error":"no_account"' <<< "$REPLY"; then
             echo "FAIL: the account made before the deploy no longer exists after it - accounts are not surviving a deploy"
             exit 1
           fi
-          echo "$REPLY" | grep -q '"ok":true' || { echo "FAIL: sign-in failed after the deploy with a reply that is not no_account: $REPLY"; exit 1; }
+          grep -q '"ok":true' <<< "$REPLY" || { echo "FAIL: sign-in failed after the deploy with a reply that is not no_account: $REPLY"; exit 1; }
 
           python3 - "$REPLY" <<'PY'
           import json, sys

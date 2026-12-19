@@ -335,7 +335,7 @@ jobs:
           # accepted only when the asset it carries is byte-for-byte the APK this run built.
           EXISTING=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets \
                        --jq ".assets[]|select(.name==\"$NAME\")|.digest" 2>/dev/null || true)
-          if printf '%s' "$EXISTING" | grep -qi "${SHA}"; then
+          if grep -qi "${SHA}" <<< "$EXISTING"; then
             echo "the release $TAG already carries these exact bytes (sha256 $SHA); nothing is re-uploaded"
             gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName,assets --jq '{tagName, assets: [.assets[] | {name, size, digest}]}'
             exit 0

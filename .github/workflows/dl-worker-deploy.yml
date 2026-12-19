@@ -711,7 +711,7 @@ jobs:
                 case "$CODE" in
                   401|403|503|000) echo "  FAIL: $H/$R/$P answered $CODE - the Worker could not read GitHub for it"; bad=1; continue ;;
                 esac
-                if printf '%s' "$TEXT" | grep -q 'feed_unreadable'; then
+                if grep -q 'feed_unreadable' <<< "$TEXT"; then
                   echo "  FAIL: $H/$R/$P says feed_unreadable, the Worker's own name for a GitHub read that was refused"; bad=1; continue
                 fi
                 [ "$CODE" = "200" ] && ok=$((ok+1))

@@ -144,8 +144,8 @@ jobs:
           grep -E 'Verifies|v2 scheme|v3 scheme' "$RUNNER_TEMP/verify.txt" || true
           CERT=$(sed -n 's/.*certificate SHA-256 digest: //p' "$RUNNER_TEMP/verify.txt" | sed -n '1p')
           echo "certificate SHA-256: ${CERT:-unreadable}"
-          printf '%s' "$CERT" | grep -qE '^[0-9a-f]{64}$' || { echo "FAIL: the certificate digest was not read, so nothing says which key signed this"; exit 1; }
-          printf '%s' "$CERT" | grep -q '^7bb75dfa' && { echo "FAIL: signed with the Android debug key, not the product key"; exit 1; }
+          grep -qE '^[0-9a-f]{64}$' <<< "$CERT" || { echo "FAIL: the certificate digest was not read, so nothing says which key signed this"; exit 1; }
+          grep -q '^7bb75dfa' <<< "$CERT" && { echo "FAIL: signed with the Android debug key, not the product key"; exit 1; }
           # The reference is the recorded fingerprint, not the typed input. This workflow signs a file the
           # Rooms lane handed it, so `expect_cert` is the dispatcher's claim and nothing in the tree holds
           # it: until 2026-12-16 that input was the only comparison, and a dispatch that typed the value

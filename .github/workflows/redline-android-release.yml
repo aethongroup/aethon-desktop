@@ -342,7 +342,7 @@ jobs:
             # Refuse instead, name the asset, and leave the decision to a version bump.
             EXIST=$(gh release view "$TAG" -R "$DOWNLOADS_REPO" --json assets --jq '.assets[].name')
             for a in "$NAME" "$NAME.sha256"; do
-              if printf '%s\n' "$EXIST" | grep -qx -- "$a"; then
+              if grep -qx -- "$a" <<< "$EXIST"; then
                 echo "REFUSING TO PUBLISH: $TAG in $DOWNLOADS_REPO already carries $a, and a published asset is never replaced. Bump the version and publish under a new tag; nothing was uploaded."
                 exit 1
               fi

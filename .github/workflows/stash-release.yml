@@ -282,7 +282,7 @@ jobs:
             for f in "$APK_PATH" "${UNIVERSAL_PATH:-}" "${X86_PATH:-}"; do
               [ -n "$f" ] && [ -f "$f" ] || continue
               b=$(basename "$f"); s=$(stat -c%s "$f")
-              if printf '%s\n' "$GH_ASSETS" | grep -qx "$b $s"; then
+              if grep -qx "$b $s" <<< "$GH_ASSETS"; then
                 echo "    $b $s bytes: already there, identical size"
               else
                 echo "    $b $s bytes: the release does not carry it at this size"

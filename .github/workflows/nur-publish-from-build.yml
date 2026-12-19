@@ -247,7 +247,7 @@ jobs:
           [ "${N:-0}" = "1" ] || { echo "FAIL: the body of $TAG carries ${N:-0} signing line(s) after the write, so what signed these bytes is not stated exactly once"; exit 1; }
           [ "${S:-0}" = "1" ] || { echo "FAIL: the body of $TAG carries ${S:-0} provenance line(s) after the write, so the commit these bytes were built from is not stated exactly once"; exit 1; }
           [ "${I:-0}" = "1" ] || { echo "FAIL: the body of $TAG carries ${I:-0} install line(s) after the write, so the sentence a reader needs is not there exactly once"; exit 1; }
-          printf '%s\n' "$BODY" | grep -qF "$BUILD_SHA" || { echo "FAIL: the body of $TAG does not name $BUILD_SHA, which is the commit these bytes were built from"; exit 1; }
+          grep -qF "$BUILD_SHA" <<< "$BODY" || { echo "FAIL: the body of $TAG does not name $BUILD_SHA, which is the commit these bytes were built from"; exit 1; }
           echo "body after the write: one signing line, one provenance line naming $BUILD_SHA, one install line"
 
       - name: Ask the download feed to rebuild

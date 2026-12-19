@@ -424,7 +424,7 @@ jobs:
             EXIST=$(gh release view "$TAG" -R aethongroup/redline-downloads --json assets --jq '.assets[].name')
             for f in redline/out/*; do
               a=$(basename "$f")
-              if printf '%s\n' "$EXIST" | grep -qx -- "$a"; then
+              if grep -qx -- "$a" <<< "$EXIST"; then
                 echo "REFUSING TO PUBLISH: $TAG in aethongroup/redline-downloads already carries $a, and a published asset is never replaced. Bump the version and publish under a new tag; nothing was uploaded."
                 exit 1
               fi
