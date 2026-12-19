@@ -1,0 +1,7 @@
+{
+  "note": "A product whose version moved must carry its regenerated output in the same commit. Only products whose output directory is known mechanically belong here; adding one is adding a line.",
+  "products": {
+    "cortex/site-src/package.json": ["cortex/site-src/public/"],
+    "lucid-desk-src/package.json": ["lucid-web/"]
+  }
+}
