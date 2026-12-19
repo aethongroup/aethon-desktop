@@ -5388,7 +5388,12 @@ for (const part of ISO_PARTS) {
   if (HELD_DL_PATHS.has(part.path)) lines.push(`/dl/${part.path} ${partUrl(part)} 302`);
 }
 for (const part of ISO_PARTS) {
-  if (!HELD_DL_PATHS.has(part.path)) throw new Error('refusing to write a feed for ' + part.path + ': it is declared as an ISO part and is not in the held list, so the rule a person needs would not exist');
+  /* A PART THAT IS IN THIS GENERATION NEEDS ITS RULE; A PART THAT IS HELD OUT DOES NOT. The rule exists so a click
+     on a published part reaches the asset without a Function in the path, so a part the feed does not carry needs no
+     rule - and demanding one would force the table to promise a download the generation has just withdrawn. The
+     refusal therefore stays for every part that IS in `parts`, which is the case it was written for. */
+  const inThisGeneration = Object.prototype.hasOwnProperty.call(parts, part.path);
+  if (inThisGeneration && !HELD_DL_PATHS.has(part.path)) throw new Error('refusing to write a feed for ' + part.path + ': it is published in this generation and is not in the held list, so the rule a person needs would not exist');
   const productKey = part.path.split('/')[0];
   if (Object.prototype.hasOwnProperty.call(PRODUCTS, productKey)) throw new Error('refusing to write ' + part.path + ': ' + productKey + ' is a product key, so a part and a product have bled into each other and the ISO would be published as a download card');
 }
