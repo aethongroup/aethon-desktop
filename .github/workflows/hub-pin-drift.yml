@@ -11,6 +11,20 @@ name: hub pin drift
 on:
   schedule:
     - cron: '23 * * * *'
+  # A push to main, because the schedule alone does not demonstrably run here.
+  #
+  # Measured on 2026-12-19 over the previous 24h: every scheduled run of this file fired 25 to 35 minutes
+  # after its slot - 23:23 landed at 23:51, 22:23 at 22:54, 21:23 at 21:55 - and then the 00:23 and 01:23
+  # slots did not run at all, while the four-hourly APK check on the same runner image was landing 41 to 45
+  # minutes late and other scheduled workflows in this repository ran on the hour. A time-based alarm that
+  # misses its slot is a gate nobody is running, and a green obtained by hand is not the schedule working.
+  #
+  # The push trigger is the mechanism this repository has shown runs within seconds, and it costs 26
+  # seconds of a public runner. It does not replace the schedule: a push cannot see datum-hub move while
+  # this repository is quiet, which is the drift this check exists to catch. The two together mean the pin
+  # is compared whenever main changes and, as well as the platform manages it, every hour as well.
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
