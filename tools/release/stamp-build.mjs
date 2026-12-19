@@ -19,10 +19,21 @@ import { whyFailed } from '../ci/child-failure.mjs';
  * manifest and products.json treat as the build, and the meta is rewritten from it. The source tree keeps a
  * placeholder; every deployed and every packaged copy carries the real value.
  *
+ * WHAT A RESTAMP MAY CHANGE, and why the default is now the narrow one (2026-12-19). This tool's job is to make
+ * the build id derive from the bytes, not to regenerate the bytes it is describing. It used to do both: a run on
+ * lucid-web wrote the id, the meta and version.json, and ALSO re-emitted every i18n pack from i18n-src.json,
+ * which rewrote lucid-web/i18n/ar.js - 303 lines added, 310 removed - a file whose own header says it was written
+ * by hand in Egyptian Arabic. A commit labelled "restamp" would have shipped a translation rewrite, and the next
+ * person to run this tool would not have read the diff as carefully as the person who caught it. So the packs are
+ * emitted only when --emit-packs is passed, and version.json keeps every field it already carried: a build id that
+ * changes is one field changing, and anything else moving in the same write is a content change wearing a
+ * restamp's name.
+ *
  * Usage:
  *   node tools/release/stamp-build.mjs --src prism/desk-src/app --out /tmp/deploy
  *   node tools/release/stamp-build.mjs --src prism/desk-src/app          (stamps in place)
  *   node tools/release/stamp-build.mjs --src <dir> --product <name>      (when the tree is not at its web.dir)
+ *   node tools/release/stamp-build.mjs --src <dir> --emit-packs          (also regenerate the locale packs)
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -411,7 +422,14 @@ if (upstream.state === 'unmeasured') {
   process.exit(3);
 }
 
-if (specEmitPackScripts) { emitPacks(out); } else { console.log('locale packs: this product loads the .json form, so no .js pack was generated'); }
+const emitPacksAsked = argv.includes('--emit-packs');
+if (!specEmitPackScripts) {
+  console.log('locale packs: this product loads the .json form, so no .js pack was generated');
+} else if (emitPacksAsked) {
+  emitPacks(out);
+} else {
+  console.log('locale packs: NOT regenerated - a restamp changes the id, not the translations it describes. Pass --emit-packs when the pack text itself should move.');
+}
 const buildFilePath = path.join(out, spec.file);
 const specRe = new RegExp(spec.regex);
 if (spec.content_addressed) {
@@ -535,7 +553,21 @@ const servedBuild = opt('--served-build') || null;
 const version = { product, build, version: productVersion, source_commit: buildCommit, server, id_def: Number(idDef) };
 if ('commit' in version) { console.error('FAIL [stamp-build]: version.json would carry a field called commit; the source commit is recorded as source_commit and the build id is the identity'); process.exit(1); }
 const versionPath = path.join(out, 'version.json');
-fs.writeFileSync(versionPath, JSON.stringify(version, null, 2) + '\n');
+/* MERGE, not replace. A tree's version.json may carry fields this tool knows nothing about - lucid-web carried
+ * "web": "v3e37b6e" - and dropping them in a restamp is a shape change nobody asked for and a consumer may read.
+ * The fields this tool owns are overwritten; everything else is carried through untouched. The one exception is
+ * the forbidden old name: a file that still carries "commit" has it removed here rather than passed along, because
+ * two names for one identity is the defect the writer refuses to emit. */
+let previousVersion = null;
+try { previousVersion = JSON.parse(fs.readFileSync(versionPath, 'utf8')); } catch (e) { previousVersion = null; }
+const carried = (previousVersion && typeof previousVersion === 'object' && !Array.isArray(previousVersion)) ? previousVersion : {};
+if ('commit' in carried) { console.log('version.json: dropping the field named commit - the source commit is recorded as source_commit and the build id is the identity'); delete carried.commit; }
+const merged = { ...carried, ...version };
+if (Object.keys(merged).length !== Object.keys(version).length) {
+  const kept = Object.keys(carried).filter((k) => !(k in version));
+  if (kept.length) console.log(`version.json: kept ${kept.join(', ')} from the file that was there`);
+}
+fs.writeFileSync(versionPath, JSON.stringify(merged, null, 2) + '\n');
 
 /* Every carrier of the id this tool did not write, named before anything is called done. Measured 2026-12-14:
  * CORTEX's manifest-files.json carries a "build" field, this stamper wrote sw.js, index.html and version.json,
@@ -576,7 +608,7 @@ if (strays.length) {
   process.exit(1);
 }
 const reread = JSON.parse(fs.readFileSync(versionPath, 'utf8'));
-if (reread.build !== build || reread.product !== product || reread.version !== productVersion || reread.source_commit !== buildCommit || reread.server !== server || reread.id_def !== Number(idDef) || 'commit' in reread) {
+if (reread.build !== build || reread.product !== product || reread.version !== productVersion || reread.source_commit !== buildCommit || reread.server !== server || reread.id_def !== Number(idDef) || 'commit' in reread || Object.keys(reread).length !== Object.keys(merged).length) {
   console.error(`FAIL [stamp-build]: version.json reads ${JSON.stringify(reread)}, expected build ${build}`);
   process.exit(1);
 }
