@@ -27,11 +27,13 @@ set -euo pipefail
 
 TAG=""
 REPO="${GITHUB_REPOSITORY:-aethongroup/aethon-desktop}"
+DRY=false
 EXTRA=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --repo) REPO="${2:?--repo needs OWNER/NAME}"; shift 2 ;;
     --draft=false) shift ;;                       # implied: this script IS the promote
+    --dry-run) DRY=true; shift ;;                 # run every check, publish nothing
     *) if [ -z "$TAG" ] && [ "${1#-}" = "$1" ]; then TAG="$1"; else EXTRA+=("$1"); fi; shift ;;
   esac
 done
@@ -48,6 +50,29 @@ if [ "$rc" -ne 0 ]; then
     echo "  Shapes it can read are listed in this script's header. Nothing was changed."
   fi
   exit "$rc"
+fi
+# A RELEASE EITHER EXISTS COMPLETE OR DOES NOT EXIST. Until 2026-12-19 this script checked only that the
+# version was moving forward, and that was the whole guard - so a release whose publish job had failed could
+# be finished by hand. Measured that morning: run 50452219716's publish job uploaded Nour.apk at 06:21:01 and
+# failed at 06:21:15 with "publish-platforms refused to publish nur-android-v1.0.14 (exit 3)", and the release
+# went public at 06:24:21 by hand, with no platform set on it and no provenance line in its body, because the
+# step that writes that line lives inside the job that had failed.
+# publish-platforms.sh is the one place that decides whether a release may become public, and it can answer
+# without publishing (--verify-only). So a promote now asks it first: a set that is incomplete, empty, or
+# unreadable is a refusal here rather than a hand edit that bypasses the only reader of that fact.
+rc=0
+bash "$HERE/publish-platforms.sh" "$TAG" --repo "$REPO" --verify-only || rc=$?
+if [ "$rc" -ne 0 ]; then
+  echo "REFUSED: $TAG was not made public. The platform-set check above said no (exit $rc)."
+  echo "  A release is published when it carries every platform its family builds, or when its own body says"
+  echo "  which one is missing. A draft that a failed publish left half-built is not either of those, and"
+  echo "  promoting it by hand is how an incomplete release becomes permanent."
+  exit "$rc"
+fi
+if [ "$DRY" = true ]; then
+  echo "DRY RUN: every check above passed and nothing was changed. Whether $TAG was already public is what"
+  echo "  publish-platforms said a moment ago; this run neither published nor unpublished anything."
+  exit 0
 fi
 # Published by ID, because the tag cannot address a draft. `gh release edit <tag>` resolves the tag through
 # GET /releases/tags/<tag>, which answers 404 for a draft - the exact state this script exists to leave - so
