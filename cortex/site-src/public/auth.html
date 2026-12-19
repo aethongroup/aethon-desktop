@@ -125,11 +125,32 @@ window.__OAUTH_GOT = (function () {
       return;
     }
     if (!got.code) {
+      /* ?app=1 is the shell saying it started this: it opened the browser because the provider cannot be
+         reached from inside the app. Start the flow here and record the scheme, so the answer comes back
+         to the app instead of ending in a browser tab the person then has to leave. */
+      var wantsApp = false;
+      try { wantsApp = new URLSearchParams(location.search).get("app") === "1"; } catch (e) { wantsApp = false; }
+      if (wantsApp) {
+        D.start("/auth", { app: "aethoncortex://auth" }).then(function (started) {
+          if (!started) show("This address cannot sign in", "Open the app on its main address and sign in from there.", "العنوان ده مش مسموح له يسجّل الدخول. افتح التطبيق من عنوانه الأساسي.");
+        });
+        return;
+      }
       show("Nothing to finish", "This page completes a sign-in. Open it from the app's sign-in button.", "الصفحة دي بتكمّل تسجيل الدخول. افتحها من زرار الدخول في التطبيق.");
       return;
     }
     D.finish(got).then(function (r) {
       if (r && r.ok) {
+        /* A flow the app started goes back to the app, not to a browser tab: the scheme it registered
+           (aethoncortex://auth) carries the token, and the app writes it and reloads. The scheme is read
+           from the pending record finish() returns, not from the URL, so a page someone else sends a
+           person to cannot ask for the handoff. Same shape as IDENT's aethon-ident://auth return. */
+        if (r.app) {
+          show("You are signed in", "Returning to the app.", "تم تسجيل الدخول. رجعنا للتطبيق.");
+          el.b.hidden = true;
+          setTimeout(function () { location.replace(r.app + "?token=" + encodeURIComponent(r.token || "")); }, 200);
+          return;
+        }
         show("You are signed in", r.email ? ("Signed in as " + r.email + ".") : "Signed in.", r.email ? ("تم تسجيل الدخول باسم " + r.email + ".") : "تم تسجيل الدخول.");
         el.b.hidden = true;
         setTimeout(function () { location.replace(safeNext(r.next)); }, 350);
