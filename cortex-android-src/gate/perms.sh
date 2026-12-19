@@ -436,6 +436,27 @@ fi
     unmeasured "$perm was not driven: no row labelled '$words' with an action of its own in ev/ui-before-$perm.xml, scrolled top to bottom"
     continue
   fi
+  # THE CONTROL HAS TO BE FULLY ON THE GLASS BEFORE IT IS PRESSED. Measured 2026-12-19: run 50461341561 tapped
+  # Camera's Retry at 159 1912, on a control whose bounds were [78,1905][241,1920] - fifteen pixels tall, its
+  # bottom flush with the edge of a 1080x1920 display - and nothing opened. Five minutes earlier the same row sat
+  # at 159 1656 and the sheet opened on the same APK. A tap on a clipped sliver is a tap on the edge of the screen,
+  # and the row that followed it blamed the sheet.
+  for try in 0 1 2; do
+    set -- $out
+    if python3 cortex-android-src/gate/action-onscreen.py "ev/ui-before-$perm.xml" "$1" "$2"; then break; fi
+    [ "$try" = 2 ] && {
+      unmeasured "$perm was not driven: the row's own action is clipped by the edge of the display and could not be brought fully on screen in three scrolls ($(python3 cortex-android-src/gate/action-onscreen.py "ev/ui-before-$perm.xml" "$1" "$2"))"
+      continue 2; }
+    adb shell input swipe 540 1200 540 900 250 >/dev/null 2>&1 || true
+    sleep 1
+    adb shell rm -f /sdcard/cortex-before.xml || true
+    adb shell uiautomator dump /sdcard/cortex-before.xml >> "ev/before-dump-$perm.txt" 2>&1 || true
+    adb pull /sdcard/cortex-before.xml "ev/ui-before-$perm.xml" >> "ev/before-dump-$perm.txt" 2>&1 || true
+    note "the row's action was clipped at the edge; scrolled it into view (attempt $try)"
+    out=$(python3 cortex-android-src/gate/rowtap.py "ev/ui-before-$perm.xml" "$words" "$acts") || {
+      unmeasured "$perm was not driven: after scrolling for the clipped action the row was no longer found in ev/ui-before-$perm.xml"
+      continue 2; }
+  done
   note "tapping $out"
   set -- $out; adb shell input tap "$1" "$2"
   sleep 3; shot "05-$perm-after-tap"
@@ -449,8 +470,23 @@ fi
     continue
   fi
   if ! allow=$(python3 cortex-android-src/gate/permission-sheet.py grant "ev/ui-sheet-$perm.xml"); then
-    unmeasured "$perm: no uniquely identifiable system grant control in ev/ui-sheet-$perm.xml; no grant attempted"
-    continue
+    # Say what is on the glass, not what is missing from it. A dump that is still CORTEX's own Permissions screen
+    # means the sheet never opened - a tap that did not land - which is a different fact from a sheet whose
+    # control could not be identified, and the two sent the reader to different places on 2026-12-19.
+    sheet_rc=0
+    python3 cortex-android-src/gate/permission-sheet.py screen "ev/ui-sheet-$perm.xml" || sheet_rc=$?
+    if [ "$sheet_rc" = 0 ]; then
+      note "the system sheet never opened: the dump after the tap is still CORTEX's own Permissions screen; pressing the row once more"
+      set -- $out; adb shell input tap "$1" "$2"; sleep 3; shot "05-$perm-after-tap-2"
+      adb shell rm -f /sdcard/cortex-sheet.xml
+      adb shell uiautomator dump /sdcard/cortex-sheet.xml > "ev/sheet-dump-$perm.txt" 2>&1 \
+        && adb pull /sdcard/cortex-sheet.xml "ev/ui-sheet-$perm.xml" >> "ev/sheet-dump-$perm.txt" 2>&1 || true
+      allow=$(python3 cortex-android-src/gate/permission-sheet.py grant "ev/ui-sheet-$perm.xml") || allow=""
+    fi
+    if [ -z "${allow:-}" ]; then
+      unmeasured "$perm was not driven: the tap at $1,$2 opened no system sheet (ev/ui-sheet-$perm.xml is still CORTEX's own screen), so there was no grant control to press"
+      continue
+    fi
   fi
   note "the system permission controller's grant button is at $allow"
   set -- $allow; adb shell input tap "$1" "$2"
