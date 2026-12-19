@@ -87,6 +87,11 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Pinned to the commit this run names. A dispatch that waits in a queue behind a busy pool used to
+          # check out whatever the branch pointed at when it finally started, so a deploy asked for one tree
+          # could publish another - which is one way a version.json nobody published can reach the host.
+          ref: ${{ github.sha }}
 
       - name: The token this job needs, read before it is used
         # This job reads the secret and refuses when it is empty; the guard is the same refusal in one
