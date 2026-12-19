@@ -22,6 +22,11 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Two commits, so the push's base is in the clone and the diff below can read it. A depth-1 clone
+          # has only the tip, and `git diff <before> HEAD` then fails with "unknown revision" - which is how
+          # this step went red on its first run (50544041298) instead of reporting what the push changed.
+          fetch-depth: 2
       - name: The strict loader
         run: python3 -m pip install --quiet pyyaml
       - name: Which workflow files this push changed
@@ -36,8 +41,13 @@ jobs:
           if [ -z "$BEFORE" ] || printf '%s' "$BEFORE" | grep -qE '^0+$'; then
             echo "no base commit on this ref, so every workflow file is in scope"
             git ls-files '.github/workflows' > changed.txt
-          else
+          elif git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
             git diff --name-only "$BEFORE" "$GITHUB_SHA" -- '.github/workflows' > changed.txt
+          else
+            # A base this clone cannot read is a check that could not read its input, not a finding. Say so
+            # and widen to the whole tree rather than failing on a revision the runner never fetched.
+            echo "the base commit $BEFORE is not in this clone (fetch-depth 2 was not enough for this push), so every workflow file is in scope"
+            git ls-files '.github/workflows' > changed.txt
           fi
           echo "workflow files this push changed: $(wc -l < changed.txt)"
       - name: Every workflow file parses, and every one of them would produce a job
