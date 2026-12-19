@@ -21,6 +21,14 @@ cannot() { echo "COULD-NOT-MEASURE: $*"; exit 3; }
 [ -f "$APK" ] || cannot "$APK is not there, so nothing was installed"
 adb wait-for-device
 adb_t install -r "$APK" > "$OUT/install.txt" 2>&1 || { echo "FAIL: the release APK would not install"; tail -5 "$OUT/install.txt"; exit 1; }
+# WHICH BUILD THIS IS. "The release APK" is not a subject: whichever build happens to be public is what
+# this installed, and a verdict that does not name it reads as a claim about the newest one. The file's own
+# assets/public/version.json is the authority, read from the bytes under test.
+AV=$(unzip -p "$APK" assets/public/version.json 2>/dev/null | python3 -c "import json,sys;d=json.load(sys.stdin);print(d.get('version','?'),d.get('build','?'))" 2>/dev/null || true)
+[ -n "$AV" ] || cannot "the APK carries no assets/public/version.json, so which build was measured is unknown"
+SUBJECT="$APK: LUCID $AV"
+echo "subject: $SUBJECT"
+
 PKG=com.aethon.lucid
 UID=$(adb_t shell dumpsys package "$PKG" 2>/dev/null | sed -n 's/.*userId=\([0-9]*\).*/\1/p' | head -1 | tr -d '\r')
 [ -n "$UID" ] || cannot "the app's uid could not be read, so a track could not be attributed to it"
@@ -88,8 +96,8 @@ adb_t logcat -d -t 400 > "$OUT/logcat.txt" 2>/dev/null || true
 echo "samples with the app's uid present and a running track: $SEEN of 12"
 grep -m3 -E "uid.*$UID|$UID" "$OUT/flinger-1.txt" 2>/dev/null | sed 's/^/  /' || true
 if [ "$SEEN" -lt 1 ]; then
-  echo "FAIL: no active audio track from uid $UID was observed while the preview played"
+  echo "FAIL: $SUBJECT - no active audio track from uid $UID was observed while the preview played"
   exit 1
 fi
-echo "PASS: the release APK produced an active audio track from uid $UID while the preview played"
+echo "PASS: $SUBJECT - an active audio track from uid $UID while the preview played"
 exit 0
