@@ -41,6 +41,25 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
+      - name: The ref is a branch or a tag, because a bare commit cannot be fetched by checkout
+        shell: bash
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          set -e
+          # Measured 2026-12-19: a dispatch with ref=ae87788 (a commit id) made actions/checkout fetch
+          # +refs/heads/ae87788* and +refs/tags/ae87788*, which cannot match anything, and the step died with
+          # "The process '/usr/bin/git' failed with exit code 1" - a message that reads like the credential
+          # problem this lane was actually having. The two are different, so the ref is judged here first and
+          # says what is wrong with it.
+          if printf '%s' "$REF" | grep -qE '^[0-9a-f]{7,40}$'; then
+            echo "FAIL: ref must be a branch or tag; a bare commit cannot be fetched by checkout."
+            echo "  '$REF' is a commit id. actions/checkout turns it into refs/heads/$REF* and refs/tags/$REF*," 
+            echo "  neither of which can exist, and the fetch fails with an error that looks like an auth problem."
+            echo "  Pass the branch or tag that carries that commit (for example main)."
+            exit 1
+          fi
+          echo "ref '$REF' is a branch or tag, which is what the checkout can fetch"
       - name: This repository, for the tooling
         uses: actions/checkout@v4
         with:
