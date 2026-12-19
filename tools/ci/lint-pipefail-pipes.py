@@ -88,7 +88,10 @@ def self_test():
           set -euo pipefail
           printf '%s' "$B" | grep -q stamp || { echo FAIL; exit 1; }
 """
-    ok(len(_fixture(bad_grep)) == 1, 'a pipe into grep -q under pipefail is found')
+    found = _fixture(bad_grep)
+    ok(len(found) == 1, 'a pipe into grep -q under pipefail is found')
+    ok(len(found) == 1 and 'grep -q stamp' in found[0][2],
+       'the finding carries the offending line as its evidence, not only a file and a line number')
     bad_head = """jobs:
   a:
     steps:
@@ -97,7 +100,10 @@ def self_test():
           set -euo pipefail
           ls big | head -1
 """
-    ok(len(_fixture(bad_head)) == 1, 'a pipe into head under pipefail is found')
+    found_head = _fixture(bad_head)
+    ok(len(found_head) == 1, 'a pipe into head under pipefail is found')
+    ok(len(found_head) == 1 and 'ls big | head -1' in found_head[0][2],
+       'the head finding carries its line too, so the same evidence rule holds for both shapes')
     control = """jobs:
   a:
     steps:
@@ -156,9 +162,17 @@ def main():
     total = sum(len(v) for v in per.values())
     frozen = sum(base.values())
     print(f'pipefail pipes: {total} site(s) in {len(per)} file(s), {frozen} frozen in the baseline, {len(new)} new')
+    # EVERY FINDING CARRIES ITS OWN TEXT. A finding that is only a file and a line number goes wrong the
+    # moment the tree moves: on 2026-12-19 a list of eight was handed over by line number, and by the time
+    # it was read two of the lines held something else and two were not pipes into grep or head at all. A
+    # reader had to go and check whether the check was right, which is the check not doing its job. The
+    # text is the evidence, and it cannot go stale.
+    for f, items in sorted(per.items()):
+        allowed = base.get(f, 0)
+        for n, (i, t) in enumerate(items):
+            tag = 'FROZEN' if n < allowed else 'NEW'
+            print(f'  {tag} {f}:{i}: {t}')
     if new:
-        for f, i, t in new:
-            print(f'  NEW {f}:{i}: {t[:150]}')
         print('FAIL: a pipe into grep -q or head under pipefail fails on success. Use a herestring')
         print('      (grep -q PAT <<< "$VAR") or read the output into a variable first.')
         return 1
