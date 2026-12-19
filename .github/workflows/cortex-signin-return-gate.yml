@@ -17,6 +17,10 @@ on:
         description: 'A DATUM session token for the signed-in paint. Empty runs only the two synthetic cases.'
         required: false
         default: ''
+      home:
+        description: 'The home mode the layout is proved in: vertical or pages. Empty leaves the app its own default. The mode is seeded in the gate build only.'
+        required: false
+        default: ''
   pull_request:
     paths:
       - 'cortex-android-src/app/src/main/AndroidManifest.xml'
@@ -70,6 +74,10 @@ jobs:
           rm -rf cortex-android-src/app/src/main/assets/*
           cp -r cortex/site-src/public/* cortex-android-src/app/src/main/assets/
           test -f cortex-android-src/app/src/main/assets/index.html || { echo "FAIL: the assets tree has no index.html to serve"; exit 1; }
+
+      - name: Seed the home mode this run proves
+        if: ${{ inputs.home != '' }}
+        run: node tools/device/cortex_layout_probe.mjs cortex-android-src/app/src/main/assets/index.html "${{ inputs.home }}"
 
       - name: Build a debug APK without a signing key (this is a gate, not a release)
         run: |

@@ -49,6 +49,12 @@ for i in 1 2 3 4; do adb shell input swipe 540 1500 540 260 240; sleep 1; done
 sleep 2
 adb exec-out screencap -p > /tmp/cx-home-bottom.png || true
 test -s /tmp/cx-home-bottom.png && echo "PASS: the bottom of the home list was captured"
+adb logcat -d -s CORTEX:* > /tmp/cx-bottom.log || true
+echo "=== what the page says it laid out, at the end of the list ==="
+grep -o 'layout-gate[^"]*' /tmp/cx-bottom.log | tail -6 || true
+
+echo "=== what the page says it laid out ==="
+grep -o 'layout-gate[^"]*' /tmp/cx-cold.log | tail -8 || echo "(no layout-gate line: the page was not seeded for a layout run)"
 
 echo "=== warm: the app is already running ==="
 adb logcat -c
