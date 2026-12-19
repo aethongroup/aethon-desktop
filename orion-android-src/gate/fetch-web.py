@@ -604,6 +604,20 @@ for m in re.finditer(r"\{\s*key:\s*'([^']+)'", _scan):
         own = re.findall(r"'([^']+)'", ids_m2.group(1))
         if own:
             ids_here = own
+    else:
+        # A FAMILY MAY NAME ITS ID LIST INSTEAD OF WRITING IT OUT, and until 2026-12-19 that shape fell back
+        # to the global IDS. The four face packs declare `ids: FACE_IDS` - the twenty system apps they carry -
+        # so this build asked each of them for the eight company programs too, and 8 ids x 2 themes x 4 faces
+        # is the 64 "missing icons" that stopped ORION 0.6.1 twice. The page never asks for those: html()
+        # returns '' for an id its family does not carry, and ORBIT draws its own mark instead. The constant
+        # is read from the script, so a family that names its list is asked for its own list.
+        named = re.search(r"ids:\s*([A-Za-z_$][\w$]*)", block)
+        if named:
+            const = re.search(r"var\s+%s\s*=\s*\[([^\]]*)\]" % re.escape(named.group(1)), icons_src)
+            if const:
+                own = re.findall(r"'([^']+)'", const.group(1))
+                if own:
+                    ids_here = own
     tpl = SRC_TPL.search(block)
     tpl_theme = SRC_TPL_THEME.search(block)
     if tpl_theme and not tpl:
@@ -646,6 +660,26 @@ for fam, prefix, suffix, resolved, ids_here in family_paths:
             if n not in seen_icons:
                 seen_icons.add(n)
                 want_icons.append(n)
+
+# THE COMPANY PROGRAMS ARE NOT IN THE FACE PACKS, BY DESIGN. The four face packs carry the twenty system apps;
+# the eight installed programs (legal, lucid, prism, cortex, eon, forge, sentrix, redline) are not in them and
+# are not meant to be - html() returns '' for an id a family does not carry, and the shell draws the mark from
+# assets/orion instead, which carries all twenty-eight. So an id no pack declares is checked once, where the
+# shell actually looks for it, rather than demanded of every pack. Measured 2026-12-19: assets/orion/legal-l.svg
+# answers 200 and assets/face-win/legal-l.svg answers 404, and a 404 on a URL no screen asks for is not a hole.
+covered = set()
+for _fam, _prefix, _mid, _tail, _ids in theme_family_paths:
+    covered |= set(_ids)
+for _fam, _prefix, _suffix, _resolved, _ids in family_paths:
+    covered |= set(_ids)
+for _i in icon_ids:
+    if _i in covered:
+        continue
+    for _theme in ('l', 'd'):
+        _n = 'assets/orion/%s-%s.svg' % (_i, _theme)
+        if _n not in seen_icons:
+            seen_icons.add(_n)
+            want_icons.append(_n)
 
 
 with ThreadPoolExecutor(max_workers=16) as pool:
