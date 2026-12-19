@@ -86,17 +86,31 @@ console.log(`published-versioncode.txt holds ${floor} for com.aethon.eon`);
 // floor file rather than written down: a fixture pinned to a number that moves is the same fault the
 // floor exists to prevent. Run 48218637545 died here, not on the build.
 const nextCode = floor + 1;
+// The release the floor names, derived from it rather than written down for the same reason as above.
+const nextVersionMinusOne = `${Math.floor(floor / 10000)}.${Math.floor((floor % 10000) / 100)}.${floor % 100}`;
 const nextVersion = `${Math.floor(nextCode / 10000)}.${Math.floor((nextCode % 10000) / 100)}.${nextCode % 100}`;
 expect(`${nextVersion} derives to ${nextCode}, clearing the ${floor} floor`,
   ['--package', 'com.aethon.eon', '--version', nextVersion, '--floor', floorFile], 0);
 
-// The tree in main is the release that went out, so it sits on the floor: its code must still derive
-// from its own versionName, and a rebuild of it must not pass as a new release. Both are checked,
-// rather than one standing in for the other.
+// THE FLOOR FORBIDS A REBUILD AND A STEP BACKWARDS. IT DOES NOT FORBID A CUT.
+//
+// Until 2026-12-19 the second assertion here read the committed tree against the floor and required a
+// refusal, which is only true BETWEEN releases: the commit that cuts one moves the tree ahead of the
+// floor, and the same workflow's next step requires the dispatch to agree with the tree. So every cut
+// red this test before anything compiled - EON run 50497107130 died here on 2026-12-19, on a tree whose
+// only fault was being one version ahead of a floor it was about to raise.
+//
+// What the floor is for is kept, and each half is checked against its own subject: a rebuild of the
+// release that is out is refused, because its code equals the floor; a tree below the floor is refused,
+// because that number is already on a phone. A tree ABOVE the floor is a cut in flight and must pass.
 expect('the committed gradle file agrees with its own versionName',
   ['--gradle', gradle, '--floor', floorFixture('0', 'com.aethon.eon 0')], 0);
-expect('rebuilding the version already on the floor is refused',
-  ['--gradle', gradle, '--floor', floorFile], 1);
+expect('rebuilding the release that is on the floor is refused',
+  ['--version', nextVersionMinusOne, '--floor', floorFile], 1);
+expect('a tree below the floor is refused',
+  ['--gradle', gradleFixture(nextVersionMinusOne, floor - 1), '--floor', floorFile], 1);
+expect('a tree above the floor is a cut in flight, and passes',
+  ['--gradle', gradleFixture(nextVersion, nextCode), '--floor', floorFile], 0);
 
 // The fault that reached a hand-off: dots stripped out of the versionName.
 expect('1.12.7 with the dots stripped (1127) is refused',
