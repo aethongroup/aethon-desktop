@@ -182,6 +182,7 @@ final class Ui {
         switch (key) {
             case "ndUpdChecking": return R.string.update_checking;
             case "ndUpdUnreachable": return R.string.update_unreachable;
+            case "ndUpdRefused": return R.string.update_refused;
             case "ndUpdCurrent": return R.string.update_current;
             case "ndUpdBadSum": return R.string.update_bad_checksum;
             case "ndUpdVerified": return R.string.update_verified;

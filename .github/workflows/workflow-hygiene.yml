@@ -111,6 +111,13 @@ jobs:
         run: python3 tools/ci/prove-route-no-revert.py
       - name: No workflow file is named for the version it cuts
         run: python3 tools/ci/lint-workflow-filenames.py
+      # An updater that calls a refusal "offline" tells a person with full signal to check their internet.
+      # The self-test runs first: it proves the check still catches the shape that hid two days of refusals,
+      # including the Java shape EON shipped until 2026-12-19.
+      - name: The refusal lint catches the shape it was written for, before it judges the fleet
+        run: python3 tools/ci/lint-updater-refusals.py --self-test
+      - name: No updater calls a refusal offline, and every updater retries one
+        run: python3 tools/ci/lint-updater-refusals.py
       # RED ON PURPOSE, AND IT IS SUPPOSED TO STAY RED UNTIL THE PRODUCTS ARE FIXED. It reports the offenders
       # per product so each product's lane can take its own; the number going down is the measure of the work,
       # and a baseline would let it sit at the same number forever.

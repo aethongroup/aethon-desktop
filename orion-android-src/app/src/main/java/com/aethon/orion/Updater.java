@@ -365,13 +365,15 @@ final class Updater {
             Log.i(TAG, "release list: " + PRODUCT + "/" + PLATFORM + " answered 404, so this platform has no published build");
             return null;
         }
-        if (code == 429 || code >= 500) {
-            c.disconnect();
-            throw new CouldNotCheck(code);
-        }
+        /* EVERY NON-2xx OTHER THAN 404 IS A REFUSAL CARRYING ITS STATUS. Until 2026-12-19 only 429 and
+           5xx took the CouldNotCheck branch and every other refusal fell through to a plain IOException, so
+           a host that answered 403, 410 or Cloudflare's 1027 for a spent daily allowance was logged as a
+           failure with no status class: named in a log, not retried as a refusal, and not carried to the
+           version line as one. A spent allowance is a refusal the next attempt can clear, so it is the
+           same branch whatever number it arrives under. */
         if (code < 200 || code >= 300) {
             c.disconnect();
-            throw new IOException("the update feed answered HTTP " + code);
+            throw new CouldNotCheck(code);
         }
         StringBuilder sb = new StringBuilder();
         try (BufferedReader r = new BufferedReader(

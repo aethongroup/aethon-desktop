@@ -53,6 +53,9 @@ final class Updater {
     // it from the field. datum-dl.pages.dev answers the same flat row as a static route and costs no Worker
     // requests. An installed build keeps the old address until it updates itself, so the Worker route has to
     // keep answering until the field has moved; do not remove it early.
+    /** Backoff between the three attempts of one check. */
+    private static final long[] RETRY_MS = {0L, 6000L, 20000L};
+
     private static final String VERSIONS = "https://datum-dl.pages.dev/version/nur/android";
     // Where a release asset is served, built from the row's tag and file instead of taken from the row's
     // url. The row's url points at the download router, and the router is a Worker: on a day its daily
@@ -118,7 +121,29 @@ final class Updater {
                 boolean newer = false;
                 try {
                     tidyOldDownloads(act);
-                    rel = newestRelease();
+                    /* THREE ATTEMPTS WITH BACKOFF. A refusal is a fact about this moment, not about the
+                       build, so it is retried instead of remembered; one failed attempt at the moment a
+                       phone wakes is not an answer either. */
+                    Throwable last = null;
+                    for (int attempt = 0; attempt < RETRY_MS.length; attempt++) {
+                        if (RETRY_MS[attempt] > 0) {
+                            try {
+                                Thread.sleep(RETRY_MS[attempt]);
+                            } catch (InterruptedException stop) {
+                                checking = false;
+                                return;
+                            }
+                        }
+                        try {
+                            rel = newestRelease();
+                            last = null;
+                            break;
+                        } catch (Throwable t) {
+                            last = t;
+                            Log.i(TAG, "update check attempt " + (attempt + 1) + " failed: " + t);
+                        }
+                    }
+                    if (last != null) throw last;
                     // Inside the try on purpose: a version this app cannot read is a check that could not
                     // measure, not a reason to take the whole process down from a worker thread.
                     newer = rel != null && isNewer(rel.version, BuildConfig.VERSION_NAME);
@@ -222,13 +247,12 @@ final class Updater {
             Log.i(TAG, "release list: " + PRODUCT + "/" + PLATFORM + " answered 404, so this platform has no published build");
             return null;
         }
-        if (code == 429 || code >= 500) {
-            c.disconnect();
-            throw new CouldNotCheck(code);
-        }
+        /* EVERY NON-2xx OTHER THAN 404 IS A REFUSAL CARRYING ITS STATUS, not only 429 and 5xx. A host
+           answering 403, 410 or 1027 for a spent daily allowance fell through to a plain IOException,
+           which reads as a broken feed rather than as a refusal the next attempt can clear. */
         if (code < 200 || code >= 300) {
             c.disconnect();
-            throw new IOException("the update feed answered HTTP " + code);
+            throw new CouldNotCheck(code);
         }
         StringBuilder sb = new StringBuilder();
         try (BufferedReader r = new BufferedReader(

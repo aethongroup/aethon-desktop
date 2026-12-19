@@ -8,6 +8,10 @@
     <string name="version_line">PRISM %1$s</string>
     <string name="update_checking">Checking for updates…</string>
     <string name="update_unreachable">Could not reach the update server. Check the internet and tap the version again.</string>
+    <!-- A REFUSAL IS NOT AN UNREACHABLE SERVER. A host answering 429/5xx/1027 has answered: the phone is
+         online and the server said no for now, and telling the person to check their internet sends them
+         to fix the one thing that is not broken. -->
+    <string name="update_refused">The update server refused the check for now. It usually clears on its own, and the app will ask again next time.</string>
     <string name="update_current">You have the newest version, %1$s.</string>
     <string name="update_verified">Update checked. Installing.</string>
     <string name="update_bad_checksum">The downloaded update did not match its checksum, so it was deleted and not installed.</string>

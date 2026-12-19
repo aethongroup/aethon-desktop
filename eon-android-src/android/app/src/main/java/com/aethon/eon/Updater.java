@@ -104,6 +104,66 @@ final class Updater {
         inFront = false;
     }
 
+    /** The host answered, and it could not answer this question: a refusal carrying its status. Not a 404
+     *  - that is a platform with no published build - and never "you are offline". */
+    private static final class Refused extends Exception {
+        final int code;
+        Refused(int code) {
+            super("the release list answered " + code + ", so whether a newer build exists was not measured");
+            this.code = code;
+        }
+    }
+
+    /** Backoff between the three attempts of one check. */
+    private static final long[] RETRY_MS = {0L, 1500L, 4000L};
+
+    /**
+     * The feed row, or null when the platform has no published build. Three attempts with backoff: a
+     * refusal is a fact about this moment and the next attempt can clear it, and one failure at the moment
+     * a phone wakes is not an answer either.
+     */
+    private static JSONObject fetchRow(final String feedUrl) throws Exception {
+        Throwable last = null;
+        for (int attempt = 0; attempt < RETRY_MS.length; attempt++) {
+            if (RETRY_MS[attempt] > 0) {
+                Thread.sleep(RETRY_MS[attempt]);
+            }
+            try {
+                Log.i(TAG, "release list: " + feedUrl + " (attempt " + (attempt + 1) + " of " + RETRY_MS.length + ")");
+                HttpURLConnection c = (HttpURLConnection) new URL(feedUrl).openConnection();
+                c.setRequestProperty("Accept", "application/json");
+                c.setRequestProperty("User-Agent", "EON-Android");
+                c.setConnectTimeout(15000);
+                c.setReadTimeout(15000);
+                /* THE STATUS IS READ BEFORE THE BODY. getInputStream() throws on any 4xx or 5xx, so before
+                   this the app could not tell a platform with nothing to install from a host that refused
+                   the question - and the caller called both of them "offline". */
+                final int code = c.getResponseCode();
+                if (code == 404) {
+                    c.disconnect();
+                    return null;
+                }
+                if (code < 200 || code >= 300) {
+                    c.disconnect();
+                    throw new Refused(code);
+                }
+                StringBuilder sb = new StringBuilder();
+                try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"))) {
+                    String line;
+                    while ((line = r.readLine()) != null) sb.append(line);
+                } finally {
+                    c.disconnect();
+                }
+                return new JSONObject(sb.toString());
+            } catch (Throwable t) {
+                last = t;
+                Log.i(TAG, "update check attempt " + (attempt + 1) + " failed: " + t);
+            }
+        }
+        if (last instanceof Exception) throw (Exception) last;
+        throw new Exception(String.valueOf(last));
+    }
+
     /** One JSON line: the page parses it and draws from it. Never a dialog, never a shade entry. */
     static String check(final Activity act) {
         if (act == null) return "{\"ok\":false,\"reason\":\"no-activity\"}";
@@ -111,20 +171,13 @@ final class Updater {
         state = "checking";
         try {
             final String feedUrl = versionsUrl(act);
-            Log.i(TAG, "release list: " + feedUrl);
-            HttpURLConnection c = (HttpURLConnection) new URL(feedUrl).openConnection();
-            c.setRequestProperty("Accept", "application/json");
-            c.setRequestProperty("User-Agent", "EON-Android/" + installedVersion(act));
-            c.setConnectTimeout(15000);
-            c.setReadTimeout(15000);
-            StringBuilder sb = new StringBuilder();
-            try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"))) {
-                String line;
-                while ((line = r.readLine()) != null) sb.append(line);
-            } finally {
-                c.disconnect();
+            JSONObject row = fetchRow(feedUrl);
+            if (row == null) {
+                state = "none";
+                version = "";
+                Log.i(TAG, "release list: eon/android answered 404, so this platform has no published build");
+                return "{\"ok\":true,\"available\":false,\"version\":\"\"}";
             }
-            JSONObject row = new JSONObject(sb.toString());
             String v = row.optString("version", "");
             String url = row.optString("url", "");
             if (v.isEmpty() || url.isEmpty()) {
@@ -147,6 +200,18 @@ final class Updater {
             return "{\"ok\":true,\"available\":true,\"version\":" + JSONObject.quote(v)
                     + ",\"installed\":" + JSONObject.quote(installedVersion(act)) + "}";
         } catch (Throwable t) {
+            /* A REFUSAL IS NOT "OFFLINE". Until 2026-12-19 every failure landed in one branch and the app
+               told the person it was offline, so a host answering 1027 for a spent daily allowance - on a
+               phone with full signal - read as no network at all. A refusal now carries its status and is
+               reported as a refusal, retried three times above before it is reported. */
+            if (t instanceof Refused) {
+                final int code = ((Refused) t).code;
+                state = "refused";
+                note = String.valueOf(t);
+                Log.i(TAG, "update check refused with HTTP " + code + " - this is not offline");
+                return "{\"ok\":false,\"refused\":true,\"status\":" + code
+                        + ",\"reason\":" + JSONObject.quote(note) + "}";
+            }
             // Not "up to date". A check that read nothing has not measured anything.
             state = "offline";
             note = String.valueOf(t);

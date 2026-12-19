@@ -61,7 +61,11 @@ final class Updater {
 
     /** The list refused the request: a rate limit or a block, which is not "there is no update". */
     private static final class RateLimited extends Exception {
-        RateLimited(int code) { super("the release list refused the request: HTTP " + code); }
+        final int code;
+        RateLimited(int code) {
+            super("the release list refused the request: HTTP " + code);
+            this.code = code;
+        }
     }
 
     /** The walk ran to its bound without seeing this product, which is also not "there is no update". */
@@ -207,13 +211,15 @@ final class Updater {
         // caught as an anonymous failure: the app could not tell "no update" from "I was not allowed to
         // ask", and neither could the person holding the phone.
         final int code = c.getResponseCode();
-        if (code == 403 || code == 429) {
-            c.disconnect();
-            throw new RateLimited(code);
-        }
+        /* EVERY NON-2xx IS A REFUSAL CARRYING ITS STATUS. Until 2026-12-19 only 403 and 429 took the
+           RateLimited branch; a 5xx - or a host answering 1027 because the account's daily allowance is
+           spent - fell through to a plain IOException, which the caller logged as an unreachable list and
+           said nothing about on screen. That is the same conflation of "refused" and "could not reach",
+           one branch further down. A refusal is what the next attempt can clear, whatever number it
+           arrives under, so it is the RateLimited branch. */
         if (code < 200 || code >= 300) {
             c.disconnect();
-            throw new IOException("the release list answered HTTP " + code);
+            throw new RateLimited(code);
         }
         try (BufferedReader r = new BufferedReader(
                 new InputStreamReader(c.getInputStream(), "UTF-8"))) {

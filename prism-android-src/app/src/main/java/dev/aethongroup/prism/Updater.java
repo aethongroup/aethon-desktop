@@ -79,21 +79,47 @@ final class Updater {
             public void run() {
                 Release rel = null;
                 String err = null;
-                try {
-                    rel = newestRelease();
-                } catch (Throwable t) {
-                    err = String.valueOf(t);
-                    Log.i(TAG, "manual update check failed: " + t);
+                boolean refused = false;
+                Throwable last = null;
+                for (int attempt = 0; attempt < RETRY_MS.length; attempt++) {
+                    if (RETRY_MS[attempt] > 0) {
+                        try {
+                            Thread.sleep(RETRY_MS[attempt]);
+                        } catch (InterruptedException stop) {
+                            return;
+                        }
+                    }
+                    try {
+                        rel = newestRelease();
+                        last = null;
+                        break;
+                    } catch (Throwable t) {
+                        last = t;
+                        Log.i(TAG, "manual update check attempt " + (attempt + 1) + " failed: " + t);
+                    }
+                }
+                if (last != null) {
+                    err = String.valueOf(last);
+                    refused = last instanceof CouldNotCheck;
                 }
                 final Release found = rel;
                 final boolean failed = err != null;
+                final boolean wasRefused = refused;
                 ui.post(new Runnable() {
                     @Override
                     public void run() {
                         if (act.isFinishing()) return;
                         if (failed || found == null) {
-                            Log.i(TAG, "manual check: could not reach the release list");
-                            Ui.toast(act, "ndUpdUnreachable", null);
+                            /* A REFUSAL IS SAID AS A REFUSAL. This used to send a person whose server
+                               answered 429/5xx/1027 to check their internet, which is the one thing that
+                               was working. */
+                            if (wasRefused) {
+                                Log.i(TAG, "manual check: the release list refused the request - this is not offline");
+                                Ui.toast(act, "ndUpdRefused", null);
+                            } else {
+                                Log.i(TAG, "manual check: could not reach the release list");
+                                Ui.toast(act, "ndUpdUnreachable", null);
+                            }
                         } else if (isNewer(found.version, BuildConfig.VERSION_NAME)) {
                             Log.i(TAG, "manual check: update available " + found.version);
                             prompt(act, found);
@@ -136,15 +162,37 @@ final class Updater {
             public void run() {
                 Release rel = null;
                 String why = "";
-                try {
-                    Lookup look = newestReleaseExplained();
-                    rel = look.rel;
-                    why = look.why;
-                } catch (Throwable t) {
-                    // The list could not be reached. That is not "there is no update", it is "whether
-                    // there is one was not measured", and it says so rather than returning in silence.
-                    Log.i(TAG, "could not reach the release list, so whether there is an update was not"
-                            + " measured: " + t);
+                Throwable last = null;
+                /* THREE ATTEMPTS WITH BACKOFF: a refusal is a fact about this moment, so it is retried
+                   rather than remembered, and one failure at the moment a phone wakes is not an answer. */
+                for (int attempt = 0; attempt < RETRY_MS.length; attempt++) {
+                    if (RETRY_MS[attempt] > 0) {
+                        try {
+                            Thread.sleep(RETRY_MS[attempt]);
+                        } catch (InterruptedException stop) {
+                            checking = false;
+                            return;
+                        }
+                    }
+                    try {
+                        Lookup look = newestReleaseExplained();
+                        rel = look.rel;
+                        why = look.why;
+                        last = null;
+                        break;
+                    } catch (Throwable t) {
+                        last = t;
+                        Log.i(TAG, "update check attempt " + (attempt + 1) + " failed: " + t);
+                    }
+                }
+                if (last != null) {
+                    // Not "there is no update": whether there is one was not measured. A refusal is named
+                    // as a refusal, because "could not reach" and "was refused" are different facts and
+                    // only one of them is about the person's connection.
+                    Log.i(TAG, (last instanceof CouldNotCheck
+                                    ? "the release list refused the request, so whether there is an update was not measured: "
+                                    : "could not reach the release list, so whether there is an update was not measured: ")
+                            + last);
                 }
                 checking = false;
                 if (rel == null) {
@@ -243,6 +291,9 @@ final class Updater {
      *  Its caller already treats every failure as "could not reach the release list, so whether there is
      *  an update was not measured", which is honest; what this adds is the code, and the difference
      *  between being refused for asking too often and the host being broken. */
+    /** Backoff between the three attempts of one check. */
+    private static final long[] RETRY_MS = {0L, 6000L, 20000L};
+
     static final class CouldNotCheck extends Exception {
         final int code;
         CouldNotCheck(int code) {
@@ -264,13 +315,12 @@ final class Updater {
            this OS" here: this app walks the release list and chooses its own asset, so a page that does
            not exist is a failure and says so. */
         final int code = c.getResponseCode();
-        if (code == 403 || code == 429) {
-            c.disconnect();
-            throw new CouldNotCheck(code);
-        }
+        /* EVERY NON-2xx IS A REFUSAL CARRYING ITS STATUS, not only 403 and 429: a 5xx, or a host
+           answering 1027 for a spent daily allowance, fell through to a plain IOException and read as a
+           broken feed instead of a refusal the next attempt can clear. */
         if (code < 200 || code >= 300) {
             c.disconnect();
-            throw new IOException("the release list answered HTTP " + code);
+            throw new CouldNotCheck(code);
         }
         StringBuilder sb = new StringBuilder();
         try (BufferedReader r = new BufferedReader(
