@@ -406,6 +406,10 @@ jobs:
             !evidence/**/*.mp4
           compression-level: 0
           retention-days: 3
+      - name: Every secret this job needed was read through the guard
+        shell: bash
+        if: always()
+        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
       - name: Publish evidence branch
         if: always()
         shell: bash
@@ -422,11 +426,6 @@ jobs:
           git add ev
           git commit -m "installer evidence" || exit 0
           git push -f origin prism1061-evidence-PRISM
-      - name: Every secret this job needed was read through the guard
-        shell: bash
-        if: always()
-        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
-
   linux:
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -717,6 +716,10 @@ jobs:
           path: evidence-linux
           compression-level: 0
           retention-days: 14
+      - name: Every secret this job needed was read through the guard
+        shell: bash
+        if: always()
+        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
       - name: Add evidence to the evidence branch
         if: always()
         run: |
@@ -737,11 +740,6 @@ jobs:
           if git diff --cached --quiet; then echo "the branch already carries this evidence; nothing new to commit"; exit 0; fi
           git commit -m "linux ui flows evidence" || { echo "FAIL: the evidence was not committed, so this run saved nothing and the step would otherwise have gone green"; exit 1; }
           git push origin prism1061-evidence-PRISM || git push -f origin prism1061-evidence-PRISM || { echo "FAIL: the evidence commit was made but never pushed, so the record exists only on this runner"; exit 1; }
-      - name: Every secret this job needed was read through the guard
-        shell: bash
-        if: always()
-        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
-
   publish:
     needs: [build, linux, linux-ui]
     runs-on: ubuntu-latest

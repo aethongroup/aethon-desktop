@@ -610,30 +610,62 @@ jobs:
               echo "COULD-NOT-RUN: reading tag $TAG answered $code, so whether it exists was not measured: $(head -c 300 /tmp/tag.json)"
               exit 3 ;;
           esac
-      # This step sits before the evidence branch on purpose: that branch does `git rm -rf .`, so a guard
-      # step after it found no script to run and the 5.87.7 Windows job failed at exit 127 after the
-      # installer had already been built and checked. The marker the guard leaves lives in $RUNNER_TEMP,
-      # not in the tree, so the assert reads the same either side of the wipe.
       - name: Every secret this job needed was read through the guard
         shell: bash
         if: always() && inputs.publish == 'true'
         run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
+
+  # The evidence branch is its own job, and that is the point. As a step in `build` it ran
+  # `git checkout --orphan` and then `git rm -rf .`, which empties the working tree the build lives in:
+  # on 2026-12-19 the step after it found no tools/ci/require-secret.sh and the 5.87.7 Windows job died at
+  # exit 127 with a finished, checked installer in hand. Moving that step up fixes one run; a job with
+  # nothing but its own scratch copy of the artifact fixes the class, because there is no tree here for a
+  # housekeeping step to delete. tools/ci/check-workflows.py now refuses a workflow where any step follows
+  # a tree wipe, so the shape cannot come back by someone adding a step at the end.
+  evidence:
+    needs: build
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The token this job needs, read before it is used
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "pushing the evidence branch, which the job token cannot write"
+      - uses: actions/download-artifact@v4
+        with:
+          name: setup-CORTEX
+          path: stage
       - name: Publish evidence branch
         if: always()
         shell: bash
         run: |
           set -e
+          # A build that died before its upload leaves no evidence, and a job that shrugs at that writes an
+          # empty branch over the record of the last run that had something. Say so and stop.
+          if [ ! -d stage/evidence ] || [ -z "$(ls -A stage/evidence 2>/dev/null)" ]; then
+            echo "COULD-NOT-RUN: this run uploaded no evidence, so the evidence branch was left as it was" >&2
+            exit 3
+          fi
           git config --global user.name "aethon-ci"; git config --global user.email "ci@users.noreply.github.com"
-          git checkout --orphan cortex584-evidence-CORTEX
-          git rm -rf . >/dev/null 2>&1 || true
-          mkdir -p ev && cp -r evidence/* ev/ 2>/dev/null || true
+          # A scratch repo in the runner's temp dir: no tree of the build's is emptied to make this branch.
+          mkdir -p "$RUNNER_TEMP/evbranch" && cd "$RUNNER_TEMP/evbranch"
+          git init -q -b cortex584-evidence-CORTEX .
+          cp -r "$GITHUB_WORKSPACE/stage/evidence" ev
           # The screens stop at this line. An artifact is temporary and a branch is a copy in a public
           # repository that nothing removes, so the branch carries the text, the log and the verdict, and
           # no picture of an unreleased product or of a client's shop.
           find ev -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.mp4' \) -delete 2>/dev/null || true
           git add ev
-          git commit -m "installer evidence" || exit 0
-          git push -f origin cortex584-evidence-CORTEX
+          git commit -q -m "installer evidence"
+          git push -f "https://x-access-token:${RELEASE_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:cortex584-evidence-CORTEX
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
 
   publish:
     needs: build

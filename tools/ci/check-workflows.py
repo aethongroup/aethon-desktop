@@ -7,8 +7,16 @@ block; the other class this catches is a duplicate key, which PyYAML accepts sil
 
   check-workflows.py [file ...]      no arguments: every .github/workflows/*.yml in this repository
 Exit 0 every file parses, 1 a file GitHub would refuse, 3 nothing to check.
+
+It also refuses a step that empties the working tree unless it is the last step of its job. On 2026-12-19 the
+CORTEX 5.87.7 Windows job ran its evidence-branch step (`git checkout --orphan`, `git rm -rf .`) and then the
+secret-guard assertion after it, which found no tools/ci/require-secret.sh to run and died at exit 127 - on a
+finished installer whose every product check had passed. Reordering fixes that run and nothing else: the trap is
+that a step which can delete the tree is one line from whatever anyone appends. So the rule is structural, the
+evidence branch belongs in its own job, and this refuses the shape instead of relying on a comment saying so.
 """
 import glob
+import re
 import sys
 
 try:
@@ -37,6 +45,29 @@ def _no_duplicates(loader, node, deep=False):
 
 Strict.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _no_duplicates)
 
+# What empties a working tree. `git rm -rf .` and `git checkout --orphan` are the pair that produced the 127;
+# `git clean -fd` and a bare `rm -rf .` are the same act written three other ways, so all of them count.
+TREE_WIPE = re.compile(r"git\s+rm\s+-rf\s+[.\"']|git\s+checkout\s+--orphan|git\s+clean\s+-[a-z]*f|rm\s+-rf?\s+[.\"'](\s|$)")
+
+
+def wipe_after_wipe(doc):
+    """[(job, wiping step, the steps that follow it)] for every step list where a wipe is not last."""
+    found = []
+    for job_name, job in (doc.get("jobs") or {}).items():
+        steps = (job or {}).get("steps") or []
+        if not isinstance(steps, list):
+            continue
+        last = -1
+        for i, step in enumerate(steps):
+            if isinstance(step, dict) and TREE_WIPE.search(str(step.get("run", ""))):
+                last = i
+        if last >= 0 and last != len(steps) - 1:
+            following = [str((s or {}).get("name") or (s or {}).get("uses") or "unnamed step")
+                         for s in steps[last + 1:]]
+            found.append((job_name, str(steps[last].get("name") or "unnamed step"), following))
+    return found
+
+
 files = sys.argv[1:] or sorted(glob.glob(".github/workflows/*.yml") + glob.glob(".github/workflows/*.yaml"))
 if not files:
     print("NOT RUN: no workflow files to check")
@@ -55,6 +86,16 @@ for f in files:
     if not isinstance(doc, dict) or not doc.get("jobs"):
         bad += 1
         print("FAIL %s: no jobs block, so GitHub would accept the file and never run a job" % f)
+        continue
+    wipes = wipe_after_wipe(doc)
+    if wipes:
+        bad += 1
+        for job_name, step_name, following in wipes:
+            print("FAIL %s: job %s runs \"%s\", which empties the working tree, and %d step(s) follow it (%s). "
+                  "Anything after that step runs in a tree that is not there any more - the CORTEX 5.87.7 "
+                  "Windows job died at exit 127 that way with a finished installer. Move the wiping step to "
+                  "the end of its job, or give it its own job."
+                  % (f, job_name, step_name, len(following), ", ".join(following)))
         continue
     print("ok   %s" % f)
 

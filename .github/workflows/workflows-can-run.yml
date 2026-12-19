@@ -38,3 +38,19 @@ jobs:
             echo "FAIL: the checker accepted a joined '- name:' that GitHub would refuse"; exit 1
           fi
           echo "PASS: the checker refuses the shape that produced a zero-job run"
+      - name: The tree-wipe rule can go red
+        # The rule that stops a step from following `git rm -rf .`. It has to refuse the planted case, or it is a
+        # rule nobody has seen work - and the case it protects against cost a twelve-minute Windows build on
+        # 2026-12-19, which is not a thing to learn twice.
+        run: |
+          set -e
+          tmp=$(mktemp -d)
+          printf 'name: planted\non: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - name: wipe\n        run: |\n          git checkout --orphan ev\n          git rm -rf .\n      - name: after\n        run: echo hi\n' > "$tmp/wipe.yml"
+          if python3 tools/ci/check-workflows.py "$tmp/wipe.yml" >/dev/null 2>&1; then
+            echo "FAIL: the checker accepted a step that follows a tree wipe"; exit 1
+          fi
+          printf 'name: planted-ok\non: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - name: before\n        run: echo hi\n      - name: wipe\n        run: |\n          git checkout --orphan ev\n          git rm -rf .\n' > "$tmp/wipe-ok.yml"
+          if ! python3 tools/ci/check-workflows.py "$tmp/wipe-ok.yml" >/dev/null 2>&1; then
+            echo "FAIL: the checker refused a wipe that is the last step, so it would refuse the fixed shape too"; exit 1
+          fi
+          echo "PASS: the checker refuses a step after a tree wipe and accepts the wipe as the last step"

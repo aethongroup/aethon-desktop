@@ -400,6 +400,15 @@ jobs:
           path: evidence-linux
           compression-level: 0
           retention-days: 14
+      - name: Every secret this run needed was read through the guard
+        if: always()
+        # The assertion reads the marker the guard leaves, so a run that never read its credential cannot pass it.
+        run: |
+          if [ ! -f "${RUNNER_TEMP:-/tmp}/secret-guard/RELEASE_TOKEN" ]; then
+            echo "COULD-NOT-RUN: this run never read RELEASE_TOKEN, so whatever it produced is not evidence about it." >&2
+            exit 3
+          fi
+          echo "guarded: RELEASE_TOKEN - read by the guard in this run"
       - name: Add evidence to the evidence branch
         if: always()
         run: |
@@ -420,15 +429,6 @@ jobs:
           if git diff --cached --quiet; then echo "the branch already carries this evidence; nothing new to commit"; exit 0; fi
           git commit -m "linux ui flows evidence" || { echo "FAIL: the evidence was not committed, so this run saved nothing and the step would otherwise have gone green"; exit 1; }
           git push origin prism1035-evidence-PRISM || git push -f origin prism1035-evidence-PRISM || { echo "FAIL: the evidence commit was made but never pushed, so the record exists only on this runner"; exit 1; }
-      - name: Every secret this run needed was read through the guard
-        if: always()
-        # The assertion reads the marker the guard leaves, so a run that never read its credential cannot pass it.
-        run: |
-          if [ ! -f "${RUNNER_TEMP:-/tmp}/secret-guard/RELEASE_TOKEN" ]; then
-            echo "COULD-NOT-RUN: this run never read RELEASE_TOKEN, so whatever it produced is not evidence about it." >&2
-            exit 3
-          fi
-          echo "guarded: RELEASE_TOKEN - read by the guard in this run"
   publish:
     needs: [build, linux, linux-ui]
     runs-on: ubuntu-latest
