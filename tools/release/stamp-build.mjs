@@ -127,6 +127,55 @@ export function versionVerdict(treeVersion, servedVersion, versionPath) {
   return { code: 0, message: `version ${treeVersion} is not behind the served ${servedVersion}` };
 }
 
+/* Does the version follow the build? In one function, for the same reason the two rules above are: the run
+ * and --self-test drive the same code, or the self-test proves a rule the run does not use.
+ *
+ * Measured 2026-12-19: two deploys landed on orion-2t5 in one afternoon while its version stayed 0.5.7, and
+ * apk-vs-site.py's verdict on the newest APK was "order unreadable, version not bumped" - a person holding two
+ * downloads could not tell which was newer. The label, not the reader, was the defect.
+ *
+ * Where the tree is the only place its number lives, the patch steps by one when the content moves. Where the
+ * number has an authority that other surfaces also carry (IDENT's desk package, PRISM's), a bump here would
+ * split one product's number across its surfaces, so this REFUSES and names the file instead: whoever ships
+ * the product moves the number once, for every surface. And a version never moves backwards, either way.
+ */
+export function versionFollowsTheBuild({ treeIsAuthority, treeVersion, servedVersion, servedBuild, treeBuild, authorityPath, versionPath }) {
+  if (!servedBuild) {
+    return { code: 0, version: treeVersion, message: `note: --served-build was not given, so whether the content moved since the site's build was not measured and the version was left as the tree carries it (${treeVersion})` };
+  }
+  if (treeBuild === servedBuild) {
+    return { code: 0, version: treeVersion, message: `version ${treeVersion} stands: the tree derives ${treeBuild} and the site serves that same build, so the content has not moved` };
+  }
+  const moved = `the tree derives ${treeBuild} and the site serves ${servedBuild}, so the content has moved`;
+  /* parsed here rather than through the module's semver(), which is declared further down this file: a const
+     is not hoisted, and a self-test that dies on the ordering proves nothing about the rule. */
+  const parts = (v) => { const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(String(v || '')); return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null; };
+  const tree = parts(treeVersion);
+  const served = parts(servedVersion);
+  /* BACKWARDS FIRST. A tree behind the served version is the one case that must never be written, and it
+     also looks like "the number has already moved" - the order of these two checks decides which answer a
+     person gets, and only one of them is true. */
+  if (tree && served && (tree[0] < served[0] || (tree[0] === served[0] && (tree[1] < served[1] || (tree[1] === served[1] && tree[2] < served[2]))))) {
+    return { code: 1, message: `FAIL [stamp-build]: ${moved}, and the tree's version ${treeVersion} is behind the served ${servedVersion}. A version never moves backwards.` };
+  }
+  if (treeVersion && servedVersion && treeVersion !== servedVersion) {
+    return { code: 0, version: treeVersion, message: `version ${treeVersion} stands: ${moved}, and the number has already moved off the served ${servedVersion}` };
+  }
+  if (!treeIsAuthority) {
+    return { code: 1, message: `FAIL [stamp-build]: ${moved}, and the version has not moved (it is still ${treeVersion || 'unset'}, the same as the site serves). This product's number is not this tree's to move: ${authorityPath || 'the authority file'} carries it for every surface. Move it there once, commit, then stamp - a bump written into ${versionPath} alone would split the product's number across its surfaces.` };
+  }
+  if (!tree) {
+    return { code: 1, message: `FAIL [stamp-build]: ${moved}, and the tree's version (${JSON.stringify(treeVersion)}) is not x.y.z, so the next one cannot be derived from it.` };
+  }
+  const nextParts = [tree[0], tree[1], tree[2] + 1];
+  const next = nextParts.join('.');
+  const below = served && (nextParts[0] < served[0] || (nextParts[0] === served[0] && (nextParts[1] < served[1] || (nextParts[1] === served[1] && nextParts[2] < served[2]))));
+  if (below) {
+    return { code: 1, message: `FAIL [stamp-build]: ${moved}, and the version this would derive (${next}) sorts below the served ${servedVersion}. A version never moves backwards.` };
+  }
+  return { code: 0, version: next, message: `version ${treeVersion} -> ${next}: ${moved} and the number had not, so the patch steps by one - derived, not typed` };
+}
+
 function selfTest() {
   const cases = [
     // (label, tree, served, want_code)
@@ -175,9 +224,31 @@ function selfTest() {
     console.log(`PASS ${label} -> ${got.code}`);
   }
   for (const f of authorityFailures) { console.log(`FAIL: ${f}`); bad = 1; }
-  if (bad) return 1;
-  console.log('stamp-build self-test: a tree behind the site refuses and names the file, level and ahead pass, a version that cannot be ordered refuses, and the version authority is named rather than guessed - 8 version cases and 8 authority cases');
-  return 0;
+  /* the version follows the build: six planted shapes, each one a case the rule exists for. Run BEFORE the
+     early return, or the suite reports PASS over a rule it never graded - which is the failure mode this
+     whole file keeps writing itself against. */
+  const followCases = [
+    ['tree authority, content moved, number did not -> one patch up',
+      { treeIsAuthority: true, treeVersion: '1.10.77', servedVersion: '1.10.77', servedBuild: 'vAAAAAAA', treeBuild: 'vBBBBBBB', versionPath: 'lucid-web/version.json' }, 0, '1.10.78'],
+    ['a person already moved the number -> it stands',
+      { treeIsAuthority: true, treeVersion: '1.11.0', servedVersion: '1.10.77', servedBuild: 'vAAAAAAA', treeBuild: 'vBBBBBBB', versionPath: 'x/version.json' }, 0, '1.11.0'],
+    ['the derived number would sort below the served one -> refused',
+      { treeIsAuthority: true, treeVersion: '1.10.9', servedVersion: '1.10.17', servedBuild: 'vAAAAAAA', treeBuild: 'vBBBBBBB', versionPath: 'x/version.json' }, 1, null],
+    ['a shared authority and an unmoved number -> refused, naming the file',
+      { treeIsAuthority: false, treeVersion: '2.2.71', servedVersion: '2.2.71', servedBuild: 'vAAAAAAA', treeBuild: 'vBBBBBBB', authorityPath: 'sentrix-desk-src/package.json', versionPath: 'ident-web/version.json' }, 1, null],
+    ['the same bytes again -> the version stands',
+      { treeIsAuthority: true, treeVersion: '1.10.77', servedVersion: '1.10.77', servedBuild: 'vAAAAAAA', treeBuild: 'vAAAAAAA', versionPath: 'x/version.json' }, 0, '1.10.77'],
+    ['no served build given -> stands, and says it was not measured',
+      { treeIsAuthority: true, treeVersion: '1.10.77', servedVersion: '1.10.77', servedBuild: null, treeBuild: 'vBBBBBBB', versionPath: 'x/version.json' }, 0, '1.10.77'],
+  ];
+  for (const [label, args, want, wantVersion] of followCases) {
+    const got = versionFollowsTheBuild(args);
+    if (got.code !== want) { console.log(`FAIL  ${label}: exit ${got.code}, expected ${want} - ${got.message}`); bad = 1; }
+    else if (wantVersion !== null && got.version !== wantVersion) { console.log(`FAIL  ${label}: wrote ${got.version}, expected ${wantVersion}`); bad = 1; }
+  }
+  if (!bad) console.log(`ok    the version follows the build: ${followCases.length} cases - one patch up when the content moves and the tree owns its number, stands when a person already moved it, refused when it would sort below the served one, refused when the number has a shared authority, stands on the same bytes, and says so when no served build was given`);
+  console.log('stamp-build self-test: a tree behind the site refuses and names the file, level and ahead pass, a version that cannot be ordered refuses, and the version authority is named rather than guessed - 8 version cases, 8 authority cases and 6 build-follows cases');
+  return bad ? 1 : 0;
 }
 
 if (out !== src) fs.cpSync(src, out, { recursive: true });
