@@ -827,12 +827,41 @@ async function main() {
   /* --projects asks the account what it actually serves. The surface list is a hand-kept list of names, and a
      name that is not a project is indistinguishable from a token that cannot read one: both answer 404. This
      prints the account's own answer - project name and its pages.dev subdomain - so the list can be corrected
-     from the host rather than from memory. */
+     from the host rather than from memory.
+     
+     AND, since 2026-12-19, WHO DEPLOYED IT. A surface whose newest deployment is not in its record is only a
+     finding if something can say where that deployment came from; "something deployed outside the workflow"
+     names no deployer at all. The account can say it: a project built from a git repository carries a `source`,
+     and every deployment carries a `deployment_trigger.type` (github:push for an integration build, ad_hoc for
+     a direct upload). Reading those here turns the question into an answer instead of an inference - measured
+     that day, when datumhq served deployment 76e50c5c whose owner workflow's jobs had all been skipped, and
+     nothing in the run could say which of the two had published it.
+     
+     A deployment read that fails prints its status rather than a blank column: a project whose deployments
+     could not be read is not a project with none. */
   if (has('projects')) {
     if (!CF_TOKEN || !CF_ACCOUNT) { console.log('COULD-NOT-RUN: --projects needs CF_API_TOKEN and CLOUDFLARE_ACCOUNT_ID'); process.exit(3); }
     const r = await http(`https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/pages/projects`, { Authorization: `Bearer ${CF_TOKEN}` });
     if (!r.ok) { console.log(`COULD-NOT-RUN: the account answered ${r.status || 'nothing'}: ${short(r.body)}`); process.exit(3); }
-    for (const p of (r.body.result || [])) console.log(`${p.name}\t${p.subdomain || '(no subdomain)'}\t${(p.domains || []).join(',')}`);
+    console.log('project\tsubdomain\tdomains\tdeployment\tcreated\ttrigger\tcommit\tbranch\tproject_source');
+    for (const p of (r.body.result || [])) {
+      const src = p.source && p.source.type
+        ? `${p.source.type}${p.source.config && p.source.config.repo_name ? ':' + p.source.config.repo_name : ''}`
+        : (p.source ? `(type ${JSON.stringify(p.source)})` : 'null');
+      const d = await http(`https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/pages/projects/${p.name}/deployments?env=production&per_page=1`, { Authorization: `Bearer ${CF_TOKEN}` });
+      if (!d.ok) {
+        console.log(`${p.name}\t${p.subdomain || '(no subdomain)'}\t${(p.domains || []).join(',')}\t(unreadable ${d.status || 'nothing'})\t\t\t\t\t${src}`);
+        continue;
+      }
+      const dep = ((d.body && d.body.result) || [])[0] || null;
+      if (!dep) {
+        console.log(`${p.name}\t${p.subdomain || '(no subdomain)'}\t${(p.domains || []).join(',')}\t(no production deployment)\t\t\t\t\t${src}`);
+        continue;
+      }
+      const t = dep.deployment_trigger || {};
+      const m = t.metadata || {};
+      console.log(`${p.name}\t${p.subdomain || '(no subdomain)'}\t${(p.domains || []).join(',')}\t${dep.id}\t${dep.created_on || ''}\t${t.type || '(none)'}\t${m.commit_hash || dep.commit_hash || ''}\t${m.branch || ''}\t${src}`);
+    }
     console.log(`${(r.body.result || []).length} project(s) on the account`);
     process.exit(0);
   }
