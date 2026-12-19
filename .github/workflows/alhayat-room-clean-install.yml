@@ -1,0 +1,143 @@
+name: Al-Hayat Room Android - clean install of a published tag, cold start, name, room
+
+# The test the parent asked for on 2026-12-19, after a phone opened to a bare gradient with one pill on it:
+# uninstall whatever is on the guest, install the APK that is published - the same bytes a person downloads,
+# not a debug build of the same tree - cold start it, type a name and a PIN the way a student does, press the
+# door's one button, and photograph the room. A warm profile, an emulator that already had the app, and a CI
+# green are all things this lane is not: it uninstalls first and reads the versionCode off the package manager
+# before it opens anything.
+#
+# The frames land in the artifact whether the walk got through or not, because a run that failed at one tap is
+# exactly the run whose frames are worth looking at.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'published release tag to install (for example alhayat-room-android-v1.5.34)'
+        required: true
+        type: string
+      expect_vcode:
+        description: 'versionCode the installed package must carry before anything is opened'
+        required: true
+        type: string
+      settle_seconds:
+        description: 'how long the app gets after each launch and press before its screen is read - required, because a default here would be a number nobody chose'
+        required: true
+        type: string
+      note:
+        description: 'why this run exists, printed in the log'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  clean-install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      # The shared emulator action refuses a workspace where the fleet's checkers would come from the tree
+      # under test, so the harness is checked out beside it and copied over tools/, the shape every Android
+      # lane in this repository uses.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: harness
+
+      - name: The published APK, by its tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          echo "installing the published bytes of $TAG, note: ${{ inputs.note }}"
+          mkdir -p apk
+          gh release download "$TAG" --repo "${{ github.repository }}" --pattern '*.apk' --dir apk
+          ls -l apk
+          test -n "$(ls apk/*.apk 2>/dev/null)" || { echo "FAIL: the release $TAG carries no APK, so there is nothing to install"; exit 1; }
+          sha256sum apk/*.apk | tee apk/sha256.txt
+          echo "APK=$(ls apk/*.apk | head -1)" >> "$GITHUB_ENV"
+
+      - name: Install it on a clean guest, open it cold, enter the room
+        uses: ./.github/actions/android-emu
+        env:
+          EXPECT_VCODE: ${{ inputs.expect_vcode }}
+          SETTLE: ${{ inputs.settle_seconds }}
+        with:
+          panel: 720x1280@280
+          script: |
+            set -uo pipefail
+            PKG=com.alhayat.room
+            OUT="$GITHUB_WORKSPACE/shots"; mkdir -p "$OUT"
+            say() { echo "=== $*"; }
+            could() { echo "COULD-NOT-RUN: $*"; exit 3; }
+            fail() { local m="$*"; case "$m" in FAIL:*) ;; *) m="FAIL: $m" ;; esac; echo "::error::$m"; exit 1; }
+            texts() {
+              timeout 30 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+              timeout 30 adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' | sed -n 's/.*text="\([^"]\{1,\}\)".*/\1/p' | grep -v '^$' | sort -u | sed -n '1,60p' | tr '\n' '|'
+            }
+            shot() {
+              timeout 40 adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null
+              echo "  $1: $(stat -c%s "$OUT/$1.png" 2>/dev/null || echo 0) bytes"
+              echo "  $1 on screen: $(texts)"
+            }
+            tap() { local o rc; o=$(timeout 30 python3 tools/android/tap-text.py "$1" --timeout 15 2>&1); rc=$?; echo "    tap '$1' -> exit $rc${o:+: $o}"; return $rc; }
+            version_code() { adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | sed -n 's/.*versionCode=\([0-9]*\).*/\1/p' | sed -n '1p'; }
+
+            ADBSTATE=$(adb get-state 2>/dev/null || true)
+            [ "$ADBSTATE" = "device" ] || could "the emulator is not answering adb, so nothing was installed and no frame was taken - that is the runner, not the app"
+
+            # CLEAN FIRST. Whatever the image carries is removed, so the frame that follows is a first run and
+            # not a warm profile: the one thing the parent named as not being this test.
+            adb uninstall "$PKG" >/dev/null 2>&1 || say "nothing of $PKG was installed on the image, which is the clean case"
+            adb install "$APK" > /tmp/i.txt 2>&1 || { cat /tmp/i.txt; fail "the published APK of this tag did not install on a clean guest"; }
+            say "installed: $(tail -1 /tmp/i.txt)"
+            GOT=$(version_code)
+            [ -n "$GOT" ] || could "the package manager reported no versionCode for $PKG after the install, so what was installed was not measured"
+            [ "$GOT" = "$EXPECT_VCODE" ] || fail "the installed package carries versionCode $GOT and this run expected $EXPECT_VCODE"
+            say "the guest carries versionCode $GOT on a clean install"
+
+            ACT=$(adb shell cmd package resolve-activity --brief "$PKG" 2>/dev/null | tail -1 | tr -d '\r')
+            [ -n "$ACT" ] || could "the device resolves no launchable activity for $PKG, so nothing was opened"
+            say "the device resolves $ACT"
+            adb logcat -c >/dev/null 2>&1 || true
+            adb shell am start -W -n "$ACT" >/dev/null 2>&1
+            sleep "$SETTLE"
+            shot 01-door
+
+            # THE DOOR, THE WAY A STUDENT OPENS IT: a name, a PIN, one button. The words are the page's own,
+            # read from alhayat-room/app/i18n.js - "اكتب اسمك" and "Type your name" - and the guest's locale
+            # decides which the page draws, so both are tried rather than one being assumed.
+            tap "اكتب اسمك" || tap "Type your name" || { shot 02-no-door; fail "the door's name field was not on screen, so the app never got to the door"; }
+            adb shell input text "saeed" || true
+            tap "PIN من 4 لـ 8 أرقام" || tap "A PIN of 4 to 8 digits" || { shot 03-no-pin; fail "the door's PIN field was not on screen after the name was typed"; }
+            adb shell input text "1234" || true
+            shot 04-filled
+            tap "ادخل" || tap "Enter" || { shot 05-no-button; fail "the door's one button could not be found by its own label"; }
+            sleep "$SETTLE"
+            shot 06-room
+            ROOM=$(texts)
+            echo "the room says: ${ROOM:-<nothing readable>}"
+            timeout 60 adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || echo "COULD-NOT-RUN: no logcat within 60s" > "$OUT/logcat.txt"
+            # A room that drew something is the pass; an empty view with a lone pill is the failure this lane
+            # exists for, and it is judged by what is on the glass rather than by an exit code.
+            if [ -z "${ROOM//|/}" ]; then
+              fail "after the door's button the screen carried no readable text at all - look at 06-room.png"
+            fi
+            say "PASS: the room drew - the frames are the evidence, 01-door through 06-room"
+
+      - name: Keep the frames, whatever happened
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alhayat-room-clean-install
+          path: shots/
+          if-no-files-found: warn
+          retention-days: 14
