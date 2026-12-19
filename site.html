@@ -1433,6 +1433,16 @@ body.smopen #nbanner{top:auto;bottom:var(--nbbot,calc(var(--dockh,84px) + 14px))
 #desktop > .widget .dt{font-size:.76em;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:var(--sidew,240px)}
 body.narrowside #desktop > .widget .dt{display:none}
 .mxw{top:auto;bottom:calc(var(--bandh,104px) + 6px);inset-inline-end:16px;inset-inline-start:auto;width:auto;max-width:var(--sidew,420px);flex-direction:row;align-items:flex-end;gap:8px}
+/* THE WIDGET STACK MAY NOT GROW PAST THE BAR. It is anchored to the dock and grows upward, so on a short
+   viewport its top went above the bar and the first card was cut mid-label - the same failure the portrait
+   phone rule fixes at 152px, and the same lesson: a half-cut card reads as a broken screen, not as "there is
+   more below". Bounded to the space between the bar and the dock, scrolling inside itself with the top card
+   whole, so no card is half-shown at any viewport height. Measured at 844x260 and 800x360, both before and
+   after: before, the first card's top border was above the viewport and its title sliced; after, the top card
+   is whole and the rest scrolls. */
+.mxw{max-height:calc(100dvh - var(--topbar,56px) - 56px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+     overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:none}
+.mxw::-webkit-scrollbar{display:none}
 .mxw .mwc{padding:7px 10px;border-radius:12px;font-size:.72em;min-width:0}
 .mxw .mwh{margin-bottom:3px}
 .mxw .mxr{padding:1px 0}
