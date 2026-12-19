@@ -426,6 +426,12 @@ PY
 note "the screen differs from the pre-swipe frame by ${D}% (a transient bar that came and went should leave it near zero)"
 
 echo "=== 360 wide, keyboard up, composer above it"
+# THE LOG WINDOW THAT COVERS THE RESIZE, kept whether or not anything goes wrong. Run 50453977806 had
+# an ANR dialog at 360 and no log from this pass at all, so the row could say "not responding" and
+# nothing about where: the perms pass's logcat ends before this line. The marker is written first so
+# the window starts at the change itself, and the buffer is cleared so the window is this pass's.
+adb logcat -c >/dev/null 2>&1 || true
+adb shell log -t CORTEX360 "gate: the app is running; resizing to 360x800 at 160dpi now" >/dev/null 2>&1
 adb shell wm size 360x800; adb shell wm density 160; sleep 3
 DISP=$(display_size); echo "  display now $DISP at 160dpi"
 adb shell am force-stop "$PKG"
@@ -450,6 +456,23 @@ if launch_and_wait; then
   elif [ "$ANRRC" = 0 ]; then
     ANR360=yes
     fail "at 360x800 the system reported CORTEX as not responding ($(grep -o 'text="[^"]*"' ev/ui-360.xml | head -3 | tr '\n' ' ')), so the keyboard case is not a measurement of the composer: the app had stopped answering"
+  fi
+  # When the system says the app is not responding, the three things that name the blocking frame are
+  # kept: this pass's logcat from the marker above, the activity manager's own ANR record, and the
+  # thread dump from /data/anr. They are evidence for a person, not a verdict: the row above is the
+  # verdict and it does not change.
+  if [ "$ANR360" = yes ]; then
+    adb logcat -d -v threadtime > ev/logcat-360.txt 2>/dev/null
+    note "this pass's logcat from the resize marker: ev/logcat-360.txt ($(wc -l < ev/logcat-360.txt 2>/dev/null | tr -d ' ') lines)"
+    adb shell dumpsys activity lastanr 2>/dev/null | tr -d '\r' > ev/lastanr-360.txt
+    adb root >/dev/null 2>&1; sleep 3; adb wait-for-device 2>/dev/null
+    ANRFILES=$(adb shell ls -t /data/anr/ 2>/dev/null | tr -d '\r' | grep -E '^anr_' | head -2)
+    if [ -n "$ANRFILES" ]; then
+      for f in $ANRFILES; do adb pull "/data/anr/$f" "ev/anr-360-$f" >/dev/null 2>&1 || true; done
+      note "thread dump(s) kept from /data/anr: $(printf '%s' "$ANRFILES" | tr '\n' ' ')"
+    else
+      note "no /data/anr file was readable even as root, so the thread dump is not in this artifact"
+    fi
   fi
   # The composer has to be an input, not a control that happens to be called "Messages": the previous
   # needle matched the launcher's Messages tile, tapped it, and failed the keyboard case on a tap that never
