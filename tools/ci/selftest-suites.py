@@ -51,7 +51,14 @@ DEFAULT_TIMEOUT = 120
 
 
 def discover(root):
-    """Every script under tools/ that answers --self-test. By shape, not by a list."""
+    """Every script under tools/ that answers --self-test, AND every *.test.mjs beside it.
+
+    The second half was missing until 2026-12-19, and the cost was a red main nobody saw: 3a26291be
+    landed tools/release/sentrix-health-route.test.mjs, which has no --self-test marker because it is
+    a suite you run, not a script you ask. Discovery only looked for the marker, so the file was in
+    none of the three buckets - and a file in none of the three buckets is the thing this record
+    exists to make impossible. A test file nobody registers is a test nobody runs.
+    """
     found = []
     for base, dirs, files in os.walk(os.path.join(root, 'tools')):
         dirs[:] = [d for d in dirs if d not in ('node_modules', '.git', '__pycache__', 'dist', 'build')]
@@ -59,16 +66,23 @@ def discover(root):
             if not f.endswith(SUFFIXES):
                 continue
             p = os.path.join(base, f)
+            rel = os.path.relpath(p, root).replace(os.sep, '/')
+            if f.endswith('.test.mjs'):
+                found.append(rel)
+                continue
             try:
                 with open(p, encoding='utf-8', errors='ignore') as fh:
                     if MARKER in fh.read():
-                        found.append(os.path.relpath(p, root).replace(os.sep, '/'))
+                        found.append(rel)
             except OSError:
                 continue
     return sorted(found)
 
 
 def command(path):
+    # A *.test.mjs is a suite you run, not a script you ask: no marker, and its exit code is the verdict.
+    if path.endswith('.test.mjs'):
+        return ['node', path]
     if path.endswith('.py'):
         return [sys.executable, path, MARKER]
     if path.endswith(('.mjs', '.js')):
