@@ -28,7 +28,28 @@ case "${1:-} ${2:-}" in
         python3 -c 'import json,sys;print(str(json.load(open(sys.argv[1]))["draft"]).lower())' "${RELJSON:?}" ; exit 0 ;;
     esac
     exit 0 ;;
-  "api "*) cat "${RELJSON:?}"; exit 0 ;;
+  "api "*)
+    # The promote path goes through gh api, not gh release edit: promote-release.sh looks the release up by
+    # id, PATCHes it, and reads isDraft back. The stub answered every api call with the fixture's release
+    # JSON, so the read-back saw draft=true and every publish case failed with "the edit returned and ...".
+    # That is why 12 of the 19 cases were red while this file was not run by any workflow.
+    shift
+    args="$*"
+    case "$args" in
+      *"-X PATCH"*)
+        printf '%s\n' "$args" >> "${EDITS:?}"
+        printf '{"draft":false}\n'; exit 0 ;;
+    esac
+    case "$args" in
+      *"--jq"*".draft"*)
+        if [ -s "${EDITS:-/dev/null}" ]; then printf 'false\n'; else
+          python3 -c 'import json,sys;print(str(json.load(open(sys.argv[1]))["draft"]).lower())' "${RELJSON:?}"; fi
+        exit 0 ;;
+    esac
+    case "$args" in
+      *"releases?per_page"*) printf '4242\n'; exit 0 ;;
+    esac
+    cat "${RELJSON:?}"; exit 0 ;;
   "release edit")
     printf '%s\n' "$*" >> "${EDITS:?}"; exit 0 ;;
   "release list")
@@ -103,7 +124,10 @@ printf '%s' "$out" | grep -q 'missing: mac' && echo "PASS self-test: it names ma
 # 2. the same release, with its own block saying mac is missing: allowed, because the page tells the truth
 mkrel "$st/r-stated.json" true 'FERRY-x64.exe,FERRY-windows.sha256,latest.yml,FERRY-x86_64.AppImage,FERRY-amd64.deb,FERRY-linux.sha256,FERRY.apk,FERRY.apk.sha256' "$BLOCK_MAC_MISSING"
 run ferry-missing-but-stated "$st/r-stated.json" 0 "Publishing with that stated" ferry-v0.1.15
-grep -q -- '--draft=false' <<< "$(edits_of ferry-missing-but-stated)" && echo "PASS self-test: ferry-missing-but-stated published the release" \
+# Publishing is a PATCH through gh api now (promote-release.sh), so the edit log carries "-F draft=false"
+# rather than the gh-release-edit spelling "--draft=false". Either is a publish; asserting only the old
+# spelling made this case fail after the promote moved, for a mechanism change that was correct.
+grep -qE -- '(--draft=false|-F draft=false)' <<< "$(edits_of ferry-missing-but-stated)" && echo "PASS self-test: ferry-missing-but-stated published the release" \
   || { bad=$((bad+1)); echo "SELF-TEST FAIL ferry-missing-but-stated: it exited 0 without publishing"; }
 
 # 3. a block that is stale - it says linux and mac are missing, but linux is on the release: refused
@@ -168,7 +192,10 @@ run ferry-dmg-has-bytes "$st/r-sized.json" 0 "published ferry-v0.1.15" ferry-v0.
 #     not a second one it has to make itself. And it is not on by default: a flag that is always on is a flag
 #     nobody can tell apart from the gate's own opinion.
 run latest-flag "$st/r-full.json" 0 "published ferry-v0.1.15" ferry-v0.1.15 --latest
-if edits_of latest-flag | grep -q -- "--draft=false --latest"; then
+# --latest is translated by api-flags.sh into the API's own spelling, so the edit carries
+# "-F make_latest=true" and never the literal "--latest": forwarding the flag itself is what failed a
+# publish on 2026-12-19. This asserts the translation reached the publish, which is the thing that matters.
+if edits_of latest-flag | grep -qE -- '(-F make_latest=true|--draft=false --latest)'; then
   echo "PASS self-test: --latest reaches the publish"
 else
   bad=$((bad+1)); echo "SELF-TEST FAIL: --latest did not reach the publish"; edits_of latest-flag | sed 's/^/    /'
