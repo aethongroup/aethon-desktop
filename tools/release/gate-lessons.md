@@ -4228,3 +4228,39 @@ reads as someone covering something up:
           'all passed' is not something this run can say" - proved by planting the extra case. The same
           rule for a data check: the output names how many rows were read, how many were assumed, and how
           many were not read at all, and only the read ones are counted as agreement.
+## Three ways a check lies, and the three different fixes
+
+  Written 2026-12-19 after six instances in one day. They are one family only in the sense that each cost an
+  afternoon; the fixes do not overlap, so a lesson that says "be careful" teaches nothing. Each of the three
+  has a shape you can look for.
+
+  1. A CHECK THAT CANNOT SEE ITS SUBJECT.
+     Instances: the name gate read 6 of 106 packs and called the page clean; a lint listed the files it
+     expected and reported on those, not on the tree; a sweep compared a surface nobody renders.
+     Tell:    the check has a list in it, or it trusts a count that came from somewhere other than the thing.
+     Fix:     discover the subjects, never enumerate them. If the check cannot discover them, it says
+              NOT MEASURED and names what it could not reach - never a pass over the part it happened to see.
+
+  2. A CHECK THAT CANNOT TELL "ALL PASSED" FROM "NONE RAN".
+     Instances: a self-test whose six new cases sat behind an early return and printed PASS; a suite that
+     ended with a hardcoded "13 of 13" while three cases added that day ran; a sweep with cases that never
+     executed because the count line read arrays declared below it.
+     Tell:    the pass line contains a number nobody computed, or there is an early return above the cases.
+     Fix:     declare how many cases should run, count the ones that do, print both numbers, and fail when
+              they differ. `stamp-build.mjs --self-test` ends "22 cases ran and passed (8 version, 8 authority,
+              6 build-follows)"; `web-bytes-guard.sh --self-test` counts 16 and refuses a shortfall;
+              `apk-vs-site.py --self-test` declares 25.
+
+  3. A CHECK THAT REPORTS A VERDICT ABOUT A COMPARISON IT DID NOT MAKE.
+     Instances: apk-vs-site.py printing "IN STEP: what he installs is what the page shows" for a package that
+     names no build at all against a site that names one; web-bytes-guard.sh grading a site that names no build
+     as if the site had answered; the hub check counting a cached verdict as a row that agreed.
+     Tell:    the verdict word is stronger than the weakest side of the comparison, or one side contributed
+              nothing and the sentence still reads as reassurance.
+     Fix:     a verdict requires both sides to have been read. Otherwise COULD-NOT-RUN, and the sentence names
+              the side with nothing in it ("the site names a build and the artifact names none"). A weaker
+              comparison is allowed when it is honest - both sides naming no build still compares versions -
+              and it is never dressed as the stronger one.
+
+  The common thread is worth one line of its own, because it is the thing to look for while writing the next
+  check: A GREEN MUST BE A STATEMENT ABOUT THE THING, NOT ABOUT THE CODE PATH THAT RAN.
