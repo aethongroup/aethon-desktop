@@ -1665,6 +1665,14 @@ jobs:
             fi
             sleep 15
           done
+          # The fixture tools/ci/prove-route-no-revert.py runs this step's own code against a stub route and
+          # asserts three things: it exits non-zero, the red names the route and says the release stays
+          # published, and no `gh release edit --draft` appears anywhere in this step. One thing it cannot
+          # exercise: the `${{ inputs.plant_route_sha256 }}` substitution, which only Actions performs - a
+          # whole-workflow dispatch refuses a version the tree does not declare, so that substitution stays
+          # unproven until a real publish run carries a plant. It is named here rather than left to look
+          # proven.
+          #
           # NOTHING IS UN-PUBLISHED HERE, AND THAT IS DELIBERATE. This step used to revert the release to a
           # draft when the route had not caught up - so a build whose bytes were correct and downloadable
           # was made undownloadable to satisfy a document downstream of it. The route and the feed are
