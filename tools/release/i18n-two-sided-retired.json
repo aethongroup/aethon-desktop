@@ -1,0 +1,13 @@
+{
+  "_note": "Pairs that ship two copies of the same strings where the second copy has no reader. A pair is listed here only when the code that used to load it says, in its own words, that it stopped - not because the comparison was inconvenient.",
+  "retired": [
+    {
+      "product": "LUCID",
+      "shipped": "lucid-web/l",
+      "keyed": "lucid-web/i18n",
+      "why": "index.html loads i18n/<code>.js and nothing else, and says why beside the tag: the positional arrays shifted with every inserted string and the interface stayed English while the pack loaded cleanly. The directory stays as the record of that; it is not a shipped surface, so a locale with a keyed pack and no array is not a missing language.",
+      "retired_at": "2026-12-19",
+      "decided_by": "main, 2026-12-19: keep the directory, stop the gates judging it"
+    }
+  ]
+}

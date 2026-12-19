@@ -73,6 +73,18 @@ const loadList = () => {
 };
 const SPELLINGS = loadList() || [];
 
+/* Pairs that exist in this tree and have no reader. Kept as data for the same reason the transliteration list is:
+   the reason a pair is retired is a sentence someone wrote down, and the next person who finds two copies of the
+   strings deserves to read it rather than infer it. Resolved against --root, so a fixture tree - which has no
+   such file - is compared in full and the self-test still exercises the comparison. */
+const RETIRED_FILE = 'tools/release/i18n-two-sided-retired.json';
+const RETIRED = (() => {
+  const p = at(RETIRED_FILE);
+  if (!fs.existsSync(p)) return [];
+  return JSON.parse(fs.readFileSync(p, 'utf8')).retired || [];
+})();
+const retiredFor = (shipped) => RETIRED.find((r) => r.shipped === shipped);
+
 /* Both sides reduced to the same shape: every product name, Latin or transliterated, becomes one marker. If the
    two markers-equal strings are identical, the only thing the sides disagree about is the name. */
 const normalize = (v) => {
@@ -93,6 +105,8 @@ function sweep() {
   const report = [];
   let slotsCompared = 0, packsCompared = 0;
   for (const p of PRODUCTS) {
+    const retired = retiredFor(p.shipped);
+    if (retired) { report.push({ product: p.name, sided: 'retired', why: retired.why, packs: 0, name: [], conflict: [] }); continue; }
     const hasShipped = fs.existsSync(at(p.shipped));
     const hasKeyed = fs.existsSync(at(p.keyed));
     if (!hasShipped || !hasKeyed) { report.push({ product: p.name, sided: hasShipped || hasKeyed ? 'one side only' : 'neither side present', packs: 0, name: [], conflict: [] }); continue; }
@@ -162,7 +176,7 @@ if (argv.includes('--self-test')) process.exit(selfTest());
 const report = sweep();
 let totalPacks = 0, totalSlots = 0, totalName = 0, totalConflict = 0, totalArrayOnly = 0;
 for (const r of report) {
-  console.log(`${r.product}: ${r.sided}` + (r.packs ? `, ${r.packs} pack(s) compared, ${r.slots} slot(s)` : ''));
+  console.log(`${r.product}: ${r.sided}` + (r.why ? ` - ${r.why}` : '') + (r.packs ? `, ${r.packs} pack(s) compared, ${r.slots} slot(s)` : ''));
   if (!r.packs) continue;
   totalPacks += r.packs; totalSlots += r.slots; totalName += r.name.length; totalConflict += r.conflict.length; totalArrayOnly += (r.arrayOnly || []).length;
   console.log(`  product-name ${String(r.name.length).padStart(3)}   conflict ${String(r.conflict.length).padStart(3)}   array-only ${String((r.arrayOnly || []).length).padStart(3)}`);
@@ -171,12 +185,19 @@ for (const r of report) {
   for (const c of r.conflict.slice(0, 10)) console.log(`    conflict      ${c.code} slot ${c.slot} ${JSON.stringify(c.src)}: array ${JSON.stringify(c.have)} vs pack ${JSON.stringify(c.want)}${c.note ? ' (' + c.note + ')' : ''}`);
   if (r.conflict.length > 10) console.log(`    ... ${r.conflict.length - 10} more conflict(s) in ${r.name}`);
 }
+/* Every pair retired is a state this tool can name, not a measurement that failed: the pairs are there, they
+   have no reader, and saying so is the whole job. Nothing retired but nothing read is still COULD-NOT-RUN. */
+if (!totalPacks && RETIRED.length && report.every((r) => r.packs || r.sided === 'retired')) {
+  console.log(`RETIRED: ${RETIRED.length} pair(s) exist and none has a reader, so there is nothing to compare. The arrays stay as a record of an approach that was abandoned; they are not a shipped surface and a disagreement between them and their packs is not a defect.`);
+  process.exit(0);
+}
 if (!totalPacks) { console.log('COULD-NOT-RUN: no product with two copies of its strings was read, so nothing was compared. A skip is not a pass.'); process.exit(3); }
 /* A pair the tree carries and this tool has no loader for is named, and the gate refuses to vouch for it: an
    unlisted second copy is exactly the case that made the six phantom rows look like coverage. */
 const compared = report.filter((r) => r.packs).map((r) => r.product);
 const registered = new Set(PRODUCTS.map((p) => p.shipped.replace(/\/l$/, '')));
-const unregistered = census().filter((d) => !registered.has(d));
+const retiredDirs = new Set(RETIRED.map((r) => r.shipped.replace(/\/l$/, '')));
+const unregistered = census().filter((d) => !registered.has(d) && !retiredDirs.has(d));
 for (const d of unregistered) console.log(`${d}: has a keyed pack and a positional array, and no loader in this tool - NOT compared`);
 if (unregistered.length && argv.includes('--gate')) {
   console.log(`REFUSED: ${unregistered.length} two-sided product(s) this tool cannot read, so "no conflict" would be a claim about nothing.`);

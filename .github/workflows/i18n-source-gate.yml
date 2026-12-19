@@ -195,11 +195,13 @@ jobs:
         # with the name transliterated - Pashto, Sindhi, Bengali, Tajik, Turkmen, Uyghur, Yiddish,
         # Frisian, Kinyarwanda, Sundanese. A gate that skips its subject reports a clean tree.
         run: node tools/i18n-name-gate.mjs --web lucid-web
-      - name: Two copies of the same strings agree, slot by slot
-        # LUCID ships a positional array (what the app renders) built from a keyed pack (what a person edits). On
-        # 14 Dec the deploy gate found sd-PK slot 73 still carrying a transliterated product name after the pack
-        # had been repaired - one string, found because a build failed. This lists the whole class and refuses
-        # when the two sides disagree or when the array holds a translation the pack has nothing for.
+      - name: Two copies of the same strings agree, or the pair says it has no reader
+        # LUCID's positional array was built from a keyed pack, and on 14 Dec the deploy gate found sd-PK slot 73
+        # still carrying a transliterated name after the pack had been repaired. The arrays have had no reader
+        # since index.html began loading i18n/<code>.js alone, so the pair is retired in
+        # tools/release/i18n-two-sided-retired.json with the reason written down, and this step prints that reason
+        # instead of comparing two files nobody renders. A product that grows a real second copy is still
+        # compared, and a pair the tool cannot read still refuses.
         run: node tools/release/i18n-two-sided-sweep.mjs --gate
       - name: The two-sided sweep still splits the two buckets
         run: node tools/release/i18n-two-sided-sweep.mjs --self-test
