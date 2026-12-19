@@ -1,13 +1,13 @@
 {
-  "version": "1.5.31",
+  "version": "1.5.32",
   "date": "2026-12-19",
   "notes": {
-    "ar": "الفتح بقى أسرع: الباب بيظهر الأول والمنهج بيحمّل وراه. الزر مبقالوش مربع أزرق عند اللمس، والتركيز بقى بلون التطبيق. والسجل بقى نضيف من غير طلبات فاشلة.",
-    "en": "It opens faster: the door paints first and the course loads behind it. A tapped button no longer draws a blue box, and focus uses the app's own colour. The console is clean."
+    "ar": "الباب بقى يظهر على طول من غير ما يستنى المنهج، والمنهج بيحمّل في الخلفية. ودخول الغرفة بقى من غير تعليق، والزر مبقالوش مربع أزرق عند اللمس.",
+    "en": "The door appears straight away instead of waiting for the course, which now loads behind it. Entering the room no longer stalls, and a tapped button no longer draws a blue box."
   },
-  "versionCode": 10531,
-  "versionName": "1.5.31",
-  "webVersion": "1.5.31",
+  "versionCode": 10532,
+  "versionName": "1.5.32",
+  "webVersion": "1.5.32",
   "size": 2832266,
   "sha256": "1b00c6b62ef4adeed24c76fa7ae173dd4a0aa592e9029c61e2173b741fe920f7",
   "apk": "https://github.com/aethongroup/aethon-desktop/releases/download/alhayat-room-android-v1.5.31/AlHayat-Room-1.5.31.apk"

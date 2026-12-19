@@ -1632,6 +1632,11 @@ function boot() {
   if (location.hash) state.route = location.hash.replace(/^#\//, "") || "room";
   clock(); setInterval(clock, 20000);
   battery(); setInterval(battery, 60000);
+  /* A cold start with no name has nothing to show but the door, and the door needs none of the course. The
+     default route is the room, and the room is made of the course, so without this the first paint waited
+     for 158 KB of lessons: measured on the live host 2026-12-19, the door painted at 1,259 ms on this build
+     against 566 ms on the one before the split. The door goes up first, whatever the course is doing. */
+  if (!LS.get("ah.name", null)) state.route = "welcome";
   const savedView = state.view[sectionOf(state.route)];
   if (savedView && savedView.route === state.route) pendingScroll = savedView.scroll || 0;   // a reload lands where he was
   /* The splash leaves when the first screen is painted, not after a fixed wait. It used to be a 1,250 ms
@@ -1650,7 +1655,10 @@ function boot() {
   } else {
     render();
     splashAway();
-    ensureContent().catch(() => {});
+    /* The course is walked once here, behind the door, so that the tap on ادخل does not pay for the first
+       walk of it. Measured: the room's first render went from 114 ms to 193 ms when the course stopped
+       loading with the document, because that walk moved from the boot to the tap. */
+    ensureContent().then(() => { try { lessonList(); } catch (e) {} }).catch(() => {});
   }
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("sw.js").then((reg) => {
