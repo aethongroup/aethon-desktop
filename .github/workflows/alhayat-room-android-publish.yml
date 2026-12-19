@@ -360,6 +360,23 @@ jobs:
           echo "published $TAG"
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName,assets --jq '{tagName, assets: [.assets[] | {name, size, digest}]}'
 
+      # The body of this release is the only place a person can read what the APK was built from, and the
+      # step that would write it used to live behind the publish gate - so a run whose gate refused left a
+      # public release with nothing on it (nur-android-v1.0.14). This runs whatever the publish step did.
+      - name: Say what the release was built from
+        if: always()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          # 0 the tag's commit, the asset's bytes and the build identity inside it agree - silent
+          # 1 they disagree - the job fails, because that is a release nobody should install
+          # 3 it could not be measured - the job carries on and annotates NOT MEASURED with the reason
+          TAG="alhayat-room-android-v$VERSION"
+          ASSET="AlHayat-Room-$VERSION.apk"
+          bash tools/release/provenance-step.sh "$TAG" --asset "$ASSET" --sidecar "$ASSET.sha256" --repo "${{ github.repository }}"
+
       # The feed is the half that decides whether an installed app can ever update itself. The app asks the
       # room host for version.json and installs what it names; a feed with a missing key does not error on
       # the phone, it just never offers an update, which looks exactly like being up to date. So the values
