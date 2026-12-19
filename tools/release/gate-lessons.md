@@ -4170,3 +4170,24 @@ reads as someone covering something up:
           again under the same number" is no. Do not re-dispatch it to turn a red step green. A derived
           build id that covers CI scripts will differ from the deployed one for reasons no reader can see -
           compare the deployed stamp against the artifact's stamp before concluding the page is behind.
+
+## 2026-12-19 - NUR 1.0.14 published red, and the release guard was right both times
+
+  WHAT    Run 50452219716 built and gated NUR 1.0.14 green, created the draft release, uploaded
+          Nour.apk and Nour.apk.txt, and stopped: "publish-platforms: on the release so far, missing:
+          android ... the platform set on the release says missing: NOBLOCK". The release stayed a draft
+          and the tag was finished by hand (digest computed from the release's own bytes, uploaded as
+          Nour.apk.sha256, platform set annotated, draft flipped).
+  WHY     nur-android.yml wrote the digest as Nour.apk.txt. android's declared pattern is
+          <name>.apk.sha256, and a .txt is not that name, so the one file the gate counts was never on
+          the release. The other eight lanes that publish an APK already write and upload $NAME.sha256
+          with an APK name; this was the only lane whose digest carried the wrong name.
+  ALSO    The annotation is a permission, not a label. publish-platforms lets a release go public with a
+          platform absent when the release's own block names that platform missing. So a lane that
+          annotates before publishing and then loses an asset would publish an empty release carrying a
+          note. In a one-platform lane the fix is to read the block back and hold when it says MISSING,
+          which is what this lane now does between the annotation and the gate.
+  RULE    A publish guard that refuses for a missing file is telling you the lane's output does not
+          match the name the family declared. Fix the lane; do not teach the guard the lane's old name.
+          And when you add the platform annotation to make the block exist, add the read-back with it -
+          an annotation without that check is a rubber stamp.
