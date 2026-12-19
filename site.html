@@ -5332,8 +5332,14 @@ function updText(){if(UP.state==='checking')return t('checking');if(UP.state==='
 async function desktopFeed(){
  if(!DESK_OS)throw new Error('the app did not say which platform it is, so the update feed cannot be asked');
  if(!DESK_VER)throw new Error('the app did not say which version it is, so there is nothing to compare');
- const u=DESK_FEED+encodeURIComponent(DESK_OS)+'?t='+Date.now();
- const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status+' from the '+DESK_OS+' feed');
+ /* CACHEABLE ON PURPOSE, and the same change as orion-web's index.html (which is the file that ships):
+    this used to append ?t=Date.now() and fetch with cache:'no-store', guaranteeing a Worker invocation on
+    every check no matter what the route's TTL was. Measured 2026-12-19: the account carried 50,102 Worker
+    requests by 13:08Z against a 100,000 free daily ceiling and aethon-dl took 95.3%; the route now carries
+    s-maxage=900 and this check asks for it plainly. Kept in step with the shipped shell so the buster
+    cannot come back through the ISO lane's copy. */
+ const u=DESK_FEED+encodeURIComponent(DESK_OS);
+ const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status+' from the '+DESK_OS+' feed');
  const j=await r.json();
  if(!j||!j.version||!j.url)throw new Error('the '+DESK_OS+' feed carries no version or no url');
  if(j.product&&j.product!=='orion')throw new Error('the feed answered for '+j.product+', not orion');
@@ -5341,7 +5347,7 @@ async function desktopFeed(){
  const f={version:String(j.version),url:String(j.url),file:j.file||'',sha256:String(j.sha256||'').toLowerCase(),sha256_url:j.sha256_url||'',tag:j.tag||'',published_at:j.published_at||''};
  /* The feed and its sidecar are two statements about the same file. If they disagree, the download
     cannot be verified by anyone, so it is not offered. */
- if(f.sha256&&f.sha256_url){try{const sc=await fetch(f.sha256_url+'?t='+Date.now(),{cache:'no-store'});
+ if(f.sha256&&f.sha256_url){try{const sc=await fetch(f.sha256_url);
    if(sc.ok){const t=await sc.text();const m=(t.match(/[0-9a-f]{64}/i)||[''])[0].toLowerCase();
      if(m&&m!==f.sha256)throw new Error('the '+DESK_OS+' feed and its sha256 sidecar disagree about '+f.file)}}catch(e){if(/disagree/.test(e.message))throw e}}
  return f}

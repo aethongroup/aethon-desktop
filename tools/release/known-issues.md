@@ -4,6 +4,27 @@ Product defects that are not release blockers. Each one names what was observed,
 still unknown, so a later cut can pick it up without re-deriving it.
 
 
+## datum-dl.pages.dev carries no sentrix row, so the console's Android link cannot leave the Worker (measured 2026-12-19)
+
+`ident-console/src/068-GET_PAGE.mjs` links "Download for Android" at
+`https://aethon-dl.aethongroup.workers.dev/latest/sentrix/android`. Every other user-facing link of that
+kind now points at `datum-dl.pages.dev`, which is the host every shipped desktop updater asks and the one
+that is not carrying 95% of the account's Worker request budget.
+
+It cannot move yet, and the measurement is the reason rather than a preference:
+
+- `https://datum-dl.pages.dev/latest/sentrix/android` answers 302 onto `/dl/sentrix/android`, which answers
+  **404**;
+- `.products.sentrix` is **null** in that host's `versions.json` - there is no sentrix row at all;
+- `https://aethon-dl.aethongroup.workers.dev/latest/sentrix/android` answers 302 onto
+  `ident-android-v2.2.71`'s APK, so the Worker is the only host serving it.
+
+What is still unknown: whether SENTRIX is meant to be a row in the generated feed at all. It is absent from
+`tools/release/products.json`, which is what the Pages feed derives its rows from, and the Worker answers the
+name anyway - so this is either a product missing from the feed's product list or a route the Worker keeps
+for an old name. Until that is settled, the link stays where it works, and the note beside it in the console
+says why so the next person does not try again without reading this.
+
 ## 1,034 translated values sit where their app cannot read them (measured 2026-12-15)
 
 `tools/release/i18n_misplaced_sweep.mjs` counts a value that is in a pack file and unreachable by the reader, in
