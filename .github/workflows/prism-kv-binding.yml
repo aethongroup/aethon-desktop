@@ -39,6 +39,11 @@ on:
         required: false
         default: ''
         type: string
+      create_title:
+        description: 'namespace to create when namespace_id is empty (apply only)'
+        required: false
+        default: 'prism-spend'
+        type: string
 
 permissions:
   contents: read
@@ -57,6 +62,7 @@ jobs:
           MODE: ${{ inputs.mode }}
           BINDING: ${{ inputs.binding }}
           NAMESPACE_ID: ${{ inputs.namespace_id }}
+          CREATE_TITLE: ${{ inputs.create_title }}
         run: |
           set -euo pipefail
           [ -n "${CF_API_TOKEN:-}" ] || { echo "COULD-NOT-RUN: CF_API_TOKEN is empty, so nothing can be read"; exit 3; }
@@ -79,7 +85,20 @@ jobs:
             echo "report mode: nothing was written. Pass mode=apply with namespace_id to set the binding."
             exit 0
           fi
-          [ -n "${NAMESPACE_ID:-}" ] || { echo "FAIL: mode=apply needs namespace_id; run report mode to list them"; exit 1; }
+          # A NAMESPACE NAMED FOR WHAT IT HOLDS, WHEN NO EXISTING ONE IS THE LEDGER. The account's three namespaces
+          # are almahdy-store-gate, lucid-limits and almahdy-data - none of them is a spend ledger, and choosing one by
+          # position is how spend lands in a bucket nobody reads. So apply mode creates one when no id is given, named
+          # by CREATE_TITLE, and then binds that. An id given explicitly is still checked against the account first.
+          if [ -z "${NAMESPACE_ID:-}" ]; then
+            echo "== no namespace_id given: creating a namespace titled $CREATE_TITLE"
+            jq -n --arg t "$CREATE_TITLE" '{title: $t}' > /tmp/new-ns.json
+            curl -sS -X POST -H "Authorization: Bearer $CF_API_TOKEN" -H 'Content-Type: application/json' \
+              --data @/tmp/new-ns.json "$api/storage/kv/namespaces" -o /tmp/created.json -w 'http=%{http_code}\n'
+            jq -e '.success == true' /tmp/created.json >/dev/null || { echo "FAIL: the namespace create answered $(jq -c '{errors}' /tmp/created.json 2>/dev/null || echo nothing)"; exit 1; }
+            NAMESPACE_ID=$(jq -r '.result.id' /tmp/created.json)
+            echo "  created namespace $NAMESPACE_ID titled $(jq -r '.result.title' /tmp/created.json)"
+            curl -sS -H "Authorization: Bearer $CF_API_TOKEN" "$api/storage/kv/namespaces?per_page=100" -o /tmp/ns.json
+          fi
           jq -e --arg id "$NAMESPACE_ID" '.result[] | select(.id == $id)' /tmp/ns.json >/dev/null \
             || { echo "FAIL: $NAMESPACE_ID is not a namespace this account lists, so nothing was written"; exit 1; }
           existing=$(jq -r --arg b "$BINDING" '.result.deployment_configs.production.kv_namespaces[$b].namespace_id // ""' /tmp/project.json)
