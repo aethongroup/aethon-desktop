@@ -32,7 +32,8 @@
  *
  * Usage: node tools/release/mirror-version-redirects.mjs --dir downloads [--worker URL] [--self-test]
  */
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, mkdtempSync, mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
@@ -74,14 +75,32 @@ const DROPPED = /^\/dl\/\S+\s+https?:\/\/[^ ]*(?:workers\.dev|pages\.dev)\/gh\//
    first time, so it is written here and nowhere else. One line per product that has a windows route, taken
    from the table itself rather than a list kept by hand. */
 const WIN_ALIAS = /^\/version\/([a-z0-9-]+)\/win\s/;
-const productsWithWindows = (current) => [...new Set(
-  [...String(current).matchAll(/^\/version\/([a-z0-9-]+)\/windows\s/gm)].map((m) => m[1]),
-)].sort();
-const rules = (current = '') => [
+/* THE PRODUCT LIST COMES FROM THE TREE, NOT FROM THE TABLE. It used to be read from
+   `^/version/<product>/windows <target>` lines, and the generated table carries no such line at all:
+   /version/<product>/windows is a FILE in the tree, which is why the long spelling answers 200 on the host.
+   Measured 2026-12-19 on the edge-tree artifact of run 50509743866 - 103 entries, zero /version/<p>/windows
+   lines, zero /version/<p>/win lines - so the alias list came back empty for every product and the rules were
+   written for nobody, while this file's own read-back passed because it compared the table against the same
+   empty list. A table line is still honoured when one exists, so a generation that writes them keeps working. */
+const productsWithWindows = (current, treeDir = null) => {
+  const fromTree = [];
+  if (treeDir) {
+    try {
+      for (const p of readdirSync(path.join(treeDir, 'version'))) {
+        try { if (statSync(path.join(treeDir, 'version', p, 'windows')).isFile()) fromTree.push(p); } catch { /* this product has no windows document */ }
+      }
+    } catch { /* no version directory: the table's own lines are the only source */ }
+  }
+  return [...new Set([
+    ...fromTree,
+    ...[...String(current).matchAll(/^\/version\/([a-z0-9-]+)\/windows\s/gm)].map((m) => m[1]),
+  ])].sort();
+};
+const rules = (current = '', treeDir = null) => [
   // Same host, onto /dl, which is itself a static rule onto the release asset: one entry instead of 74,
   // and no Worker in the path of a download click.
   `/latest/* /dl/:splat 302`,
-  ...productsWithWindows(current).map((p) => `/version/${p}/win /version/${p}/windows 302`),
+  ...productsWithWindows(current, treeDir).map((p) => `/version/${p}/win /version/${p}/windows 302`),
 ];
 /* Nothing the generator writes is superseded any more: /version, /sha256 and /latest are all facts the feed
    knows at generation time, and each one is written onto the release asset or onto our own document. The
@@ -125,7 +144,7 @@ const latestToDl = (line) => {
 export const MAX_RULES = 100;
 export const MAX_STATIC_RULES = 2000;
 
-export function applyRedirects(current) {
+export function applyRedirects(current, treeDir = null) {
   const lines = current.split('\n');
   /* Blank lines are dropped rather than carried: with the splat appended last, a carried empty line lands
      between the generated rules and the splat, and the second run stops being the first run. */
@@ -143,7 +162,7 @@ export function applyRedirects(current) {
      answered 404 on datum-dl.pages.dev for all 84 rows while /dl on the same host answered 302, because /dl is
      written earlier in the table. A rule that must always answer cannot sit where a growing table pushes it past
      the cut, and nothing per-product is left to beat it: the per-product /latest lines are dropped below. */
-  const body = [MARK, ...rules(current), ...kept].join('\n');
+  const body = [MARK, ...rules(current, treeDir), ...kept].join('\n');
   return { body: body.endsWith('\n') ? body : body + '\n', stale };
 }
 
@@ -202,6 +221,18 @@ function selfTest() {
   ok(overStatic.includes('static redirect'), 'a table one static redirect over the budget is refused, and the refusal names the family it counted');
   ok(overDynamic.includes('this table would carry'), 'a refusal names the count it judged');
   ok(overStatic.includes('applies at most'), 'a refusal states the limit it compared against, so the reader knows which number moved');
+  /* THE ALIAS MUST COME FROM THE TREE. On 2026-12-19 the deployed table carried no /version/<p>/windows line at
+     all - the long spelling is a file - so the list read from those lines was empty and every product lost its
+     short spelling while this file's read-back passed against the same empty list. These two cases are that
+     failure and its control: with the document in the tree the alias is written, and with no document it is not,
+     so the rule can never point at something that does not exist. */
+  const tree = mkdtempSync(path.join(tmpdir(), 'mirror-tree-'));
+  mkdirSync(path.join(tree, 'version', 'lucid'), { recursive: true });
+  writeFileSync(path.join(tree, 'version', 'lucid', 'windows'), '{}');
+  const noWindowsLine = fixture.split('\n').filter((l) => !l.startsWith('/version/lucid/windows ')).join('\n');
+  const fromTree = applyRedirects(noWindowsLine, tree).body.split('\n');
+  ok(fromTree.includes('/version/lucid/win /version/lucid/windows 302'), 'the short spelling is written for a product whose windows document is a FILE in the tree, which is the only shape the real table has');
+  ok(applyRedirects(noWindowsLine).body.split('\n').every((l) => !l.includes('/win ')), 'with neither a table line nor a document in the tree, no alias is written - the control that says the case above was not a coincidence');
   console.log(`\nself-test: ${n} checks passed`);
 }
 
@@ -229,7 +260,7 @@ export function overBudget(staticCount, dynamicCount) {
 }
 
 const generated = readFileSync(file, 'utf8');
-const { body, stale } = applyRedirects(generated);
+const { body, stale } = applyRedirects(generated, dir);
 const allRules = body.split('\n').filter((l) => l.trim() && !l.startsWith('#'));
 const staticCount = allRules.filter((l) => STATIC_CODES.has((l.trim().split(/\s+/)[2] || '302'))).length;
 const ruleCount = allRules.length - staticCount;
@@ -245,9 +276,9 @@ writeFileSync(file, body);
 /* Read back what was written. A rule that silently failed to land is the failure this whole file
    exists to prevent, so the check is on the bytes on disk, not on the array we just built. */
 const written = readFileSync(file, 'utf8').split('\n').filter((l) => l.trim() !== '');
-const splat = rules(generated)[0];
+const splat = rules(generated, dir)[0];
 const firstRule = written[1];
-const missing = rules(generated).filter((r) => !written.includes(r));
+const missing = rules(generated, dir).filter((r) => !written.includes(r));
 if (written[0] !== MARK || missing.length || firstRule !== splat) {
   console.error('FAIL: the mirror rules did not land as written in ' + file + (missing.length ? ': missing ' + missing.join(', ') : '') + (firstRule !== splat ? ': the /latest rule is not the first rule, so a table that grows past the host cut would drop it and every /latest path would answer 404' : ''));
   process.exit(1);
@@ -259,5 +290,5 @@ const entryCount = written.filter((l) => !l.startsWith('#')).length;
 console.log(`table: ${entryCount} entry(s); budgets 2,000 static and ${MAX_RULES} dynamic; /latest is first after the mark`);
 
 console.log(`mirror rules written to ${file}:`);
-for (const r of rules()) console.log('  ' + r);
+for (const r of rules('', dir)) console.log('  ' + r);
 if (stale.length) console.log(`  replaced or dropped ${stale.length} generated rule(s) for /version, /sha256, /latest and /dl`);
