@@ -4033,3 +4033,21 @@ The cost, stated plainly: a workflow that paid fifteen seconds four times in a r
 was already awake for the client doing the pinging, and a report that quoted 0.07s as the latency of a host
 whose first click costs fifteen.
 
+
+## A publish run rebuilds, so the artifact hash is not the release hash - the stamp is
+
+Measured 2026-12-19 on PRISM 1.0.142. The publish=false build produced an APK of 6,683,373 bytes with
+sha256 176de07fa323bbd483f2f9d5c3ca5b4d9be633d75239d23b8c005d0e3a6f4ae5; the published file at
+prism-android-v1.0.142 is 6,683,372 bytes with sha256
+d8299ba0c2d279af966713335f821d75de59bc728175dc2149e3cd16ca77b2f3. Both carry the same page:
+assets/index.html meta build v92cee4a.
+
+So the publish path builds its own package rather than promoting the run artifact. A check that compares
+the artifact hash to the release hash reports a mismatch on a correct release - the same trap as a
+whole-file hash over a packed asset, which is already a lesson here.
+
+The invariant is the packaged stamp: read assets/index.html out of the published file, compare its build
+id with the payload's web_build and with the page the site serves. Do that on the published bytes, not on
+the artifact, because the published bytes are what a person installs. The hash in the release's own
+.sha256 asset is worth checking against the downloaded file - it proves the download is intact - but it
+is not a comparison across runs.
