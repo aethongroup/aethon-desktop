@@ -1,3 +1,6 @@
 plugins {
-    id 'com.android.application' version '8.5.2' apply false
+    /* The same AGP the CORTEX shell builds with, and the same Gradle wrapper this directory carries: 8.5.2 needs
+   Gradle 8.7 and the wrapper is 8.2.1, which failed the first gate run with "Minimum supported Gradle version
+   is 8.7" (run 50535551990, step 6). One toolchain, and it is one this repository already builds with. */
+    id 'com.android.application' version '8.2.1' apply false
 }
