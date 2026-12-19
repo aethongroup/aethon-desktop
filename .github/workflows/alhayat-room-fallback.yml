@@ -100,13 +100,20 @@ jobs:
           tap() { local o rc; o=$(timeout 30 python3 tools/android/tap-text.py "$1" --timeout 15 2>&1); rc=$?; echo "    tap '$1' -> exit $rc${o:+: $o}"; return $rc; }
           version_code() { adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | sed -n 's/.*versionCode=\([0-9]*\).*/\1/p' | head -1; }
           logcount() { timeout 30 adb logcat -d 2>/dev/null | grep -c "$1"; }
-          wait_installer() {  # wait_installer <seconds> ; 0 when the system installer screen is up
-            local n=$1 i T
+          # THE INSTALLER IS NAMED BY ITS OWN WINDOW, NOT BY A WORD ON THE GLASS. Run 50419714276 failed
+          # here and taught this: the app's own update banner carries the word تحديث, so a text match saw
+          # "installer up" while the focus was still com.alhayat.room/MainActivity and there was no dialog
+          # at all. A label that exists on both screens cannot tell them apart; the window that holds the
+          # focus can.
+          INSTALLER_PKGS='com.android.packageinstaller|com.google.android.packageinstaller|com.android.permissioncontroller|com.android.settings'
+          focus_line() { adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m1 mCurrentFocus; }
+          installer_up() { focus_line | grep -Eq "$INSTALLER_PKGS"; }
+          wait_installer() {  # wait_installer <tries> ; 0 only when the installer's own window holds the focus
+            local n=$1 i
             for i in $(seq 1 "$n"); do
               sleep 5
-              T=$(texts)
-              case "$T" in *Install*|*Update*|*تثبيت*|*تحديث*) return 0 ;; esac
-              echo "  installer wait $i/$n: not up yet"
+              if installer_up; then return 0; fi
+              echo "  installer wait $i/$n: focus is $(focus_line)"
             done
             return 1
           }
@@ -131,7 +138,7 @@ jobs:
             *) could "no offer on screen after $SETTLE s, so there is nothing to cancel" ;; esac
           tap "$WANT_VERSION" >/dev/null 2>&1 || true
           tap "تحديث" >/dev/null 2>&1 || tap "Update" >/dev/null 2>&1 || { fail "FAIL: the offer was on screen but its Update button could not be pressed"; exit 1; }
-          wait_installer 12 || { shot a2-no-installer; fail "FAIL: no system installer screen came up on the normal path, so the cancel half cannot be measured"; exit 1; }
+          wait_installer 12 || { shot a2-no-installer; fail "FAIL: no system installer window came up on the normal path (focus stayed on $(focus_line)), so the cancel half cannot be measured"; exit 1; }
           shot a2-installer-up
           tap "Cancel" >/dev/null 2>&1 || tap "إلغاء" >/dev/null 2>&1 || { fail "FAIL: the installer screen was up but its Cancel could not be pressed"; exit 1; }
           say "pressed Cancel on the system installer"
@@ -142,6 +149,7 @@ jobs:
           A_TEXTS=$(texts)
           echo "  after cancel: versionCode $A_VERSION (was $BEFORE), fallback lines $A_FALLBACK, screen: $A_TEXTS"
           timeout 20 adb logcat -d 2>/dev/null | grep "AlHayatUpdate" | tail -12 | sed 's/^/  log: /' || true
+          if installer_up; then fail "FAIL: the installer's own window holds the focus again after Cancel ($(focus_line)) - that is the loop a person cannot get out of"; exit 1; fi
           [ "$A_VERSION" = "$BEFORE" ] || { fail "FAIL: the versionCode changed to $A_VERSION after a cancelled install"; exit 1; }
           [ "$A_FALLBACK" = "0" ] || { fail "FAIL: a cancelled install wrote $A_FALLBACK open-file fallback lines - the person said no and the app re-opened the installer"; exit 1; }
           case "$A_TEXTS" in
@@ -180,7 +188,7 @@ jobs:
             exit 3
           fi
           timeout 20 adb logcat -d 2>/dev/null | grep "update fallback" | sed 's/^/  log: /' || true
-          wait_installer 12 || { shot b3-no-installer; fail "FAIL: the fallback line was written but the phone's own installer never came up - the intent did not reach it"; exit 1; }
+          wait_installer 12 || { shot b3-no-installer; fail "FAIL: the fallback line was written but the phone's own installer never took the focus (focus is $(focus_line)) - the intent did not reach it"; exit 1; }
           shot b3-installer-up
           tap "Install" >/dev/null 2>&1 || tap "Update" >/dev/null 2>&1 || tap "تثبيت" >/dev/null 2>&1 || tap "تحديث" >/dev/null 2>&1 || true
           say "pressed the installer's own word"
