@@ -684,7 +684,15 @@ jobs:
           # uploaded asset's name with dots, so "Al-Hayat Room-1.5.25-x64.dmg" is served as
           # "Al-Hayat.Room-1.5.25-x64.dmg". Measured 2026-12-17: the sidecar named the spaced form while
           # the asset was the dotted one, so `sha256sum -c` failed on a good download.
-          sha256sum *.AppImage *.deb | awk '{h=$1; $1=""; sub(/^[ \t]+/,""); gsub(/ /,"."); print h"  "$0}' > "$PRODUCT-$VERSION-linux.sha256"
+          # THE SIDECAR NAMES THE FILE THAT EXISTS. It used to rewrite spaces to dots, from the days when
+          # the product string itself was dotted and electron-builder therefore produced dotted assets. Once
+          # the product name became "Al-Hayat Room" the assets carry a space and the rewrite made the sidecar
+          # name a file nobody has: on 2026-12-19 the publisher refused it - "names
+          # Al-Hayat.Room-1.5.29-x86_64.AppImage, which is neither in this upload nor on
+          # alhayat-room-desktop-v1.5.29, so this checksum describes nothing" - after all three legs had
+          # built green. `sha256sum` already prints the name as it is, and both readers take the name from
+          # the line's remainder, so nothing needs rewriting for a space.
+          sha256sum *.AppImage *.deb > "$PRODUCT-$VERSION-linux.sha256"
           cat "$PRODUCT-$VERSION-linux.sha256"
           # This leg creates nothing. A release created by whichever leg got there first is the state
           # that gets orphaned: cancel the run and a draft sits there with one platform on it, invisible
@@ -1095,7 +1103,9 @@ jobs:
           printf '# built on %s at commit %s\n' "${IMAGE_BUILD:-unknown}" "$GITHUB_SHA" \
             > "$PRODUCT-$VERSION-windows.build.txt"
           cat "$PRODUCT-$VERSION-windows.build.txt"
-          sha256sum *.exe latest.yml "$PRODUCT-$VERSION-windows.build.txt" | awk '{h=$1; $1=""; sub(/^[ \t]+/,""); gsub(/ /,"."); print h"  "$0}' > "$PRODUCT-$VERSION-windows.sha256"
+          # no space-to-dot rewrite: the sidecar has to name the file that is actually uploaded (see the
+          # Linux leg's note; the same rewrite made every product whose name carries a space unshippable)
+          sha256sum *.exe latest.yml "$PRODUCT-$VERSION-windows.build.txt" > "$PRODUCT-$VERSION-windows.sha256"
           cat "$PRODUCT-$VERSION-windows.sha256"
           # This leg creates nothing. A release created by whichever leg got there first is the state
           # that gets orphaned: cancel the run and a draft sits there with one platform on it, invisible
@@ -1461,7 +1471,8 @@ jobs:
         run: |
           set -e
           cd work/app/dist
-          sha256sum *.dmg | awk '{h=$1; $1=""; sub(/^[ \t]+/,""); gsub(/ /,"."); print h"  "$0}' > "$PRODUCT-$VERSION-mac.sha256"
+          # no space-to-dot rewrite: the sidecar has to name the file that is actually uploaded
+          sha256sum *.dmg > "$PRODUCT-$VERSION-mac.sha256"
           cat "$PRODUCT-$VERSION-mac.sha256"
           # This leg creates nothing. A release created by whichever leg got there first is the state
           # that gets orphaned: cancel the run and a draft sits there with one platform on it, invisible
