@@ -1,6 +1,6 @@
 {
   "product": "NUR",
-  "note": "The one place NUR's Android permissions are decided. 'declared' is what nur-android-src/app/src/main/AndroidManifest.xml carries, and its permission block is generated from this file by tools/android/permissions-agree.mjs in write mode. Every entry needs a reason a person could read in a store listing. Not declared, and deliberately: CAMERA and RECORD_AUDIO (the page makes no getUserMedia call and its photo button opens a camera app through ACTION_IMAGE_CAPTURE, which holds its own permission), POST_NOTIFICATIONS (the media session's notification is exempt from it on Android 13+, and a plain foreground-service notification would not be), RECEIVE_BOOT_COMPLETED and SCHEDULE_EXACT_ALARM (nothing of ours starts itself at boot; the sleep timer is a timer in the page while the app is alive). The post-merge list the APK gate reads is .github/android-permissions/nur.txt, a different file because library manifests are merged in at build time.",
+  "note": "The one place NUR's Android permissions are decided. 'declared' is what nur-android-src/app/src/main/AndroidManifest.xml carries, and its permission block is generated from this file by tools/android/permissions-agree.mjs in write mode. Every entry needs a reason a person could read in a store listing. Not declared, and deliberately: CAMERA and RECORD_AUDIO (the page makes no getUserMedia call and its photo button opens a camera app through ACTION_IMAGE_CAPTURE, which holds its own permission). POST_NOTIFICATIONS, SCHEDULE_EXACT_ALARM and RECEIVE_BOOT_COMPLETED were deliberately absent until 2026-12-19, when the owner asked for the adhan to work and approved this shape: off by default, one alarm and one notification per prayer, nothing left running between them. They are declared now for that one feature and nothing else. The post-merge list the APK gate reads is .github/android-permissions/nur.txt, a different file because library manifests are merged in at build time.",
   "namespace": "com.aethon.nur",
   "declared": [
     {
@@ -26,6 +26,18 @@
     {
       "permission": "android.permission.WAKE_LOCK",
       "why": "holds the device awake while a recitation plays with the screen off, and releases it when playback stops"
+    },
+    {
+      "permission": "android.permission.POST_NOTIFICATIONS",
+      "why": "shows the one notification that carries the adhan at a prayer's time; it exists only while the adhan sounds and swiping it away stops the sound. The adhan switch is off until the person turns it on"
+    },
+    {
+      "permission": "android.permission.SCHEDULE_EXACT_ALARM",
+      "why": "arms one alarm per prayer so the adhan sounds as the prayer enters; without this grant the alarm is inexact and may be minutes late, which the app logs and the app still works"
+    },
+    {
+      "permission": "android.permission.RECEIVE_BOOT_COMPLETED",
+      "why": "Android drops every alarm on a restart, so this re-arms the adhan schedule the person already turned on, at boot, and the receiver returns"
     }
   ],
   "merged": [

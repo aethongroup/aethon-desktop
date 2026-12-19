@@ -632,17 +632,61 @@ public class MainActivity extends Activity {
      * The page's one call for the adhan. The page owns the prayer times and the sound; this owns
      * waking the device, which a page cannot do. See PrayerAdhan for the shape of the JSON.
      */
+    /**
+     * Android 13 and newer will not show a notification - including the adhan's - until the person
+     * grants it, and only an Activity can ask. Asked once, the first time a schedule is actually armed,
+     * so the question arrives when the adhan is being turned on rather than at first launch.
+     */
+    private boolean askedNotif = false;
+
+    private void askNotificationPermissionOnce() {
+        if (android.os.Build.VERSION.SDK_INT < 33 || askedNotif) {
+            return;
+        }
+        if (checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+        askedNotif = true;
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 7301);
+                } catch (Throwable t) {
+                    Log.i(TAG, "notification permission could not be asked: " + t);
+                }
+            }
+        });
+    }
+
     public class Prayer {
         @JavascriptInterface
         public int setSchedule(String json) {
             int armed = PrayerAdhan.setSchedule(MainActivity.this, json);
             Log.i(TAG, "prayer bridge: " + armed + " times armed from the page");
+            if (armed > 0) {
+                askNotificationPermissionOnce();
+            }
             return armed;
         }
 
         @JavascriptInterface
         public void arm() {
             PrayerAdhan.arm(MainActivity.this);
+        }
+
+        /** The switch went off: every armed prayer is dropped, and nothing of the adhan is left. */
+        @JavascriptInterface
+        public void cancel() {
+            PrayerAdhan.cancelAll(MainActivity.this);
+            Log.i(TAG, "prayer bridge: the adhan schedule was turned off");
+        }
+
+        /** True when Android will let an exact alarm through without asking the person again. */
+        @JavascriptInterface
+        public boolean exactAllowed() {
+            return PrayerAdhan.exactAllowed(MainActivity.this);
         }
     }
 

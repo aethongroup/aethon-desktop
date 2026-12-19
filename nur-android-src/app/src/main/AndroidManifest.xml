@@ -16,6 +16,12 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <!-- holds the device awake while a recitation plays with the screen off, and releases it when playback stops -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- shows the one notification that carries the adhan at a prayer's time; it exists only while the adhan sounds and swiping it away stops the sound. The adhan switch is off until the person turns it on -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- arms one alarm per prayer so the adhan sounds as the prayer enters; without this grant the alarm is inexact and may be minutes late, which the app logs and the app still works -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- Android drops every alarm on a restart, so this re-arms the adhan schedule the person already turned on, at boot, and the receiver returns -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 <!-- permissions:end -->
 
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
@@ -61,6 +67,34 @@
             android:name=".PlaybackService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+
+        <!-- The adhan's player. It exists only while the adhan is being heard: the alarm starts it, the
+             end of the recording or a swipe of its notification stops it, and between prayers it does
+             not exist. Off until the person turns the adhan on in the prayer screen. -->
+        <service
+            android:name=".AdhanService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
+        <!-- One exact alarm per prayer lands here. Not exported: the alarm is an explicit intent from
+             this app, so no other app can make this phone call the adhan. -->
+        <receiver
+            android:name=".AdhanReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
+        <!-- Re-arms the adhan after a restart or an update, because Android drops alarms on both.
+             Exported only for the two protected broadcasts below, which no other app can send. -->
+        <receiver
+            android:name=".AdhanBootReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+            </intent-filter>
+        </receiver>
 
         <provider
             android:name="androidx.core.content.FileProvider"
