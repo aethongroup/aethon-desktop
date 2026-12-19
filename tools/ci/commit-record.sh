@@ -87,7 +87,24 @@ if [ "${1:-}" = '--self-test' ]; then
   else
     bad=$((bad+1)); echo "FAIL: an unreadable remote was reported as a missing line (exit $rc): $out"
   fi
-  if [ "$bad" = 0 ]; then echo 'commit-record self-test: 5 passed'; exit 0; fi
+  # A LINE THAT IS ON THE REMOTE, IN A LARGE RECORD. This case is honest about what it proves: that a line
+  # present on the remote is found when the record is big and the match is early. It does NOT reliably go red
+  # against the piped form - tried at 4,000 lines and at 300,000 on 2026-12-19 and it passed both ways - so it
+  # guards the answer, not the pipe. What proved the pipe was the live case: the same command answered "never
+  # written" before the case-pattern change and "already carries" after it, on a line that had been on main
+  # since 2026-12-17.
+  git clone -q "$T/remote" "$T/big" || exit 1
+  ( cd "$T/big" \
+    && printf '%s\n' '{"surface":"s","deployment_id":"dep-F"}' >> tools/ci/surface-deployments.jsonl \
+    && for i in $(seq 1 20000); do printf '{"surface":"pad","deployment_id":"pad-%s"}\n' "$i"; done >> tools/ci/surface-deployments.jsonl \
+    && git add -A && git -c user.name=t -c user.email=t@t commit -qm big && git push -q origin HEAD:main ) || exit 1
+  rc=0; out=$( cd "$T/big" && GITHUB_RUN_ID=4 bash tools/ci/commit-record.sh s dep-F 2>&1 ) || rc=$?
+  if [ "$rc" = 0 ] && printf '%s' "$out" | grep -q 'already carries'; then
+    echo 'PASS: a line on the remote is found in a large record with the match on the first line'
+  else
+    bad=$((bad+1)); echo "FAIL: a line present on the remote was reported missing (exit $rc): $out"
+  fi
+  if [ "$bad" = 0 ]; then echo 'commit-record self-test: 6 passed'; exit 0; fi
   echo "commit-record self-test: FAILED ($bad case(s))"; exit 1
 fi
 
@@ -119,9 +136,18 @@ on_remote() {
     echo "COULD-NOT-RUN: origin/main could not be read, so whether this line is on the remote is unknown: $(printf '%s' "$err" | head -3)"
     return 2
   fi
-  git show "origin/main:$FILE" 2>/dev/null | grep -qF "\"deployment_id\":\"$DEPLOYMENT\"" && return 0
+  # No pipeline anywhere in this match. Every piped shape has the same defect here: grep -q exits on the first
+  # match, the writer is still writing, it takes SIGPIPE, and pipefail turns a successful match into 141. That
+  # is why this function answered "not there" for a line that had been on origin/main since 2026-12-17 - and
+  # whether it lied depended on how fast the file was read, which is the worst kind of check. Measured again
+  # on a 4,000-line record: the piped form fails, a shell case pattern cannot close a pipe and passes.
+  local body needle
+  needle="\"deployment_id\":\"$DEPLOYMENT\""
+  body=$(git show "origin/main:$FILE" 2>/dev/null) || body=''
+  case "$body" in *"$needle"*) return 0 ;; esac
   # FETCH_HEAD as well, because a fetch that succeeds still leaves origin/main where it was on some git versions.
-  git show "FETCH_HEAD:$FILE" 2>/dev/null | grep -qF "\"deployment_id\":\"$DEPLOYMENT\"" && return 0
+  body=$(git show "FETCH_HEAD:$FILE" 2>/dev/null) || body=''
+  case "$body" in *"$needle"*) return 0 ;; esac
   return 1
 }
 
