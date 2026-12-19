@@ -1990,7 +1990,12 @@ var src_default = GIFEncoder;
 const $=id=>document.getElementById(id);
 const uid=()=>Math.random().toString(36).slice(2,10);
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
-const fmtT=t=>{t=Math.max(0,t);const m=Math.floor(t/60),s=t-m*60;return m+":"+s.toFixed(1).padStart(4,"0")};
+/* A hair space either side of the colon. At 11-12px on a phone the colon is one column of two dots and
+   a careful reader reads it as a period: on 2026-12-19 the owner read "0:04.0" as "0.04.0" and "0:00.0 /
+   0:04.0" as a number with two decimal points. The digits were right and the marks around them were not,
+   so the separator is spaced rather than the tenths dropped - dropping them would change what the number
+   says, which is a different thing from making it readable. */
+const fmtT=t=>{t=Math.max(0,t);const m=Math.floor(t/60),s=t-m*60;return m+"\u200A:\u200A"+s.toFixed(1).padStart(4,"0")};
 
 /* ---------- i18n ---------- */
 /* Every string in this dictionary is a KEY, not just a label: i18n/<code>.json is keyed by the English
