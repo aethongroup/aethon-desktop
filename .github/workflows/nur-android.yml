@@ -1284,6 +1284,13 @@ jobs:
           cp "$(find apk -name '*.apk' | head -1)" "$GITHUB_WORKSPACE/Nour.apk"
           ls -l "$GITHUB_WORKSPACE/Nour.apk"
           sha256sum "$GITHUB_WORKSPACE/Nour.apk" | tee "$GITHUB_WORKSPACE/Nour.apk.txt"
+          # The digest under the name the release gate requires. publish-platforms asks android for
+          # <name>.apk and <name>.apk.sha256; a .txt file is not that name, so 1.0.14 published with
+          # the APK and no digest the gate could see, refused to go public, and was finished by hand
+          # on 2026-12-19. Both names are written: the .txt is what a person reads, the .sha256 is
+          # what the gate counts.
+          ( cd "$GITHUB_WORKSPACE" && sha256sum Nour.apk > Nour.apk.sha256 )
+          cat "$GITHUB_WORKSPACE/Nour.apk.sha256"
       - name: The token this job needs, read before it is used
         # THIS JOB IS WHERE THE TOKEN IS USED, so the guard belongs here and nowhere else. The marker
         # it leaves lives in this job's $RUNNER_TEMP: a call in another job cannot be seen by the
@@ -1350,8 +1357,13 @@ jobs:
           elif [ "$rel" != 0 ]; then
             echo "COULD-NOT-RUN: could not read whether $TAG exists, so nothing was created and nothing was uploaded"; exit 3
           fi
-          bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" Nour.apk Nour.apk.txt
+          bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" Nour.apk Nour.apk.txt Nour.apk.sha256
           # Public only once the apk and its digest are on it and counted.
+          # The platform set is written before the gate reads it, so the page and the assets are
+          # compared rather than the page being blank: a blank one is the NOBLOCK dead end that
+          # 1.0.14 hit, where the only way forward was a person running this by hand.
+          bash tools/release/annotate-platforms.sh "$TAG" --repo ${{ github.repository }} \
+            || { echo "::error::FAIL: the platform set could not be written onto $TAG, so nothing was published"; exit 1; }
           bash tools/release/publish-platforms.sh "$TAG" --repo ${{ github.repository }} || { rc=$?; echo "FAIL: publish-platforms refused to publish $TAG (exit $rc), so it stays a draft rather than going public with an incomplete set"; exit "$rc"; }
 
       - name: The packaged web must be the web the host serves, read back from the asset
