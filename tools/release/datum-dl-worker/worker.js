@@ -2656,6 +2656,19 @@ export default {
     try { res = cdnCache(new URL(request.url).pathname, res, request.method); } catch (e) {}
     try { countRequest(env, request, res, started); } catch (e) {}
     return res;
+  },
+
+  /* The keep-warm, on the host rather than outside it.
+     A person's first click after a quiet spell waits about fifteen seconds: 16.079s cold then 0.081s warm,
+     measured 2026-12-19 at 05:17. Pinging from a GitHub cron did not fix it - run 50435979981 paid 14.70,
+     15.79, 15.27 and 14.80 seconds on four pings a minute apart, every one of them, while another client
+     read 0.07-0.10s in the same minutes. So the work is to have an isolate already instantiated and already
+     holding the document, in the colo the next click lands in, which is what a cron trigger on this Worker
+     does. It reads the document every /version route reads, so the answer a person waits for is not behind
+     a cold subrequest either. It writes no analytics row: this is the host waking itself, and it must never
+     be mistaken for a request from a client or from a product. */
+  async scheduled(event, env, ctx) {
+    try { await documentRows(env, true); } catch (e) {}
   }
 };
 

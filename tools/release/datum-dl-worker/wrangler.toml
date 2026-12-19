@@ -17,3 +17,17 @@ dataset = "dl_requests"
 # [[r2_buckets]]
 # binding = "ARTIFACTS"
 # bucket_name = "aethon-artifacts"
+
+# THE KEEP-WARM, BOUND TO THE HOST ITSELF.
+#
+# A person's first click after a quiet spell waits about fifteen seconds: measured 2026-12-19 at 05:17 as
+# 16.079s on a cold read followed immediately by 0.081s on the next, and 14.77s and 15.27s earlier the same
+# night. A GitHub workflow pinging the host from outside was tried as a bridge and it was not one: run
+# 50435979981 pinged four times a minute apart and paid 14.703948, 15.785959, 15.268034 and 14.804586
+# seconds - every ping, not the first - while a client on another network reading every few seconds got
+# 0.07-0.10s at the same moment. So the cost is the host being woken, not the caller being far away, and
+# the wake belongs on the host: this trigger instantiates the isolate once a minute and reads the one
+# document every /version route reads (see the scheduled handler in worker.js). No analytics row is written
+# by it, on purpose: the host waking itself must not look like traffic to a product.
+[triggers]
+crons = ["* * * * *"]

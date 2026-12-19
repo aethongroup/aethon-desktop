@@ -4003,3 +4003,33 @@ unrelated wall - and that wall was the instrument's whole safety.
 The cost, stated plainly: one near-miss on a live repository secret, caught by a password prompt rather than by
 the instrument, and a night's worth of work spent on a deploy path that was never going to be reachable from the
 credentials at hand.
+
+## A warm reading is not the reading a person gets, and the seam is the whole number.
+
+Measured 2026-12-19, on the download router `aethon-dl`. After a quiet spell the first read of a route took
+14.77s, 15.27s and 16.079s on three separate occasions, and the read immediately after each took 0.07-0.10s.
+Every green number we had collected about that host was collected during the warm part: 120 sequential reads
+with 0 failures, 12 parallel reads all 200 at ~0.28s, and a "warm 0.07s" that got quoted in reports as if it
+were the experience. It was not. A person's first click after a quiet spell is the only reading that stands
+for what a person waits, and it was fifteen seconds the whole time.
+
+The second half is the part that cost a night's work: the first explanation was wrong, and it was wrong in a
+way that made a useless fix look right. The story was "the host sleeps in about ninety seconds, so one ping
+per five-minute cron will keep it awake". A workflow was built to ping it, and the workflow's own run measured
+the story out of existence - run 50435979981 pinged four times a minute apart and paid 14.703948, 15.785959,
+15.268034 and 14.804586 seconds, every ping, while another client reading every few seconds got 0.07-0.10s at
+the same moment. A host that wakes once does not take fifteen seconds on four consecutive pings; an isolate
+that is evicted between them does. One measurement from one network generalised into a rule, and the rule was
+the reason the fix could not work.
+
+  the number that describes what a person waits is a cold read after real quiet, never a warm one, and it is
+  reported with its date, its instrument and the read that followed it; a warm reading offered as "the
+  latency" is a claim about a moment that has stopped being true.
+  a fix built on one measurement is a hypothesis: make the instrument measure the fix, and if the fix's own
+  numbers contradict the story that produced it, believe the numbers and rewrite the story before adding
+  another layer to it.
+
+The cost, stated plainly: a workflow that paid fifteen seconds four times in a row to keep a host awake that
+was already awake for the client doing the pinging, and a report that quoted 0.07s as the latency of a host
+whose first click costs fifteen.
+
