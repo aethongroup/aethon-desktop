@@ -754,6 +754,21 @@ jobs:
           echo "published $TAG with both assets written"
 
 
+      - name: Say what the release was built from
+        # The body is the only place a person can read what the bytes are, and the Publish step above can
+        # refuse - a run whose publish failed used to leave a release whose body said nothing about its
+        # source (nur-android-v1.0.14, repaired by hand). This runs whatever that step did.
+        if: always() && env.PUBLISH == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # 0 the tag's commit, the asset's bytes and the build identity inside it agree - silent
+          # 1 they disagree - the job fails, because that is a release nobody should install
+          # 3 it could not be measured - the job carries on and annotates NOT MEASURED with the reason
+          APK="$GITHUB_WORKSPACE/FORGE-Android-$VERSION-release.apk"
+          bash tools/release/provenance-step.sh "forge-android-v$VERSION" --asset "$APK" --sidecar "$APK.sha256" --repo "${{ github.repository }}"
+
       - name: The download route serves the APK this run published
         # The pipe, named as the pipe. On 12 Dec the route was dead for every product and the baseline
         # check above reported it as "failed opening zip: Invalid file" - a sentence about a broken file
