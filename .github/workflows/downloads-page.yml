@@ -1709,7 +1709,11 @@ jobs:
           # versions.json and /version/prism/windows is a rule onto a file that exists; both answering 200
           # at the deployment's own address is the evidence that this tree's _redirects is live there.
           # It is not evidence of the generation - the step after this one compares build.json.
-          bash tools/release/deploy-readback.sh --address "$DEPLOYED_AT" --output /tmp/deploy.txt --expect-functions no --probe /versions/ --probe /version/prism/windows 2>&1 | tee /tmp/readback-versions.txt
+          # /version/prism/win is probed for the same reason /version/prism/windows is: every desktop app's
+          # update bridge asks the short spelling, and on 2026-12-19 the short spelling answered 404 on this
+          # host for all nine products while the Worker answered it correctly - so a read-back that probed
+          # only the long spelling would call a broken alias green. One probe per spelling is the point.
+          bash tools/release/deploy-readback.sh --address "$DEPLOYED_AT" --output /tmp/deploy.txt --expect-functions no --probe /versions/ --probe /version/prism/windows --probe /version/prism/win 2>&1 | tee /tmp/readback-versions.txt
           RB=${PIPESTATUS[0]}
           set -e
           # The gate answers 0, 1 or 3; the runner only knows red or green. The translation lives in
