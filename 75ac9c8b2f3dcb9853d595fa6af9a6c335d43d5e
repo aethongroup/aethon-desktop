@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-20T04:01:15Z
+commit: 75ac9c8b2f3dcb9853d595fa6af9a6c335d43d5e
+branch: push-gates
+reason: baseline stale entries deleted; org scan remains red on 21 findings owned by other lanes
+rules the gate reported: nothing: the gate reported no failing rule when it was bypassed
