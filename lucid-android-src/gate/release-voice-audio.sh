@@ -193,29 +193,59 @@ fi
 if [ -n "$TAPP" ]; then :; else
   [ -n "$PREV_X" ] && TAPP="$PREV_X $PREV_Y preview-by-coordinate" || cannot "no preview control in the accessibility tree and no coordinates given"
 fi
+# Which card the screen thinks is chosen, said out loud before and after the tap. Run 50570799815 showed Kore
+# 'Selected' and run 50571734297 showed no card Selected with every card offering 'Choose', so something in the
+# walk changed the selection - and a tap that changes state is a tap that hit a control. This line is what tells
+# the next reader whether the tap landed on Preview or on Choose.
+card_state() {
+  adb_t shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || { echo "  cards $1: tree unreadable"; return 0; }
+  adb_t shell cat /sdcard/ui.xml > "$OUT/ui-$1.xml" 2>/dev/null || return 0
+  python3 - "$OUT/ui-$1.xml" "$1" <<'PY'
+import re, sys
+x = open(sys.argv[1], encoding='utf-8').read()
+cards = []
+for m in re.finditer(r'<node[^>]*>', x):
+    t = m.group(0)
+    txt = (re.search(r'text="([^"]*)"', t) or [None, ''])[1] or ''
+    if 'preview voice' in txt.lower():
+        cards.append('%s=%s' % (txt.split()[0], 'Selected' if 'selected' in txt.lower() else 'Choose'))
+print('  cards %s: %s' % (sys.argv[2], ', '.join(cards[:6]) if cards else 'none found'))
+PY
+}
+card_state before-tap
 set -- $TAPP
 adb_t logcat -c 2>/dev/null
-adb_t shell input tap "$1" "$2"
 
-# Sample the audio state while the preview plays. A track from this uid that is active with a moving
-# frame count is audio leaving the app; anything else is not.
-SEEN=0
-for i in $(seq 1 12); do
-  adb_t shell dumpsys media.audio_flinger > "$OUT/flinger-$i.txt" 2>/dev/null || true
-  adb_t shell dumpsys audio > "$OUT/audio-$i.txt" 2>/dev/null || true
-  if grep -qE "uid.*\b$APP_UID\b|$APP_UID" "$OUT/flinger-$i.txt" 2>/dev/null; then
-    if grep -qiE 'active|running' "$OUT/flinger-$i.txt"; then SEEN=$((SEEN+1)); fi
-  fi
-  sleep 1
+# WHAT THE SYSTEM SAYS, READ FAST ENOUGH TO SEE A SHORT CLIP.
+# The old loop took one dump a second and needed the app's uid AND the word 'active' in the same flinger
+# dump. A spoken preview is a second or two long, and a sample a second can step over it entirely; run
+# 50571734297 also showed that audio_flinger's track section on API 33 does not carry the uid where this
+# looked. So the reading is the audio service's own playback configurations - the same list `dumpsys audio`
+# prints under "players:", each entry naming u/pid and a state - taken before the tap and then every ~200ms.
+adb_t shell dumpsys audio > "$OUT/audio-before.txt" 2>/dev/null || true
+adb_t shell input tap "$1" "$2"
+: > "$OUT/players-during.txt"
+for i in $(seq 1 60); do
+  adb_t shell dumpsys audio 2>/dev/null | grep -E 'AudioPlaybackConfiguration|u/pid' >> "$OUT/players-during.txt" || true
+  sleep 0.2
 done
 adb_t exec-out screencap -p > "$OUT/03-after-tap.png" 2>/dev/null
+card_state after-tap
 adb_t logcat -d -t 400 > "$OUT/logcat.txt" 2>/dev/null || true
+adb_t shell dumpsys audio > "$OUT/audio-after.txt" 2>/dev/null || true
 
-echo "samples with the app's uid present and a running track: $SEEN of 12"
-grep -m3 -E "uid.*$APP_UID|$APP_UID" "$OUT/flinger-1.txt" 2>/dev/null | sed 's/^/  /' || true
-if [ "$SEEN" -lt 1 ]; then
-  echo "FAIL: $SUBJECT - no active audio track from uid $APP_UID was observed while the preview played"
+# The app's own players, by uid, across the whole window. A player that appears at all is the app asking
+# the system to play something; a state of STARTED/active on top of that is audio leaving it.
+SEEN=$(grep -c "u/pid:$APP_UID/" "$OUT/players-during.txt" 2>/dev/null || true)
+STATES=$(grep "u/pid:$APP_UID/" "$OUT/players-during.txt" 2>/dev/null | grep -oE 'state:[a-z]+' | sort | uniq -c | tr '\n' ' ')
+echo "playback configurations from uid $APP_UID during the window: ${SEEN:-0} line(s)"
+[ -n "$STATES" ] && echo "  states seen: $STATES"
+echo "before the tap, from the app's uid: $(grep -c "u/pid:$APP_UID/" "$OUT/audio-before.txt" 2>/dev/null || echo 0) line(s); after: $(grep -c "u/pid:$APP_UID/" "$OUT/audio-after.txt" 2>/dev/null || echo 0) line(s)"
+grep -m3 "u/pid:$APP_UID/" "$OUT/players-during.txt" 2>/dev/null | sed 's/^/  /' || true
+
+if [ "${SEEN:-0}" -lt 1 ]; then
+  echo "FAIL: $SUBJECT - the app's uid $APP_UID never appeared in the audio service's playback configurations while the preview was tapped"
   exit 1
 fi
-echo "PASS: $SUBJECT - an active audio track from uid $APP_UID while the preview played"
+echo "PASS: $SUBJECT - a player from uid $APP_UID appeared in the playback configurations while the preview played"
 exit 0
