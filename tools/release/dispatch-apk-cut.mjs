@@ -142,7 +142,17 @@ function fill(template, values, productName, file) {
 // can be an edge copy minutes old and would dispatch a second cut for a build that is already published.
 //
 // A decision, not an action, so the self-test can hold every branch without a network.
-function decideRelease(status, body) {
+/* 403 is one status and two facts. This reads the body and says which, because the answer to a quota is to
+   wait and the answer to a permission is a person. */
+function classify403(status, body) {
+  const text = String(body || '');
+  if (/rate limit|secondary rate limit|abuse detection|too many requests/i.test(text)) return 'quota';
+  if (/Resource not accessible by integration|not accessible by integration|Bad credentials|Must have admin rights|forbidden|insufficient/i.test(text)) return 'permission';
+  if (status === 401) return 'permission';
+  return 'unknown';
+}
+
+function decideRelease(status, body, repo = 'this repository') {
   if (status === 200) {
     let j = {};
     try { j = JSON.parse(body); } catch { return { act: 'dispatch', why: 'the release answered 200 with a body this cannot read, so whether it is public is unknown; the cut is dispatched and its own gates decide' }; }
@@ -150,7 +160,36 @@ function decideRelease(status, body) {
     return { act: 'dispatch', why: 'the release exists but is still a draft, so the app does not carry this payload yet' };
   }
   if (status === 404) return { act: 'dispatch', why: 'no release for this version exists yet' };
-  if (status === 401 || status === 403) return { act: 'refuse', why: `GitHub would not let this token read the release (HTTP ${status}), which is a permission answer about the token, not about the product` };
+  /* TWO 403s, TWO DIFFERENT FACTS, AND UNTIL 2026-12-20 THEY PRINTED THE SAME SENTENCE.
+     "API rate limit exceeded for installation" is a quota: it resets, and the answer is to wait. "Resource not
+     accessible by integration" is a permission: it never resets, and only a person can change it. Both arrive
+     as 403, so a refusal that does not read the body cannot say which one it is - and on 2026-12-20 this step
+     refused twice in a row with "a permission answer about the token" while nothing had been shown to be a
+     permission problem at all. A quota reported as a permission sends somebody to change a setting that is
+     not wrong; a permission reported as a quota sends them to wait for a reset that will not help. */
+  if (status === 401 || status === 403) {
+    const kind = classify403(status, body);
+    if (kind === 'quota') {
+      const reset = /"message"\s*:\s*"([^"]*rate limit[^"]*)"/i.exec(String(body || ''));
+      return {
+        act: 'could-not-run',
+        kind: 'quota',
+        why: `GitHub answered ${status} and the body says ${reset ? `"${reset[1]}"` : 'a rate limit'}, which is a QUOTA: it resets on its own and the release was never read, so whether the app already follows this payload is unknown. Nothing was dispatched. This is a wait, not a task for anybody.`,
+      };
+    }
+    if (kind === 'permission') {
+      return {
+        act: 'refuse',
+        kind: 'permission',
+        why: `GitHub answered ${status} and the body says the token may not read this release, which is a PERMISSION: it does not reset, and only a person can change it. The token is the one this job runs as, the repository is ${repo}, and the permission missing is the one that reads releases. Nothing was dispatched.`,
+      };
+    }
+    return {
+      act: 'could-not-run',
+      kind: 'unknown',
+      why: `GitHub answered ${status} for the release lookup and the body names neither a rate limit nor a permission, so which of the two this is was not measured. The body it sent was: ${String(body || '').slice(0, 200) || '(empty)'}. Nothing was dispatched.`,
+    };
+  }
   return { act: 'dispatch', why: `the release lookup answered HTTP ${status}, which is neither a release nor a clear no; the cut is dispatched and its own gates decide` };
 }
 
@@ -165,7 +204,7 @@ async function releaseGuard({ repo, tag, token, dryRun }) {
   } catch (e) {
     return { act: 'dispatch', why: `the release lookup for ${tag} did not reach GitHub (${e.message})` };
   }
-  return decideRelease(res.status, text);
+  return decideRelease(res.status, text, repo);
 }
 
 // ---- the route: a public release is not the same as a route that offers it ---------------------------------
@@ -370,6 +409,25 @@ if (has('--self-test')) {
     if (got !== want) failures.push(`the release guard read ${what} as '${got}' and should have read it as '${want}'`);
   }
 
+  /* TWO 403s, TWO FACTS. A quota resets and the answer is to wait; a permission never resets and the answer is a
+     person. Both are HTTP 403, so a guard that does not read the body cannot tell them apart - and on 2026-12-20
+     this one printed "a permission answer about the token" twice without having shown that. Each case asserts the
+     act AND the sentence, because two acts that print the same words are the defect. */
+  {
+    const quota = decideRelease(403, JSON.stringify({ message: 'API rate limit exceeded for installation 12345.' }));
+    const permission = decideRelease(403, JSON.stringify({ message: 'Resource not accessible by integration' }));
+    const unknown = decideRelease(403, JSON.stringify({ message: 'something nobody has seen before' }));
+    const unauthenticated = decideRelease(401, JSON.stringify({ message: 'Bad credentials' }));
+    if (quota.act !== 'could-not-run' || quota.kind !== 'quota') failures.push(`a rate-limit 403 was read as ${quota.act}/${quota.kind}; a quota is a wait, so it must be could-not-run/quota`);
+    if (permission.act !== 'refuse' || permission.kind !== 'permission') failures.push(`a permission 403 was read as ${permission.act}/${permission.kind}; it must be refuse/permission`);
+    if (unknown.act !== 'could-not-run' || unknown.kind !== 'unknown') failures.push(`a 403 naming neither was read as ${unknown.act}/${unknown.kind}; it must be could-not-run/unknown, not a guess`);
+    if (unauthenticated.act !== 'refuse' || unauthenticated.kind !== 'permission') failures.push(`a 401 was read as ${unauthenticated.act}/${unauthenticated.kind}; bad credentials are a permission answer`);
+    if (!/QUOTA/.test(quota.why)) failures.push('the quota sentence does not say QUOTA, so a reader cannot tell it from a permission');
+    if (!/PERMISSION/.test(permission.why)) failures.push('the permission sentence does not say PERMISSION');
+    if (quota.why === permission.why) failures.push('a quota and a permission print the same sentence, which is the defect this separates');
+    if (!/rate limit/.test(quota.why)) failures.push('the quota sentence does not quote the body that said so');
+  }
+
   // THE WIRING, not only the decision. A local stub answers the release lookup and the dispatch, and the real
   // script runs against it as a child process. This is the case that was missing on 2026-12-20: the guard
   // printed "nothing dispatched" about a published build and the cut was dispatched anyway, because the skip
@@ -567,6 +625,9 @@ if (entry.release_tag && !has('--force')) {
     process.exit(0);
   }
   if (d && d.act === 'refuse') refuse(`REFUSED: ${d.why}. Nothing was dispatched.`);
+  /* A quota is not a refusal. Exit 3 says the run could not measure, which is a wait; exit 2 says a person has to
+     change something. Reporting one as the other is how a two-minute reset gets read as a broken setting. */
+  if (d && d.act === 'could-not-run') couldNotRun(`COULD-NOT-RUN: ${d.why}`);
   if (d) say(`${d.why}; dispatching`);
 }
 if (!has('--force')) {
