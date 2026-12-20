@@ -18,13 +18,18 @@ was read from.
 """
 import argparse
 import base64
+import importlib.util
 import json
 import os
 import sys
 import time
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'android'))
-from page_state import WS  # noqa: E402  the stdlib websocket the device walk uses
+# The device walk's websocket, loaded from its file: the tool is page-state.py, and a hyphen is not an import.
+_here = os.path.dirname(os.path.abspath(__file__))
+_spec = importlib.util.spec_from_file_location('page_state', os.path.join(_here, '..', 'android', 'page-state.py'))
+_mod = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_mod)
+WS = _mod.WS
 
 PRESS = """(async function(){
   function setv(id,v){var e=document.getElementById(id);if(!e)return false;
