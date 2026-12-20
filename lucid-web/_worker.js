@@ -397,6 +397,21 @@ const jsonReply = (text, src, code, retrySeconds) => new Response(JSON.stringify
   ...(retrySeconds ? { retry_seconds: retrySeconds } : {}),
 }), { headers: { ...CORS, 'content-type': 'application/json', 'x-lucid-source': src } });
 const sseOf = (stream, src) => new Response(stream, { headers: { ...CORS, 'content-type': 'text/event-stream', 'x-lucid-source': src } });
+/* The text of an OpenAI-style SSE stream, joined back into one string. Used where the answer has to be
+   read before it is sent (the compute step). A body that is not SSE is taken as text. */
+async function readSseText(resp) {
+  const raw = await resp.text();
+  let out = '';
+  for (const line of raw.split('\n')) {
+    const t = line.trim();
+    if (!t.startsWith('data:')) continue;
+    const d = t.slice(5).trim();
+    if (!d || d === '[DONE]') continue;
+    try { const o = JSON.parse(d); for (const ch of (o.choices || [])) out += ((ch.delta || {}).content) || ''; }
+    catch (e) {}
+  }
+  return out || raw;
+}
 
 
 const BUILD_RE = /\b(build|create|make|generate|design|write|code)\b[^.\n]{0,50}\b(website|web ?site|landing|web ?page|page|site|web ?app|app|game|dashboard|portfolio|presentation|slides?|deck|calculator|form)\b|(اعمل|اعملي|اعملّي|اعملى|صمم|صممي|انشئ|أنشئ|ابني|ابنيلي|اكتب|كوّن|جهز|جهّز)[^.\n]{0,50}(موقع|صفحة|صفحه|تطبيق|لعبة|لعبه|عرض تقديمي|بريزنتيشن|سلايدات|لوحة|حاسبة|ماكينة حساب)/i;
@@ -411,7 +426,7 @@ Rules:
 - Games and apps: fully working logic in inline JS, touch friendly.
 - Finish the whole file, never cut it short.`;
 
-const VOICE_SYS = ' You are on a live phone call right now, speaking out loud. Answer the question fully in speech: give the result first, then the two or three steps that justify it, then stop. Short by discipline, not by a cap - when the question has an answer in it, the answer and the reasons for it are what to say, and nothing else. No lists, no headings, no markdown, no emoji, no code unless he asks for code. Never open with "Sure", "Certainly", "Of course", or a summary of what you are about to say - answer. Say numbers and names plainly so they can be heard, and work the arithmetic through instead of estimating it. Egyptian Arabic when he speaks Arabic, English when he speaks English.';
+const VOICE_SYS = ' You are on a live phone call right now, speaking out loud. Answer the question fully in speech: give the result first, then the two or three steps that justify it, then stop. Short by discipline, not by a cap - when the question has an answer in it, the answer and the reasons for it are what to say, and nothing else. No lists, no headings, no markdown, no emoji, no code unless he asks for code. Never open with "Sure", "Certainly", "Of course", or a summary of what you are about to say - answer. Say numbers and names plainly so they can be heard. Whenever a number has to be calculated, write the calculation as an expression in double square brackets, like [[108*13.2]], and never write the result of a calculation yourself: the system replaces each bracket with the value it computed, and you then use that value in your sentence. Egyptian Arabic when he speaks Arabic, English when he speaks English.';
 
 /* ---------------- provider accounting ----------------
    One row per provider attempt. The reason it exists: when the question was "how many AI calls does
@@ -684,7 +699,19 @@ async function brain(env, body, ctx) {
        the label said +think for flash-lite too, a model that is never given thinkingConfig, so a header
        read as "the call was thinking" when the call was not. */
       const skipNote = skipped.length ? ' (skipped: ' + skipped.join(', ') + ' breaker)' : '';
-      return sseOf(r, hop.provider + ' ' + hop.model + (hop.kind === 'gemini' && hop.thinking && budget ? '+think' : '') + skipNote);
+      const label = hop.provider + ' ' + hop.model + (hop.kind === 'gemini' && hop.thinking && budget ? '+think' : '') + skipNote;
+      /* A hard call's answer is computed before it is spoken: the stream is collected, every
+         [[expression]] is evaluated, and the figures the model states are checked against what the
+         compute step produced. The log and any unverified figure ride in x-lucid-source, so the next
+         wrong number can be traced to the arithmetic or to the model in one look. */
+      if (voice && hard) {
+        const raw = await readSseText(r);
+        const cp = computePass(raw);
+        const bad = unverifiedFigures(cp.text, cp.log, lastU && lastU.content);
+        const tag = ' compute=' + (cp.log.length ? cp.log.slice(0, 6).join(',') : 'none') + (bad.length ? ' UNVERIFIED=' + bad.join(',') : '');
+        return sseTextOf(cp.text, label + tag);
+      }
+      return sseOf(r, label);
     } catch (e) {
       const msg = String((e && e.message) || e);
       const hm = /http(\d+)/.exec(msg);
@@ -709,6 +736,54 @@ async function brain(env, body, ctx) {
 }
 
 
+/* ---- the compute step ------------------------------------------------------------------------
+   Measured 2026-12-20, six call runs: five miscalculated a step and then reported a number
+   consistent with that miscalculation. The model is honest about a sum it got wrong, so the fix is
+   not a bigger model: the model writes the calculation, this evaluates it, and the value in the
+   answer is the evaluated one.
+
+   No eval and no Function: a recursive-descent parser over digits, . + - * / % and parentheses, and
+   anything else in the expression is a refusal. A parser that accepts a call would let a model smuggle
+   one in, and a compute step that can be bypassed is worse than none. */
+function arithEval(src) {
+  const s = String(src);
+  let i = 0;
+  const ws = () => { while (i < s.length && /\s/.test(s[i])) i++; };
+  const num = () => { ws(); const m = /^\d+(\.\d+)?/.exec(s.slice(i)); if (!m) throw new Error('num'); i += m[0].length; return parseFloat(m[0]); };
+  const factor = () => { ws(); if (s[i] === '(') { i++; const v = expr(); ws(); if (s[i] !== ')') throw new Error('paren'); i++; return v; } if (s[i] === '-') { i++; return -factor(); } return num(); };
+  const term = () => { let v = factor(); for (;;) { ws(); const c = s[i]; if (c === '*' || c === '/' || c === '%') { i++; const r = factor(); v = c === '*' ? v * r : c === '/' ? v / r : v % r; } else return v; } };
+  function expr() { let v = term(); for (;;) { ws(); const c = s[i]; if (c === '+' || c === '-') { i++; const r = term(); v = c === '+' ? v + r : v - r; } else return v; } }
+  const v = expr(); ws();
+  if (i !== s.length) throw new Error('trailing');
+  if (!isFinite(v)) throw new Error('infinite');
+  return v;
+}
+/* Every [[expression]] becomes its value. The log keeps the expression and the value, so a wrong
+   number can be traced to the arithmetic or to the model in one look. */
+function computePass(text) {
+  const log = [];
+  const out = String(text).replace(/\[\[([^\[\]]{1,160})\]\]/g, (m, e) => {
+    try { const v = arithEval(e); const r = Math.round(v * 1e6) / 1e6; log.push(e.trim() + '=' + r); return String(r); }
+    catch (err) { log.push(e.trim() + '=REFUSED'); return m; }
+  });
+  return { text: out, log };
+}
+/* The numbers the answer states that the compute step did not produce. A figure over 100 that is in
+   neither the evaluated results nor the question is the shape of a sum done in the model's head. */
+function unverifiedFigures(text, log, question) {
+  const got = new Set();
+  log.forEach(l => { const v = l.split('=')[1]; if (v && v !== 'REFUSED') got.add(v); });
+  const q = String(question || '').replace(/,/g, '');
+  const seen = new Set();
+  (String(text).replace(/,/g, '').match(/\d+(\.\d+)?/g) || []).forEach(n => {
+    const v = parseFloat(n);
+    if (!(v > 100)) return;
+    if (got.has(n) || got.has(String(v))) return;
+    if (q.indexOf(n) >= 0) return;
+    seen.add(n);
+  });
+  return Array.from(seen).slice(0, 6);
+}
 function b64ToBytes(b64) { const bin = atob(b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
 async function imagePrompt(env, prompt) {
   // faithful translation only (no creative rewrite), then a fixed quality suffix
