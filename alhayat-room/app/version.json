@@ -1,9 +1,9 @@
 {
-  "version": "1.5.49",
-  "webVersion": "1.5.49",
+  "version": "1.5.50",
+  "webVersion": "1.5.50",
   "date": "2026-12-20",
   "notes": {
-    "ar": "مسافات واحدة للشاشة كلها: الأقسام بينها ٢٠، والعنوان فوق المحتوى ٢٨، والكروت بينها ١٢.",
-    "en": "One spacing scale for the whole screen: 20 between sections, 28 under a section header, 12 between cards."
+    "ar": "مسافة كروت المواد بقت ١٢ زي باقي الشاشة.",
+    "en": "The المواد cards now sit 12px apart, the same as the rest of the screen."
   }
 }

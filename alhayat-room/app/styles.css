@@ -145,7 +145,7 @@ input{font-family:inherit}
 .sect-h h2{margin:0;font-size:14px;font-weight:700;font-family:'Cairo';letter-spacing:-.2px}
 .sect-h span{font-size:10.5px;color:var(--txt-55)}
 .subj{margin-top:var(--gap-card);display:flex;align-items:center;gap:12px;padding:14px;background:var(--glass);border:1px solid var(--line);border-radius:var(--r-lg);backdrop-filter:blur(16px);width:100%;text-align:start;transition:border-color .3s,background .3s}
-.subj+.subj{margin-top:10px}
+.subj+.subj{margin-top:var(--gap-card)}
 .subj:active{background:var(--glass-3)}
 .subj .ic{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent);font-family:'Cairo';font-weight:800;font-size:12px;flex:0 0 auto}
 .subj .tx{flex:1;min-width:0}
