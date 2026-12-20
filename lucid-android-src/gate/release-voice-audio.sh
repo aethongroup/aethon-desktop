@@ -107,15 +107,21 @@ for m in re.finditer(r'<node[^>]*>', xml):
         if x2 - x1 < 8 or y2 - y1 < 8:
             empty = empty + 1
             continue
-        cand.append((clickable, exact, (x1 + x2) // 2, (y1 + y2) // 2, txt or desc))
+        lab = (txt or desc).strip()
+        starts = any(lab.lower().startswith(w.lstrip('=').lower()) for w in wants if len(w) > 3)
+        cand.append((clickable, starts, exact, (x1 + x2) // 2, (y1 + y2) // 2, lab))
 # Prefer what a finger can actually press, then an exact label. Run 50569637220 matched the paragraph
 # "Lucid speaks with the voice you pick here... Each preview plays the same short line" because it contains
 # the word preview, and tapped that: a paragraph is not a button, and the gate then measured silence it had
 # itself caused.
-cand.sort(key=lambda c: (not c[0], not c[1]))
+# Ranked: a control a finger can press, then a label that BEGINS with what was asked for, then an exact
+# label. Run 50570269470 tapped the middle of a whole voice card ("Kore Confident female, direct - the current
+# voice. Preview voice Kore Choose voice Kore") when the button on that card is the node labelled
+# "Preview voice Kore" - the card contains the words, the button starts with them.
+cand.sort(key=lambda c: (not c[0], not c[1], not c[2]))
 if cand:
     c = cand[0]
-    best = (c[2], c[3], c[4])
+    best = (c[3], c[4], c[5])
 if best: print('%d %d %s' % best); sys.exit(0)
 if empty: sys.stderr.write('%d matching node(s) carried no area (bounds [0,0][0,0]), so none could be tapped\n' % empty)
 sys.exit(1)
