@@ -51,8 +51,11 @@
 set -uo pipefail
 
 if [ "${1:-}" = "--self-test" ]; then
-  T=$(mktemp -d); F=0
-  ok()  { echo "PASS self-test: $*"; }
+  T=$(mktemp -d); F=0; N=0
+  # COUNTED, NOT TYPED. This said "16 cases" as a literal, and the suite grew to nineteen without the number
+  # moving - a summary that reports a number nobody recomputed is the same defect as a check that reports on
+  # itself.
+  ok()  { N=$((N+1)); echo "PASS self-test: $*"; }
   bad() { echo "SELF-TEST FAIL: $*"; F=$((F+1)); }
   want() { # <wanted exit> <label> <must appear in output> -- args...
     w=$1; l=$2; must=$3; shift 4
@@ -69,6 +72,14 @@ if [ "${1:-}" = "--self-test" ]; then
   want 3 "could-not-measure fails"              "::error title="            -- "a gate" 3 "$T/nv.txt"
   want 3 "and carries the gate's own sentence" "the bundle shipped and the endpoint did not answer as data" -- "a gate" 3 "$T/nv.txt"
   want 3 "CANNOT MEASURE is carried too"       "the output file is gone"   -- "a gate" 3 "$T/cm.txt"
+  # COULD-NOT-RUN is the family provenance-check writes, and it used to fall through to whatever line was last.
+  printf 'COULD-NOT-RUN: s-one could not be read, so it is not judged\nPASS: s-two traced to a run\nACCEPTED: s-three until 2026-12-27\n' > "$T/cnr.txt"
+  want 3 "COULD-NOT-RUN is carried"            "s-one could not be read"   -- "a gate" 3 "$T/cnr.txt"
+  out=$(bash "$0" "a gate" 3 "$T/cnr.txt" 2>&1); got=$?
+  case "$out" in *"ACCEPTED: s-three"*) bad "the could-not-run branch carried an ACCEPTED line as the gate's sentence: $out";; *) ok "and not the ACCEPTED line that happened to be last";; esac
+  printf 'COULD-NOT-RUN: s-one could not be read\nCOULD-NOT-RUN: s-four could not be read\n' > "$T/cnr2.txt"
+  out=$(bash "$0" "a gate" 3 "$T/cnr2.txt" 2>&1)
+  case "$out" in *"s-one could not be read"*"s-four could not be read"*) ok "every could-not-run line is carried, not just one";; *) bad "a second could-not-run line was dropped: $out";; esac
   want 1 "3 with no log cannot carry a sentence" "needs the gate's log"    -- "a gate" 3
   printf 'NOT APPLICABLE: the product declares it has no web build, so there is nothing here to compare\n' > "$T/na.txt"
   want 0 "not-applicable is green"             "::notice title="           -- "a gate" 4 "$T/na.txt"
@@ -82,7 +93,7 @@ if [ "${1:-}" = "--self-test" ]; then
   want 1 "an unplanned code fails loudly"      "exited 2"                  -- "a gate" 2 "$T/nv.txt"
   want 1 "an empty label is refused"           "needs a label"             -- "" 0
   rm -rf "$T"
-  if [ "$F" = "0" ]; then echo "selftest passed: 16 cases, none of them needing the network"; exit 0; fi
+  if [ "$F" = "0" ]; then echo "selftest passed: $N cases, none of them needing the network"; exit 0; fi
   echo "SELF-TEST FAIL: $F case(s)"; exit 1
 fi
 
@@ -115,13 +126,20 @@ case "$CODE" in
       echo "FAIL: $LABEL exited 3 (could not measure) and gate-exit.sh needs the gate's log to carry its own sentence into the annotation; without it the failing step would say nothing about what could not be seen. Pass the log path as the third argument."
       exit 1
     fi
-    SENT=$(grep -E '^(NOT VERIFIED|CANNOT MEASURE)' "$LOG" | tail -1)
-    [ -n "$SENT" ] || SENT=$(grep -v '^[[:space:]]*$' "$LOG" | tail -1)
-    [ -n "$SENT" ] || SENT="the gate exited 3 and wrote no line explaining what it could not measure"
+    # COULD-NOT-RUN IS THE SAME FAMILY AND WAS MISSING HERE. This looked for NOT VERIFIED and CANNOT MEASURE
+    # only, and a gate that says COULD-NOT-RUN - which is what tools/ci/provenance-check.mjs writes - fell
+    # through to "the last non-empty line", so on 2026-12-20 (run 50587698698) the failing step announced
+    # "the gate's own line: ACCEPTED: datum-legal ..." while the line that named the cause, aethongroup's
+    # could-not-run, sat above it. Every line of that family is now carried, all of them, not the last one.
+    SENTS=$(grep -E '^(NOT VERIFIED|CANNOT MEASURE|COULD-NOT-RUN|COULD NOT MEASURE)' "$LOG")
+    [ -n "$SENTS" ] || SENTS=$(grep -v '^[[:space:]]*$' "$LOG" | tail -1)
+    [ -n "$SENTS" ] || SENTS="the gate exited 3 and wrote no line explaining what it could not measure"
+    SENT=$(printf '%s\n' "$SENTS" | head -1)
     ESC=$(printf '%s' "$SENT" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/')
     echo "::error title=COULD NOT MEASURE - $LABEL::$ESC"
     echo "COULD-NOT-MEASURE (exit 3): $LABEL could not measure what it exists to measure, so this step is not green."
-    echo "  the gate's own line: $SENT"
+    echo "  the gate's own lines, every one of them:"
+    printf '%s\n' "$SENTS" | sed -e 's/^/    /'
     echo "  what this is not: a failure of the thing being measured. Exit 1 would mean the gate looked and the answer is wrong; 3 means the gate could not look, and both stop the job."
     exit 3 ;;
   78)

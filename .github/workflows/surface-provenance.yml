@@ -35,7 +35,14 @@ permissions:
   actions: read
 
 concurrency:
-  group: surface-provenance
+  # PER EVENT, NOT ONE LANE FOR BOTH. With one group, a run that is still queued holds the slot and the next
+  # run in the group cancels it: measured 2026-12-20, five consecutive scheduled runs (01:10, 01:54, 02:53,
+  # 03:53, 04:52) were cancelled before they started, so the state of this fleet's surfaces was only visible
+  # on the runs that happened to survive. A dispatch is somebody asking now; it must not be able to cancel the
+  # hourly read, and the hourly read must not cancel a dispatch. Two runs of different events can overlap, and
+  # that is safe here: the check only reads hosts, and the one thing it writes - the published table - is
+  # pushed with three attempts, and its header names the run that wrote it.
+  group: surface-provenance-${{ github.event_name }}
   cancel-in-progress: false
 
 jobs:
