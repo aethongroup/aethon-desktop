@@ -108,6 +108,12 @@ jobs:
         # group everything behind it needs - measured twice on 2026-12-17. This proves the ratchet
         # catches a planted read with no signal, a curl with no --max-time, and a count above the list.
         run: python3 tools/ci/lint-unbounded-reads.py --self-test
+      - name: The i18n sense check's own cases, on every push that touches tools
+        # Its ten planted cases, in CI rather than in the lane's shell: a pin with no provenance is
+        # could-not-run and not a pass, a plausible-but-wrong word is a failure, and --report turns that
+        # failure into a report without turning it into a pass. The check itself reads 13 packs and runs
+        # in the product's own gate; this proves the check can tell those apart before it is believed.
+        run: bash tools/release/i18n-sense-critical_fixtures.sh
       - name: No script a workflow runs carries a new read with no deadline
         run: python3 tools/ci/lint-unbounded-reads.py
 
