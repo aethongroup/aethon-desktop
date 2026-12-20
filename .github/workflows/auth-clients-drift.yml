@@ -1,0 +1,84 @@
+name: auth clients - the D1 rows against apps.js, from the repository that can run it
+
+# site-datum and datumhq each carried this as .github/workflows/auth-clients.yml, and neither could run
+# it: this account refuses every job in a private repository at setup. Measured 2026-12-20 - site-datum
+# run 07:12Z and datumhq run 07:05Z, one failed run a day each, no steps. So the check that exists to
+# catch a client row pointing at a deleted project has been a daily red line for a week.
+#
+# It runs here, against site-datum's tree, because that is where tools/clients/apps.js and the two
+# scripts live. Nothing is rewritten: seed-clients.mjs builds the rows from apps.js, verify-clients.mjs
+# reads the live table through wrangler and fails on any difference.
+#
+# ONE DIFFERENCE FROM THE PRIVATE FILE, deliberate. That one seeded the live table every day before it
+# verified, so a drift check was also a daily write to the auth database every product signs in through.
+# Here the clock verifies only, and the seed runs when a person dispatches it with seed=true. A gate that
+# cannot write cannot break a sign-in, and the failure it exists to catch - a row that drifted - is
+# visible in the verify step either way.
+on:
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: 'Write the rows from apps.js into the live aethon-auth table before verifying'
+        type: boolean
+        required: false
+        default: false
+  schedule:
+    - cron: '17 6 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: auth-clients-drift
+  cancel-in-progress: false
+jobs:
+  clients:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_ACCOUNT_ID: 958e5017e0e74e6858938ea978382ae9
+      DATUM_D1: aethon-auth
+    steps:
+      - name: The tree that owns apps.js, with the token that reads it
+        uses: actions/checkout@v4
+        with:
+          repository: aethongroup/site-datum
+          token: ${{ secrets.RELEASE_TOKEN }}
+          path: site-datum
+      - name: The token this job needs, read before it is used
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CF_API_TOKEN:-}" ]; then
+            echo "COULD-NOT-RUN: CF_API_TOKEN is empty, so the auth table cannot be read and this gate does not report clean."
+            exit 3
+          fi
+          echo "CF_API_TOKEN is present"
+      - name: What the tree says the clients are
+        working-directory: site-datum
+        run: |
+          set -euo pipefail
+          test -f tools/clients/apps.js || { echo "COULD-NOT-RUN: tools/clients/apps.js is not in this tree"; exit 3; }
+          node -e '
+            import("./tools/clients/apps.js").then(({APPS}) => {
+              const rows = Object.entries(APPS).map(([k,v]) => k + " -> " + (v.redirect_uri || v.redirect || "?"));
+              console.log(rows.join("\n"));
+              console.log("apps in apps.js:", rows.length);
+            });'
+      - name: Seed the live rows from apps.js
+        if: github.event_name == 'workflow_dispatch' && inputs.seed
+        working-directory: site-datum
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          node tools/clients/seed-clients.mjs --write seed.sql
+          echo "--- seed.sql"
+          cat seed.sql
+          PATH="$PWD/tools/bin:$PATH" wrangler d1 execute aethon-auth --remote --file seed.sql
+      - name: D1 against apps.js
+        working-directory: site-datum
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          PATH="$PWD/tools/bin:$PATH" node tools/clients/verify-clients.mjs
