@@ -2577,8 +2577,16 @@ async function handle(request, env, sentrixCompat) {
          observable - that hostname currently returns 3xx with no headers at all, while the Pages host
          returns the same answer with cache-control and CORS intact, so the loss is in front of the script.
          The day that is found, this line is already right. */
+      /* 2026-12-20, ordered after a day of counting: the router hostname answered no-store, which spent one
+         Worker request on every read of a redirect the edge could have answered itself - the redirect was
+         made cheap (one read instead of a proxied file) and then the cache was switched off, which is the
+         whole saving thrown away. The fear written above was a cached redirect outliving its release; that
+         is a clock, not a reason to disable caching, and the clock is the row's own lifetime. So the router
+         host now carries the same max-age as the Pages host - the row's header, 60 s when it has none - and
+         an explicit ?refresh=1 still goes to no-store, because a caller asking for fresh must not be handed
+         a cached answer. */
       var routerHost = /\.workers\.dev$/.test(url.hostname);
-      var headers = { ...REDIRECT_CORS, location: latestTarget + (url.search || ""), "cache-control": (refresh || routerHost) ? "no-store" : rowCache, "x-dl-source": reader };
+      var headers = { ...REDIRECT_CORS, location: latestTarget + (url.search || ""), "cache-control": refresh ? "no-store" : rowCache, "x-dl-source": reader };
       return new Response(null, { status: 302, headers: headers });
     }
 
