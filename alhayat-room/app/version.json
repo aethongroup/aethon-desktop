@@ -1,9 +1,9 @@
 {
-  "version": "1.5.51",
-  "webVersion": "1.5.51",
+  "version": "1.5.52",
+  "webVersion": "1.5.52",
   "date": "2026-12-20",
   "notes": {
-    "ar": "نفس المسافات على كل الشاشات، مش على الغرفة بس.",
-    "en": "The same spacing scale on every screen, not only the room."
+    "ar": "الإعدادات بقت على نفس المسافات: الأقسام بينها ٢٠.",
+    "en": "The settings screen is on the same scale: sections 20 apart."
   }
 }

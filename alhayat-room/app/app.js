@@ -450,7 +450,7 @@ function camSheet() {
 }
 function picCard() {
   const nm = (LS.get("ah.name", "") || "?").trim();
-  return `<section class="card" style="margin-top:14px">
+  return `<section class="card" style="margin-top:var(--gap-sect)">
     <div class="row" style="border-bottom:0">
       <div class="tx"><b>${t("pic_title")}</b><small>${t("pic_hint")}</small></div>
       <span class="avbig">${state.pic ? `<img src="${state.pic}" alt="">` : initialOf(nm)}</span>
@@ -754,11 +754,11 @@ function viewSettings() {
     : state.updateState === "checking" ? t("check_updates") + "…" : t("up_to_date");
   return `<div class="hd"><div><h1>${t("settings")}</h1><span class="lic">${t("about")}</span></div></div>
   ${picCard()}
-  <section class="card" style="margin-top:14px">
+  <section class="card" style="margin-top:var(--gap-sect)">
     <div class="row"><div class="tx"><b>${t("theme")}</b><small>${t("theme_hint")}</small></div>
       <div class="seg" style="width:186px"><button data-theme="system" class="${state.theme === "system" ? "on" : ""}">${t("theme_system")}</button><button data-theme="light" class="${state.theme === "light" ? "on" : ""}">${t("theme_light")}</button><button data-theme="dark" class="${state.theme === "dark" ? "on" : ""}">${t("theme_dark")}</button></div></div>
   </section>
-  <section class="card" style="margin-top:14px">
+  <section class="card" style="margin-top:var(--gap-sect)">
     <div class="row"><div class="tx"><b>${t("lang")}</b><small>${t("lang_hint")}</small></div>
       <div class="seg" style="width:132px"><button data-lang="ar" class="${state.lang === "ar" ? "on" : ""}">${t("ar")}</button><button data-lang="en" class="${state.lang === "en" ? "on" : ""}">${t("en")}</button></div></div>
   </section>
@@ -777,7 +777,7 @@ function viewSettings() {
     <div class="row" style="border-bottom:0"><div class="tx"><b>${t("check_updates")}</b><small>${t("update_available_hint")}</small></div>
       <button class="go" id="checkBtn">${t("check_updates")}</button></div>
   </section>
-  <section class="card" style="margin-top:14px">
+  <section class="card" style="margin-top:var(--gap-sect)">
     <div class="row"><div class="tx"><b>${t("about_name")}</b><small>${t("licence")}</small></div><img class="cmark sm" src="brand/alhayat-mark-148.png" alt=""></div>
     <div class="row" style="border-bottom:0"><div class="tx"><b>${t("updates")}</b><small>${t("about_hint")}</small></div></div>
   </section>
