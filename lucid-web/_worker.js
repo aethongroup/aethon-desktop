@@ -150,6 +150,12 @@ const HOP_DEADLINE = 12000;
    back were guesses (84 and 96 seeded loaves where the answer is 72). A person waits through a bridge
    line, not through a dead line: the client says one short sentence at 1.5s of silence. */
 const HOP_DEADLINE_VOICE = 12000;
+/* A hop that has already failed inside the last minute gets two seconds, not twelve. Measured
+   2026-12-20: hop one's free quota is ~20 requests/day and is spent by mid-morning, so every request
+   after that paid for a dead hop - two call turns spent 13.7s and 16.1s before the first token. */
+const FAILING_HOP_DEADLINE = 2000;
+/* Two failures inside a minute and the hop is skipped for three minutes, with the reason recorded. */
+const BREAKER_AFTER = 2, BREAKER_WINDOW_MS = 60000, BREAKER_COOLDOWN_MS = 180000;
 const LAST_HOP_RESERVE = 2000;
 const CHAT_GROQ_MODEL = 'openai/gpt-oss-120b';
 const CHAT_AI_MODEL = '@cf/meta/llama-3.1-8b-instruct-fp8-fast';
@@ -584,16 +590,40 @@ async function brain(env, body, ctx) {
   const t0 = Date.now();
   const keys = [env.GEMINI_API_KEY, env.GEMINI_API_KEY_2].filter(Boolean);
   const hops = [];
-  keys.forEach((k, i) => GEMINI_CHAIN.forEach(step => hops.push({ provider: 'gemini' + (i + 1), model: step.model, kind: 'gemini', key: k, thinking: step.thinking })));
-  if (env.GROQ_API_KEY) hops.push({ provider: 'groq', model: CHAT_GROQ_MODEL, kind: 'groq' });
+  const groqHop = env.GROQ_API_KEY ? { provider: 'groq', model: CHAT_GROQ_MODEL, kind: 'groq' } : null;
+  /* A hard call needs a model that can think. flash-lite is marked thinking:false, so a thinking budget
+     never reaches it, and a hard call it answered was answered with no reasoning at all. Measured
+     2026-12-20: the same word problem, correct in text and wrong three times out of three on a call,
+     all three answered by flash-lite. gpt-oss-120b reasons without being asked, so on a hard call it
+     goes ahead of the non-thinking hop. It is not given to a simple call: it is slower. */
+  let groqPlaced = false;
+  for (const step of GEMINI_CHAIN) {
+    if (voice && hard && !step.thinking && groqHop && !groqPlaced) { hops.push(groqHop); groqPlaced = true; }
+    keys.forEach((k, i) => hops.push({ provider: 'gemini' + (i + 1), model: step.model, kind: 'gemini', key: k, thinking: step.thinking }));
+  }
+  if (groqHop && !groqPlaced) hops.push(groqHop);
   hops.push({ provider: 'workersai', model: CHAT_AI_MODEL, kind: 'ai' });
+  /* What each hop is doing right now, read once instead of per hop. */
+  const kv = env.LUCID_KV || null;
+  const hopKeys = hops.map(h => 'hop:dead:' + h.provider + ' ' + h.model);
+  const readBreaker = async (k) => { try { const v = kv ? await kv.get(k) : null; return v ? JSON.parse(v) : null; } catch (e) { return null; } };
+  const states = kv ? await Promise.all(hopKeys.map(readBreaker)) : hopKeys.map(() => null);
+  const skipped = [];
   let retryAfter = 0;
   for (let n = 0; n < hops.length; n++) {
     const hop = hops[n], hopIndex = n + 1;
+    const st = states[n];
     const left = CHAT_DEADLINE - (Date.now() - t0);
     const reserve = n === hops.length - 1 ? 0 : LAST_HOP_RESERVE;
     if (left - reserve < 700) { usage(env, ctx, 'chat', hop.provider + ' ' + hop.model + ' hop' + hopIndex + ' deadline', 0, 0); break; }
-    const hopBudget = Math.min(voice ? HOP_DEADLINE_VOICE : HOP_DEADLINE, left - reserve);
+    if (st && st.until && Date.parse(st.until) > Date.now()) {
+      /* Skipped, not failed: the record says the breaker opened it and why, so a transcript that reads
+         "flash was skipped" does not get read as "flash was asked and refused". */
+      skipped.push(hop.provider + ' ' + hop.model);
+      usage(env, ctx, 'chat', hop.provider + ' ' + hop.model + ' hop' + hopIndex + ' breaker-open', 0, 0);
+      continue;
+    }
+    const hopBudget = Math.min(st && st.n ? FAILING_HOP_DEADLINE : (voice ? HOP_DEADLINE_VOICE : HOP_DEADLINE), left - reserve);
     const tp = Date.now();
     try {
       const r = await timeout((async () => {
@@ -609,16 +639,29 @@ async function brain(env, body, ctx) {
       /* Which hop carried the last answer, readable from /api/health. Provider, model and time only:
          no key material, ever. */
       try { if (env.LUCID_KV && ctx && ctx.waitUntil) ctx.waitUntil(env.LUCID_KV.put('chat:lasthop', JSON.stringify({ provider: hop.provider, model: hop.model, ms, at: new Date().toISOString() }))); } catch (e) {}
+      if (kv && ctx && ctx.waitUntil) ctx.waitUntil((async () => { try { await kv.delete(hopKeys[n]); } catch (e) {} })());
       /* +think means the request carried a thinking budget, which only a step marked thinking can be sent:
        the label said +think for flash-lite too, a model that is never given thinkingConfig, so a header
        read as "the call was thinking" when the call was not. */
-      return sseOf(r, hop.provider + ' ' + hop.model + (hop.kind === 'gemini' && hop.thinking && budget ? '+think' : ''));
+      const skipNote = skipped.length ? ' (skipped: ' + skipped.join(', ') + ' breaker)' : '';
+      return sseOf(r, hop.provider + ' ' + hop.model + (hop.kind === 'gemini' && hop.thinking && budget ? '+think' : '') + skipNote);
     } catch (e) {
       const msg = String((e && e.message) || e);
       const hm = /http(\d+)/.exec(msg);
       const code = /timeout/.test(msg) ? 'timeout' : hm ? 'http' + hm[1] : (msg === 'no-key' ? 'no-key' : msg.slice(0, 24));
       if (/http429|http402|4006/.test(code)) retryAfter = retryAfter || 60;
       usage(env, ctx, 'chat', hop.provider + ' ' + hop.model + ' hop' + hopIndex + ' ' + code, 0, Date.now() - tp);
+      if (kv && ctx && ctx.waitUntil) ctx.waitUntil((async () => {
+        try {
+          const prev = await readBreaker(hopKeys[n]);
+          const now = Date.now();
+          const recent = prev && prev.at && (now - Date.parse(prev.at) < BREAKER_WINDOW_MS) ? (prev.n || 1) : 0;
+          const n2 = recent + 1;
+          const next = { n: n2, at: new Date(now).toISOString(), why: code };
+          if (n2 >= BREAKER_AFTER) next.until = new Date(now + BREAKER_COOLDOWN_MS).toISOString();
+          await kv.put(hopKeys[n], JSON.stringify(next));
+        } catch (e) {}
+      })());
     }
   }
   /* Nothing answered. Say so and say when to come back - never a spinner without a deadline. */
