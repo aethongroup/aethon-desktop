@@ -120,6 +120,14 @@ console.log("web version document: /version/web.json " + doc.build + (doc.commit
 '
 node check/build-stamp.mjs deploy/public
 cp server/room-server.js deploy/room-server.js
+# THE INBOX TRAVELS WITH THE WORKER, NOT BESIDE IT. wrangler's main lives in deploy/, and a module outside
+# that directory is not bundled with it - so the inbox's worker/ and server/ are copied in. Both, because
+# worker.mjs imports the shared decision engine and the channel adapter from ../server/. Its web/ assets are
+# already inlined into worker/static.mjs by the inbox's own build, so they travel inside the bundle and no
+# static server is needed for them.
+rm -rf deploy/maktab
+mkdir -p deploy/maktab
+cp -r maktab/worker maktab/server deploy/maktab/
 cp SHELLS.md deploy/SHELLS.md
 (cd deploy && zip -qr ../alhayat-room-deploy.zip . -x 'node_modules/*')
 echo "built alhayat-room-deploy.zip"
