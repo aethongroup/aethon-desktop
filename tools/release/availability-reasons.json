@@ -18,16 +18,7 @@
       "unavailable": {}
     },
     "cortex": {
-      "unavailable": {
-        "web": {
-          "status": "not_available",
-          "code": "served_at_its_own_site",
-          "kind": "product_decision",
-          "reason": "CORTEX runs on its own site. There is no separate web package.",
-          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/cortex/web",
-          "route_error": "not_available"
-        }
-      }
+      "unavailable": {}
     },
     "redline": {
       "unavailable": {
@@ -43,14 +34,6 @@
     },
     "almahdy": {
       "unavailable": {
-        "web": {
-          "status": "not_available",
-          "code": "android_only",
-          "kind": "product_decision",
-          "reason": "The yard app is available only for Android.",
-          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/almahdy/web",
-          "route_error": "not_available"
-        },
         "windows": {
           "status": "not_available",
           "code": "android_only",
@@ -145,16 +128,7 @@
       }
     },
     "nur": {
-      "unavailable": {
-        "web": {
-          "status": "not_available",
-          "code": "served_at_its_own_site",
-          "kind": "product_decision",
-          "reason": "Nur runs on its own site. There is no separate web package.",
-          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/nur/web",
-          "route_error": "not_available"
-        }
-      }
+      "unavailable": {}
     },
     "alhayat": {
       "unavailable": {
@@ -169,16 +143,7 @@
       }
     },
     "orion": {
-      "unavailable": {
-        "web": {
-          "status": "not_available",
-          "code": "simulator_only",
-          "kind": "product_decision",
-          "reason": "ORION is an operating system. Its browser surface is a simulator preview, not a downloadable web build.",
-          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/orion/web",
-          "route_error": "not_available"
-        }
-      }
+      "unavailable": {}
     },
     "cortex-full": {
       "unavailable": {
@@ -320,14 +285,6 @@
           "reason": "The hub publishes Linux and Windows packages. No Intel macOS image has been built for it yet.",
           "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/hub/mac-intel",
           "route_error": "no_build_published"
-        },
-        "web": {
-          "status": "not_available",
-          "code": "desktop_only",
-          "kind": "product_decision",
-          "reason": "The hub is a desktop program. There is no separate web package.",
-          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/hub/web",
-          "route_error": "not_available"
         }
       }
     },
@@ -373,14 +330,6 @@
           "reason": "No Intel macOS image has been built for DATUM TV yet.",
           "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/datum-tv/mac-intel",
           "route_error": "no_build_published"
-        },
-        "web": {
-          "status": "not_available",
-          "code": "served_at_its_own_site",
-          "kind": "product_decision",
-          "reason": "DATUM TV's web build is the app itself and it is served at https://datum-tv.pages.dev, which is where the browser opens it. The download router carries no separate web package for it.",
-          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/datum-tv/web",
-          "route_error": "not_available"
         }
       }
     }

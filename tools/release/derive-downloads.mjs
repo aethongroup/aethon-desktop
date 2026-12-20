@@ -1361,11 +1361,37 @@ if (process.argv.includes('--self-test')) {
     }
   }
 
+  /* BROWSER BUILDS FROM A DEPLOYMENT. The version on such a row comes from the host's own document and never
+     from the live app's claim about itself - that is the whole reason the row exists in this shape, so it is
+     planted here as a case that fails if the source ever moves. And a host whose document carries no version
+     earns NO row: a row nobody can check is worse than a missing one. */
+  {
+    const fromDoc = deploymentRow('cortex', { host: 'https://example.test', document: '/version.json', version_field: 'version', build_field: 'build' },
+      { version: '5.87.8', build: 'vb1', appSaysItself: '0.0.1' }, '2026-12-20T00:00:00Z');
+    if (!fromDoc.ok) failures.push('a document carrying a version produced no deployment row: ' + JSON.stringify(fromDoc));
+    else {
+      if (fromDoc.row.version !== '5.87.8') failures.push('a deployment row took its version from somewhere other than the document: ' + JSON.stringify(fromDoc.row));
+      if (fromDoc.row.source !== 'deployment') failures.push('a deployment row does not say it is one: ' + JSON.stringify(fromDoc.row));
+      if (fromDoc.row.file !== null) failures.push('a deployment row named a file, which it does not have: ' + JSON.stringify(fromDoc.row));
+    }
+    const noVersion = deploymentRow('nur', { host: 'https://example.test', document: '/version.json', version_field: 'version' }, { build: 'vb2' }, '2026-12-20T00:00:00Z');
+    if (noVersion.ok) failures.push('a document with no version still earned a row: ' + JSON.stringify(noVersion));
+    else if (!/no "version"/.test(noVersion.why)) failures.push('the refusal for a document with no version does not name the field: ' + noVersion.why);
+    const notAnObject = deploymentRow('hub', { host: 'https://example.test', document: '/build.json', version_field: 'offered.android' }, null, '2026-12-20T00:00:00Z');
+    if (notAnObject.ok) failures.push('a null document earned a row: ' + JSON.stringify(notAnObject));
+    const nested = deploymentVersion({ offered: { android: '1.0.0' } }, 'offered.android');
+    if (!nested.ok || nested.version !== '1.0.0') failures.push('a dotted version field was not read: ' + JSON.stringify(nested));
+    const numeric = deploymentVersion({ versionCode: 605 }, 'versionCode');
+    if (!numeric.ok || numeric.version !== '605') failures.push('a numeric version field was not read as a string: ' + JSON.stringify(numeric));
+    const empty = deploymentVersion({ version: '   ' }, 'version');
+    if (empty.ok) failures.push('an empty version field earned a row: ' + JSON.stringify(empty));
+  }
+
   if (failures.length) {
     for (const f of failures) console.error('self-test FAIL: ' + f);
     process.exit(1);
   }
-  console.log('self-test: 1.11.9 published after 1.12.11 keeps 1.12.11 and records regression; a changed asset under one tag is reported; a hash tag is unparsed, not guessed; the edge rule is the Worker\'s own Location, and an unpublished route, a redirect with no Location and a Worker that answers another asset each stop the run; a 403 or a network error on the visibility read is not an answer, and is asked again with the token; a cached answer stands in for a read that failed, a repo with neither leaves its rows marked UNKNOWN instead of refusing the page\'s table, the router\'s own table still stops in that state because it has nothing behind it, and a served tree with rows in the feed and no /latest rule still stops when every repo answered that it is not reachable without our token; a platform a newer release left out is marked with that release and its reason, and one published without the waiver is not; the version-parity table matches the router\'s families platform by platform, and parity reports a product at three versions and not one that agrees; every route says which answer it is - build or withheld - and a route with both or neither is refused rather than written; and a store list naming a product the router does not have is refused rather than silently dropping a real one; and a reason that withholds a build the resolver still finds is refused unless it is an override with a sentence and a future review date, so a withdrawn build leaves the feed instead of sitting behind a button that answers 404; and a quarantined run exits 1 when a row is wrong and 3 when the rows could not be measured at all; and a HEAD that could not be made is COULD-NOT-MEASURE - the row is served and the check owed - while a 404 still withholds it; and since the served tree writes /latest as one splat, every build row is asked on its own - a route that answers an older build is a note on the row, a route ahead of it is the feed lagging a release, and a route that answers no redirect is a missing route, and none of the three writes a /latest rule; and a web row states the version its zip carries and not the version the live app reports, a zip that could not be read leaves the row stating no version at all, and an agreeing pair carries no note');
+  console.log('self-test: 1.11.9 published after 1.12.11 keeps 1.12.11 and records regression; a changed asset under one tag is reported; a hash tag is unparsed, not guessed; the edge rule is the Worker\'s own Location, and an unpublished route, a redirect with no Location and a Worker that answers another asset each stop the run; a 403 or a network error on the visibility read is not an answer, and is asked again with the token; a cached answer stands in for a read that failed, a repo with neither leaves its rows marked UNKNOWN instead of refusing the page\'s table, the router\'s own table still stops in that state because it has nothing behind it, and a served tree with rows in the feed and no /latest rule still stops when every repo answered that it is not reachable without our token; a platform a newer release left out is marked with that release and its reason, and one published without the waiver is not; the version-parity table matches the router\'s families platform by platform, and parity reports a product at three versions and not one that agrees; every route says which answer it is - build or withheld - and a route with both or neither is refused rather than written; and a store list naming a product the router does not have is refused rather than silently dropping a real one; and a reason that withholds a build the resolver still finds is refused unless it is an override with a sentence and a future review date, so a withdrawn build leaves the feed instead of sitting behind a button that answers 404; and a quarantined run exits 1 when a row is wrong and 3 when the rows could not be measured at all; and a HEAD that could not be made is COULD-NOT-MEASURE - the row is served and the check owed - while a 404 still withholds it; and since the served tree writes /latest as one splat, every build row is asked on its own - a route that answers an older build is a note on the row, a route ahead of it is the feed lagging a release, and a route that answers no redirect is a missing route, and none of the three writes a /latest rule; and a web row states the version its zip carries and not the version the live app reports, a zip that could not be read leaves the row stating no version at all, and an agreeing pair carries no note; and a web row built from a deployment takes its version from that deployment\'s own document and never from the live app\'s claim, says it is a deployment, names no file, and a document that cannot be read or carries no version earns no row at all');
   process.exit(0);
 }
 
@@ -2597,6 +2623,116 @@ for (const product of Object.keys(WEB_APPS)) {
     if (decided.versionNote) w.versionNote = decided.versionNote; else delete w.versionNote;
   }
 }
+/* ---- browser builds that were never a release ------------------------------------------------
+   A product whose app is served from a Pages deployment answers a page a person can install from, and
+   until 2026-12-20 the feed named only builds that came from a release tag: seven products answered 200
+   from a browser and the feed named none of them. tools/release/web-builds.json names each host, the
+   document the host serves, and which field of that document is the version; this turns each entry into
+   a web row.
+
+   THE VERSION COMES FROM THE DEPLOYMENT'S OWN DOCUMENT, never from the live app's claim about itself. A
+   live app can report any number it likes; a file the deployment serves is the bytes that shipped. A host
+   whose document cannot be read, or carries no version, produces NO row and a line saying why - a row
+   nobody can check is worse than a missing one.
+
+   This is a SIBLING of the rule below it, not a replacement: a release-backed web row must point at the
+   file it names, because a marketing page wearing a download's clothes is the defect that rule exists
+   for. A deployment row points at the deployment and says source "deployment", so no consumer can mistake
+   it for a zip, and a product that has a release-backed row keeps that row - this fills gaps. */
+const WEB_DEPLOYMENTS = (() => {
+  try {
+    return JSON.parse(readFileSync(new URL('./web-builds.json', import.meta.url), 'utf8')).builds || {};
+  } catch {
+    return {};
+  }
+})();
+
+// Pure, so --self-test can drive every shape without a network.
+function deploymentVersion(doc, field) {
+  if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return { ok: false, why: 'the document is not a JSON object' };
+  let v = doc;
+  for (const k of String(field || 'version').split('.')) {
+    if (v === null || typeof v !== 'object' || !(k in v)) return { ok: false, why: `the document has no "${field}"` };
+    v = v[k];
+  }
+  if (typeof v === 'number') v = String(v);
+  if (typeof v !== 'string' || !v.trim()) return { ok: false, why: `the document's "${field}" is empty, or is not a string or a number` };
+  return { ok: true, version: v.trim() };
+}
+
+function deploymentField(doc, field) {
+  if (!field || !doc || typeof doc !== 'object') return null;
+  let v = doc;
+  for (const k of String(field).split('.')) {
+    if (v === null || typeof v !== 'object' || !(k in v)) return null;
+    v = v[k];
+  }
+  return v === null || v === undefined || v === '' ? null : v;
+}
+
+// Pure: the row a host's document earns, or the reason it earns none.
+function deploymentRow(product, spec, doc, fetchedAt) {
+  const v = deploymentVersion(doc, spec.version_field);
+  if (!v.ok) return { ok: false, why: `${spec.host}${spec.document || '/version.json'} answered, but ${v.why}` };
+  const build = deploymentField(doc, spec.build_field);
+  return {
+    ok: true,
+    row: {
+      ok: true, product, os: 'web',
+      version: v.version,
+      tag: null,
+      file: null,
+      url: spec.host,
+      size: null,
+      published: null,
+      sha256: null,
+      source: 'deployment',
+      build: build === null ? null : String(build),
+      tree: spec.tree || null,
+      deployedBy: spec.deployed_by || null,
+      versionSource: `deployment:${spec.host}${spec.document || '/version.json'}`,
+      versionNote: `The version is read from this deployment's own document (${spec.document || '/version.json'}), not from what the live app says about itself: a document the deployment serves is the bytes that shipped.`
+        + (spec.deployed_by ? ` Deployed by ${spec.deployed_by}.` : (spec.deployed_by_note ? ` ${spec.deployed_by_note}` : '')),
+      fetchedAt
+    }
+  };
+}
+
+const deploymentLines = {};
+for (const [product, spec] of Object.entries(WEB_DEPLOYMENTS)) {
+  if (!resolved[product]) continue;
+  const have = resolved[product].web;
+  if (have && have.ok) {
+    deploymentLines[product] = { skipped: 'a release-backed web row already exists, and a deployment row never overrules a cut build' };
+    continue;
+  }
+  const url = spec.host + (spec.document || '/version.json');
+  let doc = null;
+  let why = null;
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 8000);
+    const res = await fetch(url, { signal: ctrl.signal, redirect: 'follow' });
+    if (!res.ok) why = `${url} answered ${res.status}`;
+    else doc = await res.json();
+    clearTimeout(timer);
+  } catch (e) {
+    why = `${url} could not be read (${String((e && e.message) || e)})`;
+  }
+  const made = doc === null && why ? { ok: false, why } : deploymentRow(product, spec, doc, new Date().toISOString());
+  if (!made.ok) {
+    deploymentLines[product] = made;
+    console.log(`web row not written for ${product}: ${made.why}`);
+    continue;
+  }
+  resolved[product].web = made.row;
+  webLines[product] = {
+    app: spec.host, declared: made.row.version, build: made.row.build, ok: true, why: null,
+    versionSource: made.row.versionSource, source: 'deployment'
+  };
+  deploymentLines[product] = { ok: true, version: made.row.version, build: made.row.build, url: spec.host, tree: made.row.tree, deployedBy: made.row.deployedBy };
+}
+
 // A product with a live web app but no published web release still gets a web line in the feed, with
 // tag null and the reason written down, so the site can report "no build tag" instead of baking a
 // number into its own HTML. It does not get a download route: there is no file to serve.
@@ -2614,9 +2750,11 @@ function webLineFor(product) {
     sha256: null,
     notes: null,
     versionSource: wl.versionSource,
-    versionNote: (wl.declared
-      ? 'The version comes from the live app, which reports it itself. '
-      : (wl.ok ? 'The live app declares a build id but no product version. ' : `The live app did not answer version.json (${wl.why}). `))
+    versionNote: (wl.source === 'deployment'
+      ? `The version comes from this deployment's own document (${String(wl.versionSource).replace(/^deployment:/, '')}), not from the live app's claim about itself. `
+      : (wl.declared
+        ? 'The version comes from the live app, which reports it itself. '
+        : (wl.ok ? 'The live app declares a build id but no product version. ' : `The live app did not answer version.json (${wl.why}). `)))
       + 'No web release is published for this product, so there is no immutable build tag to point at: the app is deployed from source.'
   };
 }
@@ -3611,6 +3749,20 @@ for (const product of Object.keys(PRODUCTS)) {
         platforms[os].build = r.build === undefined ? null : r.build;
         platforms[os].versionSource = r.versionSource || null;
         if (r.versionNote) platforms[os].versionNote = r.versionNote;
+        /* WHICH KIND OF WEB ROW THIS IS, said in the row. A release-backed row hands out a zip and must point
+           at the file it names; a deployment row hands out a deployment and points at its host. Two kinds,
+           two contracts, and a consumer that cannot tell them apart is the mistake this field prevents. */
+        platforms[os].source = r.source === 'deployment' ? 'deployment' : 'release';
+        if (r.source === 'deployment') {
+          if (r.tree) platforms[os].tree = r.tree;
+          if (r.deployedBy) platforms[os].deployedBy = r.deployedBy;
+          /* A link check reads a FILE and compares its sha256; a deployment row has no file, so the check
+             is not owed - it does not apply. Saying "owed" here would ask the next run for something it
+             can never do, which is the same fault as a check that passes on nothing. */
+          delete platforms[os].checkOwed;
+          delete platforms[os].checkedAt;
+          delete platforms[os].checkedSha256;
+        }
         /* The comparison is written with the row, not left in the generator's hands: a field that is
            computed and then dropped is the same as one that was never computed, and the whole point of
            it is that a reader can check the row instead of parsing the note. */
