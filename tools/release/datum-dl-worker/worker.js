@@ -24,6 +24,12 @@
 var REPO_DEFAULT = "aethongroup/aethon-desktop";
 var CACHE_VERSION = "v35";
 
+/* How old a cached download document may be before the request that notices replaces it. The generator
+   runs on every feed change and the document names its own generation time, so this is a bound on how long
+   a location can serve a superseded copy - not a refresh schedule. Five minutes is shorter than any window
+   in which a person is told about a release, and long enough that ordinary traffic still shares one read. */
+var DOC_MAX_AGE_MS = 5 * 60 * 1000;
+
 /* The generated download document. The router answers a version question from this document instead of
    enumerating releases and tags on every request: that walk grew with the release feed until one read of
    /version/cortex/mac spent the invocation's whole subrequest budget and answered lookup_failed with
@@ -46,6 +52,25 @@ function documentRows(env, refresh) {
       return r.json();
     });
   }).then(function (doc) {
+    /* A CACHED COPY CAN BE SUPERSEDED WHILE ITS OWN staleAfter IS STILL IN THE FUTURE. staleAfter is the
+       generator saying how long it may be silent, not how old this copy is, so a copy taken before a
+       generation and never replaced answers with a version the document has already moved past - and the
+       stale guard never fires, because by the document's own reckoning it is fresh.
+       Measured 2026-12-20: /version/lucid/android answered 1.10.85 for over ten minutes after
+       versions.json carried 1.10.86, while ?refresh=1 on the same route answered 1.10.86 at once. The
+       per-location cache kept a document that nothing re-read; the once-a-minute cron refreshes the copy
+       in whichever location it runs, which is not every location that answers.
+       So the copy's age is read from the document's own `generated` stamp, and a copy older than the
+       bound is replaced from the origin by the request that noticed. One writer, one fact: this reads the
+       same document the static host serves, it just refuses to keep an old one. If the origin cannot be
+       read at that moment the copy still answers, because a document the generator says is current beats
+       no answer at all - and the staleAfter guard above still refuses once that bound passes. */
+    var gen = Date.parse(String((doc && doc.generated) || ""));
+    if (!refresh && isFinite(gen) && (Date.now() - gen) > DOC_MAX_AGE_MS) {
+      return documentRows(env, true).then(function (fresh) {
+        return fresh.ok ? fresh : { ok: true, doc: doc, refresh_error: fresh.error };
+      });
+    }
     return { ok: true, doc: doc };
   }).catch(function (e) {
     return { ok: false, error: String((e && e.message) || e), origin: DOC_ORIGIN };

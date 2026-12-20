@@ -24,6 +24,12 @@ on:
   # Drift can also arrive from a deploy nobody made through a workflow. One pass a day costs about 230
   # requests, one per route per side, against a worker that serves tens of thousands a day.
   schedule:
+    # A fixed cadence, and the reason is 2026-12-20: the router answered LUCID 1.10.85 for over ten minutes
+    # after the document carried 1.10.86, and this check did not run once in that window. Following the feed
+    # workflows is not a cadence - a document written by a path this file does not follow, or not written at
+    # all, leaves it silent. Hourly costs about 230 requests a pass against a host that serves tens of
+    # thousands a day, and it is the only pass that cannot be skipped by a build it has already seen.
+    - cron: '23 * * * *'
     - cron: '17 4 * * *'
   workflow_dispatch:
 
@@ -68,8 +74,11 @@ jobs:
         with:
           path: .vmap-seen
           key: vmap-${{ steps.live.outputs.build }}
+      # Only a pass that followed a generation may skip on a build it has already compared. A scheduled
+      # pass compares every time: the router can go stale while the document stands still, which is
+      # exactly what happened on 2026-12-20, and a skip keyed on the document's own build cannot see it.
       - name: Nothing has moved since the last comparison
-        if: steps.live.outputs.build != '' && steps.seen.outputs.cache-hit == 'true'
+        if: github.event_name == 'workflow_run' && steps.live.outputs.build != '' && steps.seen.outputs.cache-hit == 'true'
         run: |
           echo "the live map is still build ${{ steps.live.outputs.build }}, which this workflow has already compared; no comparison is owed and no requests were spent on one"
           echo "SKIP=1" >> "$GITHUB_ENV"
@@ -86,6 +95,13 @@ jobs:
       - name: The comparison can disagree - it is shown a route it must catch
         if: env.SKIP != '1'
         run: node tools/release/check-version-agreement.mjs --control
+      # The second shape a disagreement takes, and the one that was live: a router one release behind a
+      # document that moved. The control above catches a withheld route answered as a build; it cannot see a
+      # stale build, because a stale build is a build on both sides with different bytes behind it. This one
+      # stands a router in front of the same document, holds every row one patch back, and requires a red.
+      - name: The comparison sees a router one release behind - it is shown one
+        if: env.SKIP != '1'
+        run: node tools/release/check-version-agreement.mjs --control-lag
       - name: Every route the feed names answers the same on the static document and on the router
         if: env.SKIP != '1'
         run: node tools/release/check-version-agreement.mjs

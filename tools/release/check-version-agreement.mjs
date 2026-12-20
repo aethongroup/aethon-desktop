@@ -308,4 +308,72 @@ async function control() {
   return 0;
 }
 
-process.exit(CONTROL ? await control() : await real());
+
+/* THE LAG CONTROL: a router exactly one release behind. This is the state that was live on 2026-12-20 and
+   that nobody saw for over ten minutes: /version/lucid/android answered 1.10.85 while the document carried
+   1.10.86, because the router's copy of the document was superseded and nothing asked it again. The control
+   above proves the comparison can catch a withheld route answered as a build; it does not prove the
+   comparison sees a stale build, which is a different shape and the one that actually happened.
+   So this mode stands a router in front of the same document that hands back the previous release of every
+   build row - the version, and every field that names the bytes, moved back one patch - and requires the
+   comparison to fail on it. If it agrees, the check cannot see the defect it was built for. */
+async function controlLag() {
+  const feed = await get(`${PAGES}/versions.json`);
+  if (!feed.ok) {
+    console.log(`COULD-NOT-RUN: the feed at ${feed.url} could not be read (${feed.why}) after ${feed.waited}s, so the lag control has no document to lag behind.`);
+    return 3;
+  }
+  const doc = feed.body;
+  const products = Object.keys(doc.products || {});
+  const withBuild = products.filter((p) => Object.values((doc.products[p] || {}).platforms || {}).some((row) => row && row.state === 'build'));
+  if (!withBuild.length) {
+    console.log(`COULD-NOT-RUN: ${feed.url} names no product with a build row, so there is no build to hold one release behind. This is not a pass.`);
+    return 3;
+  }
+  const product = withBuild[0];
+  const behind = (row) => {
+    const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(String(row.version || ''));
+    if (!m) return null;
+    const prev = `${m[1]}.${m[2]}.${Math.max(0, Number(m[3]) - 1)}`;
+    const swap = (v) => String(v || '').split(String(row.version)).join(prev);
+    return Object.assign({}, row, {
+      version: prev, tag: swap(row.tag), file: swap(row.file), url: swap(row.url),
+      size: typeof row.size === 'number' ? row.size - 1 : row.size,
+      sha256: '0'.repeat(64), published: '2026-01-01T00:00:00Z',
+    });
+  };
+  const http = await import('node:http');
+  const srv = http.createServer((req, res) => {
+    const m = /^\/version\/([a-z0-9-]+)\/([a-z0-9-]+)/.exec(req.url || '');
+    const body = (b, status) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(b)); };
+    if (!m) return body({ error: 'not_found' }, 404);
+    const row = (((doc.products || {})[m[1]] || {}).platforms || {})[m[2]];
+    if (!row) return body({ error: 'not_available', product: m[1], os: m[2] }, 404);
+    if (row.state !== 'build') return body({ error: (row.unavailable && (row.unavailable.route_error || row.unavailable.code)) || 'not_available', product: m[1], os: m[2] }, 404);
+    const prev = behind(row);
+    if (!prev) return body({ error: 'not_available', product: m[1], os: m[2] }, 404);
+    return body(prev, 200);
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${srv.address().port}`;
+  console.log(`lag control: the document's own rows, held one release behind, served as a router for ${product}; the comparison must catch it`);
+  const r = await compare({ pages: PAGES, worker: base, only: product, settle: false });
+  srv.close();
+  if (r.unreadFeed) {
+    console.log(`COULD-NOT-RUN: ${r.unreadFeed}.`);
+    return 3;
+  }
+  report(r);
+  if (!r.builds) {
+    console.log(`COULD-NOT-RUN: ${product} came back with no build route in this pass, so the lag control never reached the case it exists for.`);
+    return 3;
+  }
+  if (!r.disagreements.length) {
+    console.log('FAIL: the lag control agreed with a router one release behind. A version that moved while the document moved with it is exactly the divergence this check exists for, and a comparison that calls it agreement cannot catch it.');
+    return 1;
+  }
+  console.log(`the lag control disagreed as it must (${r.disagreements.length} route(s)), so this comparison sees a router one release behind`);
+  return 0;
+}
+
+process.exit(process.argv.includes('--control-lag') ? await controlLag() : (CONTROL ? await control() : await real()));
