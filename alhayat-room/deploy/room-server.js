@@ -12,6 +12,19 @@ const ALIVE_MS = 40000;
 const history = [];                 // last messages, replayed to anyone who joins
 const names = new Map();            // device -> the name that student chose on first open
 const accounts = new Map();         // name -> {name, salt, hash, token, progress}
+
+/* WHO MAY ANSWER ENQUIRIES, decided here and only here. The section this unlocks is an inbox of people
+   talking to the centre on WhatsApp, Messenger and Instagram, so a role kept on the device would be a
+   role a student could set. AH_STAFF is "name=role" pairs - "منة=teacher,أ. محمد=admin" - read from the
+   server's own environment; everyone not named there is a student, which is what everyone has been
+   until now, so nothing changes for a single student.
+   AH_MAKTAB=1 says the inbox's routes are actually served by this Worker. Until they are, the room must
+   not draw a frame that points at nothing: the chat stays, and the office does not appear. */
+const STAFF = new Map(String(process.env.AH_STAFF || "").split(",").map((x) => x.trim()).filter(Boolean)
+  .map((x) => { const i = x.lastIndexOf("="); return i < 0 ? null : [x.slice(0, i).trim(), x.slice(i + 1).trim().toLowerCase()]; })
+  .filter((x) => x && x[0] && (x[1] === "admin" || x[1] === "teacher")));
+const roleOf = (name) => STAFF.get(String(name || "").trim()) || "student";
+const OFFICE = String(process.env.AH_MAKTAB || "") === "1";         // name -> {name, salt, hash, token, progress}
 const tokens = new Map();           // token -> name
 function mergeView(oldV, newV) {
   // one store keyed by section; the newer entry wins, so a device that only knows
@@ -177,12 +190,13 @@ const server = http.createServer((req, res) => {
         const token = crypto.randomBytes(16).toString("hex");
         const acc = { name, salt, hash: hashPin(pin, salt), token, progress: {}, view: {} };
         accounts.set(name, acc); tokens.set(token, name);
-        return reply({ ok: true, created: true, token, name, progress: {}, view: {}, pic: null, picAt: 0 });
+        return reply({ ok: true, created: true, token, name, role: roleOf(name), office: OFFICE, progress: {}, view: {}, pic: null, picAt: 0 });
       }
       if (!existing) return reply({ ok: false, error: "no_account" });
       if (existing.hash !== hashPin(pin, existing.salt)) return reply({ ok: false, error: "wrong_pin" });
       tokens.set(existing.token, name);
-      return reply({ ok: true, token: existing.token, name, progress: existing.progress || {},
+      return reply({ ok: true, token: existing.token, name, role: roleOf(name), office: OFFICE,
+                     progress: existing.progress || {},
                      view: existing.view || {},
                      pic: (existing.pic && existing.pic.data) || null,
                      picAt: (existing.pic && existing.pic.at) || 0 });
@@ -207,7 +221,9 @@ const server = http.createServer((req, res) => {
     }
     const acc = accounts.get(tokens.get(String(url.searchParams.get("token") || "")) || "");
     res.writeHead(200, { "Content-Type": "application/json" });
-    return res.end(JSON.stringify({ ok: !!acc, name: acc ? acc.name : null, progress: acc ? acc.progress : null,
+    return res.end(JSON.stringify({ ok: !!acc, name: acc ? acc.name : null,
+                                    role: acc ? roleOf(acc.name) : null, office: OFFICE,
+                                    progress: acc ? acc.progress : null,
                                     view: acc ? (acc.view || {}) : null,
                                     pic: acc && acc.pic ? acc.pic.data : null,
                                     picAt: acc && acc.pic ? acc.pic.at : 0 }));
