@@ -28,8 +28,9 @@ on:
         required: true
         type: string
       control_sha256:
-        description: The sha256 that known-good asset must have
-        required: true
+        description: 'Optional. The sha256 the known-good asset must have. Leave it EMPTY and the gate reads the digest from the release itself - which is the safe way to dispatch it: on 2026-12-20 a typed digest (e7c7a3b5, the 1.10.81 APK) was passed against the 1.10.82 tag, the gate refused twenty minutes in, and the version it was meant to publish never shipped. A digest that is typed, recalled or pasted is not a digest.'
+        required: false
+        default: ''
         type: string
       api_level:
         description: 'Android API level. Default 33: on 34 a newly added window had no accessibility root at all, so a service could only read a tree that already existed before it connected - see .github/actions/android-emu/action.yml. A red on 34 says nothing about the app.'
@@ -187,8 +188,20 @@ jobs:
               echo "FAIL: $2 is $GOT, not the $3 this gate was told to test, so it would be testing a different file"; exit 1; }
             cp "$RUNNER_TEMP/dl/$2" "$4"
           }
+          # The control's digest is READ FROM THE RELEASE unless the dispatcher supplied one. A constant
+          # typed into a dispatch is how 1.10.84 was refused after twenty minutes on a digest that belonged
+          # to another version: the gate tested what it was told, which was not the file the tag holds.
+          ctrl_sha="${{ inputs.control_sha256 }}"
+          if [ -z "$ctrl_sha" ]; then
+            ctrl_sha=$(gh api "repos/${{ github.repository }}/releases/tags/${{ inputs.control_tag }}" \
+              --jq ".assets[] | select(.name == \"${{ inputs.control_asset }}\") | .digest" | sed 's/^sha256://')
+            [ -n "$ctrl_sha" ] || { echo "FAIL: ${{ inputs.control_asset }} is not an asset of ${{ inputs.control_tag }}, so there is no known-good file to pair against"; exit 1; }
+            echo "control digest read from the release: $ctrl_sha"
+          else
+            echo "control digest supplied by the dispatch: $ctrl_sha"
+          fi
           take "${{ inputs.tag }}" "${{ inputs.asset }}" "${{ inputs.sha256 }}" "$GITHUB_WORKSPACE/release.apk"
-          take "${{ inputs.control_tag }}" "${{ inputs.control_asset }}" "${{ inputs.control_sha256 }}" "$GITHUB_WORKSPACE/control.apk"
+          take "${{ inputs.control_tag }}" "${{ inputs.control_asset }}" "$ctrl_sha" "$GITHUB_WORKSPACE/control.apk"
 
       - name: Drive the task on both builds, the known-good one first
         uses: ./.github/actions/android-emu
