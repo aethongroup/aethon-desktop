@@ -76,7 +76,7 @@ find_node() {
   adb_t shell cat /sdcard/ui.xml > "$OUT/ui.xml" 2>/dev/null || return 1
   python3 - "$OUT/ui.xml" "$1" <<'PY'
 import re, sys
-want = sys.argv[2].lower()
+wants = [w for w in sys.argv[2].lower().split() if w]
 try: xml = open(sys.argv[1], encoding='utf-8').read()
 except Exception: sys.exit(1)
 best = None
@@ -87,7 +87,7 @@ for m in re.finditer(r'<node[^>]*>', xml):
     desc = (re.search(r'content-desc="([^"]*)"', tag) or [None, ''])[1] or ''
     b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
     if not b: continue
-    if want in txt.lower() or want in desc.lower():
+    if any(w in txt.lower() or w in desc.lower() for w in wants):
         x1, y1, x2, y2 = map(int, b.groups())
         # A node with no area is not a control you can tap. The WebView publishes its labels but often
         # reports bounds as [0,0][0,0]; tapping that centre taps the top-left corner of the screen and the
@@ -104,31 +104,55 @@ sys.exit(1)
 PY
 }
 
-TAPG=""; TAPP=""
 # The tree is read the moment the launch screencap is taken, and a WebView publishes its accessibility
 # nodes only once the page has rendered - so one look 8 seconds in is a look at a page that may not be
-# there yet, and its "no settings control" says nothing about the app. Measured on run 50558377993: the
-# gate gave up 14 seconds after launch. Six looks over thirty seconds, and the last tree is kept as
-# evidence with the node count, so a failure here says what was actually on screen.
-LOOK=0
-while [ "$LOOK" -lt 6 ]; do
-  LOOK=$((LOOK+1))
-  if TAPG=$(find_node "settings"); then echo "settings node: $TAPG (look $LOOK of 6)"; break; fi
-  echo "  look $LOOK of 6: no settings node yet"
-  sleep 5
-done
-if [ -z "$TAPG" ]; then
-  if [ -n "$GEAR_X" ]; then TAPG="$GEAR_X $GEAR_Y settings-by-coordinate"
-  else
-    NODES=$(grep -o '<node' "$OUT/ui.xml" 2>/dev/null | wc -l | tr -d ' ')
-    echo "  the last tree it read carried ${NODES:-0} node(s); saved as $OUT/ui.xml"
-    cannot "no settings control in the accessibility tree after 6 looks over 30s, and no coordinates given"
+# there yet. Six looks over thirty seconds, and the last tree is kept as evidence.
+#
+# Two measured facts about this screen (run 50564187126, artifact 17340647769): the tree DOES carry LUCID's
+# own labels, and it carries a node with text "Settings" whose bounds are [0,0][0,0] - no area, so it is not
+# something a finger can reach. The reachable control on the 412dp phone layout is "Menu", bounds
+# [939,189][1047,299]. So the gate walks the way a person does: Menu, then Settings inside it, then Voice,
+# then Preview, and it taps only nodes that have area.
+tap_first() { # tap_first "<names>" "<what>" -> echoes the tapped node
+  local names="$1" what="$2" node="" look
+  for look in 1 2 3 4 5 6; do
+    if node=$(find_node "$names"); then echo "$node (look $look of 6)"; return 0; fi
+    echo "  look $look of 6: no $what node with area yet"
+    sleep 5
+  done
+  return 1
+}
+
+TAPM=""; TAPG=""; TAPP=""
+# Menu is optional: on a layout where Settings is directly reachable, tapping Menu would open a drawer the
+# next step does not expect. It is tapped only if Settings itself is not tappable.
+if TAPG=$(find_node "settings") && [ -n "$TAPG" ]; then
+  echo "settings node: $TAPG"
+else
+  if TAPM=$(tap_first "menu" "menu"); then
+    echo "menu node: $TAPM"
+    set -- $TAPM; adb_t shell input tap "$1" "$2"; sleep 3
+    adb_t exec-out screencap -p > "$OUT/02-menu.png" 2>/dev/null
+  fi
+  if TAPG=$(tap_first "settings" "settings"); then echo "settings node: $TAPG"; else
+    [ -n "$GEAR_X" ] && TAPG="$GEAR_X $GEAR_Y settings-by-coordinate" || {
+      NODES=$(grep -o '<node' "$OUT/ui.xml" 2>/dev/null | wc -l | tr -d ' ')
+      echo "  the last tree it read carried ${NODES:-0} node(s); saved as $OUT/ui.xml"
+      cannot "no tappable settings control after Menu and 6 looks over 30s, and no coordinates given"
+    }
   fi
 fi
 set -- $TAPG; adb_t shell input tap "$1" "$2"; sleep 3
 adb_t exec-out screencap -p > "$OUT/02-settings.png" 2>/dev/null
 
-if TAPP=$(find_node "preview"); then echo "preview node: $TAPP"; else
+# The voice tab, if this build puts Preview behind one.
+if TAPV=$(find_node "voice صوت"); then
+  echo "voice node: $TAPV"
+  set -- $TAPV; adb_t shell input tap "$1" "$2"; sleep 2
+  adb_t exec-out screencap -p > "$OUT/02b-voice.png" 2>/dev/null
+fi
+
+if TAPP=$(find_node "preview استماع"); then echo "preview node: $TAPP"; else
   [ -n "$PREV_X" ] && TAPP="$PREV_X $PREV_Y preview-by-coordinate" || cannot "no preview control in the accessibility tree and no coordinates given"
 fi
 set -- $TAPP
