@@ -184,7 +184,9 @@ const probe = await ev(`
          is a fact about the state, not a pass. */
       bubble: paint('.bubble'), voiceRow: paint('#voiceList .voice-row'), tabIdle: paint('#settingsTabs .tab'),
       tabBody: paint('#settings .tab-body:not([hidden])'), sendBtn: paint('.send-btn'), msgMeta: paint('.msg-meta'),
-      sheetHead: paint('#settings .sheet-head') };
+      sheetHead: paint('#settings .sheet-head'),
+      /* The two surfaces 1.10.86 exists for: the composer's + and mic glyph buttons, and the sidebar. */
+      composerGlyph: paint('.composer-tools .icon-btn'), sidebar: paint('.sidebar') };
     const root = getComputedStyle(document.documentElement);
     out.vars = { bg: root.getPropertyValue('--bg').trim(), bg2: root.getPropertyValue('--bg2').trim(), panel2: root.getPropertyValue('--panel2').trim() };
     out.ua = navigator.userAgent;
