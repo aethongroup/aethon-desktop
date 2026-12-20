@@ -14,6 +14,18 @@ into an earlier package.
     LUCID       #06070D
     (each program states its own)
 
+## A colour is read from the source, never sampled
+
+The rule above is about the fill; it holds for the marks too, and for the same reason. FORGE's lime is
+`#A3E635` - `rgb(163,230,53)` - in `forge-desk-src/app/index.html` and in its svg. A screenshot of the
+same lime reads `#90D830`, `rgb(144,216,48)`: one step off in each channel, which is what chroma
+subsampling does to a saturated green, not a second brand colour.
+
+On 2026-12-20 a lane reported the sampled number as FORGE's lime. Correcting the tree to it would have
+replaced the brand with a reading of the brand, and nothing in the tree would have disagreed - which is
+the same shape as a translation that reads as finished: it looks like the right answer and it came from
+the wrong place. A hex is a claim about bytes, and only the source carries it.
+
 ## The mark
 
 The mark sits in a **square box of 0.296 of the screen's short side**, with the bitmap **contained**
