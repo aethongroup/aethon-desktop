@@ -1,0 +1,45 @@
+name: The room's app carries what the room's site carries
+# The room's deploy dispatches its APK cut, and its cut publishes. Nothing asked whether the published app still
+# carries the page the site is serving - so a packaged page left behind would have shown up first in somebody's
+# hand, as a stale screen. EON has answered this since its parity workflow; the room had no equivalent.
+#
+# The check is tools/release/room-parity-check.mjs. It compares the build label both sides state, and then holds
+# BOTH pages to the capability rules the package carries in assets/build-identity.json - present and absent
+# strings - so a page that lost the credit line or grew a per-room join code is caught on whichever side it
+# happened, whether or not a number was bumped.
+#
+# It runs on a push to the room's tree, once a day, and on demand. It measures and nothing else: a red here is a
+# reason to cut a new APK, never a reason to re-cut an old release.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'alhayat-room/**'
+      - 'tools/release/room-parity-check.mjs'
+      - '.github/workflows/alhayat-room-parity.yml'
+  schedule:
+    - cron: '41 4 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: The check catches what it claims to, before it judges anything
+        run: node tools/release/room-parity-check.mjs --self-test
+      - name: The published APK against the live room
+        run: |
+          set -euo pipefail
+          node tools/release/room-parity-check.mjs \
+            --apk-url https://datum-dl.pages.dev/latest/alhayat-room/android \
+            --site https://alhayat-room.aethongroup.workers.dev
