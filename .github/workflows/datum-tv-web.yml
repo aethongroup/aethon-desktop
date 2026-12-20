@@ -32,6 +32,14 @@ jobs:
         # build it carried. The tree's id is derived from its own bytes; the served one is read from the host.
         run: bash tools/release/web-bytes-guard.sh datum-tv
 
+      - name: The page describes the catalogue it ships
+        # THE GAP THIS FILLS. On 2026-12-20 the site served version.json saying 70 live channels over a catalogue
+        # carrying 71 with BTV News still in it, and both gates passed: the bytes guard compares identity, and the
+        # read-back below compares the host's catalogue with the tree's catalogue. Neither read one document
+        # against the other, so a page that lied about its own contents went live and stayed live. This refuses
+        # the tree before anything is uploaded, and the same question is asked of the host after the deploy.
+        run: node tools/release/tv-page-agrees.mjs --tree datum-tv/web
+
       - name: Publish
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -67,4 +75,8 @@ jobs:
           RADIO=$(jq -r '.counts.radio' /tmp/live.json)
           echo "the host serves live=$LIVE radio=$RADIO; this tree carries live=$WANT_LIVE radio=$WANT_RADIO"
           [ "$LIVE" = "$WANT_LIVE" ] && [ "$RADIO" = "$WANT_RADIO" ] || { echo "FAIL: the host is not serving this tree's catalogue" >&2; exit 1; }
+          # And the same question of what a person actually gets: the served page against the served catalogue,
+          # not the tree's. A deploy that uploaded one document and not the other is exactly how the page came to
+          # disagree with itself on 2026-12-20, and only reading both off the host can see it.
+          node tools/release/tv-page-agrees.mjs --base "$ALIAS"
           echo "the site is live at $ALIAS - asked, not assumed"
