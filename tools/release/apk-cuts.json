@@ -149,9 +149,10 @@
       "values": {
         "version": "{version}",
         "version_code": "{versionCode}",
-        "feed_only": "false"
+        "feed_only": "false",
+        "tree": "{tree}"
       },
-      "note": "Its cut takes the version, the code and whether to publish only the feed. The version comes from webVersion, not version, because version.json here is the feed: version/webVersion is the web version the deploy served, while versionName/versionCode describe the last APK published. Reading that published code as the new version's code is what dispatched 1.5.41 with 10540 on 2026-12-20, and the cut refused it by name. So the code is derived by the product's own rule (the same one tools/apk-version.sh applies to the page) and the derivation is printed beside it. The page its cut wraps is named here too, so the dispatch reads the pair the page derives with tools/apk-version.sh and refuses when it disagrees with the pair the feed names - one number, two computations, and neither wins silently.",
+      "note": "Its cut takes the version, the code and whether to publish only the feed. The version comes from webVersion, not version, because version.json here is the feed: version/webVersion is the web version the deploy served, while versionName/versionCode describe the last APK published. Reading that published code as the new version's code is what dispatched 1.5.41 with 10540 on 2026-12-20, and the cut refused it by name. So the code is derived by the product's own rule (the same one tools/apk-version.sh applies to the page) and the derivation is printed beside it. The page its cut wraps is named here too, so the dispatch reads the pair the page derives with tools/apk-version.sh and refuses when it disagrees with the pair the feed names - one number, two computations, and neither wins silently. The tree travels as a declared input because a dispatch ref cannot be a sha; the workflow checks it out, so the cut builds the commit the site deployed rather than main's tip.",
       "release_tag": "alhayat-room-android-v{version}",
       "route": "https://datum-dl.pages.dev/version/alhayat-room/android",
       "version_file": "alhayat-room/app/version.json",

@@ -24,6 +24,10 @@ on:
         description: 'versionCode to publish (the tree must already say it)'
         required: true
         type: string
+      tree:
+        description: 'the commit this cut must build - the one the site deployed. GitHub accepts only a branch or tag as a dispatch ref, so the tree travels as an input and is checked out here; without it a cut builds main''s tip, which is the deployed commit only when main has not moved in between.'
+        required: false
+        type: string
       feed_only:
         description: 'the release is already published and only the feed is missing - skip build, sign and publish, and write the feed against the release that exists. Run 49870116603 published 1.5.20 and then failed the HEAD, so its feed was never written.'
         required: false
