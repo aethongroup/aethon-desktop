@@ -3260,8 +3260,24 @@ DEVICE_MODEL=$(adb shell getprop ro.product.model 2>/dev/null | tr -d '\r' || tr
 # if it applied everywhere. Two readings is thin evidence, so the row says how many it rests on and
 # that it is revisited when a third exists.
 OPEN_CEILING_MS=400
-OPEN_CEILING_READINGS=2
-OPEN_CEILING_WHERE="API 33 on sdk_gphone64_x86_64, app-mode on, readings of 155 ms and 103 ms on 2026-12-20"
+OPEN_CEILING_READINGS=3
+OPEN_CEILING_WHERE="API 33 on sdk_gphone64_x86_64, app-mode on, readings of 155, 103 and 106 ms on 2026-12-20"
+# THE BAND, which is a different thing from the ceiling and answers a different question. The ceiling is
+# the one number a launch must not pass. The band is what this machine's readings have actually looked
+# like, and it exists so a real regression shows up as a SHAPE - a reading drifting away from the others -
+# rather than as a single red that could be the machine's own noise. Half the band's width is the margin:
+# inside it a reading is another sample of the same behaviour; beyond it the row says so in a note and
+# prints every reading, and still judges only against the ceiling. Set by main on 2026-12-20.
+OPEN_BAND_READINGS="155 103 106"
+OPEN_BAND_MIN=103
+OPEN_BAND_MAX=155
+OPEN_BAND_HALF=$(( (OPEN_BAND_MAX - OPEN_BAND_MIN) / 2 ))
+opening_band_note() {  # opening_band_note <gap> - a note, never a verdict
+  local gap=$1 lo=$((OPEN_BAND_MIN - OPEN_BAND_HALF)) hi=$((OPEN_BAND_MAX + OPEN_BAND_HALF))
+  if [ "$gap" -lt "$lo" ] || [ "$gap" -gt "$hi" ]; then
+    echo "opening NOTE: this reading (${gap} ms) sits outside the band this machine has produced (${OPEN_BAND_READINGS} ms on API 33, app-mode) by more than half its width, whose edges are ${lo} and ${hi} ms. That is a note and not a failure - the row above judges only the ${OPEN_CEILING_MS} ms ceiling - but a reading this far from the others is the shape a regression would make, so it is printed with every reading beside it"
+  fi
+}
 if [ -n "${MARK_AT:-}" ] && [ -n "${SPLASH_REL_AT:-}" ]; then
   OPEN_GAP=$((SPLASH_REL_AT - MARK_AT))
   if [ "$OPEN_GAP" -lt 0 ]; then
@@ -3269,9 +3285,11 @@ if [ -n "${MARK_AT:-}" ] && [ -n "${SPLASH_REL_AT:-}" ]; then
     row FAIL "$(inp "opening:read")" "the app stamped its opening mark at $MARK_AT and the platform splash release at $SPLASH_REL_AT, $((0 - OPEN_GAP)) ms BEFORE it, which cannot be a real opening: the mark line is written before the paint it names, so this is a fault in the marker rather than a measurement. Device ${DEVICE_MODEL:-unread}, API $(device_sdk), page ${PAGE_BUILD:-unread}, app-mode ${MARK_MODE:-unread}"
   elif [ "$OPEN_GAP" -le "$OPEN_CEILING_MS" ]; then
     echo "opening: the app's own mark was drawn at $MARK_AT and the platform splash was released at $SPLASH_REL_AT, ${OPEN_GAP} ms later"
+    opening_band_note "$OPEN_GAP"
     row PASS "$(inp "opening:read")" "the app drew its own opening mark and the platform splash was released ${OPEN_GAP} ms later, inside the ${OPEN_CEILING_MS} ms ceiling. That ceiling is a ceiling on this machine's behaviour, not a claim about a phone: it rests on ${OPEN_CEILING_READINGS} reading(s) (${OPEN_CEILING_WHERE}) and is revisited when a third exists. This launch: device ${DEVICE_MODEL:-unread}, API $(device_sdk), page ${PAGE_BUILD:-unread}, app-mode ${MARK_MODE:-unread}"
   else
     echo "opening: the platform splash was released ${OPEN_GAP} ms after the app's own mark was drawn, past the ${OPEN_CEILING_MS} ms ceiling"
+    opening_band_note "$OPEN_GAP"
     row FAIL "$(inp "opening:read")" "the platform splash was released ${OPEN_GAP} ms after the app drew its own opening mark, past the ${OPEN_CEILING_MS} ms ceiling (${OPEN_CEILING_READINGS} reading(s): ${OPEN_CEILING_WHERE}). The fault this row exists for is the splash OUTLIVING the app's paint, and this is it: the app's own opening was on screen and the platform's was still over it. Device ${DEVICE_MODEL:-unread}, API $(device_sdk), page ${PAGE_BUILD:-unread}, app-mode ${MARK_MODE:-unread}"
   fi
 else
