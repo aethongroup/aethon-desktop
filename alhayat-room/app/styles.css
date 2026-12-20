@@ -1007,3 +1007,96 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
    height collapses to a hairline. The ground behind it is the room's own colour, so a slow load shows the
    room's dark ground instead of a white sheet, which is the flash he would see on a phone. */
 .office iframe{width:100%;height:calc(100dvh - 214px);min-height:420px;border:0;display:block;background:var(--bg)}
+
+/* ===================================================================================================
+   الشات INSIDE THE ROOM: THE ORBIT, WITH GROUPS AS THE UNITS.
+   He said the chat is a section in الغرفة and what it holds is groups, and that the look is the orbit
+   from the MAKTAB work. So the geometry is MAKTAB's - a hub with the count, the groups on a ring around
+   it, a legend under it - drawn in the room's own variables, because the room is the surface it lives on.
+   =================================================================================================== */
+.ah-orb{position:relative}
+.ah-stage{position:relative;height:clamp(236px,42vh,300px);margin:2px 0 0;overflow-x:clip}
+.ah-ring{position:absolute;left:50%;top:50%;width:176px;height:176px;transform:translate(-50%,-50%);border-radius:50%;border:1px dashed var(--hair)}
+.ah-hub{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:clamp(104px,29vw,124px);height:clamp(104px,29vw,124px);border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 28%,var(--accent-soft),transparent 72%),var(--glass);border:1px solid var(--line);box-shadow:0 14px 40px rgba(0,0,0,.35)}
+.ah-hub b{font-size:clamp(30px,9vw,38px);font-weight:800;line-height:1;color:var(--txt)}
+.ah-hub span{margin-top:4px;font-size:9px;letter-spacing:.16em;color:var(--txt-55)}
+.ah-node{position:absolute;transform:translate(-50%,-50%);width:74px;display:flex;flex-direction:column;align-items:center;background:none;border:0;padding:0;color:inherit;cursor:pointer}
+.ah-av{width:clamp(42px,12.4vw,50px);height:clamp(42px,12.4vw,50px);border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:800;color:#101010;background:var(--c,var(--accent));box-shadow:0 8px 20px rgba(0,0,0,.3)}
+.ah-av.sm{width:34px;height:34px;font-size:11px;flex:0 0 auto}
+.ah-lbl{display:flex;flex-direction:column;align-items:center;gap:1px;margin-top:4px;max-width:88px}
+.ah-lbl em{font-style:normal;font-size:10.5px;font-weight:700;color:var(--txt);max-width:88px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;unicode-bidi:plaintext}
+.ah-lbl i{font-style:normal;font-size:9px;color:var(--txt-55)}
+.ah-none{position:absolute;left:50%;top:calc(50% + 76px);transform:translateX(-50%);font-size:11px;color:var(--txt-55);text-align:center;width:200px}
+.ah-legend{display:flex;gap:8px;margin:2px 0 10px}
+.ah-legend div{flex:1;background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:6px 9px;display:flex;flex-direction:column;gap:1px}
+.ah-legend b{font-size:16px;line-height:1.15;color:var(--txt)}
+.ah-legend span{font-size:8.5px;letter-spacing:.1em;color:var(--txt-55)}
+.ah-acts{display:flex;gap:6px}
+.ah-btn{flex:1;height:36px;border-radius:11px;border:1px solid transparent;background:var(--accent);color:#10251F;font-family:inherit;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap}
+.ah-btn.ghost{background:var(--glass);border-color:var(--line);color:var(--txt-70);font-weight:700}
+.ah-form{margin-top:10px}
+.ah-row{display:flex;gap:6px;margin-top:6px}
+.ah-row input{flex:1;min-width:0;height:36px;border-radius:11px;border:1px solid var(--line);background:var(--s3);color:var(--txt);padding:0 10px;font-family:inherit;font-size:12px}
+.ah-sheet{margin-top:10px}
+.ah-srow{display:flex;align-items:center;gap:9px;width:100%;padding:8px 0;background:none;border:0;border-bottom:1px solid var(--hair);color:inherit;text-align:start;cursor:pointer;font-family:inherit}
+.ah-smain{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.ah-smain b{font-size:12.5px;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext}
+.ah-smain i{font-style:normal;font-size:10px;color:var(--txt-55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ah-badge{font-size:9.5px;font-weight:900;min-width:17px;height:17px;border-radius:9px;background:var(--accent);color:#10251F;display:grid;place-items:center;padding:0 4px}
+.ah-x{width:30px;height:30px;flex:0 0 auto;border-radius:9px;border:1px solid var(--line);background:transparent;color:var(--txt-55);display:grid;place-items:center;cursor:pointer;font-size:15px;line-height:1}
+.ah-thread{margin-top:2px}
+.ah-thead{display:flex;align-items:center;gap:8px;padding:6px 0 8px;border-bottom:1px solid var(--hair)}
+.ah-who{flex:1;min-width:0;display:flex;flex-direction:column}
+.ah-who b{font-size:13px;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext}
+.ah-who small{font-size:9.5px;color:var(--txt-55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext}
+.ah-msgs{max-height:clamp(200px,38vh,300px);overflow:auto;overscroll-behavior:contain;padding:8px 0;display:flex;flex-direction:column;gap:7px}
+.ah-m{max-width:86%;align-self:flex-start;background:var(--glass);border:1px solid var(--line);border-radius:12px 12px 12px 4px;padding:7px 10px}
+.ah-m.mine{align-self:flex-end;background:var(--accent-soft);border-color:var(--accent-line);border-radius:12px 12px 4px 12px}
+.ah-mtop{display:flex;align-items:center;gap:6px;margin-bottom:2px}
+.ah-mtop b{font-size:10.5px;color:var(--accent)}
+.ah-mtop i{font-style:normal;font-size:9px;color:var(--txt-55);margin-inline-start:auto}
+.ah-m p{margin:0;font-size:12.5px;line-height:1.5;color:var(--txt)}
+.ah-chip{font-size:9px;font-weight:700;padding:1px 6px;border-radius:20px;border:1px solid var(--line);color:var(--txt-70);cursor:pointer}
+.ah-chip.done{border-color:var(--accent-line);color:var(--accent);cursor:default}
+.ah-kind{display:flex;gap:5px;padding:4px 0 6px}
+.ah-k{flex:1;height:28px;border-radius:9px;border:1px solid var(--line);background:transparent;color:var(--txt-55);font-family:inherit;font-size:10.5px;cursor:pointer}
+.ah-k.on{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent);font-weight:800}
+.ah-comp{display:flex;gap:6px}
+.ah-comp input{flex:1;min-width:0;height:38px;border-radius:12px;border:1px solid var(--line);background:var(--s3);color:var(--txt);padding:0 11px;font-family:inherit;font-size:12.5px}
+.ah-comp .ah-btn{flex:0 0 78px}
+.ah-kpis{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:10px}
+.ah-kpi{background:var(--glass);border:1px solid var(--line);border-radius:13px;padding:9px 11px;display:flex;flex-direction:column;gap:2px}
+.ah-kpi b{font-size:20px;color:var(--txt);line-height:1.1}
+.ah-kpi span{font-size:9px;letter-spacing:.1em;color:var(--txt-55)}
+.ah-chart{display:flex;align-items:flex-end;gap:6px;height:64px;margin-top:8px}
+.ah-bar{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:2px}
+.ah-bar i{width:62%;background:var(--accent);border-radius:3px 3px 0 0;min-height:2px;display:block}
+.ah-bar u{width:62%;background:var(--txt-55);border-radius:3px 3px 0 0;min-height:2px;display:block}
+.ah-bar span{font-size:8.5px;color:var(--txt-55)}
+.ah-krow{display:flex;align-items:center;gap:8px;margin-top:7px;font-size:11px;color:var(--txt-70)}
+.ah-krow>span:first-child{flex:0 0 74px}
+.ah-krow .bar{flex:1;height:6px;border-radius:3px;background:var(--s4);overflow:hidden}
+.ah-krow .bar i{display:block;height:100%;background:var(--accent)}
+.ah-krow b{font-size:11px;color:var(--txt);min-width:34px;text-align:end}
+.ah-tab{width:100%;border-collapse:collapse;margin-top:6px;font-size:11px;color:var(--txt-70)}
+.ah-tab th{text-align:start;font-weight:600;color:var(--txt-55);font-size:9.5px;letter-spacing:.08em;padding:4px 0}
+.ah-tab td{padding:5px 0;border-top:1px solid var(--hair);color:var(--txt)}
+@media (max-width:400px){.ah-stage{height:clamp(226px,40vh,286px)}.ah-lbl em{max-width:76px}}
+
+/* ===================================================================================================
+   THE OPEN SECTION'S BUTTON GROWS INSIDE THE BAR.
+   His words: any section's button, when open, gets bigger but does not leave the bar. So the growth is
+   inside the bar's own height - the bar is 64px and does not change, the active control goes from 44px to
+   52px and stays centred in it, and the other four keep their width because their horizontal padding is
+   untouched and the row distributes by content. No transform: a scaled box paints outside its own layout
+   box and would leave the bar at the sides, which is the thing he asked not to happen.
+   =================================================================================================== */
+.nav button{height:44px;box-sizing:border-box;justify-content:center;transition:color .3s,background .3s,height .22s}
+.nav button.on{height:52px}
+.nav button.on svg{width:21px;height:21px}
+@media (max-width:360px){.nav button{padding:6px 9px}.nav button.on{height:50px}}
+
+/* the workspace card opens on its header row; one tap opens the files, and the choice is remembered */
+.ws .ws-toggle{display:flex;align-items:center;justify-content:space-between;width:100%;background:none;border:0;padding:10px 12px;color:var(--txt-70);font-family:inherit;font-size:11px;cursor:pointer}
+.ws .ws-toggle i{font-style:normal;font-size:12px;color:var(--txt-55)}
+.ws.collapsed .ws-body{display:none}

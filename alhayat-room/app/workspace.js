@@ -179,9 +179,14 @@ window.WS = (() => {
       return `<span class="ws-tab${on}" data-wstab="${esc(p)}">${esc(name)}<b data-wsclosetab="${esc(p)}">×</b></span>`;
     }).join("");
     const l = active ? langOf(active) : null;
-    return `<section class="card ws" id="ws">
-      <div class="ws-bar">
+    /* COLLAPSED BY DEFAULT. Open, this card is taller than the phone, so the conversation above it gets one
+       message before the panel starts. A student opening the room wants the room; the files are one tap away
+       and the choice is remembered once it is made. */
+    const wsOpen = LS.get("ah.wsopen", false);
+    return `<section class="card ws${wsOpen ? "" : " collapsed"}" id="ws">
+      <div class="ws-bar" data-wstoggle="1" role="button" tabindex="0">
         <span class="lbl">${t("ws_files")}</span>
+        <i class="ws-chev">${wsOpen ? "\u25b4" : "\u25be"}</i>
         <span class="sp"></span>
         <button class="btn-sm" data-wsnew="file">${t("ws_new_file")}</button>
         <button class="btn-sm ghost" data-wsnew="dir">${t("ws_new_folder")}</button>
@@ -432,6 +437,21 @@ window.WS = (() => {
     host.innerHTML = card();
     wire(host);
   }
+
+  /* one tap on the bar opens or closes the files; the choice is remembered. The buttons inside the bar keep
+     their own jobs: a click on one of them is not a click on the bar. */
+  document.addEventListener("click", (e) => {
+    const bar = e.target && e.target.closest ? e.target.closest("[data-wstoggle]") : null;
+    if (!bar) return;
+    if (e.target.closest("button[data-wsnew],button[data-wsfind],button#wsRun")) return;
+    const sec = document.getElementById("ws");
+    if (!sec) return;
+    const nowOpen = sec.classList.contains("collapsed");
+    sec.classList.toggle("collapsed", !nowOpen);
+    try { LS.set("ah.wsopen", nowOpen); } catch (err) {}
+    const i = bar.querySelector(".ws-chev");
+    if (i) i.textContent = nowOpen ? "\u25b4" : "\u25be";
+  });
 
   return { card, wire, render, state, reset: () => { try { LS.set(KEY, fresh()); } catch (e) {} st = null; } };
 })();

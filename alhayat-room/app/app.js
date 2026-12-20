@@ -47,7 +47,7 @@ const state = {
   lang: (QS.get("lang") || "").startsWith("en") ? "en" : LS.get("ah.lang", "ar"),
   progress: LS.get("ah.progress", {}),          // {lessonId:{ex:{i:true},done:true}}
   recent: LS.get("ah.recent", []),              // [{id, at}] newest first, the lessons he actually opened
-  room: { connected: false, people: [], messages: [], me: null, beat: null,
+  room: { connected: false, conn: 'idle', people: [], messages: [], me: null, beat: null,
           sharer: null, sharing: false, micOn: false, remote: false, note: null, degraded: false },
   authMode: LS.get("ah.authMode", "login"),
   role: LS.get("ah.role", "student"),     // decided by the server, never by the device
@@ -478,6 +478,9 @@ function connect() {
   if (es) { try { es.close(); } catch {} }
   try { syncAccount(); } catch (e) {}
   const tok = LS.get("ah.token", null);
+  /* THE LABEL FOLLOWS THE STREAM, NOT A GUESS. It read "not connected" whenever the stream had never been
+     opened, which is what a student saw on the room while the chat beside it was live. */
+  state.room.conn = "connecting";
   es = new EventSource(ROOM + "/events?name=" + encodeURIComponent(MY_NAME()) + "&device=" + DEVICE +
     (tok ? "&token=" + encodeURIComponent(tok) : ""));
   es.addEventListener("hello", (e) => {
@@ -486,12 +489,14 @@ function connect() {
     state.room.people = d.people;
     state.room.messages = d.history || [];
     state.room.connected = true;
+    state.room.conn = "connected";
     if (state.route === "room") render(); else if (state.route !== "welcome") nav();
   });
   es.addEventListener("presence", (e) => {
     const d = JSON.parse(e.data);
     state.room.people = d.people;
     state.room.connected = true;
+    state.room.conn = "connected";
     if (state.route === "room") render(); else if (state.route !== "welcome") nav();
   });
   es.addEventListener("signal", async (e) => {
@@ -502,7 +507,7 @@ function connect() {
     state.room.messages = state.room.messages.concat([JSON.parse(e.data)]).slice(-60);
     if (state.route === "room") render();
   });
-  es.onerror = () => { state.room.connected = false; if (state.route === "room") render(); };
+  es.onerror = () => { state.room.connected = false; state.room.conn = "reconnecting"; if (state.route === "room") render(); };
   if (state.room.beat) clearInterval(state.room.beat);
   state.room.beat = setInterval(() => {
     fetch(ROOM + "/ping", { method: "POST", headers: { "content-type": "application/json" },
@@ -528,6 +533,9 @@ function officeSection() {
 }
 
 function viewRoom() {
+  /* the room opens its own stream: a student who signs in and lands here should never see a room that says
+     it is offline while the server is answering */
+  if (!es && LS.get("ah.token", null)) { try { connect(); } catch (e) {} }
   const vals = [1, 4, 9, 16, 25];
   return `
   <div class="hd"><div class="hbrand"><img class="cmark" src="brand/alhayat-mark-148.png" alt=""><div><h1>الحياة</h1><span class="lic">${t("licence")}</span></div></div>
@@ -537,7 +545,8 @@ function viewRoom() {
         const pp = (p.id === state.room.me ? state.pic : p.pic) || null;
         return `<div class="pi"><span class="av ${p.id === state.room.me ? "w" : ""} ${pp ? "has" : ""}">${pp ? `<img src="${pp}" alt="">` : initialOf(p.name)}${p.id === state.room.me ? '<i class="adot"></i>' : ""}</span><span class="pn" dir="auto">${p.name}</span></div>`;
       }).join("")
-    : `<span class="pn">${t(state.room.connected ? "room_empty" : "room_offline")}</span>`}</div>
+    : `<span class="pn">${t(state.room.conn === "connecting" ? "connecting" : state.room.conn === "reconnecting" ? "reconnecting" : state.room.connected ? "room_empty" : "room_offline")}</span>`}</div>
+${window.CHAT ? window.CHAT.section() : ""}
   <div id="wsHost"></div>
   ${window.CONTENT ? (() => {
     const tg = resumeTarget();
@@ -578,16 +587,7 @@ function viewRoom() {
     ${state.room.note ? `<div class="why" style="color:var(--danger)">${state.room.note}</div>` : ""}
   </section>
 
-  ${officeOpen() ? officeSection() : `<section class="sect">
-    <div class="sect-h"><h2>${t("chat")}</h2><span>${state.room.messages.length}</span></div>
-    <div id="chat">${state.room.messages.length
-      ? state.room.messages.map((m) => {
-          const mp = (m.from === (LS.get("ah.name", "") || "") && state.pic) || m.pic || null;
-          return `<div class="card" style="margin-top:8px;padding:10px 12px"><div class="cm"><span class="av sm ${mp ? "has" : ""}">${mp ? `<img src="${mp}" alt="">` : initialOf(m.from)}</span><div class="cbody"><b style="font-size:11.5px;color:var(--accent)" dir="auto">${m.from}</b><p class="p-ar" style="margin-top:4px" dir="auto">${bidi(m.text)}</p></div></div></div>`;
-        }).join("")
-      : `<div class="pn" style="margin-top:6px">${t(state.room.connected ? "chat_empty" : "room_offline")}</div>`}</div>
-    <div class="comp"><input id="msg" placeholder="${t("type_msg")}"><button class="send" id="sendBtn">${I.send}</button></div>
-  </section>`}`;
+  ${officeOpen() ? officeSection() : ``}`;
 }
 
 

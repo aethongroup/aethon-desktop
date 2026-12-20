@@ -1,13 +1,13 @@
 {
-  "version": "1.5.40",
+  "version": "1.5.41",
   "date": "2026-12-20",
   "notes": {
-    "ar": "إصلاح الزراير اللي مكانت بتفتح: على الأجهزة اللي فيها حساب، كل ضغطة كانت بتقف قبل ما الصفحة تتغير. وكمان الغرفة بقت أخف بكتير - الرسم بقى مرة كل ثانية بدل كل فريم.",
-    "en": "Fixes the buttons that would not open: on a device with an account, every tap stopped before the page changed. The room is also much lighter - the colour pass now runs once a second instead of every frame."
+    "ar": "قسم الشات جوه الغرفة: جروبات، وكل جروب ليه رسايله، والأرقام بتتحسب من الرسايل نفسها.",
+    "en": "The chat section inside the room: groups, each with its own messages, and the numbers counted from those messages."
   },
   "versionCode": 10540,
   "versionName": "1.5.40",
-  "webVersion": "1.5.40",
+  "webVersion": "1.5.41",
   "size": 2897354,
   "sha256": "3e536bb612a1a5773c78963dd784b22cb57b1cbdc8808afd671c57fec2e92228",
   "apk": "https://github.com/aethongroup/aethon-desktop/releases/download/alhayat-room-android-v1.5.40/AlHayat-Room-1.5.40.apk"

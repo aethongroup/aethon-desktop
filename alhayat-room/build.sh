@@ -3,6 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 node check/routes.mjs
+node check/chat-section.mjs
 rm -rf deploy/public
 cp -r app deploy/public
 # The build stamp: the served page names itself and the version it is, taken from version.json

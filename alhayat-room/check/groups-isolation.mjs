@@ -5,11 +5,18 @@
    Run: node check/groups-isolation.mjs */
 import { spawn } from 'node:child_process';
 import net from 'node:net';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+/* the server path is resolved from this file, not from the caller's working directory: run from the repo root
+   and a relative 'server/room-server.js' does not exist, so the spawn fails silently and every case reads
+   ECONNREFUSED - a harness failure dressed as a server failure. */
+const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
 const freePort = () => new Promise((ok) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); }); });
 const PORT = await freePort();
 const BASE = `http://127.0.0.1:${PORT}`;
-const srv = spawn(process.execPath, ['server/room-server.js'], { env: { ...process.env, PORT: String(PORT) }, stdio: 'ignore' });
+const srv = spawn(process.execPath, [path.join(ROOT, 'server/room-server.js')], { env: { ...process.env, PORT: String(PORT) }, stdio: 'ignore' });
 const done = (code) => { try { srv.kill(); } catch {} process.exit(code); };
 setTimeout(() => { console.log('FAIL self-test: the room server did not start'); done(1); }, 15000).unref?.();
 
