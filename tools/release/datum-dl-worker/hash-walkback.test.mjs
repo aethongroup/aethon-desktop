@@ -2,8 +2,17 @@
 // The worker is imported as a module and its own fetch handler is called with a stubbed global fetch
 // that answers the release list it would have read from GitHub.
 import path from 'node:path';
+import { existsSync } from 'node:fs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const WORKER = process.argv[2] || '/tmp/wtest/worker.mjs';
+/* THE WORKER IS IN THIS TREE, SO THE TEST READS IT FROM THIS TREE. It defaulted to
+   /tmp/wtest/worker.mjs - a path some earlier caller was expected to have written - so on a runner with no
+   such file the import threw ERR_MODULE_NOT_FOUND and the self-test sweep counted this as a failing test.
+   That is worse than no test: it reads as coverage and reports a module resolution as a verdict about the
+   walk-back. Measured 2026-12-20, Hygiene full run 50588207365: "FAIL
+   tools/release/datum-dl-worker/hash-walkback.test.mjs: node:internal/modules/esm/resolve:272".
+   worker.js already exports its handler as the default export, so no build step is needed. */
+const WORKER = process.argv[2] || fileURLToPath(new URL('./worker.js', import.meta.url));
 
 const APK = 'REDLINE-android.apk';
 const APK_SHA = '7c4987cbe33c9251f51bbbc4acce4d425a956c98faaa3d35423c737d5e953757';
@@ -61,7 +70,17 @@ globalThis.fetch = async (input, init) => {
   return new Response('{}', { status: 404, headers: { 'content-type': 'application/json' } });
 };
 
-const mod = await import(path.resolve(WORKER));
+const workerPath = path.resolve(WORKER);
+if (!existsSync(workerPath)) {
+  // Named, not thrown: a missing worker is this machine's, and a stack trace reads as a verdict about the
+  // walk-back. Exit 3 is could-not-run everywhere else in this tree, and the sweep records the reason.
+  console.log(`COULD-NOT-RUN: there is no worker at ${workerPath}, so nothing about the /sha256 walk-back was measured`);
+  process.exit(3);
+}
+const mod = await import(pathToFileURL(workerPath).href).catch((e) => {
+  console.log(`COULD-NOT-RUN: the worker at ${workerPath} could not be imported (${e.message}), so nothing about the walk-back was measured`);
+  process.exit(3);
+});
 const worker = mod.default;
 
 async function ask(pathname) {

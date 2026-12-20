@@ -48,7 +48,7 @@ while [ $# -gt 0 ]; do
       printf '%s' "$out" | grep -q '^PASS  a rule that passes' || { echo "self-test FAILED: a passing rule was not reported as passing"; bad=1; }
       printf '%s' "$out" | grep -q '^FAIL  a rule that fails' || { echo "self-test FAILED: a failing rule was not reported as failing"; bad=1; }
       printf '%s' "$out" | grep -q 'the reason, in words' || { echo "self-test FAILED: a rule's own reason was not passed through"; bad=1; }
-      printf '%s' "$out" | grep -q '3 of 4 rule(s) failed' || { echo "self-test FAILED: the count of failures is wrong"; bad=1; }
+      printf '%s' "$out" | grep -q '3 of 4 rule(s) ran and failed' || { echo "self-test FAILED: the count of failures is wrong"; bad=1; }
       # Scoping: the same rules file, told that the push touches only tools/ci/, must skip the lucid rule
       # and pass. A runner that fails on another lane's red is the thing this flag exists to stop.
       out2=$(RULES_FILE="$d/rules" CHANGED_PATHS="tools/ci/x.sh" bash "$0" --changed 2>&1); rc2=$?
@@ -58,7 +58,7 @@ while [ $# -gt 0 ]; do
       # and told the push touches lucid-web/, the same rule runs and its failure counts
       out3=$(RULES_FILE="$d/rules" CHANGED_PATHS="lucid-web/app.js" bash "$0" --changed 2>&1); rc3=$?
       printf '%s' "$out3" | grep -q '^FAIL  a rule in another lane' || { echo "self-test FAILED: a rule inside the push did not run"; bad=1; }
-      printf '%s' "$out3" | grep -q '3 of 4 rule(s) failed' || { echo "self-test FAILED: with the lucid rule in scope the failure count is wrong"; bad=1; }
+      printf '%s' "$out3" | grep -q '3 of 4 rule(s) ran and failed' || { echo "self-test FAILED: with the lucid rule in scope the failure count is wrong"; bad=1; }
       rm -rf "$d"
       [ "$bad" -eq 0 ] && echo "self-test passed: a passing rule passes, a failing rule fails, a rule's own reason reaches the lane, the count is right, and the run exits 1 so the commit stops, and a rule outside the push is skipped and named rather than failed"
       exit "$bad"
@@ -161,7 +161,13 @@ split_rule() {
   # and an unscoped rule refuses pushes that never touched it.
   for t in $maybe_scope; do case $t in */*) ;; *) ok=0 ;; esac; done
   if [ "$ok" = "1" ] && [ "$maybe_scope" != "$rest" ] && [ -n "$maybe_scope" ]; then R_CMD=$maybe_cmd; R_SCOPE=$maybe_scope
-  else R_CMD=$rest; R_SCOPE=; fi
+  else
+    # A LINE WITH NO SCOPE ENDS IN A PIPE, AND THE COMMAND KEPT IT. bash -c "true|" is a syntax error, so
+    # every unscoped rule reported FAIL with "unexpected end of file" and the runner told its reader the
+    # tree was broken when the runner was. Measured 2026-12-20 by this file's own self-test, which is the
+    # only place a rule without a scope is ever run.
+    R_CMD=${rest%|}; R_SCOPE=
+  fi
 }
 
 if [ "${LIST:-}" = "1" ]; then
