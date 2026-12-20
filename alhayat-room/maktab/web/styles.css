@@ -764,3 +764,17 @@ body[data-idea="10"][data-theme="light"]{--bg:#F2F4F6;--panel:#FFFFFF;--text:#16
 .app.embed .orb-wide{grid-template-columns:minmax(0,1fr)}
 .app.embed .orb-wide.with-side{grid-template-columns:minmax(0,1fr) 400px}
 .app.embed .orb-legend{padding-bottom:6px}
+
+
+/* ---------- color-mix that does not compute ----------
+   A value an engine cannot compute takes no value at all, so a surface whose only fill is a color-mix is
+   transparent there, and a plain declaration before the mix rescues nothing (tools/release/css-color-mix.md).
+   colormix-probe.js reads one value back before the first paint and sets html.no-colormix when it comes back
+   empty; these are the winning values for that case - the flat colours the mixes are made of, so a selected
+   row still reads as selected and a sent message still reads as sent. */
+html.no-colormix .pill.open,
+html.no-colormix .pill.pending,
+html.no-colormix .i10-rail button.on,
+html.no-colormix .i10-row.on,
+html.no-colormix .orb-rail button.on { background: var(--panel-2) }
+html.no-colormix .i10-msg.out { background: var(--panel-2) }
