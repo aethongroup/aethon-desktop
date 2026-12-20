@@ -270,12 +270,38 @@ if (FROM_WORKER_DOC) {
      So it samples for a bounded while and only then decides, and the decision names both generations: the one
      the host serves and the one this run is for. HOST_WATCH (a clock that watches a surface nobody in this run
      deployed) does not wait - there is nothing of ours to wait for. */
+  /* SUPERSEDED IS NOT A FAILURE AND NOT A TEN-MINUTE WAIT. Measured 2026-12-20 on run 50661047500: a deploy of
+     an older tree lost the host to a newer one and this step waited 602s for a sha that was never going to be
+     served - ten runner-minutes off a queue that was already saturated. If the host is serving a commit this
+     run's commit is behind (or has diverged from), another deploy has moved past this one, and the honest answer
+     is SUPERSEDED with both generations, in the first few seconds. GitHub's compare is the arbiter: it is the one
+     place that knows the order of two commits. */
+  async function supersededBy(hostCommit) {
+    const repo = process.env.GITHUB_REPOSITORY, tok = process.env.GH_TOKEN || process.env.GITHUB_TOKEN;
+    if (!repo || !tok || !commit || !hostCommit) return null;
+    try {
+      const res = await fetch(`https://api.github.com/repos/${repo}/compare/${commit}...${hostCommit}`, {
+        headers: { Authorization: `Bearer ${tok}`, Accept: 'application/vnd.github+json' } });
+      if (!res.ok) return null;
+      const j = await res.json();
+      /* compare A...B answers from B's side: 'ahead' means B carries commits A does not, so the HOST is ahead
+         of this run and this run has been superseded. 'diverged' means neither contains the other, which is
+         also not this run's deploy being live. */
+      return j.status === 'ahead' || j.status === 'diverged' ? j.status : null;
+    } catch (e) { return null; }
+  }
   const WAIT_MS = Number(process.env.RECORD_WAIT_MS || 600000);
   const STEP_MS = 15000;
   let r = await readDoc();
   if (!HOST_WATCH && r.ok && r.body && String(r.body.commit || '') && String(r.body.commit || '') !== String(commit || '')) {
     const started = Date.now();
     let last = r;
+    /* before waiting at all: has the host moved past this run? */
+    const firstOrder = await supersededBy(String((last.body || {}).commit || ''));
+    if (firstOrder) {
+      say(`SUPERSEDED: the host serves ${String((last.body || {}).build || 'a build')} built from ${String((last.body || {}).commit || '').slice(0, 12)}, and this run is for ${String(commit || '').slice(0, 12)} - the host's commit is ${firstOrder} this run's, so a later deploy moved past this one. Nothing was recorded for this run, and nothing is wrong with it: the deploy that is live is the newer one.`);
+      process.exit(0);
+    }
     while (Date.now() - started < WAIT_MS) {
       await new Promise((res) => setTimeout(res, STEP_MS));
       last = await readDoc();
