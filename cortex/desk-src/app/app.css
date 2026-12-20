@@ -1974,3 +1974,21 @@ body[data-ui="phone"] .window.sheet .w-body {
   box-shadow: none;
   transform: none;
 }
+
+
+/* ---------- color-mix that does not compute ----------
+   A value an engine cannot compute takes no value at all, so a surface whose only fill is a color-mix is
+   transparent there, and a plain declaration before the mix rescues nothing (tools/release/css-color-mix.md).
+   colormix-probe.js reads one value back before the first paint and sets html.no-colormix when it comes back
+   empty; these are the winning values for that case. Each is the flat colour its mix is made of. */
+html.no-colormix .nt-card { background: rgba(233,247,239,.06) }
+html.no-colormix .nt-ic { background: rgba(16,185,129,.22) }
+html.no-colormix .nt-empty-ic { background: rgba(16,185,129,.11) }
+html.no-colormix .os-grid .ai-glyph { background: #0f2a22 }
+html.no-colormix .os-dock .ai-glyph { background: #12352b }
+html.no-colormix .lm-item.cur { background: rgba(16,185,129,.12) }
+html.no-colormix .vs-tool.cur { background: rgba(16,185,129,.18) }
+html.no-colormix .chip.cur { background: rgba(16,185,129,.14) }
+html.no-colormix #shade { background: var(--panel-solid, #0b1220) }
+html.no-colormix #vol-panel { background: var(--panel-solid, #0b1220) }
+html.no-colormix #vol-panel .vp-bar { background: rgba(233,247,239,.14) }
