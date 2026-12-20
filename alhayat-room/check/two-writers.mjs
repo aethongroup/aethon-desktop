@@ -21,12 +21,15 @@ const WEB_FIELDS = ['version', 'webVersion', 'date', 'notes'];
 const POINTER_FIELDS = ['versionName', 'versionCode', 'size', 'sha256', 'apk'];
 
 const leakedIntoWeb = POINTER_FIELDS.filter((k) => k in web);
-const leakedIntoPointer = WEB_FIELDS.filter((k) => k === 'version' ? false : k in ptr);
+/* the pointer must not carry `version` either: the served document takes that from the web file, and a pointer
+   that also names it overwrote 1.5.46 with the last cut's 1.5.44 on 2026-12-20 - the site said one number and its
+   own /version.json said another. */
+const leakedIntoPointer = WEB_FIELDS.filter((k) => k in ptr);
 
 check('the web file carries no APK pointer field', leakedIntoWeb.length === 0, leakedIntoWeb);
 check('the pointer file carries no web-only field', leakedIntoPointer.length === 0, leakedIntoPointer);
 check('the web file names the payload twice, and both agree', web.version === web.webVersion, { version: web.version, webVersion: web.webVersion });
-check('the pointer names a version, a code and the bytes', !!(ptr.version && ptr.versionCode && ptr.sha256 && ptr.apk), Object.keys(ptr));
+check('the pointer names a code and the bytes, and no version of its own', !!(ptr.versionCode && ptr.sha256 && ptr.apk) && !('version' in ptr), Object.keys(ptr));
 
 console.log(`CASES RUN: ${cases}`);
 process.exit(failed ? 1 : 0);
