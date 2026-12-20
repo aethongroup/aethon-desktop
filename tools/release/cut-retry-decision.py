@@ -55,6 +55,19 @@ def decide(step, log, attempt):
                f"its inputs and makes this attempt 2. There is no second retry.")
 
 
+
+# The version a run was asked for, read from the cut's own line rather than guessed:
+#   "the page says 1.5.41 / 10541; this run was asked for 1.5.41 / 10541"
+ASKED = re.compile(r"this run was asked for ([0-9]+\.[0-9]+\.[0-9]+) / ([0-9]+)")
+
+
+def asked_version(log):
+    """The version and code this run was asked for, or (None, None) when the log does not name them."""
+    found = ASKED.findall(log)
+    if not found:
+        return None, None
+    return found[-1][0], found[-1][1]
+
 CASES = [
     # (step, log, attempt, want_code, must_appear)
     (BUILD_STEP, "> Could not resolve all artifacts for configuration ':classpath'.\n"
@@ -73,8 +86,20 @@ CASES = [
 ]
 
 
+ASKED_CASES = [
+    ("the page says 1.5.41 / 10541; this run was asked for 1.5.41 / 10541", ("1.5.41", "10541")),
+    ("no version line here", (None, None)),
+    ("the page says 1.5.40 / 10540; this run was asked for 1.5.40 / 10540\nthe page says 1.5.41 / 10541; this run was asked for 1.5.41 / 10541", ("1.5.41", "10541")),
+]
+
+
 def self_test():
     bad = 0
+    for log, want in ASKED_CASES:
+        got = asked_version(log)
+        if got != want:
+            bad += 1
+            print(f"SELF-TEST FAIL asked_version({log!r}) = {got!r}, wanted {want!r}")
     for step, log, attempt, want, must in CASES:
         code, line = decide(step, log, attempt)
         if code != want or must not in line:
@@ -94,9 +119,25 @@ def main():
     ap.add_argument("--log", help="path to that job's log")
     ap.add_argument("--attempt", type=int, help="the run's attempt number")
     ap.add_argument("--self-test", action="store_true")
+    ap.add_argument("--asked-version", action="store_true",
+                    help="print the version and code this run was asked for, from its own log line")
     a = ap.parse_args()
     if a.self_test:
         return self_test()
+    if a.asked_version:
+        if a.log is None:
+            ap.error("--asked-version needs --log")
+        try:
+            with open(a.log, "r", errors="replace") as f:
+                log = f.read()
+        except OSError as e:
+            print(f"COULD-NOT-RUN: {a.log} could not be read ({e})", file=sys.stderr)
+            return 3
+        v, c = asked_version(log)
+        if v is None:
+            return 4
+        print(f"{v} {c}")
+        return 0
     if a.step is None or a.log is None or a.attempt is None:
         ap.error("--step, --log and --attempt are all required (or --self-test)")
     try:

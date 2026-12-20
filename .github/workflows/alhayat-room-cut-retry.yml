@@ -50,6 +50,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           API: https://api.github.com
           WORKFLOW: alhayat-room-android-publish.yml
+          # The release tag family this product publishes under. The sweep reads the public releases of this
+          # family to decide whether the version a failed run was asked for is already out, or has been
+          # passed by a later one.
+          TAG_FAMILY: alhayat-room-android-v
           WINDOW_MINUTES: '90'
         run: |
           set -uo pipefail
@@ -59,6 +63,7 @@ jobs:
             "$API/repos/$GITHUB_REPOSITORY/actions/workflows/$WORKFLOW/runs?status=failure&per_page=20")
           EXAMINED=0
           RETRIED=0
+          SKIPPED=0
           STOPPED=0
           for ROW in $(printf '%s' "$RUNS" | jq -r '.workflow_runs[] | "\(.id):\(.run_attempt):\(.created_at)"'); do
             ID=${ROW%%:*}; REST=${ROW#*:}; ATTEMPT=${REST%%:*}; CREATED=${REST#*:}
@@ -76,15 +81,49 @@ jobs:
             curl -sSL -H "Authorization: Bearer $GH_TOKEN" "$API/repos/$GITHUB_REPOSITORY/actions/jobs/$JOB/logs" -o "$RUNNER_TEMP/job-$ID.log"
             code=0
             python3 tools/release/cut-retry-decision.py --step "$STEP" --log "$RUNNER_TEMP/job-$ID.log" --attempt "$ATTEMPT" || code=$?
-            if [ "$code" -eq 0 ]; then
-              curl -sS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
-                "$API/repos/$GITHUB_REPOSITORY/actions/runs/$ID/rerun-failed-jobs" -o /dev/null -w "run $ID: rerun HTTP %{http_code}\n"
-              RETRIED=$((RETRIED + 1))
-            elif [ "$code" -eq 5 ] || [ "$code" -eq 3 ]; then
-              STOPPED=$((STOPPED + 1))
+            if [ "$code" -ne 0 ] && [ "$code" -ne 5 ]; then
+              # 4 is "no retry, and why" and 3 is a source this could not read. Neither is about a version.
+              [ "$code" -eq 3 ] && STOPPED=$((STOPPED + 1))
+              continue
             fi
+            # A RETRY IS ONLY USEFUL FOR A VERSION NOBODY HAS BEEN OFFERED YET, and a retry that already
+            # failed is only worth a red while its version is still owed. The sweep's window reaches back
+            # ninety minutes, so it can see a failure whose version the fleet has moved past: on 2026-12-20
+            # it retried the 1.5.42 build failure at 16:00 while 1.5.44 was already the served build. The
+            # version is read from the run's own log line, and the public release list decides.
+            ASKED=$(python3 tools/release/cut-retry-decision.py --asked-version --log "$RUNNER_TEMP/job-$ID.log" || true)
+            if [ -z "$ASKED" ]; then
+              echo "run $ID: SKIPPED (already public) - its log does not name the version it was asked for, so whether that version is still owed cannot be decided here, and a retry is not sent on a guess."
+              SKIPPED=$((SKIPPED + 1))
+              continue
+            fi
+            WANT=${ASKED%% *}
+            PUB=$(curl -sSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              "$API/repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+              | jq -r --arg fam "$TAG_FAMILY" --arg v "$WANT" '
+                  [ .[] | select(.draft == false) | .tag_name | select(startswith($fam)) | ltrimstr($fam) ] as $seen
+                  | if ($seen | index($v)) then "same"
+                    elif ([ $seen[] | select(. != $v) | select((split(".") | map(tonumber)) > ($v | split(".") | map(tonumber))) ] | length) > 0 then "later"
+                    else "none" end')
+            if [ "$PUB" = "same" ]; then
+              echo "run $ID: SKIPPED (already public) - release $TAG_FAMILY$WANT is public, so this run's version was published; a retry would only try to publish it again."
+              SKIPPED=$((SKIPPED + 1))
+              continue
+            fi
+            if [ "$PUB" = "later" ]; then
+              echo "run $ID: SKIPPED (already public) - a later $TAG_FAMILY version is public, so the fleet has moved past $WANT and retrying it could only produce a red for a version nobody will be offered."
+              SKIPPED=$((SKIPPED + 1))
+              continue
+            fi
+            if [ "$code" -eq 5 ]; then
+              STOPPED=$((STOPPED + 1))
+              continue
+            fi
+            curl -sS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              "$API/repos/$GITHUB_REPOSITORY/actions/runs/$ID/rerun-failed-jobs" -o /dev/null -w "run $ID: rerun HTTP %{http_code}\n"
+            RETRIED=$((RETRIED + 1))
           done
-          echo "examined $EXAMINED failed cut run(s) created in the last $WINDOW_MINUTES minutes; retried $RETRIED; stopped on $STOPPED"
+          echo "examined $EXAMINED failed cut run(s) created in the last $WINDOW_MINUTES minutes; retried $RETRIED; skipped $SKIPPED (already public); stopped on $STOPPED"
           # 5 means a retry already happened and failed the same way, 3 means a source this could not read. Both are
           # meant to be seen, so the job goes red and names what to do next. Everything else is quiet on purpose.
           [ "$STOPPED" -eq 0 ] || exit 5
