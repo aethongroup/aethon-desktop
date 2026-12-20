@@ -326,6 +326,20 @@ function clock() {
 }
 /* The battery, from the device through the shell. If the shell cannot answer, nothing is drawn: an
    icon that is always 76% full is not a reading, it is a decoration that looks like one. */
+/* PERMISSIONS ARE ASKED BY THE APP, AT FIRST OPEN, THROUGH THE OS PROMPT - his rule, stated more than once.
+   The microphone is a runtime permission, so it is asked once here; the camera is asked by the system when the
+   camera is first used, which is the same prompt by the same route. Nothing in the app tells him to go and find
+   a setting unless the phone has already refused twice. */
+function askPermissionsAtFirstOpen() {
+  try {
+    const nat = nativeUpd();
+    if (!nat || !nat.requestPermission) return;
+    if (LS.get("ah.permsAsked", false)) return;
+    LS.set("ah.permsAsked", true);
+    if (nat.permissionState && nat.permissionState("mic") === "unknown") nat.requestPermission("mic");
+  } catch (e) {}
+}
+
 function battery() {
   const el = document.getElementById("bat");
   const fill = document.getElementById("batFill");
@@ -407,7 +421,19 @@ async function openCamera() {
     state.cam = stream; state.camBusy = false; render();
   } catch (e) {
     state.cam = null; state.camBusy = false;
-    state.picMsg = (e && (e.name === "NotAllowedError" || e.name === "SecurityError")) ? t("pic_cam_denied") : t("pic_cam_fail");
+    const denied = e && (e.name === "NotAllowedError" || e.name === "SecurityError");
+    /* ASK AGAIN FROM INSIDE, AND ONLY THEN POINT AT SETTINGS. Android allows a second request after a first
+       refusal, so the first refusal gets another ask rather than an instruction; the settings line appears
+       only once the phone has refused twice and will not ask again - and then it carries a button that opens
+       the app's own settings page instead of telling him to go hunting for it. */
+    if (denied && !state.camRetried) {
+      state.camRetried = true;
+      state.picMsg = t("pic_cam_denied");
+      render();
+      setTimeout(() => { openCamera(); }, 250);
+      return;
+    }
+    state.picMsg = denied ? t("pic_cam_blocked") : t("pic_cam_fail");
     render();
   }
 }
@@ -475,6 +501,7 @@ function picCard() {
     </div>
     <input type="file" id="picFile" accept="image/*" style="display:none">
     ${state.picMsg ? `<div class="why" style="color:var(--danger);margin-top:9px">${state.picMsg}</div>` : ""}
+    ${state.picMsg === t("pic_cam_blocked") ? `<button class="btn-sm ghost" id="picOpenSettings" style="margin-top:9px">${t("pic_open_settings")}</button>` : ""}
     ${state.camBusy ? `<div class="why" style="margin-top:9px;color:var(--txt-70)">${t("pic_working")}</div>` : ""}
   </section>`;
 }
@@ -493,6 +520,9 @@ function wirePic() {
   };
   const cam = document.getElementById("picCamera");
   if (cam) cam.onclick = openCamera;
+  /* the settings button only exists after a permanent refusal, and it opens the app's own settings page */
+  const pset = document.getElementById("picOpenSettings");
+  if (pset) pset.onclick = () => { const n = nativeUpd(); if (n && n.openAppSettings) { try { n.openAppSettings(); return; } catch (e) {} } };
   const avs = document.getElementById("picAvatars");
   if (avs) avs.onclick = () => { state.avatars = true; state.picMsg = ""; render(); };
   const avCancel = document.getElementById("avCancel");
@@ -1716,6 +1746,7 @@ function boot() {
   if (location.hash) state.route = location.hash.replace(/^#\//, "") || "room";
   clock(); setInterval(clock, 20000);
   battery(); setInterval(battery, 60000);
+  askPermissionsAtFirstOpen();
   /* A cold start with no name has nothing to show but the door, and the door needs none of the course. The
      default route is the room, and the room is made of the course, so without this the first paint waited
      for 158 KB of lessons: measured on the live host 2026-12-19, the door painted at 1,259 ms on this build

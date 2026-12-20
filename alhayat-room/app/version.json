@@ -1,9 +1,9 @@
 {
-  "version": "1.5.54",
-  "webVersion": "1.5.54",
+  "version": "1.5.56",
+  "webVersion": "1.5.56",
   "date": "2026-12-20",
   "notes": {
-    "ar": "مساحة آخر الشاشة بتتقاس من طول الشريط نفسه، فمفيش حاجة بتقع تحته.",
-    "en": "The bottom of every screen is inset by the bar's own measured height, so nothing sits under it."
+    "ar": "الأذونات بتتسأل من البرنامج نفسه أول ما تفتحه، ولو رفضت بنسأل تاني، وإعدادات البرنامج مبتظهرش غير بعد رفض مرتين ومعاها زرار يفتحها.",
+    "en": "Permissions are asked by the app itself at first open, asked again if declined, and the app-settings line only appears after two refusals - with a button that opens it."
   }
 }
