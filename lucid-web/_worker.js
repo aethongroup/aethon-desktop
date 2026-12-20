@@ -815,8 +815,17 @@ function arithEval(src) {
   const s = String(src);
   let i = 0;
   const ws = () => { while (i < s.length && /\s/.test(s[i])) i++; };
-  /* 47d is forty-seven days: the d is a unit marker and nothing else. A bare d is a refusal. */
-  const num = () => { ws(); const m = /^\d+(\.\d+)?/.exec(s.slice(i)); if (!m) throw new Error('num'); i += m[0].length; if (s[i] === 'd') i++; return parseFloat(m[0]); };
+  /* 47d is forty-seven days and 3w is twenty-one: the letter is a unit marker and nothing else, so a
+     bare d or w is a refusal. Measured 2026-12-20: the model wrote 3w and the whole date refused, which
+     withheld the answer - correct behaviour for an unknown form, and the form was worth having. */
+  const num = () => {
+    ws(); const m = /^\d+(\.\d+)?/.exec(s.slice(i)); if (!m) throw new Error('num');
+    i += m[0].length;
+    let v = parseFloat(m[0]);
+    if (s[i] === 'd') i++;
+    else if (s[i] === 'w') { i++; v = v * 7; }
+    return v;
+  };
   /* round(x) and round(x, n) are the only names this parser knows. A whitelist of one function is
      still a whitelist: anything else is a refusal, so a model cannot reach a call through it. */
   const ident = () => {
