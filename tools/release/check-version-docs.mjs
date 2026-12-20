@@ -139,11 +139,18 @@ async function readAsset(url) {
     const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), 60000);
     try {
-      const head = await fetch(url, { method: 'HEAD', redirect: 'follow', signal: ctl.signal, headers: { 'user-agent': 'check-version-docs' } });
-      if (!head.ok) return { error: `HEAD answered ${head.status}`, attempts: attempt };
-      const len = Number(head.headers.get('content-length'));
+      /* ONE READ PER ASSET, NOT TWO. This used to send a HEAD and then a GET for every file: the HEAD only ever
+         supplied content-length, and the GET's own response carries the same header for the same bytes. On a
+         day of 95 files that is 95 requests spent to learn nothing the second request would not say, against a
+         free tier the account is at 90% of. Measured 2026-12-20: aethon-dl is 85,549 of the account's 90,051
+         requests, and this check is one of the four biggest readers of it.
+         What is NOT lost: the declared length is still compared with the bytes actually read, because it comes
+         from the same response that delivered them - a truncated download still disagrees with its own header.
+         What is lost: nothing this check ever asserted. A HEAD-only failure used to be reported as "HEAD
+         answered N"; it is now "GET answered N", the same fact from the one request that can also read bytes. */
       const res = await fetch(url, { redirect: 'follow', signal: ctl.signal, headers: { 'user-agent': 'check-version-docs' } });
       if (!res.ok) return { error: `GET answered ${res.status}`, attempts: attempt };
+      const len = Number(res.headers.get('content-length'));
       const buf = Buffer.from(await res.arrayBuffer());
       return { bytes: buf.length, sha256: createHash('sha256').update(buf).digest('hex'), declaredLength: Number.isFinite(len) ? len : null, attempts: attempt };
     } catch (e) {
