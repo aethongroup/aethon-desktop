@@ -17,6 +17,7 @@
  */
 import process from 'node:process';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 
 const arg = (name, fallback) => {
   const i = process.argv.indexOf('--' + name);
@@ -25,11 +26,48 @@ const arg = (name, fallback) => {
 const BASE = arg('base', 'https://datum-dl.pages.dev');
 const WORKER = arg('worker', 'https://aethon-dl.aethongroup.workers.dev');
 
-const EXPECTED = ['IDENT', 'PRISM', 'LUCID', 'EON', 'CORTEX', 'FORGE', 'REDLINE', 'ALMAHDY', 'NUR', 'ALHAYAT'];
-const SLUG = {
-  IDENT: 'ident', PRISM: 'prism', LUCID: 'lucid', EON: 'eon', CORTEX: 'cortex',
-  FORGE: 'forge', REDLINE: 'redline', ALMAHDY: 'almahdy', NUR: 'nur', ALHAYAT: 'alhayat',
-};
+/* THE EXPECTED SET IS DERIVED FROM THE FEED, AND ABSENCE FROM THE PAGE IS A DECISION IN A FILE.
+ *
+ * Until 2026-12-20 this was a constant: ten names, ALHAYAT last among them. The page stopped carrying an
+ * Al-Hayat row when the user retired the classroom build that day, the feed kept six build rows for it
+ * because its route is deliberately kept, and this gate went red on a product that had been removed on
+ * purpose. A constant decides where the data should decide: it goes green by construction when a product
+ * is added, and red by surprise when one is retired.
+ *
+ * So the set is every product the feed carries a build row for, minus the products named in
+ * tools/release/unlisted-products.json - the same file the page generator reads, each entry carrying a
+ * product, a reason and the date the decision was made. A product that is in the feed, absent from the
+ * page and absent from that file still fails, which is the case that keeps the file from being a way to
+ * make anything green.
+ */
+const LABEL = { 'alhayat-room': 'Al-Hayat Room' };   // the page's display name, where it is not the key
+const UNLISTED_FILE = new URL('./unlisted-products.json', import.meta.url);
+
+function readUnlisted(text) {
+  const doc = JSON.parse(text);
+  const list = Array.isArray(doc.products) ? doc.products : null;
+  if (!list) throw new Error('unlisted-products.json carries no products array');
+  const bad = list.filter((e) => !e || !e.product || !e.reason || !e.since);
+  if (bad.length) throw new Error(`${bad.length} unlisted entr(y/ies) carry no product, reason and since: ${JSON.stringify(bad[0])}`);
+  return new Map(list.map((e) => [String(e.product), e]));
+}
+
+/* Pure, so the self-test can drive it without a network or a file. Returns the page labels this run must
+   find and the label -> feed key map the rest of the check uses. */
+function deriveExpected(productKeys, unlisted) {
+  const labels = [];
+  const slug = {};
+  for (const key of [...productKeys].sort()) {
+    if (unlisted.has(key)) continue;
+    const label = LABEL[key] || String(key).toUpperCase();
+    labels.push(label);
+    slug[label] = key;
+  }
+  return { labels, slug };
+}
+
+let EXPECTED = [];
+let SLUG = {};
 
 async function getJson(url, timeoutMs = 25000) {
   const ctl = new AbortController();
@@ -232,6 +270,28 @@ if (process.argv.includes('--self-test')) {
   ok(routeOutcome(null) === 'unread', 'a read that never returned is unread, not unserved');
   ok(UNSERVED_ATTEMPTS >= 2, 'an unserved document is retried before the run calls it a break');
 
+  /* THE TWO CASES THE FILE EXISTS FOR, both ways. Without the second one the file becomes a way to make
+     anything green, which is exactly what the constant was. */
+  const feedKeys = ['forge', 'alhayat', 'alhayat-room'];
+  const withFile = readUnlisted(JSON.stringify({ products: [{ product: 'alhayat', reason: 'retired', since: '2026-12-20' }] }));
+  const inFile = deriveExpected(feedKeys, withFile);
+  const notInFile = deriveExpected(feedKeys, new Map());
+  ok(!inFile.labels.includes('ALHAYAT') && inFile.labels.includes('FORGE'),
+    'a product the feed carries and the file names is not required to have a page row (alhayat), and the rest still are');
+  ok(inFile.labels.includes('Al-Hayat Room'),
+    'a product that is on the page is required under its display name, not its feed key');
+  ok(notInFile.labels.includes('ALHAYAT'),
+    'the same product, absent from the page and absent from the file, IS required - so a row that vanished without a decision fails the run');
+  let refused = false;
+  try { readUnlisted(JSON.stringify({ products: [{ product: 'x' }] })); } catch { refused = true; }
+  ok(refused, 'an entry with no reason or no date is refused, because a decision without a reason is a silence');
+  let refusedEmpty = false;
+  try { readUnlisted(JSON.stringify({ nope: [] })); } catch { refusedEmpty = true; }
+  ok(refusedEmpty, 'a file with no products array is refused rather than read as "nothing is unlisted"');
+  const realFile = readUnlisted(readFileSync(UNLISTED_FILE, 'utf8'));
+  ok(realFile.has('alhayat') && /2026-12-20/.test(realFile.get('alhayat').since),
+    'the file in the tree names alhayat, the product this was written for, with its date');
+
   if (bad) { console.log(`self-test FAILED: ${bad} of ${n}`); process.exit(1); }
   console.log(`self-test: ${n} checks passed`);
   process.exit(0);
@@ -333,6 +393,19 @@ for (const [prod, body] of Object.entries(feed.products || {})) {
 }
 console.log(`FEED (${WHO.gen}): generated ${feed.generated || 'unknown'} | ${Object.values(feedRows).reduce((a, b) => a + b.count, 0)} build row(s) over ${Object.keys(feedRows).length} product(s)`);
 
+/* Derived here, after the feed, because the feed is what decides. A file that cannot be read is a
+   COULD-NOT-RUN, not an empty exclusion list: an unreadable file would silently turn every unlisted
+   product into a failure, and a missing exclusion list is not the same fact as no exclusions. */
+let unlisted;
+try {
+  unlisted = readUnlisted(readFileSync(UNLISTED_FILE, 'utf8'));
+} catch (e) {
+  console.log(`COULD-NOT-RUN: tools/release/unlisted-products.json could not be read (${e.message}), so which products are deliberately off the page was not measured.`);
+  process.exit(3);
+}
+({ labels: EXPECTED, slug: SLUG } = deriveExpected(Object.keys(feedRows), unlisted));
+console.log(`EXPECTED: ${EXPECTED.length} of ${Object.keys(feedRows).length} feed product(s) must have a page row | ${unlisted.size} named in unlisted-products.json as deliberately absent`);
+
 /* The row's heading is the product's display name, and a display name is not the label: the page calls
    ALHAYAT "Al-Hayat", so a regex for the label missed a row that was there and answered "no row for
    ALHAYAT" while the page carried its six links. Measured 2026-12-16: the heading list was FORGE, EON,
@@ -350,7 +423,7 @@ const shown = EXPECTED.filter((label) => headings.some((h) => norm(h) === norm(l
 for (const label of EXPECTED) {
   if (shown.includes(label)) continue;
   const carried = (feedRows[SLUG[label]] || {}).count || 0;
-  fails.push(`FAIL page: no row for ${label}` + (carried ? `, while the feed carries ${carried} build row(s) for ${SLUG[label]}` : '') + ` (the page's headings: ${headings.join(', ') || 'none'})`);
+  fails.push(`FAIL page: no row for ${label}` + (carried ? `, while the feed carries ${carried} build row(s) for ${SLUG[label]}` : '') + ` (the page's headings: ${headings.join(', ') || 'none'}). This product is in the feed, off the page and not in tools/release/unlisted-products.json - being absent on purpose is a decision with a reason and a date, and it belongs in that file.`);
 }
 
 /* The path that matters is the one the updaters use: /version/<product>/<os>, with the OS in the path.

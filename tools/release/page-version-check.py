@@ -15,6 +15,7 @@ Exit 1 with one line per fault.
 Exit 3 when the source itself cannot be read, so a broken run is never a green.
 """
 import json, re, sys, time, urllib.error, urllib.request
+from pathlib import Path
 
 BASE = "https://datum-dl.pages.dev"
 WORKER = "https://aethon-dl.aethongroup.workers.dev"
@@ -24,31 +25,26 @@ WORKER = "https://aethon-dl.aethongroup.workers.dev"
 # Every product that carries build rows must either have a page row or be listed here with the reason it
 # does not; anything else fails, so a person decides rather than a list deciding for them. The reasons
 # below are main's, given 2026-12-15 23:02 EET, not mine.
-NOT_ON_PAGE = {
-    # 2026-12-20: the entry that used to sit here excluded alhayat-room as "a client's app ... never on the
-    # company site". The served page has carried an Al-Hayat Room section for hours - it links
-    # alhayat-room-android-v1.5.50 and alhayat-room-desktop-v1.5.38 - so the exclusion described a page that
-    # no longer existed, and this check passed by excluding a product it was also not expecting. Main's
-    # decision now is that the room IS the Al-Hayat product on the site, so the exclusion is gone and the
-    # room is expected like any other listed product.
-    # The retired classroom build is the one that comes off: he retired 2.7, every Al-Hayat release goes into
-    # the room app, and the page was still offering AlHayat-2.7.14.apk beside it. Its route stays, so links
-    # already sent keep working; the page stops naming it.
-    "alhayat": "retired 2026-12-20: the Al-Hayat app is Al-Hayat Room now, so the page no longer offers the classroom build; its route is kept so links already sent keep working",
-    "cortex-full": "a build variant of CORTEX, not a separate product: same product, larger payload",
-    "ferry": "a real DATUM product, deliberately not on the site yet; adding a product to the company site is his decision and he has not made it",
-    "orion": "a real DATUM product, deliberately not on the site yet; adding a product to the company site is his decision and he has not made it",
-    "stash": "a real DATUM product, deliberately not on the site yet; adding a product to the company site is his decision and he has not made it",
-    # 2026-12-16 21:13 EET, main's decision, worded as the decision it is: DATUM Hub exists, installs and
-    # is routable, and it is not advertised on the company site until he says so. Listed here rather than
-    # given a page row, and the check must not be argued into a page row by the fact that it is green.
-    "hub": "routable and deliberately unlisted: DATUM Hub exists and installs, and putting a product on the company site is his decision, which he has not made for this one",
-    # Same decision for DATUM TV. Recorded ahead of its feed row under the key I guessed, "tv", which the
-    # feed does not use: it published as "datum-tv" at 19:35:28Z and the check reddened on that name, which
-    # is the check working as designed - it named the product rather than quietly passing. The key is now
-    # the feed's own.
-    "datum-tv": "routable and deliberately unlisted: DATUM TV is live at its own address, and putting a product on the company site is his decision, which he has not made for this one",
-}
+# THE LIST IS A FILE, AND ALL THREE READERS USE IT. This check kept its own copy, the page generator kept
+# another and check-version-docs.mjs kept a third; on 2026-12-20 the generator removed the retired Al-Hayat
+# row while this file still excluded it by name and that gate still required it by name, so one of them
+# went red on a product that had been taken off the page on purpose. Each entry in
+# tools/release/unlisted-products.json carries a product, a reason and the date the decision was made.
+UNLISTED_FILE = Path(__file__).resolve().parent / 'unlisted-products.json'
+
+
+def load_unlisted(path):
+    """product -> reason. Refuses an entry that is only a name: a decision without a reason is a silence."""
+    doc = json.loads(path.read_text(encoding='utf-8'))
+    entries = doc.get('products')
+    if not isinstance(entries, list):
+        raise ValueError('unlisted-products.json carries no products array')
+    missing = [e for e in entries if not (isinstance(e, dict) and e.get('product') and e.get('reason') and e.get('since'))]
+    if missing:
+        raise ValueError(f'{len(missing)} unlisted entry(ies) carry no product, reason and since: {missing[0]!r}')
+    return {str(e['product']): str(e['reason']) for e in entries}
+
+
 EXPECTED = []
 SLUG = {}   # filled from the feed: the page label is the product key, upper-cased
 
@@ -128,6 +124,11 @@ def main():
     headings = {_norm(h) for h in re.findall(r"<h[23][^>]*>(.*?)</h[23]>", html, re.I | re.S)}
     # Derived from the feed, so an eleventh product fails this check the first time it appears
     # instead of being invisible to a fixed list.
+    try:
+        NOT_ON_PAGE = load_unlisted(UNLISTED_FILE)
+    except (OSError, ValueError) as e:
+        print(f"COULD-NOT-RUN: tools/release/unlisted-products.json could not be read ({e}), so which products are deliberately off the page was not measured")
+        return 3
     EXPECTED = [p.upper() for p in sorted(feed_rows) if p not in NOT_ON_PAGE]
     SLUG.clear(); SLUG.update({p: p for p in feed_rows})
     print(f"EXPECTED: {len(EXPECTED)} of {len(feed_rows)} feed product(s) must have a page row | "

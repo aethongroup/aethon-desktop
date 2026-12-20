@@ -1,0 +1,30 @@
+{
+  "$comment": "Products the router carries but the public download page does not list. One source of truth: the page generator, the in-workflow version-document gate and the page-version check all read this file instead of keeping their own copy of the list. An entry is a decision with a date and a reason, so the next person to wonder why a product is missing from the page reads the answer here instead of guessing. A product that is in the feed, not on the page and not in this file fails the checks - the file is the only way to be absent on purpose.",
+  "products": [
+    {
+      "product": "alhayat",
+      "since": "2026-12-20",
+      "reason": "retired: the Al-Hayat app is Al-Hayat Room now, so the page no longer offers the classroom build (2.7 on Android, 2.6.24 on desktop). Its route is kept so links already sent keep working."
+    },
+    {
+      "product": "orion",
+      "since": "2026-12-17",
+      "reason": "off this page on the user's word (2026-12-17, «شيل اوريون»): its route is kept so the links he has already sent keep working, but the download page no longer lists ORION."
+    },
+    {
+      "product": "hub",
+      "since": "2026-12-16",
+      "reason": "routable and deliberately unlisted: DATUM Hub exists and installs, and putting a product on the company site is his decision, which he has not made for this one."
+    },
+    {
+      "product": "datum-tv",
+      "since": "2026-12-16",
+      "reason": "routable and deliberately unlisted: DATUM TV is live at its own address, and putting a product on the company site is his decision, which he has not made for this one."
+    },
+    {
+      "product": "cortex-full",
+      "since": "2026-12-15",
+      "reason": "a build variant of CORTEX, not a separate product: same product, larger payload. Listing a second CORTEX package beside the first would put a person on an older build with no way to know."
+    }
+  ]
+}

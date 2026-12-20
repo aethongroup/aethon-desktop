@@ -1585,7 +1585,17 @@ const DESCRIPTION_UNLISTED = {
 // when someone remembers. A second package that lags the first is worse than one package - a person
 // who installs full is on an older build with no way to know. So a yes to listing it comes with a
 // condition: full gets its own release cadence, or it is not offered at all.
-const UNLISTED = new Set(['cortex-full', 'hub', 'datum-tv', 'orion', 'alhayat']);
+/* THE LIST IS A FILE, NOT A CONSTANT IN THIS ONE, because three things need the same answer: this
+   generator decides what the page shows, check-version-docs.mjs decides what the page must show, and
+   page-version-check.py decides what it grades. Until 2026-12-20 each kept its own copy, and they drifted:
+   the check's copy still named ALHAYAT after the user retired it, so a generation that did exactly what it
+   was told went red on a product that had been removed on purpose. Each entry in
+   tools/release/unlisted-products.json carries a product, a reason and the date the decision was made, so
+   the next person to ask why something is missing from the page reads the answer instead of guessing. */
+const UNLISTED = new Set(
+  JSON.parse(readFileSync(new URL('./unlisted-products.json', import.meta.url), 'utf8'))
+    .products.map((e) => String(e.product)),
+);
 const HIDDEN_NOTE = {
   'cortex-full': 'Reads your notifications, which is why some countries block installing it from a browser. The plain CORTEX installs everywhere.'
 };
