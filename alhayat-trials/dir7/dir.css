@@ -1,0 +1,54 @@
+
+/* ===================== direction 7 — اللون =====================
+   Colour carries the function. Each section owns a hue: files indigo, editor violet,
+   lesson teal, chat amber, settings slate. The hue is the section's, so the accent
+   itself tells you where you are without a label. Two modes, one idea. */
+html[data-dir="7"][data-theme="dark"]{
+  --page:#0B1512; --bg:#0B1512; --txt:#E7F3EF;
+  --txt-80:rgba(231,243,239,.86); --txt-70:rgba(231,243,239,.72); --txt-55:rgba(231,243,239,.55);
+  --s1:#12201C; --s2:#12201C; --s3:#16282300; --s4:#1A2B25;
+  --glass:#12201C; --glass-2:#12201C; --glass-3:#16241F;
+  --hair:#22352E; --hair-2:#22352E; --line:#22352E; --line-2:#1B2C26;
+  --card-shadow:0 1px 0 #1B2C26, 0 10px 22px rgba(0,0,0,.35);
+  --raise-shadow:none; --glass-blur:blur(0px); --danger:#F08A7A;
+}
+html[data-dir="7"][data-theme="light"]{
+  --page:#EAF7F3; --bg:#EAF7F3; --txt:#10231F;
+  --txt-80:rgba(16,35,31,.88); --txt-70:rgba(16,35,31,.74); --txt-55:rgba(16,35,31,.60);
+  --s1:#FFFFFF; --s2:#FFFFFF; --s3:#F1F7F6; --s4:#E8F1EE;
+  --glass:#FFFFFF; --glass-2:#FFFFFF; --glass-3:#F7FBFA;
+  --hair:#D6E6E1; --hair-2:#D6E6E1; --line:#D6E6E1; --line-2:#E3EEEA;
+  --card-shadow:0 1px 0 #E1EFEA, 0 8px 18px rgba(16,35,31,.07);
+  --raise-shadow:none; --glass-blur:blur(0px); --danger:#C0392B;
+}
+html[data-dir="7"] body{background:var(--page)}
+html[data-dir="7"] .app{background:var(--page)}
+html[data-dir="7"] .app::before{opacity:0}
+html[data-dir="7"] .card,
+html[data-dir="7"] .subcard,
+html[data-dir="7"] .subj,
+html[data-dir="7"] .les,
+html[data-dir="7"] .exq,
+html[data-dir="7"] .st,
+html[data-dir="7"] .sheet,
+html[data-dir="7"] .banner{
+  background:var(--glass); border:1px solid var(--line); border-radius:16px;
+  box-shadow:var(--card-shadow); backdrop-filter:none; -webkit-backdrop-filter:none;
+}
+html[data-dir="7"] .card{border-inline-start:4px solid var(--accent)}
+html[data-dir="7"] .nav{background:var(--glass); border:1px solid var(--line); border-radius:22px; box-shadow:var(--card-shadow); backdrop-filter:none}
+html[data-dir="7"] .nav button.on{background:var(--accent-soft); color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent-line)}
+html[data-dir="7"] .hd h1{font-weight:800; letter-spacing:-.4px}
+html[data-dir="7"] .btn{background:linear-gradient(180deg,var(--accent),var(--accent-strong)); color:#fff; box-shadow:0 4px 0 rgba(0,0,0,.22); border-radius:14px}
+html[data-dir="7"] .btn-sm{background:var(--accent-soft); color:var(--accent); border:1px solid var(--accent-line); border-radius:12px}
+html[data-dir="7"] .chip, html[data-dir="7"] .live{background:var(--accent-soft); border-color:var(--accent-line); color:var(--accent)}
+html[data-dir="7"] .live b{color:var(--accent)}
+html[data-dir="7"] .tabs .on{color:var(--accent)}
+html[data-dir="7"] .tabs .run{background:var(--accent-soft); color:var(--accent)}
+html[data-dir="7"] .edwrap, html[data-dir="7"] .codecard, html[data-dir="7"] .ed{
+  background:var(--glass-3); border:1px solid var(--line); border-radius:16px; box-shadow:none;
+}
+html[data-dir="7"] .code, html[data-dir="7"] .edhi, html[data-dir="7"] .codeed{color:var(--txt)}
+html[data-dir="7"] .av.w{background:var(--accent-soft); color:var(--accent)}
+html[data-dir="7"] .lchip.on, html[data-dir="7"] .seg button.on{background:var(--accent-soft); color:var(--accent); border-color:var(--accent-line)}
+html[data-dir="7"] .sect-h, html[data-dir="7"] .lbl{color:var(--accent)}

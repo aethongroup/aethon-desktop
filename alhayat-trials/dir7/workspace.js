@@ -1,0 +1,437 @@
+/* The room's file workspace.
+ *
+ * What a student gets here, and why each piece is written the way it is:
+ *   - Files and folders that survive closing the app. They live in the shell's own store under one key, so a
+ *     cold start finds them where they were left; nothing is kept on the server and nothing is lost when the
+ *     connection is.
+ *   - Tabs, because a person works on more than one file and losing the place on every switch is the thing
+ *     that makes an editor feel like a form.
+ *   - An editor with line numbers, the same colouring the room's sample code already uses, completions from
+ *     the file's own words plus the language's keywords, and find and replace. The highlighter and the
+ *     keyword table are CODE's, not a second copy, so a colour and a suggestion can never disagree.
+ *   - Run, on the file in front of you, through the same runners the code section already has.
+ *
+ * The module is loaded before app.js and touches the shell only when a screen calls it, because a shell that
+ * is still booting must not be the reason a script throws.
+ */
+window.WS = (() => {
+  const KEY = "ah.ws";
+  const STARTER = "// main.js\n// اكتب الكود هنا وشغّله بالزرار اللي فوق\nfor (let i = 1; i <= 5; i++) {\n  console.log(i * i);\n}\n";
+
+  /* the extension decides which runner answers, and nothing else does */
+  const LANG = {
+    js: "javascript", mjs: "javascript", cjs: "javascript", json: "javascript", ts: "typescript",
+    py: "python", html: "html", htm: "html", css: "html", sh: "bash", sql: "sql", php: "php",
+    rb: "ruby", java: "java", c: "c", h: "c", cpp: "cpp", cc: "cpp", cs: "csharp", go: "go",
+    rs: "rust", kt: "kotlin", swift: "swift", dart: "dart", r: "r"
+  };
+  const langOf = (p) => LANG[String(p || "").split(".").pop().toLowerCase()] || null;
+  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+  /* The words a beginner reaches for that are not keywords and not yet in the file: without these the list
+     only offers what has already been typed, which is the one time a person does not need it. */
+  const GLOBALS = {
+    javascript: "console log document window Math JSON Array Object String Number Boolean Date Promise setTimeout setInterval addEventListener querySelector querySelectorAll getElementById fetch length push pop shift slice splice map filter reduce forEach find join split replace trim toUpperCase toLowerCase parse stringify keys values entries",
+    typescript: "console log document window Math JSON Array Object String Number Boolean Date Promise setTimeout fetch length push map filter reduce forEach join split replace trim parse stringify keys values entries",
+    python: "print len range str int float list dict set tuple input open append extend split join strip replace upper lower format keys values items sorted sum min max abs round enumerate zip type isinstance",
+    html: "div span class id style href src button input section header footer main",
+    bash: "echo cd ls cat grep sed awk export for while do done if then fi",
+    sql: "select from where group by order having insert into values update set delete join left right inner on as count sum avg min max distinct limit",
+    ruby: "puts print each map select reject length to_s to_i",
+    php: "echo print_r var_dump function return foreach array count strlen str_replace",
+    java: "System out println String int double boolean class public static void new for while if else return",
+    c: "printf scanf int char float double void for while if else return include stdio",
+    cpp: "cout cin endl std string vector int double bool for while if else return include iostream",
+    csharp: "Console WriteLine string int double bool var class public static void new foreach return",
+    go: "fmt Println Printf package main import func var string int float64 for range if else return",
+    rust: "fn let mut println main String Vec i32 for in if else return",
+    kotlin: "fun val var println main String Int Double for in if else return",
+    swift: "func let var print main String Int Double for in if else return",
+    dart: "void main print var final String int double for in if else return",
+    r: "print cat function for while if else return"
+  };
+
+  function fresh() {
+    return { v: 1, nodes: [{ p: "main.js", t: STARTER }], tabs: ["main.js"], active: "main.js" };
+  }
+  let st = null;
+  let saveTimer = null;
+  function state() {
+    if (st) return st;
+    try {
+      const raw = LS.get(KEY, null);
+      if (raw && raw.v === 1 && Array.isArray(raw.nodes) && raw.nodes.length) {
+        raw.tabs = Array.isArray(raw.tabs) ? raw.tabs.filter((p) => raw.nodes.some((n) => n.p === p && !n.d)) : [];
+        raw.active = raw.tabs.includes(raw.active) ? raw.active : (raw.tabs[0] || null);
+        st = raw;
+        return st;
+      }
+    } catch (e) {}
+    st = fresh();
+    return st;
+  }
+  function save() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => { try { LS.set(KEY, st); } catch (e) {} }, 120);
+  }
+  const isDir = (p) => /\/$/.test(p);
+  const node = (p) => state().nodes.find((n) => n.p === p) || null;
+  const files = () => state().nodes.filter((n) => !n.d && !isDir(n.p));
+
+  function open(p) {
+    const s = state();
+    if (!s.tabs.includes(p)) s.tabs.push(p);
+    s.active = p;
+    save();
+  }
+  function closeTab(p) {
+    const s = state();
+    s.tabs = s.tabs.filter((x) => x !== p);
+    if (s.active === p) s.active = s.tabs[s.tabs.length - 1] || null;
+    save();
+  }
+  function write(p, text) {
+    const n = node(p);
+    if (!n) return;
+    n.t = text;
+    save();
+  }
+  function unique(p) {
+    if (!node(p)) return p;
+    const dot = p.lastIndexOf(".");
+    const base = dot > 0 ? p.slice(0, dot) : p;
+    const ext = dot > 0 ? p.slice(dot) : "";
+    for (let i = 2; i < 500; i++) if (!node(base + i + ext)) return base + i + ext;
+    return base + Date.now() + ext;
+  }
+  function addFile(p) {
+    const s = state();
+    const name = unique(String(p || "").trim() || "file.js");
+    s.nodes.push({ p: name, t: "" });
+    open(name);
+    save();
+    return name;
+  }
+  function addDir(p) {
+    const s = state();
+    let name = String(p || "").trim().replace(/\/+$/, "");
+    if (!name) name = "folder";
+    let full = name + "/";
+    let i = 2;
+    while (node(full)) full = name + i++ + "/";
+    s.nodes.push({ p: full, d: 1, t: "" });
+    save();
+    return full;
+  }
+  function remove(p) {
+    const s = state();
+    const under = (x) => x === p || x.startsWith(p.endsWith("/") ? p : p + "/");
+    s.nodes = s.nodes.filter((n) => !under(n.p));
+    s.tabs = s.tabs.filter((x) => !under(x));
+    if (s.active && under(s.active)) s.active = s.tabs[s.tabs.length - 1] || null;
+    if (!s.nodes.length) s.nodes.push({ p: "main.js", t: STARTER });
+    save();
+  }
+
+  /* ---- the tree: dirs from the paths themselves, so a folder exists because a file is in it, and from
+     explicit dir rows, so an empty folder exists too ---- */
+  function buildTree() {
+    const root = { name: "", dir: true, children: {} };
+    const put = (path) => {
+      const parts = path.replace(/\/$/, "").split("/");
+      let cur = root;
+      parts.forEach((part, i) => {
+        const last = i === parts.length - 1;
+        cur.children[part] = cur.children[part] || { name: part, dir: !last || isDir(path), children: {}, path: parts.slice(0, i + 1).join("/") + (last && isDir(path) ? "/" : "") };
+        if (!last || isDir(path)) cur.children[part].dir = true;
+        cur = cur.children[part];
+      });
+    };
+    state().nodes.forEach((n) => put(n.p));
+    return root;
+  }
+  function treeHTML(nodex, depth) {
+    const kids = Object.keys(nodex.children).sort((a, b) => {
+      const A = nodex.children[a], B = nodex.children[b];
+      if (A.dir !== B.dir) return A.dir ? -1 : 1;
+      return a.localeCompare(b);
+    });
+    return kids.map((k) => {
+      const c = nodex.children[k];
+      const pad = 6 + depth * 12;
+      if (c.dir) return `<div class="ws-dir" style="padding-left:${pad}px" data-wsdir="${esc(c.path)}">${ICON.dir}<span>${esc(c.name)}</span></div>` + treeHTML(c, depth + 1);
+      const on = state().active === c.path ? " on" : "";
+      return `<div class="ws-file${on}" style="padding-left:${pad}px" data-wsopen="${esc(c.path)}">${ICON.file}<span>${esc(c.name)}</span><b class="ws-x" data-wsdel="${esc(c.path)}" title="delete">×</b></div>`;
+    }).join("");
+  }
+  const ICON = {
+    dir: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+    file: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>'
+  };
+
+  /* ---- the card ---- */
+  function card() {
+    const s = state();
+    const active = s.active && node(s.active) ? s.active : null;
+    const tabs = s.tabs.filter((p) => node(p)).map((p) => {
+      const on = p === active ? " on" : "";
+      const name = p.split("/").pop();
+      return `<span class="ws-tab${on}" data-wstab="${esc(p)}">${esc(name)}<b data-wsclosetab="${esc(p)}">×</b></span>`;
+    }).join("");
+    const l = active ? langOf(active) : null;
+    return `<section class="card ws" id="ws">
+      <div class="ws-bar">
+        <span class="lbl">${t("ws_files")}</span>
+        <span class="sp"></span>
+        <button class="btn-sm" data-wsnew="file">${t("ws_new_file")}</button>
+        <button class="btn-sm ghost" data-wsnew="dir">${t("ws_new_folder")}</button>
+        <button class="btn-sm ghost" data-wsfind="1">${t("ws_find")}</button>
+        <button class="run" id="wsRun">${I.play}${t("run")}</button>
+      </div>
+      <div class="ws-body">
+        <div class="ws-tree">${treeHTML(buildTree(), 0)}</div>
+        <div class="ws-edit">
+          <div class="ws-tabs">${tabs || `<span class="ws-tab on">${t("ws_no_file")}</span>`}</div>
+          <div class="ws-findbar" id="wsFindBar" hidden>
+            <input id="wsFind" placeholder="${t("ws_find_ph")}" spellcheck="false">
+            <input id="wsRep" placeholder="${t("ws_rep_ph")}" spellcheck="false">
+            <button class="btn-sm" data-wsnext="1">${t("ws_next")}</button>
+            <button class="btn-sm" data-wsrep="1">${t("ws_replace")}</button>
+            <button class="btn-sm ghost" data-wsrepall="1">${t("ws_replace_all")}</button>
+            <span class="ws-count" id="wsCount"></span>
+          </div>
+          <div class="ws-code" id="wsCode">
+            <div class="ws-gutter" id="wsGutter"></div>
+            <div class="ws-layer">
+              <pre class="ws-hl" id="wsHl" aria-hidden="true"></pre>
+              <textarea class="ws-ta" id="wsTa" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea>
+            </div>
+            <div class="ws-sug" id="wsSug" hidden></div>
+          </div>
+        </div>
+      </div>
+      <div class="ws-out" id="wsOut" hidden></div>
+      <div class="ws-hint">${l ? t("ws_runs") + " · " + CODE.lang(l).name : t("ws_pick")}</div>
+    </section>`;
+  }
+
+  /* ---- the editor ---- */
+  let el = {};
+  let sugIdx = 0;
+  let sugWords = [];
+
+  function paint() {
+    const p = state().active;
+    const n = p ? node(p) : null;
+    if (!el.ta || !n) return;
+    const l = langOf(p);
+    const text = el.ta.value;
+    el.hl.innerHTML = l ? CODE.highlight(text, l) : esc(text) + "\n";
+    const lines = text.split("\n").length;
+    let g = "";
+    for (let i = 1; i <= lines; i++) g += i + "\n";
+    el.gutter.textContent = g;
+    el.hl.scrollTop = el.ta.scrollTop;
+    el.hl.scrollLeft = el.ta.scrollLeft;
+  }
+
+  function caretXY() {
+    /* a mirror of the text up to the caret, so the completion list opens where the word is rather than at
+       the corner of the box: the same font, the same width, the same wrapping off */
+    const cs = getComputedStyle(el.ta);
+    const mir = document.createElement("div");
+    mir.style.cssText = "position:absolute;visibility:hidden;white-space:pre;font:" + cs.font + ";padding:" + cs.padding + ";border:0;left:0;top:0";
+    const upto = el.ta.value.slice(0, el.ta.selectionStart);
+    mir.textContent = upto.replace(/\n$/, "\n ");
+    document.body.appendChild(mir);
+    const span = document.createElement("span");
+    span.textContent = ".";
+    mir.appendChild(span);
+    const x = span.offsetLeft - el.ta.scrollLeft;
+    const y = span.offsetTop - el.ta.scrollTop;
+    document.body.removeChild(mir);
+    return { x, y, lh: parseFloat(cs.lineHeight) || 18 };
+  }
+
+  function suggest() {
+    const p = state().active;
+    if (!p || !el.sug) return;
+    const upto = el.ta.value.slice(0, el.ta.selectionStart);
+    const m = /([A-Za-z_$][\w$]*)$/.exec(upto);
+    const prefix = m ? m[1] : "";
+    if (prefix.length < 2) { el.sug.hidden = true; sugWords = []; return; }
+    const lang = langOf(p);
+    const pool = new Set((lang && CODE.keywords(lang)) || []);
+    if (lang && GLOBALS[lang]) GLOBALS[lang].split(" ").forEach((w) => w && pool.add(w));
+    (el.ta.value.match(/[A-Za-z_$][\w$]{1,}/g) || []).forEach((w) => pool.add(w));
+    const words = [...pool].filter((w) => w !== prefix && w.toLowerCase().startsWith(prefix.toLowerCase())).sort().slice(0, 6);
+    if (!words.length) { el.sug.hidden = true; sugWords = []; return; }
+    sugWords = words;
+    sugIdx = 0;
+    const pos = caretXY();
+    el.sug.innerHTML = words.map((w, i) => `<span class="${i === 0 ? "on" : ""}" data-wssug="${esc(w)}">${esc(w)}</span>`).join("");
+    el.sug.style.left = Math.max(2, Math.min(pos.x, el.ta.clientWidth - 150)) + "px";
+    el.sug.style.top = Math.max(2, pos.y + pos.lh) + "px";
+    el.sug.hidden = false;
+  }
+
+  function takeSug(i) {
+    const w = sugWords[i];
+    if (!w) return;
+    const ta = el.ta;
+    const upto = ta.value.slice(0, ta.selectionStart);
+    const m = /([A-Za-z_$][\w$]*)$/.exec(upto);
+    const start = ta.selectionStart - (m ? m[1].length : 0);
+    ta.setRangeText(w, start, ta.selectionStart, "end");
+    el.sug.hidden = true;
+    sugWords = [];
+    write(state().active, ta.value);
+    paint();
+  }
+
+  function matches() {
+    const q = el.find.value;
+    const text = el.ta.value;
+    if (!q) return [];
+    const out = [];
+    let i = text.indexOf(q);
+    while (i >= 0 && out.length < 500) { out.push(i); i = text.indexOf(q, i + q.length); }
+    return out;
+  }
+  function count() {
+    if (!el.count) return;
+    const n = matches().length;
+    el.count.textContent = el.find && el.find.value ? n + " " + t("ws_hits") : "";
+  }
+  function findNext() {
+    const ms = matches();
+    if (!ms.length) { count(); return; }
+    const from = el.ta.selectionEnd;
+    const at = ms.find((i) => i >= from);
+    const pick = at == null ? ms[0] : at;
+    el.ta.focus();
+    el.ta.setSelectionRange(pick, pick + el.find.value.length);
+    const line = el.ta.value.slice(0, pick).split("\n").length;
+    el.ta.scrollTop = Math.max(0, (line - 3) * (parseFloat(getComputedStyle(el.ta).lineHeight) || 18));
+    paint();
+    count();
+  }
+  function replaceOne() {
+    const q = el.find.value;
+    if (!q) return;
+    const s = el.ta.selectionStart, e = el.ta.selectionEnd;
+    if (el.ta.value.slice(s, e) === q) {
+      el.ta.setRangeText(el.rep.value, s, e, "end");
+      write(state().active, el.ta.value);
+      paint();
+    }
+    findNext();
+  }
+  function replaceAll() {
+    const q = el.find.value;
+    if (!q) return;
+    el.ta.value = el.ta.value.split(q).join(el.rep.value);
+    write(state().active, el.ta.value);
+    paint();
+    count();
+  }
+
+  async function run() {
+    const p = state().active;
+    const n = p ? node(p) : null;
+    if (!n) return;
+    const l = langOf(p);
+    if (!l) { out(t("ws_no_runner"), false); return; }
+    const btn = document.getElementById("wsRun");
+    if (btn) btn.classList.add("busy");
+    const r = await CODE.run(l, n.t, window.AH_ROOM_BASE || "");
+    if (btn) btn.classList.remove("busy");
+    if (r && r.ok) {
+      if (r.frame) { out("", true); if (el.out) el.out.innerHTML = `<iframe class="ws-frame" sandbox="allow-scripts"></iframe>`; const f = el.out.querySelector("iframe"); if (f) f.srcdoc = r.frame; return; }
+      out(r.out || "", true);
+    } else {
+      out((r && r.err) || t("ws_run_failed"), false);
+    }
+  }
+  function out(text, ok) {
+    if (!el.out) return;
+    el.out.hidden = false;
+    el.out.classList.toggle("bad", !ok);
+    el.out.innerHTML = ok && text === "" ? "" : `<span class="lbl">${t("console")}</span><pre>${esc(text)}</pre>`;
+  }
+
+  function wire(root) {
+    el = {
+      ta: root.querySelector("#wsTa"), hl: root.querySelector("#wsHl"), gutter: root.querySelector("#wsGutter"),
+      sug: root.querySelector("#wsSug"), find: root.querySelector("#wsFind"), rep: root.querySelector("#wsRep"),
+      out: root.querySelector("#wsOut"), count: root.querySelector("#wsCount"), bar: root.querySelector("#wsFindBar")
+    };
+    const active = state().active && node(state().active) ? state().active : (files()[0] || {}).p;
+    if (active && el.ta) {
+      if (!state().active) { open(active); }
+      el.ta.value = node(active).t;
+      paint();
+    }
+
+    root.addEventListener("click", (ev) => {
+      const q = (s) => ev.target.closest(s);
+      const op = q("[data-wsopen]");
+      if (op) { open(op.dataset.wsopen); render(); return; }
+      const del = q("[data-wsdel]");
+      if (del) { ev.stopPropagation(); remove(del.dataset.wsdel); render(); return; }
+      const tab = q("[data-wstab]");
+      if (tab && !q("[data-wsclosetab]")) { open(tab.dataset.wstab); render(); return; }
+      const ct = q("[data-wsclosetab]");
+      if (ct) { ev.stopPropagation(); closeTab(ct.dataset.wsclosetab); render(); return; }
+      const nf = q("[data-wsnew]");
+      if (nf) {
+        const name = prompt(t(nf.dataset.wsnew === "dir" ? "ws_folder_name" : "ws_file_name"), nf.dataset.wsnew === "dir" ? "notes" : "file.js");
+        if (name) { nf.dataset.wsnew === "dir" ? addDir(name) : addFile(name); render(); }
+        return;
+      }
+      if (q("[data-wsfind]")) { el.bar.hidden = !el.bar.hidden; if (!el.bar.hidden) { el.find.focus(); count(); } return; }
+      if (q("[data-wsnext]")) { findNext(); return; }
+      if (q("[data-wsrep]")) { replaceOne(); return; }
+      if (q("[data-wsrepall]")) { replaceAll(); return; }
+      const sg = q("[data-wssug]");
+      if (sg) { takeSug(sugWords.indexOf(sg.dataset.wssug)); return; }
+      if (ev.target.closest("#wsRun")) { run(); return; }
+    });
+
+    if (el.ta) {
+      el.ta.addEventListener("input", () => {
+        write(state().active, el.ta.value);
+        paint();
+        suggest();
+        count();
+      });
+      el.ta.addEventListener("scroll", () => {
+        el.hl.scrollTop = el.ta.scrollTop;
+        el.hl.scrollLeft = el.ta.scrollLeft;
+        el.gutter.scrollTop = el.ta.scrollTop;
+        if (el.sug) el.sug.hidden = true;
+      });
+      el.ta.addEventListener("keydown", (ev) => {
+        if (ev.key === "Tab" && !el.sug.hidden && sugWords.length) { ev.preventDefault(); takeSug(sugIdx); return; }
+        if (ev.key === "ArrowDown" && !el.sug.hidden) { ev.preventDefault(); sugIdx = (sugIdx + 1) % sugWords.length; [...el.sug.children].forEach((c, i) => c.classList.toggle("on", i === sugIdx)); return; }
+        if (ev.key === "ArrowUp" && !el.sug.hidden) { ev.preventDefault(); sugIdx = (sugIdx - 1 + sugWords.length) % sugWords.length; [...el.sug.children].forEach((c, i) => c.classList.toggle("on", i === sugIdx)); return; }
+        if (ev.key === "Escape") { el.sug.hidden = true; return; }
+        if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "f") { ev.preventDefault(); el.bar.hidden = false; el.find.focus(); return; }
+        if (ev.key === "Enter" && !el.sug.hidden) { ev.preventDefault(); takeSug(sugIdx); return; }
+      });
+      if (el.find) el.find.addEventListener("input", count);
+      /* the textarea is the editor; the highlighted layer is behind it, so a scroll or a resize has to be
+         carried across rather than assumed */
+      requestAnimationFrame(paint);
+    }
+  }
+
+  function render() {
+    const host = document.getElementById("wsHost");
+    if (!host) return;
+    host.innerHTML = card();
+    wire(host);
+  }
+
+  return { card, wire, render, state, reset: () => { try { LS.set(KEY, fresh()); } catch (e) {} st = null; } };
+})();

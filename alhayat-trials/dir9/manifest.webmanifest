@@ -1,0 +1,10 @@
+{
+  "name": "الحياة",
+  "short_name": "الحياة",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0F1620",
+  "theme_color": "#0F1620",
+  "dir": "rtl",
+  "lang": "ar"
+}

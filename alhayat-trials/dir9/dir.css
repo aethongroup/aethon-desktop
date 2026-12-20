@@ -1,0 +1,72 @@
+
+/* ===================== direction 9 — السينما =====================
+   The screen gives everything up to show one thing big. A dark stage with a single
+   spotlight, minimal chrome, a floating dock. And the lesson is not on the stage:
+   it is a paper page, because reading happens in daylight. That is the direction,
+   not an inversion of it. */
+html[data-dir="9"][data-theme="dark"]{
+  --page:#05070A; --bg:#05070A; --txt:#EEF3F7;
+  --txt-80:rgba(238,243,247,.86); --txt-70:rgba(238,243,247,.70); --txt-55:rgba(238,243,247,.52);
+  --s1:#0C131A; --s2:#0C131A; --s3:#101A22; --s4:#141F28;
+  --glass:#0C131A; --glass-2:#0C131A; --glass-3:#080D12;
+  --hair:#1B2833; --hair-2:#16222D; --line:#1B2833; --line-2:#16222D;
+  --card-shadow:0 26px 60px rgba(0,0,0,.65), inset 0 1px 0 rgba(255,255,255,.05);
+  --raise-shadow:none; --glass-blur:blur(0px); --danger:#FF6B6B;
+}
+html[data-dir="9"][data-theme="light"]{
+  --page:#FBF7F0; --bg:#FBF7F0; --txt:#141210;
+  --txt-80:rgba(20,18,16,.88); --txt-70:rgba(20,18,16,.72); --txt-55:rgba(20,18,16,.58);
+  --s1:#FFFFFF; --s2:#FFFFFF; --s3:#F6F0E6; --s4:#EFE7DA;
+  --glass:#FFFDF9; --glass-2:#FFFDF9; --glass-3:#FFFDF9;
+  --hair:#E7DDCD; --hair-2:#E7DDCD; --line:#E7DDCD; --line-2:#F0E8DB;
+  --card-shadow:0 1px 0 #EFE7DA, 0 14px 30px rgba(90,70,40,.10);
+  --raise-shadow:none; --glass-blur:blur(0px); --danger:#B3261E;
+}
+html[data-dir="9"] body{background:var(--page)}
+html[data-dir="9"] .app{background:var(--page)}
+html[data-dir="9"] .app::before{opacity:0}
+html[data-dir="9"] .app::after{
+  content:""; position:absolute; inset:0; z-index:0; pointer-events:none;
+  background:radial-gradient(58% 34% at 50% 26%, hsl(var(--h) 60% 55% / .16) 0%, transparent 62%),
+             radial-gradient(40% 22% at 80% 78%, hsl(215 90% 60% / .10) 0%, transparent 60%);
+}
+html[data-dir="9"][data-theme="light"] .app::after{
+  background:radial-gradient(60% 30% at 50% 20%, rgba(20,18,16,.04) 0%, transparent 70%);
+}
+html[data-dir="9"] .card,
+html[data-dir="9"] .subcard,
+html[data-dir="9"] .subj,
+html[data-dir="9"] .les,
+html[data-dir="9"] .exq,
+html[data-dir="9"] .st,
+html[data-dir="9"] .sheet,
+html[data-dir="9"] .banner{
+  background:var(--glass); border:1px solid var(--line); border-radius:24px;
+  box-shadow:var(--card-shadow); backdrop-filter:none; -webkit-backdrop-filter:none;
+}
+html[data-dir="9"] .nav{
+  background:var(--glass); border:1px solid var(--line); border-radius:28px;
+  height:58px; bottom:calc(14px + var(--sa-b)); box-shadow:0 18px 40px rgba(0,0,0,.45);
+  backdrop-filter:none; -webkit-backdrop-filter:none;
+}
+html[data-dir="9"] .nav button{border-radius:22px; font-size:9px}
+html[data-dir="9"] .nav button.on{background:transparent; color:var(--accent)}
+html[data-dir="9"] .hd h1{font-weight:800; font-size:30px; letter-spacing:-1px}
+html[data-dir="9"] .lic{letter-spacing:1.4px; text-transform:none}
+html[data-dir="9"] .btn{
+  background:linear-gradient(120deg,var(--accent),var(--accent-strong)); color:#04120F;
+  border-radius:28px; height:56px; font-weight:800; box-shadow:0 10px 30px hsl(var(--h) 60% 50% / .25), 0 4px 0 var(--press, #2A7F72);
+}
+html[data-dir="9"] .btn-sm{background:var(--accent-soft); color:var(--accent); border:1px solid var(--accent-line); border-radius:22px}
+html[data-dir="9"] .chip, html[data-dir="9"] .live{background:var(--s3); border-color:var(--line); color:var(--txt-70)}
+html[data-dir="9"] .live b{color:var(--accent)}
+html[data-dir="9"] .edwrap, html[data-dir="9"] .codecard{
+  background:linear-gradient(180deg,#0C131A,#080D12); border:1px solid var(--line); border-radius:24px;
+  box-shadow:var(--card-shadow);
+}
+html[data-dir="9"][data-theme="light"] .edwrap, html[data-dir="9"][data-theme="light"] .codecard{
+  background:#FFFDF9; border:1px solid var(--line); box-shadow:var(--card-shadow);
+}
+html[data-dir="9"] .sect-h, html[data-dir="9"] .lbl{letter-spacing:1.6px}
+html[data-dir="9"] .av{border-radius:50%}
+html[data-dir="9"] .av.w{background:var(--accent); color:#04120F; border-color:transparent}

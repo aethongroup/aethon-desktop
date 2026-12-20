@@ -1,0 +1,74 @@
+name: Al-Hayat trials - two direction copies, each at its own URL
+# Two trial builds of the room app, one per direction the owner picked: 7 is the colour direction, 9 the
+# cinema direction. Each is a complete copy of the site with its own data-dir, its own title and its own
+# Android package (com.aethon.alhayat.dir7 and .dir9), so neither overwrites the app a person already has.
+#
+# What this publishes is the lane's own bytes: alhayat-trials/<dir>/ is the source that came out of that
+# lane's tarball, and the .apk inside it is the build that came out of that same source. Nothing is rebuilt
+# here - a published trial that was rebuilt by a different toolchain is not the thing that was tested.
+#
+# Each trial gets its own Pages project so neither can overwrite the other, and neither can touch the live
+# alhayat project.
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'dir7, dir9, or empty for both'
+        required: false
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: alhayat-trials-publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The token this job needs, read before it is used
+        run: |
+          set -euo pipefail
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+            echo "COULD-NOT-RUN: CLOUDFLARE_API_TOKEN is not set, so nothing can be published."
+            exit 3
+          fi
+          echo "the token is present; the account is ${CLOUDFLARE_ACCOUNT_ID:?CLOUDFLARE_ACCOUNT_ID is not set}"
+      - name: Publish each trial to its own project
+        run: |
+          set -uo pipefail
+          bad=0
+          for d in dir7 dir9; do
+            if [ -n "${{ inputs.only }}" ] && [ "${{ inputs.only }}" != "$d" ]; then continue; fi
+            src="alhayat-trials/$d"
+            [ -f "$src/index.html" ] || { echo "COULD-NOT-RUN: $src/index.html is not in this tree"; bad=1; continue; }
+            title=$(grep -o '<title>[^<]*</title>' "$src/index.html" | head -1 | sed 's/<[^>]*>//g')
+            echo "== $d: $title"
+            # The project is created once and reused after that; "already exists" is the normal second run.
+            if ! npx --yes wrangler@4 pages project create "alhayat-$d" --production-branch main 2>&1 | tail -3; then
+              echo "   (project create said it could not; continuing only because the deploy below is the real test)"
+            fi
+            npx --yes wrangler@4 pages deploy "$src" --project-name "alhayat-$d" --branch main --commit-dirty=true 2>&1 | tail -8 || bad=1
+          done
+          exit "$bad"
+      - name: Ask each URL what it serves
+        run: |
+          set -uo pipefail
+          bad=0
+          for d in dir7 dir9; do
+            if [ -n "${{ inputs.only }}" ] && [ "${{ inputs.only }}" != "$d" ]; then continue; fi
+            url="https://alhayat-$d.pages.dev"
+            code=$(curl -s -o /tmp/page.html -w '%{http_code}' --max-time 30 "$url/?cb=$RANDOM" || echo 000)
+            title=$(grep -o '<title>[^<]*</title>' /tmp/page.html 2>/dev/null | head -1 | sed 's/<[^>]*>//g')
+            dir=$(grep -o 'data-dir="[0-9]"' /tmp/page.html 2>/dev/null | head -1)
+            apk=$(curl -s -o /dev/null -w '%{http_code} %{size_download}' --max-time 60 -r 0-1023 "$url/alhayat-$d.apk" || echo "000 0")
+            echo "$d: page $code, title '$title', $dir, apk $apk"
+            [ "$code" = "200" ] || { echo "FAIL: $url answered $code"; bad=1; }
+            case "$apk" in 206*|200*) ;; *) echo "FAIL: $url/alhayat-$d.apk answered $apk"; bad=1 ;; esac
+            echo "$url"
+          done
+          exit "$bad"
