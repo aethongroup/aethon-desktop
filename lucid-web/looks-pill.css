@@ -236,3 +236,10 @@ html[data-theme] .voice-card{
    value back and marks the document when it comes back empty; these are the winning values for that case. */
 html.no-colormix .composer{background:var(--bg2) !important}
 html.no-colormix .tools-menu{background:var(--bg2) !important}
+
+/* Two surfaces the forced-engine measurement found still unbacked (the rest of the app's mixes either paint
+   or are already beaten by a plain value - measured, see the sweep report of 16:05):
+   the sidebar's fill is a gradient built from a mix, so it vanishes whole; the composer's small glyph buttons
+   compute rgba(0,0,0,0). Flat values, winning, for the engines the readback marks. */
+html.no-colormix .sidebar{background:var(--bg2) !important}
+html.no-colormix .composer-tools .icon-btn{background:var(--bg2) !important}
