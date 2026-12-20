@@ -262,7 +262,38 @@ jobs:
           test -f /tmp/forge-src/tools/release/build-id.py || { echo "COULD-NOT-RUN: the link to the harness's tools/release did not land, so the stamp has no build-id tool"; exit 3; }
           BUILD_ID_PY="$GITHUB_WORKSPACE/tools/release/build-id.py" node tools/stamp-version.mjs public "$SHA"
           node tests/check-provenance-docs.mjs "$SHA"
+          # THE SERVICE WORKER'S CACHE NAME IS THE SAME FACT AS THE PAGE'S BUILD STAMP, AND IT WAS NOT STAMPED.
+          # Measured 2026-12-20: the deploy stamped the page's meta and version.json to v89ba4b0 and left sw.js on
+          # forge-vbbeb887, so the host served two names for one build. A worker holding the old cache name keeps
+          # serving the old shell - for this release, the old panel - and the payload cut refused to pack the
+          # tree ("sw.js carries vbbeb887 and the tree's own bytes derive v89ba4b0"). One build, one name: sw.js
+          # takes the id the version document names, with the product prefix it has always carried, and the three
+          # are compared here rather than discovered on the host.
+          BUILD=$(node -e 'process.stdout.write(String(require("/tmp/forge-src/public/version.json").build||""))')
+          test -n "$BUILD" || { echo "COULD-NOT-RUN: the stamped version document names no build, so the worker's cache name cannot be set from it"; exit 3; }
+          BARE=${BUILD#forge-}
+          node -e '
+            const fs=require("fs");const id=process.argv[1],bare=process.argv[2];
+            const sw="/tmp/forge-src/public/sw.js";let t=fs.readFileSync(sw,"utf8");
+            const before=(t.match(/const C="([^"]*)"/)||[])[1]||"";
+            t=t.replace(/const C="[^"]*"/,"const C=\""+id+"\"");fs.writeFileSync(sw,t);
+            const idx="/tmp/forge-src/public/index.html";let h=fs.readFileSync(idx,"utf8");
+            h=h.replace(/<meta name="build" content="[^"]*"/,"<meta name=\"build\" content=\""+bare+"\"");
+            fs.writeFileSync(idx,h);
+            console.log(`cache name: ${before} -> ${id}; page stamp -> ${bare}`);
+          ' "forge-$BARE" "$BARE"
+          node -e '
+            const fs=require("fs");
+            const v=JSON.parse(fs.readFileSync("/tmp/forge-src/public/version.json","utf8")).build;
+            const sw=(fs.readFileSync("/tmp/forge-src/public/sw.js","utf8").match(/const C="([^"]*)"/)||[])[1];
+            const meta=(fs.readFileSync("/tmp/forge-src/public/index.html","utf8").match(/<meta name="build" content="([^"]*)"/)||[])[1];
+            if(!v||!sw||!meta) { console.log("COULD-NOT-RUN: one of the three build names could not be read"); process.exit(3); }
+            if(sw!=="forge-"+v||meta!==v) { console.log(`FAIL: three names for one build - version.json ${v}, sw.js ${sw}, page ${meta}`); process.exit(1); }
+            console.log(`one build, three names agree: ${v} / ${sw} / page ${meta}`);
+          '
           cp /tmp/forge-src/public/version.json /tmp/stage/public/version.json
+          cp /tmp/forge-src/public/sw.js /tmp/stage/public/sw.js
+          cp /tmp/forge-src/public/index.html /tmp/stage/public/index.html
           # NOT a diff -r of the two trees: a later step writes build.json and the page's build meta into the
           # STAGE by design, so the stage is not the tree and never was. What this step owns is one file, so it
           # asserts one file: the document wrangler will upload is the document the stamp just wrote.
