@@ -178,6 +178,13 @@ jobs:
           Moved by aethon-desktop .github/workflows/pins-follow-releases.yml, which runs when a release
           publishes and on demand. Only the rows whose route serves a newer tag are touched;
           check-versions.mjs remains the gate a hand pin has to pass."
+          # The concurrency group above serialises this workflow against itself, and that is not enough: a
+          # run that started before another push landed still holds a stale tree, and on 2026-12-20 at 01:50
+          # this step was rejected as non-fast-forward for exactly that reason. Rebase onto what main is now,
+          # then push. A rejected push here is a red that says nothing about the pins.
+          git pull --rebase --autostash origin main
+          # If the rebase found this change already on main, there is nothing left to push and push says so
+          # rather than failing; a push that has work lands it on top of what main is now.
           git push origin HEAD:main
 
       - name: Derive site-datum's install pins from the card routes
@@ -207,6 +214,13 @@ jobs:
           publishes and on demand. This tree serves datumhq.pages.dev; aethongroup/datumhq feeds the
           datum-dl door and is committed in the same run. Only the rows whose route serves a newer tag
           are touched; check-versions.mjs remains the gate a hand pin has to pass."
+          # The concurrency group above serialises this workflow against itself, and that is not enough: a
+          # run that started before another push landed still holds a stale tree, and on 2026-12-20 at 01:50
+          # this step was rejected as non-fast-forward for exactly that reason. Rebase onto what main is now,
+          # then push. A rejected push here is a red that says nothing about the pins.
+          git pull --rebase --autostash origin main
+          # If the rebase found this change already on main, there is nothing left to push and push says so
+          # rather than failing; a push that has work lands it on top of what main is now.
           git push origin HEAD:main
       - name: Every secret this run needed was read through the guard
         if: always()
