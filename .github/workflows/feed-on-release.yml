@@ -96,7 +96,13 @@ concurrency:
   # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
   # deploy that never re-runs leaves the tree ahead of the site.
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # FALSE, AND FOR THE SAME REASON THE PROBE GOT THE SAME CHANGE (measured 2026-12-20). This job waits on the
+  # publisher it dispatches, which is minutes, while releases land continuously - so a newer arrival kept cancelling
+  # the run in flight. Two runs in this chain completed cancelled at 12:54 and 12:56Z after the probe's own group was
+  # already fixed, which is what pointed here: the probe's group is false and the probe still showed cancelled, because
+  # a THIRD arrival displaces a merely pending run - and this workflow's true was cancelling the other half outright.
+  # A feed refresh that is cancelled mid-flight has refreshed nothing; a newer arrival can simply run after it.
+  cancel-in-progress: false
 jobs:
   refresh:
     runs-on: ubuntu-latest
