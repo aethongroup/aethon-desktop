@@ -79,7 +79,50 @@ jobs:
         with:
           node-version: '22'
 
+      # THE CHEAP QUESTION FIRST. This job's expensive step is the generation below: it reads the whole
+      # release feed and writes a tree, on a workflow that runs 215 times a day (measured 2026-12-20:
+      # 176 dispatches from the publishing lanes plus 39 schedule runs). Almost every one of those runs
+      # answers "nothing has moved" - and it answers it after paying for a full generation.
+      #
+      # Two documents can answer it first: the live feed says when it was generated, and the release
+      # list says when the newest downloadable release was published. If nothing downloadable was
+      # published after the live feed was generated, the feed cannot be behind, and there is nothing to
+      # generate, compare or dispatch. That is tools/release/feed-freshness.mjs's own rule, used for the
+      # question it was written to answer rather than only for the deploy race.
+      #
+      # What this does not do: it does not decide a feed is fresh when it cannot read the stamp. A live
+      # feed with no readable generated moment, or a release list that cannot be read, falls through to
+      # the full path exactly as before - the cheap answer is only allowed to be a skip when it is a
+      # measurement, never when it is a guess.
+      - name: Has anything been published since the live feed was generated?
+        id: gate
+        env:
+          SITE: https://datum-dl.pages.dev
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+          if ! curl -sS --max-time 20 "$SITE/versions.json" -o /tmp/live-gate.json; then
+            echo "the live feed could not be fetched, so this run takes the full path"
+            exit 0
+          fi
+          if ! gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" > /tmp/releases-gate.json 2>/tmp/releases-gate.err; then
+            echo "the release list could not be read ($(tail -1 /tmp/releases-gate.err 2>/dev/null || echo no reason)), so this run takes the full path"
+            exit 0
+          fi
+          node --input-type=module -e '
+            import { newerThanFeed } from "./tools/release/feed-freshness.mjs";
+            import { readFileSync, appendFileSync } from "node:fs";
+            const live = JSON.parse(readFileSync("/tmp/live-gate.json", "utf8"));
+            const releases = JSON.parse(readFileSync("/tmp/releases-gate.json", "utf8"));
+            const v = newerThanFeed(releases, live.generated || "");
+            if (!v.measurable) { console.log("no readable generated stamp in the live feed (" + v.why + "), so this run takes the full path"); process.exit(0); }
+            console.log("live feed generated " + live.generated + "; releases published since: " + v.newer.length + (v.newer.length ? " (" + v.newer.map(r => r.tag).join(", ") + ")" : ""));
+            if (v.newer.length === 0) { appendFileSync(process.env.GITHUB_OUTPUT, "skip=true\n"); console.log("nothing downloadable was published after the live feed was generated - no generation, no comparison, no dispatch"); }
+          '
+
       - name: Generate the feeds from the release feed
+        if: steps.gate.outputs.skip != 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         # --allow-dropped-fields because this generation is a probe, never a publish: it exists to
@@ -93,6 +136,7 @@ jobs:
         run: node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --allow-dropped-fields --no-check-links --check-sample 1
 
       - name: Every row names the newest release that can serve it
+        if: steps.gate.outputs.skip != 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         # The row-level invariant, on a schedule rather than only inside a deploy. The site job asserts it
@@ -107,6 +151,7 @@ jobs:
 
       - name: Is the live feed behind the release feed?
         id: behind
+        if: steps.gate.outputs.skip != 'true'
         env:
           SITE: https://datum-dl.pages.dev
         run: |
@@ -137,7 +182,7 @@ jobs:
           echo "this run's two answers: behind=$(grep -E '^behind=' "$GITHUB_OUTPUT" | tail -1 | cut -d= -f2) freshness=$FRESHNESS"
 
       - name: Ask the download page to regenerate and deploy
-        if: steps.behind.outputs.behind == 'true'
+        if: steps.gate.outputs.skip != 'true' && steps.behind.outputs.behind == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -217,6 +262,7 @@ jobs:
           echo "the publisher run $id succeeded, so the feed this run asked for was published"
 
       - name: Is the edge serving the newest release at all?
+        if: steps.gate.outputs.skip != 'true'
         # Freshness, not a second read-back. The read-back answers "did this deploy land", and it only
         # runs when a deploy runs. On 2026-12-11 the edge sat on a generation from 00:05:18 for two
         # hours while four publisher runs came and went: three failed for reasons that had nothing to do
@@ -359,12 +405,14 @@ jobs:
           esac
 
       - name: Restore the last route walk
+        if: steps.gate.outputs.skip != 'true'
         uses: actions/cache@v4
         with:
           path: .audit-state
           key: route-audit-${{ github.run_id }}
           restore-keys: route-audit-
       - name: Decide whether the router must be walked this run
+        if: steps.gate.outputs.skip != 'true'
         id: audit_gate
         run: |
           want=$(node -e "const j=require('./downloads/versions.json');process.stdout.write((j.generated||'')+'|'+(j.generator||''))")
@@ -382,6 +430,7 @@ jobs:
             echo "SKIPPED: the feed is unchanged and was walked $((age/60)) minutes ago, so no route was walked this run. A skip is not a pass and says nothing about the router."
           fi
       - name: What do the two hosts actually answer on /latest? (read-only, reports only)
+        if: steps.gate.outputs.skip != 'true'
         # Two hosts answer /latest/<product>/<os> and they are not the same object: the Worker
         # (the Worker host, DL_WORKER_HOST) resolves live against the release list, and datum-dl.pages.dev
         # serves a static _redirects snapshot frozen at the last regeneration. On 2026-12-11 a lane read the
@@ -410,12 +459,14 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node tools/release/edge-route-audit.mjs --feed downloads
       - name: Record that this feed has been walked
+        if: steps.gate.outputs.skip != 'true'
         if: always() && steps.audit_gate.outputs.walk == 'yes'
         run: |
           mkdir -p .audit-state
           node -e "const j=require('./downloads/versions.json');process.stdout.write((j.generated||'')+'|'+(j.generator||''))" > .audit-state/digest
           date -u +%s > .audit-state/walked_at
       - name: The live feed is not behind when this job ends
+        if: steps.gate.outputs.skip != 'true'
         # The dispatch step above can end green without publishing anything: when a regeneration is
         # already queued or running it prints "skip" and exits 0. That skip is right about content - the
         # queued run carries the newer releases - but it leaves a green that means "someone else is on
