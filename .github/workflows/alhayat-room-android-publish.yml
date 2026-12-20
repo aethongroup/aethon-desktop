@@ -176,6 +176,20 @@ jobs:
           echo "id=$ID" >> "$GITHUB_OUTPUT"
           echo "the room web tree this package bundles is $ID"
 
+      # TWO REFUSALS BEFORE A SINGLE BYTE IS BUILT, because both failures on 2026-12-20 were silent until the
+      # end: three cuts ran a tree that predated the split of version.json into a web number and an APK pointer
+      # and collided on every push, and a stale dispatch could have written a pointer BELOW the one the host
+      # serves - which offers a phone an older build as an update and nobody sees it.
+      - name: This tree can build a pointer, and the pointer can only move forward
+        run: |
+          set -euo pipefail
+          SERVED=$(curl -fsS -m 20 "https://alhayat-room.aethongroup.workers.dev/version.json" 2>/dev/null || echo '{}')
+          echo "the host currently serves: ${SERVED}"
+          node tools/release/cut-preflight.mjs \
+            --version-file alhayat-room/app/version.json \
+            --pointer alhayat-room/app/apk.json \
+            --served "$SERVED"
+
       - name: Build the release APK
         if: ${{ inputs.feed_only != true }}
         working-directory: alhayat-room-android-src

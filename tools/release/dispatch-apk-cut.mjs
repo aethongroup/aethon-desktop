@@ -194,7 +194,12 @@ async function readRoute(url) {
 // ---- the dispatch ----------------------------------------------------------------------------------------
 async function dispatch({ repo, workflow, inputs, token, dryRun, derivedFrom }) {
   const url = `${API}/repos/${repo}/actions/workflows/${workflow}/dispatches`;
-  const body = JSON.stringify({ ref: 'main', inputs });
+  /* THE CUT BUILDS THE COMMIT THE SITE DEPLOYED, not whatever main is when a runner picks it up. On 2026-12-20
+     three cuts ran trees that were minutes older than the deploy that asked for them, and one of them predated
+     the split of the pointer file, so it wrote the old file and collided on every push. A dispatch names the sha
+     it means and the workflow runs from it; the tree's own number is already in the inputs, and now the tree
+     itself is too. */
+  const body = JSON.stringify({ ref: values.tree || 'main', inputs });
   const pair = `${inputs.version ?? '(no version input)'}${inputs.version_code ? ' / ' + inputs.version_code : ''}`;
   const shown = derivedFrom ? `${pair}, derived as ${derivedFrom}` : pair;
   if (dryRun) {
