@@ -19,6 +19,20 @@ REPO="${GITHUB_REPOSITORY:-aethongroup/aethon-desktop}"
 HOURS=24
 ONLY=""
 
+# RETIRED PRODUCT FAMILIES - A DECISION, NOT A GAP (retired 2026-12-20, main's ruling).
+# A product family is retired when the product stopped shipping from that tag family, not when one of its
+# platforms is late. omniverse-desktop-v* is the family CORTEX used before it became cortex-desktop-v*: the
+# last release on it is omniverse-desktop-v5.6.0 (2026-12-01), its current line is cortex-desktop-v5.87.x,
+# and every 5.x cut on the old family deliberately carries no macOS build - the v5.2.0 and v5.6.0 release
+# notes both end "No macOS build", and their assets are Windows Setup plus Linux AppImage and deb. Its mac
+# dmgs stop at v3.1.1 because nothing was ever asked to build one after that, which is a leg nobody ran and
+# not a leg that failed. Keeping the row would demand a build for a family nobody ships from.
+#
+# A RETIRED FAMILY IS NAMED ON EVERY RUN, never dropped in silence: a row that disappears without a sentence
+# is the same as a row that was never there, and the next person cannot tell a decision from an oversight.
+# Retire a family here only with a date and a reason, and only when the product has moved to another family.
+RETIRED="omniverse"
+
 while [ $# -gt 0 ]; do
   case "$1" in
     --repo) REPO="$2"; shift 2;;
@@ -77,9 +91,20 @@ judge() { # releases-json hours [only-product]
     return 3
   fi
   local failed=0 seen=0 product platform mine_date mine_tag newest_date newest_tag gap
+  local retired_seen=""
   while IFS=' ' read -r product platform mine_date mine_tag newest_date newest_tag; do
     [ -z "${product:-}" ] && continue
     if [ -n "$only" ] && [ "$product" != "$only" ]; then continue; fi
+    case " $RETIRED " in
+      *" $product "*)
+        # Named once per product, and never counted as a pass or as a failure: a retired family is neither.
+        case " $retired_seen " in
+          *" $product "*) ;;
+          *) retired_seen="$retired_seen $product"
+             echo "  RETIRED $product: this tag family is retired, so its platforms are not expected to move (see RETIRED in tools/release/platform-freshness.sh)" ;;
+        esac
+        continue;;
+    esac
     seen=$((seen+1))
     gap=$(hours_between "$mine_date" "$newest_date")
     if [ -z "$gap" ]; then
@@ -139,8 +164,35 @@ if [ "${SELFTEST:-no}" = yes ]; then
   if printf '%s' "$out" | grep -qE 'nur/(mac|linux|windows)'; then
     echo "selftest FAILED: an android-only product was asked about a platform it never shipped (got: $out)"; fails=$((fails+1))
   fi
+  # A retired family: its mac three days behind must not fail the run, and the run must say it is retired.
+  L5='[
+    {"tag_name":"omniverse-desktop-v5.6.0","draft":false,"published_at":"2026-12-01T20:39:31Z","assets":[{"name":"OMNIVERSE-Setup.exe"},{"name":"OMNIVERSE-Linux-x86_64.AppImage"}]},
+    {"tag_name":"omniverse-desktop-v3.1.1","draft":false,"published_at":"2026-11-30T09:43:30Z","assets":[{"name":"OMNIVERSE-macOS-arm64.dmg"}]},
+    {"tag_name":"forge-android-v1.0.47","draft":false,"published_at":"2026-12-19T02:09:28Z","assets":[{"name":"FORGE-Android-1.0.47-release.apk"}]},
+    {"tag_name":"forge-desktop-v1.0.47","draft":false,"published_at":"2026-12-19T02:40:00Z","assets":[{"name":"FORGE-Setup.exe"}]}
+  ]'
+  out=$(judge "$L5" 24 ""); rc=$?
+  [ "$rc" = 0 ] || { echo "selftest FAILED: a retired family's late platform was refused (rc=$rc, $out)"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'RETIRED omniverse' || { echo "selftest FAILED: the retired family is not named (got: $out)"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'PASS forge/windows' || { echo "selftest FAILED: a live product beside a retired one was not judged (got: $out)"; fails=$((fails+1)); }
+  # A list where EVERY family is retired has nothing live to compare, and that is COULD NOT LOOK rather
+  # than a pass: the retirement must never turn "nothing was compared" into a green fleet.
+  L5b='[
+    {"tag_name":"omniverse-desktop-v5.6.0","draft":false,"published_at":"2026-12-01T20:39:31Z","assets":[{"name":"OMNIVERSE-Setup.exe"}]},
+    {"tag_name":"omniverse-desktop-v3.1.1","draft":false,"published_at":"2026-11-30T09:43:30Z","assets":[{"name":"OMNIVERSE-macOS-arm64.dmg"}]}
+  ]'
+  out=$(judge "$L5b" 24 ""); rc=$?
+  [ "$rc" = 3 ] || { echo "selftest FAILED: an all-retired list was not COULD NOT LOOK (rc=$rc, $out)"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'RETIRED omniverse' || { echo "selftest FAILED: the all-retired list does not name the retirement (got: $out)"; fails=$((fails+1)); }
+  # And the retirement is not a blanket silence: a live product behind is still refused in the same list.
+  L6='[
+    {"tag_name":"forge-android-v1.0.47","draft":false,"published_at":"2026-12-19T02:09:28Z","assets":[{"name":"FORGE-Android-1.0.47-release.apk"}]},
+    {"tag_name":"forge-desktop-v1.0.42","draft":false,"published_at":"2026-12-14T11:44:29Z","assets":[{"name":"FORGE-Setup.exe"}]}
+  ]'
+  out=$(judge "$L6" 24 ""); rc=$?
+  [ "$rc" = 1 ] || { echo "selftest FAILED: a live product behind was not refused alongside the retirement (rc=$rc, $out)"; fails=$((fails+1)); }
   if [ "$fails" -gt 0 ]; then echo "selftest FAILED: $fails case(s)"; exit 1; fi
-  echo "selftest passed: a platform two days behind is refused and named, a platform an hour behind passes and is named, a draft-only list is COULD NOT LOOK, and an android-only product is never asked about mac, linux or windows"
+  echo "selftest passed: a platform two days behind is refused and named, a platform an hour behind passes and is named, a draft-only list is COULD NOT LOOK, an android-only product is never asked about mac, linux or windows, a retired family is named and not judged, a live product behind is still refused beside it, and an all-retired list is COULD NOT LOOK rather than a pass"
   exit 0
 fi
 
