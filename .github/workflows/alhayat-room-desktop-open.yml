@@ -1,0 +1,81 @@
+name: Al-Hayat Room desktop - open the built app, pass the door, photograph the room
+
+# The desktop release had no proof that opening it reaches the room. On 2026-12-19 1.5.37 was built, signed and
+# published with no lessons in the package, and every leg was green: a build leg proves an installer was produced,
+# not that the app opens into the room. The Android lane has had the equivalent walk since the night the phone
+# froze; this is the same proof for the computer.
+#
+# It runs the PUBLISHED AppImage, not a build of the tree, because the artifact that needs proving is the one a
+# person downloads. Linux is where this is cheap: a virtual display and no installer. Windows and macOS are not
+# opened here - there is no runner that can install and launch a signed .exe or .dmg and photograph it - and a
+# release that says "built" for those two is telling the truth rather than assuming.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'the published desktop version to open (1.5.38)'
+        required: true
+        type: string
+      timeout_seconds:
+        description: 'how long the app gets to show its page before the proof gives up'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  open:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: The published AppImage, by its release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p app
+          gh release download "alhayat-room-desktop-v$VERSION" --repo "${{ github.repository }}" \
+            --pattern '*.AppImage' --dir app
+          ls -l app
+          test -n "$(ls app/*.AppImage 2>/dev/null)" || { echo "FAIL: the release carries no AppImage, so there is nothing to open"; exit 1; }
+          sha256sum app/*.AppImage | tee app/sha256.txt
+          chmod +x app/*.AppImage
+
+      - name: Open it, pass the door, and photograph the room
+        env:
+          WAIT: ${{ inputs.timeout_seconds }}
+        run: |
+          set -uo pipefail
+          # What an Electron app needs on a bare runner: a display, a sandbox that tolerates running as root, and
+          # the shared libraries it links against.
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libfuse2 libnss3 libatk1.0-0 libatk-bridge2.0-0 libgtk-3-0 libasound2t64 libgbm1 >/dev/null 2>&1 \
+            || sudo apt-get install -y -qq xvfb libfuse2 libnss3 libatk1.0-0 libatk-bridge2.0-0 libgtk-3-0 libasound2 libgbm1 >/dev/null
+          mkdir -p shots
+          xvfb-run -a -s "-screen 0 1440x900x24" bash -c '
+            set -uo pipefail
+            ./app/*.AppImage --appimage-extract-and-run --no-sandbox --remote-debugging-port=9333 > /tmp/app.log 2>&1 &
+            APP=$!
+            python3 tools/desktop/open-proof.py --port 9333 --out shots --wait "'"$WAIT"'" --frame 01-room.png
+            RC=$?
+            kill $APP 2>/dev/null || true
+            echo "--- the app'"'"'s own log, last 40 lines"
+            tail -40 /tmp/app.log || true
+            exit $RC
+          '
+
+      - name: Keep the frame, whatever happened
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alhayat-room-desktop-open
+          path: shots/
+          if-no-files-found: warn
+          retention-days: 14
