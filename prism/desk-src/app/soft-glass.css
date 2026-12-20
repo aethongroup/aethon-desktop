@@ -337,3 +337,13 @@ html :is(#topbar #btnExport, #transport #btnPlay, button.accent):is(:disabled,[a
   html :is(#topbar #btnExport, #transport #btnPlay, button.accent) {transition:none!important;}
   html :is(#topbar #btnExport, #transport #btnPlay, button.accent):active:not(:disabled):not([aria-disabled="true"]) {transform:none!important;}
 }
+
+
+/* ---------- color-mix that does not compute ----------
+   On an engine that cannot compute a color-mix the selected tab loses its accent ring AND its fill, because
+   both are mixes and a value that fails at computed-value time takes no value at all (see
+   tools/release/css-color-mix.md; a plain declaration before the mix rescues nothing).
+   colormix-probe.js reads one value back before the first paint and sets html.no-colormix when it comes back
+   empty. The flat fill is the unselected tab's own colour, so the selected one still reads as a surface and
+   the ring still names the accent. */
+html.no-colormix #tabs button.on { background: rgba(44,35,58,.62) !important; border-color: var(--acc1) !important }
