@@ -128,10 +128,8 @@
         "repo": "aethongroup/forge",
         "workflow": "deploy.yml"
       },
-      "note": "Its cut takes version, version_code, publish and whether to run the gate, and the tree carries only the version: aethongroup/forge's VERSION is the string 1.0.47 and no file in that repository holds a versionCode (searched, 0 hits). So the code is the caller's value, not the tree's, and this is not wired: guessing one would either refuse at the cut's rising-code gate or ship a build that installs as something else.",
-      "needs": [
-        "version_code"
-      ]
+      "note": "Its cut takes version and version_code, and since 2026-12-20 both come from the trees rather than from the caller: aethongroup/forge carries VERSION.json beside VERSION with {version, versionCode} (19f18e2), aethon-desktop's forge-android-src/AndroidManifest.xml carries the same pair, and forge-android.yml reads both and FAILS when the two disagree, printing each pair (b629fd6df). Proved on run 50621859193: 'tree says: versionName=1.0.47 versionCode=10047' and 'product repo says: version=1.0.47 versionCode=10047', with no version_code input given. That run then stopped on the spent-number gate, correctly - forge-android-v1.0.47 was already published - so no package reading exists yet at a version after this change; the first cut after the next real bump is where one will. Nothing about the number now lives in whoever dispatches.",
+      "ready": true
     },
     "alhayat-room": {
       "repo": "aethongroup/aethon-desktop",
