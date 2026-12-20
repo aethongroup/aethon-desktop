@@ -3247,13 +3247,18 @@ fi
 MARK_AT=$(sed -n 's/.*mark: the opening mark is first drawn .*clock=elapsedRealtime at=\([0-9][0-9]*\).*/\1/p' /tmp/almahdy-cold-log.txt 2>/dev/null | tail -1 || true)
 SPLASH_REL_AT=$(sed -n 's/.*reveal: the platform splash is released .*clock=elapsedRealtime at=\([0-9][0-9]*\).*/\1/p' /tmp/almahdy-cold-log.txt 2>/dev/null | tail -1 || true)
 PAGE_BUILD=$(sed -n 's/.*page build \([^ ]*\) .*/\1/p' /tmp/almahdy-cold-log.txt 2>/dev/null | tail -1 || true)
+# The mode travels in the mark line itself, so the number and the conditions of its own launch are one
+# sentence: a gap followed by a list of the four combinations that were measured leaves a reader guessing
+# which one the number came from, and it gets read as covering all four (2026-12-20).
+# no-fail: printed as ${MARK_MODE:-unread} in the line below; an empty value is the app not having said it
+MARK_MODE=$(sed -n 's/.*mark: the opening mark is first drawn .*app-mode=\([a-z]*\).*/\1/p' /tmp/almahdy-cold-log.txt 2>/dev/null | tail -1 || true)
 DEVICE_MODEL=$(adb shell getprop ro.product.model 2>/dev/null | tr -d '\r' || true)
 if [ -n "${MARK_AT:-}" ] && [ -n "${SPLASH_REL_AT:-}" ]; then
   OPEN_GAP=$((SPLASH_REL_AT - MARK_AT))
   if [ "$OPEN_GAP" -lt 0 ]; then
-    echo "opening: IMPOSSIBLE ORDER - the app stamped its opening mark at $MARK_AT and the splash release at $SPLASH_REL_AT, $((0 - OPEN_GAP)) ms BEFORE it: the mark line is written before the paint it names, so this reading is a fault in the marker and not a measurement of the opening. Device ${DEVICE_MODEL:-unread}, API $(device_sdk), page ${PAGE_BUILD:-unread}; app-mode: the mode proof above measured it in all four combinations (no/dk, no/lt, yes/dk, yes/lt)"
+    echo "opening: IMPOSSIBLE ORDER - the app stamped its opening mark at $MARK_AT and the splash release at $SPLASH_REL_AT, $((0 - OPEN_GAP)) ms BEFORE it: the mark line is written before the paint it names, so this reading is a fault in the marker and not a measurement of the opening. Device ${DEVICE_MODEL:-unread}, API $(device_sdk), page ${PAGE_BUILD:-unread}; app-mode ${MARK_MODE:-unread}"
   else
-    echo "opening: the app's own mark was drawn at $MARK_AT and the platform splash was released at $SPLASH_REL_AT, ${OPEN_GAP} ms later. Device ${DEVICE_MODEL:-unread}, API $(device_sdk), page ${PAGE_BUILD:-unread}; app-mode: the mode proof above measured it in all four combinations (no/dk, no/lt, yes/dk, yes/lt). NO BOUND IS SET YET - this reading is what the bound will be set from, and the fault it will catch is the splash outliving the mark, so the bound goes above this value with a stated margin"
+    echo "opening: the app's own mark was drawn at $MARK_AT and the platform splash was released at $SPLASH_REL_AT, ${OPEN_GAP} ms later. Device ${DEVICE_MODEL:-unread}, API $(device_sdk), page ${PAGE_BUILD:-unread}; app-mode ${MARK_MODE:-unread}. NO BOUND IS SET YET - this reading is what the bound will be set from, and the fault it will catch is the splash outliving the mark, so the bound goes above this value with a stated margin"
   fi
 else
   echo "opening: not measured from inside this launch (mark at=${MARK_AT:-none}, release at=${SPLASH_REL_AT:-none}). The app that writes the mark line ships in 1.0.31; a build without it cannot answer this row, and this line is not a pass"
