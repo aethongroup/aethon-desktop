@@ -748,8 +748,21 @@ async function brain(env, body, ctx) {
       if (voice && hard) {
         const raw = await readSseText(r);
         const cp = computePass(raw);
-        const bad = unverifiedFigures(cp.text, cp.log, lastU && lastU.content);
-        const tag = ' compute=' + (cp.log.length ? cp.log.slice(0, 6).join(',') : 'none') + (bad.length ? ' UNVERIFIED=' + bad.join(',') : '');
+        const given = restatement(cp.text);
+        const refused = cp.log.some(l => /=REFUSED$/.test(l));
+        const bad = unverifiedFigures(cp.text, cp.log, lastU && lastU.content, given);
+        const tag = ' compute=' + (cp.log.length ? cp.log.slice(0, 6).join(',') : 'none') +
+                    (given ? ' given="' + given.slice(0, 120) + '"' : '') +
+                    (bad.length ? ' UNVERIFIED=' + bad.join(',') : '');
+        /* A bracket never ships. If the parser could not evaluate one, the answer is not sent at all:
+           markup in a spoken answer is worse than no answer, and a figure guessed around it is worse
+           still. The computed values that did evaluate are kept in the header so the failure is visible. */
+        if (refused) {
+          const arRef = /[\u0600-\u06FF]/.test(String(lastU ? lastU.content : ''));
+          return sseTextOf(arRef ? 'مش قادر أحسب الجزء ده بشكل موثوق، فمش هخمّن. جرّب تسألني بطريقة تانية.'
+                                 : 'I could not work that part out reliably, so I will not guess it. Ask me another way.',
+                           label + tag + ' REFUSED=shipped-nothing');
+        }
         return sseTextOf(cp.text, label + tag);
       }
       return sseOf(r, label);
@@ -802,8 +815,38 @@ function arithEval(src) {
   const s = String(src);
   let i = 0;
   const ws = () => { while (i < s.length && /\s/.test(s[i])) i++; };
-  const num = () => { ws(); const m = /^\d+(\.\d+)?/.exec(s.slice(i)); if (!m) throw new Error('num'); i += m[0].length; return parseFloat(m[0]); };
-  const factor = () => { ws(); if (s[i] === '(') { i++; const v = expr(); ws(); if (s[i] !== ')') throw new Error('paren'); i++; return v; } if (s[i] === '-') { i++; return -factor(); } return num(); };
+  /* 47d is forty-seven days: the d is a unit marker and nothing else. A bare d is a refusal. */
+  const num = () => { ws(); const m = /^\d+(\.\d+)?/.exec(s.slice(i)); if (!m) throw new Error('num'); i += m[0].length; if (s[i] === 'd') i++; return parseFloat(m[0]); };
+  /* round(x) and round(x, n) are the only names this parser knows. A whitelist of one function is
+     still a whitelist: anything else is a refusal, so a model cannot reach a call through it. */
+  const ident = () => {
+    ws();
+    /* date(2026-03-03) is a day number, and adding days to it is plain integer arithmetic, so the
+       calendar stays inside the same no-eval parser. The result is formatted back as a date by
+       computePass, which is the only place that knows the value is a day rather than a quantity. */
+    const dm = /^date\s*\(\s*(\d{4})-(\d{2})-(\d{2})\s*\)/.exec(s.slice(i));
+    if (dm) {
+      i += dm[0].length;
+      const y = +dm[1], mo = +dm[2], da = +dm[3];
+      const t = Date.UTC(y, mo - 1, da);
+      const back = new Date(t);
+      if (back.getUTCFullYear() !== y || back.getUTCMonth() !== mo - 1 || back.getUTCDate() !== da) throw new Error('date');
+      return Math.round(t / 86400000);
+    }
+    const m = /^round\s*\(/.exec(s.slice(i));
+    if (!m) return null;
+    i += m[0].length;
+    const v = expr();
+    ws();
+    let digits = 0;
+    if (s[i] === ',') { i++; digits = num(); ws(); }
+    if (s[i] !== ')') throw new Error('round-paren');
+    i++;
+    if (!(digits >= 0 && digits <= 6)) throw new Error('round-digits');
+    const f = Math.pow(10, digits);
+    return Math.round(v * f) / f;
+  };
+  const factor = () => { ws(); const r = ident(); if (r !== null) return r; if (s[i] === '(') { i++; const v = expr(); ws(); if (s[i] !== ')') throw new Error('paren'); i++; return v; } if (s[i] === '-') { i++; return -factor(); } return num(); };
   const term = () => { let v = factor(); for (;;) { ws(); const c = s[i]; if (c === '*' || c === '/' || c === '%') { i++; const r = factor(); v = c === '*' ? v * r : c === '/' ? v / r : v % r; } else return v; } };
   function expr() { let v = term(); for (;;) { ws(); const c = s[i]; if (c === '+' || c === '-') { i++; const r = term(); v = c === '+' ? v + r : v - r; } else return v; } }
   const v = expr(); ws();
@@ -813,20 +856,42 @@ function arithEval(src) {
 }
 /* Every [[expression]] becomes its value. The log keeps the expression and the value, so a wrong
    number can be traced to the arithmetic or to the model in one look. */
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+function dayToDate(days) {
+  const d = new Date(days * 86400000);
+  const iso = d.toISOString().slice(0, 10);
+  return iso + ' (' + WEEKDAYS[d.getUTCDay()] + ')';
+}
 function computePass(text) {
   const log = [];
   const out = String(text).replace(/\[\[([^\[\]]{1,160})\]\]/g, (m, e) => {
-    try { const v = arithEval(e); const r = Math.round(v * 1e6) / 1e6; log.push(e.trim() + '=' + r); return String(r); }
-    catch (err) { log.push(e.trim() + '=REFUSED'); return m; }
+    try {
+      const v = arithEval(e);
+      if (/date\s*\(/.test(e)) { const ds = dayToDate(v); log.push(e.trim() + '=' + ds); return ds; }
+      const r = Math.round(v * 1e6) / 1e6; log.push(e.trim() + '=' + r); return String(r);
+    }
+    /* A bracket the parser refuses is never shipped as markup: the person would see or hear [[...]].
+       The expression stays, without its brackets, and the log says REFUSED so the answer is not read as
+       computed. */
+    catch (err) { log.push(e.trim() + '=REFUSED'); return e.trim(); }
   });
   return { text: out, log };
 }
 /* The numbers the answer states that the compute step did not produce. A figure over 100 that is in
    neither the evaluated results nor the question is the shape of a sum done in the model's head. */
-function unverifiedFigures(text, log, question) {
+function restatement(text) {
+  /* The model restates what it was given before it computes: quantities, rates, dates. It goes in the
+     log because a wrong setup with correct arithmetic reads as more trustworthy than either alone, and
+     the only defence is being able to see the setup next to the sums. */
+  const first = String(text || '').split(/(?<=[.!?])\s/)[0] || '';
+  return first.trim().slice(0, 240);
+}
+function unverifiedFigures(text, log, question, given) {
   const got = new Set();
   log.forEach(l => { const v = l.split('=')[1]; if (v && v !== 'REFUSED') got.add(v); });
-  const q = String(question || '').replace(/,/g, '');
+  /* A figure the question or the restatement already states is an input, not an unverified result.
+     Flagging an input is how a flag teaches everyone to ignore it. */
+  const q = (String(question || '') + ' ' + String(given || '')).replace(/,/g, '');
   const seen = new Set();
   (String(text).replace(/,/g, '').match(/\d+(\.\d+)?/g) || []).forEach(n => {
     const v = parseFloat(n);
