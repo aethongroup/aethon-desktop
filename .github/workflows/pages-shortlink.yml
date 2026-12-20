@@ -18,6 +18,10 @@ on:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    # No timeout meant a hung job sat 'in progress' and looked like a job working
+    # (tools/ci/lint-job-timeouts.py). This one is a UI measurement over a handful of pages;
+    # 20 minutes is several times the longest run it has ever had.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
