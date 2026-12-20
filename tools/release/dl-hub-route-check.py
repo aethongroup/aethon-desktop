@@ -120,17 +120,26 @@ PROVEN = {}
 
 # --- shared sources of truth -------------------------------------------------------------
 def _not_on_page():
-    """The exclusion reasons, from the one file that holds them.
+    """The exclusion reasons, from the file that now holds them.
 
-    page-version-check.py owns NOT_ON_PAGE and the reasons are main's words (2026-12-15 23:02 EET).
-    Importing it here rather than copying the list keeps one source: a product added to the site, or
-    removed from it, is decided in one place and both checks follow.
+    Until 2026-12-20 these came from page-version-check.py's NOT_ON_PAGE constant, imported by loading
+    that script as a module. When that constant became a read of tools/release/unlisted-products.json,
+    this import returned an empty dict - the module-level name was gone - and this check started
+    requiring a page row for every product the feed carries, including the five that are off the page on
+    purpose. An import that silently yields {} is worse than a hard failure: it turned one source of
+    truth into none, and the only reason it was noticed is that this check prints "no row for" instead
+    of passing quietly. So it reads the file directly now, and refuses a file it cannot parse rather
+    than treating that as "nothing is unlisted".
     """
-    path = pathlib.Path(__file__).with_name("page-version-check.py")
-    spec = importlib.util.spec_from_file_location("page_version_check", path)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return dict(getattr(mod, "NOT_ON_PAGE", {}) or {})
+    path = pathlib.Path(__file__).with_name("unlisted-products.json")
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    entries = doc.get("products")
+    if not isinstance(entries, list):
+        raise SystemExit(f"COULD-NOT-MEASURE: {path} carries no products array, so which products are deliberately off the page was not measured")
+    missing = [e for e in entries if not (isinstance(e, dict) and e.get("product") and e.get("reason") and e.get("since"))]
+    if missing:
+        raise SystemExit(f"COULD-NOT-MEASURE: {len(missing)} unlisted entry(ies) carry no product, reason and since: {missing[0]!r}")
+    return {str(e["product"]): str(e["reason"]) for e in entries}
 
 
 NOT_ON_PAGE = _not_on_page()
