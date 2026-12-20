@@ -81,8 +81,43 @@ def main():
               % (a.port, a.wait))
         return 3
 
+    READY = """(function(){
+      var v=document.getElementById('view');
+      return JSON.stringify({door: !!document.getElementById('nameBtn'),
+        viewLen: v ? String(v.innerHTML||'').trim().length : -1,
+        ready: document.readyState});
+    })()"""
+
     try:
         ws = WS(target['webSocketDebuggerUrl'], timeout=60)
+
+        # THE PAGE IS NOT READY WHEN IT SAYS IT LOADED. The first dispatch pressed the door the same second the
+        # socket reported "page finished loading" and the page had no button yet - "the door has no button on this
+        # page" - which is a race, not a finding about the app. So the proof waits until the door is actually on
+        # the page (or something is drawn), and only then fills and presses it.
+        ready_deadline = time.time() + a.wait
+        seen = {}
+        while time.time() < ready_deadline:
+            ws.send(json.dumps({'id': 0, 'method': 'Runtime.evaluate',
+                                'params': {'expression': READY, 'returnByValue': True}}))
+            while True:
+                msg = json.loads(ws.recv())
+                if msg.get('id') == 0:
+                    break
+            raw = ((msg.get('result') or {}).get('result') or {}).get('value')
+            try:
+                seen = json.loads(raw or '{}')
+            except Exception:
+                seen = {}
+            if seen.get('door') or (isinstance(seen.get('viewLen'), int) and seen['viewLen'] > 0):
+                print('the page is up: %s' % json.dumps(seen, ensure_ascii=False))
+                break
+            time.sleep(1)
+        else:
+            print('COULD-NOT-RUN: the app never drew a door or a view within %ds (last reading %s), so nothing was '
+                  'pressed' % (a.wait, json.dumps(seen, ensure_ascii=False)))
+            return 3
+
         ws.send(json.dumps({'id': 1, 'method': 'Runtime.evaluate',
                             'params': {'expression': PRESS, 'awaitPromise': True, 'returnByValue': True}}))
         while True:
