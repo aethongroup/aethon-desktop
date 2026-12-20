@@ -179,10 +179,16 @@ adb_t exec-out screencap -p > "$OUT/02-settings.png" 2>/dev/null
 # Preview button is centred at about (539,741) there, which is (724,995) in device pixels.
 # The Voice panel first, always: a measured coordinate is a point on THAT panel, and run 50571318475 tapped
 # 724,995 while Settings was still on General, which is a different screen with the same size.
-if TAPV=$(find_node "=voice"); then
+if TAPV=$(tap_first "=voice" "voice tab"); then
   echo "voice tab: $TAPV"
   set -- $TAPV; adb_t shell input tap "$1" "$2"; sleep 3
   adb_t exec-out screencap -p > "$OUT/02b-voice.png" 2>/dev/null
+else
+  # Run 50613131800 tapped 724,987 with the sheet still on General: the tab lookup gave up on its first look
+  # and the coordinate was then applied to a panel it was never measured on. A measured point is only a point
+  # on its own screen, so the panel has to be seen to be open before any preview tap.
+  adb_t exec-out screencap -p > "$OUT/02b-voice.png" 2>/dev/null
+  cannot "the Voice panel did not open, so the measured preview coordinate would be a blind tap on whatever panel is showing"
 fi
 if [ -n "$PREV_X" ] && [ -n "$PREV_Y" ]; then
   TAPP="$PREV_X $PREV_Y preview-by-coordinate"
