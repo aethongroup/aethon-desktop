@@ -132,5 +132,6 @@
   "de::Navigation": "class: loanword; ruled: fleet; Navigation is the German word for the same thing and German software uses it unchanged, so the pack is right to keep it.",
   "fr::Notifications": "class: loanword; ruled: fleet; notifications is the French plural for the same thing, spelled identically, so the pack is right to keep it.",
   "de::Video": "class: loanword; ruled: fleet; Video is the German word for the same thing, so the pack is right to keep it.",
-  "de::3-2-1 countdown": "class: loanword; ruled: fleet; Countdown is the German noun for the same thing (der Countdown), so the pack keeps the word German already uses rather than inventing a compound."
+  "de::3-2-1 countdown": "class: loanword; ruled: fleet; Countdown is the German noun for the same thing (der Countdown), so the pack keeps the word German already uses rather than inventing a compound.",
+  "de::Ding": "class: loanword; ruled: fleet; Ding is also the German word for the sound of a bell, so the sound-effect chip reads right to a German reader even though Ding alone means thing; kept as the sound's name, ruled by main 2026-12-20."
 }

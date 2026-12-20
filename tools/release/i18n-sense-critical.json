@@ -1,0 +1,482 @@
+{
+  "_note": "Sense-critical keys: the cells whose meaning a translator can get plausibly wrong, so that a pack can be grammatical, correctly spelled and still name the wrong thing. Each key carries one approved word per enforced language and the sense that word has to carry. The gate fails when a pack disagrees with the pinned word, and refuses to run when a key it enforces has no pinned word for a language whose pack carries that key. Grown from the txSale finding of 2026-12-20, where seven packs rendered a discount badge as salt, a hall, a salad, sand, lard and Tuesday. A pin is a ruling, not a translation memory: change one by changing the file, with the reason in the commit.",
+  "enforced": [
+    "es",
+    "fr",
+    "de",
+    "pt",
+    "it",
+    "ru",
+    "tr",
+    "hi",
+    "id",
+    "ja",
+    "ko",
+    "zh-CN",
+    "gl"
+  ],
+  "keys": {
+    "SALE": {
+      "sense": "A badge announcing a price cut on a video. Not salt, not a room, not a salad, not Tuesday.",
+      "pinned": {
+        "es": "OFERTA",
+        "fr": "SOLDES",
+        "de": "ANGEBOT",
+        "pt": "PROMOÇÃO",
+        "it": "SALDI",
+        "ru": "СКИДКА",
+        "tr": "İNDİRİM",
+        "hi": "सेल",
+        "id": "DISKON",
+        "ja": "セール",
+        "ko": "할인",
+        "zh-CN": "特价",
+        "gl": "OFERTA"
+      },
+      "verified": [
+        "es",
+        "fr",
+        "de",
+        "pt",
+        "it",
+        "ru",
+        "tr",
+        "hi",
+        "id",
+        "ja",
+        "ko",
+        "zh-CN",
+        "gl"
+      ],
+      "carried": []
+    },
+    "Settings": {
+      "sense": "The screen where the app's own options live; the noun a menu entry names.",
+      "pinned": {
+        "es": "Configuración",
+        "fr": "Paramètres",
+        "de": "Einstellungen",
+        "pt": "Configurações",
+        "it": "Impostazioni",
+        "ru": "Настройки",
+        "tr": "Ayarlar",
+        "hi": "सेटिंग्स",
+        "id": "Pengaturan",
+        "ja": "設定",
+        "ko": "설정",
+        "zh-CN": "设置",
+        "gl": "Configuración"
+      },
+      "verified": [
+        "es",
+        "fr",
+        "de",
+        "pt",
+        "it"
+      ],
+      "carried": [
+        "ru",
+        "tr",
+        "hi",
+        "id",
+        "ja",
+        "ko",
+        "zh-CN",
+        "gl"
+      ]
+    },
+    "Mute": {
+      "sense": "Silence this track's audio, and the state of being silenced.",
+      "pinned": {
+        "es": "Silenciar",
+        "fr": "Muet",
+        "de": "Stumm",
+        "pt": "Mudo",
+        "it": "Muto",
+        "ru": "Отключить звук",
+        "tr": "Sessiz",
+        "hi": "म्यूट करें",
+        "id": "Bisu",
+        "ja": "ミュート",
+        "ko": "음소거",
+        "zh-CN": "静音",
+        "gl": "Silenciar"
+      },
+      "verified": [
+        "es",
+        "fr",
+        "de",
+        "pt",
+        "it"
+      ],
+      "carried": [
+        "ru",
+        "tr",
+        "hi",
+        "id",
+        "ja",
+        "ko",
+        "zh-CN",
+        "gl"
+      ]
+    },
+    "Crop": {
+      "sense": "Cut the picture to a smaller frame. Not the same act as trimming time.",
+      "pinned": {
+        "es": "Recortar",
+        "fr": "Recadrer",
+        "de": "Zuschneiden",
+        "pt": "Cortar",
+        "it": "Ritaglia",
+        "ru": "Обрезка",
+        "tr": "Kırp",
+        "hi": "क्रॉप करें",
+        "id": "Pangkas",
+        "ja": "切り抜き",
+        "ko": "자르기",
+        "zh-CN": "裁剪",
+        "gl": "Recortar"
+      },
+      "verified": [
+        "es",
+        "fr",
+        "de",
+        "pt",
+        "it"
+      ],
+      "carried": [
+        "ru",
+        "tr",
+        "hi",
+        "id",
+        "ja",
+        "ko",
+        "zh-CN",
+        "gl"
+      ]
+    },
+    "Export": {
+      "sense": "Write a finished file out of the app.",
+      "pinned": {
+        "es": "Exportar",
+        "fr": "Exporter",
+        "de": "Exportieren",
+        "pt": "Exportar",
+        "it": "Esporta",
+        "ru": "Экспорт",
+        "tr": "Dışa aktar",
+        "hi": "एक्सपोर्ट करें",
+        "id": "Ekspor",
+        "ja": "エクスポート",
+        "ko": "내보내기",
+        "zh-CN": "导出",
+        "gl": "Exportar"
+      },
+      "verified": [
+        "es",
+        "fr",
+        "de",
+        "pt",
+        "it"
+      ],
+      "carried": [
+        "ru",
+        "tr",
+        "hi",
+        "id",
+        "ja",
+        "ko",
+        "zh-CN",
+        "gl"
+      ]
+    },
+    "Delete": {
+      "sense": "Remove this item for good.",
+      "pinned": {
+        "es": "Eliminar",
+        "fr": "Supprimer",
+        "de": "Löschen",
+        "pt": "Excluir",
+        "it": "Elimina",
+        "ru": "Удалить",
+        "tr": "Sil",
+        "hi": "हटाएँ",
+        "id": "Hapus",
+        "ja": "削除",
+        "ko": "삭제",
+        "zh-CN": "删除",
+        "gl": "Eliminar"
+      },
+      "verified": [
+        "es",
+        "fr",
+        "de",
+        "pt",
+        "it"
+      ],
+      "carried": [
+        "ru",
+        "tr",
+        "hi",
+        "id",
+        "ja",
+        "ko",
+        "zh-CN",
+        "gl"
+      ]
+    },
+    "Duplicate": {
+      "sense": "Make a copy of this item: an imperative on a button, not a past participle.",
+      "pinned": {
+        "es": "Duplicar",
+        "fr": "Dupliquer",
+        "de": "Duplizieren",
+        "pt": "Duplicar",
+        "it": "Duplica",
+        "ru": "Дублировать",
+        "tr": "Çoğalt",
+        "hi": "डुप्लिकेट",
+        "id": "Duplikat",
+        "ja": "複製",
+        "ko": "복제",
+        "zh-CN": "重复",
+        "gl": "Duplicar"
+      },
+      "verified": [
+        "es",
+        "fr",
+        "de",
+        "pt",
+        "it"
+      ],
+      "carried": [
+        "ru",
+        "tr",
+        "hi",
+        "id",
+        "ja",
+        "ko",
+        "zh-CN",
+        "gl"
+      ]
+    },
+    "Undo": {
+      "sense": "Reverse the last action.",
+      "pinned": {
+        "es": "Deshacer",
+        "fr": "Annuler",
+        "de": "Rückgängig machen",
+        "pt": "Desfazer",
+        "it": "Annulla",
+        "ru": "Отменить",
+        "tr": "Geri al",
+        "hi": "पूर्ववत करें",
+        "id": "Urungkan",
+        "ja": "元に戻す",
+        "ko": "실행 취소",
+        "zh-CN": "撤消",
+        "gl": "Desfacer"
+      },
+      "verified": [
+        "es",
+        "fr",
+        "de",
+        "pt",
+        "it"
+      ],
+      "carried": [
+        "ru",
+        "tr",
+        "hi",
+        "id",
+        "ja",
+        "ko",
+        "zh-CN",
+        "gl"
+      ]
+    },
+    "Redo": {
+      "sense": "Reapply the action that was undone.",
+      "pinned": {
+        "es": "Rehacer",
+        "fr": "Refaire",
+        "de": "Wiederholen",
+        "pt": "Refazer",
+        "it": "Rifare",
+        "ru": "Повторить",
+        "tr": "Yinele",
+        "hi": "पुनः करें",
+        "id": "Ulangi",
+        "ja": "やり直し",
+        "ko": "다시 실행",
+        "zh-CN": "重做",
+        "gl": "Refacer"
+      },
+      "verified": [
+        "es",
+        "fr",
+        "de",
+        "pt",
+        "it"
+      ],
+      "carried": [
+        "ru",
+        "tr",
+        "hi",
+        "id",
+        "ja",
+        "ko",
+        "zh-CN",
+        "gl"
+      ]
+    },
+    "Split": {
+      "sense": "Cut one clip into two at the playhead.",
+      "pinned": {
+        "es": "Dividir",
+        "fr": "Diviser",
+        "de": "Trennen",
+        "pt": "Dividir",
+        "it": "Dividi",
+        "ru": "Разрезать",
+        "tr": "Böl",
+        "hi": "विभाजित करें",
+        "id": "Pisahkan",
+        "ja": "分割",
+        "ko": "분할",
+        "zh-CN": "分割",
+        "gl": "Dividir"
+      },
+      "verified": [
+        "es",
+        "fr",
+        "de",
+        "pt",
+        "it"
+      ],
+      "carried": [
+        "ru",
+        "tr",
+        "hi",
+        "id",
+        "ja",
+        "ko",
+        "zh-CN",
+        "gl"
+      ]
+    },
+    "Record": {
+      "sense": "Capture from the microphone or the screen.",
+      "pinned": {
+        "es": "Grabar",
+        "fr": "Enregistrer",
+        "de": "Aufnehmen",
+        "pt": "Gravar",
+        "it": "Registra",
+        "ru": "Запись",
+        "tr": "Kaydet",
+        "hi": "रिकॉर्ड करें",
+        "id": "Rekam",
+        "ja": "録画",
+        "ko": "녹화",
+        "zh-CN": "录制",
+        "gl": "Gravar"
+      },
+      "verified": [
+        "es",
+        "fr",
+        "de",
+        "pt",
+        "it"
+      ],
+      "carried": [
+        "ru",
+        "tr",
+        "hi",
+        "id",
+        "ja",
+        "ko",
+        "zh-CN",
+        "gl"
+      ]
+    },
+    "Play / Pause": {
+      "sense": "Start and stop playback of the timeline: two verbs, in that order.",
+      "pinned": {
+        "es": "Reproducir / Pausa",
+        "fr": "Lecture / Pause",
+        "de": "Wiedergabe / Pause",
+        "pt": "Reproduzir / Pausar",
+        "it": "Riproduci / Pausa",
+        "ru": "Воспроизвести / Пауза",
+        "tr": "Oynat / Duraklat",
+        "hi": "चलाएँ / रोकें",
+        "id": "Putar / Jeda",
+        "ja": "再生 / 一時停止",
+        "ko": "재생 / 일시정지",
+        "zh-CN": "播放 / 暂停",
+        "gl": "Reproducir / Pausa"
+      },
+      "verified": [
+        "es",
+        "fr",
+        "de",
+        "pt",
+        "it"
+      ],
+      "carried": [
+        "ru",
+        "tr",
+        "hi",
+        "id",
+        "ja",
+        "ko",
+        "zh-CN",
+        "gl"
+      ]
+    },
+    "Undo / Redo": {
+      "sense": "The pair, in that order.",
+      "pinned": {
+        "es": "Deshacer / Rehacer",
+        "fr": "Annuler / Rétablir",
+        "de": "Rückgängig / Wiederholen",
+        "pt": "Desfazer / Refazer",
+        "it": "Annulla / Ripeti",
+        "ru": "Отменить / Повторить",
+        "tr": "Geri al / Yinele",
+        "hi": "पूर्ववत / फिर से करें",
+        "id": "Urungkan / Ulangi",
+        "ja": "元に戻す / やり直し",
+        "ko": "실행 취소 / 다시 실행",
+        "zh-CN": "撤销 / 重做",
+        "gl": "Desfacer / Refacer"
+      },
+      "verified": [
+        "es",
+        "fr",
+        "de",
+        "pt",
+        "it"
+      ],
+      "carried": [
+        "ru",
+        "tr",
+        "hi",
+        "id",
+        "ja",
+        "ko",
+        "zh-CN",
+        "gl"
+      ]
+    }
+  },
+  "composites": {
+    "Undo / Redo": [
+      "Undo",
+      "Redo"
+    ]
+  },
+  "_provenance": "Every pinned cell carries where its word came from. verified: the word was chosen for the sense and checked against it. carried: the word was copied from what the pack already carried, which freezes it, mistake and all. The gate enforces both; --report prints the carried count per key, and the carried ones are reviewed one key at a time until none are left. A pin in neither list is a COULD-NOT-RUN, so provenance cannot be left out by omission.",
+  "_composites": "A key built out of other keys must use the words the pack uses for those keys. Reported, not failed: three of the thirteen packs name redo differently in the pair and alone (fr Refaire/Rétablir, it Rifare/Ripeti, hi पुनः करें/फिर से करें), and telling a synonym from a mistake needs a reader."
+}

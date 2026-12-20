@@ -53,6 +53,32 @@ jobs:
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
 
+      - name: No pack names the wrong thing where a word is pinned
+        shell: bash
+        # Its own step, blocking, and ahead of everything that costs an emulator. A pack can be
+        # grammatical, correctly spelled and still name the wrong thing: on 2026-12-20 the discount badge
+        # read "Tuesday" in Turkish, "sand" in Chinese, "salad" in Indonesian and "of lard" in Russian.
+        # Every check that compares strings passed those, because each one is a real word. It runs before
+        # the identical-cell step below so that a red count there cannot hide whether the pins agree.
+        run: node tools/release/i18n-sense-critical.mjs --packs prism/desk-src/app/i18n
+
+      - name: English nobody has ruled, counted and not blocking
+        shell: bash
+        # Report arrangement on purpose: the twelve enforced languages carry 89 cells of untranslated debt,
+        # and a step that is red on every run is a step people learn to skip. Exit 1 is the debt and is
+        # announced; exit 3 is could-not-run - no dictionary, no allowlist, nothing read - and still fails
+        # the job, because "I was never able to look" must never be reported as "I looked and it is fine".
+        run: |
+          set +e
+          node tools/release/i18n_english_identical.mjs prism/desk-src/app
+          code=$?
+          set -e
+          if [ "$code" = 1 ]; then
+            echo "::warning::identical-cell debt counted above; not blocking this run"
+            exit 0
+          fi
+          exit "$code"
+
       - name: Take the published APK
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
