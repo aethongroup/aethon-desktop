@@ -124,6 +124,18 @@ const RECT_JS = `
     return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2), count: rows.length };
   })()
 `;
+/* The theme this run is about. The halo probe above ends by switching themes, so a run that does not pin
+   the theme measures whichever one it was left in - and a sheet that is opaque white is a different
+   surface from the same sheet in dark. Pinned here, before anything is read. */
+const THEME = (process.argv.includes('--theme') ? process.argv[process.argv.indexOf('--theme') + 1] : 'dark');
+const themed = await ev(`(() => {
+  const t = ${JSON.stringify(THEME)};
+  try { if (typeof S !== 'undefined' && S.theme !== t) { S.theme = t; if (typeof save === 'function') save(); } } catch (e) {}
+  document.documentElement.setAttribute('data-theme', t);
+  try { if (typeof applyTheme === 'function') applyTheme(); } catch (e) {}
+  return { theme: document.documentElement.getAttribute('data-theme'), stored: (typeof S !== 'undefined' && S.theme) || null };
+})()`);
+cnm('THEME ' + JSON.stringify(themed));
 const rect = await ev(RECT_JS);
 if (!rect || rect.err) { cnm('COULD-NOT-RUN: ' + (rect && rect.err) + ', so no preview was tapped'); process.exit(3); }
 cnm('preview buttons: ' + rect.count + ', tapping at ' + rect.x + ',' + rect.y);
