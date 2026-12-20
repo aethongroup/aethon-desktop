@@ -12,82 +12,79 @@ name: Al-Hayat Room Android - one retry for a cut that died on a fetch
 # Nothing retried it. The deploy that dispatched it had finished long before, so the feed stayed a version behind
 # with nobody to notice, and the parity check stayed red for a reason that had nothing to do with the app.
 #
-# This is the smallest thing that closes that hole: ONE retry, only when the failure is the build step and its log
-# names a dependency that could not be resolved, and only on attempt 1. It re-runs the same run rather than
-# dispatching a new one, so the retry cannot drift to a different version pair, and the loop guard is the attempt
-# number itself - attempt 2 that fails the same way stops and says where the fix belongs.
+# ONE retry, and only for that shape: the build step, a log that names an unresolvable artifact, and attempt 1.
+#
+# WHY A SWEEP AND NOT workflow_run. The first version of this file listened for the cut workflow completing, and it
+# worked for exactly one run - the one dispatched by hand with a personal access token - and never again. A cut
+# dispatched by a deploy is dispatched with the repository's GITHUB_TOKEN, and GitHub does not create workflow runs
+# from events caused by GITHUB_TOKEN: the completion of such a run raises no workflow_run event. That is precisely
+# the case this file exists for, so the trigger could not be an event. The sweep asks the API instead, and it says
+# how many failed cuts it examined, so "nothing was retried" can never be confused with "nothing ran".
 #
 # tools/release/cut-retry-decision.py holds the decision and its self-test; this file only supplies the facts.
 
 on:
-  workflow_run:
-    workflows: ["Al-Hayat Room Android - build, sign and publish"]
-    types: [completed]
+  schedule:
+    # Every fifteen minutes. A failed cut waits at most this long for its one retry.
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
 
 permissions:
   contents: read
   actions: write
 
 concurrency:
-  # One retry per failed run, whatever else fires.
-  group: cut-retry-${{ github.event.workflow_run.id }}
+  group: cut-retry-sweep
   cancel-in-progress: false
 
 jobs:
   retry:
-    if: github.event.workflow_run.conclusion == 'failure'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
-      - name: This repository, at the commit this retry runs from
+      - name: This repository, at the commit this sweep runs from
         uses: actions/checkout@v4
 
-      - name: Which step failed, and what the log says
-        id: facts
+      - name: Every recent failed cut, and the one retry each may have
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RUN_ID: ${{ github.event.workflow_run.id }}
           API: https://api.github.com
-        run: |
-          set -euo pipefail
-          JOBS=$(curl -sSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
-            "$API/repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs")
-          JOB=$(printf '%s' "$JOBS" | jq -r '[.jobs[] | select(.conclusion=="failure")][0].id // empty')
-          STEP=$(printf '%s' "$JOBS" | jq -r '[.jobs[] | select(.conclusion=="failure")][0].steps[] | select(.conclusion=="failure") | .name' | head -1)
-          if [ -z "$JOB" ] || [ -z "$STEP" ]; then
-            echo "COULD-NOT-RUN: the run's jobs do not name a failing job and step, so whether this is a fetch is unknown. Nothing is retried."
-            exit 3
-          fi
-          echo "failing step: $STEP"
-          echo "step=$STEP" >> "$GITHUB_OUTPUT"
-          curl -sSL -H "Authorization: Bearer $GH_TOKEN" "$API/repos/$GITHUB_REPOSITORY/actions/jobs/$JOB/logs" -o "$RUNNER_TEMP/job.log"
-          echo "log bytes: $(wc -c < "$RUNNER_TEMP/job.log")"
-
-      - name: One retry, or none, and say which
-        id: decide
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RUN_ID: ${{ github.event.workflow_run.id }}
-          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
-          STEP: ${{ steps.facts.outputs.step }}
-          API: https://api.github.com
+          WORKFLOW: alhayat-room-android-publish.yml
+          WINDOW_MINUTES: '90'
         run: |
           set -uo pipefail
-          # The runner runs this step under bash -e, so a decision that exits non-zero would end the step before the
-          # exit code could be read - which is what happened on the first real fire (run 50644239582): the decision
-          # said NO RETRY and the job still went red with exit 4. The code is captured instead of propagated.
-          code=0
-          python3 tools/release/cut-retry-decision.py --step "$STEP" --log "$RUNNER_TEMP/job.log" --attempt "$ATTEMPT" || code=$?
-          if [ "$code" -eq 0 ]; then
-            curl -sS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
-              "$API/repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/rerun-failed-jobs" -o /dev/null -w 'rerun HTTP %{http_code}\n'
-            echo "The retry is the same run, so it keeps the version pair it was dispatched with."
-            exit 0
-          fi
-          if [ "$code" -eq 4 ]; then
-            echo "No retry. This is left as it stands."
-            exit 0
-          fi
-          # 5 is "the retry already happened and failed the same way"; 3 is a source this could not read. Both are
-          # meant to be seen, so this job goes red and names what to do next.
-          exit "$code"
+          CUT="$GITHUB_REPOSITORY/actions/workflows/$WORKFLOW"
+          NOW=$(date -u +%s)
+          RUNS=$(curl -sSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "$API/repos/$GITHUB_REPOSITORY/actions/workflows/$WORKFLOW/runs?status=failure&per_page=20")
+          EXAMINED=0
+          RETRIED=0
+          STOPPED=0
+          for ROW in $(printf '%s' "$RUNS" | jq -r '.workflow_runs[] | "\(.id):\(.run_attempt):\(.created_at)"'); do
+            ID=${ROW%%:*}; REST=${ROW#*:}; ATTEMPT=${REST%%:*}; CREATED=${REST#*:}
+            AGE=$(( (NOW - $(date -u -d "$CREATED" +%s)) / 60 ))
+            [ "$AGE" -le "$WINDOW_MINUTES" ] || continue
+            EXAMINED=$((EXAMINED + 1))
+            JOBS=$(curl -sSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              "$API/repos/$GITHUB_REPOSITORY/actions/runs/$ID/jobs")
+            JOB=$(printf '%s' "$JOBS" | jq -r '[.jobs[] | select(.conclusion=="failure")][0].id // empty')
+            STEP=$(printf '%s' "$JOBS" | jq -r '[.jobs[] | select(.conclusion=="failure")][0].steps[] | select(.conclusion=="failure") | .name' | head -1)
+            if [ -z "$JOB" ] || [ -z "$STEP" ]; then
+              echo "COULD-NOT-RUN: run $ID (attempt $ATTEMPT) names no failing job and step, so whether it is a fetch is unknown. Nothing is retried for it."
+              continue
+            fi
+            curl -sSL -H "Authorization: Bearer $GH_TOKEN" "$API/repos/$GITHUB_REPOSITORY/actions/jobs/$JOB/logs" -o "$RUNNER_TEMP/job-$ID.log"
+            code=0
+            python3 tools/release/cut-retry-decision.py --step "$STEP" --log "$RUNNER_TEMP/job-$ID.log" --attempt "$ATTEMPT" || code=$?
+            if [ "$code" -eq 0 ]; then
+              curl -sS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+                "$API/repos/$GITHUB_REPOSITORY/actions/runs/$ID/rerun-failed-jobs" -o /dev/null -w "run $ID: rerun HTTP %{http_code}\n"
+              RETRIED=$((RETRIED + 1))
+            elif [ "$code" -eq 5 ] || [ "$code" -eq 3 ]; then
+              STOPPED=$((STOPPED + 1))
+            fi
+          done
+          echo "examined $EXAMINED failed cut run(s) created in the last $WINDOW_MINUTES minutes; retried $RETRIED; stopped on $STOPPED"
+          # 5 means a retry already happened and failed the same way, 3 means a source this could not read. Both are
+          # meant to be seen, so the job goes red and names what to do next. Everything else is quiet on purpose.
+          [ "$STOPPED" -eq 0 ] || exit 5
