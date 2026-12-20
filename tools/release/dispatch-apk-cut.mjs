@@ -23,6 +23,7 @@
 // EXIT: 0 dispatched (or dry-run printed the body), 2 refused (unmapped, incomplete, bad value), 3 could not
 //       run (no token, or the API could not be reached) - which is not a verdict on the product.
 import { readFileSync, existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -47,7 +48,7 @@ const couldNotRun = (msg) => { console.error(msg); process.exit(3); };
 // the site was deployed from: the deploy proved this payload live, so these three describe the thing that just
 // landed. A value typed by the caller would be a second copy of the release number, which is the fault the
 // version-single-source regression exists to catch.
-function treeValues(file, entry = {}) {
+function treeValues(file, entry = {}, productName = 'this product') {
   if (!existsSync(file)) refuse(`REFUSED: no version file at ${file}, so this cannot name the payload that landed. Nothing was dispatched.`);
   let j;
   try { j = JSON.parse(readFileSync(file, 'utf8')); }
@@ -78,10 +79,32 @@ function treeValues(file, entry = {}) {
     versionCode = derived;
     derivedFrom = `${m[1]}*10000 + ${m[2]}*100 + ${m[3]}`;
   }
+  /* THE PAGE IS THE OTHER PLACE THIS NUMBER IS COMPUTED, and on 2026-12-20 the two disagreed in production:
+     the deploy's dispatch paired 1.5.41 with the previous release's code while the page inside the package
+     derived 10541, and the publish preflight refused it. Deriving the code here fixes the dispatch; it does not
+     prove the page agrees, because the page's pair is computed by tools/apk-version.sh from the page's own
+     stamps. So when a product names the page its cut wraps, the pair is read from that page too and a
+     disagreement is a refusal: one number, two computations, and neither is allowed to win silently. */
+  let pagePair = null;
+  if (entry.page) {
+    if (!existsSync(entry.page)) {
+      refuse(`REFUSED: ${productName} names ${entry.page} as the page its cut wraps, and that page is not in this tree. A dispatch now would ask for a package built from a page nobody built. Nothing was dispatched.`);
+    }
+    let out;
+    try { out = execFileSync('bash', ['tools/apk-version.sh', entry.page], { encoding: 'utf8' }).trim(); }
+    catch (e) { refuse(`REFUSED: tools/apk-version.sh could not derive a version from ${entry.page} (${String(e.stderr || e.message).trim().split('\n')[0]}). Nothing was dispatched.`); }
+    const m = /^([0-9]+)\s+(.+)$/.exec(out);
+    if (!m) refuse(`REFUSED: tools/apk-version.sh answered "${out}" for ${entry.page}, which is not "<versionCode> <versionName>". Nothing was dispatched.`);
+    pagePair = { versionCode: m[1], version: m[2] };
+    if (pagePair.version !== version || (versionCode !== '' && String(pagePair.versionCode) !== String(versionCode))) {
+      refuse(`REFUSED: ${file} names ${version}${versionCode === '' ? '' : ' / ' + versionCode} and the page the cut wraps, ${entry.page}, derives ${pagePair.version} / ${pagePair.versionCode}. One number, two computations, and they disagree - so this will not pick one. Nothing was dispatched.`);
+    }
+  }
   return {
     version,
     versionCode,
     derivedFrom,
+    pagePair,
     build: j.build ?? j.fingerprint ?? ''
   };
 }
@@ -262,6 +285,18 @@ if (has('--self-test')) {
   if (r.code !== 2 || !/contradicts itself about one number/.test(r.out) || !/derives 10541 from 1\.5\.41/.test(r.out)) {
     failures.push(`a feed naming 1.5.41 beside 10540 was not refused as self-contradictory: ${r.out}`);
   }
+  // THE PAGE IS THE SECOND COMPUTATION OF THE SAME NUMBER. A dispatch that derives its own code and never looks
+  // at the page can still hand the publish a pair the page refuses - which is what happened on 2026-12-20, one
+  // step later than this file. These two cases are the ones that would have caught it here.
+  const page = (name, v) => { const p = join(tmp, name); writeFileSync(p, `<!-- alhayat-web-${v} -->\n<meta name="build" content="alhayat-room-web-${v}">\n`); return p; };
+  const agreePage = page('agree.html', '1.5.41');
+  r = run(['alhayat-room', '--version-file', feed, '--page', agreePage, '--tree', 'deadbeef', '--dry-run']);
+  if (r.code !== 0 || !r.out.includes('"version_code":"10541"')) failures.push(`a page that agrees with the feed was not read as the same pair: ${r.out}`);
+  const disagreePage = page('disagree.html', '1.5.40');
+  r = run(['alhayat-room', '--version-file', feed, '--page', disagreePage, '--tree', 'deadbeef', '--dry-run']);
+  if (r.code !== 2 || !/two computations, and they disagree/.test(r.out) || !/derives 1\.5\.40 \/ 10540/.test(r.out)) {
+    failures.push(`a page deriving a different pair than the feed was not refused: ${r.out}`);
+  }
   // And the same file, with the real network stub, must post nothing at all - a refusal is not a decision to send.
 
   // the release guard's five answers, decided without a network: decideRelease is a plain function above, so
@@ -338,7 +373,7 @@ if (has('--self-test')) {
   srv.close();
 
   if (failures.length) { for (const f of failures) console.error('SELF-TEST FAIL ' + f); process.exit(1); }
-  say('SELF-TEST OK: against a stub API, a public release posts nothing and no release posts exactly one dispatch carrying the tree\'s own version, code and stamp; the release guard skips a public release, dispatches for a draft, for no release and for an unreadable body, and refuses a token GitHub refuses; a mapped product fills every input from its own version file, an unmapped product is refused by name, a product whose cut needs values the table does not hold is refused with that list, a version file without a versionCode is refused, a missing version file is refused, and a version_code that is not a number is refused; and for a product whose version file is a feed, the code is derived from the version it names and printed with its arithmetic, a feed that names 1.5.41 beside versionCode 10540 is refused as contradicting itself and posts nothing, and the derived pair is what reaches the wire. Nothing was dispatched by any of these.');
+  say('SELF-TEST OK: against a stub API, a public release posts nothing and no release posts exactly one dispatch carrying the tree\'s own version, code and stamp; the release guard skips a public release, dispatches for a draft, for no release and for an unreadable body, and refuses a token GitHub refuses; a mapped product fills every input from its own version file, an unmapped product is refused by name, a product whose cut needs values the table does not hold is refused with that list, a version file without a versionCode is refused, a missing version file is refused, and a version_code that is not a number is refused; and for a product whose version file is a feed, the code is derived from the version it names and printed with its arithmetic, a feed that names 1.5.41 beside versionCode 10540 is refused as contradicting itself and posts nothing, and the derived pair is what reaches the wire; and a product that names the page its cut wraps has that page read too, so a page deriving a different pair than the feed is refused with both pairs named rather than dispatched. Nothing was dispatched by any of these.');
   process.exit(0);
 }
 
@@ -358,7 +393,13 @@ if (!entry.values) {
     + `Nothing was dispatched. ${entry.note || ''}`.trim());
 }
 const versionFile = resolve(flag('--version-file') ?? 'VERSION.json');
-const values = treeValues(versionFile, entry);
+/* WHICH PAGE IS THIS DISPATCH'S PAGE. The cross-check runs when the version file is the product's own - the
+   deploy running in the tree it just built - or when a caller names a page with --page, which is how the
+   disagreement is proved without a build. A fixture handing in a synthetic version file is describing a tree
+   that is not this checkout, so this checkout's page says nothing about it and is not consulted. */
+const ownVersionFile = entry.version_file && resolve(versionFile) === resolve(entry.version_file);
+const pagePath = flag('--page') ?? (ownVersionFile ? entry.page : null);
+const values = treeValues(versionFile, { ...entry, page: pagePath }, product);
 values.tree = flag('--tree') ?? process.env.GITHUB_SHA ?? '';
 const inputs = fill(entry.values, values, product, versionFile);
 
