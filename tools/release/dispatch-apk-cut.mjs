@@ -191,6 +191,32 @@ async function readRoute(url) {
   }
 }
 
+// ---- one cut at a time ----------------------------------------------------------------------------------
+// A cut takes minutes; a web deploy takes seconds. Every deploy dispatched its own cut, so the cuts queued
+// behind each other while the site kept moving: measured 2026-12-20 at 18:08Z, the room had one cut in
+// progress, one pending, the site on 1.5.52 and the newest published APK on 1.5.51. A queue of cuts is a
+// queue of releases nobody has been offered, and each one is a red parity line while it waits.
+//
+// So a deploy does not add a second cut to a product that already has one running. The version this deploy
+// served is not lost: the next deploy after that cut publishes dispatches the newest version, and the pair it
+// sends is read from the tree at that moment, not from this one. That is a deliberate skip of intermediate
+// versions rather than a pile of them.
+async function cutInFlight({ repo, workflow, token, dryRun }) {
+  if (dryRun) { say(`DRY RUN: would read ${API}/repos/${repo}/actions/workflows/${workflow}/runs first`); return null; }
+  try {
+    const res = await fetch(`${API}/repos/${repo}/actions/workflows/${workflow}/runs?per_page=10`, {
+      headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'user-agent': 'aethon-dispatch-apk-cut' }
+    });
+    if (res.status !== 200) return null;
+    const body = await res.json().catch(() => null);
+    const runs = (body && body.workflow_runs) || [];
+    const live = runs.find((r) => r.status === 'queued' || r.status === 'in_progress' || r.status === 'pending' || r.status === 'waiting');
+    return live ? { id: live.id, status: live.status } : null;
+  } catch (e) {
+    return null;
+  }
+}
+
 // ---- the dispatch ----------------------------------------------------------------------------------------
 async function dispatch({ repo, workflow, inputs, token, dryRun, derivedFrom }) {
   const url = `${API}/repos/${repo}/actions/workflows/${workflow}/dispatches`;
@@ -355,7 +381,14 @@ if (has('--self-test')) {
   let releaseBody = JSON.stringify({ draft: false, tag_name: 'eon-android-v1.12.31' });
   let routeStatus = 200;
   let routeBody = JSON.stringify({ version: '1.12.31', tag: 'eon-android-v1.12.31' });
+  let runsBody = JSON.stringify({ total_count: 0, workflow_runs: [] });
   const srv = http.createServer((req, res) => {
+    if (req.url.includes('/runs')) {
+      served.push(`RUNS ${req.url}`);
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(runsBody);
+      return;
+    }
     if (req.url.includes('/version/')) {
       served.push(`ROUTE ${req.url}`);
       res.writeHead(routeStatus, { 'content-type': 'application/json' });
@@ -442,6 +475,15 @@ if (has('--self-test')) {
   }
   routeStatus = 200;
 
+  // ONE CUT AT A TIME. A cut already in flight stops this deploy from adding a second one.
+  runsBody = JSON.stringify({ total_count: 1, workflow_runs: [{ id: 4242, status: 'in_progress' }] });
+  releaseStatus = 404; releaseBody = '{"message":"Not Found"}'; routeStatus = 200; served.length = 0;
+  c = await runAsync(['alhayat-room', '--version-file', feed, '--tree', 'deadbeef']);
+  if (c.code !== 0 || served.some((l) => l.startsWith('POST')) || !/already in_progress \(run 4242\)/.test(c.out)) {
+    failures.push(`a cut already in flight did not stop a second dispatch: ${c.out} | served: ${served.join(' ; ')}`);
+  }
+  runsBody = JSON.stringify({ total_count: 0, workflow_runs: [] });
+
   srv.close();
 
   if (failures.length) { for (const f of failures) console.error('SELF-TEST FAIL ' + f); process.exit(1); }
@@ -526,6 +568,14 @@ if (entry.release_tag && !has('--force')) {
   }
   if (d && d.act === 'refuse') refuse(`REFUSED: ${d.why}. Nothing was dispatched.`);
   if (d) say(`${d.why}; dispatching`);
+}
+if (!has('--force')) {
+  const live = await cutInFlight({ repo: entry.repo, workflow: entry.workflow, token, dryRun: has('--dry-run') });
+  if (live) {
+    say(`nothing dispatched: a cut for this product is already ${live.status} (run ${live.id}), so this deploy does not add a second one; `
+      + `the version it served (${values.version}) is cut by the next deploy after that one publishes`);
+    process.exit(0);
+  }
 }
 const code = await dispatch({ repo: entry.repo, workflow: entry.workflow, inputs, token, dryRun: has('--dry-run'), derivedFrom: values.derivedFrom });
 process.exit(code);
