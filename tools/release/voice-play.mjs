@@ -187,6 +187,14 @@ const probe = await ev(`
       sheetHead: paint('#settings .sheet-head'),
       /* The two surfaces 1.10.86 exists for: the composer's + and mic glyph buttons, and the sidebar. */
       composerGlyph: paint('.composer-tools .icon-btn'), sidebar: paint('.sidebar') };
+    /* The glyph read white on the device and --bg2 everywhere else, so the element is named: how many match,
+       which one was measured, its box and its markup. A colour without the element is not a finding. */
+    const glyphs = [...document.querySelectorAll('.composer-tools .icon-btn')].map((e) => {
+      const q = e.getBoundingClientRect(); const cs = getComputedStyle(e);
+      return { cls: e.className, box: [Math.round(q.width), Math.round(q.height)], bg: cs.backgroundColor,
+               html: (e.outerHTML || '').replace(/\s+/g, ' ').slice(0, 110) };
+    });
+    out.glyphs = { count: glyphs.length, items: glyphs };
     const root = getComputedStyle(document.documentElement);
     out.vars = { bg: root.getPropertyValue('--bg').trim(), bg2: root.getPropertyValue('--bg2').trim(), panel2: root.getPropertyValue('--panel2').trim() };
     out.ua = navigator.userAgent;
