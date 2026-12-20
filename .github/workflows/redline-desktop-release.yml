@@ -93,15 +93,17 @@ jobs:
         # A GATE THAT COUNTS CELLS CANNOT READ ONE. Tonight a hand read of the REDLINE packs found 80
         # cells that were wrong words and that every gate had passed: Malayalam Settings was a temple
         # offering, Apply was the apply-for-a-job verb in 22 packs, Korean Contacts was contact lenses.
-        # This reads the shipped table against that list of 80. --report until the fill that fixes them
+        # This reads the tree against that list's 94 entries. --report until the fill that fixes them
         # lands; the flag comes off in the same commit that lands the fill.
-        run: node tools/release/i18n-known-wrong.mjs --table redline/src/ui/i18n-data.js --report
+        working-directory: tooling
+        run: node tools/release/i18n-known-wrong.mjs --table ../redline/src/ui/i18n-data.js --report
       - name: One word may not do two jobs in a pack
         shell: bash
         # Report-only until its remaining hits are read: a gate that fires nineteen times on day one
         # and blocks the build is a gate a lane turns off. The seven allowances are collisions a person
         # read and cleared, each with its reason.
-        run: node tools/release/i18n-two-jobs.mjs --table redline/src/ui/i18n-data.js
+        working-directory: tooling
+        run: node tools/release/i18n-two-jobs.mjs --table ../redline/src/ui/i18n-data.js
       - name: The commit this platform was built from
         shell: bash
         # The ref is a dispatch input and can be a branch, so the run's own SHA is not the tree that was
@@ -216,11 +218,13 @@ jobs:
         # The same list the Windows leg reads, on this leg's own tree. A gate on one leg tells you about a
         # third of the problem: if 94 rejected strings can ship in the Windows build they can ship in the
         # Linux and macOS ones, and the shipped 0.8.57 asar carries all 94 of them today.
-        run: node tools/release/i18n-known-wrong.mjs --table redline/src/ui/i18n-data.js --report
+        working-directory: tooling
+        run: node tools/release/i18n-known-wrong.mjs --table ../redline/src/ui/i18n-data.js --report
       - name: One word may not do two jobs in a pack
         shell: bash
         # Report-only until its remaining hits are read, as on the Windows leg.
-        run: node tools/release/i18n-two-jobs.mjs --table redline/src/ui/i18n-data.js
+        working-directory: tooling
+        run: node tools/release/i18n-two-jobs.mjs --table ../redline/src/ui/i18n-data.js
       - name: Window dots are three, round, in order, physically left in Arabic, and all three work
         run: |
           sudo apt-get update -qq
@@ -312,11 +316,13 @@ jobs:
         # The same list the Windows leg reads, on this leg's own tree. A gate on one leg tells you about a
         # third of the problem: if 94 rejected strings can ship in the Windows build they can ship in the
         # Linux and macOS ones, and the shipped 0.8.57 asar carries all 94 of them today.
-        run: node tools/release/i18n-known-wrong.mjs --table redline/src/ui/i18n-data.js --report
+        working-directory: tooling
+        run: node tools/release/i18n-known-wrong.mjs --table ../redline/src/ui/i18n-data.js --report
       - name: One word may not do two jobs in a pack
         shell: bash
         # Report-only until its remaining hits are read, as on the Windows leg.
-        run: node tools/release/i18n-two-jobs.mjs --table redline/src/ui/i18n-data.js
+        working-directory: tooling
+        run: node tools/release/i18n-two-jobs.mjs --table ../redline/src/ui/i18n-data.js
       - name: Hand the macOS images to the release job
         working-directory: redline
         shell: bash

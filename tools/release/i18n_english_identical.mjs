@@ -34,9 +34,16 @@ const paintedFile = flag('--painted');
 const onlyLang = flag('--lang');
 const SCOPE = onlyLang ? [onlyLang] : ['es', 'fr', 'de', 'pt', 'it', 'ru', 'tr', 'hi', 'id', 'ja', 'ko', 'zh-CN'];
 
+/* A missing file is COULD-NOT-RUN, not a finding. Read without this guard, an app dir with no
+ * index.html threw ENOENT and the process left with 1 - the same exit as English found where nobody
+ * ruled, which is the confusion this file exists to avoid. */
+if (!fs.existsSync(path.join(app, 'index.html'))) {
+  console.error(`COULD-NOT-RUN: ${app}/index.html does not exist, so no key was asked`);
+  process.exit(3);
+}
 const html = fs.readFileSync(path.join(app, 'index.html'), 'utf8');
 const start = html.indexOf('const I18N=');
-if (start < 0) { console.error('FAIL: no inline I18N dictionary'); process.exit(1); }
+if (start < 0) { console.error('COULD-NOT-RUN: no inline I18N dictionary in index.html, so no key was asked'); process.exit(3); }
 let depth = 0, end = -1, inStr = null, esc = false;
 for (let i = html.indexOf('{', start); i < html.length; i++) {
   const c = html[i];
@@ -45,7 +52,7 @@ for (let i = html.indexOf('{', start); i < html.length; i++) {
   if (c === '{') depth++;
   else if (c === '}') { depth--; if (depth === 0) { end = i + 1; break; } }
 }
-if (end < 0) { console.error('FAIL: could not delimit the inline dictionary'); process.exit(1); }
+if (end < 0) { console.error('COULD-NOT-RUN: could not delimit the inline dictionary, so no key was asked'); process.exit(3); }
 const inline = new Function('return ' + html.slice(html.indexOf('{', start), end))();
 
 const asked = new Set();
@@ -56,19 +63,68 @@ for (const k of Object.keys(inline.en)) {
 }
 
 const dir = path.join(app, 'i18n');
+if (!fs.existsSync(dir)) {
+  console.error(`COULD-NOT-RUN: ${dir} does not exist, so no pack was read`);
+  process.exit(3);
+}
 const fleet = {};
 for (const f of fs.readdirSync(dir)) {
   if (!f.endsWith('.json')) continue;
   const code = f.slice(0, -5);
   if (code === 'en') continue;              // the English source pack is not a translation
   try { fleet[code] = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); }
-  catch (e) { console.error(`FAIL: ${f} does not parse`); process.exit(1); }
+  catch (e) { console.error(`COULD-NOT-RUN: ${f} does not parse, so that pack was not read`); process.exit(3); }
 }
 if (!fs.existsSync(ALLOW)) {
-  console.error(`FAIL: the identical-string allowlist was not read: ${ALLOW} does not exist, so this pass would have compared against nothing`);
-  process.exit(1);
+  console.error(`COULD-NOT-RUN: the identical-string allowlist was not read: ${ALLOW} does not exist, so this pass would have compared against nothing`);
+  process.exit(3);
 }
 const allow = JSON.parse(fs.readFileSync(ALLOW, 'utf8'));
+
+/* ---- Where a ruling came from, and what it is a ruling about -----------------------------------
+ * A ruling is a claim this gate cannot test: the cell repeats English and somebody decided that is
+ * right. The gate can test the claim's shape, never its truth, so the shape has to carry who ruled
+ * and what class of word it is, in fields rather than in prose. Until 2026-12-20 the user's own
+ * rulings were told apart from the fleet's by asking whether the reason began with the words
+ * "Fleet ruling" - a comment doing the work of a field, so a fleet entry worded any other way was
+ * counted as the user's and inflated the number that is supposed to be trustworthy. The prefix is
+ * now just prose; `ruled:` decides, and `class:` says whether the cell is a loanword, a name or a
+ * token. An entry carrying no `ruled:` is refused: an unattributed ruling is not a ruling.
+ * COULD-NOT-RUN (3) when the file cannot be honoured, because a file the gate cannot read is not a
+ * clean read.
+ */
+const RULED_BY = /(?:^|;\s*)ruled:\s*(user|fleet)\b/;
+const CLASS_OF = /(?:^|;\s*)class:\s*([a-z][a-z-]*)\b/;
+const RULED_DATE = /\b(?:19|20)\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])\b/;
+const CLASSES = new Set(['loanword', 'proper-noun', 'token', 'unit', 'identifier', 'acronym']);
+
+function validateAllow(a) {
+  const hard = [], soft = [];
+  for (const [key, raw] of Object.entries(a || {})) {
+    if (String(key).startsWith('_')) continue;
+    const reason = typeof raw === 'string' ? raw.trim() : '';
+    const at = String(key).indexOf('::');
+    if (at < 0) { hard.push([key, 'is not locale::key, so no cell can ever be matched by it']); continue; }
+    if (!reason) { hard.push([key, 'carries no reason, so it declares nothing']); continue; }
+    const ruled = reason.match(RULED_BY);
+    if (!ruled) { hard.push([key, 'does not say who ruled it: no "ruled: user" and no "ruled: fleet"']); continue; }
+    const cls = reason.match(CLASS_OF);
+    if (!cls) { hard.push([key, 'names no class: no "class: loanword|proper-noun|token|unit|identifier|acronym"']); continue; }
+    if (!CLASSES.has(cls[1])) { hard.push([key, `names the class "${cls[1]}", which is not one of the six`]); continue; }
+    const prose = reason.replace(RULED_BY, '').replace(CLASS_OF, '').replace(/^[;\s]+/, '').trim();
+    /* "Fleet ruling:" on its own is a prefix, not a ruling. The sentence after the fields has to say
+     * something: why this cell is right as it is. */
+    if (prose.length < 20) { hard.push([key, 'is only a tag: no sentence saying why the cell is right']); continue; }
+    if (!RULED_DATE.test(reason)) soft.push(key);
+  }
+  if (hard.length) {
+    for (const [k, why] of hard) console.error(`COULD-NOT-RUN: allowlist entry ${k} ${why}`);
+    console.error(`COULD-NOT-RUN: ${hard.length} allowlist entr${hard.length === 1 ? 'y' : 'ies'} cannot be honoured, so no cell can be judged ruled`);
+    process.exit(3);
+  }
+  return soft;
+}
+const undatedRulings = validateAllow(allow);
 const EFFECTS = JSON.parse(fs.readFileSync('tools/release/i18n-effect-names.json', 'utf8'));
 const KEEP = new Set(Object.keys(EFFECTS.keep));
 
@@ -96,8 +152,8 @@ const paintedAsked = new Set();
 let paintedLines = 0, paintedMatched = 0, undecided = 0, paintedLocale = null, paintedDir = null;
 if (paintedFile) {
   if (!fs.existsSync(paintedFile)) {
-    console.error(`FAIL: the painted-page file ${paintedFile} does not exist, so the keys the device showed were not asked`);
-    process.exit(1);
+    console.error(`COULD-NOT-RUN: the painted-page file ${paintedFile} does not exist, so the keys the device showed were not asked`);
+    process.exit(3);
   }
   const page = JSON.parse(fs.readFileSync(paintedFile, 'utf8'));
   paintedLocale = page.locale || page.lang || null;
@@ -161,6 +217,15 @@ if (paintedFile) {
   console.log(`painted page: ${paintedLocale || code} ${paintedDir || ''}, ${paintedLines} visible line(s), ${exact} exact match(es), ${contains} contains-match(es), ${paintedAsked.size} key(s) asked by what was painted, ${undecided} undecided (a line carrying more than one pack value, or a value plus a word)`);
 }
 
+if (!Object.keys(fleet).length) {
+  console.error(`COULD-NOT-RUN: ${dir} holds no pack to check, so every language passed by not being there`);
+  process.exit(3);
+}
+if (!asked.size) {
+  console.error('COULD-NOT-RUN: the inline dictionary asked for 0 keys, so nothing could be compared');
+  process.exit(3);
+}
+
 const holes = {}, backlog = {}, outside = {};
 let skippedTotal = 0, checkedTotal = 0;
 for (const [code, pack] of Object.entries(fleet)) {
@@ -197,8 +262,10 @@ for (const code of SCOPE) {
 const back = Object.entries(backlog).map(([c, ks]) => `${c} ${ks.length}`).join(', ');
 const backTotal = Object.values(backlog).reduce((n, ks) => n + ks.length, 0);
 const allowKeys = Object.keys(allow).filter((k) => k.includes('::'));
-const fleetRuled = allowKeys.filter((k) => /^Fleet ruling/i.test(String(allow[k])));
-console.log(`rulings on record: ${allowKeys.length - fleetRuled.length} from the user, ${fleetRuled.length} from the fleet`);
+const whoRuled = (k) => (String(allow[k]).match(RULED_BY) || [, ''])[1];
+const userRuled = allowKeys.filter((k) => whoRuled(k) === 'user').length;
+const fleetRuled = allowKeys.filter((k) => whoRuled(k) === 'fleet').length;
+console.log(`rulings on record: ${userRuled} from the user, ${fleetRuled} from the fleet${undatedRulings.length ? `, ${undatedRulings.length} carrying no date` : ''}`);
 console.log(`outside the twelve (backlog, not failed): ${backTotal}${backTotal ? ' -> ' + back : ''}`);
 const failed = SCOPE.filter((c) => (holes[c] || []).length);
 if (failed.length) { console.error(`FAIL: ${failed.join(', ')} carry English where nobody has ruled`); process.exit(1); }
