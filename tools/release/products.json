@@ -681,10 +681,11 @@
     "payload_tag": "prism-payload-v{next}"
   },
   "cortex": {
-    "version_from": null,
+    "version_from": "cortex/site-src/package.json",
     "bump": {
      "rebuild": [],
-     "_note": "TWO LIVE NUMBERS AND NO DECISION, so this stays empty rather than guessing: cortex/site-src/package.json says 5.162.13 and cortex/desk-src/package.json says 5.87.8 on 2026-12-20, and the Android package follows the site family (it packaged 5.162.7 against a site on 5.162.13). Naming one here would be picking which family a bump belongs to, which is a decision, not a lookup."
+     "stamp": "cortex/site-src/public",
+     "_note": "DECIDED 2026-12-20 by the user's agent: one number per product, and where two exist the higher one wins, so no surface ever moves backwards. CORTEX is 5.162.x everywhere - site, desktop and Android in one family, owned by cortex/site-src/package.json (5.162.13 when this was written) - and cortex/desk-src/package.json's 5.87.8 retires rather than staying as a second truth. The reason is written here because it will be questioned: a person comparing versions across surfaces is exactly what breaks when a product has two numbers, and a jump that looks large is cheaper than a product that cannot say which of its own numbers is real. The same test applies to any product that turns up with two families."
     },
     "_note_owner": "The repository that owns this product's tree. Declared because the paths below are relative to a root that lives in that repo, and a declaration that names paths without an owner leaves two repos claiming the same tree - which is how a copy in one of them went stale unnoticed.",
     "owner": "aethon-desktop",

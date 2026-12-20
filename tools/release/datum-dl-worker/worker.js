@@ -1344,6 +1344,29 @@ async function hashLine(env, product, os, refresh) {
   var prefixes = prefixesFor(p, os);
   if (!prefixes) return jsonOut({ error: "not_available", product: product, os: os, message: noBuildMessage(key, os) }, 404);
   var repo = repoFor(product);
+  /* THE DIGEST IS ALREADY IN THE DOCUMENT, AND RE-DERIVING IT COST SIXTEEN SECONDS. Measured 2026-12-20:
+     /sha256/orion/windows took 16.7 s cold and 0.22 s once the edge cache was warm, while
+     /version/orion/windows took 0.098 s - because this route called candidateList, which pages through
+     GitHub's releases, to learn a digest the feed row was already carrying. A person clicking a digest link
+     waits those sixteen seconds and concludes the site is broken.
+     So the document answers when its row is a build, carries a 64-hex digest, and names the newest tag the
+     family has - the same guard /version uses, because a digest that is behind is worse than one that is
+     slow: an updater verifies the bytes it downloaded against this number. Anything else falls through to
+     the walk exactly as before, so a platform the document does not cover still gets its answer. */
+  if (!refresh) {
+    try {
+      var docRead = await documentRows(env, refresh);
+      var docRow = docRead && docRead.ok ? rowFromDocument(docRead.doc, key, os, repo) : null;
+      if (docRow && /^[a-f0-9]{64}$/i.test(docRow.sha256 || "")) {
+        var newestTag = await newestTagFor(env, repo, prefixes, refresh).catch(function () { return null; });
+        var docBehind = !!(newestTag && newestTag !== docRow.tag && documentIsBehind(newestTag, docRow.tag, prefixes));
+        if (!docBehind) return textOut(String(docRow.sha256).toLowerCase() + "  " + docRow.file + "\n", 200);
+      }
+    } catch (e) {
+      /* A document that cannot be read is not an answer. Fall through to the walk, which is what this route
+         did for every request before today. */
+    }
+  }
   // The os hint matters: without it fillChain() returns immediately and the walk back through older
   // releases never happens, so a platform whose newest tag has no build for it (linux sits at 5.83.0
   // while the newest tag is 5.84.0) resolved to no_asset here while /version/<product>/<os> resolved it
