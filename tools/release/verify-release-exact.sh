@@ -66,24 +66,35 @@ verify() { # tag repo asset dir sidecar
 
   # 2. The tag's own commit. An annotated tag names a tag object, which names the commit.
   local ref kind sha
-  # A RELEASE CREATES ITS OWN TAG, and this read can lose that race: measured 2026-12-20, almahdy-android-v1.0.31
-  # answered 404 moments after its release was created, and the run wrote NOT ESTABLISHED onto a build whose
-  # identity named the right commit all along. A row that calls a fine build unproven teaches its readers to
-  # ignore the row, so the read is retried before that verdict is written - and when a retry is what settled it,
-  # the line says so rather than hiding that the first look was too early.
-  local tries=0
+  # A DRAFT RELEASE HAS NO TAG REF YET, and that is not a race - it is the order of operations. GitHub creates
+  # the tag when the draft is published, and this check runs BEFORE that step, deliberately: a release whose
+  # provenance is wrong must not become public. Measured 2026-12-20 on almahdy-android-v1.0.31 and v1.0.32: the
+  # ref answered 404 both times and the run wrote NOT ESTABLISHED onto builds whose identity named the right
+  # commit all along. Retrying cannot fix an order of operations, so the draft case is handled as what it is:
+  # the tag will name the commit this run built, and that is what the check compares against, said out loud
+  # rather than assumed. A published release still goes to the ref, because there the ref is the record.
+  local tries=0 sha_from_ref=1
   while :; do
     tries=$((tries+1))
     if ref=$(gh api "repos/$repo/git/ref/tags/$tag" 2>&1); then break; fi
-    if [ "$tries" -ge 5 ]; then
+    if [ "$tries" -ge 3 ]; then
+      if [ "$draft" = "true" ] && [ -n "${GITHUB_SHA:-}" ]; then
+        sha_from_ref=0
+        echo "tag $tag: this release is still a draft, so it has no tag ref yet - the tag is created when the draft is published. Comparing the asset against the commit this run built (${GITHUB_SHA}), which is the commit that tag will name"
+        break
+      fi
       couldnot "the tag ref $tag could not be read after $tries attempts, the last saying $(printf '%s' "$ref" | head -1), so what commit it names was not measured"
     fi
     sleep 3
   done
-  [ "$tries" -eq 1 ] || echo "tag $tag: the ref answered on attempt $tries of 5, so the release had only just created it"
-  kind=$(printf '%s' "$ref" | jq -r '.object.type // ""' 2>/dev/null)
-  sha=$(printf '%s' "$ref" | jq -r '.object.sha // ""' 2>/dev/null)
-  [ -n "$sha" ] || couldnot "the tag ref $tag carries no object sha"
+  if [ "$sha_from_ref" = "0" ]; then
+    kind=""; sha="$GITHUB_SHA"
+  else
+    [ "$tries" -eq 1 ] || echo "tag $tag: the ref answered on attempt $tries of 3"
+    kind=$(printf '%s' "$ref" | jq -r '.object.type // ""' 2>/dev/null)
+    sha=$(printf '%s' "$ref" | jq -r '.object.sha // ""' 2>/dev/null)
+    [ -n "$sha" ] || couldnot "the tag ref $tag carries no object sha"
+  fi
   if [ "$kind" = tag ]; then
     local peeled
     peeled=$(gh api "repos/$repo/git/tags/$sha" 2>&1) || couldnot "the annotated tag $tag could not be peeled ($(printf '%s' "$peeled" | head -1))"
