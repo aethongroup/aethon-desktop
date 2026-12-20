@@ -1336,7 +1336,13 @@ jobs:
           python3 tools/release/apk-signing-audit.py --require-installable "$APK"
           bash "$GITHUB_WORKSPACE/tools/release/release-exists.sh" "$TAG" ${{ github.repository }} && rel=0 || rel=$?
           if [ "$rel" = 4 ]; then
-            gh release create "$TAG" --draft --repo ${{ github.repository }} --title "المهدي Android $VERSION" --notes-file "$NOTES"
+            # --target "$GITHUB_SHA", not the default. A draft created without it takes its tag from the
+            # branch head at PUBLISH time, and main moves while the gate runs: measured 2026-12-20, the tag
+            # almahdy-android-v1.0.32 landed on de4bd48 (a surface-record commit) while its APK was built from
+            # 334fcda, eleven commits earlier - and v1.0.31 the same way. The tag is a promise about bytes, so
+            # it names the commit this job built. Same line and same reason as cortex-android-build.yml and
+            # al-hayat-room-android-publish.yml.
+            gh release create "$TAG" --draft --target "$GITHUB_SHA" --repo ${{ github.repository }} --title "المهدي Android $VERSION" --notes-file "$NOTES"
           elif [ "$rel" != 0 ]; then
             echo "COULD-NOT-RUN: could not read whether $TAG exists, so nothing was created and nothing was uploaded"; exit 3
           fi

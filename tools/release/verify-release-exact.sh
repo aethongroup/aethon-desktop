@@ -66,29 +66,44 @@ verify() { # tag repo asset dir sidecar
 
   # 2. The tag's own commit. An annotated tag names a tag object, which names the commit.
   local ref kind sha
-  # A DRAFT RELEASE HAS NO TAG REF YET, and that is not a race - it is the order of operations. GitHub creates
-  # the tag when the draft is published, and this check runs BEFORE that step, deliberately: a release whose
-  # provenance is wrong must not become public. Measured 2026-12-20 on almahdy-android-v1.0.31 and v1.0.32: the
-  # ref answered 404 both times and the run wrote NOT ESTABLISHED onto builds whose identity named the right
-  # commit all along. Retrying cannot fix an order of operations, so the draft case is handled as what it is:
-  # the tag will name the commit this run built, and that is what the check compares against, said out loud
-  # rather than assumed. A published release still goes to the ref, because there the ref is the record.
-  local tries=0 sha_from_ref=1
+  # A DRAFT RELEASE HAS NO TAG REF YET, and that is not a race - it is the order of operations. GitHub
+  # creates the tag when the draft is published, and this check runs BEFORE that step deliberately: a
+  # release whose provenance is wrong must not become public. Measured 2026-12-20 on almahdy-android-v1.0.31
+  # and v1.0.32: the ref answered 404 on both, after 5 retries on the second, and both releases went out
+  # annotated "treat its provenance as unproven" while their bytes were right. No number of retries fixes
+  # an order of operations.
+  #
+  # So the draft case is answered from the draft's OWN record: target_commitish, the value GitHub will
+  # create the tag from when this draft is published. That is a fact the release carries, not an
+  # assumption about the run. When it is a branch name rather than a commit, the honest answer is
+  # COULD-NOT-MEASURE naming the branch - because a tag created from a moving branch does not name the
+  # commit the asset was built from, and measured 2026-12-20, almahdy-android-v1.0.32's tag ended up on
+  # de4bd48 while the APK was built from 334fcda, eleven commits later on main.
+  local tries=0 sha_from_ref=1 target
   while :; do
     tries=$((tries+1))
     if ref=$(gh api "repos/$repo/git/ref/tags/$tag" 2>&1); then break; fi
     if [ "$tries" -ge 3 ]; then
-      if [ "$draft" = "true" ] && [ -n "${GITHUB_SHA:-}" ]; then
-        sha_from_ref=0
-        echo "tag $tag: this release is still a draft, so it has no tag ref yet - the tag is created when the draft is published. Comparing the asset against the commit this run built (${GITHUB_SHA}), which is the commit that tag will name"
-        break
+      target=$(printf '%s' "$rel" | jq -r '.target_commitish // ""' 2>/dev/null)
+      if [ "$draft" = "true" ]; then
+        case "$target" in
+          *[!0-9a-f]*|"")
+            couldnot "this release is still a draft, so it has no tag ref yet - the tag is created when the draft is published - and the draft's own target_commitish is '${target:-<empty>}', which is a branch and not a commit, so the commit the tag will name was not measured" ;;
+          *)
+            if [ "${#target}" = 40 ]; then
+              sha_from_ref=0
+              echo "tag $tag: this release is still a draft, so it has no tag ref yet - the tag is created when the draft is published. The draft's own target_commitish names $target, and that is the commit the asset is checked against"
+              break
+            fi
+            couldnot "this release is still a draft and its target_commitish '${target}' is not a 40-character commit id, so the commit the tag will name was not measured" ;;
+        esac
       fi
-      couldnot "the tag ref $tag could not be read after $tries attempts, the last saying $(printf '%s' "$ref" | head -1), so what commit it names was not measured"
+      couldnot "the tag ref $tag could not be read after $tries attempts, the last saying $(printf '%s' "$ref" | head -1), and this release is not a draft, so what commit it names was not measured"
     fi
     sleep 3
   done
   if [ "$sha_from_ref" = "0" ]; then
-    kind=""; sha="$GITHUB_SHA"
+    kind=""; sha="$target"
   else
     [ "$tries" -eq 1 ] || echo "tag $tag: the ref answered on attempt $tries of 3"
     kind=$(printf '%s' "$ref" | jq -r '.object.type // ""' 2>/dev/null)
@@ -198,7 +213,7 @@ case "$1 $2" in
   "api "*) p="$2"
     case "$p" in
       repos/*/releases/tags/*) cat "$FIX/release.json";;
-      repos/*/git/ref/tags/*) cat "$FIX/ref.json";;
+      repos/*/git/ref/tags/*) if [ -f "$FIX/ref404" ]; then echo '{"message":"Not Found","status":"404"}' >&2; exit 1; fi; cat "$FIX/ref.json";;
       repos/*/git/tags/*) cat "$FIX/annotated.json";;
       *) echo "stub: unexpected api $p" >&2; exit 4;;
     esac;;
@@ -219,10 +234,10 @@ STUBEOF
     printf '{"commit":"%s","version":"%s"}\n' "$1" "$2" > "$d/assets/build-identity.json"
     (cd "$d" && zip -qX "$3" assets/build-identity.json); rm -rf "$d"; }
 
-  setup() { # identcommit identversion refjson
+  setup() { # identcommit identversion refjson [target_commitish]
     rm -f "$FIX"/*; mkapk "$1" "$2" "$FIX/LUCID-1.10.2-release.apk"
     local s; s=$(sha256sum "$FIX/LUCID-1.10.2-release.apk" | cut -d' ' -f1); printf '%s  LUCID-1.10.2-release.apk\n' "$s" > "$FIX/LUCID-1.10.2-release.apk.sha256"
-    printf '%s' '{"tag_name":"lucid-android-v1.10.2","draft":true,"assets":[{"name":"LUCID-1.10.2-release.apk"},{"name":"LUCID-1.10.2-release.apk.sha256"}]}' > "$FIX/release.json"
+    printf '%s' "{\"tag_name\":\"lucid-android-v1.10.2\",\"draft\":true,\"target_commitish\":\"${4:-}\",\"assets\":[{\"name\":\"LUCID-1.10.2-release.apk\"},{\"name\":\"LUCID-1.10.2-release.apk.sha256\"}]}" > "$FIX/release.json"
     printf '%s' "$3" > "$FIX/ref.json"; }
 
   C=1111111111111111111111111111111111111111; D=2222222222222222222222222222222222222222
@@ -281,13 +296,40 @@ STUBEOF
   rm -f "$FIX/LUCID-1.10.2-release.apk.sha256"
   rc=$(run lucid-android-v1.10.2); [ "$rc" = 3 ] || { echo "FAIL a release with no checksum is COULD-NOT-LOOK -> $rc"; failed=$((failed+1)); }
 
+  # A DRAFT HAS NO TAG REF. Measured twice on 2026-12-20: the ref answers 404 for a draft, and the retry
+  # added for it could never have helped, because GitHub creates the tag when the draft is published and
+  # this check runs before that on purpose. The draft's own target_commitish is what the tag will be
+  # created from, so that is what the asset is held to - and when it is a branch rather than a commit,
+  # nothing is measured and the line says which branch.
+  setup "$C" 1.10.2 '{"object":{"type":"commit","sha":"'$C'"}}' "$C"
+  : > "$FIX/ref404"
+  rc=$(run lucid-android-v1.10.2); [ "$rc" = 0 ] || { echo "FAIL a draft whose target_commitish is the built commit must pass on that record -> $rc"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
+  grep -q 'still a draft, so it has no tag ref yet' /tmp/vre.out || { echo "FAIL the draft pass says the tag does not exist yet"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
+
+  setup "$D" 1.10.2 '{"object":{"type":"commit","sha":"'$D'"}}' "$C"
+  : > "$FIX/ref404"
+  rc=$(run lucid-android-v1.10.2); [ "$rc" = 1 ] || { echo "FAIL a draft whose target names another commit than the APK must refuse -> $rc"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
+  grep -q "names commit $C and the APK inside it says it was built from $D" /tmp/vre.out || { echo "FAIL the draft refusal names both commits"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
+
+  setup "$C" 1.10.2 '{"object":{"type":"commit","sha":"'$C'"}}' main
+  : > "$FIX/ref404"
+  rc=$(run lucid-android-v1.10.2); [ "$rc" = 3 ] || { echo "FAIL a draft whose target is a branch must be COULD-NOT-LOOK, not a pass -> $rc"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
+  grep -q "target_commitish is 'main', which is a branch and not a commit" /tmp/vre.out || { echo "FAIL the branch case names the branch it could not use"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
+
+  setup "$C" 1.10.2 '{"object":{"type":"commit","sha":"'$C'"}}' "$C"
+  printf '%s' '{"tag_name":"lucid-android-v1.10.2","draft":false,"target_commitish":"main","assets":[{"name":"LUCID-1.10.2-release.apk"},{"name":"LUCID-1.10.2-release.apk.sha256"}]}' > "$FIX/release.json"
+  : > "$FIX/ref404"
+  rc=$(run lucid-android-v1.10.2); [ "$rc" = 3 ] || { echo "FAIL a PUBLISHED release whose ref cannot be read is still COULD-NOT-LOOK -> $rc"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
+  grep -q 'and this release is not a draft' /tmp/vre.out || { echo "FAIL the published case says the draft route does not apply to it"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
+  rm -f "$FIX/ref404"
+
   setup "$C" 1.10.2 '{"object":{"type":"commit","sha":"'$C'"}}'
   printf '#!/usr/bin/env bash\necho "gh: 404" >&2\nexit 1\n' > "$STUB/gh"; chmod +x "$STUB/gh"
   rc=$(run lucid-android-v1.10.2); [ "$rc" = 3 ] || { echo "FAIL an unreadable release is COULD-NOT-LOOK -> $rc"; failed=$((failed+1)); }
 
   rm -rf "$STUB" "$FIX"
   if [ "$failed" -gt 0 ]; then echo "selftest FAILED: $failed case(s)"; exit 1; fi
-  echo "selftest passed: agreeing release passes (plain and annotated tag); a sidecar opening with a \"# built on\" header still passes and one with no hash line is COULD-NOT-LOOK; another commit, another version and wrong bytes refuse and name both values; no checksum and an unreadable release are COULD-NOT-LOOK"
+  echo "selftest passed: agreeing release passes (plain and annotated tag); a DRAFT with no tag ref passes on its own target_commitish, refuses when that names another commit, and is COULD-NOT-LOOK when it names a branch - and a published release whose ref cannot be read is still COULD-NOT-LOOK; a sidecar opening with a \"# built on\" header still passes and one with no hash line is COULD-NOT-LOOK; another commit, another version and wrong bytes refuse and name both values; no checksum and an unreadable release are COULD-NOT-LOOK"
   exit 0
 fi
 
