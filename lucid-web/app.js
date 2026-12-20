@@ -2039,8 +2039,10 @@ function renderVoices() {
   VOICES.forEach((v) => {
     const row = document.createElement('div');
     row.className = 'voice-row' + (v.id === chosen ? ' on' : '');
-    row.setAttribute('role', 'button');
-    row.tabIndex = 0;
+    // NOT role="button". A button's descendants are presentational, so carrying the role here flattened the
+    // two real controls inside it out of the accessibility tree: uiautomator on the phone showed one node
+    // holding the whole card and no node for Preview or Choose, which is also why a gate could not name the
+    // control a tap reached. The row stays tappable (below); the named controls are the two pills.
     const name = document.createElement('span'); name.className = 'voice-name';
     name.textContent = ar ? v.ar : v.en;
     const desc = document.createElement('span'); desc.className = 'voice-desc';
@@ -2063,9 +2065,6 @@ function renderVoices() {
     // the word inside it, and a card that ignores the tap reads as a broken screen. Tapping the row picks
     // that voice, exactly as the Choose pill does, and the pills keep their own handlers and stopPropagation.
     row.onclick = () => { S.voice = v.id; save(); renderVoices(); };
-    row.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); S.voice = v.id; save(); renderVoices(); } };
-    row.onclick = () => { S.voice = v.id; save(); renderVoices(); };
-    row.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); S.voice = v.id; save(); renderVoices(); } };
     box.appendChild(row);
   });
 }

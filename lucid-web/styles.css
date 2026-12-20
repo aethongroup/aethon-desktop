@@ -1154,6 +1154,10 @@ html[dir="rtl"] .nb-cite{padding:4px 10px 4px 0}
     padding:calc(10px + var(--sat)) calc(14px + var(--sar)) calc(8px + var(--sab)) calc(14px + var(--sal));
   }
   #settings .sheet-head,#settings .tabs{flex:0 0 auto}
+  /* Air between the title and the tabs, and between the tab rows when they wrap: at 360 with six tabs the
+     row is three lines deep and, butted against the head, it read as one crowded block. */
+  #settings .sheet-head{margin-bottom:16px}
+  #settings .tabs{flex-wrap:wrap;row-gap:6px;column-gap:6px;margin-bottom:14px;padding-bottom:10px}
   /* The body is the only thing that scrolls, so the head and the tabs never move under a thumb. */
   #settings .tab-body:not([hidden]){flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:14px}
   /* The sticky fade belongs to a card that scrolls as one piece; here the body scrolls, and the fade
