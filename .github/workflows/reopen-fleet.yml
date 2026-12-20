@@ -35,17 +35,17 @@ jobs:
         # run a person points at as "every product was measured on this date". Keep this list equal to the pairs
         # in fleet-state.tsv; when a row's pair changes, this line changes with it.
         include:
-          - { label: LUCID,    package: com.aethon.lucid,           older: lucid-android-v1.10.66,  newer: lucid-android-v1.10.67 }
-          - { label: PRISM,    package: dev.aethongroup.prism,      older: prism-android-v1.0.134,  newer: prism-android-v1.0.136 }
-          - { label: CORTEX,   package: com.aethon.omniverse,       older: cortex-android-v5.87.6,  newer: cortex-android-v5.87.7 }
-          - { label: NUR,      package: com.aethon.nur,             older: nur-android-v1.0.12,     newer: nur-android-v1.0.13 }
-          - { label: EON,      package: com.aethon.eon,             older: eon-android-v1.12.27,    newer: eon-android-v1.12.28 }
-          - { label: FORGE,    package: dev.aethongroup.forge,      older: forge-android-v1.0.42,   newer: forge-android-v1.0.44 }
-          - { label: ALMAHDY,  package: com.aethon.almahdy,         older: almahdy-android-v1.0.24, newer: almahdy-android-v1.0.26 }
-          - { label: ALHAYAT,  package: com.datum.alhayat,          older: alhayat-android-v2.7.6,  newer: alhayat-android-v2.7.7 }
-          - { label: IDENT,    package: app.sentrix,                older: ident-android-v2.2.53,   newer: ident-android-v2.2.59 }
-          - { label: ORION,    package: com.aethon.orion,           older: orion-android-v0.5.1,    newer: orion-android-v0.5.2 }
-          - { label: STASH,    package: com.aethon.stash,           older: stash-android-v1.1.2,    newer: stash-android-v1.1.5 }
+          - { label: LUCID,    package: com.aethon.lucid, older: lucid-android-v1.10.80, newer: lucid-android-v1.10.81 }
+          - { label: PRISM,    package: dev.aethongroup.prism, older: prism-android-v1.0.145, newer: prism-android-v1.0.146 }
+          - { label: CORTEX,   package: com.aethon.omniverse, older: cortex-android-v5.87.7, newer: cortex-android-v5.87.8 }
+          - { label: NUR,      package: com.aethon.nur, older: nur-android-v1.0.14, newer: nur-android-v1.0.15 }
+          - { label: EON,      package: com.aethon.eon, older: eon-android-v1.12.28, newer: eon-android-v1.12.31 }
+          - { label: FORGE,    package: dev.aethongroup.forge, older: forge-android-v1.0.44, newer: forge-android-v1.0.47 }
+          - { label: ALMAHDY,  package: com.aethon.almahdy, older: almahdy-android-v1.0.26, newer: almahdy-android-v1.0.29 }
+          - { label: ALHAYAT,  package: com.datum.alhayat, older: alhayat-android-v2.7.7, newer: alhayat-android-v2.7.14 }
+          - { label: IDENT,    package: app.sentrix, older: ident-android-v2.2.69, newer: ident-android-v2.2.71 }
+          - { label: ORION,    package: com.aethon.orion, older: orion-android-v0.6.4, newer: orion-android-v0.6.5 }
+          - { label: STASH,    package: com.aethon.stash, older: stash-android-v1.1.4, newer: stash-android-v1.1.5 }
     uses: ./.github/workflows/package-replace-reopen.yml
     with:
       label: ${{ matrix.label }}
