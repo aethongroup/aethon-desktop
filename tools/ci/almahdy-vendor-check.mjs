@@ -76,5 +76,41 @@ if (lines.length) {
   console.log('the copy is behind by:');
   console.log(lines.join('\n'));
 }
-console.log('the copy is what the gate store deploys, so what it deploys is not what the source says today');
+// WHAT THE STORE WAS ACTUALLY TOLD TO DO. This used to end at "the copy is what the gate store
+// deploys", which reads as drift between the copy and the store. It is not: the gate store is a
+// workflow_dispatch job - it wipes and reseeds a fixture, so nothing should move it on every push -
+// and on 2026-12-20 it served 1.0.31 while this copy sat six commits back, because a hand deploy
+// moved the store and no dispatch moved the copy. A check that compares a copy to a store nobody
+// told to update measures the calendar, not the product. So it asks the store when it last moved
+// and says which of the two situations this is.
+const ACCOUNT = process.env.CLOUDFLARE_ACCOUNT_ID || '';
+const CF = process.env.CF_API_TOKEN || process.env.CLOUDFLARE_API_TOKEN || '';
+const STORE = process.env.ALMAHDY_GATE_STORE || 'almahdy-store-gate';
+if (!ACCOUNT || !CF) {
+  console.log(`store freshness: COULD-NOT-RUN - no CF_API_TOKEN or CLOUDFLARE_ACCOUNT_ID here, so whether ${STORE} was ever told to move is not known, and this line is not a finding about the copy`);
+  process.exit(1);
+}
+async function cf(path) {
+  const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${ACCOUNT}${path}`, {
+    headers: { authorization: `Bearer ${CF}`, 'user-agent': 'instinct-almahdy-vendor-check' },
+  });
+  if (!r.ok) return { error: `HTTP ${r.status}` };
+  return { body: await r.json() };
+}
+const deps = await cf(`/pages/projects/${STORE}/deployments?per_page=1`);
+const newest = deps.body?.result?.[0];
+if (!newest) {
+  console.log(`store freshness: COULD-NOT-RUN - ${STORE}'s newest deployment could not be read (${deps.error || 'no deployments answered'}), so the store's own date is not known`);
+  process.exit(1);
+}
+const storeAt = newest.created_on || 'an unrecorded time';
+const storeSha = (newest.deployment_trigger?.metadata?.commit_hash || '').slice(0, 10) || 'no commit named';
+const pin = await api(`/repos/${repo}/commits/${pinned}`);
+const copyAt = pin.body?.commit?.committer?.date || null;
+console.log(`store freshness: ${STORE}'s newest deployment is ${storeAt} (${storeSha}); the vendored copy was taken ${copyAt || 'at an unreadable date'}`);
+if (!copyAt || new Date(storeAt) < new Date(copyAt)) {
+  console.log(`the store has not been refreshed since ${storeAt}, so a copy ahead of it is a store nobody told to update - not drift in the copy, and not a fault in either`);
+} else {
+  console.log(`the store has been refreshed since the copy was taken, so the copy and the store really do disagree: what it deploys is not what the source says today`);
+}
 process.exit(1);
