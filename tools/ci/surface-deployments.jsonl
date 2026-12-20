@@ -602,3 +602,4 @@
 {"surface":"datum-dl","deployment_id":"2e159c2f-6592-4b47-b55b-bfe91d19e6ae","commit":"87dd136573196a816e479cbd0b030e795416d830","run_id":50672975163,"workflow":"downloads-page.yml","at":"2026-12-20T20:26:30.596Z"}
 {"surface":"lucid-aethon","deployment_id":"eac003a3-a235-444b-8ce9-a75fdba3f32f","commit":"11c4ac1c31a6fe590e38c05172e43df0b67f82bb","run_id":50675617831,"workflow":"lucid-web-deploy.yml","at":"2026-12-20T20:36:40.276Z"}
 {"surface":"datum-dl","deployment_id":"83fa8624-3c73-4beb-a756-12e95176672d","commit":"0425885551c2d5e1ed9e2c8bf2d24a3c96fcfdac","run_id":50674047338,"workflow":"downloads-page.yml","at":"2026-12-20T20:37:21.319Z"}
+{"surface":"lucid-aethon","deployment_id":"a022a28f-a824-4a26-8613-3b89f6bf4abe","commit":"147b7da01d44794be27aea98384e61843d2b3925","run_id":50676409631,"run_conclusion":"failure","failed_step":"Ask the router to regenerate, wait for it, then ask the feed","workflow":"lucid-web-deploy.yml","at":"2026-12-20T20:42:12.957Z"}
