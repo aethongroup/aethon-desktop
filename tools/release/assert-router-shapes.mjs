@@ -29,20 +29,35 @@ const FEED = opt('feed', 'https://datum-dl.pages.dev/versions.json');
 const ONLY = opt('product', '');
 const SHAPES = ['latest', 'dl', 'version'];
 
-async function head(url) {
+/* A DIGEST ROUTE IS SLOWER THAN A ROW, AND A STOPWATCH IS NOT AN OUTAGE. Measured 2026-12-20: the router answers
+   /version/ident/android in 0.67 s and /sha256/orion/windows in 16.5 s, because the digest is computed from the
+   asset rather than read out of the feed. With one 20 s deadline that route looked like a host that had gone
+   away, and the run printed "answered nothing" about a host that was answering the whole time - which is worse
+   than a slow check, because a row that cries outage teaches everyone to ignore it. So the digest and gh shapes
+   get a deadline with room in it, every probe reports how long it took, and "did not answer" and "answered
+   slowly" can no longer be read as the same sentence. */
+const DEADLINE_MS = 20000;
+const SLOW_ROUTE_DEADLINE_MS = 45000;
+const SLOW_ROUTE_MS = 5000;         // answered, but slower than a person would wait without wondering
+
+async function head(url, deadlineMs = DEADLINE_MS) {
   /* HEAD, because the question is what the route answers, not what the bytes are: a 302 that points at the
      right asset and a 200 that carries the right row are both answered by the status and the Location. */
   const ctl = new AbortController();
-  const t = setTimeout(() => ctl.abort(), 20000);
+  const t = setTimeout(() => ctl.abort(), deadlineMs);
+  const started = Date.now();
   try {
     const r = await fetch(url, { method: 'GET', redirect: 'manual', signal: ctl.signal });
-    return { code: r.status, location: r.headers.get('location') || '' };
+    return { code: r.status, location: r.headers.get('location') || '', ms: Date.now() - started, deadlineMs };
   } catch (e) {
-    return { code: 0, location: '', err: String(e && e.message ? e.message : e) };
+    return { code: 0, location: '', ms: Date.now() - started, deadlineMs, err: String(e && e.message ? e.message : e) };
   } finally {
     clearTimeout(t);
   }
 }
+const secs = (ms) => (ms / 1000).toFixed(1);
+/* the sentence a probe earns, so nobody has to guess whether it timed out or was merely slow */
+const answerOf = (r) => (r.code ? `${r.code} after ${secs(r.ms)} s` : `nothing within ${secs(r.deadlineMs)} s`);
 
 /* Was this anomaly the host not answering, or the route being wrong?
 
@@ -91,6 +106,10 @@ if (has('self-test')) {
      Location is fine, a redirect with no Location is not, and a 404 on a shape that should answer is the exact
      failure measured on 2026-12-16. A check nobody has watched fail is a receipt. */
   let bad = 0;
+  /* the count is counted, not typed: it said "11 passed" while twelve cases ran, which is the same defect as a
+     check that reports a number it did not measure. */
+  let passed = 0;
+  const pass = (why) => { passed += 1; console.log(`PASS: ${why}`); };
   const cases = [
     ['latest', { code: 302, location: 'https://x/a.apk' }, null, 'a redirect to the asset passes'],
     ['latest', { code: 302, location: '' }, 'no Location', 'a redirect with no Location fails'],
@@ -102,7 +121,7 @@ if (has('self-test')) {
   for (const [shape, r, want, why] of cases) {
     const got = verdict(shape, r);
     const ok = want === null ? got === null : got !== null && got.includes(want);
-    if (ok) console.log(`PASS: ${why}`);
+    if (ok) pass(why);
     else { bad += 1; console.log(`FAIL: ${why} (got ${JSON.stringify(got)})`); }
   }
   /* And the distinction the run needs: the same 502 is a host that could not be read, never a row that is
@@ -115,13 +134,27 @@ if (has('self-test')) {
     [{ code: 404, location: '' }, false, 'a 404 is a real red, not a host that could not be read'],
     [{ code: 200, location: '' }, false, 'a 200 is an answer'],
   ];
+  /* The sentence a probe earns, which is the fix of 2026-12-20: a digest route that answered in 16.5 s was
+     reported as "answered nothing", so the reader was told the host was down when it was merely slow. The two
+     must not be able to print the same words, and this is the case that says so. */
+  const sentences = [
+    [{ code: 0, ms: 20000, deadlineMs: 20000 }, 'nothing within 20.0 s', 'a probe that timed out says nothing within its deadline'],
+    [{ code: 200, ms: 16500, deadlineMs: 45000 }, '200 after 16.5 s', 'a slow probe says what it answered and how long it took'],
+  ];
+  for (const [r, want, why] of sentences) {
+    const got = answerOf(r);
+    if (got === want) pass(why);
+    else { bad += 1; console.log(`FAIL: ${why} (got ${JSON.stringify(got)})`); }
+  }
+  if (SLOW_ROUTE_DEADLINE_MS <= DEADLINE_MS) { bad += 1; console.log('FAIL: the digest deadline is not longer than the default one, so the slow route is still measured with a stopwatch'); }
+  else pass('the digest and gh shapes get a longer deadline than the row shapes');
   for (const [r, want, why] of kinds) {
     const got = unanswered(r);
-    if (got === want) console.log(`PASS: ${why}`);
+    if (got === want) pass(why);
     else { bad += 1; console.log(`FAIL: ${why} (got ${got})`); }
   }
   if (bad) { console.log(`assert-router-shapes self-test: FAILED (${bad})`); process.exit(1); }
-  console.log('assert-router-shapes self-test: 11 passed');
+  console.log(`assert-router-shapes self-test: ${passed} passed`);
   process.exit(0);
 }
 
@@ -158,17 +191,20 @@ for (let i = 0; i < feed.rows.length; i += CHUNK) {
    for one real row of each product. They are asked once per product because asking them 84 times measures the
    same route 84 times. */
 const products = [...new Set(feed.rows.map((r) => r.product))];
+const slowRoutes = [];
 for (const p of products) {
   /* /sha256/<product>/<os>, not /sha256/<product>: the router names a digest per platform row, and the one-segment
      form is not a route it answers (measured 2026-12-16: /sha256/lucid 404s on the Worker while /sha256/lucid/web
      answers). Asserting a shape the router never had would report a loss that never happened. */
   const shaRow = feed.rows.find((r) => r.product === p);
-  const sha = await head(`${BASE}/sha256/${p}/${shaRow.os}`);
-  if (sha.code !== 200 && sha.code !== 302) (unanswered(sha) ? unansweredRoutes : anomalies).push(`sha256: /sha256/${p}/${shaRow.os} answered ${sha.code || 'nothing'} where the digest document should be`);
+  const sha = await head(`${BASE}/sha256/${p}/${shaRow.os}`, SLOW_ROUTE_DEADLINE_MS);
+  if (sha.code !== 200 && sha.code !== 302) (unanswered(sha) ? unansweredRoutes : anomalies).push(`sha256: /sha256/${p}/${shaRow.os} answered ${answerOf(sha)} where the digest document should be`);
+  else if (sha.ms >= SLOW_ROUTE_MS) slowRoutes.push(`sha256: /sha256/${p}/${shaRow.os} answered ${sha.code} after ${secs(sha.ms)} s, which a person clicking it also waits`);
   const row = feed.rows.find((r) => r.product === p && r.url);
   if (row) {
-    const gh = await head(`${BASE}/gh/aethongroup/aethon-desktop/${row.tag}/${row.file}`);
-    if (gh.code !== 200 && gh.code !== 302) (unanswered(gh) ? unansweredRoutes : anomalies).push(`gh: /gh/aethongroup/aethon-desktop/${row.tag}/${row.file} answered ${gh.code || 'nothing'} for ${p}`);
+    const gh = await head(`${BASE}/gh/aethongroup/aethon-desktop/${row.tag}/${row.file}`, SLOW_ROUTE_DEADLINE_MS);
+    if (gh.code !== 200 && gh.code !== 302) (unanswered(gh) ? unansweredRoutes : anomalies).push(`gh: /gh/aethongroup/aethon-desktop/${row.tag}/${row.file} answered ${answerOf(gh)} for ${p}`);
+    else if (gh.ms >= SLOW_ROUTE_MS) slowRoutes.push(`gh: /gh/aethongroup/aethon-desktop/${row.tag}/${row.file} answered ${gh.code} after ${secs(gh.ms)} s`);
   }
 }
 
@@ -176,6 +212,13 @@ console.log(`host ${BASE}, feed generated ${feed.generated}, ${feed.rows.length}
 for (const shape of SHAPES) {
   const s = perShape[shape];
   console.log(`  ${shape.padEnd(8)} ${s.checked - s.bad}/${s.checked} answer${s.bad ? `, ${s.bad} do not` : ''}`);
+}
+if (slowRoutes.length) {
+  /* Not a red: the route answered. It is a measurement the lane needs, because sixteen seconds is a real wait for
+     a person clicking a digest link, and a number nobody writes down is a number nobody fixes. */
+  console.log('');
+  for (const a of slowRoutes.slice(0, 40)) console.log(`SLOW: ${a}`);
+  if (slowRoutes.length > 40) console.log(`  ... and ${slowRoutes.length - 40} more`);
 }
 if (anomalies.length) {
   console.log('');
