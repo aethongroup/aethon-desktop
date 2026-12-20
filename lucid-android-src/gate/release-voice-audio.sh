@@ -177,16 +177,18 @@ adb_t exec-out screencap -p > "$OUT/02-settings.png" 2>/dev/null
 # painted pixels inside it and no node of its own, so no label lookup can separate the button from the card.
 # Measured on the saved frame of run 50570799815 (03-after-tap.png, 804x1429 for a 1080x1920 guest): the Kore
 # Preview button is centred at about (539,741) there, which is (724,995) in device pixels.
+# The Voice panel first, always: a measured coordinate is a point on THAT panel, and run 50571318475 tapped
+# 724,995 while Settings was still on General, which is a different screen with the same size.
+if TAPV=$(find_node "=voice"); then
+  echo "voice tab: $TAPV"
+  set -- $TAPV; adb_t shell input tap "$1" "$2"; sleep 3
+  adb_t exec-out screencap -p > "$OUT/02b-voice.png" 2>/dev/null
+fi
 if [ -n "$PREV_X" ] && [ -n "$PREV_Y" ]; then
   TAPP="$PREV_X $PREV_Y preview-by-coordinate"
   echo "preview node: $TAPP (given, not looked up)"
 elif TAPP=$(find_node "preview استماع"); then echo "preview node: $TAPP"; else
-  if TAPV=$(find_node "=voice"); then
-    echo "voice tab: $TAPV"
-    set -- $TAPV; adb_t shell input tap "$1" "$2"; sleep 2
-    adb_t exec-out screencap -p > "$OUT/02b-voice.png" 2>/dev/null
-    TAPP=$(find_node "preview استماع") && echo "preview node: $TAPP"
-  fi
+  TAPP=$(find_node "preview استماع") && echo "preview node: $TAPP"
 fi
 if [ -n "$TAPP" ]; then :; else
   [ -n "$PREV_X" ] && TAPP="$PREV_X $PREV_Y preview-by-coordinate" || cannot "no preview control in the accessibility tree and no coordinates given"
