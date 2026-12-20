@@ -117,6 +117,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: The two scripts that decide whether this run owes a commit still say what they say
+        # Both rules below were learned from the same defect on 2026-12-20: a heartbeat in a file that
+        # only changes when something moved, which made every dispatch a commit on two repositories and
+        # put a non-fast-forward in the same minutes. The tests run before anything is written, so a
+        # rule that has drifted stops the run instead of stamping it.
+        run: |
+          set -euo pipefail
+          node datumhq/tools/pins-from-feed.mjs --self-test
+          node site-datum/tools/build-install-hub.mjs --self-test
       - name: Move the pins that moved
         working-directory: datumhq
         env:
@@ -136,13 +145,16 @@ jobs:
           RUN_ID: ${{ github.run_id }}
         run: |
           set -euo pipefail
-          # The receipt is the gate's designed escape, and it has never fired because nobody wrote one:
-          # datumhq's tools/pins-at.json was still the old one-line {"pins_at": ...} from 2026-12-13.
-          # tools/release/pins-author-gate.mjs proves it rather than believing it - the run must exist,
-          # be completed, have concluded success and have at least one job of its own; the tree it names
-          # must be an ancestor of the deployed tree; and install/versions.json must be byte-identical
-          # between that tree and this one. So this is written on EVERY run, including the runs where no
-          # pin moves, which is exactly the case a receipt exists for.
+          # A RECEIPT RECORDS A MEASUREMENT, NOT A HEARTBEAT. pins-from-feed.mjs writes this file when a
+          # row moved or what it read changed, and leaves it alone when neither did. This step used to
+          # stamp it on every run regardless, which made every dispatch a commit on datumhq main - 8 in
+          # 40 minutes on 2026-12-20 (b3940dc8 through 4028187c), each three lines of run id and clock,
+          # none of them a pin. When neither file has moved there is nothing to record, so the receipt
+          # goes on naming the run that last changed something, and no commit is owed.
+          if git diff --quiet -- install/versions.json tools/pins-at.json; then
+            echo "no pin moved and the receipt already records this measurement: nothing written, so no commit is owed"
+            exit 0
+          fi
           export SOURCE_SHA=$(git rev-parse HEAD)
           echo "this run is $RUN_ID, judging the tree at $SOURCE_SHA"
           node -e '
@@ -160,9 +172,9 @@ jobs:
         working-directory: datumhq
         run: |
           set -euo pipefail
-          # The receipt moves on every run, so this commit happens even when no pin moved - without it
-          # the gate has nothing to check and a tree whose pins are right is refused for the identity of
-          # whoever last touched the file.
+          # A commit is for a change, not for a heartbeat. The receipt used to move on every run, so this
+          # step committed on every run; it now moves only when a pin moved or what the run read changed,
+          # and the diff below is the only thing that decides whether there is anything to commit.
           if git diff --quiet -- install/versions.json tools/pins-at.json; then
             echo "no pin moved and the receipt is unchanged: every row already names the release its route serves"
             exit 0
