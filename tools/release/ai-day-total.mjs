@@ -12,6 +12,11 @@
  * and counts refused work too (measured 2026-12-10: 2,366 refusals logged after 73,228.9 neurons). It is the
  * account's own account of what was spent, which is what a lane can reconcile a booked figure against.
  *
+ * The conventions for the file it writes - last line for a day is that day's total, a zero is a read rather than
+ * an absence, the number is list-price equivalent and can exceed the allowance - are in
+ * tools/ci/ai-day-total.README.md. They are there because a JSONL cannot carry a header and because a partial read
+ * once put 2,605.99 in the file where the day's total was 25,261.63.
+ *
  * The token must carry Account Analytics: Read. Measured 2026-12-16: the Pages deploy token answers
  * {"code":"authz","message":"not authorized for that account"} for this dataset, and the Workers+D1 token
  * reads it. The token is read from a file and never from the environment or a flag value.
