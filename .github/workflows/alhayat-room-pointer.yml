@@ -1,0 +1,99 @@
+name: The room's pointer, written when its release is published
+
+# ONE WRITER PER FACT. alhayat-room/app/apk.json is the pointer a phone updates from: versionName,
+# versionCode, size, sha256 and the apk URL. The cut wrote it and pushed it, which is how cut 50648977902
+# ended tonight: the release was published, the feed step rebased onto a main that had moved under it, and
+# the run died with "CONFLICT (content): Merge conflict in alhayat-room/app/apk.json". The release existed
+# and the pointer did not, which is the one outcome that leaves every installed phone unable to update.
+#
+# So the cut publishes the release and stops. This workflow is the only writer: it fires on the published
+# release, reads the release's own asset for the digest and the size, writes the pointer, and pushes it.
+# The cut's step now only reads the pointer back and asserts it names the build that run published.
+#
+# The event is `release: published`, and it does fire for a release the cut makes with RELEASE_TOKEN -
+# feed-on-release.yml measured 14 release-event runs to 2026-12-10 for the same reason. workflow_run is not
+# used here: a release published by a GITHUB_TOKEN step starts no run, and the cut's publish uses
+# RELEASE_TOKEN precisely so that this one starts.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'the release tag to write the pointer for, alhayat-room-android-vX.Y.Z'
+        required: true
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: alhayat-room-pointer
+  cancel-in-progress: false
+
+jobs:
+  pointer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: startsWith(github.event.release.tag_name || inputs.tag, 'alhayat-room-android-v')
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.RELEASE_TOKEN }}
+          fetch-depth: 20
+
+      - name: The release's own bytes become the pointer
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          set -euo pipefail
+          VERSION=${TAG#alhayat-room-android-v}
+          NAME="AlHayat-Room-$VERSION.apk"
+          [ -n "$VERSION" ] || { echo "FAIL: the tag $TAG carries no version"; exit 1; }
+          SHA=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets \
+                  --jq ".assets[]|select(.name==\"$NAME\")|.digest" | sed 's/^sha256://' | sed -n '1p')
+          SIZE=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets \
+                  --jq ".assets[]|select(.name==\"$NAME\")|.size" | sed -n '1p')
+          [ -n "${SHA:-}" ] || { echo "FAIL: $TAG carries no $NAME, so there is nothing to point at"; exit 1; }
+          [ -n "${SIZE:-}" ] || { echo "FAIL: $TAG does not say how big $NAME is"; exit 1; }
+          # the same encoding the page's own derivation uses (tools/apk-version.sh): major*10000+minor*100+patch
+          VC=$(node -e 'const [a,b,c]=process.argv[1].split(".").map(Number); if([a,b,c].some(n=>!Number.isFinite(n))) process.exit(1); process.stdout.write(String(a*10000+b*100+c));' "$VERSION")
+          URL="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$NAME"
+          FEED=alhayat-room/app/apk.json
+          test -f "$FEED" || { echo "FAIL: $FEED is not on main, so there is no pointer to write"; exit 1; }
+          node -e '
+            const fs = require("fs");
+            const [file, vc, vn, size, sha, url] = process.argv.slice(1);
+            const j = JSON.parse(fs.readFileSync(file, "utf8"));
+            const before = JSON.stringify(j);
+            j.versionCode = Number(vc); j.versionName = vn;
+            j.size = Number(size); j.sha256 = sha; j.apk = url;
+            if (JSON.stringify(j) === before) { console.log("pointer already names " + vn + " / " + vc); process.exit(0); }
+            fs.writeFileSync(file, JSON.stringify(j, null, 2) + "\n");
+            console.log("pointer: " + vn + " / " + vc + ", " + size + " bytes, " + sha.slice(0, 12));
+          ' "$FEED" "$VC" "$VERSION" "$SIZE" "$SHA" "$URL"
+          node tools/release/app-feed.mjs --file "$FEED" --check-url \
+            --expect-versioncode "$VC" --expect-size "$SIZE" --expect-sha256 "$SHA"
+          git config user.name "ORION"
+          git config user.email "dev@aethongroup.example"
+          git add "$FEED"
+          if git diff --cached --quiet; then
+            echo "the pointer already named this build; nothing to push"
+          else
+            git commit -q -m "pointer: alhayat-room names $VERSION / $VC, the bytes on $TAG"
+            bash tools/release/push-with-retry.sh --branch main --attempts 4
+          fi
+
+      - name: Ask the room's site to serve the pointer it now has
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          set -euo pipefail
+          VERSION=${TAG#alhayat-room-android-v}
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/alhayat-room-web-deploy.yml/dispatches" \
+            -f ref=main -f "inputs[reason]=pointer: alhayat-room names $VERSION" >/dev/null
+          echo "dispatched the room web deploy for the pointer naming $VERSION"

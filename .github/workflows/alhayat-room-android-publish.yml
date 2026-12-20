@@ -395,132 +395,67 @@ jobs:
           ASSET="AlHayat-Room-$VERSION.apk"
           bash tools/release/provenance-step.sh "$TAG" --asset "$ASSET" --sidecar "$ASSET.sha256" --repo "${{ github.repository }}"
 
-      # The feed is the half that decides whether an installed app can ever update itself. The app asks the
-      # room host for version.json and installs what it names; a feed with a missing key does not error on
-      # the phone, it just never offers an update, which looks exactly like being up to date. So the values
-      # are read from the APK this run built and from the release it just published - never typed - and
-      # tools/release/app-feed.mjs refuses the file unless every key is present, well formed, and the apk
-      # answers HEAD with a Content-Length equal to the size the feed claims.
-      - name: The update feed names this build
+      # THE CUT PUBLISHES THE RELEASE AND STOPS. It used to write the pointer and push it too, which is how
+      # 1.5.46 ended tonight: the release was published, the feed step rebased onto a main that had moved
+      # under it, and the run died with "CONFLICT (content): Merge conflict in alhayat-room/app/apk.json".
+      # One writer per fact - the release is this run's fact and the pointer is
+      # alhayat-room-pointer.yml's, fired by the release this run published. So this step writes nothing,
+      # pushes nothing and dispatches nothing. It reads the pointer back and asserts it names the build and
+      # the bytes this run put on the release, and it reads the host until the row it names is served.
+      - name: The pointer names this build, and this run did not write it
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          APK=alhayat-room-android-src/app/build/outputs/apk/release/app-release.apk
           PAGE=alhayat-room-android-src/app/src/main/assets/app.html
-          # The version the build used, from the same derivation: build.gradle carries no literal any
-          # more (it takes ahName/ahCode from this), so parsing it wrote versionCode 0 into the feed and
-          # the validator refused it - which is what run 49720877545 did, after the APK was published.
-          OUT=$(tools/apk-version.sh "$PAGE") || { echo "FAIL: the page carries no version to derive, so no feed can name this build"; exit 1; }
+          OUT=$(tools/apk-version.sh "$PAGE") || { echo "FAIL: the page carries no version to derive, so no pointer can name this build"; exit 1; }
           VC=$(printf '%s' "$OUT" | cut -d' ' -f1)
           VN=$(printf '%s' "$OUT" | cut -d' ' -f2)
           [ "$VN" = "$VERSION" ] || { echo "FAIL: the page says $VN and this run published $VERSION"; exit 1; }
-          # The feed describes what is on the release, not what a rebuild produced: a second build of the
-          # same tree is not byte-identical (the build identity carries a timestamp), so reading the local
-          # APK here would name bytes nobody can download. The release's own asset is the thing a phone
-          # fetches, so its digest and size are the values.
           NAME="AlHayat-Room-$VERSION.apk"
           TAG="alhayat-room-android-v$VERSION"
           SHA=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq ".assets[]|select(.name==\"$NAME\")|.digest" | sed 's/^sha256://' | sed -n '1p')
           SIZE=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq ".assets[]|select(.name==\"$NAME\")|.size" | sed -n '1p')
-          [ -n "${SHA:-}" ] || { echo "FAIL: the release $TAG carries no $NAME, so there is nothing for a feed to name"; exit 1; }
-          [ -n "${SIZE:-}" ] || { echo "FAIL: the release $TAG does not say how big $NAME is, so a phone cannot check its download"; exit 1; }
-          if [ -f "$APK" ]; then
-            APK_DIGEST=$(sha256sum "$APK" | cut -d' ' -f1)
-            echo "release asset sha256 $SHA ($SIZE bytes); this run built $APK_DIGEST"
-          else
-            echo "release asset sha256 $SHA ($SIZE bytes); this run built no apk (feed only), so the release's own digest is the one a phone will check"
-          fi
-          URL="https://github.com/$GITHUB_REPOSITORY/releases/download/alhayat-room-android-v$VERSION/AlHayat-Room-$VERSION.apk"
-          # THE POINTER, NOT THE WEB NUMBER. app/version.json belongs to the web bump; this step used to write
-          # the APK pointer into that same file, so on 2026-12-20 its feed push was rejected three times against
-          # the web lane's bumps and 1.5.42 went out as a release with no feed behind it. The cut owns
-          # app/apk.json and nothing else, and build.sh composes the two into the /version.json a phone reads.
+          [ -n "${SHA:-}" ] || { echo "FAIL: the release $TAG carries no $NAME, so there is nothing for a pointer to name"; exit 1; }
+          [ -n "${SIZE:-}" ] || { echo "FAIL: the release $TAG does not say how big $NAME is"; exit 1; }
+          echo "the release $TAG carries $NAME: $SIZE bytes, sha256 $SHA"
           FEED=alhayat-room/app/apk.json
-          test -f "$FEED" || { echo "FAIL: $FEED is not in the tree, so there is no pointer to write"; exit 1; }
-          node -e '
-            const fs = require("fs");
-            const [file, vc, vn, size, sha, url] = process.argv.slice(1);
-            const j = JSON.parse(fs.readFileSync(file, "utf8"));
-            j.versionCode = Number(vc);
-            j.versionName = vn;
-            j.size = Number(size);
-            j.sha256 = sha;
-            j.apk = url;
-            fs.writeFileSync(file, JSON.stringify(j, null, 2) + "\n");
-            console.log("feed: " + vn + " / " + vc + ", " + size + " bytes, " + sha.slice(0, 12));
-          ' "$FEED" "$VC" "$VN" "$SIZE" "$SHA" "$URL"
-          # The apk is on the release and the feed says so; the HEAD proves the phone can fetch it.
-          node tools/release/app-feed.mjs --file "$FEED" --check-url \
-            --expect-versioncode "$VC" --expect-size "$SIZE" --expect-sha256 "$SHA"
-          git config user.name "ORION"
-          git config user.email "dev@aethongroup.example"
-          git add "$FEED"
-          git diff --cached --quiet && { echo "FAIL: the feed already said this build, so this run wrote nothing - check whether the version was spent"; exit 1; }
-          git commit -q -m "feed: alhayat-room names $VERSION / $VC, the bytes on alhayat-room-android-v$VERSION"
-          pushed=0
-          for attempt in 1 2 3; do
+          # the pointer is written by the release event, which can start a moment after this run publishes;
+          # the wait is for the pointer to name THIS build, not for a run to say it did
+          got=""
+          for _ in $(seq 1 40); do
             git fetch -q origin main
-            # --autostash: the build steps leave the composed page and the apk-version stamp modified in
-            # the tree, and a rebase refuses to start over unstaged changes. That is what failed 1.5.23 on
-            # 2026-12-17 - "cannot rebase: You have unstaged changes" three times, so the feed was written
-            # and never deployed. The stash is the tree's, not the feed's; the commit still carries the feed.
-            if git -c rebase.autoStash=true rebase -q origin/main; then
-              # THE ROW THAT IS PUSHED IS THE ROW THAT WAS CHECKED. app-feed.mjs runs above on the file as it
-              # was written; a rebase onto a main that moved can leave a different version.json in the tree,
-              # and on 2026-12-19 that is how a row reached the host with no apk, sha256 or size. So the file
-              # is asked again here, on the commit that is about to be pushed, and a row that does not name
-              # this build with this run's own bytes is not pushed at all.
-              if ! node tools/release/app-feed.mjs --file "$FEED" --expect-versioncode "$VC" --expect-size "$SIZE" --expect-sha256 "$SHA"; then
-                echo "::error::the feed on the rebased commit does not name this build with this run's bytes (the line above says which key), so it was not pushed and the host still serves the previous feed"
-                exit 1
-              fi
-              if git push -q origin HEAD:main; then pushed=1; break; fi
-            fi
-            echo "feed: push rejected on attempt $attempt, retrying"
-            sleep 5
+            got=$(git show origin/main:"$FEED" 2>/dev/null \
+              | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d.get("versionName",""),d.get("versionCode",""),d.get("sha256",""),d.get("size",""))' 2>/dev/null || true)
+            set -- $got
+            if [ "${1:-}" = "$VN" ] && [ "${2:-}" = "$VC" ] && [ "${3:-}" = "$SHA" ] && [ "${4:-}" = "$SIZE" ]; then break; fi
+            sleep 15
           done
-          if [ "$pushed" != 1 ]; then
-            echo "::error::the feed was written and NOT deployed: the push failed, so the host still serves the previous feed"
+          set -- $got
+          if [ "${1:-}" != "$VN" ] || [ "${2:-}" != "$VC" ] || [ "${3:-}" != "$SHA" ] || [ "${4:-}" != "$SIZE" ]; then
+            echo "::error::after ten minutes the pointer on main still says '${got:-nothing}', not $VN / $VC / $SIZE bytes / $SHA - the release exists and the pointer does not name it"
             exit 1
           fi
-          echo "feed pushed"
-          # The feed reaches the host only when the room site deploys, and a feed nobody can read is an app
-          # that can never update itself. Leaving that to a lane picking up a commit is how the page ended up
-          # saying 1.5.11 under a feed saying 1.5.16. So this run dispatches the room deploy and waits for its
-          # verdict, and there are exactly two things it can report: written and deployed, or written and NOT
-          # deployed. The second reds.
-          SINCE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/alhayat-room-web-deploy.yml/dispatches" \
-            -f ref=main -f "inputs[reason]=feed: alhayat-room names $VERSION / $VC" >/dev/null \
-            || { echo "::error::the feed was written and NOT deployed: the room deploy could not be dispatched, so the host still serves the previous feed"; exit 1; }
-          echo "dispatched the room deploy; the host is what decides, so the host is what is read"
-          # THE HOST ANSWERS, NOT THE RUN. 1.5.29 published, wrote its feed, dispatched the room deploy and was
-          # called a failed cut because that deploy finished five minutes after a six-minute window closed - the
-          # host was serving the new row while this step was reporting that it might not be. A run's conclusion
-          # is a fact about the run; whether a student is offered the new version is a fact about the host, and
-          # only the second one is what this step exists to know. So it reads version.json until the row it
-          # wrote is the row being served, and keeps the red for a host that never answers with it.
+          echo "the pointer on main names this build: $VN / $VC, $SIZE bytes, ${SHA:0:12}"
+          # The feed reaches a phone only when the room site deploys. The pointer's own workflow asks for that
+          # deploy; this step is the half that reads the host, because the host is the only thing that can say
+          # whether a student is being offered the update.
           HOST=https://alhayat-room.aethongroup.workers.dev
+          SERVED=""
           for _ in $(seq 1 60); do
             sleep 15
             SERVED=$(curl -fsS -m 20 "$HOST/version.json" 2>/dev/null \
-              | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d.get("version",""),d.get("sha256",""))' 2>/dev/null || true)
+              | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d.get("versionName",""),d.get("sha256",""))' 2>/dev/null || true)
             SV=${SERVED%% *}; SS=${SERVED##* }
-            if [ "$SV" = "$VERSION" ] && [ "$SS" = "$SHA" ]; then
-              RID=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow alhayat-room-web-deploy.yml --limit 10 \
-                      --json databaseId,createdAt,status,conclusion \
-                      --jq "[.[]|select(.createdAt >= \"$SINCE\")][0] | \"\(.databaseId) \(.status)/\(.conclusion)\"" 2>/dev/null || true)
-              echo "feed written and deployed: $HOST/version.json serves $SV with sha256 ${SS:0:12}, the row this run wrote (room deploy: ${RID:-not found yet})"
-              if [ -n "${RID:-}" ] && ! printf '%s' "$RID" | grep -q 'success'; then
-                echo "NOTE: that deploy's own run says '$RID', and the host serves the new row anyway - the host is the evidence, and the run is named here so nobody reads the red as a lost feed"
-              fi
+            if [ "$SV" = "$VN" ] && [ "$SS" = "$SHA" ]; then
+              echo "served: $HOST/version.json names $VN with sha256 ${SS:0:12}, the pointer this release wrote"
               exit 0
             fi
           done
-          echo "::error::the feed was written and NOT deployed: after fifteen minutes $HOST/version.json still answers '${SERVED:-nothing}', so a student is not being offered $VERSION"
+          echo "::error::after fifteen minutes $HOST/version.json answers '${SERVED:-nothing}', not $VN / ${SHA:0:12}"
           exit 1
+
       - name: Every secret this run needed was read through the guard
         if: always()
         # The half that survives the next workflow: a run that never called the guard cannot report
