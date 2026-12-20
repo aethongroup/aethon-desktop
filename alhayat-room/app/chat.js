@@ -27,14 +27,14 @@
 
   const S = { groups: [], open: null, msgs: [], sheet: false, creating: false, adding: false, stats: null, kind: "msg", busy: false, err: "" };
   const T = {
-    ar: { chat: "الشات", groups: "جروبات", members: "أعضاء", messages: "رسايل", newg: "جروب جديد", all: "كل الجروبات",
+    ar: { unnamed: "جروب بلا اسم", chat: "الشات", groups: "جروبات", members: "أعضاء", messages: "رسايل", newg: "جروب جديد", all: "كل الجروبات",
           nums: "الأرقام", back: "رجوع", add: "إضافة", send: "إرسال", empty: "مفيش جروبات لسه. اعمل جروب وابدأ.",
           name_ph: "اسم الجروب", create: "إنشاء", msg_ph: "اكتب رسالة", no_msgs: "مفيش رسايل في الجروب ده",
           nobody: "مفيش حد في الغرفة دلوقتي، اكتب الاسم فوق", who_ph: "اسم الحساب", request: "طلب", ask: "سؤال", task: "واجب", issue: "مشكلة",
           done: "تم", open: "مفتوح", dm: "رسالة خاصة", signin: "سجّل دخول الأول عشان الجروبات", you: "أنت",
           replies: "رسايل", first: "متوسط أول رد", resolved: "نسبة اللي خلص", requests: "طلبات", aishare: "رد آلي",
           last7: "آخر ٧ أيام", load: "حمل كل واحد", kind: "النوع", no_num: "لسه مفيش أرقام" },
-    en: { chat: "Chat", groups: "groups", members: "members", messages: "messages", newg: "New group", all: "All groups",
+    en: { unnamed: "Unnamed group", chat: "Chat", groups: "groups", members: "members", messages: "messages", newg: "New group", all: "All groups",
           nums: "Numbers", back: "Back", add: "Add", send: "Send", empty: "No groups yet. Make one and start.",
           name_ph: "Group name", create: "Create", msg_ph: "Write a message", no_msgs: "No messages in this group yet",
           nobody: "Nobody is in the room right now, type the name above", who_ph: "Account name", request: "request", ask: "question", task: "homework", issue: "problem",
@@ -122,7 +122,7 @@
     const gs = S.groups;
     const tiles = gs.map((g) => `<button class="ah-tile" data-chat="open" data-id="${esc(g.id)}" style="--c:hsl(${hue(g.title)} 62% 58%)">
         <span class="ah-av">${esc(initials(g.title))}</span>
-        <b dir="auto">${esc(g.title)}</b>
+        <b dir="auto">${esc(g.title || t("unnamed"))}</b>
         <i>${(g.members || []).length} ${t("members")}</i>
         ${g.count ? `<em class="ah-badge">${g.count}</em>` : ""}
       </button>`).join("");

@@ -577,13 +577,15 @@ body.gated .view{padding-bottom:24px}
   background:var(--glass-2);color:var(--txt-55);box-shadow:none;transform:none;border:1px solid var(--line-2)}
 
 /* the centre's own mark, used exactly as he sent it: no redraw, no recolour */
-.cmark{border-radius:50%;flex:0 0 auto;display:block}
+/* THE MARK IS SHOWN WHOLE. A circular clip on a square emblem cuts the corners, which is where the torch and
+   the hand are - he saw a book and nothing above it. No radius, its own aspect ratio, and the height it needs. */
+.cmark{flex:0 0 auto;display:block;object-fit:contain;width:auto}
 .hbrand{display:flex;align-items:center;gap:10px;min-width:0}
-.hbrand .cmark{width:38px;height:38px}
-.wel-h .cmark{width:64px;height:64px;margin:0 auto 12px}
-.row .cmark.sm{width:34px;height:34px}
+.hbrand .cmark{height:46px}
+.wel-h .cmark{height:64px;margin:0 auto 12px}
+.row .cmark.sm{height:34px}
 .splash-mark{position:relative;width:96px;height:96px;margin:0 auto 16px;display:grid;place-items:center}
-.splash-mark .cmark{width:74px;height:74px;position:relative;z-index:1}
+.splash-mark .cmark{height:74px;position:relative;z-index:1}
 /* the opening he picked: the mark settles down to its size while الحياة rises in under it, bare - nothing drawn around the mark */
 .splash .wm{overflow:hidden;padding-bottom:2px}
 .splash .splash-mark{animation:spl-mark .8s cubic-bezier(.22,.72,.2,1) both}

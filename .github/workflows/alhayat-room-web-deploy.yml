@@ -120,7 +120,30 @@ jobs:
       # get - the tree's derived id against the build the site serves, held to the version label - so a
       # rebuild with the same commit moves the id and a version that did not move is refused. The interim
       # version-and-commit comparison is deleted, not kept beside it.
+      # THE SITE DOES NOT RUN AHEAD OF THE APP. The app packages its own copy of the page, so a web release
+      # that lands while a cut is still building is a fix nobody can see on a phone, and a parity line that
+      # reads DRIFT until that cut publishes. Measured 2026-12-20: the site reached 1.5.52 while the newest
+      # published APK was 1.5.51, with one cut in progress and one pending behind it.
+      - name: No upload while a cut for this product is in flight
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          V=$(node -p "(require('./alhayat-room/app/version.json').webVersion) || (require('./alhayat-room/app/version.json').version)")
+          LIVE=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/alhayat-room-android-publish.yml/runs?per_page=10" \
+            | jq -r '[.workflow_runs[] | select(.status=="queued" or .status=="in_progress" or .status=="pending" or .status=="waiting")][0] | if . then "\(.id) \(.status)" else "" end')
+          if [ -n "$LIVE" ]; then
+            echo "NOT DEPLOYING $V: a cut for this product is in flight (run ${LIVE%% *}, ${LIVE#* })."
+            echo "The site is not being put a release ahead of the app: this tree stays as it is, and the next deploy after that cut publishes carries $V or a later one."
+            echo "HELD=1" >> "$GITHUB_ENV"
+            echo "HELD_VERSION=$V" >> "$GITHUB_ENV"
+            exit 0
+          fi
+
       - name: The bytes do not move under a version that did not
+        if: env.HELD != '1'
         run: bash tools/release/web-bytes-guard.sh alhayat-room
 
       # THE FEED NEVER GOES LIVE HALF-BUILT. version.json is the update feed an installed app reads, and a
@@ -133,6 +156,7 @@ jobs:
       # before this deploy. So the deploy refuses first, and the order that makes it pass is: publish the APK,
       # which writes apk, sha256 and size in the same commit, and deploy the web after it.
       - name: The feed this deploy would publish names bytes that exist
+        if: env.HELD != '1'
         # THE POINTER FILE, NOT THE WEB NUMBER. Since 2026-12-20 the served /version.json is composed from two
         # files, and this gate read the web one - which no longer carries apk/sha256/versionCode - so it failed
         # with "apk is undefined" on 1.5.45 and blocked a deploy whose bytes were fine. What the gate exists to
@@ -140,6 +164,7 @@ jobs:
         run: node tools/release/app-feed.mjs --file alhayat-room/app/apk.json
 
       - name: Deploy the Worker
+        if: env.HELD != '1'
         # CF_API_TOKEN is the account's Worker deploy token, the one dl-worker-deploy.yml deploys aethon-dl
         # with. The repository's CLOUDFLARE_API_TOKEN is scoped to other services and answers "No access to
         # the specified service" for this one (run 49616483758, 15 Dec). pipefail is here because the first
@@ -161,7 +186,7 @@ jobs:
         # that names no commit, a host that does not answer, or a commit that is not this run's are all
         # could-not-run with nothing written. Without this line the record could not see the one surface this
         # fleet serves from a Worker at all.
-        if: ${{ always() }}
+        if: always() && env.HELD != '1'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -180,6 +205,7 @@ jobs:
           exit 0
 
       - name: Commit the line
+        if: env.HELD != '1'
         # A record line that only ever existed on a runner is not a record. This is the step the room was missing:
         # the reader ran, refused or accepted honestly, and its line died with the checkout. The script asks the
         # remote whether its own line is already there and treats its own line as done rather than a conflict, so a
@@ -188,6 +214,7 @@ jobs:
         run: bash tools/ci/commit-record.sh alhayat-room
 
       - name: Read the live origin back
+        if: env.HELD != '1'
         # Two verdicts, because they are two different facts, and the label is the web label.
         #
         # The label: app/version.json carries two numbers since the split - `version` is what an APK can prove (the
@@ -240,6 +267,7 @@ jobs:
       # itself succeeded. A release for that version already public stops the step - the app already follows this
       # payload, and most deploys do not move it - and it prints the numbers it read so a skip is never silent.
       - name: The Android app follows the payload this deploy just made live
+        if: env.HELD != '1'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

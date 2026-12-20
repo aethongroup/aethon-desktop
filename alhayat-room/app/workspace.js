@@ -207,7 +207,6 @@ window.WS = (() => {
           <div class="ws-acts">
             <button class="btn-sm" data-wsnew="file">${t("ws_new_file")}</button>
             <button class="btn-sm ghost" data-wsnew="dir">${t("ws_new_folder")}</button>
-            <button class="btn-sm ghost" data-wsfind="1">${t("ws_find")}</button>
             ${(() => { const can = !!(state().active && node(state().active)); return `<button class="run" id="wsRun"${can ? "" : ' disabled aria-disabled="true"'} title="${can ? t("run") : t("ws_no_file")}">${I.play}${t("run")}</button>`; })()}
           </div>
           <div class="ws-list">${treeHTML(buildTree(), 0)}</div>
@@ -215,14 +214,7 @@ window.WS = (() => {
         </div>
         <div class="ws-edit">
           <div class="ws-tabs">${tabs || `<span class="ws-tab on">${t("ws_no_file")}</span>`}</div>
-          <div class="ws-findbar" id="wsFindBar" hidden>
-            <input id="wsFind" placeholder="${t("ws_find_ph")}" spellcheck="false">
-            <input id="wsRep" placeholder="${t("ws_rep_ph")}" spellcheck="false">
-            <button class="btn-sm" data-wsnext="1">${t("ws_next")}</button>
-            <button class="btn-sm" data-wsrep="1">${t("ws_replace")}</button>
-            <button class="btn-sm ghost" data-wsrepall="1">${t("ws_replace_all")}</button>
-            <span class="ws-count" id="wsCount"></span>
-          </div>
+
           <div class="ws-code" id="wsCode">
             <div class="ws-gutter" id="wsGutter"></div>
             <div class="ws-layer">
@@ -314,6 +306,7 @@ window.WS = (() => {
   }
 
   function matches() {
+    if (!el.find) return [];   // the find bar is gone; nothing calls this, and a dead call must not throw
     const q = el.find.value;
     const text = el.ta.value;
     if (!q) return [];
@@ -432,7 +425,6 @@ window.WS = (() => {
         if (name) { nf.dataset.wsnew === "dir" ? addDir(name) : addFile(name); render(); }
         return;
       }
-      if (q("[data-wsfind]")) { el.bar.hidden = !el.bar.hidden; if (!el.bar.hidden) { el.find.focus(); count(); } return; }
       if (q("[data-wsnext]")) { findNext(); return; }
       if (q("[data-wsrep]")) { replaceOne(); return; }
       if (q("[data-wsrepall]")) { replaceAll(); return; }
@@ -481,7 +473,7 @@ window.WS = (() => {
   document.addEventListener("click", (e) => {
     const bar = e.target && e.target.closest ? e.target.closest("[data-wstoggle]") : null;
     if (!bar) return;
-    if (e.target.closest("button[data-wsnew],button[data-wsfind],button#wsRun")) return;
+    if (e.target.closest("button[data-wsnew],button#wsRun")) return;
     const sec = document.getElementById("ws");
     if (!sec) return;
     const nowOpen = sec.classList.contains("collapsed");
