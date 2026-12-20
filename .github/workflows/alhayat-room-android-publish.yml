@@ -415,8 +415,12 @@ jobs:
             echo "release asset sha256 $SHA ($SIZE bytes); this run built no apk (feed only), so the release's own digest is the one a phone will check"
           fi
           URL="https://github.com/$GITHUB_REPOSITORY/releases/download/alhayat-room-android-v$VERSION/AlHayat-Room-$VERSION.apk"
-          FEED=alhayat-room/app/version.json
-          test -f "$FEED" || { echo "FAIL: $FEED is not in the tree, so there is no feed to write"; exit 1; }
+          # THE POINTER, NOT THE WEB NUMBER. app/version.json belongs to the web bump; this step used to write
+          # the APK pointer into that same file, so on 2026-12-20 its feed push was rejected three times against
+          # the web lane's bumps and 1.5.42 went out as a release with no feed behind it. The cut owns
+          # app/apk.json and nothing else, and build.sh composes the two into the /version.json a phone reads.
+          FEED=alhayat-room/app/apk.json
+          test -f "$FEED" || { echo "FAIL: $FEED is not in the tree, so there is no pointer to write"; exit 1; }
           node -e '
             const fs = require("fs");
             const [file, vc, vn, size, sha, url] = process.argv.slice(1);

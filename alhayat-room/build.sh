@@ -3,9 +3,23 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 node check/routes.mjs
+node check/two-writers.mjs
 node check/chat-section.mjs
 rm -rf deploy/public
 cp -r app deploy/public
+# TWO FILES, TWO WRITERS, ONE SERVED DOCUMENT.
+# app/version.json is the web payload's number and the bump tool owns it; app/apk.json is the pointer at the
+# published APK and the Android cut owns it. They were one file until 2026-12-20, and the two lanes pushed at
+# each other: the cut's feed push was rejected three times against the web lane's bumps and 1.5.42 was
+# published as a release with no feed behind it. The host still serves one /version.json, composed here, so a
+# reader sees the same document it always did and neither lane can block the other's push.
+python3 - <<'COMPOSE'
+import json
+web = json.load(open("app/version.json"))
+ptr = json.load(open("app/apk.json"))
+out = dict(web); out.update(ptr)
+open("deploy/public/version.json", "w").write(json.dumps(out, ensure_ascii=False, indent=2) + "\n")
+COMPOSE
 # The build stamp: the served page names itself and the version it is, taken from version.json
 # so the version is typed once. An installed app says which served page it wraps; the shared
 # desktop release refuses to package a page it cannot identify.
