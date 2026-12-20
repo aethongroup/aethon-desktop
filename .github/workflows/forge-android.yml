@@ -122,6 +122,27 @@ jobs:
             echo "      The tree is the source. Set $MAN to the version you mean, then dispatch again."
             exit 1
           fi
+          # THE PRODUCT'S OWN REPOSITORY STATES THE NUMBER TOO, AND THE TWO MUST AGREE. aethongroup/forge carries
+          # VERSION (the plain string the web deploy reads) and, since 2026-12-20, VERSION.json beside it with the
+          # versionCode. Before that, the integer existed only in whoever dispatched this cut: the manifest here is
+          # the source of the build, but nothing in the product's own repository said which number 1.0.47 is, so a
+          # bump could not be reviewed where the version is bumped. A file this job cannot read is named and the
+          # cut continues on the manifest - a token that cannot see the product repo is this machine's problem,
+          # not a reason to call the cut wrong.
+          VJ=$(curl -sSL -H "Authorization: Bearer ${{ secrets.RELEASE_TOKEN || github.token }}" \
+                -H 'Accept: application/vnd.github.raw' \
+                "https://api.github.com/repos/aethongroup/forge/contents/VERSION.json" 2>/dev/null || true)
+          if printf '%s' "$VJ" | jq -e . >/dev/null 2>&1; then
+            PJ_V=$(printf '%s' "$VJ" | jq -r '.version // ""'); PJ_C=$(printf '%s' "$VJ" | jq -r '.versionCode // ""')
+            echo "product repo says: version=$PJ_V versionCode=$PJ_C (aethongroup/forge VERSION.json)"
+            if [ "$PJ_V" != "$VN" ] || [ "$PJ_C" != "$VC" ]; then
+              echo "FAIL: aethongroup/forge VERSION.json says $PJ_V / $PJ_C and $MAN says $VN / $VC. One of the two is wrong, and a cut that picks one silently is how a version stops meaning anything. Bump both in the same change."
+              exit 1
+            fi
+            echo "the product repository and this tree state the same version and versionCode"
+          else
+            echo "COULD-NOT-RUN: aethongroup/forge VERSION.json could not be read (no token, or no file), so this run does not claim the product repository agrees. The manifest remains the source of the build."
+          fi
           echo "VERSION=$VN" >> "$GITHUB_ENV"
           echo "version=$VN" >> "$GITHUB_OUTPUT"
           echo "VCODE=$VC" >> "$GITHUB_ENV"
