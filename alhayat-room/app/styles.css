@@ -1045,6 +1045,21 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
    from the MAKTAB work. So the geometry is MAKTAB's - a hub with the count, the groups on a ring around
    it, a legend under it - drawn in the room's own variables, because the room is the surface it lives on.
    =================================================================================================== */
+/* DIRECTION 7, THE TILES GRID. Two tiles across on a phone, three on anything wider; every tile is the same
+   height so the grid reads as a grid and not as a list that wrapped. The first tile is dashed and empty on
+   purpose: it is the only place a group is made, so it looks like a slot rather than a button beside the grid. */
+.ah-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+@media(min-width:560px){.ah-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}}
+@media(min-width:900px){.ah-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.ah-tile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:132px;padding:16px 10px 14px;border-radius:20px;border:1px solid var(--line);background:var(--glass);color:inherit;font:inherit;cursor:pointer;text-align:center;box-shadow:0 10px 28px rgba(0,0,0,.22);transition:transform .16s ease,border-color .16s ease}
+.ah-tile:active{transform:scale(.975)}
+.ah-tile .ah-av{width:52px;height:52px;font-size:15px}
+.ah-tile b{font-size:13px;font-weight:700;line-height:1.25;max-width:100%;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;color:var(--txt)}
+.ah-tile i{font-style:normal;font-size:10.5px;letter-spacing:.04em;color:var(--txt-55)}
+.ah-tile .ah-badge{position:absolute;top:8px;inset-inline-end:8px;font-style:normal}
+.ah-tile.new{border-style:dashed;border-color:var(--accent-line);background:transparent;box-shadow:none}
+.ah-tile.new .ah-plus{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-size:26px;font-weight:300;line-height:1;color:var(--accent);background:var(--accent-soft)}
+.ah-grid-none{margin-top:8px}
 .ah-orb{position:relative}
 .ah-stage{position:relative;height:clamp(236px,42vh,300px);margin:2px 0 0;overflow-x:clip}
 .ah-ring{position:absolute;left:50%;top:50%;width:176px;height:176px;transform:translate(-50%,-50%);border-radius:50%;border:1px dashed var(--hair)}

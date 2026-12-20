@@ -190,13 +190,17 @@ window.WS = (() => {
     /* COLLAPSED BY DEFAULT. Open, this card is taller than the phone, so the conversation above it gets one
        message before the panel starts. A student opening the room wants the room; the files are one tap away
        and the choice is remembered once it is made. */
-    const wsOpen = LS.get("ah.wsopen", false);
+    /* ON THE CODE SCREEN THE COLUMN IS THE SCREEN. There is no bar to collapse it with and no remembered
+       collapsed state: files belong to the code, so the code screen opens with its files in front of it. The
+       bar only exists where the card was a guest, which is no longer anywhere. */
+    const onCode = /^#\/code/.test(location.hash);
+    const wsOpen = onCode || LS.get("ah.wsopen", false);
     return `<section class="card ws${wsOpen ? "" : " collapsed"}" id="ws">
-      <div class="ws-bar" data-wstoggle="1" role="button" tabindex="0">
+      ${onCode ? "" : `<div class="ws-bar" data-wstoggle="1" role="button" tabindex="0">
         <span class="lbl">${t("ws_files")}</span>
         <i class="ws-chev">${wsOpen ? "\u25b4" : "\u25be"}</i>
         <span class="sp"></span>
-      </div>
+      </div>`}
       <div class="ws-body">
         <div class="ws-tree">
           <div class="ws-col-h"><span class="lbl">${t("ws_files")}</span><i class="ws-chev" data-wstoggle="1" role="button" tabindex="0">\u25b4</i></div>

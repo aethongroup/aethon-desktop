@@ -114,37 +114,29 @@
   const initials = (s) => String(s || "؟").trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("");
   const when = (iso) => { try { const d = new Date(iso); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); } catch (e) { return ""; } };
 
+  /* DIRECTION 7, THE TILES GRID. He picked it over the orbit: the groups are tiles on a grid, each tile
+     carrying its own colour, its name and how many are in it, with a dashed tile first for a new group. A tile
+     is the whole entry point - tap it and the conversation opens - so nothing here is a list of lessons or a
+     row that only decorates the count. */
   function home() {
     const gs = S.groups;
-    const slots = gs.slice(0, 8);
-    const n = Math.max(slots.length, 3);
-    const dirn = isAr() ? -1 : 1;
-    const members = gs.reduce((a, g) => a + (g.members || []).length, 0);
-    const msgs = gs.reduce((a, g) => a + (g.count || 0), 0);
-    const nodes = slots.map((g, i) => {
-      const a = ((-90 + dirn * (360 / n) * i) * Math.PI) / 180;
-      const R = 86;
-      const x = Math.cos(a) * R, y = Math.sin(a) * R;
-      return `<button class="ah-node" data-chat="open" data-id="${esc(g.id)}" style="left:calc(50% + ${x.toFixed(1)}px);top:calc(50% + ${y.toFixed(1)}px);--c:hsl(${hue(g.title)} 62% 58%)">
+    const tiles = gs.map((g) => `<button class="ah-tile" data-chat="open" data-id="${esc(g.id)}" style="--c:hsl(${hue(g.title)} 62% 58%)">
         <span class="ah-av">${esc(initials(g.title))}</span>
-        <span class="ah-lbl"><em>${esc(g.title)}</em><i>${(g.members || []).length} ${t("members")}</i></span>
-      </button>`;
-    }).join("");
+        <b dir="auto">${esc(g.title)}</b>
+        <i>${(g.members || []).length} ${t("members")}</i>
+        ${g.count ? `<em class="ah-badge">${g.count}</em>` : ""}
+      </button>`).join("");
     return `<section class="sect chatsec">
       <div class="sect-h"><h2>${t("chat")}</h2><span>${gs.length} ${t("groups")}</span></div>
       ${!token() ? `<div class="card"><div class="pn">${t("signin")}</div></div>` : `
-      <div class="ah-orb">
-        <div class="ah-stage">
-          <div class="ah-ring"></div>
-          <div class="ah-hub"><b>${gs.length}</b><span>${t("groups")}</span></div>
-          ${nodes || `<div class="ah-none">${t("empty")}</div>`}
-        </div>
-
-        <div class="ah-acts">
-          <button class="ah-btn" data-chat="new">${t("newg")}</button>
-          <button class="ah-btn ghost" data-chat="sheet">${t("all")} · ${gs.length}</button>
-          <button class="ah-btn ghost" data-chat="stats">${t("nums")}</button>
-        </div>
+      <div class="ah-grid">
+        <button class="ah-tile new" data-chat="new"><span class="ah-plus">+</span><b>${t("newg")}</b><i>&nbsp;</i></button>
+        ${tiles}
+      </div>
+      ${gs.length ? "" : `<div class="pn ah-grid-none">${t("empty")}</div>`}
+      <div class="ah-acts">
+        <button class="ah-btn ghost" data-chat="sheet">${t("all")} · ${gs.length}</button>
+        <button class="ah-btn ghost" data-chat="stats">${t("nums")}</button>
       </div>`}
       ${S.creating ? createForm() : ""}
       ${S.sheet ? sheet() : ""}

@@ -92,7 +92,31 @@ function at(pos) {
   const a = PALETTE[i], b = PALETTE[i + 1];
   return { h: (a.h + (b.h - a.h) * f + 360) % 360, s: a.s + (b.s - a.s) * f, l: a.l + (b.l - a.l) * f };
 }
-let pos = state.colour.pos || 0;                  // where the rotation is
+/* THE STORED ACCENT RECORD IS THE POSITION. He set the rule on 2026-12-20: the cycling accent resumes where
+   it stopped - the next open starts from the colour it closed on and continues the rotation, never from the
+   first colour. A position kept only in memory starts at zero on every load, so the record now carries the
+   hex of the colour on screen and is written on every change; a record without a position (an older one, or
+   one whose position never landed) resumes at the palette entry its hex names. */
+const hsl2hex = (h, s, l) => {
+  s /= 100; l /= 100;
+  const k = (n) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+  const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+  const t = (x) => Math.round(255 * f(x)).toString(16).padStart(2, "0");
+  return "#" + t(0) + t(8) + t(4);
+};
+const hexOf = (c) => hsl2hex(c.h, c.s, c.l);
+const posOfHex = (hex) => {
+  const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
+  let best = 0, bd = Infinity;
+  PALETTE.forEach((p, i) => {
+    const c = hsl2hex(p.h, p.s, p.l);
+    const d = Math.abs(parseInt(c.slice(1, 3), 16) - r) + Math.abs(parseInt(c.slice(3, 5), 16) - g) + Math.abs(parseInt(c.slice(5, 7), 16) - b);
+    if (d < bd) { bd = d; best = i; }
+  });
+  return best;
+};
+let pos = Number.isFinite(state.colour.pos) ? state.colour.pos
+  : (state.colour.hex ? posOfHex(state.colour.hex) : 0);   // where the rotation is
 let dir = state.colour.dir || 1;                  // it walks the hues and turns back
 let cur = at(pos);                                // what is on screen
 let anim = null;                                  // manual transition
@@ -122,6 +146,10 @@ function paint(c) {
   root.style.setProperty("--s", c.s.toFixed(1) + "%");
   root.style.setProperty("--l", c.l.toFixed(2) + "%");
   root.style.setProperty("--bh", (GROUND + GROUND_PULL * shortDelta(GROUND, c.h)).toFixed(2));
+  /* the record is written with the colour that is on screen, not with an index that will start at zero next
+     time: the hex is the position, so a reopen resumes at this colour and carries on from it */
+  state.colour.pos = pos; state.colour.dir = dir; state.colour.hex = hexOf(c);
+  try { LS.set("ah.colour", state.colour); } catch (e) {}
 }
 
 function tick(now) {
@@ -547,19 +575,6 @@ function viewRoom() {
       }).join("")
     : `<span class="pn">${t(state.room.conn === "connecting" ? "connecting" : state.room.conn === "reconnecting" ? "reconnecting" : state.room.connected ? "room_empty" : "room_offline")}</span>`}</div>
 ${window.CHAT ? window.CHAT.section() : ""}
-  <div id="wsHost"></div>
-  ${window.CONTENT ? (() => {
-    const tg = resumeTarget();
-    if (!tg) return "";
-    const got = Object.keys((state.progress[tg.lesson.id] || {}).ex || {}).length;
-    return `<section class="card" style="margin-top:12px">
-      <div class="cont-h"><span class="lbl">${t("class_lesson")}</span><span class="chip">${tt(tg.subject.name)}</span></div>
-      <b class="cont-t" dir="auto" style="font-size:14px">${tt(tg.lesson.title)}</b>
-      <div class="cont-m"><span>${got} ${t("of")} ${tg.lesson.ex.length} ${t("exercises")}</span><span>${tg.lesson.mins} ${t("minutes")}</span></div>
-      <div class="bar"><i style="width:${Math.round((got / tg.lesson.ex.length) * 100)}%"></i></div>
-      <button class="btn-sm" style="width:100%;margin-top:10px" data-go="lesson/${tg.lesson.id}">${t("open_lesson")}</button>
-    </section>`;
-  })() : ""}
   <section class="sect">
     <div class="sect-h"><h2>${t("subjects")}</h2><span>${t("subjects_hint")}</span></div>
     ${window.CONTENT ? window.CONTENT.subjects.map((s) => {
@@ -861,29 +876,16 @@ function pushProgress() {
   }, 700);
 }
 
+/* THE CODE SCREEN OWNS THE FILES. He said it plainly: files belong to the code, not to the room - a room-level
+   files list or panel goes, and this screen's own column (الملفات, ملف+ مجلد+ بحث تشغيل) is the only place a
+   file is listed and opened. So the column, its tabs, its editor and its console are mounted here, and the room
+   no longer hands them a host. The single-file editor that used to live on this screen is gone with them: two
+   editors over the same files is how a screen ends up disagreeing with itself about which file is open. */
 function viewCode() {
-  const cur = window.CODE.lang(state.code.lang);
-  const src = state.code.src[cur.id] !== undefined ? state.code.src[cur.id] : cur.starter;
-  const ar = state.lang === "ar";
   return `<div class="codefit"><div class="hd"><div><h1>${t("nav_code")}</h1><span class="lic">${t("code_hint")}</span></div></div>
-  <div class="langs">${window.CODE.L.map((l) => `<button class="lchip ${l.id === cur.id ? "on" : ""}" data-clang="${l.id}">${l.name}</button>`).join("")}</div>
-  <div class="codebar"><span class="cwhere">${window.CODE.badge(cur, ar)}</span>
-    <button class="expbtn" id="codeExplain">${t("explain")}</button>
-    <button class="runbtn" id="codeRun">${I.play}${t("run")}</button></div>
-  <div class="edwrap">
-    <div class="edgut" id="edGut" aria-hidden="true"></div>
-    <div class="edbody">
-      <pre class="edhi" id="edHi" aria-hidden="true"><code>${window.CODE.highlight(src, cur.id)}</code></pre>
-      <textarea id="codeEd" class="codeed" dir="ltr" spellcheck="false" wrap="off" autocapitalize="off" autocomplete="off" autocorrect="off">${src.replace(/</g, "&lt;")}</textarea>
-    </div>
-  </div>
-  ${state.code.frame ? `<div class="preview"><span class="lbl">${t("preview")}</span><iframe id="prev" sandbox="allow-scripts" srcdoc="${state.code.frame.replace(/"/g, "&quot;")}"></iframe></div>` : ""}
-  <div class="ac" id="edAc"></div>
-  ${explainPanel()}
-  <div class="pane"><span class="lbl">${t("output")}</span>
-    <pre class="out-pre" dir="ltr">${outputLine()}</pre></div>
-  ${state.code.err ? `<div class="pane err"><span class="lbl">${t("error")}</span><pre class="out-pre" dir="auto">${state.code.err.replace(/</g, "&lt;")}</pre></div>` : ""}</div>`;
+  <div id="wsHost"></div></div>`;
 }
+
 /* The editor: a textarea he types into, with the painted copy behind it and the numbers beside it.
    The textarea keeps the caret, the selection, the undo stack and the keyboard the phone already
    knows; the copy behind it is the only thing that is coloured, so nothing about typing changed.
