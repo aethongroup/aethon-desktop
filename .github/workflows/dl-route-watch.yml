@@ -230,7 +230,7 @@ jobs:
           # so a missing row does not blind the coverage it would otherwise be reported alongside.
           ROWS_RC=0
           node tools/release/assert-required-rows.mjs /tmp/site-feed.json || ROWS_RC=$?
-          echo "required-rows: exit $ROWS_RC (0 every row still there, 1 a row is gone or the web rule broke, 3 could not measure)"
+          echo "required-rows: exit $ROWS_RC (0 every row still there, 1 a row the snapshot carried is gone, 2 a product has no web row and no decision, 3 could not measure)"
           python3 - <<'PY'
           import json, re
           d = json.load(open('/tmp/site-feed.json'))
@@ -289,7 +289,17 @@ jobs:
               print('skipped %d row(s) whose url is neither the release asset nor our /gh door: %s' % (len(skipped), '; '.join(skipped[:3])))
           PY
           RULES=$(wc -l < /tmp/rules.txt)
-          test "$ROWS_RC" = 0 || { echo "FAIL: the required-row assertion did not pass (exit $ROWS_RC, printed above), so this run covered fewer rows than the feed carried on 2026-12-13 and its greens do not speak for the ones that went missing"; exit 1; }
+          # THE SENTENCE HAS TO BE ABOUT WHAT HAPPENED. This used to print "this run covered fewer rows than the
+          # feed carried" for both codes, and on 2026-12-20 (run 50582938670) that was false: 73 required rows,
+          # the feed carried 85, 12 of them new since the snapshot and checked, and the failure was one product
+          # - cortex-full - whose web absence the feed calls a missing build rather than a decision. A reader
+          # went looking for a missing row that was not missing. Two causes, two sentences.
+          case "$ROWS_RC" in
+            0) ;;
+            1) echo "FAIL: a row the snapshot carried is gone from the feed, named above, so this run covered fewer rows than it did and its greens do not speak for the ones that went missing"; exit 1 ;;
+            2) echo "FAIL: a product has no web row and no product decision, named above. This is the every-product-installs-from-the-browser rule, not coverage: every row this run was meant to check is present"; exit 1 ;;
+            *) echo "COULD-NOT-RUN: the required-row assertion answered $ROWS_RC, which is neither a pass nor either named failure, so nothing here says whether the routes were covered"; exit 3 ;;
+          esac
           test "$RULES" -ge 40 || { echo "FAIL: the site's own feed yielded only $RULES rules, so this check would be weaker than the site"; exit 1; }
           echo "checking $(wc -l < /tmp/rules.txt) routes"
           # Three answers are all correct, and only three.

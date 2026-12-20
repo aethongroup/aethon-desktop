@@ -16,7 +16,16 @@
  * feed is the source that says a build is owed.
  *
  *   node tools/release/assert-required-rows.mjs /tmp/site-feed.json
- * exit 0 every required row is present / 1 a row is missing / 3 the feed or the list could not be read
+ * exit 0 every required row is present / 1 a row the snapshot carried is gone / 2 a product has no web row
+ * and no product decision / 3 the feed or the list could not be read.
+ *
+ * TWO ANSWERS THAT WERE ONE. Both a vanished row and a product with no web row used to exit 1, and the
+ * workflow around this file turned that 1 into "this run covered fewer rows than the feed carried".
+ * Measured 2026-12-20 (run 50582938670): 73 required rows, the feed carried 85, 12 of them new since the
+ * snapshot and checked - coverage was complete - and the failure was cortex-full, whose web absence the
+ * feed calls "missing_build" rather than a decision. The run told its reader a row had gone missing when
+ * the thing to fix was one product's missing build, and the reader cannot act on the sentence it was given.
+ * So they are two codes now, and the caller prints a sentence about the one that happened.
  */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -61,6 +70,16 @@ if (!webFamilies) {
    gap too: a claim nobody made cannot be a decision. */
 const DECIDED_KINDS = new Set(['product_decision', 'release_policy']);
 
+/* THE EXIT CODE, computed from the two counts so it can be checked rather than reasoned about. Coverage
+   comes first because a row that has gone is a route nobody is checking any more; a product with no web
+   row is a product gap. They are different sentences to different people, and one code for both is how
+   this run told its reader to hunt a missing row when a product had no web build. */
+function verdictCode(missingCount, gapCount) {
+  if (missingCount > 0) return 1;
+  if (gapCount > 0) return 2;
+  return 0;
+}
+
 function webRowVerdict({ hasRow, tableFams, cell }) {
   if (hasRow) return { state: 'row', line: '' };
   const kind = cell && cell.kind ? String(cell.kind) : '';
@@ -85,6 +104,13 @@ if (process.argv.includes('--self-test')) {
   ok(webRowVerdict({ hasRow: false, tableFams: undefined, cell: cell('product_decision', 'x') }).state === 'gap', 'a product missing from the router table is a gap');
   ok(/missing_build/.test(webRowVerdict({ hasRow: false, tableFams: [], cell: cell('missing_build', 'not cut yet') }).line), 'the gap line names the kind it read');
   ok(/desktop program/.test(webRowVerdict({ hasRow: false, tableFams: [], cell: cell('product_decision', 'desktop program') }).line), 'the declared line prints the feed\'s own sentence');
+  /* THE CODE THAT REACHES THE CALLER, from the two facts it is computed from. A row gone and a web rule
+     broken are different sentences and different people; one code for both is how a run told its reader
+     to go looking for a missing row on 2026-12-20 when a product had no web build. */
+  ok(verdictCode(0, 0) === 0, 'nothing wrong is a pass');
+  ok(verdictCode(1, 0) === 1, 'a gone row is 1');
+  ok(verdictCode(0, 2) === 2, 'a broken web rule is 2, not 1');
+  ok(verdictCode(3, 4) === 1, 'both wrong answers 1, and the coverage failure is the one named first');
   if (bad) { console.log(`self-test FAILED: ${bad} of ${n}`); process.exit(1); }
   console.log(`self-test: ${n} checks passed`);
   process.exit(0);
@@ -128,10 +154,12 @@ if (added.length) console.log(`   new since the snapshot: ${added.join(", ")}`);
    decision" and stash's reads "No build is published for this platform" - both passed under a rule that read
    the table alone, which is one source silencing the other. */
 let failed = false;
+/* Declared out here, not inside the branch: the verdict code below is computed from this list, and a
+   name that only exists inside one branch is how the run above crashed instead of answering. */
+const gaps = [];
 if (req.web_everywhere) {
   const products = Object.keys(feed.products || {});
   const decided = [];
-  const gaps = [];
   for (const p of products) {
     const v = webRowVerdict({
       hasRow: have.has(`${p}/web`),
@@ -158,5 +186,8 @@ if (missing.length) {
   console.error(`FAIL: ${missing.length} row(s) the feed carried on ${req.taken_at} are gone: ${missing.join(", ")}`);
   console.error("   A row disappearing is a red, not a smaller green: the watch would otherwise stop checking it and still pass.");
 }
-if (failed) process.exit(1);
+if (failed) {
+  console.error(`RESULT: ${verdictCode(missing.length, gaps.length) === 1 ? 'a required row is gone, so this run covered fewer rows than the snapshot carried' : 'the every-product-has-a-web-row rule broke; every row this run was meant to check is present'}`);
+  process.exit(verdictCode(missing.length, gaps.length));
+}
 console.log(`OK: every one of the ${required.length} rows in the snapshot is still in the feed`);
