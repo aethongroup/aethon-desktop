@@ -1,0 +1,44 @@
+name: The DATUM TV app carries what the site serves
+# The package is built from datum-tv/web/version.json in its own tree, nothing reads the live site while building
+# it, and the only thing that looks at the app afterwards is the screen gate - which proves it draws something, not
+# that it draws what datum-tv.pages.dev serves. A package left behind would first be noticed by somebody watching a
+# channel list that is missing yesterday's channels.
+#
+# tools/release/datum-tv-parity-check.mjs compares the version, the exact builtAt stamp and the counts both sides
+# state. The counts are the part a label cannot fake: a package carrying 229 films beside a site serving 233 is
+# behind, whatever either of them calls itself.
+#
+# It measures and nothing else: a red here is a reason to cut a new APK, never a reason to re-cut an old release.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'datum-tv/**'
+      - 'tools/release/datum-tv-parity-check.mjs'
+      - '.github/workflows/datum-tv-parity.yml'
+  schedule:
+    - cron: '47 4 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: The check catches what it claims to, before it judges anything
+        run: node tools/release/datum-tv-parity-check.mjs --self-test
+      - name: The published APK against the live site
+        run: |
+          set -euo pipefail
+          node tools/release/datum-tv-parity-check.mjs \
+            --apk-url https://datum-dl.pages.dev/latest/datum-tv/android \
+            --site https://datum-tv.pages.dev
