@@ -105,7 +105,17 @@ function speedFactor(pos) {
   const u = Math.max(0, Math.min(1, pos / N_STEPS));
   return 0.35 + 0.65 * Math.sin(Math.PI * u);
 }
+/* These four variables are used across the whole sheet, so writing them restyles the document. paint()
+   used to run on every animation frame: measured 2026-12-20 on the room screen, 390x844, 4x CPU
+   throttle, 5 s window - 165 style recalcs, 2803 ms in recalc, main thread 4657/5000 = 93%. At 1 Hz
+   the same window is 118 recalcs, 226 ms, 19%. A pass of the six colours takes 45 s, so one step a
+   second is invisible. */
+let lastPaintAt = 0, lastPaintH = -999;
 function paint(c) {
+  const now = performance.now();
+  if (now - lastPaintAt < 1000) return;
+  if (Math.abs(c.h - lastPaintH) < 0.05 && now - lastPaintAt < 1500) return;
+  lastPaintAt = now; lastPaintH = c.h;
   root.style.setProperty("--h", c.h.toFixed(2));
   root.style.setProperty("--s", c.s.toFixed(1) + "%");
   root.style.setProperty("--l", c.l.toFixed(2) + "%");
@@ -814,6 +824,10 @@ async function syncAccount() {
   syncingAccount = false;
 }
 
+/* Declared, because it was read here and defined nowhere: every go() on a signed-in device threw a
+   ReferenceError in pushProgress, which aborted navigation before state.route was set. A fresh install
+   never noticed, because pushProgress returns before touching the timer when there is no token. */
+let pushTimer = null;
 function pushProgress() {
   const token = LS.get("ah.token", null);
   if (!token) return;
@@ -1162,7 +1176,7 @@ function go(r, anyway) {
     const saved = state.view[to];                   // read before the leave writes, so nothing is clobbered
     if (saved && saved.route && saved.route !== r) jump = saved;
   }
-  if (from !== "welcome") saveView(from);           // leave the section as he left it
+  if (from !== "welcome") { try { saveView(from); } catch (e) { try { console.error("progress push failed", e); } catch (_) {} } }  // leave the section as he left it; a push that fails must not take the tap with it
   if (jump) { r = jump.route; pendingScroll = jump.scroll || 0; }
   state.route = r;
   if (r.startsWith("lesson/")) {

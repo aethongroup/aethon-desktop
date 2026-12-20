@@ -1,13 +1,13 @@
 {
-  "version": "1.5.38",
+  "version": "1.5.39",
   "date": "2026-12-20",
   "notes": {
-    "ar": "نسخة الكمبيوتر بقت بتحمّل الدروس مع الغرفة، زي الموبايل. ومفيش حاجة اتغيرت في الغرفة نفسها.",
-    "en": "The computer version now carries the lessons with the room, the same as the phone. Nothing in the room itself changed."
+    "ar": "إصلاح الزراير اللي مكانت بتفتح: على الأجهزة اللي فيها حساب، كل ضغطة كانت بتقف قبل ما الصفحة تتغير. وكمان الغرفة بقت أخف بكتير - الرسم بقى مرة كل ثانية بدل كل فريم.",
+    "en": "Fixes the buttons that would not open: on a device with an account, every tap stopped before the page changed. The room is also much lighter - the colour pass now runs once a second instead of every frame."
   },
-  "versionCode": 10538,
-  "versionName": "1.5.38",
-  "webVersion": "1.5.38",
+  "versionCode": 10539,
+  "versionName": "1.5.39",
+  "webVersion": "1.5.39",
   "size": 2893602,
   "sha256": "5d9cd5564227700e67a4c82b1d770f2211887238fecbcfbb0da7e2d1b5d4e5b7",
   "apk": "https://github.com/aethongroup/aethon-desktop/releases/download/alhayat-room-android-v1.5.38/AlHayat-Room-1.5.38.apk"
