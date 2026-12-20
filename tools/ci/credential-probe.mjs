@@ -56,6 +56,17 @@ const probes = {
     expect(await req(`${api}/repos/${repo}/contents`, { headers: gh(t) }), 200, 'private evidence repo contents', (d) => Array.isArray(d) && d.length > 0);
     return 'read private bench and GitHub reported push permission; evidence upload not attempted';
   },
+  /* THE CREDENTIAL TWO REDLINE LANES CHECKED OUT overdrive WITH, probed against overdrive rather than
+     against a repository it can still read. The registry's own row says it was refused there on
+     2026-12-19 and recommends retiring it, and it was listed with no probe at all, so the whole probe job
+     died with "no probe implemented for FORGE_ORG_READ_TOKEN" - one credential's missing probe stopping
+     the measurement of every other one. This answers what the registry asks: can it read the tree the
+     REDLINE lanes exist to build. */
+  FORGE_ORG_READ_TOKEN: async (req, t) => {
+    const repo = 'aethongroup/overdrive';
+    expect(await req(`${api}/repos/${repo}/contents`, { headers: gh(t) }), 200, 'overdrive contents', (d) => Array.isArray(d) && d.length > 0);
+    return 'read the overdrive tree, the repository the REDLINE lanes exist to build; write not tested';
+  },
   INBOX_TOKEN: async (req, t) => {
     expect(await req(inbox, { method: 'HEAD' }), 401, 'inbox without token');
     expect(await req(inbox, { method: 'HEAD', headers: gh(t) }), 200, 'inbox with token');
@@ -94,6 +105,12 @@ async function selfTest() {
   assert.equal(r.proven, false);
   assert.ok(!r.result.includes('fixture secret'));
   assert.equal((await measure(c('GH_DL_TOKEN'), 'fixture', scripted([unauthorized]))).status, 'rejected');
+  /* A LISTED CREDENTIAL WITH NO PROBE KILLED THE WHOLE JOB, so the map and the registry are checked to
+     agree here rather than at 05:16 on a runner: every credential the registry selects must have one. */
+  const { credentials } = JSON.parse(readFileSync(new URL('./credential-probes.json', import.meta.url), 'utf8'));
+  const unprobed = credentials.filter((c) => c.interval_days && c.kind !== 'build' && !probes[c.name]).map((c) => c.name);
+  assert.deepEqual(unprobed, [], `listed with no probe: ${unprobed.join(', ')}`);
+  assert.equal((await measure(c('FORGE_ORG_READ_TOKEN'), 'fixture', scripted([{ status: 404, data: {} }]))).proven, false, 'a token that cannot read overdrive was recorded as proved');
   assert.equal((await measure({ ...c('INBOX_TOKEN'), unprobeable_here: 'separate monitor' }, '', scripted([]))).status, 'unprobeable-here');
   console.log('PASS: controls, scope, exact response shape, missing secret, and safe diagnostics');
 }
