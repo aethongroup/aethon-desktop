@@ -1,5 +1,11 @@
 {
   "alhayat-room": {
+    "version_from": "alhayat-room/app/version.json",
+    "bump": {
+     "rebuild": ["bash alhayat-room/build.sh"],
+     "stamp": null,
+     "_note": "Checked 2026-12-20: build.sh composes deploy/public from app/ and writes the page stamp and the service-worker cache name from this file, refusing a tree that types either by hand - so it is both the rebuild step and the stamp."
+    },
     "site": "https://alhayat-room.aethongroup.workers.dev",
     "web": {
       "dir": "alhayat-room/deploy/public",
@@ -56,6 +62,12 @@
   },
   "release_platforms": {
     "prism": {
+    "version_from": "prism/desk-src/package.json",
+    "bump": {
+     "rebuild": [],
+     "stamp": null,
+     "_note": "Checked 2026-12-20: prism's web app is stamped at pack time (web.build.stamped_in_tree is false), so there is no tree here to restamp and the pack step owns the stamp. The number itself lives in the desk package (1.0.146)."
+    },
       "platforms": [
         "windows",
         "linux"
@@ -462,6 +474,11 @@
       "_note": "PRISM's Android family, declared 2026-12-19 after prism-build-android's promote step refused with 'no release platform set is declared for the family prism-android'. The build already produces the APK and its .sha256 beside it - ident-android's shape, one platform - so the declaration is the same shape and nothing about the build changes. Without it the family cannot be promoted at all, which is what run 50476675039 hit."
     },
     "datum-tv-android": {
+    "version_from": null,
+    "bump": {
+     "rebuild": [],
+     "_note": "The TV wrapper is derived and cut by the TV lane from the web tree's number; it owns no number of its own."
+    },
       "platforms": [
         "android"
       ],
@@ -479,6 +496,12 @@
     "nur-android": "assets/build-identity.json"
   },
   "lucid": {
+    "version_from": "lucid-desk-src/package.json",
+    "bump": {
+     "rebuild": [],
+     "stamp": "lucid-web",
+     "_note": "Checked 2026-12-20: lucid-web/version.json carries the same number as the desk package (1.10.84) and has no generator of its own, so a bump moves the desk package and restamps the web tree from the tree's own bytes. Nothing else in this repository derives from this number."
+    },
     "_note_owner": "The repository that owns this product's tree. Declared because the paths below are relative to a root that lives in that repo, and a declaration that names paths without an owner leaves two repos claiming the same tree - which is how a copy in one of them went stale unnoticed.",
     "owner": "aethongroup/lucid",
     "manifest": "lucid-payload-manifest.json",
@@ -658,6 +681,11 @@
     "payload_tag": "prism-payload-v{next}"
   },
   "cortex": {
+    "version_from": null,
+    "bump": {
+     "rebuild": [],
+     "_note": "TWO LIVE NUMBERS AND NO DECISION, so this stays empty rather than guessing: cortex/site-src/package.json says 5.162.13 and cortex/desk-src/package.json says 5.87.8 on 2026-12-20, and the Android package follows the site family (it packaged 5.162.7 against a site on 5.162.13). Naming one here would be picking which family a bump belongs to, which is a decision, not a lookup."
+    },
     "_note_owner": "The repository that owns this product's tree. Declared because the paths below are relative to a root that lives in that repo, and a declaration that names paths without an owner leaves two repos claiming the same tree - which is how a copy in one of them went stale unnoticed.",
     "owner": "aethon-desktop",
     "manifest": "cortex-payload-manifest.json",
@@ -754,6 +782,11 @@
   },
   "_note_build": "web.build.content_addressed says the product's id is derived from the bytes of its tree (build-id.py --from-tree), so a check may derive it rather than read the field the deploy wrote. LUCID has been since 1.9.97 and PRISM since 6be918f3. CORTEX's own build (cortex/site-src/build.mjs) derives its id from the tree and its guard (cortex/site-src/tools/guard-build-stamp.mjs) fails the build unless the page, the cache name, version.json and the manifest agree with a fresh derivation; the flag is true from 11 Dec 2026, so the fleet check derives it too. Definition 2 of the derivation (build-id.py ID_DEF, 0e8a4b68) leaves out _-prefixed files, and ids written under definition 1 are not comparable with a fresh derivation - which is why tree-drift asks both and the stamp records id_def. CORTEX's flag was false from 10 Dec 2026 (8b3aee01) because the shared stamp tool then knew PRISM's field only and refused a CORTEX tree. That reason is gone: tools/release/stamp-build.mjs now reads each product's web.build.file and regex from this file and stamps a CORTEX tree cleanly; its one remaining refusal was cortex/site-src/package.json carrying 5.161 instead of an x.y.z version, fixed the same day, so /version.json publishes a version beside the build.",
   "almahdy": {
+    "version_from": null,
+    "bump": {
+     "rebuild": [],
+     "_note": "The Al-Mahdi trees are in their own repository; nothing in this one owns the number, so a bump here would be a guess about where it lives."
+    },
     "_note_owner": "The repository that owns this product's tree. Declared because the paths below are relative to a root that lives in that repo, and a declaration that names paths without an owner leaves two repos claiming the same tree - which is how a copy in one of them went stale unnoticed.",
     "owner": "aethongroup/almahdy",
     "_note": "The yard app (المهدي), the one product that updates itself in place on a phone someone uses for work. It has no desktop shell and its web tree is not in this repository (it is built by build.py in aethongroup/almahdy), so there is no dir here to point at, and the tree checks skip it by design. What it has is a payload boundary: mkmanifest.py writes almahdy-payload-manifest.json beside a deterministic almahdy- -web.tar.gz before every deploy, naming all 25 deployed files with their sha256, and payload-provenance.sh record reads it (proved 2026-12-10: payload digest d5b0808c..., one byte changed moved it to d2e86cad...). Its build id is no longer the tag: buildstamp.py derives it at build time from the built tree with build-id.py pinned at d688c8f1e03d4755af7d2368854fcb4046d0cf67 and verified by its sha256 a922363a..., writes it into version.json, and re-derives to prove the id does not hash itself (proved 2026-12-10: vcef9835, unchanged when written into version.json, v43d5e50 after one byte moved in index.html). So content_addressed is true; stamped_in_tree is false because the id is written into the built tree, never into this repository, and the id is the label's replacement only for identity - payload_tag and version stay the tag build.py was given.",
@@ -796,6 +829,11 @@
     }
   },
   "datumhq": {
+    "version_from": null,
+    "bump": {
+     "rebuild": [],
+     "_note": "The DATUM hub's tree is in its own repository; nothing in this one owns the number."
+    },
     "owner": "aethongroup/datumhq",
     "site": "https://datumhq.pages.dev",
     "web": {
@@ -827,6 +865,12 @@
     }
   },
   "forge": {
+    "version_from": "forge-desk-src/package.json",
+    "bump": {
+     "rebuild": [],
+     "stamp": null,
+     "_note": "Checked 2026-12-20: the number lives in the desk package (1.0.47) and forge-desk-src carries its own build step; no web tree in this repository derives from it."
+    },
     "_note_owner": "The repository that owns this product's tree. Declared because the paths below are relative to a root that lives in that repo, and a declaration that names paths without an owner leaves two repos claiming the same tree - which is how a copy in one of them went stale unnoticed.",
     "owner": "aethongroup/forge",
     "manifest": "forge-payload-manifest.json",
@@ -926,6 +970,11 @@
     "site": "https://aethonforge.pages.dev"
   },
   "eon": {
+    "version_from": null,
+    "bump": {
+     "rebuild": [],
+     "_note": "EON's site tree lives in aethongroup/eon, not in this repository (web.dir is web/public, which only exists in that checkout), so its number cannot be moved from here."
+    },
     "_note_owner": "EON's site lives in aethongroup/eon, which is why the paths below are relative to that repo's root and not this one. Declared here rather than in a file beside the tree because this is the one table the tools that need an id read.",
     "_note_version": "EON declares no desktop.dir and no version_from on purpose, and tree-version.sh's SKIP names that. The desktop package is assembled from the live site rather than from a tree in this repository, so the number is asserted by the guard that compares the dispatched version with what the site actually serves - not by a file here, and not by this script reading a URL, which would fail when a deploy is down and pass when the site is wrong the same way the dispatch is. The only version.json for EON in this repository is eon-android-src/www/version.json, the Android payload, and it is not this product's number.",
     "owner": "aethongroup/eon",
@@ -1099,6 +1148,12 @@
     "_note_web_history": "No web build, so no web row - and that is a fact about the artifact, not a missing field. IDENT's web surface is the console Worker at sentrix.aethongroup.workers.dev, served from the script itself; there is no zip web tree, no version.json anywhere in the repo's IDENT trees, no ident-web-v* or sentrix-web-v* release, and GET /version.json on the console answers 404. Checked 2026-12-11 after another lane reported the stamp carried no version field: there is no stamp to carry one. If IDENT should have a web row, it needs a published web tree with a version.json in it first; until then the downloads page is right to show no web row for it."
   },
   "datum-tv": {
+    "version_from": "datum-tv/web/version.json",
+    "bump": {
+     "rebuild": [],
+     "stamp": "datum-tv/web",
+     "_note": "Checked 2026-12-20: the number lives in the web tree itself (1.0.5) and the page's meta build is stamped from that tree, which is what the 1.0.5 deploy did. There is no generator above it, so a bump is the number plus the stamp."
+    },
     "site": "https://datum-tv.pages.dev",
     "identity_tree": "datum-tv/web",
     "_note_identity": "Measured 2026-12-19: the published datum-tv APK (1.0.4) carried assets/www/version.json with nothing in it but {\"version\": \"1.0.4\"} - no build id, no commit, no product - because the site itself never named a build. It has no build step: index.html, app.js, app.css and a data/ catalogue, deployed by datum-tv-web.yml. So the id is derived from the tree's own bytes here, and the page carries it in a meta tag so a package can say which build it holds.",

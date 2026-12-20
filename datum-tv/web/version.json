@@ -1,6 +1,6 @@
 {
-  "version": "1.0.5",
-  "versionCode": 10005,
+  "version": "1.0.6",
+  "versionCode": 10006,
   "builtAt": "2026-12-20T13:09:36.074Z",
   "counts": {
     "live": 70,
@@ -11,7 +11,7 @@
   },
   "product": "datum-tv",
   "build": "v040f4f0",
-  "source_commit": "35a43c7699c96f83d4b17d0cf0f054d38e56820a",
+  "source_commit": "b52a4f49bf550aacca0cc9fdff100bda90e7332f",
   "server": "none",
   "id_def": 4
 }
