@@ -1,0 +1,116 @@
+name: Majlis site publish, from the public repository that can run it
+
+# aethongroup/majlis is private, and this account refuses every job in a private repository at setup.
+# Measured 2026-12-20 on majlis's own .github/workflows/pages.yml: run 50590856650 started 06:23:48Z and
+# its job "deploy" failed with zero steps. The file was the only place the majlisrooms Pages project was
+# published from, so every publish since then has been a person doing it from a workspace.
+#
+# So the publish runs here, against that tree, with the same assertions and the same command that file
+# carried - nothing is rebuilt, and the bytes deployed are the bytes in majlis's own commit.
+#
+# The worker that gives the page its API is NOT this workflow's job: majlis-pages-deploy.yml in this
+# repository deploys rooms-worker/wrangler.jsonc as majlis-rooms.
+on:
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: 'Commit or branch in aethongroup/majlis to publish (empty = that repository default branch)'
+        required: false
+        default: ''
+      branch:
+        description: 'Pages branch to deploy to. main is production; anything else is a preview deployment'
+        required: false
+        default: 'main'
+  schedule:
+    # Every two hours, and it only deploys when the served build is not the tree's build. The private
+    # workflow fired on a push to public/**; a private repository's push cannot trigger a workflow here,
+    # so the drift is checked on a clock instead. A run with nothing to do writes nothing.
+    - cron: '23 */2 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: majlis-site-publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: The private site tree, with the token that reads it
+        uses: actions/checkout@v4
+        with:
+          repository: aethongroup/majlis
+          token: ${{ secrets.RELEASE_TOKEN }}
+          ref: ${{ inputs.source_ref || '' }}
+          path: majlis
+      - name: The page in the tree is the page its version file describes
+        id: stamp
+        working-directory: majlis
+        run: |
+          set -euo pipefail
+          STAMP=$(grep -o 'name="majlis-build" content="[^"]*"' public/index.html | sed 's/.*content="//;s/"//' || true)
+          [ -n "$STAMP" ] || { echo "FAIL: public/index.html carries no build stamp"; exit 1; }
+          VB=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("public/version.json","utf8")).build||"")')
+          [ -n "$VB" ] || { echo "FAIL: public/version.json carries no build id"; exit 1; }
+          if [ "$STAMP" != "$VB" ]; then
+            echo "FAIL: index.html says build $STAMP and version.json says $VB - the page and its version file disagree, so neither can be published as the commit's build"
+            exit 1
+          fi
+          echo "tree build $STAMP at $(git rev-parse HEAD)"
+          echo "build=$STAMP" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: What the host serves now
+        id: served
+        run: |
+          set -euo pipefail
+          S=$(curl -fsS https://majlisrooms.pages.dev/version.json | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>console.log(JSON.parse(d).build||""))')
+          echo "served build $S"
+          echo "build=$S" >> "$GITHUB_OUTPUT"
+      - name: Nothing to publish
+        if: steps.served.outputs.build == steps.stamp.outputs.build && (github.event_name != 'workflow_dispatch' || inputs.branch == '' || inputs.branch == 'main')
+        run: echo "the host already serves ${{ steps.stamp.outputs.build }} - no deploy"
+      - name: Publish, and refuse to publish anything but the tree's own build
+        if: steps.served.outputs.build != steps.stamp.outputs.build || (github.event_name == 'workflow_dispatch' && inputs.branch != '' && inputs.branch != 'main')
+        working-directory: majlis
+        env:
+          # CF_API_TOKEN is the token this repository's deploys use; CLOUDFLARE_API_TOKEN is tried second
+          # because it is scoped to other services and has answered "No access" on a Worker before.
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          test -f public/index.html || { echo "FAIL: no public/index.html in this tree"; exit 1; }
+          BRANCH="${{ inputs.branch }}"; [ -n "$BRANCH" ] || BRANCH=main
+          SHA=$(git rev-parse HEAD)
+          # wrangler reads CLOUDFLARE_API_TOKEN before CF_API_TOKEN, so each attempt unsets the one it is
+          # not testing: a token that exists but lacks Pages:Edit would otherwise win and hide the other.
+          deploy_with() {
+            # pipefail inside the function too: the subshell that runs it does not inherit the step's, and
+            # without it the pipeline's status is tail's, so a refused deploy would read as success.
+            set -o pipefail
+            npx --yes wrangler@3 pages deploy public \
+              --project-name majlisrooms \
+              --branch "$BRANCH" \
+              --commit-hash "$SHA" \
+              --commit-message "$(git log -1 --format=%s)" 2>&1 | tail -25
+          }
+          echo "attempt 1: CF_API_TOKEN"
+          if [ -n "${CF_API_TOKEN:-}" ] && env -u CLOUDFLARE_API_TOKEN bash -c "$(declare -f deploy_with); BRANCH=$BRANCH SHA=$SHA; deploy_with"; then exit 0; fi
+          echo "attempt 2: CLOUDFLARE_API_TOKEN"
+          if [ -n "${CLOUDFLARE_API_TOKEN:-}" ] && env -u CF_API_TOKEN bash -c "$(declare -f deploy_with); BRANCH=$BRANCH SHA=$SHA; deploy_with"; then exit 0; fi
+          echo "FAIL: neither Cloudflare token could publish majlisrooms"
+          exit 1
+      - name: Ask the host which build it is
+        if: github.event_name != 'workflow_dispatch' || inputs.branch == '' || inputs.branch == 'main'
+        run: |
+          set -euo pipefail
+          WANT="${{ steps.stamp.outputs.build }}"
+          for i in 1 2 3 4 5 6; do
+            GOT=$(curl -fsS https://majlisrooms.pages.dev/version.json | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>console.log(JSON.parse(d).build||""))' || true)
+            echo "attempt $i: host serves ${GOT:-nothing}"
+            [ "$GOT" = "$WANT" ] && { echo "PASS: the host serves the tree's build $WANT"; exit 0; }
+            sleep 15
+          done
+          echo "FAIL: the host did not serve $WANT after the publish"
+          exit 1
