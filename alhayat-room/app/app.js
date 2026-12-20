@@ -333,7 +333,9 @@ function battery() {
   const nat = nativeUpd();
   let pct = -1;
   try { pct = nat && typeof nat.batteryPct === "function" ? Number(nat.batteryPct()) : -1; } catch { pct = -1; }
-  if (!(pct >= 0)) { el.hidden = true; return; }
+  /* a battery drawn at 2% is a white box with a dot in it, which reads as broken rather than as empty: at or
+     below 1% the device is off, and an icon is only drawn when there is a level to draw */
+  if (!(pct > 1)) { el.hidden = true; return; }
   el.hidden = false;
   fill.style.width = Math.max(2, Math.min(100, pct)) + "%";
 }
@@ -456,8 +458,8 @@ function picCard() {
       <span class="avbig">${state.pic ? `<img src="${state.pic}" alt="">` : initialOf(nm)}</span>
     </div>
     <div class="picbtns">
-      <button class="btn-sm" id="picPhotos">${t("pic_photos")}</button>
-      <button class="btn-sm" id="picCamera">${t("pic_camera")}</button>
+      <button class="btn-sm ghost" id="picPhotos">${t("pic_photos")}</button>
+      <button class="btn-sm ghost" id="picCamera">${t("pic_camera")}</button>
       <button class="btn-sm ghost" id="picAvatars">${t("pic_avatars")}</button>
     </div>
     <input type="file" id="picFile" accept="image/*" style="display:none">

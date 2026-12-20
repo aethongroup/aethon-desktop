@@ -81,8 +81,11 @@ input{font-family:inherit}
 .sb .bat{display:inline-block;width:25px;height:12px;border:1.2px solid var(--txt-55);border-radius:3px;position:relative;padding:1.4px}
 .sb .bat[hidden]{display:none}
 .sb .bat::after{content:"";position:absolute;top:3.4px;right:-3.4px;width:2px;height:5px;border-radius:0 1px 1px 0;background:var(--txt-55)}
-.sb .bat i{display:block;height:100%;border-radius:1.4px;background:var(--txt-80);width:0;transition:width .3s ease}
-.view{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding:0 18px 118px;scrollbar-width:none}
+.sb .bat i{display:block;height:100%;border-radius:1.4px;background:var(--accent);width:0;transition:width .3s ease}
+/* THE BAR IS THE FLOOR OF EVERY SCREEN. He sent a settings screenshot with the last card behind the floating
+   bar. One padding for the whole app, with the device's own safe area added, so a screen that grows a card
+   cannot grow it under the bar. */
+.view{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding:0 18px calc(148px + env(safe-area-inset-bottom));scrollbar-width:none;scroll-padding-bottom:calc(148px + env(safe-area-inset-bottom))}
 .view::-webkit-scrollbar{display:none}
 /* bottom nav */
 .nav{position:absolute;left:calc(12px + var(--sa-l));right:calc(12px + var(--sa-r));bottom:calc(12px + var(--sa-b));height:64px;display:flex;align-items:center;justify-content:space-around;
@@ -407,7 +410,7 @@ body.gated .view{padding-bottom:24px}
 
 /* ---- fill the phone, then use the room a wide screen actually has ---- */
 @media (max-width: 479px){
-  .view{padding:0 14px 118px}
+  .view{padding:0 14px calc(148px + env(safe-area-inset-bottom))}
   .hd h1{font-size:26px}
   .st b{font-size:18px}
   .st small{font-size:10px}
@@ -426,7 +429,7 @@ body.gated .view{padding-bottom:24px}
      squeezed into a 182px editor. */
   /* 40px of bottom padding put the last card under the dock on a wide screen: the dock is 64px tall with a
      12px inset, so the room keeps room for it the way the phone layout already does. */
-  .view{padding:0 32px 96px;max-width:1180px;margin:0 auto;width:100%}
+  .view{padding:0 32px calc(120px + env(safe-area-inset-bottom));max-width:1180px;margin:0 auto;width:100%}
   .hd h1{font-size:32px}
   .stats{grid-template-columns:repeat(3,1fr);gap:16px}
   .st{padding:16px}
@@ -996,10 +999,10 @@ html[data-theme="light"] .ws .ws-acts .run:disabled,html[data-theme="light"] .ws
 .ws .ws-tab.on{background:var(--s3);color:var(--txt)}
 .ws .ws-tab b{opacity:.45;font-weight:400}
 .ws .ws-tab b:hover{opacity:1}
-.ws .ws-findbar{display:flex;align-items:center;gap:6px;padding:6px 8px;border-bottom:1px solid var(--line-2);background:var(--s1);direction:rtl}
+.ws .ws-findbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 8px;border-bottom:1px solid var(--line-2);background:var(--s1);direction:rtl}
 .ws .ws-findbar[hidden]{display:none}
 .ws .ws-findbar .btn-sm{flex:0 0 auto;padding:4px 9px;font-size:10.5px;border-radius:9px}
-.ws .ws-findbar input{flex:1 1 70px;min-width:0;background:var(--s2);border:1px solid var(--hair);border-radius:8px;padding:5px 8px;font-size:11.5px;color:var(--txt);outline:0}
+.ws .ws-findbar input{flex:1 1 120px;min-width:0;background:var(--s2);border:1px solid var(--hair);border-radius:8px;padding:5px 8px;font-size:11.5px;color:var(--txt);outline:0}
 .ws .ws-findbar .ws-count{font-size:10.5px;color:var(--txt-55);min-width:34px;text-align:center}
 .ws .ws-code{position:relative;display:flex;flex:1;min-height:0;background:var(--s1);direction:ltr;overflow:hidden}
 .ws .ws-gutter{flex:0 0 34px;padding:8px 6px 8px 0;text-align:right;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;line-height:1.7;color:var(--txt-40);background:var(--s1);overflow:hidden;user-select:none;white-space:pre}
