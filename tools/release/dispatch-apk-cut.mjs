@@ -47,14 +47,41 @@ const couldNotRun = (msg) => { console.error(msg); process.exit(3); };
 // the site was deployed from: the deploy proved this payload live, so these three describe the thing that just
 // landed. A value typed by the caller would be a second copy of the release number, which is the fault the
 // version-single-source regression exists to catch.
-function treeValues(file) {
+function treeValues(file, entry = {}) {
   if (!existsSync(file)) refuse(`REFUSED: no version file at ${file}, so this cannot name the payload that landed. Nothing was dispatched.`);
   let j;
   try { j = JSON.parse(readFileSync(file, 'utf8')); }
   catch (e) { refuse(`REFUSED: ${file} is not readable JSON (${e.message}), so this cannot name the payload that landed. Nothing was dispatched.`); }
+  // WHICH FIELD IS THE VERSION. Some products' version file is a feed: it names the web version the deploy just
+  // served (version/webVersion) beside the APK that was last published (versionName/versionCode). Reading the
+  // published pair as if it belonged to the new version is what made the room dispatch 1.5.41 with the previous
+  // release's 10540 on 2026-12-20, and the cut refused it by name. A product whose file has that shape declares
+  // version_from here, and the code is then derived rather than copied.
+  const version = String((entry.version_from ? j[entry.version_from] : undefined) ?? j.version ?? j.product ?? '');
+  let versionCode = j.versionCode ?? j.version_code ?? '';
+  let derivedFrom = '';
+  if (entry.version_code_rule) {
+    const rule = String(entry.version_code_rule);
+    if (rule !== 'major*10000+minor*100+patch') {
+      refuse(`REFUSED: ${file} declares version_code_rule '${rule}', which this file does not know how to compute. Nothing was dispatched.`);
+    }
+    const m = /^([0-9]+)\.([0-9]+)\.([0-9]+)$/.exec(version);
+    if (!m) {
+      refuse(`REFUSED: ${file} says version '${version}', which is not major.minor.patch, so the code its own rule derives cannot be computed. Nothing was dispatched.`);
+    }
+    const derived = Number(m[1]) * 10000 + Number(m[2]) * 100 + Number(m[3]);
+    // A file that names this same version as its published versionName and gives a different code contradicts
+    // itself about the number it is naming. That is not a value to pick between; it is a file to fix.
+    if (String(j.versionName ?? '') === version && versionCode !== '' && String(versionCode) !== String(derived)) {
+      refuse(`REFUSED: ${file} says version ${version} with versionName ${version} and versionCode ${versionCode}, but this product's own rule derives ${derived} from ${version}. The file contradicts itself about one number, and this will not pick between them. Nothing was dispatched.`);
+    }
+    versionCode = derived;
+    derivedFrom = `${m[1]}*10000 + ${m[2]}*100 + ${m[3]}`;
+  }
   return {
-    version: j.version ?? j.product ?? '',
-    versionCode: j.versionCode ?? j.version_code ?? '',
+    version,
+    versionCode,
+    derivedFrom,
     build: j.build ?? j.fingerprint ?? ''
   };
 }
@@ -119,11 +146,14 @@ async function releaseGuard({ repo, tag, token, dryRun }) {
 }
 
 // ---- the dispatch ----------------------------------------------------------------------------------------
-async function dispatch({ repo, workflow, inputs, token, dryRun }) {
+async function dispatch({ repo, workflow, inputs, token, dryRun, derivedFrom }) {
   const url = `${API}/repos/${repo}/actions/workflows/${workflow}/dispatches`;
   const body = JSON.stringify({ ref: 'main', inputs });
+  const pair = `${inputs.version ?? '(no version input)'}${inputs.version_code ? ' / ' + inputs.version_code : ''}`;
+  const shown = derivedFrom ? `${pair}, derived as ${derivedFrom}` : pair;
   if (dryRun) {
     say(`DRY RUN: would POST ${url}`);
+    say(`DRY RUN: would dispatch for ${shown}`);
     say(`  ${body}`);
     return 0;
   }
@@ -143,7 +173,7 @@ async function dispatch({ repo, workflow, inputs, token, dryRun }) {
     couldNotRun(`COULD-NOT-RUN: the dispatch to ${repo} ${workflow} did not reach GitHub (${e.message}). Nothing is known about whether it was accepted.`);
   }
   if (res.status === 204) {
-    say(`dispatched: ${repo} ${workflow} for ${inputs.version ?? '(no version input)'}${inputs.version_code ? ' / ' + inputs.version_code : ''}`);
+    say(`dispatched: ${repo} ${workflow} for ${shown}`);
     say(`  the run appears at https://github.com/${repo}/actions/workflows/${workflow}`);
     return 0;
   }
@@ -211,6 +241,29 @@ if (has('--self-test')) {
   r = run(['eon', '--version-file', badCode, '--tree', 'deadbeef', '--dry-run']);
   if (r.code !== 2 || !/not a number/.test(r.out)) failures.push(`a non-numeric version_code was not refused: ${r.out}`);
 
+  // THE FEED'S PAIR IS NOT THE CUT'S PAIR. alhayat-room's version.json is the feed: version/webVersion is the web
+  // version the deploy just served, while versionCode/versionName describe the last APK published. On 2026-12-20
+  // the step paired 1.5.41 with the previous release's 10540, and the cut refused it: "the page inside the package
+  // derives versionCode 10541 and this run was asked for 10540". A hand re-dispatch with 10541 hid it once; these
+  // cases are the ones that make the next occurrence visible without a person.
+  const feed = vfile('room-feed.json', { version: '1.5.41', webVersion: '1.5.41', versionName: '1.5.40', versionCode: 10540 });
+  r = run(['alhayat-room', '--version-file', feed, '--tree', 'deadbeef', '--dry-run']);
+  if (r.code !== 0 || !r.out.includes('"version":"1.5.41"') || !r.out.includes('"version_code":"10541"')
+      || !r.out.includes('derived as 1*10000 + 5*100 + 41')) {
+    failures.push(`the room's feed did not derive the code for the version it names, or did not print the derivation: ${r.out}`);
+  }
+  const feedAgree = vfile('room-feed-agree.json', { version: '1.5.40', webVersion: '1.5.40', versionName: '1.5.40', versionCode: 10540 });
+  r = run(['alhayat-room', '--version-file', feedAgree, '--tree', 'deadbeef', '--dry-run']);
+  if (r.code !== 0 || !r.out.includes('"version_code":"10540"')) failures.push(`a feed whose published APK is the version it names was not read as that pair: ${r.out}`);
+  // THE CASE THAT PRODUCED THIS: a feed that says versionName 1.5.41 beside versionCode 10540 contradicts itself
+  // about one number. It must refuse to guess, and it must not put a pair on the wire.
+  const feedBad = vfile('room-feed-bad.json', { version: '1.5.41', webVersion: '1.5.41', versionName: '1.5.41', versionCode: 10540 });
+  r = run(['alhayat-room', '--version-file', feedBad, '--tree', 'deadbeef', '--dry-run']);
+  if (r.code !== 2 || !/contradicts itself about one number/.test(r.out) || !/derives 10541 from 1\.5\.41/.test(r.out)) {
+    failures.push(`a feed naming 1.5.41 beside 10540 was not refused as self-contradictory: ${r.out}`);
+  }
+  // And the same file, with the real network stub, must post nothing at all - a refusal is not a decision to send.
+
   // the release guard's five answers, decided without a network: decideRelease is a plain function above, so
   // this holds every branch without importing this file again (importing it re-ran the whole script).
   const cases = [
@@ -254,8 +307,7 @@ if (has('--self-test')) {
   });
 
   served.length = 0;
-  let c = await runAsync(['eon', '--version-file', good, '--tree', 'deadbeef']);
-  if (c.code !== 0 || !/nothing dispatched/.test(c.out) || served.some((l) => l.startsWith('POST'))) {
+  let c = await runAsync(['eon', '--version-file', good, '--tree', 'deadbeef']);  if (c.code !== 0 || !/nothing dispatched/.test(c.out) || served.some((l) => l.startsWith('POST'))) {
     failures.push(`a public release still posted a dispatch: ${c.out} | served: ${served.join(' ; ')}`);
   }
 
@@ -267,10 +319,26 @@ if (has('--self-test')) {
   } else if (!posts[0].includes('"version":"1.12.31"') || !posts[0].includes('"version_code":"11231"') || !posts[0].includes('"expect_stamp":"7e256f30"')) {
     failures.push(`the dispatch did not carry the tree's own numbers: ${posts[0]}`);
   }
+  // The self-contradictory feed, against the stub: the release lookup may happen, but nothing is posted.
+  served.length = 0;
+  c = await runAsync(['alhayat-room', '--version-file', feedBad, '--tree', 'deadbeef']);
+  if (c.code !== 2 || served.some((l) => l.startsWith('POST')) || !/contradicts itself about one number/.test(c.out)) {
+    failures.push(`a self-contradictory feed reached the wire or was not refused: ${c.out} | served: ${served.join(' ; ')}`);
+  }
+  // And the real 1.5.41 shape, against the stub: exactly one dispatch, carrying the derived pair and its arithmetic.
+  releaseStatus = 404; releaseBody = '{"message":"Not Found"}'; served.length = 0;
+  c = await runAsync(['alhayat-room', '--version-file', feed, '--tree', 'deadbeef']);
+  const roomPosts = served.filter((l) => l.startsWith('POST'));
+  if (c.code !== 0 || roomPosts.length !== 1 || !roomPosts[0].includes('"version":"1.5.41"') || !roomPosts[0].includes('"version_code":"10541"')) {
+    failures.push(`the room's derived pair was not what reached the wire: ${c.out} | served: ${served.join(' ; ')}`);
+  } else if (!/derived as 1\*10000 \+ 5\*100 \+ 41/.test(c.out)) {
+    failures.push(`the dispatch line did not print the derivation: ${c.out}`);
+  }
+
   srv.close();
 
   if (failures.length) { for (const f of failures) console.error('SELF-TEST FAIL ' + f); process.exit(1); }
-  say('SELF-TEST OK: against a stub API, a public release posts nothing and no release posts exactly one dispatch carrying the tree\'s own version, code and stamp; the release guard skips a public release, dispatches for a draft, for no release and for an unreadable body, and refuses a token GitHub refuses; a mapped product fills every input from its own version file, an unmapped product is refused by name, a product whose cut needs values the table does not hold is refused with that list, a version file without a versionCode is refused, a missing version file is refused, and a version_code that is not a number is refused. Nothing was dispatched by any of these.');
+  say('SELF-TEST OK: against a stub API, a public release posts nothing and no release posts exactly one dispatch carrying the tree\'s own version, code and stamp; the release guard skips a public release, dispatches for a draft, for no release and for an unreadable body, and refuses a token GitHub refuses; a mapped product fills every input from its own version file, an unmapped product is refused by name, a product whose cut needs values the table does not hold is refused with that list, a version file without a versionCode is refused, a missing version file is refused, and a version_code that is not a number is refused; and for a product whose version file is a feed, the code is derived from the version it names and printed with its arithmetic, a feed that names 1.5.41 beside versionCode 10540 is refused as contradicting itself and posts nothing, and the derived pair is what reaches the wire. Nothing was dispatched by any of these.');
   process.exit(0);
 }
 
@@ -290,7 +358,7 @@ if (!entry.values) {
     + `Nothing was dispatched. ${entry.note || ''}`.trim());
 }
 const versionFile = resolve(flag('--version-file') ?? 'VERSION.json');
-const values = treeValues(versionFile);
+const values = treeValues(versionFile, entry);
 values.tree = flag('--tree') ?? process.env.GITHUB_SHA ?? '';
 const inputs = fill(entry.values, values, product, versionFile);
 
@@ -304,11 +372,11 @@ if (entry.release_tag && !has('--force')) {
   if (d && d.act === 'skip') {
     // Say the numbers the tree carries beside the tag that stopped it. A skip that prints only "already public" cannot be
     // told apart from a skip over a versionCode that was raised on its own, and that is the one case this guard cannot see.
-    say(`nothing dispatched: ${d.why} (${tag}); the tree says version ${values.version}, versionCode ${values.versionCode || '(none)'}`);
+    say(`nothing dispatched: ${d.why} (${tag}); the tree says version ${values.version}, versionCode ${values.versionCode || '(none)'}${values.derivedFrom ? `, derived as ${values.derivedFrom}` : ''}`);
     process.exit(0);
   }
   if (d && d.act === 'refuse') refuse(`REFUSED: ${d.why}. Nothing was dispatched.`);
   if (d) say(`${d.why}; dispatching`);
 }
-const code = await dispatch({ repo: entry.repo, workflow: entry.workflow, inputs, token, dryRun: has('--dry-run') });
+const code = await dispatch({ repo: entry.repo, workflow: entry.workflow, inputs, token, dryRun: has('--dry-run'), derivedFrom: values.derivedFrom });
 process.exit(code);

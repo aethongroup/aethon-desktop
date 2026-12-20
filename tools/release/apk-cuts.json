@@ -143,9 +143,11 @@
         "version_code": "{versionCode}",
         "feed_only": "false"
       },
-      "note": "Ready to wire: its cut takes the version, the code and whether to publish only the feed.",
+      "note": "Its cut takes the version, the code and whether to publish only the feed. The version comes from webVersion, not version, because version.json here is the feed: version/webVersion is the web version the deploy served, while versionName/versionCode describe the last APK published. Reading that published code as the new version's code is what dispatched 1.5.41 with 10540 on 2026-12-20, and the cut refused it by name. So the code is derived by the product's own rule (the same one tools/apk-version.sh applies to the page) and the derivation is printed beside it.",
       "release_tag": "alhayat-room-android-v{version}",
-      "version_file": "alhayat-room/app/version.json"
+      "version_file": "alhayat-room/app/version.json",
+      "version_from": "webVersion",
+      "version_code_rule": "major*10000+minor*100+patch"
     },
     "ident": {
       "repo": "aethongroup/aethon-desktop",
