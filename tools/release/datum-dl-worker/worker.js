@@ -1358,7 +1358,15 @@ async function hashLine(env, product, os, refresh) {
       var docRead = await documentRows(env, refresh);
       var docRow = docRead && docRead.ok ? rowFromDocument(docRead.doc, key, os, repo) : null;
       if (docRow && /^[a-f0-9]{64}$/i.test(docRow.sha256 || "")) {
-        var newestTag = await newestTagFor(env, repo, prefixes, refresh).catch(function () { return null; });
+        /* THE CROSS-CHECK MUST NOT BE ABLE TO SPEND THE ANSWER. The first version of this waited on the release
+           list before answering, and the release list is the slow read: /version/ferry/windows reports
+           cross_check "not_answered" because that read outlived its 400 ms budget, and the digest route went
+           on paying sixteen seconds for it. A fresh document row is the answer; the release list can only say
+           whether that row is behind. So the check is bounded like /version's, and a check that does not
+           answer in time leaves the document's digest standing rather than sending the caller down the walk. */
+        var tagRead = bounded(newestTagFor(env, repo, prefixes, refresh), CROSS_CHECK_BUDGET_MS);
+        var newestTag = await tagRead.catch(function () { return null; });
+        if (newestTag === BOUNDED_TIMEOUT) newestTag = null;
         var docBehind = !!(newestTag && newestTag !== docRow.tag && documentIsBehind(newestTag, docRow.tag, prefixes));
         if (!docBehind) return textOut(String(docRow.sha256).toLowerCase() + "  " + docRow.file + "\n", 200);
       }
