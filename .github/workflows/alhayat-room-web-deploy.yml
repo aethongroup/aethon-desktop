@@ -135,11 +135,25 @@ jobs:
             "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/alhayat-room-android-publish.yml/runs?per_page=10" \
             | jq -r '[.workflow_runs[] | select(.status=="queued" or .status=="in_progress" or .status=="pending" or .status=="waiting")][0] | if . then "\(.id) \(.status)" else "" end')
           if [ -n "$LIVE" ]; then
-            echo "NOT DEPLOYING $V: a cut for this product is in flight (run ${LIVE%% *}, ${LIVE#* })."
-            echo "The site is not being put a release ahead of the app: this tree stays as it is, and the next deploy after that cut publishes carries $V or a later one."
-            echo "HELD=1" >> "$GITHUB_ENV"
-            echo "HELD_VERSION=$V" >> "$GITHUB_ENV"
-            exit 0
+            # IN FLIGHT MEANS STILL BUILDING, NOT STILL RUNNING. A cut's publish job carries the release and the
+            # pointer, and once it has concluded the app has landed - the rest of that run is bookkeeping. Reading
+            # only the run's status made the hold and the cut deadlock on 2026-12-20: run 50660513885 published
+            # 1.5.52, its pointer commit landed at 18:32:13, the deploy it asked for queued at 18:32:16 and then
+            # read that same cut as in flight and held, while the cut sat waiting for the host that deploy would
+            # have moved. Two rules, one loop, nobody moving. So ask the job, not the run.
+            CUT_ID=${LIVE%% *}
+            PUB=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/runs/$CUT_ID/jobs?per_page=50" \
+              | jq -r '[.jobs[] | select(.name=="publish")][0] | if . then .status + "/" + (.conclusion // "-") else "absent" end')
+            if [ "$PUB" = "completed/success" ]; then
+              echo "NOT HELD: cut $CUT_ID has published its release and its pointer (publish $PUB), so the app has landed and the site may follow it with $V."
+            else
+              echo "NOT DEPLOYING $V: a cut for this product is in flight (run $CUT_ID, ${LIVE#* }; publish $PUB)."
+              echo "The site is not being put a release ahead of the app: this tree stays as it is, and the next deploy after that cut publishes carries $V or a later one."
+              echo "HELD=1" >> "$GITHUB_ENV"
+              echo "HELD_VERSION=$V" >> "$GITHUB_ENV"
+              exit 0
+            fi
           fi
 
       - name: The bytes do not move under a version that did not

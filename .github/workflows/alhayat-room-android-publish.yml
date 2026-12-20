@@ -461,24 +461,16 @@ jobs:
             exit 1
           fi
           echo "the pointer on main names this build: $VN / $VC, $SIZE bytes, ${SHA:0:12}"
-          # The feed reaches a phone only when the room site deploys. The pointer's own workflow asks for that
-          # deploy; this step is the half that reads the host, because the host is the only thing that can say
-          # whether a student is being offered the update.
-          HOST=https://alhayat-room.aethongroup.workers.dev
-          SERVED=""
-          for _ in $(seq 1 60); do
-            sleep 15
-            SERVED=$(curl -fsS -m 20 "$HOST/version.json" 2>/dev/null \
-              | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d.get("versionName",""),d.get("sha256",""))' 2>/dev/null || true)
-            SV=${SERVED%% *}; SS=${SERVED##* }
-            N3=$(newer_cut); [ -n "$N3" ] && { echo "SUPERSEDED: a newer cut (run ${N3%% *}) started while this one waited on the host."; exit 0; }
-            if [ "$SV" = "$VN" ] && [ "$SS" = "$SHA" ]; then
-              echo "served: $HOST/version.json names $VN with sha256 ${SS:0:12}, the pointer this release wrote"
-              exit 0
-            fi
-          done
-          echo "::error::after fifteen minutes $HOST/version.json answers '${SERVED:-nothing}', not $VN / ${SHA:0:12}"
-          exit 1
+          # THE HOST IS NOT THIS JOB'S TO READ. A cut used to sit here for up to fifteen minutes waiting for
+          # /version.json to name its build, and on 2026-12-20 that became a deadlock: the site holds itself
+          # while a cut is in flight, so the deploy that would serve this pointer could not run until this run
+          # ended - and this run would not end until the host answered. Measured on run 50660513885: pointer on
+          # main named 1.5.52 at 18:32:13, deploy 50663684600 queued at 18:32:16, and the cut still polling a
+          # host that could not move. What a cut owns is the release and the pointer; the deploy owns the
+          # served payload, and its own steps read the host back and fail if what it uploaded is not what is
+          # served. So this job says where the proof lives and stops, in seconds, instead of buying a wait.
+          echo "the pointer on main names this build; the deploy this run asks for carries it to the host"
+          echo "the served payload is proved by alhayat-room-web-deploy.yml: 'Read the live origin back' and 'The Android app follows the payload this deploy just made live'"
 
       - name: Every secret this run needed was read through the guard
         if: always()
