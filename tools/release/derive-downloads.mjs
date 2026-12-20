@@ -1564,7 +1564,13 @@ const DESCRIPTION_UNLISTED = {
   // no longer advertises it. The product card left the company site on his 2026-12-11 «شيلو» and stays
   // off, so this is the same decision finally reaching the one page that had not heard it - the page
   // was still offering it because the router has a row for it, and a route is not an advertisement.
-  orion: 'off this page on the user\'s word (2026-12-17, «شيل اوريون»): its route is kept so the links he has already sent keep working, but the download page no longer lists ORION'
+  orion: 'off this page on the user\'s word (2026-12-17, «شيل اوريون»): its route is kept so the links he has already sent keep working, but the download page no longer lists ORION',
+  // He retired the classroom build on 2026-12-20: every Al-Hayat release goes into the room app now, and the
+  // 2.7 package is the one he explicitly retired. The page was still offering it - AlHayat-2.7.14.apk on
+  // Android and the 2.6.24 desktop builds - beside a Room section that is the product. A route is not an
+  // advertisement: /dl/alhayat and /latest/alhayat keep answering, so every link already sent still works,
+  // and only the listing stops naming it.
+  alhayat: 'retired on 2026-12-20 - the Al-Hayat app is Al-Hayat Room now, so this page no longer offers the classroom build (2.7 on Android, 2.6.24 on desktop); its route is kept so links already sent keep working'
 };
 // A product that is reachable but not advertised says why in one sentence, on the page,
 // next to its link. A second CORTEX download sitting beside the first with no explanation
@@ -1579,7 +1585,7 @@ const DESCRIPTION_UNLISTED = {
 // when someone remembers. A second package that lags the first is worse than one package - a person
 // who installs full is on an older build with no way to know. So a yes to listing it comes with a
 // condition: full gets its own release cadence, or it is not offered at all.
-const UNLISTED = new Set(['cortex-full', 'hub', 'datum-tv', 'orion']);
+const UNLISTED = new Set(['cortex-full', 'hub', 'datum-tv', 'orion', 'alhayat']);
 const HIDDEN_NOTE = {
   'cortex-full': 'Reads your notifications, which is why some countries block installing it from a browser. The plain CORTEX installs everywhere.'
 };
@@ -2852,7 +2858,7 @@ function productSection(product) {
    named here is pinned to that position on the page. A product that is not named here follows
    alphabetically, so a release cannot reshuffle the page under someone reading it, and a product
    published for the first time appears at the end without anyone editing this line. */
-const PAGE_ORDER = ['forge', 'eon', 'lucid', 'ident', 'prism', 'cortex', 'redline', 'almahdy', 'nur', 'alhayat'];
+const PAGE_ORDER = ['forge', 'eon', 'lucid', 'ident', 'prism', 'cortex', 'redline', 'almahdy', 'nur', 'alhayat-room'];
 /* A name here that the router does not know is a typo that would silently drop a product from the
    store, so it stops the run instead. The test is a function because --self-test drives it: a refusal
    nobody has seen fire is a refusal that may not work. */

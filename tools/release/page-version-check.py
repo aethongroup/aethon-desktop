@@ -25,7 +25,16 @@ WORKER = "https://aethon-dl.aethongroup.workers.dev"
 # does not; anything else fails, so a person decides rather than a list deciding for them. The reasons
 # below are main's, given 2026-12-15 23:02 EET, not mine.
 NOT_ON_PAGE = {
-    "alhayat-room": "a client's app - the building-materials yard's own app, built for someone else; not a DATUM product and never on the company site",
+    # 2026-12-20: the entry that used to sit here excluded alhayat-room as "a client's app ... never on the
+    # company site". The served page has carried an Al-Hayat Room section for hours - it links
+    # alhayat-room-android-v1.5.50 and alhayat-room-desktop-v1.5.38 - so the exclusion described a page that
+    # no longer existed, and this check passed by excluding a product it was also not expecting. Main's
+    # decision now is that the room IS the Al-Hayat product on the site, so the exclusion is gone and the
+    # room is expected like any other listed product.
+    # The retired classroom build is the one that comes off: he retired 2.7, every Al-Hayat release goes into
+    # the room app, and the page was still offering AlHayat-2.7.14.apk beside it. Its route stays, so links
+    # already sent keep working; the page stops naming it.
+    "alhayat": "retired 2026-12-20: the Al-Hayat app is Al-Hayat Room now, so the page no longer offers the classroom build; its route is kept so links already sent keep working",
     "cortex-full": "a build variant of CORTEX, not a separate product: same product, larger payload",
     "ferry": "a real DATUM product, deliberately not on the site yet; adding a product to the company site is his decision and he has not made it",
     "orion": "a real DATUM product, deliberately not on the site yet; adding a product to the company site is his decision and he has not made it",
