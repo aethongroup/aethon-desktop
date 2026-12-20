@@ -136,12 +136,12 @@ jobs:
           WANT_VN='${{ inputs.version }}'
           WANT_VC='${{ inputs.version_code }}'
           if [ -n "$WANT_VN" ] && [ "$WANT_VN" != "$VN" ]; then
-            echo "FAIL: this dispatch asks for versionName $WANT_VN but the tree says $VN."
+            echo "FAIL: this dispatch asks for versionName $WANT_VN but $G says $VN."
             echo "      The tree is the source. Set $G to the version you mean, then dispatch again."
             exit 1
           fi
           if [ -n "$WANT_VC" ] && [ "$WANT_VC" != "$VC" ]; then
-            echo "FAIL: this dispatch asks for versionCode $WANT_VC but the tree says $VC."
+            echo "FAIL: this dispatch asks for versionCode $WANT_VC but $G says $VC."
             echo "      The tree is the source. Set $G to the version you mean, then dispatch again."
             exit 1
           fi
