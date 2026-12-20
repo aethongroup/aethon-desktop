@@ -1,7 +1,7 @@
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
-  Content-Security-Policy: frame-ancestors 'self' https://datum-hub-4o8.pages.dev
+  Content-Security-Policy: frame-ancestors 'self' https://orion-2t5.pages.dev https://*.orion-2t5.pages.dev https://datum-hub-4o8.pages.dev
   X-Robots-Tag: noindex, nofollow
   Permissions-Policy: geolocation=(), payment=(), usb=()
 
