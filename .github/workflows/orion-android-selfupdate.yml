@@ -21,6 +21,10 @@ on:
         description: 'versionName the production feed must offer (the NEW build)'
         required: true
         type: string
+      want_version_code:
+        description: 'versionCode the guest must carry afterwards (the NEW build; the feed carries no code, so it is named here and the feed is checked against want_version)'
+        required: true
+        type: string
       settle_seconds:
         description: 'how long the guest gets after each launch before its screen is read'
         required: true
@@ -71,10 +75,13 @@ jobs:
           curl -fsS --max-time 30 "https://datum-dl.pages.dev/versions.json" -o /tmp/feed.json \
             || { echo "COULD-NOT-RUN: the production feed could not be read from this runner, so there is nothing to offer and nothing is measured"; exit 3; }
           WANT=$(python3 -c "import json;d=json.load(open('/tmp/feed.json'));o=(d.get('products') or {}).get('orion') or {};a=(o.get('platforms') or {}).get('android') or {};print(a.get('version',''))")
-          WANT_CODE=$(python3 -c "import json;d=json.load(open('/tmp/feed.json'));o=(d.get('products') or {}).get('orion') or {};a=(o.get('platforms') or {}).get('android') or {};print(a.get('versionCode') or a.get('code') or '')")
-          echo "the feed offers: version '$WANT' code '$WANT_CODE'"
+          # THE FEED CARRIES NO versionCode. Its android row is state/version/tag/file/url/size/sha256/published,
+          # and the app compares the version name. The code the guest must carry afterwards is named by the run
+          # and the feed is checked against the version name - so the verdict is still the package manager number,
+          # and a feed offering something other than what this run proves is a refusal, not a measurement.
+          echo "the feed offers: version '$WANT'"
           [ "$WANT" = "${{ inputs.want_version }}" ] || { echo "FAIL: the feed offers '$WANT' and this run was asked to prove ${{ inputs.want_version }} - nothing is measured against the wrong offer"; exit 1; }
-          echo "WANT_CODE=$WANT_CODE" >> "$GITHUB_ENV"
+          echo "WANT_CODE=${{ inputs.want_version_code }}" >> "$GITHUB_ENV"
 
       - name: Install it, let it update itself, read the version back
         uses: ./.github/actions/android-emu
@@ -127,12 +134,12 @@ jobs:
             # THE APP DOWNLOADS, THEN HANDS THE APK TO THE INSTALLER. Both are waited for on the app's own log and
             # on the installed version, not on a guessed delay.
             AFTER="$BEFORE"
-            for i in $(seq 1 40); do
+            for i in $(seq 1 25); do
               AFTER=$(version_code)
               [ "$AFTER" = "$WANT_CODE" ] && { say "the guest carries versionCode $AFTER after the update (round $i)"; break; }
               # The installer's own button, in either language the guest might be in.
               tap "Install" >/dev/null 2>&1 || tap "تثبيت" >/dev/null 2>&1 || tap "Update" >/dev/null 2>&1 || true
-              sleep 6
+              sleep 5
             done
             shot 02-after-update
             timeout 60 adb logcat -d 2>/dev/null | grep -E "^.*ORION" | tail -25 > "$OUT/orion-log.txt" || true
