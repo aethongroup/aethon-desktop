@@ -129,7 +129,7 @@
     return `<section class="sect chatsec">
       <div class="sect-h"><h2>${t("chat")}</h2><span>${gs.length} ${t("groups")}</span></div>
       ${!token() ? `<div class="card"><div class="pn">${t("signin")}</div></div>` : `
-      <div class="ah-grid">
+      <div class="ah-grid" style="--cols:${Math.min(4, Math.max(2, gs.length + 1))}">
         <button class="ah-tile new" data-chat="new"><span class="ah-plus">+</span><b>${t("newg")}</b><i>&nbsp;</i></button>
         ${tiles}
       </div>

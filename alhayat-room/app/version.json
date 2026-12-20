@@ -1,9 +1,9 @@
 {
-  "version": "1.5.47",
-  "webVersion": "1.5.47",
+  "version": "1.5.48",
+  "webVersion": "1.5.48",
   "date": "2026-12-20",
   "notes": {
-    "ar": "الشات بقى جروبات بس: الجروبات مربّعات على شبكة، والملفات مكانها شاشة الكود.",
-    "en": "The chat is groups only: groups are tiles on a grid, and files live on the code screen."
+    "ar": "شبكة الجروبات بقت بعرض الشاشة كلها على الكمبيوتر، وكل حاجة على نفس الحيود.",
+    "en": "On desktop the groups grid fills the content column, and every section shares the same edges."
   }
 }

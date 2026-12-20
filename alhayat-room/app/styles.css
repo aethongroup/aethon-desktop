@@ -1049,8 +1049,12 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
    height so the grid reads as a grid and not as a list that wrapped. The first tile is dashed and empty on
    purpose: it is the only place a group is made, so it looks like a slot rather than a button beside the grid. */
 .ah-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
-@media(min-width:560px){.ah-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}}
-@media(min-width:900px){.ah-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+/* ONE COLUMN, ONE SET OF EDGES. On a wide screen the grid takes the section's full width and divides it
+   into as many columns as there are tiles, up to four - so three groups and the new-group slot fill the
+   column instead of sitting in its right half with an empty half beside them. */
+@media(min-width:560px){.ah-grid{grid-template-columns:repeat(min(var(--cols,3),3),minmax(0,1fr));gap:12px}}
+@media(min-width:900px){.ah-grid{grid-template-columns:repeat(var(--cols,4),minmax(0,1fr))}}
+@media(min-width:900px){.ah-acts{display:grid;grid-template-columns:repeat(var(--cols,4),minmax(0,1fr));gap:12px}.ah-acts .ah-btn{width:100%}}
 .ah-tile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:132px;padding:16px 10px 14px;border-radius:20px;border:1px solid var(--line);background:var(--glass);color:inherit;font:inherit;cursor:pointer;text-align:center;box-shadow:0 10px 28px rgba(0,0,0,.22);transition:transform .16s ease,border-color .16s ease}
 .ah-tile:active{transform:scale(.975)}
 .ah-tile .ah-av{width:52px;height:52px;font-size:15px}
