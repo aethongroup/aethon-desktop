@@ -423,6 +423,24 @@ jobs:
           FEED=alhayat-room/app/apk.json
           # the pointer is written by the release event, which can start a moment after this run publishes;
           # the wait is for the pointer to name THIS build, not for a run to say it did
+          # SUPERSEDED IS NOT A TEN-MINUTE WAIT. Two cuts of this product can be in flight, and the newer one
+          # writes the pointer and the host first; the older then waits its full window for a row that will
+          # never carry its sha. Measured 2026-12-20: run 50661047500 spent 602s on exactly that. Before either
+          # wait below, ask whether a newer cut exists; if one does, this run says so and stops, in seconds.
+          newer_cut() {
+            gh run list --repo "$GITHUB_REPOSITORY" --workflow alhayat-room-android-publish.yml --limit 20 \
+              --json databaseId,createdAt,status \
+              --jq "[.[] | select(.databaseId != $GITHUB_RUN_ID and .createdAt > \"$RUN_STARTED\")][0] | if . then \"\(.databaseId) \(.status)\" else \"\" end" 2>/dev/null || true
+          }
+          # this run's own creation time, from the API rather than from the clock: "newer" means created after
+          # this run was, not after the moment this step happened to execute
+          RUN_STARTED=$(gh run view "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --json createdAt --jq .createdAt 2>/dev/null || echo "$(date -u +%Y-%m-%dT%H:%M:%SZ)")
+          NEWER=$(newer_cut)
+          if [ -n "$NEWER" ]; then
+            echo "SUPERSEDED: a newer cut of this product started after this one (run ${NEWER%% *}, ${NEWER#* })."
+            echo "Nothing is waited for and nothing is recorded here: the newer cut writes the pointer and the host, and this run's release stands on its own."
+            exit 0
+          fi
           got=""
           for _ in $(seq 1 40); do
             git fetch -q origin main
@@ -430,6 +448,11 @@ jobs:
               | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d.get("versionName",""),d.get("versionCode",""),d.get("sha256",""),d.get("size",""))' 2>/dev/null || true)
             set -- $got
             if [ "${1:-}" = "$VN" ] && [ "${2:-}" = "$VC" ] && [ "${3:-}" = "$SHA" ] && [ "${4:-}" = "$SIZE" ]; then break; fi
+            if [ -n "${2:-}" ] && [ "${2:-}" -gt "$VC" ] 2>/dev/null; then
+              echo "SUPERSEDED: the pointer on main already names a later build ($VC -> ${2:-}), so this run's pointer will never be the one served."
+              exit 0
+            fi
+            N2=$(newer_cut); [ -n "$N2" ] && { echo "SUPERSEDED: a newer cut (run ${N2%% *}) started while this one waited."; exit 0; }
             sleep 15
           done
           set -- $got
@@ -448,6 +471,7 @@ jobs:
             SERVED=$(curl -fsS -m 20 "$HOST/version.json" 2>/dev/null \
               | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d.get("versionName",""),d.get("sha256",""))' 2>/dev/null || true)
             SV=${SERVED%% *}; SS=${SERVED##* }
+            N3=$(newer_cut); [ -n "$N3" ] && { echo "SUPERSEDED: a newer cut (run ${N3%% *}) started while this one waited on the host."; exit 0; }
             if [ "$SV" = "$VN" ] && [ "$SS" = "$SHA" ]; then
               echo "served: $HOST/version.json names $VN with sha256 ${SS:0:12}, the pointer this release wrote"
               exit 0
