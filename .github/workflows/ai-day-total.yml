@@ -63,6 +63,8 @@ jobs:
           exit "$rc"
 
       - name: Record it, when the day's total moved
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
         run: |
           set -euo pipefail
           if git diff --quiet -- tools/ci/ai-day-total.jsonl; then
@@ -89,5 +91,20 @@ jobs:
             echo "push attempt $n was rejected; fetching and rebasing before attempt $((n+1))"
             sleep $((n * 5))
             git fetch -q origin main
-            git rebase -q origin/main || { echo "::error::FAIL: the rebase onto origin/main conflicted, so the line is not on main and needs a person"; exit 1; }
+            if ! git rebase -q origin/main; then
+              # THE FILE IS GENERATED, SO IT IS REGENERATED, NEVER MERGED. A conflict in it means another run wrote
+              # the same file first; the right resolution is to take the fresh base and write this day's line onto
+              # it again, which is exactly what the writer does. Never a hand merge, never a force.
+              echo "rebase conflicted in the generated file; aborting, taking the fresh base and re-reading the day"
+              git rebase --abort || true
+              git reset -q --hard origin/main
+              DAY2="${{ inputs.day }}"
+              [ -n "$DAY2" ] || DAY2="$(date -u +%Y-%m-%d)"
+              tf2="$(mktemp)"; printf '%s' "$CF_API_TOKEN" > "$tf2"; chmod 600 "$tf2"
+              node tools/release/ai-day-total.mjs --token-file "$tf2" --write --day "$DAY2" || rc2=$?
+              rm -f "$tf2"
+              if [ "${rc2:-0}" != "0" ]; then echo "::error::FAIL: the re-read after the conflict exited ${rc2}, so this day's line is not on main"; exit 1; fi
+              git add tools/ci/ai-day-total.jsonl
+              git commit -q -m "workers ai: the day's total, read from the account"
+            fi
           done
