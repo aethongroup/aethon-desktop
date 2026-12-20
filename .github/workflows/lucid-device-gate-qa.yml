@@ -85,6 +85,14 @@ jobs:
           PAYLOAD: ${{ inputs.payload }}
           OUT: ${{ github.workspace }}/qa-evidence
         with:
+          # The composite action launches with -noaudio, so the guest has no audio device and a voice
+          # preview cannot play on it: the request fails as NotReadableError "Could not start audio source"
+          # and the step takes the gate with it before the assertion is reached. This gate exists to prove
+          # the preview plays, so it gets the device a phone has rather than an assertion that cannot run.
+          # -allow-host-audio is what lets the guest open an input; ORION's gate records that split
+          # (camera passed, microphone came back NotReadableError) on run 48311891393.
+          audio: true
+          extra-emulator-options: -allow-host-audio
           script: timeout 720 bash lucid-android-src/gate/qa-gate.sh
 
       - name: Keep the evidence, whatever happened

@@ -6,6 +6,9 @@
 # 360, whether the settings panel scrolls, whether a sent message becomes a node - come from this
 # variant, and every report says which binary each verdict came from.
 set -uo pipefail
+# The repository root, captured before this script cd's into the unpacked copy. A tool called by a relative
+# path after that cd resolves inside the copy, where it does not exist.
+REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 SRC="${SRC:-$PWD/lucid-android-src}"
 OUT="${OUT:-$PWD/qa-evidence}"
 PAYLOAD="${PAYLOAD:?set PAYLOAD to the payload tag the release was built from}"
@@ -148,7 +151,11 @@ adb_t shell am force-stop "$QA_PKG" > /dev/null 2>&1
 adb_t shell monkey -p "$QA_PKG" -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
 sleep 6
 set +e
-node tools/release/voice-play.mjs --cdp http://127.0.0.1:9222 --out "$OUT/voice-play.png" --variant "$QA_PKG (debuggable QA variant, not the release APK)" > "$OUT/voice-play.txt" 2>&1
+# By absolute path: this script has cd'd into the unpacked copy ($OUT/src/android) by this point, so a
+# relative tools/release/voice-play.mjs resolved inside that copy and the step died with
+# "Cannot find module .../qa-evidence/src/android/tools/release/voice-play.mjs" - which the case below
+# then reported as "the voice preview did not play". A missing module is not a verdict on the app.
+node "${REPO_ROOT:-$PWD}/tools/release/voice-play.mjs" --cdp http://127.0.0.1:9222 --out "$OUT/voice-play.png" --variant "$QA_PKG (debuggable QA variant, not the release APK)" > "$OUT/voice-play.txt" 2>&1
 VP_RC=$?
 set -e
 sed 's/^/  /' "$OUT/voice-play.txt"
