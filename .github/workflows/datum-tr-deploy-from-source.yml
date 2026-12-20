@@ -71,25 +71,30 @@ jobs:
       - name: The door answers a sentence, not just /health
         run: |
           set -euo pipefail
-          # Real English, so the door cannot refuse it as untranslatable. The first version of this step used
-          # "notebook <random number>", and the door answered rejected:"identical" - a fair refusal of a string
-          # that is mostly digits, and a step that failed for the probe's fault rather than the worker's. Words
-          # from two lists give a fresh string each run without making it untranslatable.
-          ADJ=(quiet bright heavy narrow warm steady)
-          NOUN=(bridge garden window kitchen letter harbour)
-          PROBE="the ${ADJ[$RANDOM % 6]} ${NOUN[$RANDOM % 6]} is ready"
+          # A short sentence that cannot survive translation unchanged, English to French - and the assertion
+          # is that the answer is a 200, that the door says it translated one string, and that the output is
+          # NOT the input. The first version of this step used "notebook <random number>" and the door answered
+          # rejected:"identical", correctly: a noun plus digits has nothing to translate. That made the step a
+          # coin toss that went red for the probe's fault, not the worker's.
+          #
+          # One word rotates so the probe usually misses the door's answer cache. When it does hit, the step
+          # still proves the route is serving; the readback in the deploy step is what proves the module.
+          PLACE=(table desk shelf windowsill)
+          PROBE="The notebook is on the ${PLACE[$RANDOM % 4]}"
           BODY=$(python3 -c 'import json,sys; print(json.dumps({"source":"en","target":"fr","strings":[sys.argv[1]],"product":"deploy-probe","purpose":"background"}))' "$PROBE")
           CODE=$(curl -sS -o /tmp/tr.json -w '%{http_code}' -X POST "https://$WORKER.aethongroup.workers.dev/translate" \
             -H 'content-type: application/json' -H 'x-aethon-product: deploy-probe' --data "$BODY" || echo 000)
           echo "translate: http $CODE $(head -c 400 /tmp/tr.json)"
           [ "$CODE" = "200" ] || { echo "FAIL: the deployed door answered $CODE to a real translation"; exit 1; }
-          python3 - <<'PY'
-          import json
+          python3 - "$PROBE" <<'PY'
+          import json, sys
+          probe = sys.argv[1]
           d = json.load(open('/tmp/tr.json'))
           first = (d.get('results') or [{}])[0]
           out = (first.get('out') or '').strip()
-          assert d.get('translated') == 1, 'the door did not translate the probe (rejected=%r): %r' % (first.get('rejected'), d)
+          assert d.get('translated') == 1, 'the door did not translate the sentence (rejected=%r): %r' % (first.get('rejected'), d)
           assert out, 'the door returned an empty translation'
+          assert out != probe, 'the door returned the input unchanged: %r' % (out,)
           print('the door answered with a translation:', repr(out))
           PY
           H=$(curl -sS -o /dev/null -w '%{http_code}' "https://$WORKER.aethongroup.workers.dev/health")
