@@ -291,10 +291,16 @@ public class MainActivity extends Activity {
          * compares two instants the app wrote about itself and needs no frame capture.
          */
         @JavascriptInterface
-        public void markPainted() {
+        public void markPainted(String appMode) {
             if (markLogged) return;
             markLogged = true;
+            // The mode travels with the number. A row that printed a gap and then listed the four mode
+            // combinations it had measured would leave a reader guessing which one the number came from,
+            // and it would be read as covering all four. This launch's own mode is in the line or the
+            // line does not say what it measured.
+            final String mode = (appMode == null || appMode.length() == 0) ? "unread" : appMode;
             Log.i(TAG, "mark: the opening mark is first drawn ms=" + (SystemClock.uptimeMillis() - createdMs)
+                    + " app-mode=" + mode
                     + " clock=elapsedRealtime at=" + SystemClock.elapsedRealtime());
         }
 
