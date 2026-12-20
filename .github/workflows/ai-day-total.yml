@@ -12,7 +12,9 @@ name: Workers AI daily total
 
 on:
   schedule:
-    - cron: '37 */6 * * *'
+    # ONCE A DAY, AFTER MIDNIGHT UTC. Four reads a day of a day still running is how the zeros got into the
+    # file: each read was true when it was taken and none of them was a daily total.
+    - cron: '17 1 * * *'
   workflow_dispatch:
     inputs:
       day:

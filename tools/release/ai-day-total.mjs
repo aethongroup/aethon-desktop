@@ -73,7 +73,26 @@ if (argv.includes('--json')) console.log(JSON.stringify(line, null, 1));
 else console.log(`${DAY}: ${total} neurons over ${calls} model call(s), by model: ${models.map((m) => `${m.model} ${m.neurons} (${m.calls})`).join(', ') || 'none'}`);
 
 if (argv.includes('--write')) {
+  /* ONE LINE PER DAY, AND A RE-READ CORRECTS IT. The file said "one line per day" and did not hold it: reading
+     the same running day four times a day appended four lines, so 2026-12-19 ended up with five, four of them
+     partial reads with a total of 0 while the day was still running. A reader cannot tell a partial line from a
+     real daily total, which makes the file worse than no file. So the writer is idempotent: a day that already
+     has a line has it REPLACED by this reading, which is also how the zeros get removed honestly - by re-reading
+     the day, never by editing the file by hand. Order is preserved; a new day appends at the end. */
   fs.mkdirSync('tools/ci', { recursive: true });
-  fs.appendFileSync(OUT, JSON.stringify(line) + '\n');
-  console.log(`appended to ${OUT}`);
+  const existing = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8').split('\n') : [];
+  const kept = [];
+  let replaced = 0;
+  for (const raw of existing) {
+    if (!raw.trim()) continue;
+    let day = null;
+    try { day = JSON.parse(raw).day; } catch { day = null; }
+    if (day === DAY) { replaced += 1; continue; }
+    kept.push(raw);
+  }
+  kept.push(JSON.stringify(line));
+  fs.writeFileSync(OUT, kept.join('\n') + '\n');
+  console.log(replaced
+    ? `replaced ${replaced} earlier line(s) for ${DAY} in ${OUT} with this reading`
+    : `appended ${DAY} to ${OUT}`);
 }
