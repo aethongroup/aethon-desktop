@@ -130,6 +130,16 @@ jobs:
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
 
+      - name: The site is an address, not a name
+        shell: bash
+        # Measured 2026-12-20: a dispatch passed site=cortex-datum and the run spent a whole build before
+        # dying in "Failed to parse URL from cortex-datum/manifest-files.json". The version input already
+        # refuses early when it disagrees with the tree; this is the same refusal for the address, and it
+        # runs before anything is built.
+        run: |
+          set -e
+          bash tools/ci/require-url.sh --self-test
+          bash tools/ci/require-url.sh site '${{ inputs.site }}'
       - name: The version comes from the tree, and a dispatch cannot disagree with it
         shell: bash
         run: |
