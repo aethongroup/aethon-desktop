@@ -4412,3 +4412,23 @@ cannot read its input and passes anyway. release-payload.yml's publish step prin
 file tools/release/products.json: No such file or directory" from a job with no checkout and the run still went
 green. A step that cannot read what it needs must fail, or say COULD-NOT-RUN and name the path - silence plus a
 green tick is a check reporting on itself.
+
+## A freshness check is only honest if the thing it compares gets deployed
+
+Found 2026-12-20, ALMAHDY. `tools/ci/almahdy-vendor-check.mjs` compares `almahdy-store-src/` against
+`aethongroup/almahdy` and went red by six commits. The check was right and its red was still misleading, because
+the store it is supposed to protect moves only when a person dispatches `almahdy-gate-store.yml` - that workflow
+has no `push:` trigger at all. So the copy in the repository and the bytes on the host were never meant to be in
+step, and the check was reporting a drift that nothing in the pipeline would ever close on its own.
+
+The rule: before trusting a freshness check, read the deploy's trigger. If the artifact is published by a manual
+dispatch, the check measures the repository, not what people see, and the red says "someone has not pressed the
+button" while reading as "the deployed thing is stale". Those are different faults with different owners, and a
+check that cannot tell them apart teaches its readers to ignore it.
+
+The second half, same night: the served ALMAHDY page carries no `meta` build tag. Its record
+(`version.json`) names the build, and the wrapper pins the page's md5 and stamp, but the served document itself
+says nothing about which build it is. A page that disagrees with its own record therefore has nothing on the page
+to contradict it. ORBIT and IDENT both put the build in a meta tag on the served document; ALMAHDY should too, in
+its own source repository - never in the vendored copy, because the vendor check asserts that copy is the source's
+tree and a local edit there makes the gate measure our divergence instead of the product.
