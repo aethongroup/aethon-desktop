@@ -781,6 +781,12 @@ function unverifiedUnaccepted(unverifiedVerdicts, declared) {
    a colour everyone has learned to ignore teaches them to ignore the next real red too. So a could-not-run surface
    must say in tools/ci/surfaces.json who owns it (cnr_owner) and when it stops being acceptable (cnr_until); past
    that date the run fails. An unreadable surface can be carried, but it cannot become furniture. */
+/* The exit code when some surface could not be read and every one of them is owned and dated: a pass when the
+   run measured others, could-not-run when it measured nothing. Pure, so it is planted rather than argued. */
+function ownedCnrExitCode(measuredCount) {
+  return measuredCount > 0 ? 0 : 3;
+}
+
 function cnrUnowned(cnrVerdicts, declared) {
   const out = [];
   for (const v of cnrVerdicts) {
@@ -920,6 +926,10 @@ async function main() {
       const got = cnrUnowned([{ surface: 's1', verdict: 'could-not-run', line: 'x' }], declared).length;
       if (got !== want) { bad++; console.log(`FAIL a could-not-run surface with ${name} read as ${got} unowned, wanted ${want}`); }
     }
+    /* An owned unreadable surface must not red a run that measured others, and must red a run that measured
+       nothing - the second half is what keeps exit 3 meaning what it says. */
+    if (ownedCnrExitCode(11) !== 0) { bad++; console.log('FAIL a run that measured eleven surfaces exited 3 over one owned unreadable surface'); }
+    if (ownedCnrExitCode(0) !== 3) { bad++; console.log('FAIL a run that measured nothing did not exit 3'); }
     console.log(bad ? `FAIL: ${bad} planted case(s) did not come back as expected` : 'ok: every planted case came back as expected');
     process.exit(bad ? 1 : 0);
   }
@@ -1067,7 +1077,22 @@ async function main() {
     console.log('\na surface that cannot be read needs an owner and a date, or this run is red: an unreadable surface nobody owns is one nobody fixes, and a check that stays red without saying whose it is trains everyone to ignore the colour');
     process.exit(1);
   }
-  if (cnr.length) process.exit(3);
+  /* AN OWNED, DATED SURFACE THAT CANNOT BE READ IS A NAMED STATE, NOT A COULD-NOT-RUN FOR THE WHOLE RUN.
+     The ownership rule above has already decided this surface may stand; exiting 3 here made the workflow red
+     anyway, so the acceptance its owner signed changed the log and nothing else. Measured 2026-12-20, run
+     50587698698: FAIL, "COULD-NOT-MEASURE (exit 3)", over aethongroup alone - a surface owned until
+     2026-12-27 that no run can attribute, because its commit predates this record and exists only in
+     site-datum. Eleven surfaces were measured that run. A check that cannot measure must not be green, and
+     this one measured eleven and named the one it could not. Exit 3 stays for the case it is for: a run that
+     measured nothing. */
+  if (cnr.length) {
+    for (const v of cnr) {
+      const s = list.find((x) => x.surface === v.surface) || {};
+      console.log(`OWNED: ${v.surface}: could not be read, and ${s.cnr_owner} owns it until ${s.cnr_until}`);
+    }
+    const code = ownedCnrExitCode(pass.length + red.length + unverified.length + na.length);
+    if (code === 3) { console.log('COULD-NOT-RUN: no surface was measured at all, so this run says nothing about any of them'); process.exit(3); }
+  }
   process.exit(0);
 }
 
