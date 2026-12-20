@@ -2,6 +2,8 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.73 - 2026-12-20
+- The colour cycle runs on both base themes again, along the bottom edge, on a 300-second round, and it resumes where it stopped when the app is reopened. The appearance toggle is Dark and Light; Aurora and Aurora Light are gone. // دورة اللون بقت شغالة على الوضعين الأساسيين، على الحرف السفلي، وبلفة ٣٠٠ ثانية، وبترجع من حيث وقفت لما تفتح التطبيق تاني. زرار المظهر بقى غامق وفاتح، وأورورا وأورورا لايت اتشالوا.
 ## 2.2.71 - 2026-12-19
 - Every button in the console now has depth: a light layer, a dark layer and a pressed state, so a control reads as something you can press. Disabled actions stay flat. // كل الأزرار في الكونسول بقى ليها عمق: طبقة فاتحة وطبقة غامقة وحالة ضغط، فالأزرار بقت تبان حاجة تتضغط. الأزرار المعطّلة بتفضل مبطّحة.
 ## 2.2.70 - 2026-12-18
