@@ -150,6 +150,14 @@ echo "=== 4d. a voice preview, tapped inside the app and decoded"; elapsed
 adb_t shell am force-stop "$QA_PKG" > /dev/null 2>&1
 adb_t shell monkey -p "$QA_PKG" -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
 sleep 6
+# The socket has to be there before anything is driven. On run 50559181369 this step reported "no page target
+# on http://127.0.0.1:9222, so nothing was driven" - the app had been restarted two lines above and its
+# DevTools socket was not up yet. Waiting for it is the difference between an instrument that could not look
+# and a verdict about the app.
+for i in $(seq 1 60); do
+  curl -sf http://127.0.0.1:9222/json > /dev/null 2>&1 && break
+  sleep 1
+done
 set +e
 # By absolute path: this script has cd'd into the unpacked copy ($OUT/src/android) by this point, so a
 # relative tools/release/voice-play.mjs resolved inside that copy and the step died with

@@ -41,7 +41,32 @@ echo "package $PKG uid $APP_UID"
 
 adb_t shell am force-stop "$PKG" > /dev/null 2>&1
 adb_t shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 > "$OUT/launch.txt" 2>&1
-sleep 8
+# The launch has to be seen to land. On run 50559549576 the gate took its screenshot on the LAUNCHER - the
+# accessibility tree it then read carried 31 nodes, all of them the home screen (Camera, Chrome, Messages,
+# Phone), so "no settings control" was a statement about a phone home screen and not about LUCID. monkey
+# reports "Events injected: 1" whether or not the app comes to the front. This waits for the app's own
+# package to be the resumed activity, retries the launch, and on failure says what IS in front and keeps the
+# logcat, so the next reader learns whether the app crashed or never started.
+FOCUS=""
+for attempt in 1 2 3; do
+  for i in $(seq 1 10); do
+    FOCUS=$(adb_t shell dumpsys activity activities 2>/dev/null | sed -n 's/.*mResumedActivity.*\([A-Za-z0-9_.]*\/[A-Za-z0-9_.]*\).*/\1/p' | head -1 | tr -d '\r')
+    [ -n "$FOCUS" ] || FOCUS=$(adb_t shell dumpsys window 2>/dev/null | sed -n 's/.*mCurrentFocus=.* \([A-Za-z0-9_.]*\/[A-Za-z0-9_.]*\).*/\1/p' | head -1 | tr -d '\r')
+    case "$FOCUS" in "$PKG"/*) break 2 ;; esac
+    sleep 2
+  done
+  echo "launch attempt $attempt: $PKG is not in front (in front: ${FOCUS:-<nothing reported>})"
+  adb_t shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >> "$OUT/launch.txt" 2>&1
+done
+case "$FOCUS" in
+  "$PKG"/*) echo "launch: $FOCUS is in front" ;;
+  *)
+    adb_t logcat -d -t 400 > "$OUT/logcat-launch.txt" 2>/dev/null || true
+    adb_t exec-out screencap -p > "$OUT/01-launch.png" 2>/dev/null
+    cannot "$PKG never came to the front after 3 launches; what was in front was '${FOCUS:-<nothing reported>}'. The screenshot is saved as 01-launch.png and the logcat as logcat-launch.txt, so this says whether the app crashed or never started."
+    ;;
+esac
+sleep 6
 adb_t exec-out screencap -p > "$OUT/01-launch.png" 2>/dev/null
 
 # The buttons are found from the accessibility tree the WebView publishes, and only if that fails from
