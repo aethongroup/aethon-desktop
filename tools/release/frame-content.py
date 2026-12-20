@@ -71,12 +71,29 @@ def accents_from_theme(path, style):
     return out
 
 
+def _require_pillow():
+    """Say what is missing instead of dying in a traceback.
+
+    Measured 2026-12-20 on Hygiene run 50599723177: the sweep reported this suite as
+    "Traceback (most recent call last): ... ModuleNotFoundError: No module named 'PIL'" - a red that
+    names a library rather than a defect, and one a reader has to decode. A check that cannot look must
+    not borrow the words of a failure (the same rule tools/brand/make-desktop-ico.py follows), so this
+    says COULD-NOT-RUN and exits 3 when Pillow is absent."""
+    try:
+        from PIL import Image  # noqa: F401
+    except ImportError as e:
+        print("COULD-NOT-RUN: Pillow is not installed (%s), so no frame was measured. Install it with "
+              "`python3 -m pip install pillow`; this script needs nothing else." % e)
+        raise SystemExit(3)
+
+
 def hex_rgb(value):
     v = value.strip().lstrip("#")
     return tuple(int(v[i:i + 2], 16) for i in (0, 2, 4))
 
 
 def measure(path, accents, step=SAMPLE_STEP):
+    _require_pillow()
     from PIL import Image
     im = Image.open(path).convert("RGB")
     w, h = im.size
@@ -146,6 +163,7 @@ def judge(facts, min_accent, min_colours, min_edge_ratio=MIN_EDGE_RATIO):
 
 
 def self_test():
+    _require_pillow()
     from PIL import Image, ImageDraw
     import tempfile
     import os
