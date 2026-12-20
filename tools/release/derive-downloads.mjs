@@ -2915,6 +2915,53 @@ const PROBE_PRODUCT = visible.find((p) => PAGE_PLATFORMS.some((os) => resolved[p
    /latest/<product>/<os> is a route the router serves rather than one it refuses. */
 const PROBE_OS = PAGE_PLATFORMS.find((os) => resolved[PROBE_PRODUCT] && resolved[PROBE_PRODUCT][os] && resolved[PROBE_PRODUCT][os].ok) || PAGE_PLATFORMS[0];
 
+/* DID THE ROUTER ANSWER WHILE THIS PAGE WAS BEING BUILT? One request, and the answer is printed on the
+   page next to the time it was built.
+   
+   Why this exists: on 2026-12-20 the served page was reported as telling visitors the company was down -
+   "The download router is not answering. Every link below points at it, so none of them will work right
+   now" - with a footer dated six days earlier, while the router answered every route correctly. The
+   banner is painted by the page's own script, so the page itself never said when it was built or what
+   the router did at that moment; a reader had no way to tell a live outage from a stale copy. So the
+   build asks the router once, and the page states the answer and the time in the same breath. The client
+   script below refuses to accuse the router at all when this page is older than ROUTER_STALE_MS: an old
+   page says it is old, and only a fresh page may say the router is down. */
+const ROUTER_STALE_MS = 6 * 60 * 60 * 1000;
+let ROUTER_AT_GENERATION = { state: 'unread', detail: 'the probe did not run' };
+async function probeRouterAtGeneration() {
+  /* The per-platform document, not /version/<product>: that whole-product route answers 404 with the
+     HTML page in its body, so a probe of it is a probe that can only ever fail. Measured 2026-12-20:
+     /version/forge 404, /version/forge/windows 200. */
+  const url = `${PUBLIC_DOOR}/version/${PROBE_PRODUCT}/${PROBE_OS}`;
+  try {
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(Math.min(FETCH_MS, 8000)),
+      headers: { 'cache-control': 'no-cache', 'user-agent': 'aethon-derive-downloads/1.0' },
+    });
+    if (!res.ok) { ROUTER_AT_GENERATION = { state: 'no', detail: `HTTP ${res.status}` }; return; }
+    const doc = await res.json().catch(() => null);
+    ROUTER_AT_GENERATION = doc && doc.product
+      ? { state: 'yes', detail: `${doc.product} ${doc.version || ''}`.trim() }
+      : { state: 'no', detail: 'an answer with no product in it' };
+  } catch (e) {
+    /* Not a no. A request that never completed is not evidence about the router - the same distinction
+       the page's own client script has carried since 2026-12-12. */
+    ROUTER_AT_GENERATION = { state: 'unread', detail: String((e && e.message) || e) };
+  }
+}
+const routerGenerationLine = () => {
+  if (ROUTER_AT_GENERATION.state === 'yes') {
+    /* The answer, not the number it carried: the version the router names is its own view and can lag the
+       release list, and printing it beside a fresher version in the list reads as a contradiction to
+       somebody who is only trying to find the newest file. */
+    return `The download router answered when this page was generated (${generatedHuman}).`;
+  }
+  if (ROUTER_AT_GENERATION.state === 'no') {
+    return `The download router did not answer when this page was generated (${generatedHuman}): ${ROUTER_AT_GENERATION.detail}. This page is a list built at that moment, and the files it names are not deleted by that - check a link before concluding anything.`;
+  }
+  return `Whether the download router was answering could not be read when this page was generated (${generatedHuman}): ${ROUTER_AT_GENERATION.detail}. Nothing is claimed about the router here, and a link that fails now may be a router that is down rather than a file that is gone.`;
+};
+
 // Rendered after the link check, not before it: the page has to say that a row is quarantined, and the
 // quarantine happens in the check below. A function for that reason - the page used to be rendered from
 // rows that had not been checked yet.
@@ -2973,9 +3020,10 @@ html.feed-stale #feedstale{display:block}
 <body>
 <main>
 <h1>DATUM downloads</h1>
-<div id="feedstale" role="alert"><strong>This list may be behind: it was last rebuilt on <span id="feedstale-at">an unknown date</span>.</strong> "Behind" is not a guess from the clock - it is what the document itself says: it names the newest release it was built from, and if a release has been published since that one, this list is behind it. The links below still work; they may not be the newest.</div>
+<div id="feedstale" role="alert"><strong>This list may be behind: it was last rebuilt on <span id="feedstale-at">${esc(generatedHuman)}</span>.</strong> "Behind" is not a guess from the clock - it is what the document itself says: it names the newest release it was built from, and if a release has been published since that one, this list is behind it. The links below still work; they may not be the newest.</div>
 <div id="routerdown" role="alert"><strong>The download router is not answering.</strong> Every link below points at it, so none of them will work right now. This page is the list, not the files, and there is no mirror behind it. Try again in a few minutes.</div>
 <p class="lead">Every link below is the newest published build for that platform, read from the release feed when this page was generated (${esc(generatedHuman)}). Nothing here is typed by hand.</p>
+<p class="lead" id="genline">${esc(routerGenerationLine())}</p>
 ${visible.map(productSection).join('\n')}
 ${absentExplained.map(absenceSection).join('\n')}
 <footer>Generated from <a href="https://github.com/aethongroup/aethon-desktop/releases">the release feed</a>. A product with no release says so rather than showing an older one. &middot; <a href="https://datum-legal.pages.dev/datum-site/privacy">Privacy</a> &middot; <a href="https://datum-legal.pages.dev/datum-site/terms">Terms</a></footer>
@@ -2998,8 +3046,22 @@ ${absentExplained.map(absenceSection).join('\n')}
   var down=function(){root.className+=' router-down';};
   var product='${esc(PROBE_PRODUCT)}';
   var os='${esc(PROBE_OS)}';
+  /* HOW OLD IS THIS PAGE? A copy that has been sitting in a cache for a day is not evidence that the
+     router is down now, and it must not be allowed to say so. Measured 2026-12-20: a page dated six days
+     earlier was served saying "The download router is not answering. Every link below points at it, so
+     none of them will work right now" while every route answered. Past ROUTER_STALE_MS the page says it
+     is stale and gives the time it was built instead; only a fresh page may accuse the router. */
+  var genMeta=document.querySelector('meta[name="generated"]');
+  var genAt=genMeta?Date.parse(genMeta.getAttribute('content')):NaN;
+  var pageAge=isFinite(genAt)?(Date.now()-genAt):Infinity;
+  var STALE_MS=${ROUTER_STALE_MS};
+  var staleSaid=function(){
+    var el=document.getElementById('feedstale-at');
+    if(el&&isFinite(genAt)) el.textContent=genMeta.getAttribute('content').slice(0,16).replace('T',' ')+' UTC';
+    root.className+=' feed-stale';
+  };
   var readVersion=function(){
-    return fetch('${PUBLIC_DOOR}/version/'+product,{ signal: AbortSignal.timeout(FETCH_MS), cache:'no-store'}).then(function(r){
+    return fetch('${PUBLIC_DOOR}/version/'+product+'/'+os,{ signal: AbortSignal.timeout(FETCH_MS), cache:'no-store'}).then(function(r){
       return {ok:r.ok, status:r.status, body:r.ok?r.json():null};
     });
   };
@@ -3016,7 +3078,9 @@ ${absentExplained.map(absenceSection).join('\n')}
     /* An answer we could read, and it said the route is not there. Both routes must say so: one 404 on
        a product that was renamed is not a router that is down. */
     var versionNo=version&&!version.ok, latestNo=latest&&!latest.ok;
-    if(versionNo&&latestNo) down();
+    /* Both routes answered no. That is only an outage if this page is fresh enough for its own probe to
+       be about now; on an old copy it is a stale page, and a stale page says so. */
+    if(versionNo&&latestNo){ if(pageAge>STALE_MS) staleSaid(); else down(); }
   }).catch(function(){});
 })();
 /* The other quiet failure: this page is only as new as the last time the publisher ran, and a stale feed
@@ -3477,6 +3541,7 @@ function carryForwardRows() {
 }
 const carriedRowCount = carryForwardRows();
 
+  await probeRouterAtGeneration();
   const html = renderPage();
   assertDirection(html);
   /* A page that silently loses a product is the one failure he would notice first, and it is what
@@ -5797,11 +5862,16 @@ writeFileSync(join(OUT, '_headers'), `# Generated by tools/release/derive-downlo
 /versions
   Cache-Control: public, max-age=60
 
+# THE PAGE ITSELF IS SHORT-LIVED. It carried max-age=300 with a day of stale-while-revalidate, and on
+# 2026-12-20 a copy six days old was being read with a banner on it saying the router was down. A page
+# whose whole job is to name the newest build of each product cannot be served from yesterday and still
+# be right, so the window is minutes: five minutes fresh, five more allowed while it revalidates, and
+# after that the edge must ask again. The static assets and the feed documents keep their own lifetimes.
 /index.html
-  Cache-Control: public, max-age=300, stale-while-revalidate=86400
+  Cache-Control: public, max-age=300, stale-while-revalidate=300
 
 /
-  Cache-Control: public, max-age=300, stale-while-revalidate=86400
+  Cache-Control: public, max-age=300, stale-while-revalidate=300
 `);
 
 // ---- report and gates ----------------------------------------------------------------------
