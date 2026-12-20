@@ -27,6 +27,17 @@ on:
       - 'ident-console/src/**'
       - 'ident-console/build.mjs'
       - 'sentrix-desk-src/package.json'
+      # THE COPIES THEMSELVES AND THE THINGS THAT MAKE THEM. Step 6 refuses a tree whose generated copies are
+      # not what their generators build, and on 2026-12-20 that step failed three runs in a row on
+      # sentrix-desk-src/src/ui/console.html while no push to it could trigger the deploy: the filter listed
+      # the package that owns the number and not the page the console builds. A filter that names what the
+      # workflow is about rather than what it reads is how a check nobody triggers stays red for a day.
+      - 'sentrix-desk-src/src/ui/console.html'
+      - 'sentrix-desk-src/src/ui/catalog.js'
+      - 'android/sentrix/assets/**'
+      - 'tools/release/console-page-sync.mjs'
+      - 'tools/release/build-phone-page.mjs'
+      - 'tools/release/generated-copies.mjs'
       - 'tools/release/build-id.py'
       - 'tools/release/stamp-build.mjs'
       - 'tools/release/web-bytes-guard.sh'
