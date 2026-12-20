@@ -33,7 +33,7 @@ Four shapes, in descending order of how much they protect a person who installs 
 | redline | D | the same sentence in its version document |
 | stash | D | `assets/version.json` inside the published APK says `"web_build": "none"` and "STASH packages no web page: its assets are locales only" |
 | hub | D | `datum-hub.yml`: "it is the one program built from source rather than wrapping a published page" |
-| majlis-rooms | **unclassified** | `majlis-rooms-release.yml` builds and signs from its own `mj/` tree: no live-page read and no payload release, but whether that app wraps a page has not been read |
+| majlis-rooms | D (with an origin check at cut time) | no bundled page and no wrapper: `majlis-rooms-emulator.yml` builds it from a source bundle with "javac + d8 + aapt2 + apksigner, no Gradle", and the app talks to a live instance instead - the same file says "the script reads the certificate and the origin out of the shipped dex and refuses bytes that do not carry the host under measurement. The join requests are real requests through the deployed Worker's own API", and `majlis-rooms-release.yml` takes `host` as "The instance the release build opens". So there is no payload for the app to be behind; the risk it does have is an origin that is not the product's, which the emulator gate reads at cut time and nothing re-reads on a published APK |
 
 ## What a shape A check costs, and what it does not do
 

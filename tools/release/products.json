@@ -460,7 +460,18 @@
         ]
       },
       "_note": "PRISM's Android family, declared 2026-12-19 after prism-build-android's promote step refused with 'no release platform set is declared for the family prism-android'. The build already produces the APK and its .sha256 beside it - ident-android's shape, one platform - so the declaration is the same shape and nothing about the build changes. Without it the family cannot be promoted at all, which is what run 50476675039 hit."
-    }
+    },
+    "datum-tv-android": {
+      "platforms": [
+        "android"
+      ],
+      "assets": {
+        "android": [
+          ".apk"
+        ]
+      }
+    },
+    "_note_datum_tv_android": "Declared 2026-12-20, after the parity table made it obvious that the family existed only in its workflow: datum-tv-android publishes datum-tv-android-v<version>, and until now tools/release/publish-platforms.sh would have refused the next one with 'no release platform set is declared for the family datum-tv-android' - the same shape as eon-android on 2026-12-19. The suffix list is .apk alone because that is exactly what the lane's publish step pushes: gh release create <tag> datum-tv-release.apk, one asset, no checksum (read in .github/workflows/datum-tv-android.yml, step 'Publish the signed package'). A family that required a checksum would refuse every publish the lane can actually make, and a declaration that cannot pass is worse than none. The 1.0.4 release carries DATUM-TV-1.0.4.apk and DATUM-TV-1.0.4.apk.sha256, which is an older shape than the workflow now writes; if the lane goes back to writing a sidecar, this line should name it and the family should require it."
   },
   "identity": {
     "_note": "Where each release family writes what it was built from, inside the published asset: the file tools/release/verify-release-exact.sh reads to bind the bytes a person downloads to the commit they were built from. It is declared here, not in the check, because a path the check carried would be a hand-kept list that goes stale the way the mirror list did. Keyed by the tag family (everything before -v). A family declared here whose asset does not carry the file FAILS the provenance check loudly: a missing identity is not a reason to skip reading it. A family not named here falls back to `default`, and a missing default is reported as COULD NOT LOOK, which is the state every family was in before this entry existed.",
@@ -1084,14 +1095,26 @@
     "_note_identity": "Measured 2026-12-19: the published datum-tv APK (1.0.4) carried assets/www/version.json with nothing in it but {\"version\": \"1.0.4\"} - no build id, no commit, no product - because the site itself never named a build. It has no build step: index.html, app.js, app.css and a data/ catalogue, deployed by datum-tv-web.yml. So the id is derived from the tree's own bytes here, and the page carries it in a meta tag so a package can say which build it holds.",
     "web": {
       "dir": "datum-tv/web",
-      "required": ["index.html", "app.js", "app.css", "version.json", "build.json", "manifest.webmanifest"],
+      "required": [
+        "index.html",
+        "app.js",
+        "app.css",
+        "version.json",
+        "build.json",
+        "manifest.webmanifest"
+      ],
       "min_files": 6,
       "build": {
         "file": "index.html",
         "regex": "<meta name=\"build\" content=\"([^\"]+)\"",
         "content_addressed": true,
-        "served": ["datum-tv/web"],
-        "excluded": ["version.json", "_*"],
+        "served": [
+          "datum-tv/web"
+        ],
+        "excluded": [
+          "version.json",
+          "_*"
+        ],
         "id_def": 2,
         "stamped_in_tree": true,
         "owner": "aethon-desktop"
