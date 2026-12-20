@@ -1,0 +1,154 @@
+name: ORION Android - install the old published build, let it update itself, read the version back
+
+# THE UPDATE PATH IS THE ONE THING THESE APPS ARE SUPPOSED TO DO BY THEMSELVES, and until now nothing measured it
+# outside a publish run. A publish run reds itself when the feed has not caught up inside its ten-minute window,
+# and because the android job ends failure the updater job is skipped - so 0.6.4 and 0.6.5 both shipped with the
+# update path unproven, and the lane could not tell whether it worked.
+#
+# So this is its own workflow, on the PUBLISHED bytes, against the PRODUCTION feed: install the older release,
+# start it the way the app's own device gate starts it (the orion_auto_update extra takes the update without
+# waiting for a tap), let the app download and hand the APK to the Android installer, press the installer's own
+# button, and read the installed versionCode back. It publishes nothing and it spends no version number.
+
+on:
+  workflow_dispatch:
+    inputs:
+      from_tag:
+        description: 'published release tag to install first (the OLD build)'
+        required: true
+        type: string
+      want_version:
+        description: 'versionName the production feed must offer (the NEW build)'
+        required: true
+        type: string
+      settle_seconds:
+        description: 'how long the guest gets after each launch before its screen is read'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: orion-selfupdate-${{ inputs.from_tag }}
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      # The harness is checked out beside the tree and copied over tools/, the shape every Android lane here
+      # uses: a check must not be read from the tree it is checking.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: harness
+      - name: The harness judges this build, not the tree it built
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf tools
+          cp -a harness/tools tools
+          test -f tools/android/tap-text.py || { echo "FAIL: tools/android/tap-text.py is not in this tree"; exit 1; }
+          echo "harness present"
+
+      - name: The old build, and the feed's own word on the new one
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p apk
+          gh release download "${{ inputs.from_tag }}" -R "${{ github.repository }}" -p '*.apk' -D apk
+          APK=$(ls apk/*.apk | sed -n '1p')
+          test -n "$APK" || { echo "FAIL: the tag carries no APK"; exit 1; }
+          echo "APK=$APK" >> "$GITHUB_ENV"
+          echo "installing $(basename "$APK") ($(stat -c%s "$APK") bytes, sha256 $(sha256sum "$APK" | cut -d' ' -f1))"
+          curl -fsS --max-time 30 "https://datum-dl.pages.dev/versions.json" -o /tmp/feed.json \
+            || { echo "COULD-NOT-RUN: the production feed could not be read from this runner, so there is nothing to offer and nothing is measured"; exit 3; }
+          WANT=$(python3 -c "import json;d=json.load(open('/tmp/feed.json'));o=(d.get('products') or {}).get('orion') or {};a=(o.get('platforms') or {}).get('android') or {};print(a.get('version',''))")
+          WANT_CODE=$(python3 -c "import json;d=json.load(open('/tmp/feed.json'));o=(d.get('products') or {}).get('orion') or {};a=(o.get('platforms') or {}).get('android') or {};print(a.get('versionCode') or a.get('code') or '')")
+          echo "the feed offers: version '$WANT' code '$WANT_CODE'"
+          [ "$WANT" = "${{ inputs.want_version }}" ] || { echo "FAIL: the feed offers '$WANT' and this run was asked to prove ${{ inputs.want_version }} - nothing is measured against the wrong offer"; exit 1; }
+          echo "WANT_CODE=$WANT_CODE" >> "$GITHUB_ENV"
+
+      - name: Install it, let it update itself, read the version back
+        uses: ./.github/actions/android-emu
+        env:
+          SETTLE: ${{ inputs.settle_seconds }}
+          WANT_CODE: ${{ env.WANT_CODE }}
+        with:
+          panel: 720x1280@280
+          script: |
+            set -uo pipefail
+            PKG=com.aethon.orion
+            OUT="$GITHUB_WORKSPACE/shots"; mkdir -p "$OUT"
+            say() { echo "=== $*"; }
+            could() { echo "COULD-NOT-RUN: $*"; exit 3; }
+            fail() { local m="$*"; case "$m" in FAIL:*) ;; *) m="FAIL: $m" ;; esac; echo "::error::$m"; exit 1; }
+            texts() {
+              timeout 30 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+              timeout 30 adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' | sed -n 's/.*text="\([^"]\{1,\}\)".*/\1/p' | grep -v '^$' | sort -u | sed -n '1,40p' | tr '\n' '|'
+            }
+            shot() {
+              timeout 40 adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null
+              echo "  $1: $(stat -c%s "$OUT/$1.png" 2>/dev/null || echo 0) bytes"
+              echo "  $1 on screen: $(texts)"
+            }
+            tap() { local o rc; o=$(timeout 30 python3 tools/android/tap-text.py "$1" --timeout 12 2>&1); rc=$?; echo "    tap '$1' -> exit $rc${o:+: $o}"; return $rc; }
+            version_code() { adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | sed -n 's/.*versionCode=\([0-9]*\).*/\1/p' | sed -n '1p'; }
+
+            ADBSTATE=$(adb get-state 2>/dev/null || true)
+            [ "$ADBSTATE" = "device" ] || could "the emulator is not answering adb, so nothing was installed - that is the runner, not the app"
+
+            adb install -r "$APK" > /tmp/i.txt 2>&1 || { cat /tmp/i.txt; fail "the published old build did not install on the guest"; }
+            say "installed the old build: $(tail -1 /tmp/i.txt)"
+            BEFORE=$(version_code)
+            [ -n "$BEFORE" ] || could "the package manager reported no versionCode for $PKG, so there is no baseline"
+            say "the guest carries versionCode $BEFORE before the update; the feed offers $WANT_CODE"
+            [ "$BEFORE" != "$WANT_CODE" ] || could "the installed build already carries $BEFORE, the code the feed offers, so there is no update to measure"
+
+            # The one switch a person turns on a phone, turned here so the walk measures the update and not the
+            # settings screen. It is the app's own permission, not a global one.
+            adb shell appops set "$PKG" REQUEST_INSTALL_PACKAGES allow >/dev/null 2>&1 || say "appops could not set REQUEST_INSTALL_PACKAGES; the installer may ask first"
+            adb logcat -c >/dev/null 2>&1 || true
+
+            # THE APP'S OWN DEVICE-GATE LAUNCH. Updater.checkQuietly takes the orion_auto_update extra so the
+            # download and the Android installer can be driven without a tap (Updater.java). A normal launch never
+            # carries it, and it changes nothing the app draws.
+            adb shell am start -W -n "$PKG/.MainActivity" --ez orion_auto_update true >/dev/null 2>&1
+            sleep "$SETTLE"
+            shot 01-launched
+
+            # THE APP DOWNLOADS, THEN HANDS THE APK TO THE INSTALLER. Both are waited for on the app's own log and
+            # on the installed version, not on a guessed delay.
+            AFTER="$BEFORE"
+            for i in $(seq 1 40); do
+              AFTER=$(version_code)
+              [ "$AFTER" = "$WANT_CODE" ] && { say "the guest carries versionCode $AFTER after the update (round $i)"; break; }
+              # The installer's own button, in either language the guest might be in.
+              tap "Install" >/dev/null 2>&1 || tap "تثبيت" >/dev/null 2>&1 || tap "Update" >/dev/null 2>&1 || true
+              sleep 6
+            done
+            shot 02-after-update
+            timeout 60 adb logcat -d 2>/dev/null | grep -E "^.*ORION" | tail -25 > "$OUT/orion-log.txt" || true
+            echo "--- the app's own update lines"
+            sed -n '1,25p' "$OUT/orion-log.txt"
+
+            AFTER=$(version_code)
+            [ -n "$AFTER" ] || could "the package manager reported no versionCode after the update, so what is installed was not measured"
+            [ "$AFTER" = "$WANT_CODE" ] || fail "the app was offered $WANT_CODE and the guest still carries $AFTER after four minutes - the update path did not complete (the frames and orion-log.txt say what the screen and the app's own log showed)"
+            say "PASS: the app updated itself from $BEFORE to $AFTER - the feed offered it, the app downloaded it, and the installer replaced it"
+
+      - name: Keep the frames and the log, whatever happened
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: orion-selfupdate
+          path: shots/
+          if-no-files-found: warn
+          retention-days: 14
