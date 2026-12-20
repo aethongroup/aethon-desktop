@@ -55,9 +55,8 @@ for (const code of enforced) {
   for (const key of keys) {
     const pin = (spec.keys[key].pinned || {})[code];
     if (pin) {
-      const ver = (spec.keys[key].verified || []).includes(code);
-      const car = (spec.keys[key].carried || []).includes(code);
-      if (ver === car) provenance.push([code, key, ver ? 'in both verified and carried' : 'in neither verified nor carried']);
+      const lists = ['verified_native', 'verified_second_read', 'verified_desk', 'carried'].filter((l) => (spec.keys[key][l] || []).includes(code));
+      if (lists.length !== 1) provenance.push([code, key, lists.length ? `in ${lists.length} provenance lists (${lists.join(', ')})` : 'in none of verified_native, verified_second_read, verified_desk, carried']);
     }
     const carries = Object.prototype.hasOwnProperty.call(pack, key);
     if (!pin) { if (carries) unpinned.push([code, key, 'the pack carries this key and no word is pinned for it']); continue; }
@@ -81,11 +80,15 @@ if (unpinned.length) {
 /* Carried pins are the ones that can freeze a mistake: the word was copied from the pack rather than
  * chosen for the sense. They are enforced like the rest, and counted here so the number that still needs
  * a reader is never invisible. */
-const carriedOf = (key) => (spec.keys[key].carried || []).length;
-const carriedTotal = keys.reduce((n, k) => n + carriedOf(k), 0);
+const count = (key, list) => (spec.keys[key][list] || []).length;
+const total = (list) => keys.reduce((n, k) => n + count(k, list), 0);
+const nativeTotal = total('verified_native'), secondTotal = total('verified_second_read'), deskTotal = total('verified_desk'), carriedTotal = total('carried');
 console.log(`read ${read} pack(s), ${keys.length} sense-critical key(s), ${checked} pinned cell(s) checked, ${misses.length} disagreeing, ${absent.length} key(s) not in the pack`);
-console.log(`provenance: ${checked - carriedTotal} verified against the sense, ${carriedTotal} carried from the pack${carriedTotal ? ' - a carried pin freezes the value it copied, so those are the review queue' : ''}`);
-if (report) for (const k of keys) console.log(`  carried  ${JSON.stringify(k)}  ${carriedOf(k)} of ${(spec.keys[k].pinned || {}) && Object.keys(spec.keys[k].pinned || {}).length} pinned`);
+console.log(`provenance: ${nativeTotal} verified by a native reader, ${secondTotal} agreed by a second reviewer, ${deskTotal} verified at this desk, ${carriedTotal} carried from the pack`);
+/* Three claims, three strengths, never one number: a native review settles a word, a desk review is this
+ * agent reading it against the sense, and a carried pin is a copy that freezes whatever the pack held. */
+if (carriedTotal) console.log(`  a carried pin freezes the value it copied, so ${carriedTotal} cell(s) are the review queue`);
+if (report) for (const k of keys) console.log(`  ${JSON.stringify(k)}  native ${count(k, 'verified_native')}, second ${count(k, 'verified_second_read')}, desk ${count(k, 'verified_desk')}, carried ${count(k, 'carried')}`);
 
 /* A key built out of other keys has to use the words the pack uses for those keys. Reported, never
  * failed: a language may legitimately say "redo" one way alone and another inside a pair, and telling a

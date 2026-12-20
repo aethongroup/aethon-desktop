@@ -33,7 +33,9 @@
         "zh-CN": "特价",
         "gl": "OFERTA"
       },
-      "verified": [
+      "verified_native": [],
+      "verified_second_read": [],
+      "verified_desk": [
         "es",
         "fr",
         "de",
@@ -67,14 +69,14 @@
         "zh-CN": "设置",
         "gl": "Configuración"
       },
-      "verified": [
+      "verified_native": [],
+      "verified_second_read": [],
+      "verified_desk": [
         "es",
         "fr",
         "de",
         "pt",
-        "it"
-      ],
-      "carried": [
+        "it",
         "ru",
         "tr",
         "hi",
@@ -83,7 +85,8 @@
         "ko",
         "zh-CN",
         "gl"
-      ]
+      ],
+      "carried": []
     },
     "Mute": {
       "sense": "Silence this track's audio, and the state of being silenced.",
@@ -96,29 +99,30 @@
         "ru": "Отключить звук",
         "tr": "Sessiz",
         "hi": "म्यूट करें",
-        "id": "Bisu",
+        "id": "Bisukan",
         "ja": "ミュート",
         "ko": "음소거",
         "zh-CN": "静音",
         "gl": "Silenciar"
       },
-      "verified": [
+      "verified_native": [],
+      "verified_second_read": [],
+      "verified_desk": [
         "es",
         "fr",
         "de",
         "pt",
-        "it"
-      ],
-      "carried": [
+        "it",
         "ru",
         "tr",
         "hi",
-        "id",
         "ja",
         "ko",
         "zh-CN",
-        "gl"
-      ]
+        "gl",
+        "id"
+      ],
+      "carried": []
     },
     "Crop": {
       "sense": "Cut the picture to a smaller frame. Not the same act as trimming time.",
@@ -137,14 +141,14 @@
         "zh-CN": "裁剪",
         "gl": "Recortar"
       },
-      "verified": [
+      "verified_native": [],
+      "verified_second_read": [],
+      "verified_desk": [
         "es",
         "fr",
         "de",
         "pt",
-        "it"
-      ],
-      "carried": [
+        "it",
         "ru",
         "tr",
         "hi",
@@ -153,7 +157,8 @@
         "ko",
         "zh-CN",
         "gl"
-      ]
+      ],
+      "carried": []
     },
     "Export": {
       "sense": "Write a finished file out of the app.",
@@ -172,14 +177,14 @@
         "zh-CN": "导出",
         "gl": "Exportar"
       },
-      "verified": [
+      "verified_native": [],
+      "verified_second_read": [],
+      "verified_desk": [
         "es",
         "fr",
         "de",
         "pt",
-        "it"
-      ],
-      "carried": [
+        "it",
         "ru",
         "tr",
         "hi",
@@ -188,7 +193,8 @@
         "ko",
         "zh-CN",
         "gl"
-      ]
+      ],
+      "carried": []
     },
     "Delete": {
       "sense": "Remove this item for good.",
@@ -207,14 +213,14 @@
         "zh-CN": "删除",
         "gl": "Eliminar"
       },
-      "verified": [
+      "verified_native": [],
+      "verified_second_read": [],
+      "verified_desk": [
         "es",
         "fr",
         "de",
         "pt",
-        "it"
-      ],
-      "carried": [
+        "it",
         "ru",
         "tr",
         "hi",
@@ -223,7 +229,8 @@
         "ko",
         "zh-CN",
         "gl"
-      ]
+      ],
+      "carried": []
     },
     "Duplicate": {
       "sense": "Make a copy of this item: an imperative on a button, not a past participle.",
@@ -239,26 +246,27 @@
         "id": "Duplikat",
         "ja": "複製",
         "ko": "복제",
-        "zh-CN": "重复",
+        "zh-CN": "创建副本",
         "gl": "Duplicar"
       },
-      "verified": [
+      "verified_native": [],
+      "verified_second_read": [],
+      "verified_desk": [
         "es",
         "fr",
         "de",
         "pt",
-        "it"
-      ],
-      "carried": [
+        "it",
         "ru",
         "tr",
         "hi",
         "id",
         "ja",
         "ko",
-        "zh-CN",
-        "gl"
-      ]
+        "gl",
+        "zh-CN"
+      ],
+      "carried": []
     },
     "Undo": {
       "sense": "Reverse the last action.",
@@ -277,14 +285,14 @@
         "zh-CN": "撤消",
         "gl": "Desfacer"
       },
-      "verified": [
+      "verified_native": [],
+      "verified_second_read": [],
+      "verified_desk": [
         "es",
         "fr",
         "de",
         "pt",
-        "it"
-      ],
-      "carried": [
+        "it",
         "ru",
         "tr",
         "hi",
@@ -293,7 +301,8 @@
         "ko",
         "zh-CN",
         "gl"
-      ]
+      ],
+      "carried": []
     },
     "Redo": {
       "sense": "Reapply the action that was undone.",
@@ -312,14 +321,14 @@
         "zh-CN": "重做",
         "gl": "Refacer"
       },
-      "verified": [
+      "verified_native": [],
+      "verified_second_read": [],
+      "verified_desk": [
         "es",
         "fr",
         "de",
         "pt",
-        "it"
-      ],
-      "carried": [
+        "it",
         "ru",
         "tr",
         "hi",
@@ -328,7 +337,8 @@
         "ko",
         "zh-CN",
         "gl"
-      ]
+      ],
+      "carried": []
     },
     "Split": {
       "sense": "Cut one clip into two at the playhead.",
@@ -347,14 +357,14 @@
         "zh-CN": "分割",
         "gl": "Dividir"
       },
-      "verified": [
+      "verified_native": [],
+      "verified_second_read": [],
+      "verified_desk": [
         "es",
         "fr",
         "de",
         "pt",
-        "it"
-      ],
-      "carried": [
+        "it",
         "ru",
         "tr",
         "hi",
@@ -363,7 +373,8 @@
         "ko",
         "zh-CN",
         "gl"
-      ]
+      ],
+      "carried": []
     },
     "Record": {
       "sense": "Capture from the microphone or the screen.",
@@ -374,7 +385,7 @@
         "pt": "Gravar",
         "it": "Registra",
         "ru": "Запись",
-        "tr": "Kaydet",
+        "tr": "Kayıt",
         "hi": "रिकॉर्ड करें",
         "id": "Rekam",
         "ja": "録画",
@@ -382,23 +393,24 @@
         "zh-CN": "录制",
         "gl": "Gravar"
       },
-      "verified": [
+      "verified_native": [],
+      "verified_second_read": [],
+      "verified_desk": [
         "es",
         "fr",
         "de",
         "pt",
-        "it"
-      ],
-      "carried": [
+        "it",
         "ru",
-        "tr",
         "hi",
         "id",
         "ja",
         "ko",
         "zh-CN",
-        "gl"
-      ]
+        "gl",
+        "tr"
+      ],
+      "carried": []
     },
     "Play / Pause": {
       "sense": "Start and stop playback of the timeline: two verbs, in that order.",
@@ -417,14 +429,14 @@
         "zh-CN": "播放 / 暂停",
         "gl": "Reproducir / Pausa"
       },
-      "verified": [
+      "verified_native": [],
+      "verified_second_read": [],
+      "verified_desk": [
         "es",
         "fr",
         "de",
         "pt",
-        "it"
-      ],
-      "carried": [
+        "it",
         "ru",
         "tr",
         "hi",
@@ -433,7 +445,8 @@
         "ko",
         "zh-CN",
         "gl"
-      ]
+      ],
+      "carried": []
     },
     "Undo / Redo": {
       "sense": "The pair, in that order.",
@@ -452,14 +465,14 @@
         "zh-CN": "撤销 / 重做",
         "gl": "Desfacer / Refacer"
       },
-      "verified": [
+      "verified_native": [],
+      "verified_second_read": [],
+      "verified_desk": [
         "es",
         "fr",
         "de",
         "pt",
-        "it"
-      ],
-      "carried": [
+        "it",
         "ru",
         "tr",
         "hi",
@@ -468,7 +481,8 @@
         "ko",
         "zh-CN",
         "gl"
-      ]
+      ],
+      "carried": []
     }
   },
   "composites": {
@@ -477,6 +491,6 @@
       "Redo"
     ]
   },
-  "_provenance": "Every pinned cell carries where its word came from. verified: the word was chosen for the sense and checked against it. carried: the word was copied from what the pack already carried, which freezes it, mistake and all. The gate enforces both; --report prints the carried count per key, and the carried ones are reviewed one key at a time until none are left. A pin in neither list is a COULD-NOT-RUN, so provenance cannot be left out by omission.",
+  "_provenance": "Every pinned cell says how strong its claim is, in one of four lists and never two. verified_native: a native reader checked the word against the sense. verified_second_read: a second reviewer that did not write the pin - a different model, given only the key, the sense and the string - reached the same word. That is two machines, not a person, and it is counted as its own claim so it can never be quoted as a native read. verified_desk: this desk checked it against the sense. carried: the word was copied from what the pack already carried, which freezes it, mistake and all. A pin in none of the lists, or in two, is COULD-NOT-RUN.",
   "_composites": "A key built out of other keys must use the words the pack uses for those keys. Reported, not failed: three of the thirteen packs name redo differently in the pair and alone (fr Refaire/Rétablir, it Rifare/Ripeti, hi पुनः करें/फिर से करें), and telling a synonym from a mistake needs a reader."
 }

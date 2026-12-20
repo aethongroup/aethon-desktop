@@ -53,6 +53,13 @@ jobs:
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
 
+      # THE CHECKER'S OWN CASES RUN BEFORE THE CHECKER. The sense check reads a provenance file now, and a
+      # provenance file is exactly the kind of input that can be all there and all wrong. Ten planted cases,
+      # including the one this patch exists for: a pin with no provenance is could-not-run, not a pass.
+      - name: The sense check's own cases, before the sense check decides
+        shell: bash
+        run: bash tools/release/i18n-sense-critical_fixtures.sh
+
       - name: No pack names the wrong thing where a word is pinned
         shell: bash
         # Its own step, blocking, and ahead of everything that costs an emulator. A pack can be
