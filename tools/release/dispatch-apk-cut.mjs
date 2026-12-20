@@ -194,12 +194,15 @@ async function readRoute(url) {
 // ---- the dispatch ----------------------------------------------------------------------------------------
 async function dispatch({ repo, workflow, inputs, token, dryRun, derivedFrom }) {
   const url = `${API}/repos/${repo}/actions/workflows/${workflow}/dispatches`;
-  /* THE CUT BUILDS THE COMMIT THE SITE DEPLOYED, not whatever main is when a runner picks it up. On 2026-12-20
-     three cuts ran trees that were minutes older than the deploy that asked for them, and one of them predated
-     the split of the pointer file, so it wrote the old file and collided on every push. A dispatch names the sha
-     it means and the workflow runs from it; the tree's own number is already in the inputs, and now the tree
-     itself is too. */
-  const body = JSON.stringify({ ref: values.tree || 'main', inputs });
+  /* A COMMIT SHA IS NOT A REF, and that is measured rather than assumed. The intent behind naming the tree - the
+     cut builds the commit the site deployed, not whatever main is when a runner picks it up - is right: on
+     2026-12-20 three cuts ran trees minutes older than the deploy that asked for them, and one predated the split
+     of the pointer file. But GitHub accepts only a branch or a tag as a dispatch ref, and answers a sha with
+     HTTP 422 "No ref found for: 6be7d29b13a8..." - which is what every room deploy hit once the sha was put
+     there. So the dispatch runs from main, and the tree travels as an INPUT the cut declares and checks out,
+     which is how eon already carries it (eon_ref). A product that wants its cut pinned to the deployed commit
+     declares a tree input in its values; until its workflow declares one, sending it would be a 422 of its own. */
+  const body = JSON.stringify({ ref: 'main', inputs });
   const pair = `${inputs.version ?? '(no version input)'}${inputs.version_code ? ' / ' + inputs.version_code : ''}`;
   const shown = derivedFrom ? `${pair}, derived as ${derivedFrom}` : pair;
   if (dryRun) {
@@ -389,6 +392,10 @@ if (has('--self-test')) {
     failures.push(`no release did not produce exactly one dispatch: ${c.out} | served: ${served.join(' ; ')}`);
   } else if (!posts[0].includes('"version":"1.12.31"') || !posts[0].includes('"version_code":"11231"') || !posts[0].includes('"expect_stamp":"7e256f30"')) {
     failures.push(`the dispatch did not carry the tree's own numbers: ${posts[0]}`);
+  } else if (!posts[0].includes('"ref":"main"')) {
+    // A sha here is a 422 from GitHub ("No ref found for: ..."), which is how every room deploy failed on
+    // 2026-12-20 once the tree was put in the ref. The tree travels as an input, never as the ref.
+    failures.push(`the dispatch did not name a branch as its ref: ${posts[0]}`);
   }
   // The self-contradictory feed, against the stub: the release lookup may happen, but nothing is posted.
   served.length = 0;
