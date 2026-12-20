@@ -47,6 +47,19 @@ release_from_url() { # asset url -> "owner/repo<TAB>tag" or nothing
   # https://github.com/<owner>/<repo>/releases/download/<tag>/<asset>
   printf '%s' "$1" | sed -nE 's#^https://github\.com/([^/]+/[^/]+)/releases/download/([^/]+)/[^/]+$#\1\t\2#p'
 }
+wait_worthwhile() { # http code -> yes | no  (is another read worth waiting for?)
+  # A 404 or a 403 from an asset URL is what GitHub answers in the seconds between a release being created
+  # and its asset being servable, and what a draft answers to anyone. Measured 2026-12-19 on
+  # cortex-desktop-v5.87.7 (run 50446101804): the publish job uploaded CORTEX-Setup-5.87.7-57.exe, read its
+  # own asset URL, got 404, tried the API and got nothing back yet, and red the run with "not published where
+  # the record says it is" - while the release sat there complete and was downloadable forty minutes later.
+  # The same shape as a page read seconds after a deploy (gate-lessons.md, 2026-12-20): the read was early,
+  # not the release wrong. So these two codes are waited on; anything else that is not a download is a red.
+  case "$1" in
+    404|403) echo yes ;;
+    *) echo no ;;
+  esac
+}
 unpack_kind() { # file name -> appimage | exe | deb | unknown
   case "$1" in
     *.AppImage) echo appimage ;;
@@ -79,8 +92,42 @@ if [ "${1:-}" = "--self-test" ]; then
   st_case "an .exe is compared by bytes" exe "$(unpack_kind X.exe)"
   st_case "a .deb is unpacked with ar" deb "$(unpack_kind X.deb)"
   st_case "an unknown format is a refusal naming the name" unknown "$(unpack_kind X.zip)"
+  st_case "a 404 is worth waiting for: the asset may not be servable yet" yes "$(wait_worthwhile 404)"
+  st_case "a 403 is worth waiting for" yes "$(wait_worthwhile 403)"
+  st_case "a 410 is not worth waiting for" no "$(wait_worthwhile 410)"
+  st_case "a surviving 3xx is not worth waiting for" no "$(wait_worthwhile 302)"
+  # END TO END: a host that answers 404 twice and then serves the file must not be called "not published".
+  # This is the shape of run 50446101804 without the wait, and the case fails if the retry loop is removed.
+  STPORT=$(( 20000 + RANDOM % 20000 ))
+  STDIR=$(mktemp -d)
+  printf 'not really a deb\n' > "$STDIR/thing.deb"
+  python3 - "$STPORT" "$STDIR" <<'PYS' >/dev/null 2>&1 &
+import http.server, socketserver, sys, os, functools
+port = int(sys.argv[1]); root = sys.argv[2]
+seen = {'n': 0}
+class H(http.server.SimpleHTTPRequestHandler):
+    def do_GET(self):
+        seen['n'] += 1
+        if seen['n'] <= 2:
+            self.send_error(404); return
+        super().do_GET()
+    def log_message(self, *a): pass
+socketserver.TCPServer.allow_reuse_address = True
+with socketserver.TCPServer(('127.0.0.1', port), functools.partial(H, directory=root)) as srv:
+    srv.serve_forever()
+PYS
+  STPID=$!
+  sleep 1
+  out=$(PUBLISHED_READ_ATTEMPTS=4 PUBLISHED_READ_DELAY=1 W="$STDIR/w" bash "$0" "http://127.0.0.1:$STPORT/thing.deb" selftest-late-asset 2>&1 || true)
+  kill "$STPID" 2>/dev/null || true
+  case "$out" in
+    *"not published where the record says"*) echo "FAIL a 404 that clears on the third read was reported as not published: $out"; failed=$((failed+1));;
+    *sha256*) echo "  ok a 404 that clears on a later read is read again, not called a red";;
+    *) echo "FAIL the retry case never got past the download: $out"; failed=$((failed+1));;
+  esac
+  rm -rf "$STDIR"
   if [ "$failed" -gt 0 ]; then echo "self-test FAILED: $failed case(s)"; exit 1; fi
-  echo "self-test: every verdict fired - 200 is a download and a surviving 3xx is not, 429/503/000 could-not-run, 404 red, identical and different bytes, a registry 429 versus a real extractor failure, and the four unpack shapes"
+  echo "self-test: every verdict fired - 200 is a download and a surviving 3xx is not, 429/503/000 could-not-run, 404 red, identical and different bytes, a registry 429 versus a real extractor failure, the four unpack shapes, and a 404 that clears on a later read is read again instead of called a red"
   exit 0
 fi
 
@@ -118,19 +165,39 @@ case "$(http_verdict "$code")" in
     # counts as a pass. Measured 2026-12-19 on cortex-desktop-v5.87.7: the draft carried
     # CORTEX-Setup-5.87.7-57.exe, the publisher had already compared its bytes with the build's, and this
     # guard graded the draft's 404 as "not published where the record says it is".
-    read_release="" tag=""
-    if [ -n "${GH_TOKEN:-}" ]; then read_release=$(release_from_url "$URL") || true; fi
-    if [ -n "$read_release" ]; then
-      repo=$(printf '%s' "$read_release" | cut -f1); tag=$(printf '%s' "$read_release" | cut -f2)
-      rm -f "$W/dl/$NAME"
-      if gh release download "$tag" --repo "$repo" --pattern "$NAME" -D "$W/dl" --clobber >/dev/null 2>&1 && [ -f "$W/dl/$NAME" ]; then
-        echo "note: $URL answered HTTP $code, which is what a DRAFT release's asset URL answers to anyone; the bytes were read through the API instead, from release $tag in $repo"
-      else
-        echo "::error::FAIL: $URL answered HTTP $code and $NAME could not be read from release $tag through the API either, so it is not published where the record says it is"
-        exit 1
+    # BOUNDED, AND IT SAYS HOW LONG IT WAITED. A 404 or 403 here is often the release's own asset not yet
+    # being servable rather than a missing package (see wait_worthwhile), so the read is repeated for a short
+    # fixed time before it is called a red - and a read that never clears still fails, naming the attempts.
+    ATTEMPTS=${PUBLISHED_READ_ATTEMPTS:-8}
+    DELAY=${PUBLISHED_READ_DELAY:-10}
+    got=""
+    attempt=0
+    while [ "$attempt" -lt "$ATTEMPTS" ]; do
+      attempt=$((attempt+1))
+      read_release="" tag=""
+      if [ -n "${GH_TOKEN:-}" ]; then read_release=$(release_from_url "$URL") || true; fi
+      if [ -n "$read_release" ]; then
+        repo=$(printf '%s' "$read_release" | cut -f1); tag=$(printf '%s' "$read_release" | cut -f2)
+        rm -f "$W/dl/$NAME"
+        if gh release download "$tag" --repo "$repo" --pattern "$NAME" -D "$W/dl" --clobber >/dev/null 2>&1 && [ -f "$W/dl/$NAME" ]; then
+          echo "note: $URL answered HTTP $code on attempt $attempt, which is what a draft or a just-uploaded asset answers; the bytes were read through the API instead, from release $tag in $repo"
+          got=yes; break
+        fi
       fi
-    else
-      echo "::error::FAIL: $URL answered HTTP $code; $NAME is not published where the record says it is"
+      if [ "$(wait_worthwhile "$code")" = no ]; then break; fi
+      if [ "$attempt" -lt "$ATTEMPTS" ]; then
+        echo "  attempt $attempt of $ATTEMPTS: $URL answered HTTP $code and the API read returned nothing yet; waiting ${DELAY}s"
+        sleep "$DELAY"
+        code=$(curl -sSL --retry 2 --retry-all-errors --retry-delay 3 -o "$W/dl/$NAME" -w '%{http_code}' "$URL") || code=000
+        case "$(http_verdict "$code")" in download) got=yes; break;; esac
+      fi
+    done
+    if [ -z "$got" ]; then
+      if [ -n "${tag:-}" ]; then
+        echo "::error::FAIL: $URL answered HTTP $code and $NAME could not be read from release $tag through the API either, after $attempt attempt(s) over $(( ATTEMPTS * DELAY ))s at most, so it is not published where the record says it is"
+      else
+        echo "::error::FAIL: $URL answered HTTP $code; $NAME is not published where the record says it is (read $attempt time(s))"
+      fi
       exit 1
     fi ;;
 esac
