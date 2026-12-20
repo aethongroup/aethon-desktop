@@ -108,6 +108,21 @@ jobs:
         # group everything behind it needs - measured twice on 2026-12-17. This proves the ratchet
         # catches a planted read with no signal, a curl with no --max-time, and a count above the list.
         run: python3 tools/ci/lint-unbounded-reads.py --self-test
+      - name: The source-fallback gate's own cases, on every push that touches tools
+        run: bash tools/release/i18n-source-fallback_fixtures.sh
+      - name: How much of PRISM runs on the English source, counted every push
+        # REPORT, NOT A VERDICT, and the difference is the point: 3,264 cells across 99 packs carry the English
+        # source and 0 of them are declared, so a blocking step here would be red on every push until the
+        # declarations are written - and a step that is red every time is a step people learn to skip. The
+        # number is printed every run instead, so it only moves when we decide it moves. When the declarations
+        # are written this becomes a plain call with no --report.
+        run: |
+          set +e
+          node tools/release/i18n-source-fallback.mjs --packs prism/desk-src/app/i18n \
+            --en prism/desk-src/app/i18n/en.json --declared tools/release/i18n-source-fallback.json --report
+          code=$?
+          if [ "$code" = "3" ]; then echo "::error::COULD-NOT-RUN: the fallback gate could not look, so the count above is not a count"; exit 3; fi
+          exit 0
       - name: The build-id walk's pointer cases, on every push that touches tools
         # Two cases for the exclusion that lets the room's site follow its app: a pointer beside the page does
         # not move the page's id, and with no pointer declared the id is what the walk derived before - plus
