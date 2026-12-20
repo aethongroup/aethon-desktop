@@ -217,14 +217,16 @@ def main(argv):
     hits = scan(vocab)
     new, grown = classify(hits, baseline)
     if not new and not grown:
-        print(f"product lists: {len(vocab)} product name(s) in the vocabulary, {len(baseline)} recorded pre-existing cop(y/ies), and nothing new spells out three or more")
+        # THE NUMBER IS ON SCREEN EVERY RUN, in the shape a person can act on: how many copies are owed a
+        # decision, and how many arrived since. A debt that is counted only in a file becomes permanent.
+        print(f"product lists: {len(vocab)} product name(s) in the vocabulary | {len(baseline)} recorded copies owed a decision, 0 added, 0 grown")
         return 0
     for rel, names in new:
         print(f"FAIL {rel}: carries its own list of {len(names)} product name(s) - {', '.join(names)}")
         print("     read tools/release/products.json (the vocabulary) or tools/release/unlisted-products.json (the decisions) instead, or record it in tools/ci/product-list-baseline.json with the reason it must name them.")
     for rel, extra in grown:
         print(f"FAIL {rel}: its recorded list grew by {len(extra)} name(s) - {', '.join(extra)}")
-    print(f"FAIL: {len(new)} new file(s) and {len(grown)} grown list(s) hold a copy of the product vocabulary. A copy drifts from the decision it copied, and when it drifts nothing says so.")
+    print(f"FAIL: {len(baseline)} recorded copies owed a decision, {len(new)} added, {len(grown)} grown. A copy drifts from the decision it copied, and when it drifts nothing says so.")
     return 1
 
 
