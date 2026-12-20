@@ -30,9 +30,14 @@ SUBJECT="$APK: LUCID $AV"
 echo "subject: $SUBJECT"
 
 PKG=com.aethon.lucid
-UID=$(adb_t shell dumpsys package "$PKG" 2>/dev/null | sed -n 's/.*userId=\([0-9]*\).*/\1/p' | head -1 | tr -d '\r')
-[ -n "$UID" ] || cannot "the app's uid could not be read, so a track could not be attributed to it"
-echo "package $PKG uid $UID"
+# NOT a variable named UID: bash keeps UID readonly and set to the shell's own user, so the assignment failed
+# silently, the script carried on with the RUNNER's uid, and every later attribution compared the app's
+# tracks against the wrong number. Measured on run 50558377993 on 2026-12-20: the step printed
+# "release-voice-audio.sh: line 33: UID: readonly variable" and then "package com.aethon.lucid uid 1001",
+# which was the runner's id and not a value read from the device at all.
+APP_UID=$(adb_t shell dumpsys package "$PKG" 2>/dev/null | sed -n 's/.*userId=\([0-9]*\).*/\1/p' | head -1 | tr -d '\r')
+[ -n "$APP_UID" ] || cannot "the app's uid could not be read, so a track could not be attributed to it"
+echo "package $PKG uid $APP_UID"
 
 adb_t shell am force-stop "$PKG" > /dev/null 2>&1
 adb_t shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 > "$OUT/launch.txt" 2>&1
@@ -66,8 +71,25 @@ PY
 }
 
 TAPG=""; TAPP=""
-if TAPG=$(find_node "settings"); then echo "settings node: $TAPG"; else
-  [ -n "$GEAR_X" ] && TAPG="$GEAR_X $GEAR_Y settings-by-coordinate" || cannot "no settings control in the accessibility tree and no coordinates given"
+# The tree is read the moment the launch screencap is taken, and a WebView publishes its accessibility
+# nodes only once the page has rendered - so one look 8 seconds in is a look at a page that may not be
+# there yet, and its "no settings control" says nothing about the app. Measured on run 50558377993: the
+# gate gave up 14 seconds after launch. Six looks over thirty seconds, and the last tree is kept as
+# evidence with the node count, so a failure here says what was actually on screen.
+LOOK=0
+while [ "$LOOK" -lt 6 ]; do
+  LOOK=$((LOOK+1))
+  if TAPG=$(find_node "settings"); then echo "settings node: $TAPG (look $LOOK of 6)"; break; fi
+  echo "  look $LOOK of 6: no settings node yet"
+  sleep 5
+done
+if [ -z "$TAPG" ]; then
+  if [ -n "$GEAR_X" ]; then TAPG="$GEAR_X $GEAR_Y settings-by-coordinate"
+  else
+    NODES=$(grep -o '<node' "$OUT/ui.xml" 2>/dev/null | wc -l | tr -d ' ')
+    echo "  the last tree it read carried ${NODES:-0} node(s); saved as $OUT/ui.xml"
+    cannot "no settings control in the accessibility tree after 6 looks over 30s, and no coordinates given"
+  fi
 fi
 set -- $TAPG; adb_t shell input tap "$1" "$2"; sleep 3
 adb_t exec-out screencap -p > "$OUT/02-settings.png" 2>/dev/null
@@ -85,7 +107,7 @@ SEEN=0
 for i in $(seq 1 12); do
   adb_t shell dumpsys media.audio_flinger > "$OUT/flinger-$i.txt" 2>/dev/null || true
   adb_t shell dumpsys audio > "$OUT/audio-$i.txt" 2>/dev/null || true
-  if grep -qE "uid.*\b$UID\b|$UID" "$OUT/flinger-$i.txt" 2>/dev/null; then
+  if grep -qE "uid.*\b$APP_UID\b|$APP_UID" "$OUT/flinger-$i.txt" 2>/dev/null; then
     if grep -qiE 'active|running' "$OUT/flinger-$i.txt"; then SEEN=$((SEEN+1)); fi
   fi
   sleep 1
@@ -94,10 +116,10 @@ adb_t exec-out screencap -p > "$OUT/03-after-tap.png" 2>/dev/null
 adb_t logcat -d -t 400 > "$OUT/logcat.txt" 2>/dev/null || true
 
 echo "samples with the app's uid present and a running track: $SEEN of 12"
-grep -m3 -E "uid.*$UID|$UID" "$OUT/flinger-1.txt" 2>/dev/null | sed 's/^/  /' || true
+grep -m3 -E "uid.*$APP_UID|$APP_UID" "$OUT/flinger-1.txt" 2>/dev/null | sed 's/^/  /' || true
 if [ "$SEEN" -lt 1 ]; then
-  echo "FAIL: $SUBJECT - no active audio track from uid $UID was observed while the preview played"
+  echo "FAIL: $SUBJECT - no active audio track from uid $APP_UID was observed while the preview played"
   exit 1
 fi
-echo "PASS: $SUBJECT - an active audio track from uid $UID while the preview played"
+echo "PASS: $SUBJECT - an active audio track from uid $APP_UID while the preview played"
 exit 0
