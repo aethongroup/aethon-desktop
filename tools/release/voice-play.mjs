@@ -153,6 +153,15 @@ const probe = await ev(`
       out.cards.push({ rect: [Math.round(q.left), Math.round(q.top), Math.round(q.width), Math.round(q.height)], point: [cx, cy], hit: nm(document.elementFromPoint(cx, cy)) });
     });
     out.chosen = (typeof S !== 'undefined' && S.voice) || null;
+    /* The sheet's own paint, read from the app on the device. A card whose background does not resolve is
+       transparent, and then the backdrop filter blurs whatever is behind it into the panel - on the phone
+       that read as a purple and cyan blob under the title. These are the numbers that say which it is. */
+    const card = document.querySelector('#settings .modal-card');
+    const head = document.querySelector('#settings .sheet-head');
+    const tabs = document.querySelector('#settingsTabs');
+    if (card) { const cs = getComputedStyle(card); out.card = { bg: cs.backgroundColor, bgImage: cs.backgroundImage.slice(0, 60), backdrop: cs.backdropFilter, opacity: cs.opacity }; }
+    if (head && tabs) { const h = head.getBoundingClientRect(), t = tabs.getBoundingClientRect();
+      out.spacing = { headBottom: Math.round(h.bottom), tabsTop: Math.round(t.top), gap: Math.round(t.top - h.bottom), tabRows: [...new Set([].map.call(document.querySelectorAll('#settingsTabs .tab'), function (e) { return Math.round(e.getBoundingClientRect().top); }))] }; }
     return out;
   })()
 `);
