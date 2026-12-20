@@ -3,6 +3,20 @@
 (() => {
 'use strict';
 
+/* A color-mix value an engine cannot compute takes no value at all, and a feature test for it passes anyway
+   because the tokens parse - so neither a plain declaration before the mix nor an @supports guard rescues the
+   surface, and it ends up transparent. Measured: tools/release/css-color-mix.md. This reads a color-mix value
+   back once, before anything is drawn, and marks the document when it comes back empty; the plain values that
+   answer to html.no-colormix are in styles.css and looks-pill.css. */
+try {
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:absolute;width:0;height:0;background:color-mix(in srgb,#ffffff 9%,#0d0d1a)';
+  document.documentElement.appendChild(probe);
+  const got = getComputedStyle(probe).backgroundColor;
+  probe.remove();
+  if (!got || got === 'rgba(0, 0, 0, 0)' || got === 'transparent') document.documentElement.classList.add('no-colormix');
+} catch (e) { document.documentElement.classList.add('no-colormix'); }
+
 /* ---------------- storage ----------------
    Settings are tiny and stay in localStorage. Chats live in IndexedDB, one record per chat.
    Images live in IndexedDB as blobs and are referenced by id, so no base64 ever sits in a saved string. */

@@ -718,16 +718,15 @@ html[dir="rtl"] .link-chip .lc-go{transform:scaleX(-1)}
 .msg-tools{flex-wrap:wrap;row-gap:2px}
 .tool-btn{flex:none;white-space:nowrap;word-break:normal;overflow-wrap:normal;writing-mode:horizontal-tb}
 .msg-tools{word-break:normal;overflow-wrap:normal;min-width:0}
-/* The opaque background that used to sit here was the v26 fallback for WebViews without color-mix, but
-   it was not scoped to them: it ran after the glass rule and won, so every modern browser got an
-   opaque #10101a sheet with a blur behind it that could not show through. The @supports block below
-   already carries the fallback for exactly the browsers that need it. */
-@supports not (background:color-mix(in srgb,red 50%,blue)){
-  .sheet-card,.modal-card{background:#10101a!important;animation:none!important;opacity:1!important}
-  html[data-theme="light"] .sheet-card,html[data-theme="light"] .modal-card{background:#fff!important}
-  .link-chip{background:rgba(124,92,255,.18)!important}
-  .voice-transcript{color:#e9e3ff}
-}
+/* This block used to be @supports not (background:color-mix(in srgb,red 50%,blue)) - and it never fired on
+   the phone, because an engine that cannot compute color-mix still PARSES it, so the feature test passes.
+   The measurement is in tools/release/css-color-mix.md. A value that fails at computed-value time takes no
+   value at all, so the only reliable guard is a readback: app.js sets html.no-colormix when a color-mix
+   value comes back empty, and these are the winning values for that case. */
+html.no-colormix .sheet-card,html.no-colormix .modal-card{background:#10101a!important;animation:none!important;opacity:1!important}
+html.no-colormix[data-theme="light"] .sheet-card,html.no-colormix[data-theme="light"] .modal-card{background:#fff!important}
+html.no-colormix .link-chip{background:rgba(124,92,255,.18)!important}
+html.no-colormix .voice-transcript{color:#e9e3ff}
 @supports not (inset:0){.anim-orbit i{top:0;left:0;right:0;bottom:0}.call-btn::after{top:-5px;left:-5px;right:-5px;bottom:-5px}.voice-card{top:0;left:0;right:0;bottom:0}}
 
 /* v28 attachments: small glass chips, compact picker button */

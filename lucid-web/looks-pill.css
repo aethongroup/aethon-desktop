@@ -93,11 +93,6 @@ html[data-theme="light"] .suggest .sug{background:#FFFFFF !important;box-shadow:
   gap:8px !important;
   border-radius:999px !important;
   padding:6px 8px !important;
-  /* The flat value first, on purpose. A browser that cannot parse color-mix drops that declaration at
-     parse time and keeps this one; a browser that can parse it takes the mix. Without the pair the
-     property ends up with no value at all and the capsule is transparent - measured on the phone in
-     dark, where the composer and the tools menu both computed rgba(0,0,0,0). */
-  background:var(--bg2) !important;
   background:color-mix(in srgb,#ffffff 9%,var(--bg2)) !important;
   border:1px solid var(--line) !important;
   box-shadow:0 6px 18px rgba(2,2,20,.10) !important;
@@ -141,7 +136,6 @@ html[data-theme="light"] .composer{background:#FFFFFF !important;box-shadow:0 6p
   inset-inline-start:0 !important;
   bottom:calc(100% + 10px) !important;
   border-radius:999px !important;
-  background:var(--bg2) !important;
   background:color-mix(in srgb,#ffffff 10%,var(--bg2)) !important;
   border:1px solid var(--line) !important;
   box-shadow:0 14px 34px rgba(2,2,20,.28) !important;
@@ -236,3 +230,9 @@ html[data-theme] .voice-card{
   text-overflow:ellipsis !important;white-space:nowrap !important;direction:ltr !important;
   unicode-bidi:plaintext !important;text-align:start !important;opacity:.72 !important;
   font-size:13px !important;margin:0 !important;padding:0 !important}
+
+/* color-mix that does not compute leaves the property with nothing at all, so a plain declaration before the
+   mix rescues nothing (tools/release/css-color-mix.md, measured). The boot probe in app.js reads a color-mix
+   value back and marks the document when it comes back empty; these are the winning values for that case. */
+html.no-colormix .composer{background:var(--bg2) !important}
+html.no-colormix .tools-menu{background:var(--bg2) !important}
