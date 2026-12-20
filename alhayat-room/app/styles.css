@@ -924,6 +924,10 @@ body:not(.gated) #credit{display:none}
 html[dir="rtl"] .run svg,
 html[dir="rtl"] .runbtn svg,
 html[dir="rtl"] .send svg{transform:scaleX(-1)}
+/* THE PLAY MARK IS NOT A CHEVRON. The mirroring above was for a triangle that sat beside a word: at the row's
+   start it pointed out of the text. The run control carries no word now, so mirroring it would leave a play
+   button pointing left, which in Arabic reads as back. A play mark points the way it always points. */
+html[dir="rtl"] .ws-acts .run svg{transform:none}
 
 /* ---------- nothing blue, ever ----------
    The browser draws two things the app never asked for: a translucent blue box over whatever is tapped
@@ -975,7 +979,10 @@ html[dir="rtl"] .send svg{transform:scaleX(-1)}
    for the other at phone width in daylight. Read from the served page on 2026-12-20 before this change. */
 .ws .ws-acts .run{display:flex;align-items:center;justify-content:center;gap:4px;background:var(--accent);color:#0C1F19;font-weight:800;border-radius:8px;padding:6px 4px;cursor:pointer;border:1px solid transparent;font-size:10.5px;white-space:nowrap;box-shadow:0 1px 0 rgba(0,0,0,.18)}
 html[data-theme="light"] .ws .ws-acts .run{background:var(--accent-strong);color:#fff}
-.ws .ws-acts .run svg{width:10px;height:10px}
+/* The symbol carries the whole control now, so it is drawn at the size of the word it replaced rather than at
+   the 10px that used to sit beside it. Measured on the served page at 390 before this change: the word set the
+   button's 26px height; at 10px the icon left a 19px stub. 14px keeps the same height with the mark alone. */
+.ws .ws-acts .run svg{width:14px;height:14px}
 .ws .ws-acts .run:active{transform:translateY(1px);box-shadow:none}
 .ws .ws-acts .run.busy{opacity:.6;pointer-events:none}
 .ws .ws-acts .run:disabled,.ws .ws-acts .run[aria-disabled="true"]{background:transparent;color:var(--txt-40);border:1px dashed var(--line-2);box-shadow:none;cursor:not-allowed;font-weight:600}

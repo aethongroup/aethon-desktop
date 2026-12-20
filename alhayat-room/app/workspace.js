@@ -207,7 +207,11 @@ window.WS = (() => {
           <div class="ws-acts">
             <button class="btn-sm" data-wsnew="file">${t("ws_new_file")}</button>
             <button class="btn-sm ghost" data-wsnew="dir">${t("ws_new_folder")}</button>
-            ${(() => { const can = !!(state().active && node(state().active)); return `<button class="run" id="wsRun"${can ? "" : ' disabled aria-disabled="true"'} title="${can ? t("run") : t("ws_no_file")}">${I.play}${t("run")}</button>`; })()}
+            ${(() => { const can = !!(state().active && node(state().active)); /* THE RUN CONTROL IS A SYMBOL, NOT A WORD. He asked for it twice - «وخلي تشغيل برمز فقط» - and it is the
+               screen's standing rule: a control says what it does with a mark, not with a word that has to fit in a
+               46px column in two languages. The label does not disappear, it moves to where a screen reader reads
+               it: title for the pointer, aria-label for the assistive tree. */
+            return `<button class="run" id="wsRun"${can ? "" : ' disabled aria-disabled="true"'} title="${can ? t("run") : t("ws_no_file")}" aria-label="${can ? t("run") : t("ws_no_file")}">${I.play}</button>`; })()}
           </div>
           <div class="ws-list">${treeHTML(buildTree(), 0)}</div>
           <div class="ws-col-f">${files().length} ${files().length === 1 ? t("ws_file_one") : t("ws_file_many")}</div>
