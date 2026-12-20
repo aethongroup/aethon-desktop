@@ -15,7 +15,13 @@
         "expect_stamp": "{build}",
         "eon_ref": "{tree}"
       },
-      "release_tag": "eon-android-v{version}"
+      "release_tag": "eon-android-v{version}",
+      "dispatch_script_pin": {
+        "sha": "4163bf8ca8ab588a16714906414fb626ecf45df4",
+        "where": "aethongroup/eon, .github/workflows/site-deploy.yml, the actions/checkout ref for the pinned/ path that the step 'The Android app follows the payload this deploy just made live' runs this script from",
+        "why_pinned": "The deploy runs this script out of a pinned checkout rather than out of this tree, so the pin decides which version of the dispatch logic eon gets. 4163bf8ca is the first pin that carries dispatch-apk-cut.mjs at all; before it the step had no script to run.",
+        "moves_when": "the script changes in something eon's step actually reads - its arguments, the shape of eon's VERSION.json, or how a version code is derived. It does not move for a fix that only touches a product whose version file declares version_code_rule, such as 156ba51f4 (the room's feed pair), because eon's file carries its own versionCode and declares no rule. Moving it edits eon's release workflow, so it needs the same evidence any pin move needs: a deploy that proves the pinned script still names the right numbers, or a failure that names the old pin."
+      }
     },
     "cortex": {
       "repo": "aethongroup/aethon-desktop",
