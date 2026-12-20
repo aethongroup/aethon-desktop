@@ -1,0 +1,309 @@
+#!/usr/bin/env node
+// Dispatch a product's Android cut because its web payload just landed.
+//
+// The rule is one line and it is months old: every app carries what its web version carries. It was enforced by
+// memory. On 2026-12-19 the EON parity check was red on eight runs from 14:17Z to 21:17Z for one reason - the
+// site had moved to 1.12.29 and then 1.12.31 while the newest APK was still 1.12.28 - and the only thing that
+// ended it was a person cutting the APK nineteen minutes after the last red. A check that reds for seven hours
+// is not telling us about a bug; it is telling us the rule had no mechanism.
+//
+// So the payload deploy calls this at the end, with the version and build it just proved live. Everything this
+// needs is in tools/release/apk-cuts.json, and a product that is not in that table is refused by name rather
+// than skipped quietly: an unmapped product is the exact shape of the defect this file exists to end.
+//
+// It dispatches the cut and nothing else. Every gate in front of the publish stays where it is - a cut that reds
+// publishes nothing, and that is the behaviour we want from a cut nobody is watching.
+//
+// USAGE
+//   node tools/release/dispatch-apk-cut.mjs <product> [--version-file VERSION.json] [--tree <sha>]
+//                                          [--repo owner/name] [--dry-run]
+//   node tools/release/dispatch-apk-cut.mjs --audit        which products can follow a deploy, and which cannot
+//   node tools/release/dispatch-apk-cut.mjs --self-test    the refusals, proved without a network
+//
+// EXIT: 0 dispatched (or dry-run printed the body), 2 refused (unmapped, incomplete, bad value), 3 could not
+//       run (no token, or the API could not be reached) - which is not a verdict on the product.
+import { readFileSync, existsSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const API = (process.env.APKCUT_API_BASE || 'https://api.github.com').replace(/\/$/, '');
+const HERE = dirname(fileURLToPath(import.meta.url));
+const TABLE = join(HERE, 'apk-cuts.json');
+
+const args = process.argv.slice(2);
+const flag = (n) => { const i = args.indexOf(n); return i >= 0 ? (args[i + 1] ?? '') : undefined; };
+const has = (n) => args.includes(n);
+const product = args.find((a, i) => !a.startsWith('--') && !(i > 0 && args[i - 1].startsWith('--')));
+
+const table = JSON.parse(readFileSync(TABLE, 'utf8'));
+const products = table.products || {};
+
+const say = (...a) => console.log(...a);
+const refuse = (msg) => { console.error(msg); process.exit(2); };
+const couldNotRun = (msg) => { console.error(msg); process.exit(3); };
+
+// ---- the tree's own numbers, never a person's -----------------------------------------------------------
+// version, build and versionCode are read out of the version file the tree carries, because that file is what
+// the site was deployed from: the deploy proved this payload live, so these three describe the thing that just
+// landed. A value typed by the caller would be a second copy of the release number, which is the fault the
+// version-single-source regression exists to catch.
+function treeValues(file) {
+  if (!existsSync(file)) refuse(`REFUSED: no version file at ${file}, so this cannot name the payload that landed. Nothing was dispatched.`);
+  let j;
+  try { j = JSON.parse(readFileSync(file, 'utf8')); }
+  catch (e) { refuse(`REFUSED: ${file} is not readable JSON (${e.message}), so this cannot name the payload that landed. Nothing was dispatched.`); }
+  return {
+    version: j.version ?? j.product ?? '',
+    versionCode: j.versionCode ?? j.version_code ?? '',
+    build: j.build ?? j.fingerprint ?? ''
+  };
+}
+
+function fill(template, values, productName, file) {
+  const out = {};
+  const missing = [];
+  for (const [k, v] of Object.entries(template)) {
+    const s = String(v).replace(/\{(\w+)\}/g, (_, name) => {
+      const got = values[name];
+      if (got === undefined || got === '') { missing.push(`${name} (for input '${k}')`); return ''; }
+      return String(got);
+    });
+    if (s === '') missing.push(`${k} is empty`);
+    out[k] = s;
+  }
+  if (missing.length) {
+    refuse(`REFUSED: ${productName}'s cut cannot be dispatched: ${file} does not carry ${[...new Set(missing)].join(', ')}. `
+      + `Nothing was dispatched. The deploy must run from a tree whose version file names the payload it just served.`);
+  }
+  if (out.version_code !== undefined && !/^[0-9]+$/.test(out.version_code)) {
+    refuse(`REFUSED: version_code would be '${out.version_code}', which is not a number, so the cut would refuse it or install as something else. Nothing was dispatched.`);
+  }
+  if (out.publish !== undefined && !/^(true|false)$/.test(out.publish)) {
+    refuse(`REFUSED: publish would be '${out.publish}', which is neither true nor false. Nothing was dispatched.`);
+  }
+  return out;
+}
+
+// ---- the guard: is the app already carrying this payload? ------------------------------------------------
+// Every push to a product's tree runs its deploy, and most pushes do not move the payload. Without a guard this
+// would dispatch a cut on every one of them and each would try to publish a release that already exists. So the
+// release tag is read first: a public release for this version means the installable app already follows this
+// payload, which is the whole condition. The tag is the authority rather than the served route because a route
+// can be an edge copy minutes old and would dispatch a second cut for a build that is already published.
+//
+// A decision, not an action, so the self-test can hold every branch without a network.
+function decideRelease(status, body) {
+  if (status === 200) {
+    let j = {};
+    try { j = JSON.parse(body); } catch { return { act: 'dispatch', why: 'the release answered 200 with a body this cannot read, so whether it is public is unknown; the cut is dispatched and its own gates decide' }; }
+    if (j.draft === false) return { act: 'skip', why: `release ${j.tag_name || ''} is already public, so the app already follows this payload` };
+    return { act: 'dispatch', why: 'the release exists but is still a draft, so the app does not carry this payload yet' };
+  }
+  if (status === 404) return { act: 'dispatch', why: 'no release for this version exists yet' };
+  if (status === 401 || status === 403) return { act: 'refuse', why: `GitHub would not let this token read the release (HTTP ${status}), which is a permission answer about the token, not about the product` };
+  return { act: 'dispatch', why: `the release lookup answered HTTP ${status}, which is neither a release nor a clear no; the cut is dispatched and its own gates decide` };
+}
+
+async function releaseGuard({ repo, tag, token, dryRun }) {
+  if (dryRun) { say(`DRY RUN: would read ${API}/repos/${repo}/releases/tags/${tag} first`); return null; }
+  let res, text = '';
+  try {
+    res = await fetch(`${API}/repos/${repo}/releases/tags/${tag}`, {
+      headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'user-agent': 'aethon-dispatch-apk-cut' }
+    });
+    text = await res.text().catch(() => '');
+  } catch (e) {
+    return { act: 'dispatch', why: `the release lookup for ${tag} did not reach GitHub (${e.message})` };
+  }
+  return decideRelease(res.status, text);
+}
+
+// ---- the dispatch ----------------------------------------------------------------------------------------
+async function dispatch({ repo, workflow, inputs, token, dryRun }) {
+  const url = `${API}/repos/${repo}/actions/workflows/${workflow}/dispatches`;
+  const body = JSON.stringify({ ref: 'main', inputs });
+  if (dryRun) {
+    say(`DRY RUN: would POST ${url}`);
+    say(`  ${body}`);
+    return 0;
+  }
+  let res;
+  try {
+    res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${token}`,
+        accept: 'application/vnd.github+json',
+        'content-type': 'application/json',
+        'user-agent': 'aethon-dispatch-apk-cut'
+      },
+      body
+    });
+  } catch (e) {
+    couldNotRun(`COULD-NOT-RUN: the dispatch to ${repo} ${workflow} did not reach GitHub (${e.message}). Nothing is known about whether it was accepted.`);
+  }
+  if (res.status === 204) {
+    say(`dispatched: ${repo} ${workflow} for ${inputs.version ?? '(no version input)'}${inputs.version_code ? ' / ' + inputs.version_code : ''}`);
+    say(`  the run appears at https://github.com/${repo}/actions/workflows/${workflow}`);
+    return 0;
+  }
+  const text = await res.text().catch(() => '');
+  if (res.status === 404) {
+    refuse(`REFUSED: ${repo} has no workflow called ${workflow} (HTTP 404), so nothing was dispatched. `
+      + `tools/release/apk-cuts.json names that file for this product; either the file was renamed or the table is wrong.`);
+  }
+  if (res.status === 401 || res.status === 403) {
+    refuse(`REFUSED: GitHub would not let this token dispatch ${workflow} in ${repo} (HTTP ${res.status}). `
+      + `That is a permission answer, not a queue: the token needs actions:write on that repository. ${text.slice(0, 200)}`);
+  }
+  if (res.status === 422) {
+    refuse(`REFUSED: GitHub rejected the dispatch of ${workflow} in ${repo} as unprocessable (HTTP 422), which usually means an input name or value the workflow does not declare: ${text.slice(0, 300)}`);
+  }
+  couldNotRun(`COULD-NOT-RUN: the dispatch answered HTTP ${res.status}, which is neither an acceptance nor a refusal: ${text.slice(0, 200)}`);
+}
+
+// ---- audit -----------------------------------------------------------------------------------------------
+if (has('--audit')) {
+  const ready = [], blocked = [];
+  for (const [name, e] of Object.entries(products)) {
+    if (e.values) ready.push(name); else blocked.push(`${name} (${e.workflow}: needs ${(e.needs || []).join(', ')})`);
+  }
+  say(`products whose APK can follow a deploy (${ready.length}): ${ready.join(', ')}`);
+  say(`products that cannot yet (${blocked.length}):`);
+  for (const b of blocked) say(`  ${b}`);
+  process.exit(0);
+}
+
+// ---- self-test -------------------------------------------------------------------------------------------
+if (has('--self-test')) {
+  const failures = [];
+  const { execFileSync } = await import('node:child_process');
+  const run = (argv, env = {}) => {
+    try {
+      const out = execFileSync(process.execPath, [fileURLToPath(import.meta.url), ...argv], {
+        encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...env }
+      });
+      return { code: 0, out };
+    } catch (e) { return { code: e.status ?? 1, out: `${e.stdout || ''}${e.stderr || ''}` }; }
+  };
+  const tmp = join(process.env.TMPDIR || '/tmp', `apkcut-${process.pid}`);
+  const { mkdirSync, writeFileSync } = await import('node:fs');
+  mkdirSync(tmp, { recursive: true });
+  const vfile = (name, obj) => { const p = join(tmp, name); writeFileSync(p, JSON.stringify(obj)); return p; };
+  const good = vfile('good.json', { product: '1.12.31', build: '7e256f30', versionCode: 11231 });
+  const noCode = vfile('nocode.json', { product: '1.12.31', build: '7e256f30' });
+
+  let r = run(['eon', '--version-file', good, '--tree', 'deadbeef', '--dry-run']);
+  if (r.code !== 0 || !r.out.includes('"version":"1.12.31"') || !r.out.includes('"version_code":"11231"')
+      || !r.out.includes('"expect_stamp":"7e256f30"') || !r.out.includes('"eon_ref":"deadbeef"')
+      || !r.out.includes('"publish":"true"')) {
+    failures.push(`a mapped product with a complete version file did not fill every input from the tree: ${r.out}`);
+  }
+  r = run(['not-a-product', '--version-file', good, '--dry-run']);
+  if (r.code !== 2 || !/not declared in tools\/release\/apk-cuts\.json/.test(r.out)) failures.push(`an unmapped product was not refused by name: ${r.out}`);
+  r = run(['ferry', '--version-file', good, '--dry-run']);
+  if (r.code !== 2 || !/needs ref, repository, token_secret/.test(r.out)) failures.push(`a product whose cut needs values this table does not hold was not refused with the list: ${r.out}`);
+  r = run(['eon', '--version-file', noCode, '--tree', 'deadbeef', '--dry-run']);
+  if (r.code !== 2 || !/does not carry versionCode/.test(r.out)) failures.push(`a version file with no versionCode was not refused: ${r.out}`);
+  r = run(['eon', '--version-file', join(tmp, 'absent.json'), '--dry-run']);
+  if (r.code !== 2 || !/no version file at/.test(r.out)) failures.push(`a missing version file was not refused: ${r.out}`);
+  const badCode = vfile('badcode.json', { product: '1.12.31', build: 'x', versionCode: '1123a' });
+  r = run(['eon', '--version-file', badCode, '--tree', 'deadbeef', '--dry-run']);
+  if (r.code !== 2 || !/not a number/.test(r.out)) failures.push(`a non-numeric version_code was not refused: ${r.out}`);
+
+  // the release guard's five answers, decided without a network: decideRelease is a plain function above, so
+  // this holds every branch without importing this file again (importing it re-ran the whole script).
+  const cases = [
+    [200, JSON.stringify({ draft: false, tag_name: 'eon-android-v1.12.31' }), 'skip', 'a public release'],
+    [200, JSON.stringify({ draft: true, tag_name: 'eon-android-v1.12.31' }), 'dispatch', 'a draft'],
+    [404, '{"message":"Not Found"}', 'dispatch', 'no release'],
+    [403, '{"message":"Forbidden"}', 'refuse', 'a refused token'],
+    [200, 'not json', 'dispatch', 'an unreadable body']
+  ];
+  for (const [st, body, want, what] of cases) {
+    const got = decideRelease(st, body).act;
+    if (got !== want) failures.push(`the release guard read ${what} as '${got}' and should have read it as '${want}'`);
+  }
+
+  // THE WIRING, not only the decision. A local stub answers the release lookup and the dispatch, and the real
+  // script runs against it as a child process. This is the case that was missing on 2026-12-20: the guard
+  // printed "nothing dispatched" about a published build and the cut was dispatched anyway, because the skip
+  // returned 0 into a caller that carried on. A test of the decision alone could not see that.
+  const http = await import('node:http');
+  const { execFile } = await import('node:child_process');
+  const served = [];
+  let releaseStatus = 200;
+  let releaseBody = JSON.stringify({ draft: false, tag_name: 'eon-android-v1.12.31' });
+  const srv = http.createServer((req, res) => {
+    if (req.url.includes('/dispatches')) {
+      let b = '';
+      req.on('data', (d) => { b += d; });
+      req.on('end', () => { served.push(`POST ${req.url} ${b}`); res.writeHead(204); res.end(); });
+      return;
+    }
+    served.push(`GET ${req.url}`);
+    res.writeHead(releaseStatus, { 'content-type': 'application/json' });
+    res.end(releaseBody);
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${srv.address().port}`;
+  const runAsync = (argv) => new Promise((res) => {
+    execFile(process.execPath, [fileURLToPath(import.meta.url), ...argv], {
+      encoding: 'utf8', env: { ...process.env, APKCUT_API_BASE: base, GH_TOKEN: 'stub' }
+    }, (err, stdout, stderr) => res({ code: err ? (err.code ?? 1) : 0, out: `${stdout || ''}${stderr || ''}` }));
+  });
+
+  served.length = 0;
+  let c = await runAsync(['eon', '--version-file', good, '--tree', 'deadbeef']);
+  if (c.code !== 0 || !/nothing dispatched/.test(c.out) || served.some((l) => l.startsWith('POST'))) {
+    failures.push(`a public release still posted a dispatch: ${c.out} | served: ${served.join(' ; ')}`);
+  }
+
+  releaseStatus = 404; releaseBody = '{"message":"Not Found"}'; served.length = 0;
+  c = await runAsync(['eon', '--version-file', good, '--tree', 'deadbeef']);
+  const posts = served.filter((l) => l.startsWith('POST'));
+  if (c.code !== 0 || posts.length !== 1 || !/dispatched:/.test(c.out)) {
+    failures.push(`no release did not produce exactly one dispatch: ${c.out} | served: ${served.join(' ; ')}`);
+  } else if (!posts[0].includes('"version":"1.12.31"') || !posts[0].includes('"version_code":"11231"') || !posts[0].includes('"expect_stamp":"7e256f30"')) {
+    failures.push(`the dispatch did not carry the tree's own numbers: ${posts[0]}`);
+  }
+  srv.close();
+
+  if (failures.length) { for (const f of failures) console.error('SELF-TEST FAIL ' + f); process.exit(1); }
+  say('SELF-TEST OK: against a stub API, a public release posts nothing and no release posts exactly one dispatch carrying the tree\'s own version, code and stamp; the release guard skips a public release, dispatches for a draft, for no release and for an unreadable body, and refuses a token GitHub refuses; a mapped product fills every input from its own version file, an unmapped product is refused by name, a product whose cut needs values the table does not hold is refused with that list, a version file without a versionCode is refused, a missing version file is refused, and a version_code that is not a number is refused. Nothing was dispatched by any of these.');
+  process.exit(0);
+}
+
+// ---- the run ---------------------------------------------------------------------------------------------
+if (!product) {
+  console.error('usage: dispatch-apk-cut.mjs <product> [--version-file VERSION.json] [--tree <sha>] [--repo owner/name] [--dry-run]');
+  console.error('       dispatch-apk-cut.mjs --audit | --self-test');
+  process.exit(2);
+}
+const entry = products[product];
+if (!entry) {
+  refuse(`REFUSED: '${product}' is not declared in tools/release/apk-cuts.json, so this cannot dispatch its cut and will not guess one. `
+    + `Nothing was dispatched. Add a line for it there naming its cut workflow and the inputs that workflow declares - the table knows: ${Object.keys(products).join(', ')}.`);
+}
+if (!entry.values) {
+  refuse(`REFUSED: ${product}'s cut (${entry.workflow}) cannot be dispatched from a payload deploy yet: it needs ${(entry.needs || []).join(', ')}. `
+    + `Nothing was dispatched. ${entry.note || ''}`.trim());
+}
+const versionFile = resolve(flag('--version-file') ?? 'VERSION.json');
+const values = treeValues(versionFile);
+values.tree = flag('--tree') ?? process.env.GITHUB_SHA ?? '';
+const inputs = fill(entry.values, values, product, versionFile);
+
+const token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN || '';
+if (!token && !has('--dry-run')) {
+  couldNotRun('COULD-NOT-RUN: no GH_TOKEN or GITHUB_TOKEN in the environment, so this cannot ask GitHub to dispatch anything. Nothing was dispatched, and nothing about the product was decided.');
+}
+if (entry.release_tag && !has('--force')) {
+  const tag = String(entry.release_tag).replace(/\{(\w+)\}/g, (_, k) => values[k] ?? '');
+  const d = await releaseGuard({ repo: entry.repo, tag, token, dryRun: has('--dry-run') });
+  if (d && d.act === 'skip') { say(`nothing dispatched: ${d.why} (${tag})`); process.exit(0); }
+  if (d && d.act === 'refuse') refuse(`REFUSED: ${d.why}. Nothing was dispatched.`);
+  if (d) say(`${d.why}; dispatching`);
+}
+const code = await dispatch({ repo: entry.repo, workflow: entry.workflow, inputs, token, dryRun: has('--dry-run') });
+process.exit(code);

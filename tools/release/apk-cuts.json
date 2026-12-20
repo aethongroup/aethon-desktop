@@ -1,0 +1,197 @@
+{
+  "_note": "Every product's Android cut, in one table, so the cut can be dispatched by the payload deploy that makes it necessary instead of by a person who remembers. tools/release/dispatch-apk-cut.mjs reads this and nothing else: a product named here with a values template can be dispatched, a product named with 'needs' is refused by name with what it is missing, and a product not named at all is refused as unmapped. Nothing here is derived at read time from a workflow file, because a table that guesses another workflow's inputs is the same defect as a pin that keeps its own copy of a rule. release_tag is the guard that keeps this from dispatching on every push: when that tag is already a public release, the app already follows the payload and nothing is dispatched. A product with no release_tag is dispatched every time its deploy calls this, which is why the field is named per product rather than assumed.",
+  "products": {
+    "eon": {
+      "repo": "aethongroup/aethon-desktop",
+      "workflow": "eon-android-build.yml",
+      "payload_deploy": {
+        "repo": "aethongroup/eon",
+        "workflow": "site-deploy.yml"
+      },
+      "values": {
+        "version": "{version}",
+        "version_code": "{versionCode}",
+        "publish": "true",
+        "expect_stamp": "{build}",
+        "eon_ref": "{tree}"
+      },
+      "release_tag": "eon-android-v{version}"
+    },
+    "cortex": {
+      "repo": "aethongroup/aethon-desktop",
+      "workflow": "cortex-android-build.yml",
+      "payload_deploy": {
+        "repo": "aethongroup/cortex",
+        "workflow": "site-deploy.yml"
+      },
+      "needs": [
+        "site",
+        "edition"
+      ],
+      "note": "The cut takes site and edition, which describe which payload and which CORTEX edition the APK wraps. Its deploy knows both; this table does not, and guessing either would dispatch a build of the wrong edition."
+    },
+    "lucid": {
+      "repo": "aethongroup/aethon-desktop",
+      "workflow": "lucid-build-android.yml",
+      "payload_deploy": {
+        "repo": "aethongroup/lucid",
+        "workflow": "site-deploy.yml"
+      },
+      "needs": [
+        "payload_tag",
+        "tag"
+      ],
+      "note": "The cut names the payload tag it must wrap and the release tag it will publish; both are the deploy's facts, not this table's."
+    },
+    "prism": {
+      "repo": "aethongroup/aethon-desktop",
+      "workflow": "prism-build-android.yml",
+      "payload_deploy": {
+        "repo": "aethongroup/prism",
+        "workflow": "site-deploy.yml"
+      },
+      "needs": [
+        "payload_tag",
+        "tag",
+        "repackage"
+      ],
+      "note": "Same shape as LUCID: the payload tag and release tag belong to the deploy, and repackage is a decision the cut's caller makes."
+    },
+    "orion": {
+      "repo": "aethongroup/aethon-desktop",
+      "workflow": "orion-android.yml",
+      "payload_deploy": {
+        "repo": "aethongroup/orion-web",
+        "workflow": "deploy.yml"
+      },
+      "needs": [
+        "site"
+      ],
+      "note": "The cut takes the site whose payload it must wrap. orion-web's rename has not settled, so its deploy is not wired either."
+    },
+    "nur": {
+      "repo": "aethongroup/aethon-desktop",
+      "workflow": "nur-android.yml",
+      "payload_deploy": {
+        "repo": "aethongroup/nur",
+        "workflow": "site-deploy.yml"
+      },
+      "needs": [
+        "site"
+      ],
+      "note": "The cut takes the site whose payload it must wrap."
+    },
+    "almahdy": {
+      "repo": "aethongroup/aethon-desktop",
+      "workflow": "almahdy-android.yml",
+      "payload_deploy": {
+        "repo": "aethongroup/almahdy",
+        "workflow": "site-deploy.yml"
+      },
+      "needs": [
+        "site"
+      ],
+      "note": "The cut takes the site whose payload it must wrap, and its gate inputs (gate_run, gate_store_run) name earlier runs by id, which a deploy cannot invent."
+    },
+    "ferry": {
+      "repo": "aethongroup/aethon-desktop",
+      "workflow": "ferry-android-release.yml",
+      "payload_deploy": {
+        "repo": "aethongroup/ferry",
+        "workflow": "deploy.yml"
+      },
+      "needs": [
+        "ref",
+        "repository",
+        "token_secret"
+      ],
+      "note": "The cut builds from a named tree with a named credential secret, so it takes the caller's source and token, not just a version."
+    },
+    "redline": {
+      "repo": "aethongroup/aethon-desktop",
+      "workflow": "redline-android-release.yml",
+      "payload_deploy": {
+        "repo": "aethongroup/redline",
+        "workflow": "deploy.yml"
+      },
+      "needs": [
+        "ref",
+        "repository",
+        "token_secret"
+      ],
+      "note": "Same shape as FERRY."
+    },
+    "forge": {
+      "repo": "aethongroup/aethon-desktop",
+      "workflow": "forge-android.yml",
+      "payload_deploy": {
+        "repo": "aethongroup/forge",
+        "workflow": "deploy.yml"
+      },
+      "values": {
+        "version": "{version}",
+        "version_code": "{versionCode}",
+        "publish": "true",
+        "gate": "true"
+      },
+      "note": "Its cut takes version, version_code, publish and whether to run the gate, and FORGE's tree carries all four the same way EON's does. Ready to wire as soon as its deploy calls this script; the gate stays on.",
+      "release_tag": "forge-android-v{version}"
+    },
+    "alhayat-room": {
+      "repo": "aethongroup/aethon-desktop",
+      "workflow": "alhayat-room-android-publish.yml",
+      "payload_deploy": {
+        "repo": "aethongroup/alhayat-room",
+        "workflow": "deploy.yml"
+      },
+      "values": {
+        "version": "{version}",
+        "version_code": "{versionCode}",
+        "feed_only": "false"
+      },
+      "note": "Ready to wire: its cut takes the version, the code and whether to publish only the feed.",
+      "release_tag": "alhayat-room-android-v{version}"
+    },
+    "ident": {
+      "repo": "aethongroup/aethon-desktop",
+      "workflow": "ident-android.yml",
+      "payload_deploy": {
+        "repo": "aethongroup/ident",
+        "workflow": "deploy.yml"
+      },
+      "needs": [
+        "vc_store",
+        "vn_store",
+        "tag_store",
+        "vc_full",
+        "vn_full",
+        "tag_full"
+      ],
+      "note": "The cut distinguishes the store build from the full build and names a tag for each; a deploy knows its own version but not which store/full pairing is intended."
+    },
+    "alhayat": {
+      "repo": "aethongroup/aethon-desktop",
+      "workflow": "alhayat-android-publish.yml",
+      "payload_deploy": {
+        "repo": "aethongroup/alhayat",
+        "workflow": "deploy.yml"
+      },
+      "needs": [
+        "a dispatchable version"
+      ],
+      "note": "This cut takes no inputs at all, so it can only rebuild whatever its own tree says; it cannot be told which payload landed and therefore cannot follow a deploy."
+    },
+    "datum-tv": {
+      "repo": "aethongroup/aethon-desktop",
+      "workflow": "datum-tv-android.yml",
+      "payload_deploy": {
+        "repo": "aethongroup/datum-tv",
+        "workflow": "deploy.yml"
+      },
+      "needs": [
+        "the signing secrets"
+      ],
+      "note": "Its cut takes only publish, and it cannot build until the four DATUMTV_* secrets exist. The dispatch would be honest and the build would stop at the key."
+    }
+  }
+}
