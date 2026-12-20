@@ -37,7 +37,7 @@ const above = (a, b) => {
   return false;
 };
 
-const CASES_DECLARED = 5;
+const CASES_DECLARED = 9;
 if (argv.includes('--self-test')) {
   const os = await import('node:os');
   const path = await import('node:path');
@@ -76,6 +76,40 @@ if (argv.includes('--self-test')) {
   const r5 = run(['--product', 'p1', '--to', '1.2.4', '--products', bad]);
   check('a rebuild step that fails stops the bump and names the step', r5.code === 3 && /rebuild step failed/.test(r5.out), `${r5.code} ${r5.out.slice(0, 160)}`);
 
+  /* a payload can be named by more than one field in the same file. alhayat-room's page stamp and service
+     worker cache are built from webVersion while its package number is version: a bump that moved only the
+     second left the label behind and the deploy gate refused it twice on 2026-12-20. The block names the
+     fields, so the fix is data rather than another special case here. */
+  const two = path.join(dir, 'two.json');
+  fs.writeFileSync(two, JSON.stringify({ version: '3.1.0', webVersion: '3.1.0', versionName: '3.0.9' }, null, 2) + '\n');
+  const both = products({ p2: { version_from: two, bump: { rebuild: [], fields: ['version', 'webVersion'] } } });
+  const r6 = run(['--product', 'p2', '--to', '3.1.1', '--products', both]);
+  const two2 = JSON.parse(fs.readFileSync(two, 'utf8'));
+  check('a bump moves every field the block names, and only those',
+    r6.code === 0 && two2.version === '3.1.1' && two2.webVersion === '3.1.1' && two2.versionName === '3.0.9',
+    `${r6.code} ${JSON.stringify(two2)}`);
+
+  /* a sibling INTEGER that encodes the same number - datum-tv's versionCode is 1.0.6 as 10006 - must move
+     with it, or the site and the installed app disagree about which number they are on. */
+  const three = path.join(dir, 'three.json');
+  fs.writeFileSync(three, JSON.stringify({ version: '1.0.6', versionCode: 10006 }, null, 2) + '\n');
+  const numeric = products({ p4: { version_from: three, bump: { rebuild: [], fields: ['version', 'versionCode'] } } });
+  const r8 = run(['--product', 'p4', '--to', '1.0.7', '--products', numeric]);
+  const three2 = JSON.parse(fs.readFileSync(three, 'utf8'));
+  check('an integer that encodes the number moves with it, as an integer',
+    r8.code === 0 && three2.version === '1.0.7' && three2.versionCode === 10007,
+    `${r8.code} ${JSON.stringify(three2)}`);
+
+  fs.writeFileSync(three, JSON.stringify({ version: '1.0.7', versionCode: 999 }, null, 2) + '\n');
+  const r9 = run(['--product', 'p4', '--to', '1.0.8', '--products', numeric]);
+  check('an integer that does not encode the current number is refused, not overwritten',
+    r9.code === 2 && /does not encode/.test(r9.out), `${r9.code} ${r9.out.slice(0, 160)}`);
+
+  const wrong = products({ p3: { version_from: two, bump: { rebuild: [], fields: ['version', 'noSuchField'] } } });
+  const r7 = run(['--product', 'p3', '--to', '3.1.2', '--products', wrong]);
+  check('a field the block names that the file does not carry is refused, not skipped',
+    r7.code === 2 && /no "noSuchField" field/.test(r7.out), `${r7.code} ${r7.out.slice(0, 160)}`);
+
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(`CASES RUN: ${cases} of ${CASES_DECLARED}`);
   process.exit(failed || cases !== CASES_DECLARED ? 1 : 0);
@@ -105,18 +139,39 @@ const bump = entry.bump || {};
 const steps = Array.isArray(bump.rebuild) ? bump.rebuild.slice() : [];
 console.log(`${PRODUCT}: ${current} -> ${TO}${DRY ? ' (dry run, nothing is written)' : ''}`);
 console.log(`  number lives in ${FROM}`);
+console.log(`  fields that name it: ${(Array.isArray(bump.fields) && bump.fields.length ? bump.fields : ['version']).join(', ')}`);
 console.log(`  rebuild steps: ${steps.length ? steps.join(' | ') : 'none declared'}`);
 
 if (DRY) {
-  console.log(`  would write ${TO} into ${FROM}, then run the rebuild steps, stamp ${bump.stamp || '(no web tree declared)'}, and refuse if generated copies disagree`);
+  console.log(`  would write ${TO} into ${FROM} (${(Array.isArray(bump.fields) && bump.fields.length ? bump.fields : ['version']).join(', ')}), then run the rebuild steps, stamp ${bump.stamp || '(no web tree declared)'}, and refuse if generated copies disagree`);
   process.exit(0);
 }
 
+const FIELDS = Array.isArray(bump.fields) && bump.fields.length ? bump.fields.slice() : ['version'];
 const src = fs.readFileSync(FROM, 'utf8');
-const next = src.replace(/("version"\s*:\s*")[^"]*(")/, `$1${TO}$2`);
+let next = src;
+const enc = (v) => { const [a, b, c] = parts(v); return a * 10000 + b * 100 + c; };
+for (const f of FIELDS) {
+  const strRe = new RegExp('("' + f + '"\\s*:\\s*")[^"]*(")');
+  const numRe = new RegExp('("' + f + '"\\s*:\\s*)(-?[0-9]+)');
+  if (numRe.test(next) && !strRe.test(next)) {
+    const had = Number(next.match(numRe)[2]);
+    if (had !== enc(current)) {
+      console.error(`FAIL: ${FROM} carries ${f} = ${had}, which does not encode the current number ${current} (${enc(current)}), so this tool cannot know how to move it. Move it by hand with the number, or drop it from the field list if it is not the same number.`);
+      process.exit(2);
+    }
+    next = next.replace(numRe, `$1${enc(TO)}`);
+    continue;
+  }
+  if (!strRe.test(next)) {
+    console.error(`FAIL: ${FROM} carries no "${f}" field, and ${PRODUCTS} says the number lives in it. Fix the field list in the bump block, not the number: a field named here and missing there is a number this tool would silently leave behind.`);
+    process.exit(2);
+  }
+  next = next.replace(strRe, `$1${TO}$2`);
+}
 if (next === src) { console.error(`FAIL: ${FROM} carries no "version" field this tool can rewrite, so nothing was changed`); process.exit(2); }
 fs.writeFileSync(FROM, next);
-console.log(`  wrote ${TO} into ${FROM}`);
+console.log(`  wrote ${TO} into ${FROM} (${FIELDS.join(', ')})`);
 
 const shell = (cmd) => execFileSync('bash', ['-lc', cmd], { stdio: 'inherit' });
 for (const cmd of steps) {

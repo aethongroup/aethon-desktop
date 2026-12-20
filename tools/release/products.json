@@ -2,9 +2,16 @@
   "alhayat-room": {
     "version_from": "alhayat-room/app/version.json",
     "bump": {
-     "rebuild": ["bash alhayat-room/build.sh"],
-     "stamp": null,
-     "_note": "Checked 2026-12-20: build.sh composes deploy/public from app/ and writes the page stamp and the service-worker cache name from this file, refusing a tree that types either by hand - so it is both the rebuild step and the stamp."
+      "rebuild": [
+        "bash alhayat-room/build.sh"
+      ],
+      "stamp": null,
+      "_note": "Checked 2026-12-20: build.sh composes deploy/public from app/ and writes the page stamp and the service-worker cache name from this file, refusing a tree that types either by hand - so it is both the rebuild step and the stamp.",
+      "fields": [
+        "version",
+        "webVersion"
+      ],
+      "_fields_note": "SWEPT 2026-12-20. alhayat-room/app/version.json names its web payload twice: `version` is the package number and `webVersion` is what build.sh stamps the page and the service-worker cache from, which is also the label the deploy gate compares against the host. A bump that moved only `version` left the label at 1.5.39 and two deploys were refused before anyone looked. `versionName`, `versionCode`, `sha256`, `apk` and `size` describe the APK that is already published and must NOT move with a web bump."
     },
     "site": "https://alhayat-room.aethongroup.workers.dev",
     "web": {
@@ -62,12 +69,12 @@
   },
   "release_platforms": {
     "prism": {
-    "version_from": "prism/desk-src/package.json",
-    "bump": {
-     "rebuild": [],
-     "stamp": null,
-     "_note": "Checked 2026-12-20: prism's web app is stamped at pack time (web.build.stamped_in_tree is false), so there is no tree here to restamp and the pack step owns the stamp. The number itself lives in the desk package (1.0.146)."
-    },
+      "version_from": "prism/desk-src/package.json",
+      "bump": {
+        "rebuild": [],
+        "stamp": null,
+        "_note": "Checked 2026-12-20: prism's web app is stamped at pack time (web.build.stamped_in_tree is false), so there is no tree here to restamp and the pack step owns the stamp. The number itself lives in the desk package (1.0.146)."
+      },
       "platforms": [
         "windows",
         "linux"
@@ -474,11 +481,11 @@
       "_note": "PRISM's Android family, declared 2026-12-19 after prism-build-android's promote step refused with 'no release platform set is declared for the family prism-android'. The build already produces the APK and its .sha256 beside it - ident-android's shape, one platform - so the declaration is the same shape and nothing about the build changes. Without it the family cannot be promoted at all, which is what run 50476675039 hit."
     },
     "datum-tv-android": {
-    "version_from": null,
-    "bump": {
-     "rebuild": [],
-     "_note": "The TV wrapper is derived and cut by the TV lane from the web tree's number; it owns no number of its own."
-    },
+      "version_from": null,
+      "bump": {
+        "rebuild": [],
+        "_note": "The TV wrapper is derived and cut by the TV lane from the web tree's number; it owns no number of its own."
+      },
       "platforms": [
         "android"
       ],
@@ -498,9 +505,9 @@
   "lucid": {
     "version_from": "lucid-desk-src/package.json",
     "bump": {
-     "rebuild": [],
-     "stamp": "lucid-web",
-     "_note": "Checked 2026-12-20: lucid-web/version.json carries the same number as the desk package (1.10.84) and has no generator of its own, so a bump moves the desk package and restamps the web tree from the tree's own bytes. Nothing else in this repository derives from this number."
+      "rebuild": [],
+      "stamp": "lucid-web",
+      "_note": "Checked 2026-12-20: lucid-web/version.json carries the same number as the desk package (1.10.84) and has no generator of its own, so a bump moves the desk package and restamps the web tree from the tree's own bytes. Nothing else in this repository derives from this number."
     },
     "_note_owner": "The repository that owns this product's tree. Declared because the paths below are relative to a root that lives in that repo, and a declaration that names paths without an owner leaves two repos claiming the same tree - which is how a copy in one of them went stale unnoticed.",
     "owner": "aethongroup/lucid",
@@ -683,9 +690,9 @@
   "cortex": {
     "version_from": "cortex/site-src/package.json",
     "bump": {
-     "rebuild": [],
-     "stamp": "cortex/site-src/public",
-     "_note": "DECIDED 2026-12-20 by the user's agent: one number per product, and where two exist the higher one wins, so no surface ever moves backwards. CORTEX is 5.162.x everywhere - site, desktop and Android in one family, owned by cortex/site-src/package.json (5.162.13 when this was written) - and cortex/desk-src/package.json's 5.87.8 retires rather than staying as a second truth. The reason is written here because it will be questioned: a person comparing versions across surfaces is exactly what breaks when a product has two numbers, and a jump that looks large is cheaper than a product that cannot say which of its own numbers is real. The same test applies to any product that turns up with two families."
+      "rebuild": [],
+      "stamp": "cortex/site-src/public",
+      "_note": "DECIDED 2026-12-20 by the user's agent: one number per product, and where two exist the higher one wins, so no surface ever moves backwards. CORTEX is 5.162.x everywhere - site, desktop and Android in one family, owned by cortex/site-src/package.json (5.162.13 when this was written) - and cortex/desk-src/package.json's 5.87.8 retires rather than staying as a second truth. The reason is written here because it will be questioned: a person comparing versions across surfaces is exactly what breaks when a product has two numbers, and a jump that looks large is cheaper than a product that cannot say which of its own numbers is real. The same test applies to any product that turns up with two families."
     },
     "_note_owner": "The repository that owns this product's tree. Declared because the paths below are relative to a root that lives in that repo, and a declaration that names paths without an owner leaves two repos claiming the same tree - which is how a copy in one of them went stale unnoticed.",
     "owner": "aethon-desktop",
@@ -785,8 +792,8 @@
   "almahdy": {
     "version_from": null,
     "bump": {
-     "rebuild": [],
-     "_note": "The Al-Mahdi trees are in their own repository; nothing in this one owns the number, so a bump here would be a guess about where it lives."
+      "rebuild": [],
+      "_note": "The Al-Mahdi trees are in their own repository; nothing in this one owns the number, so a bump here would be a guess about where it lives."
     },
     "_note_owner": "The repository that owns this product's tree. Declared because the paths below are relative to a root that lives in that repo, and a declaration that names paths without an owner leaves two repos claiming the same tree - which is how a copy in one of them went stale unnoticed.",
     "owner": "aethongroup/almahdy",
@@ -832,8 +839,8 @@
   "datumhq": {
     "version_from": null,
     "bump": {
-     "rebuild": [],
-     "_note": "The DATUM hub's tree is in its own repository; nothing in this one owns the number."
+      "rebuild": [],
+      "_note": "The DATUM hub's tree is in its own repository; nothing in this one owns the number."
     },
     "owner": "aethongroup/datumhq",
     "site": "https://datumhq.pages.dev",
@@ -868,9 +875,9 @@
   "forge": {
     "version_from": "forge-desk-src/package.json",
     "bump": {
-     "rebuild": [],
-     "stamp": null,
-     "_note": "Checked 2026-12-20: the number lives in the desk package (1.0.47) and forge-desk-src carries its own build step; no web tree in this repository derives from it."
+      "rebuild": [],
+      "stamp": null,
+      "_note": "Checked 2026-12-20: the number lives in the desk package (1.0.47) and forge-desk-src carries its own build step; no web tree in this repository derives from it."
     },
     "_note_owner": "The repository that owns this product's tree. Declared because the paths below are relative to a root that lives in that repo, and a declaration that names paths without an owner leaves two repos claiming the same tree - which is how a copy in one of them went stale unnoticed.",
     "owner": "aethongroup/forge",
@@ -973,8 +980,8 @@
   "eon": {
     "version_from": null,
     "bump": {
-     "rebuild": [],
-     "_note": "EON's site tree lives in aethongroup/eon, not in this repository (web.dir is web/public, which only exists in that checkout), so its number cannot be moved from here."
+      "rebuild": [],
+      "_note": "EON's site tree lives in aethongroup/eon, not in this repository (web.dir is web/public, which only exists in that checkout), so its number cannot be moved from here."
     },
     "_note_owner": "EON's site lives in aethongroup/eon, which is why the paths below are relative to that repo's root and not this one. Declared here rather than in a file beside the tree because this is the one table the tools that need an id read.",
     "_note_version": "EON declares no desktop.dir and no version_from on purpose, and tree-version.sh's SKIP names that. The desktop package is assembled from the live site rather than from a tree in this repository, so the number is asserted by the guard that compares the dispatched version with what the site actually serves - not by a file here, and not by this script reading a URL, which would fail when a deploy is down and pass when the site is wrong the same way the dispatch is. The only version.json for EON in this repository is eon-android-src/www/version.json, the Android payload, and it is not this product's number.",
@@ -1066,15 +1073,15 @@
       }
     },
     "version_from": "sentrix-desk-src/package.json",
-  "bump": {
-   "_note": "What the number reaches, in the order it has to run. Added 2026-12-20 after a bump to 2.2.72 left the phone page under android/sentrix/assets generated from a console that had moved with the number: two release runs died on the same line, and the only reason anyone knew was a red run ten minutes into a build. tools/release/bump-version.mjs runs this list, stamps the web tree, regenerates every generated copy and refuses if they still disagree.",
-   "rebuild": [
-    "node ident-console/build.mjs",
-    "node ident-web/build.mjs",
-    "node tools/release/build-phone-page.mjs"
-   ],
-   "stamp": "ident-web"
-  },
+    "bump": {
+      "_note": "What the number reaches, in the order it has to run. Added 2026-12-20 after a bump to 2.2.72 left the phone page under android/sentrix/assets generated from a console that had moved with the number: two release runs died on the same line, and the only reason anyone knew was a red run ten minutes into a build. tools/release/bump-version.mjs runs this list, stamps the web tree, regenerates every generated copy and refuses if they still disagree.",
+      "rebuild": [
+        "node ident-console/build.mjs",
+        "node ident-web/build.mjs",
+        "node tools/release/build-phone-page.mjs"
+      ],
+      "stamp": "ident-web"
+    },
     "tags": {
       "desktop": [
         "ident-v",
@@ -1151,9 +1158,14 @@
   "datum-tv": {
     "version_from": "datum-tv/web/version.json",
     "bump": {
-     "rebuild": [],
-     "stamp": "datum-tv/web",
-     "_note": "Checked 2026-12-20: the number lives in the web tree itself (1.0.5) and the page's meta build is stamped from that tree, which is what the 1.0.5 deploy did. There is no generator above it, so a bump is the number plus the stamp."
+      "rebuild": [],
+      "stamp": "datum-tv/web",
+      "_note": "Checked 2026-12-20: the number lives in the web tree itself (1.0.5) and the page's meta build is stamped from that tree, which is what the 1.0.5 deploy did. There is no generator above it, so a bump is the number plus the stamp.",
+      "fields": [
+        "version",
+        "versionCode"
+      ],
+      "_fields_note": "SWEPT 2026-12-20. datum-tv/web/version.json carries `versionCode`, the integer encoding of the same number (1.0.6 -> 10006), and datum-tv-parity-check compares it between the live site and the installed app. A bump that moved only `version` would leave the two disagreeing about which number they are on."
     },
     "site": "https://datum-tv.pages.dev",
     "identity_tree": "datum-tv/web",
@@ -1197,5 +1209,6 @@
       ]
     },
     "_note": "The Android edition of DATUM TV, tag datum-tv-android-v<version>. Declared 2026-12-19: 1.0.0, 1.0.1, 1.0.2 and 1.0.4 were built by hand on 16 Dec with no workflow, so this family had no declaration, no identity document in the schema's path and no updater. The version comes from datum-tv-android-src/app/build.gradle (versionName) and the versionCode from the same file, checked against the recorded floor by tools/check-versioncode.py; the workflow refuses a dispatch whose version disagrees with the tree. 1.0.3 was never made and stays absent."
-  }
+  },
+  "_note_fields": "How a number is written down. `bump.fields` lists every field in `version_from` that names the same payload; the first is the number itself and the rest are labels derived from it (a string such as alhayat-room's webVersion, or an integer such as datum-tv's versionCode). Fields not listed here are left alone on purpose - an APK's versionName and sha256 describe a published binary, not the payload being cut. Swept 2026-12-20 across every product with a version_from: alhayat-room and datum-tv name the payload twice; ident, cortex and prism carry only `version` in their source file and derive the rest through their build; lucid and forge could not be checked because their version files are not in the sparse checkout this sweep ran in, and are therefore unverified rather than clean."
 }
