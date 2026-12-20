@@ -92,7 +92,15 @@ on:
     # those runs was a full deploy: forty-odd were queued at once on 2026-12-15 while three lanes
     # pushed. Hourly is the backstop for a rebuild that nothing asked for; the dispatcher remains the
     # fast path.
-    - cron: '23 * * * *'
+
+    # The hourly cron is gone, removed 2026-12-20. Measured with the Actions API over the previous
+    # 24 hours: this workflow ran 221 times - 35 push, 30 release, 16 schedule, and the rest dispatched
+    # by feed-freshness.yml - and each run reads the router across every product and platform, about 300
+    # requests at the check-version-docs rate the router records. The hourly clock was the smallest of
+    # those terms and the only one nobody needed: a feed changes when a release lands, feed-freshness
+    # already dispatches this the moment the live feed is behind, and the daily clock is the backstop for
+    # a rebuild nothing asked for. Two watchers of the same thing is what the hourly cron was, and it was
+    # the one paying for the other's work.
   workflow_dispatch:
     inputs:
       skip_deploy:

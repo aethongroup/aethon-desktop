@@ -41,7 +41,40 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
+
+      # THIS CHECK COSTS ABOUT 230 REQUESTS A PASS - one per route, on each of the two sides - and it was
+      # running 218 times in 24 hours because it follows every successful generation, including the ones
+      # that changed nothing. Measured 2026-12-20 with the Actions API: 218 runs, 99 of them workflow_run
+      # in the first hundred alone, and the router records the pair of checks it runs by name
+      # (check-version-agreement 5,151 requests and check-availability-declarations 1,758 on 19 December).
+      #
+      # A comparison is only worth its requests when the thing being compared moved. The live generation
+      # names its own commit in build.json, so the first step reads that one document: if this workflow has
+      # already compared that build, there is nothing new to compare and it stops here, having spent one
+      # request instead of two hundred and thirty.
+      - name: Which build the live map belongs to
+        id: live
+        run: |
+          set -euo pipefail
+          B=$(curl -fsS https://datum-dl.pages.dev/build.json | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{try{console.log(JSON.parse(d).build||JSON.parse(d).commit||"")}catch(e){console.log("")}})')
+          echo "live build: ${B:-unread}"
+          echo "build=$B" >> "$GITHUB_OUTPUT"
+          # The cache path has to exist for the key to be saved, including on a run that stops early.
+          mkdir -p .vmap-seen && printf '%s\n' "${B:-unread}" > .vmap-seen/build
+      - name: Have we already compared this build?
+        id: seen
+        if: steps.live.outputs.build != ''
+        uses: actions/cache@v4
+        with:
+          path: .vmap-seen
+          key: vmap-${{ steps.live.outputs.build }}
+      - name: Nothing has moved since the last comparison
+        if: steps.live.outputs.build != '' && steps.seen.outputs.cache-hit == 'true'
+        run: |
+          echo "the live map is still build ${{ steps.live.outputs.build }}, which this workflow has already compared; no comparison is owed and no requests were spent on one"
+          echo "SKIP=1" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
+        if: env.SKIP != '1'
         with:
           node-version: '22'
       # Both hosts are public, so this job holds no token and can read nothing else.
@@ -51,13 +84,17 @@ jobs:
       # nobody has watched fail is a check that agrees with itself, which is the defect this whole file
       # exists to catch - so the proof that it can disagree is part of the run, not a note about one.
       - name: The comparison can disagree - it is shown a route it must catch
+        if: env.SKIP != '1'
         run: node tools/release/check-version-agreement.mjs --control
       - name: Every route the feed names answers the same on the static document and on the router
+        if: env.SKIP != '1'
         run: node tools/release/check-version-agreement.mjs
       # The second question, same run: a declaration in tools/release/availability-reasons.json wins over
       # the feed, so one that has outlived its truth overrules a build that exists and the page prints a
       # sentence saying nothing has been published. Nothing compared that table to anything until now.
       - name: The declaration check can disagree - it is shown a false declaration
+        if: env.SKIP != '1'
         run: node tools/release/check-availability-declarations.mjs --control
       - name: Every availability declaration still describes a route the router refuses
+        if: env.SKIP != '1'
         run: node tools/release/check-availability-declarations.mjs
