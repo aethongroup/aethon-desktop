@@ -397,8 +397,19 @@ jobs:
         env:
           HUB_ROUTE: https://datum-dl.pages.dev/version/hub
           HUB_LIVE: https://datum-hub-4o8.pages.dev/build.json
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
         run: |
           set -e
+          # THE WORKER'S COPY OF THE SAME PATH, from the repository variable rather than a literal.
+          # .github/scripts/no-literal-worker-host.mjs rule B: /version/hub is a shimmed path that both
+          # hosts answer, so a workflow that reads it must know where the other copy lives - otherwise a
+          # host move reaches one half of the file and not the other. Rule C: an unset variable is an
+          # empty string, so this refuses by name rather than asking a host that is not there.
+          if [ -z "${DL_WORKER_HOST:-}" ]; then
+            echo "COULD-NOT-RUN: DL_WORKER_HOST is not set, so the Worker's copy of this path has no host and the two copies were not compared."
+            exit 3
+          fi
+
           # This job owns the page's version document: it is the only lane that knows the version at the
           # moment the version exists, so it is the only lane allowed to write it. It used to stamp
           # needs.version.outputs.version before the release leg had published, which is how the page
@@ -545,8 +556,19 @@ jobs:
         env:
           HUB_ROUTE: https://datum-dl.pages.dev/version/hub
           HUB_LIVE: https://datum-hub-4o8.pages.dev/build.json
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
         run: |
           set -e
+          # THE WORKER'S COPY OF THE SAME PATH, from the repository variable rather than a literal.
+          # .github/scripts/no-literal-worker-host.mjs rule B: /version/hub is a shimmed path that both
+          # hosts answer, so a workflow that reads it must know where the other copy lives - otherwise a
+          # host move reaches one half of the file and not the other. Rule C: an unset variable is an
+          # empty string, so this refuses by name rather than asking a host that is not there.
+          if [ -z "${DL_WORKER_HOST:-}" ]; then
+            echo "COULD-NOT-RUN: DL_WORKER_HOST is not set, so the Worker's copy of this path has no host and the two copies were not compared."
+            exit 3
+          fi
+
           NOW=$(date +%s)
           PAGE=$(curl -sS --max-time 20 "$HUB_LIVE?x=$NOW" | python3 -c "import json,sys;print(json.load(sys.stdin).get('version',''))" 2>/dev/null || true)
           FEED=""
