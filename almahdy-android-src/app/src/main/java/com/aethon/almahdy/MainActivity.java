@@ -127,6 +127,8 @@ public class MainActivity extends Activity {
     private volatile boolean contentReady;
     /** One opening per launch, whoever ends it: the page's signal, or the cap. */
     private volatile boolean revealed;
+    /** One mark stamp per launch, so a later commit cannot overwrite the opening's own moment. */
+    private volatile boolean markLogged;
     /** Gate hook: a launch that must behave like a page which never signals, to prove the cap. */
     private volatile boolean ignoreContentReady;
     /**
@@ -273,6 +275,27 @@ public class MainActivity extends Activity {
                     }
                 }
             });
+        }
+
+        /**
+         * The opening mark's first paint, stamped on the app's own clock.
+         *
+         * The page already says when it painted the mark, but it says it in performance.now(), and the
+         * wrapper's reveal is logged on elapsedRealtime - two clocks, so a row that subtracted one from
+         * the other would measure the clocks, not the opening. The moment is stamped here instead, on
+         * the same clock as the reveal, and it is stamped in every build rather than behind the gate's
+         * fade-enabled flag: a marker the gate can arm out of existence is a marker that reads NOT
+         * MEASURED on the one run that needed it. Measured 2026-12-20: the row this is for could not be
+         * judged at all on API 31+ (no cover of ours for SurfaceFlinger to watch) and could not be
+         * photographed on API 30 (the strip's frames were 4140 ms apart on a shared runner), so it now
+         * compares two instants the app wrote about itself and needs no frame capture.
+         */
+        @JavascriptInterface
+        public void markPainted() {
+            if (markLogged) return;
+            markLogged = true;
+            Log.i(TAG, "mark: the opening mark is first drawn ms=" + (SystemClock.uptimeMillis() - createdMs)
+                    + " clock=elapsedRealtime at=" + SystemClock.elapsedRealtime());
         }
 
         /**
