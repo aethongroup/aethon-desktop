@@ -8,8 +8,10 @@ did not answer as an API" about a deploy that was never tested. A per-repo check
 
 Two rules, the same two:
 
-  cross-repo-copy     a file in another repository whose name is a shared gate script's. Identical or already
-                      drifted, it is a copy, and the fix is to call the shared file.
+  cross-repo-copy     a file in another repository whose name is a shared gate script's and whose code is
+                      still that script's. Identical, it is a verified mirror; drifted, it is a copy whose
+                      fix is to call the shared file. A file at a shared path that shares almost none of
+                      the canonical's code is a different program, and is reported as a note, not a finding.
   absent-tool-exit-N  a gate script whose missing-tool branch exits with anything but 3. A missing binary is
                       could-not-run; exit 1 blames the product and exit 0 claims a pass.
 
@@ -135,6 +137,45 @@ def canonical_basenames(tree):
         if p.startswith(SHARED_DIRS) and p.endswith(SHARED_EXT):
             out.setdefault(p.rsplit('/', 1)[-1], p)
     return out
+
+
+COPY_SHARE = 0.5
+
+
+def code_lines(text):
+    """A file's code, one stripped line at a time, comments and blank lines dropped."""
+    out = []
+    for line in (text or '').splitlines():
+        s = line.strip()
+        if not s or s.startswith('#') or s.startswith('//') or s.startswith('*') or s.startswith('/*'):
+            continue
+        out.append(s)
+    return out
+
+
+def shared_share(theirs, canon_text):
+    """How much of THEIR code appears in the canonical file's, as a fraction of theirs.
+
+    THE RULE COMPARES WHAT A FILE DOES, NOT WHERE IT LIVES. It used to call any file at a shared
+    gate-script path whose bytes differed a drifted copy, which is wrong in both directions: it
+    reported a different program as debt, and its message ("a copy that has drifted") told a lane to
+    re-vendor a file that is not the same file. Measured 2026-12-20 over the 16 pairs the byte rule
+    reported: every genuine drift shared at least 71% of its code lines with the canonical file
+    (prism perm-audit and window-dots 100%, eon lint-defaulted-inputs 99%, orion-web commit-record 96%,
+    forge assert-pages-api 96%, prism stamp-build 93%), while the three that are different programs at
+    a shared path shared 17%, 4% and 1% - site-datum's tools/ci/record-deployment.mjs takes --url,
+    asks the Pages project for the deployment id and writes its own record, while the canonical takes
+    --deployment-id and appends to the shared surface-deployments.jsonl. Nothing landed between 18%
+    and 71%, so the line sits at half.
+
+    It is a share of THEIRS, not a symmetric score: a copy that dropped a prelude is still a copy, and
+    the canonical file growing must not turn an old vendored copy into a different program.
+    """
+    a = set(code_lines(theirs))
+    if not a:
+        return 0.0
+    b = set(code_lines(canon_text))
+    return len(a & b) / float(len(a))
 
 
 def absent_tool(path, text):
@@ -355,14 +396,22 @@ def scan(api, only=None):
                 # whatever it said. A comparison against the wrong side of the pair always agrees.
                 canon_text = canon_files.get(canon[base])
                 same = text == canon_text
+                share = shared_share(text, canon_text)
                 if same:
                     NOTES.append('%s %s mirrors %s byte for byte (sha256 %s)' % (repo, path, canon[base], hashlib.sha256(text.encode()).hexdigest()[:16]))
+                elif share < COPY_SHARE:
+                    # A DIFFERENT PROGRAM AT A SHARED PATH IS NOT DEBT. Reported, because a rule that
+                    # goes quiet about a file it read is indistinguishable from a rule that missed it,
+                    # but not as a finding: nobody owes a fix for two scripts that share a name.
+                    NOTES.append('%s %s is not a copy of %s: they share %d%% of this file\'s code lines, so it is a different program at a shared path' % (
+                        repo, path, canon[base], round(100 * share)))
                 else:
                     findings.append({'repo': repo, 'path': path, 'line': 0, 'rule': 'cross-repo-copy',
-                                     'text': 'a copy of %s that has drifted: sha256 %s here, %s there' % (
+                                     'text': 'a copy of %s that has drifted: sha256 %s here, %s there, and it still shares %d%% of its code lines with the canonical file' % (
                                          canon[base],
                                          hashlib.sha256(text.encode()).hexdigest()[:16],
-                                         hashlib.sha256((canon_text or '').encode()).hexdigest()[:16])})
+                                         hashlib.sha256((canon_text or '').encode()).hexdigest()[:16],
+                                         round(100 * share))})
             for f in absent_tool(path, text) + token_writes(path, text) + release_mutations(path, text):
                 f['repo'] = repo
                 findings.append(f)
@@ -384,13 +433,23 @@ def report(findings, unreadable, scanned):
 
 
 def self_test():
-    canon_gate = '#!/bin/sh\nbash tools/ci/require-binaries.sh --no-install curl || { echo "FAIL: no curl"; exit 3; }\n'
+    canon_gate = '#!/bin/sh\nset -eu\nbash tools/ci/require-binaries.sh --no-install curl jq || { echo "FAIL: no curl"; exit 3; }\nfor p in "$@"; do\n  curl -fsS "$p"\ndone\n'
     org = {
         CANON: {'tools/release/assert-pages-api.sh': canon_gate, 'tools/ci/require-binaries.sh': '#!/bin/sh\nexit 3\n'},
         'aethongroup/clean': {'tools/deploy.sh': '#!/bin/sh\necho "GATE: ok"\n'},
-        'aethongroup/copied': {'tools/release/assert-pages-api.sh': '#!/bin/sh\nset -eu\ncurl "$1"\n'},
+        # THE HISTORICAL DEFECT, EXACTLY: a vendored copy that dropped the require-binaries prelude, so a
+        # runner without curl makes its deploy report an API failure for a check that never ran. Same
+        # program, drifted, and still a finding.
+        'aethongroup/copied': {'tools/release/assert-pages-api.sh': '#!/bin/sh\nset -eu\nfor p in "$@"; do\n  curl -fsS "$p"\ndone\n'},
         # The same file, byte for byte, in a second repository: a verified mirror, not a finding.
         'aethongroup/mirrored': {'tools/release/assert-pages-api.sh': canon_gate},
+        # Half of this file's code lines still appear in the canonical one: drifted, and still a copy.
+        # This is the boundary case above the line, so the line is proved from both sides.
+        'aethongroup/halfcopied': {'tools/release/assert-pages-api.sh': '#!/bin/sh\nset -eu\nfor p in "$@"; do\n  wget -q "$p"\n  echo done\ndone\n'},
+        # A DIFFERENT PROGRAM AT A SHARED PATH: this is site-datum's tools/ci/record-deployment.mjs on
+        # 2026-12-20 - a real file, in a real repository, doing a real job that is not the canonical's.
+        # It is a note, never a finding, and re-vendoring the canonical over it would break its deploy.
+        'aethongroup/otherprog': {'tools/release/assert-pages-api.sh': '#!/usr/bin/env node\nconst fs = require("fs");\nfs.writeFileSync("x.json", JSON.stringify({ ok: true }));\n'},
         'aethongroup/exit1': {'tools/gate.sh': '#!/bin/sh\ncommand -v magick >/dev/null || { echo "FAIL: no ImageMagick"; exit 1; }\n'},
         'aethongroup/exit3': {'tools/gate.sh': '#!/bin/sh\ncommand -v magick >/dev/null || { echo "COULD-NOT-RUN: no ImageMagick"; exit 3; }\n'},
         # A guard that exits 3 by calling a helper is a guard that exits 3. Until 'cannot' was in
@@ -438,12 +497,15 @@ def self_test():
     findings, unreadable, scanned = scan(Fixture(org))
     got = sorted((f['repo'].split('/')[-1], f['rule']) for f in findings)
     want = [('copied', 'cross-repo-copy'), ('exit1', 'absent-tool-exit-1'), ('phrase-verdict', 'absent-tool-exit-3'),
+            ('halfcopied', 'cross-repo-copy'),
             ('markempty', 'release-mutation-marker-empty'), ('mutated', 'release-mutation-without-guard'),
             ('tagmoved', 'tag-ref-force-moved')]
     want = sorted(want)
     # 'mirrored' is deliberately absent from want: an identical copy is a verified mirror, and only a
-    # copy whose digest differs is a finding.
-    ok = got == want and not unreadable and scanned == len(org)
+    # copy whose code still is the canonical's is a finding. 'otherprog' is absent for the other reason:
+    # it shares no code with the canonical file, so it is a different program at a shared path.
+    noted = any('otherprog' in n and 'different program' in n for n in NOTES)
+    ok = got == want and not unreadable and scanned == len(org) and noted
     print('  planted org  %s  %s' % (got, 'ok' if ok else 'FAILED (wanted %s)' % want))
     # THE KEY. The same defect re-spelled and re-labelled is the same debt, and a baseline that reads it as
     # new churns every time a lane renames a job or writes the token the other way round. On 2026-12-15 one
