@@ -140,6 +140,30 @@ export class Room {
     return new Response(JSON.stringify({ name }), { headers: this.cors(json) });
   }
 
+  /* WHO MAY ANSWER ENQUIRIES, decided here and only here. What the role unlocks is an inbox of people
+     talking to the centre on WhatsApp, Messenger and Instagram, so a role kept on the device would be a
+     role a student could set. AH_STAFF is "name=role" pairs in the Worker's own environment -
+     "منة=teacher,أ. محمد=admin" - and everyone not named there is a student, which is what every account
+     has been until now, so nothing changes for a single student.
+     AH_MAKTAB says whether this Worker actually serves the inbox's routes and assets. Until it does, the
+     room must not draw a frame pointing at nothing: the chat stays, and the office does not appear. */
+  roleOf(name) {
+    const raw = String((this.env && this.env.AH_STAFF) || "");
+    const want = String(name || "").trim();
+    for (const pair of raw.split(",")) {
+      const i = pair.lastIndexOf("=");
+      if (i < 0) continue;
+      const n = pair.slice(0, i).trim();
+      const r = pair.slice(i + 1).trim().toLowerCase();
+      if (n && n === want && (r === "admin" || r === "teacher")) return r;
+    }
+    return "student";
+  }
+
+  officeServed() {
+    return String((this.env && this.env.AH_MAKTAB) || "") === "1";
+  }
+
   /* accounts: a name and a PIN, hashed, and the progress that belongs to them */
   async hash(salt, pin) {
     const data = new TextEncoder().encode(salt + "|" + pin);
@@ -164,12 +188,13 @@ export class Room {
       const acc = { name, salt, hash: await this.hash(salt, pin), token, progress: {}, view: {} };
       await this.ctx.storage.put(key, acc);
       await this.ctx.storage.put("tok:" + token, name);
-      return new Response(JSON.stringify({ ok: true, created: true, token, name, progress: {}, view: {}, pic: null, picAt: 0 }), { headers: this.cors(json) });
+      return new Response(JSON.stringify({ ok: true, created: true, token, name, role: this.roleOf(name), office: this.officeServed(), progress: {}, view: {}, pic: null, picAt: 0 }), { headers: this.cors(json) });
     }
     if (!existing) return new Response(JSON.stringify({ ok: false, error: "no_account" }), { headers: this.cors(json) });
     if (existing.hash !== (await this.hash(existing.salt, pin)))
       return new Response(JSON.stringify({ ok: false, error: "wrong_pin" }), { headers: this.cors(json) });
     return new Response(JSON.stringify({ ok: true, token: existing.token, name: existing.name,
+      role: this.roleOf(existing.name), office: this.officeServed(),
       progress: existing.progress || {}, view: existing.view || {},
       pic: (existing.pic && existing.pic.data) || null, picAt: (existing.pic && existing.pic.at) || 0 }),
       { headers: this.cors(json) });
@@ -216,6 +241,7 @@ export class Room {
     const name = await this.ctx.storage.get("tok:" + String(url.searchParams.get("token") || ""));
     const acc = name ? await this.ctx.storage.get("acc:" + String(name).toLowerCase()) : null;
     return new Response(JSON.stringify({ ok: !!acc, name: acc ? acc.name : null,
+      role: acc ? this.roleOf(acc.name) : null, office: this.officeServed(),
       progress: acc ? acc.progress : null, view: acc ? (acc.view || {}) : null,
       pic: acc && acc.pic ? acc.pic.data : null, picAt: acc && acc.pic ? acc.pic.at : 0 }),
       { headers: this.cors(json) });

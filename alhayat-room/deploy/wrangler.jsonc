@@ -4,6 +4,12 @@
   "main": "src/index.js",
   "compatibility_date": "2025-09-01",
   "assets": { "directory": "./public", "binding": "ASSETS" },
+  // THE OFFICE IS OFF UNTIL ITS ROUTES ARE THERE. AH_MAKTAB is read by the Room object: "1" means this
+  // Worker serves the inbox's assets and API, and the room may draw the staff view in its chat section. It
+  // ships as "0" because the routes do not exist yet, so the section cannot point a frame at nothing.
+  // AH_STAFF is NOT here: the names of the people who may open the inbox are a secret, set with
+  // `wrangler secret put AH_STAFF` as "name=role" pairs, so they are not committed to a repository.
+  "vars": { "AH_MAKTAB": "0" },
   "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
   "observability": { "enabled": true }
