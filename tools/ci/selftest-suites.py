@@ -251,8 +251,22 @@ def verdict(found, record, timeout, runner=run_suite):
         lines.append('  FAIL %s' % p)
     if failed or problems:
         return 1, lines
-    if couldnot:
+    # A COULD-NOT-RUN IS ACCEPTABLE ONLY WHEN THE RECORD ALREADY SAYS WHY. This job's own name is the
+    # contract - "every self-test in the tree runs, or the record says why it cannot" - and until
+    # 2026-12-20 it exited 3 on any could-not-run, which made it red every run for
+    # tools/ci/site-deploy-promote-test.sh: a script that refuses because a product is not checked out
+    # in this tree, with the reason printed and correct. A job that is always red is a job nobody reads,
+    # and the could-not-run was never the thing that needed fixing.
+    #
+    # The distinction is the record, not the exit code: a suite that could not run and IS in the skip
+    # bucket has a stated reason, so the run is green and says so in its output. One that could not run
+    # and is NOT in the record is exactly the silent inability this sweep exists to catch - missing
+    # Pillow, a missing interpreter - and it still exits 3.
+    unrecorded = [(p, said) for p, said in couldnot if p not in skip]
+    if unrecorded:
         return 3, lines
+    if couldnot:
+        lines.append('  every could-not-run above is in the record with its reason, so nothing here is unmeasured silently')
     return 0, lines
 
 
@@ -332,6 +346,19 @@ def self_test():
                                  lambda p, t: (0, ''))
             if code != 1 or 'now has one' not in '\n'.join(text):
                 bad += 1; print('  WRONG a declared gate that gained a case: wanted red asking for the record to move')
+            # A could-not-run that the record already explains is not a red, and one it does not is. The two
+            # directions are the whole point of the rule: an inability with a stated reason is the record
+            # doing its job, an inability without one is the silence this sweep exists to break.
+            code, text = verdict(['x.sh'], {'runs': ['x.sh'], 'skip': {'x.sh': 'the product is not checked out'},
+                                            'unread_named': [], 'nocase': {'named': [], 'owners': {}}}, 5,
+                                 lambda p, t: (3, 'COULD-NOT-RUN: no deploy script here'))
+            if code != 0 or 'is in the record with its reason' not in '\n'.join(text):
+                bad += 1; print('  WRONG a could-not-run the record explains: wanted green saying it is recorded')
+            code, text = verdict(['x.sh'], {'runs': ['x.sh'], 'skip': {}, 'unread_named': [],
+                                            'nocase': {'named': [], 'owners': {}}}, 5,
+                                 lambda p, t: (3, 'COULD-NOT-RUN: no deploy script here'))
+            if code != 3:
+                bad += 1; print('  WRONG a could-not-run the record does not explain: wanted exit 3')
             os.remove(os.path.join(tmp, 'tools', 'ci', 'fixture-coverage.json'))
             code, text = verdict(['x.sh'], {'runs': ['x.sh'], 'skip': {}, 'unread_named': [],
                                             'nocase': {'named': []}}, 5, lambda p, t: (0, ''))
@@ -346,7 +373,7 @@ def self_test():
         return 1
     print('SELF-TEST PASS: the declared sets are green and the counts are printed on the green line; a script in no '
           'bucket, a declared script that has gone, and an unread count that fell without the record moving are all '
-          'findings; a failing suite is exit 1 naming it, a suite that could not run is exit 3 naming it; a run '
+          'findings; a failing suite is exit 1 naming it, a suite that could not run is exit 3 naming it unless the record already explains it, in which case the run is green and says so; a run '
           'that executed nothing says so in numbers rather than reading as a pass; and the gates with no case are '
           'their own number - declared with an owner, red when one arrives unnamed, red when one gains a case and '
           'the record does not move, and red when the coverage record itself cannot be read')
