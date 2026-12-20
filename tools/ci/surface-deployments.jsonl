@@ -581,3 +581,4 @@
 {"surface":"datum-dl","deployment_id":"189f7ed2-1c74-4815-805d-d39ba86c9829","commit":"3d9bdc225afef57ce57db7d19744e7ed38c614ed","run_id":50663353153,"workflow":"downloads-page.yml","at":"2026-12-20T18:48:46.902Z"}
 {"surface":"datum-dl","deployment_id":"4d008a25-503d-4d1a-83db-2a65a1e9b7f5","commit":"54b67e9769e69a9d9c9fc2079fe148887d36eebe","run_id":50663682202,"workflow":"downloads-page.yml","at":"2026-12-20T18:52:59.106Z"}
 {"surface":"datum-dl","deployment_id":"ccfe7efa-c9db-4906-992d-07b35b51e072","commit":"0dc1e4dcdd64ede9225f1f024a04bfdddda24468","run_id":50663760867,"workflow":"downloads-page.yml","at":"2026-12-20T18:59:55.295Z"}
+{"surface":"datum-dl","deployment_id":"a662aafc-389d-4d6a-b313-e7fc2770f4a5","commit":"3b0c08ff2fb081b564db4d38f4fd51ef76e3380a","run_id":50663934473,"workflow":"downloads-page.yml","at":"2026-12-20T19:04:28.120Z"}
