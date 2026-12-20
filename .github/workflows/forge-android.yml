@@ -477,7 +477,15 @@ jobs:
           grep -q "versionCode='$VCODE'" /tmp/badging.txt || { echo "FAIL: the APK's versionCode is not $VCODE, the code the tree declares"; exit 1; }
           echo "-- permissions in the built APK:"
           "$AAPT" dump permissions "$APK" | sed -n '1,20p'
-          python3 tools/release/perm-audit.py "$APK" | tee /tmp/perms.txt
+          # THE VERDICT IS THE AUDIT'S, NOT tee's. As a pipeline this step's status was tee's, so a refused
+          # permission set would have read green with the refusal sitting in the log. The status is taken into a
+          # variable first and the text is still shown.
+          set +e
+          python3 tools/release/perm-audit.py "$APK" > /tmp/perms.txt
+          PERM_RC=$?
+          set -e
+          cat /tmp/perms.txt
+          [ "$PERM_RC" = "0" ] || { echo "FAIL: the permission audit refused this APK (exit $PERM_RC)"; exit 1; }
 
       - name: The page inside the APK is the payload's page, read from the APK's own bytes
         # "WHAT DOES THIS APK CARRY" IS A BYTE QUESTION, NOT A DEVICE QUESTION. Until now the only thing

@@ -134,12 +134,6 @@
    "why": "the pipeline reads awk's status, not sha256sum's"
   },
   {
-   "file": ".github/workflows/forge-android.yml",
-   "line": 480,
-   "text": "python3 tools/release/perm-audit.py \"$APK\" | tee /tmp/perms.txt",
-   "why": "the pipeline reads tee's status, not python3's"
-  },
-  {
    "file": ".github/workflows/forge-desktop2.yml",
    "line": 247,
    "text": "test -f \"$PAGE\" || { echo \"FAIL: the package carries no app/index.html at $PAGE\"; find \"$RES\" -name index.html | head -5; exit 1; }",
