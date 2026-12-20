@@ -50,7 +50,10 @@ LAYERS = ("launcher", "round", "foreground", "monochrome")
 PRODUCTS = {
     "forge":    {"res": "forge-android-src/res",                     "mark": "brand"},
     "ident":    {"res": "android/sentrix/res",                       "mark": "brand", "brand": "sentrix"},
-    "alhayat":  {"res": "alhayat-android-src/app/src/main/res",      "mark": "self"},
+    # Al-Hayat and Al-Hayat Room both carry the centre's own seal, so both derive from the
+    # same brand mark rather than from whatever foreground happened to be in the tree.
+    "alhayat":  {"res": "alhayat-android-src/app/src/main/res",      "mark": "brand", "brand": "alhayat"},
+    "alhayat-room": {"res": "alhayat-room-android-src/app/src/main/res", "mark": "brand", "brand": "alhayat"},
     "almahdy":  {"res": "almahdy-android-src/app/src/main/res",      "mark": "self"},
     "cortex":   {"res": "cortex-android-src/app/src/main/res",       "mark": "brand"},
     "eon":      {"res": "eon-android-src/android/app/src/main/res",  "mark": "brand"},
