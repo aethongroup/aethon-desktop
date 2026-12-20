@@ -178,7 +178,13 @@ const probe = await ev(`
     /* The same construct carries every other surface in the app, so the question is not only about this
        sheet: if one color-mix value is dropped on this WebView, the composer and the top bar are the next
        two a person looks at. Read them here, while the run is already paid for. */
-    out.paint = { composer: paint('.composer'), topbar: paint('.topbar'), toolsMenu: paint('.tools-menu'), activeTab: paint('.tab.active') };
+    out.paint = { composer: paint('.composer'), topbar: paint('.topbar'), toolsMenu: paint('.tools-menu'), activeTab: paint('.tab.active'),
+      /* The surfaces a person actually looks at, so "color-mix does not compute here" can be answered for the
+         screen rather than for the five elements a probe happened to name. A missing one reads 'absent', which
+         is a fact about the state, not a pass. */
+      bubble: paint('.bubble'), voiceRow: paint('#voiceList .voice-row'), tabIdle: paint('#settingsTabs .tab'),
+      tabBody: paint('#settings .tab-body:not([hidden])'), sendBtn: paint('.send-btn'), msgMeta: paint('.msg-meta'),
+      sheetHead: paint('#settings .sheet-head') };
     const root = getComputedStyle(document.documentElement);
     out.vars = { bg: root.getPropertyValue('--bg').trim(), bg2: root.getPropertyValue('--bg2').trim(), panel2: root.getPropertyValue('--panel2').trim() };
     out.ua = navigator.userAgent;
