@@ -1001,3 +1001,9 @@ html[data-theme="light"] .ws .ws-hl .cm{color:#5D7280}
 html[data-theme="light"] .ws .ws-ta{caret-color:#1F2A3A}
 html[data-theme="light"] .ws .ws-bar .run{color:var(--accent-strong);border:1px solid rgba(15,95,85,.28)}
 html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
+
+/* THE OFFICE FILLS THE SECTION. The inbox is a whole surface of its own inside the frame, so the frame is
+   given a real height - a section inside a scrolling view has none to inherit, and an iframe with no
+   height collapses to a hairline. The ground behind it is the room's own colour, so a slow load shows the
+   room's dark ground instead of a white sheet, which is the flash he would see on a phone. */
+.office iframe{width:100%;height:calc(100dvh - 214px);min-height:420px;border:0;display:block;background:var(--bg)}

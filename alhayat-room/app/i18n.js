@@ -3,6 +3,7 @@ window.I18N = {
   ar: {
     dir: 'rtl',
     nav_room: 'الغرفة', nav_subjects: 'المواد', nav_code: 'الكود', nav_progress: 'تقدمي', nav_settings: 'الإعدادات',
+    office: 'المكتب', office_hint: 'رسايل الطلاب من واتساب وفيسبوك وانستجرام',
     code_hint: 'اختار لغة، اكتب، وشوف النتيجة', output: 'النتيجة', error: 'الخطأ', preview: 'النتيجة على الشاشة',
     running: 'بيشتغل…', no_output: 'لسه مفيش نتيجة، دوس تشغيل',
     out_above: 'النتيجة ظاهرة في اللوحة اللي فوق', out_none: 'الكود اشتغل ومطبعش أي حاجة', out_error_below: 'الكود وقف بخطأ — التفاصيل تحت',
@@ -71,6 +72,7 @@ window.I18N = {
   en: {
     dir: 'ltr',
     nav_room: 'Room', nav_subjects: 'Subjects', nav_code: 'Code', nav_progress: 'Progress', nav_settings: 'Settings',
+    office: 'Office', office_hint: 'Student enquiries from WhatsApp, Messenger and Instagram',
     code_hint: 'Pick a language, write, see the output', output: 'Output', error: 'Error', preview: 'Preview',
     running: 'Running…', no_output: 'Nothing run yet. Press Run',
     out_above: 'The result is shown in the panel above', out_none: 'The code ran and printed nothing', out_error_below: 'The code stopped with an error — details below',

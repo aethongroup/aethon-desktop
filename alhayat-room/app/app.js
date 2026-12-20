@@ -50,6 +50,8 @@ const state = {
   room: { connected: false, people: [], messages: [], me: null, beat: null,
           sharer: null, sharing: false, micOn: false, remote: false, note: null, degraded: false },
   authMode: LS.get("ah.authMode", "login"),
+  role: LS.get("ah.role", "student"),     // decided by the server, never by the device
+  office: LS.get("ah.office", false),     // the server says whether the inbox routes are actually served
   view: SCREEN_OK ? {} : LS.get("ah.view", {}),   // a named screen starts at the top; the saved scroll belongs to the section he was in
   pic: LS.get("ah.pic", null),            // his picture: the device keeps it, the account owns it
   picAt: LS.get("ah.picAt", 0),
@@ -508,6 +510,23 @@ function connect() {
   }, 15000);
 }
 
+/* THE OFFICE IS THE CHAT SECTION, SEEN BY THE PEOPLE WHO ANSWER. Al-Hayat's chat is students talking to
+   each other and watching each other's code, and it stays exactly that for every student: this only
+   decides what a teacher or an admin sees in the same place. Two gates, and both must be open. The role
+   comes from the server, because a flag kept on the device would put a student one tap from other
+   people's conversations; and the assets have to be served, because a frame pointing at routes that are
+   not there is worse than no section at all. When either gate is shut, the chat is drawn as it always
+   was and nothing of a student's is taken away. */
+const isStaff = () => state.role === "admin" || state.role === "teacher";
+const officeOpen = () => isStaff() && !!state.office;
+function officeSection() {
+  const src = "maktab/?embed=1&lang=" + encodeURIComponent(state.lang) + "&theme=" + encodeURIComponent(resolvedTheme());
+  return `<section class="sect office">
+    <div class="sect-h"><h2>${t("office")}</h2><span>${t("office_hint")}</span></div>
+    <iframe id="office" src="${src}" title="${t("office")}" loading="eager"></iframe>
+  </section>`;
+}
+
 function viewRoom() {
   const vals = [1, 4, 9, 16, 25];
   return `
@@ -559,7 +578,7 @@ function viewRoom() {
     ${state.room.note ? `<div class="why" style="color:var(--danger)">${state.room.note}</div>` : ""}
   </section>
 
-  <section class="sect">
+  ${officeOpen() ? officeSection() : `<section class="sect">
     <div class="sect-h"><h2>${t("chat")}</h2><span>${state.room.messages.length}</span></div>
     <div id="chat">${state.room.messages.length
       ? state.room.messages.map((m) => {
@@ -568,7 +587,7 @@ function viewRoom() {
         }).join("")
       : `<div class="pn" style="margin-top:6px">${t(state.room.connected ? "chat_empty" : "room_offline")}</div>`}</div>
     <div class="comp"><input id="msg" placeholder="${t("type_msg")}"><button class="send" id="sendBtn">${I.send}</button></div>
-  </section>`;
+  </section>`}`;
 }
 
 
@@ -805,6 +824,10 @@ async function syncAccount() {
       LS.set("ah.token", d.token);
       LS.set("ah.pending", null);
       LS.set("ah.name", d.name);
+      state.role = d.role === "admin" || d.role === "teacher" ? d.role : "student";
+      LS.set("ah.role", state.role);
+      state.office = !!d.office;
+      LS.set("ah.office", state.office);
       state.progress = d.progress || state.progress || {};
       if (d.view && typeof d.view === "object") { state.view = mergeView(state.view, d.view); LS.set("ah.view", state.view); }
       LS.set("ah.progress", state.progress);
@@ -1485,6 +1508,10 @@ async function resolveIdentity() {
       reached = true;
       if (d && d.ok) {
         LS.set("ah.name", d.name);
+        state.role = d.role === "admin" || d.role === "teacher" ? d.role : "student";
+        LS.set("ah.role", state.role);
+        state.office = !!d.office;
+        LS.set("ah.office", state.office);
         state.progress = d.progress || {};
         LS.set("ah.progress", state.progress);
         adoptPic(d.pic, d.picAt);
