@@ -3004,7 +3004,19 @@ jobs:
         run: |
           set -uo pipefail
           rc=0
-          sh tools/deploy.sh || rc=$?
+          # THE STEP'S OWN OUTPUT IS WRITTEN DOWN BEFORE IT EXITS. Measured 2026-12-20, run 50601274041:
+          # this step failed and the job reported "the site deploy failed and left no log in
+          # .../deploy-logs, so the reason is not on this runner either" - because the deploy writes a log
+          # only when it gets far enough to open one, and a deploy that dies early takes its reason with it
+          # when the runner is torn down. So the step tees everything it prints into that directory itself:
+          # whatever tools/deploy.sh does or does not write, the artifact upload below always has the
+          # step's own output, and the next failure is readable instead of re-runnable.
+          mkdir -p "${DEPLOY_LOG_DIR}"
+          STEP_LOG="${DEPLOY_LOG_DIR}/deploy-step.log"
+          # No `||` here on purpose: PIPESTATUS has to be read on the line after the pipeline, and an
+          # `||` in between is the classic way to read the wrong element of it.
+          sh tools/deploy.sh 2>&1 | tee "$STEP_LOG"
+          rc=${PIPESTATUS[0]}
           if [ "$rc" -ne 0 ]; then
             log=$(ls -t "${DEPLOY_LOG_DIR}"/*.log 2>/dev/null | head -1 || true)
             if [ -n "${log:-}" ]; then
