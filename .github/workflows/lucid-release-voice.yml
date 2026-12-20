@@ -86,6 +86,13 @@ jobs:
         with:
           api-level: ${{ inputs.api_level }}
           target: ${{ inputs.target }}
+          # The composite action launches with -noaudio, and this gate's whole question is whether a track
+          # from the app's uid is running. On a guest with no audio device the answer is the same whatever
+          # the app does, which makes the gate's verdict a statement about the emulator. Same line as the QA
+          # gate: give the guest the device a phone has. -allow-host-audio is the input half; ORION's gate
+          # records the split on run 48311891393 (camera passed, microphone came back NotReadableError).
+          audio: true
+          extra-emulator-options: -allow-host-audio
           script: "set +e; timeout 900 bash lucid-android-src/gate/release-voice-audio.sh \"$APK\" \"$OUT\"; rc=$?; exit \"$rc\""
       - name: Keep the evidence, whatever happened
         if: always()
