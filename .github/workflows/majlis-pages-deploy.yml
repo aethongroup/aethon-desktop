@@ -69,8 +69,20 @@ jobs:
           # The name is asserted too: this deploys to the script that serves the product, and a config whose
           # name is majlis-rooms-live is deployed under --name so it lands on the host and not on a sibling.
           grep -q '"name": "majlis-rooms-live"' "$ENTRY" || { echo "FAIL: $ENTRY does not name majlis-rooms-live as its own script"; exit 1; }
-          echo "deploying $ENTRY as majlis-rooms"
-          npx --yes wrangler@3 deploy --config "$ENTRY" --name majlis-rooms 2>&1 | tail -20
+          # THE SCRIPT NAME WAS WRONG, and it is why this workflow could deploy green and change nothing a
+          # person reads. Measured 2026-12-20: the account carries both majlis-rooms (created 12-15, last
+          # written 12-17) and majlis-rooms-live (created 12-15, last written 12-19), and in the 19-20
+          # December window majlis-rooms-live took 968 requests while majlis-rooms took none. The page's own
+          # version.json names majlis-rooms-live as its API. So --name majlis-rooms was publishing to a
+          # script nobody calls, while the live one could only be written by hand - which is what has been
+          # happening, because the repository that owns the right path cannot run its own Actions.
+          #
+          # The tree already carries the correct deploy: tools/deploy-worker.sh asserts the entry exports
+          # Room, asserts the config names majlis-rooms-live, deploys under that name, and then reads the
+          # served bundle back to prove what is live. A workflow that writes its own wrangler command is a
+          # second implementation of that, and this one had drifted from it. So it calls the tree's script.
+          echo "deploying through the tree's own script: tools/deploy-worker.sh (majlis-rooms-live)"
+          tools/deploy-worker.sh
       - name: Ask the host which build it is
         # The point of this deploy: /version/web.json answered the SPA's HTML before it, because the catch-all
         # rewrite answers every unknown path. It answers the deployment's own version.json now, and this says
@@ -78,7 +90,7 @@ jobs:
         run: |
           set -uo pipefail
           for i in 1 2 3 4 5 6; do
-            BODY=$(curl -sS "https://majlis-rooms.aethongroup.workers.dev/version/web.json" || true)
+            BODY=$(curl -sS "https://majlis-rooms-live.aethongroup.workers.dev/version/web.json" || true)
             case "$BODY" in
               *'"build"'*) echo "$BODY" | cut -c1-400; echo; echo "PASS: the host serves the version document"; exit 0 ;;
             esac
