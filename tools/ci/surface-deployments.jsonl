@@ -529,3 +529,4 @@
 {"surface":"datum-dl","deployment_id":"e7a0fc7f-16cc-4cb1-a4ff-5c57e30dd973","commit":"2e089d42ebf1589a56c8cc28e876e617a2022ca3","run_id":50631641801,"workflow":"downloads-page.yml","at":"2026-12-20T14:00:52.343Z"}
 {"surface":"datum-dl","deployment_id":"2a5b2097-3735-4a4d-8e68-d0dc33000e31","commit":"f73a745c1fa3675800ac5300c1f92a1917baf66e","run_id":50633184918,"workflow":"downloads-page.yml","at":"2026-12-20T14:06:57.403Z"}
 {"surface":"datum-dl","deployment_id":"c8760cf9-b32e-496f-9e57-e31bb7564951","commit":"f73a745c1fa3675800ac5300c1f92a1917baf66e","run_id":50633244364,"workflow":"downloads-page.yml","at":"2026-12-20T14:09:41.057Z"}
+{"surface":"alhayat-room","deployment_id":"v6e2e8fa","kind":"worker","deployment_id_role":"the build id the Worker serves in its own version document, not a Pages deployment id","commit":"b540827e2d943bc0356e201d67533f3553a5b078","run_id":50635430309,"workflow":"alhayat-room-web-deploy.yml","at":"2026-12-20T14:09:56.721Z"}
