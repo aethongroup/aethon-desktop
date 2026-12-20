@@ -87,7 +87,15 @@ for m in re.finditer(r'<node[^>]*>', xml):
     desc = (re.search(r'content-desc="([^"]*)"', tag) or [None, ''])[1] or ''
     b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
     if not b: continue
-    if any(w in txt.lower() or w in desc.lower() for w in wants):
+    hit = False
+    for w in wants:
+        if w.startswith('='):
+            # '=voice' means the label is exactly Voice. Substring matching found "Voice call" - the
+            # composer's call button - on run 50567982093 and tapped it instead of the settings tab.
+            if txt.strip().lower() == w[1:] or desc.strip().lower() == w[1:]: hit = True; break
+        elif w in txt.lower() or w in desc.lower():
+            hit = True; break
+    if hit:
         x1, y1, x2, y2 = map(int, b.groups())
         # A node with no area is not a control you can tap. The WebView publishes its labels but often
         # reports bounds as [0,0][0,0]; tapping that centre taps the top-left corner of the screen and the
@@ -145,14 +153,18 @@ fi
 set -- $TAPG; adb_t shell input tap "$1" "$2"; sleep 3
 adb_t exec-out screencap -p > "$OUT/02-settings.png" 2>/dev/null
 
-# The voice tab, if this build puts Preview behind one.
-if TAPV=$(find_node "voice صوت"); then
-  echo "voice node: $TAPV"
-  set -- $TAPV; adb_t shell input tap "$1" "$2"; sleep 2
-  adb_t exec-out screencap -p > "$OUT/02b-voice.png" 2>/dev/null
-fi
-
+# Preview may be on this screen already, or behind a Voice tab. Look before tapping, and when the tab is
+# needed match its label EXACTLY: substring matching found "Voice call", the composer's call button, on run
+# 50567982093 and tapped that.
 if TAPP=$(find_node "preview استماع"); then echo "preview node: $TAPP"; else
+  if TAPV=$(find_node "=voice"); then
+    echo "voice tab: $TAPV"
+    set -- $TAPV; adb_t shell input tap "$1" "$2"; sleep 2
+    adb_t exec-out screencap -p > "$OUT/02b-voice.png" 2>/dev/null
+    TAPP=$(find_node "preview استماع") && echo "preview node: $TAPP"
+  fi
+fi
+if [ -n "$TAPP" ]; then :; else
   [ -n "$PREV_X" ] && TAPP="$PREV_X $PREV_Y preview-by-coordinate" || cannot "no preview control in the accessibility tree and no coordinates given"
 fi
 set -- $TAPP
