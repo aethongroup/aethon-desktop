@@ -133,7 +133,7 @@ jobs:
           V=$(node -p "(require('./alhayat-room/app/version.json').webVersion) || (require('./alhayat-room/app/version.json').version)")
           LIVE=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/alhayat-room-android-publish.yml/runs?per_page=10" \
-            | jq -r '[.workflow_runs[] | select(.status=="queued" or .status=="in_progress" or .status=="pending" or .status=="waiting")][0] | if . then "\(.id) \(.status)" else "" end')
+            | jq -r '[.workflow_runs[] | select(.status=="queued" or .status=="in_progress" or .status=="pending" or .status=="waiting")][0] | if . then "\(.id) \(.status) \(.created_at)" else "" end')
           if [ -n "$LIVE" ]; then
             # IN FLIGHT MEANS STILL BUILDING, NOT STILL RUNNING. A cut's publish job carries the release and the
             # pointer, and once it has concluded the app has landed - the rest of that run is bookkeeping. Reading
@@ -142,13 +142,29 @@ jobs:
             # read that same cut as in flight and held, while the cut sat waiting for the host that deploy would
             # have moved. Two rules, one loop, nobody moving. So ask the job, not the run.
             CUT_ID=${LIVE%% *}
+            CREATED=$(printf '%s' "$LIVE" | awk '{print $3}')
+            # THE BOUND. Twenty minutes: a cut's own work is five minutes when it has a runner (measured on
+            # 50660513885: 4m23s from job start to published release, of which 2m44s is the device leg), so
+            # twenty is four times the work and still inside the time a person waits before asking why.
+            HOLD_MAX_MINUTES=20
             PUB=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
               "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/runs/$CUT_ID/jobs?per_page=50" \
               | jq -r '[.jobs[] | select(.name=="publish")][0] | if . then .status + "/" + (.conclusion // "-") else "absent" end')
+            # A CUT IN A QUEUE IS NOT A CUT BUILDING. The rule this gate exists for is the site not running a
+            # release ahead of an app that is still being built - a cut that is building. A cut that has not got
+            # a runner for half an hour is a capacity fact, and holding the site behind it freezes every fix
+            # pushed since: measured 2026-12-20, cut 50660513885 was created 18:03:13 and its job did not start
+            # until 18:25:01, so 1.5.56 sat unpublished for 42 minutes behind a build that had not begun. Past
+            # the bound the site goes, and says so: a site one release ahead is a small harm, a site frozen for
+            # an hour while the person who reported the bugs is looking at them is the harm being avoided.
+            AGE_MIN=$(( ( $(date -u +%s) - $(date -u -d "$CREATED" +%s) ) / 60 ))
             if [ "$PUB" = "completed/success" ]; then
               echo "NOT HELD: cut $CUT_ID has published its release and its pointer (publish $PUB), so the app has landed and the site may follow it with $V."
+            elif [ "$AGE_MIN" -gt "$HOLD_MAX_MINUTES" ]; then
+              echo "NOT HELD: the cut has been in progress $AGE_MIN minutes (run $CUT_ID, publish $PUB, started ${CREATED}), so the site is not being held behind it any longer."
+              echo "This deploy carries $V and the next cut will match it. A site one release ahead is a smaller harm than a site frozen while a cut waits for a runner."
             else
-              echo "NOT DEPLOYING $V: a cut for this product is in flight (run $CUT_ID, ${LIVE#* }; publish $PUB)."
+              echo "NOT DEPLOYING $V: a cut for this product is in flight (run $CUT_ID, ${LIVE#* }; publish $PUB; age ${AGE_MIN}m)."
               echo "The site is not being put a release ahead of the app: this tree stays as it is, and the next deploy after that cut publishes carries $V or a later one."
               echo "HELD=1" >> "$GITHUB_ENV"
               echo "HELD_VERSION=$V" >> "$GITHUB_ENV"
