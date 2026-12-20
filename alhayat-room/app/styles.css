@@ -132,11 +132,19 @@ input{font-family:inherit}
 .comp input::placeholder{color:var(--txt-55)}
 .send{width:34px;height:34px;border-radius:50%;background:var(--accent);color:#10251F;display:grid;place-items:center;transition:background .4s}
 /* generic rows / lists */
-.sect{margin-top:20px}
-.sect-h{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:10px}
+/* ONE SPACING SCALE FOR THE SCREEN. He looked at the phone frame and said «القوائم لازقة في بعضها» - the
+   lists are stuck together. Measured on the served page at 390 before this change: the button row sat 0px
+   under the last row of tiles, the two buttons were 6px apart, the المواد cards 10px apart, and a section
+   header sat 10px above its content. Three gaps for one job, and the junction he pointed at had none.
+   Now there is one scale, and it is the same on every screen: --gap-sect between sections, --gap-head
+   (larger) between a section's header and its content, --gap-card between cards and between a row's
+   controls. The button row under the grid is separated by --gap-sect, not by a few pixels. */
+:root{--gap-sect:20px;--gap-head:28px;--gap-card:12px}
+.sect{margin-top:var(--gap-sect)}
+.sect-h{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:var(--gap-head)}
 .sect-h h2{margin:0;font-size:14px;font-weight:700;font-family:'Cairo';letter-spacing:-.2px}
 .sect-h span{font-size:10.5px;color:var(--txt-55)}
-.subj{display:flex;align-items:center;gap:12px;padding:14px;background:var(--glass);border:1px solid var(--line);border-radius:var(--r-lg);backdrop-filter:blur(16px);width:100%;text-align:start;transition:border-color .3s,background .3s}
+.subj{margin-top:var(--gap-card);display:flex;align-items:center;gap:12px;padding:14px;background:var(--glass);border:1px solid var(--line);border-radius:var(--r-lg);backdrop-filter:blur(16px);width:100%;text-align:start;transition:border-color .3s,background .3s}
 .subj+.subj{margin-top:10px}
 .subj:active{background:var(--glass-3)}
 .subj .ic{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent);font-family:'Cairo';font-weight:800;font-size:12px;flex:0 0 auto}
@@ -865,7 +873,7 @@ html[data-theme="dark"] .stage video{background:rgba(255,255,255,.07) !important
    The reader sees the same 8px of air under the strip either way. */
 .hd{padding-top:8px;padding-bottom:8px}
 /* the section title is a title, not a band: same reason, it painted a second black rectangle mid-screen */
-.sect-h{padding:10px 0 8px; margin-bottom:6px}
+.sect-h{padding:10px 0 8px; margin-bottom:var(--gap-head)}
 /* the three numbers are a row of their own, never clipped by the header above them */
 .stats{margin:2px 0 10px; padding-bottom:2px}
 .stats .stat{padding:10px 6px 8px}
@@ -1048,13 +1056,13 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
 /* DIRECTION 7, THE TILES GRID. Two tiles across on a phone, three on anything wider; every tile is the same
    height so the grid reads as a grid and not as a list that wrapped. The first tile is dashed and empty on
    purpose: it is the only place a group is made, so it looks like a slot rather than a button beside the grid. */
-.ah-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+.ah-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap-card);margin-top:0}
 /* ONE COLUMN, ONE SET OF EDGES. On a wide screen the grid takes the section's full width and divides it
    into as many columns as there are tiles, up to four - so three groups and the new-group slot fill the
    column instead of sitting in its right half with an empty half beside them. */
-@media(min-width:560px){.ah-grid{grid-template-columns:repeat(min(var(--cols,3),3),minmax(0,1fr));gap:12px}}
+@media(min-width:560px){.ah-grid{grid-template-columns:repeat(min(var(--cols,3),3),minmax(0,1fr));gap:var(--gap-card)}}
 @media(min-width:900px){.ah-grid{grid-template-columns:repeat(var(--cols,4),minmax(0,1fr))}}
-@media(min-width:900px){.ah-acts{display:grid;grid-template-columns:repeat(var(--cols,4),minmax(0,1fr));gap:12px}.ah-acts .ah-btn{width:100%}}
+@media(min-width:900px){.ah-acts{display:grid;grid-template-columns:repeat(var(--cols,4),minmax(0,1fr));gap:var(--gap-card)}.ah-acts .ah-btn{width:100%}}
 .ah-tile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:132px;padding:16px 10px 14px;border-radius:20px;border:1px solid var(--line);background:var(--glass);color:inherit;font:inherit;cursor:pointer;text-align:center;box-shadow:0 10px 28px rgba(0,0,0,.22);transition:transform .16s ease,border-color .16s ease}
 .ah-tile:active{transform:scale(.975)}
 .ah-tile .ah-av{width:52px;height:52px;font-size:15px}
@@ -1081,7 +1089,7 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
 .ah-legend div{flex:1;background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:6px 9px;display:flex;flex-direction:column;gap:1px}
 .ah-legend b{font-size:16px;line-height:1.15;color:var(--txt)}
 .ah-legend span{font-size:8.5px;letter-spacing:.1em;color:var(--txt-55)}
-.ah-acts{display:flex;gap:6px}
+.ah-acts{display:flex;gap:var(--gap-card);margin-top:var(--gap-sect)}
 .ah-btn{flex:1;height:36px;border-radius:11px;border:1px solid transparent;background:var(--accent);color:#10251F;font-family:inherit;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap}
 .ah-btn.ghost{background:var(--glass);border-color:var(--line);color:var(--txt-70);font-weight:700}
 .ah-form{margin-top:10px}
