@@ -312,6 +312,15 @@ if [ "$BEHIND" -gt 0 ]; then
   echo "FAIL: $BEHIND published APK(s) package a web build older than their site's. The site is ahead of the phone."
   exit 1
 fi
+# A ROW THAT CANNOT BE READ IS NOT A ROW THAT IS FINE. On 2026-12-20 LUCID's row went NOT MEASURED because its
+# release asset answered 404, and the run would have ended green with that row inside it: the fleet line counted
+# it, and nothing else did. A gate whose coverage can shrink without the verdict moving reports on fewer
+# products every month and looks exactly the same each time. This is the same exit the all-unmeasurable case
+# already used, so the two cannot disagree about what an unreadable row is worth.
+if [ "$NOTMEASURED" -gt 0 ]; then
+  echo "FAIL: $NOTMEASURED family(ies) could not be measured, and an unreadable row is not a passing row. Each one is named above with what could not be read."
+  exit 3
+fi
 # Nothing measured is never a pass, whatever the mix of reasons: not-applicable rows are facts, not coverage.
 if [ "$MEASURED" -eq 0 ]; then
   echo "COULD-NOT-RUN: no family was measurable, so this run says nothing about any product"
