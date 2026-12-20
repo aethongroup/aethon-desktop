@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-19T12:41:54Z
+commit: 9fe855df6f49c894c0b0a782ff62c7616a3b9759
+branch: main
+reason: build-id COULD-NOT-RUN on this tree; generated-tree red on cortex/site-src (cortex lane); both named in the commit body
+rules the gate reported: pipe-status: a pipeline used as a verdict reads the command it means to read

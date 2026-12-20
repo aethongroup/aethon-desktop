@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-19T12:10:25Z
+commit: 6ac988072ed3e28ef175eb604a61428a0574cfff
+branch: main
+reason: build-id reports COULD-NOT-RUN on this tree and generated-tree is red on cortex/site-src (cortex lane); both named in the commit body
+rules the gate reported: nothing: the gate reported no failing rule when it was bypassed

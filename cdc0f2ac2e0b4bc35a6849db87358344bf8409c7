@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-19T13:29:36Z
+commit: cdc0f2ac2e0b4bc35a6849db87358344bf8409c7
+branch: main
+reason: build-id COULD-NOT-RUN on this tree; generated-tree red on cortex/site-src (cortex lane); both named in the commit body
+rules the gate reported: build-id: a tree that must carry its id carries the id its own bytes derive;build-id: no tree a lane edited describes bytes it no longer has
