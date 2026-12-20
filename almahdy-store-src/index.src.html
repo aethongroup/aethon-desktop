@@ -543,6 +543,10 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){
   try{var pe=performance.getEntriesByType('paint').filter(function(x){return x.name==='first-paint'})[0];if(pe)fp=Math.round(pe.startTime)}catch(_){}
   try{var b=document.querySelector('#spl .splbox').getBoundingClientRect();box=Math.round(b.width)+'x'+Math.round(b.height)}catch(_){}
   try{pgrep('openmark painted at='+SPLAT+' firstpaint='+fp+' box='+box+' inDom='+!!document.getElementById('spl'))}catch(_){}
+  /* The same instant, stamped on the wrapper's clock as well: the page's SPLAT is performance.now(),
+     the reveal is logged on elapsedRealtime, and a row that subtracts one from the other measures two
+     clocks. The wrapper logs it once per launch, in every build. */
+  try{if(window.AlmahdyProbe&&typeof window.AlmahdyProbe.markPainted==='function')window.AlmahdyProbe.markPainted(window.__APPMODE?'yes':'no')}catch(_){}
 })});
 /* الساعة بتبدأ من أول فريم مرسوم، مش من التحميل: 0.00 فريم، 0.50 يستقر، 0.70-0.90 يختفي، 1.15 يتشال */
 /* الفتحة أيقونة ساكنة، مرة واحدة، وسريعة: مفيش أنيميشن ومفيش تسلسل */

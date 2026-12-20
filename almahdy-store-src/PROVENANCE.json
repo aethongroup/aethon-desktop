@@ -1,9 +1,9 @@
 {
   "source_repository": "aethongroup/almahdy",
-  "source_commit": "068788bbb1b785a853652e91467b6e15a1f0a32d",
-  "source_commit_date": "2026-12-20T10:00:00+02:00",
-  "source_commit_subject": "deploy.sh: build the deployment-address pattern with sed, not a bash-only substitution",
-  "copied_at": "2026-12-20T10:58:00+02:00",
+  "source_commit": "5ef79bb24cb6d02dd1f1e3b06e27115f29b5a484",
+  "source_commit_date": "2026-12-20T15:45:34+02:00",
+  "source_commit_subject": "1.0.31: the page stamps its opening mark on the wrapper's clock",
+  "copied_at": "2026-12-20T15:59:00+02:00",
   "copied_by": "Instinct, the Al-Mahdy lane",
   "excluded": [
     ".git",
