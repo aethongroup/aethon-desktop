@@ -1,0 +1,52 @@
+name: PRISM workflow hygiene, from the repository that can run it
+
+# aethongroup/prism's own .github/workflows/workflow-hygiene.yml runs two lints over THAT tree: a probe
+# that cannot kill the step it reports on (tools/ci/lint-probe-guards.py) and an adoption record that has
+# to describe the file it names (tools/ci/check-adoption-record.sh). Neither is a copy of anything here -
+# this repository's hygiene runs its own tree, not prism's - so the file is not a duplicate, it is a lint
+# of a tree this repository can reach and prism's Actions cannot.
+#
+# Measured 2026-12-20: prism is private and this account refuses every job in a private repository at
+# setup, so that file has never started. The two scripts and the record it checks are all in prism's tree.
+on:
+  workflow_dispatch:
+  schedule:
+    # Daily. The private file fired on a push that touched prism's workflows; a private repository's push
+    # cannot trigger anything here, so the same two lints run on a clock over that tree's current main.
+    - cron: '43 5 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: prism-workflow-hygiene
+  cancel-in-progress: false
+jobs:
+  probe-guards:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: prism's tree, with the token that reads it
+        uses: actions/checkout@v4
+        with:
+          repository: aethongroup/prism
+          token: ${{ secrets.RELEASE_TOKEN }}
+          path: prism
+      - name: The lints are in the tree this run read
+        working-directory: prism
+        run: |
+          set -euo pipefail
+          for f in tools/ci/lint-probe-guards.py tools/ci/check-adoption-record.sh; do
+            [ -f "$f" ] || { echo "COULD-NOT-RUN: $f is not in aethongroup/prism at $(git rev-parse HEAD)"; exit 3; }
+          done
+          echo "reading prism@$(git rev-parse HEAD)"
+      - name: The probe-guard check still catches a planted case
+        working-directory: prism
+        run: python3 tools/ci/lint-probe-guards.py --self-test
+      - name: No probe can kill the step it reports on
+        working-directory: prism
+        run: python3 tools/ci/lint-probe-guards.py
+      - name: The adoption checker still fails a row that does not describe the tree
+        working-directory: prism
+        run: bash tools/ci/check-adoption-record.sh --self-test
+      - name: Every adoption row describes the file in the tree
+        working-directory: prism
+        run: bash tools/ci/check-adoption-record.sh
