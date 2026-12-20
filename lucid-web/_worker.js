@@ -642,6 +642,18 @@ async function brain(env, body, ctx) {
   const readBreaker = async (k) => { try { const v = kv ? await kv.get(k) : null; return v ? JSON.parse(v) : null; } catch (e) { return null; } };
   const states = kv ? await Promise.all(hopKeys.map(readBreaker)) : hopKeys.map(() => null);
   const skipped = [];
+  /* A breaker on every hop must never be the reason nobody answers. Measured 2026-12-20 at 22:08:
+     after a day of testing, every hop had tripped, all of them were skipped, and the app answered
+     "The answer took too long" without trying anything - 99 errors in 154 calls. So when every hop is
+     open, the one whose cooldown ends soonest is tried anyway and the header says breaker-override. */
+  const nowMs = Date.now();
+  const openAt = (st) => (st && st.until && Date.parse(st.until) > nowMs) ? Date.parse(st.until) : 0;
+  if (states.length && states.every(st => openAt(st))) {
+    let pick = 0;
+    states.forEach((st, i) => { if (openAt(st) < openAt(states[pick])) pick = i; });
+    skipped.push('breaker-override:' + hops[pick].provider + ' ' + hops[pick].model);
+    states[pick] = null;
+  }
   if (voice && hard && !reasonAllowed) skipped.push('workersai-reason pool-floor ' + neuronsToday + '/' + NEURON_POOL);
   let retryAfter = 0;
   for (let n = 0; n < hops.length; n++) {
