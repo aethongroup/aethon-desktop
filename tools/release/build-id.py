@@ -205,6 +205,13 @@ def tree_id(webdir, definition=None, product=None):
     # _walk_roots already enforces - the product's "excluded" entry is still read by nothing here on purpose, so
     # a lane cannot put a shipped file back outside the id by adding a pattern to products.json.
     files = _walk_roots([webdir], ".", [])
+    # THE POINTER IS NOT PAGE BYTES. apk.json says which bytes a cut published, so it is data the site serves,
+    # not part of the page: a page's identity must not move because a pointer was written beside it, or the
+    # pointer workflow's deploy collides with the served id under an unchanged label on every release.
+    skip_names = {str(n) for n in (spec.get("not_page_bytes") or [])}
+    if skip_names:
+        files = [(rel, path) for rel, path in files
+                 if os.path.basename(rel.replace(os.sep, "/")) not in skip_names]
     if not files:
         sys.exit("FAIL: the web tree %s holds no files, so it has no id" % webdir)
     base = _hash_files(files, spec)

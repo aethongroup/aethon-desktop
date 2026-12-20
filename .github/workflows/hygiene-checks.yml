@@ -108,6 +108,11 @@ jobs:
         # group everything behind it needs - measured twice on 2026-12-17. This proves the ratchet
         # catches a planted read with no signal, a curl with no --max-time, and a count above the list.
         run: python3 tools/ci/lint-unbounded-reads.py --self-test
+      - name: The build-id walk's pointer cases, on every push that touches tools
+        # Two cases for the exclusion that lets the room's site follow its app: a pointer beside the page does
+        # not move the page's id, and with no pointer declared the id is what the walk derived before - plus
+        # the two controls that make those mean something.
+        run: python3 tools/release/build-id-pointer-fixture.py
       - name: The i18n sense check's own cases, on every push that touches tools
         # Its ten planted cases, in CI rather than in the lane's shell: a pin with no provenance is
         # could-not-run and not a pass, a plausible-but-wrong word is a failure, and --report turns that

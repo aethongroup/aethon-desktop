@@ -26,7 +26,15 @@
         "served": [
           "alhayat-room/app"
         ],
-        "id_def": 4
+        "id_def": 4,
+        "not_page_bytes": [
+          "apk.json"
+        ]
+      },
+      "reid": {
+        "from": "v6635d0c",
+        "to": "vf4aa900",
+        "why": "2026-12-20: the tree walk counted apk.json, the pointer a cut writes when it publishes, so every pointer commit moved the page's id under an unchanged label and the bytes guard refused the deploy the pointer workflow dispatches. The walk now skips the declared pointer (not_page_bytes). The host serves v6635d0c, derived under the old walk; this is the single deploy that re-establishes the id under the corrected one, and the guard prints the line that asks the next lane to delete this entry."
       }
     }
   },

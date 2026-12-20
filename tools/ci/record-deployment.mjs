@@ -290,6 +290,25 @@ if (FROM_WORKER_DOC) {
       return j.status === 'ahead' || j.status === 'diverged' ? j.status : null;
     } catch (e) { return null; }
   }
+  /* A DEPLOY THAT NEVER UPLOADED HAS NOTHING TO RECORD, AND WAITING FOR IT IS THE SAME BUG ONE DOOR OVER.
+     Measured 2026-12-20 on run 50665919543: the bytes guard refused before the upload and this step then
+     waited its full window for a host that could not move - ten runner-minutes for a deploy that never
+     happened, on a queue that was already saturated. "Behind" is a state to recognise, not to wait out, so
+     ask this run's own upload step before asking the host anything. */
+  async function uploadedNothing() {
+    const repo = process.env.GITHUB_REPOSITORY, tok = process.env.GH_TOKEN || process.env.GITHUB_TOKEN;
+    const runId = process.env.GITHUB_RUN_ID;
+    if (!repo || !tok || !runId) return null;
+    try {
+      const res = await fetch(`https://api.github.com/repos/${repo}/actions/runs/${runId}/jobs?per_page=50`, {
+        headers: { Authorization: `Bearer ${tok}`, Accept: 'application/vnd.github+json' } });
+      if (!res.ok) return null;
+      const j = await res.json();
+      const step = (j.jobs || []).flatMap((x) => x.steps || []).find((x) => x.name === 'Deploy the Worker');
+      if (!step) return null;
+      return step.conclusion === 'success' ? false : (step.conclusion || 'did not run');
+    } catch (e) { return null; }
+  }
   const WAIT_MS = Number(process.env.RECORD_WAIT_MS || 600000);
   const STEP_MS = 15000;
   let r = await readDoc();
@@ -297,6 +316,11 @@ if (FROM_WORKER_DOC) {
     const started = Date.now();
     let last = r;
     /* before waiting at all: has the host moved past this run? */
+    const noUpload = await uploadedNothing();
+    if (noUpload) {
+      say(`NOT RECORDED: this run's "Deploy the Worker" step ${noUpload}, so this run uploaded nothing and the host cannot carry ${String(commit || '').slice(0, 12)}. Nothing was recorded, and nothing was waited for: the deploy that is live is somebody else's, or none.`);
+      process.exit(0);
+    }
     const firstOrder = await supersededBy(String((last.body || {}).commit || ''));
     if (firstOrder) {
       say(`SUPERSEDED: the host serves ${String((last.body || {}).build || 'a build')} built from ${String((last.body || {}).commit || '').slice(0, 12)}, and this run is for ${String(commit || '').slice(0, 12)} - the host's commit is ${firstOrder} this run's, so a later deploy moved past this one. Nothing was recorded for this run, and nothing is wrong with it: the deploy that is live is the newer one.`);
