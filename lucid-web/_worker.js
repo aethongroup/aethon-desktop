@@ -159,6 +159,15 @@ const BREAKER_AFTER = 2, BREAKER_WINDOW_MS = 60000, BREAKER_COOLDOWN_MS = 180000
 const LAST_HOP_RESERVE = 2000;
 const CHAT_GROQ_MODEL = 'openai/gpt-oss-120b';
 const CHAT_AI_MODEL = '@cf/meta/llama-3.1-8b-instruct-fp8-fast';
+/* The reasoning hop for a hard call. Workers AI needs no new credential, which is why it is the first
+   answer to "the call cannot think": the only Gemini hop that can think is capped at ~20 requests a
+   day. Tried in order; the last name is a model this worker already uses, so no hop is a name nobody
+   has run. */
+const REASON_AI_MODELS = ['@cf/qwen/qwq-32b', '@cf/deepseek-ai/deepseek-r1-distill-qwen-32b', '@cf/meta/llama-3.3-70b-instruct-fp8-fast'];
+/* Workers AI gives 10,000 neurons a day and the image path spends from the same pool, so the reasoning
+   hop stops being offered once the day's spend reaches this floor: a better answer on a maths question
+   is not worth the photo reading. */
+const NEURON_POOL = 10000, NEURON_FLOOR = 6000;
 
 async function groqCall(env, messages, max) {
   const key = env && env.GROQ_API_KEY;
@@ -590,25 +599,31 @@ async function brain(env, body, ctx) {
   const t0 = Date.now();
   const keys = [env.GEMINI_API_KEY, env.GEMINI_API_KEY_2].filter(Boolean);
   const hops = [];
+  const kv = env.LUCID_KV || null;
+  const dayKey = 'neurons:' + new Date().toISOString().slice(0, 10);
+  let neuronsToday = 0;
+  try { neuronsToday = kv ? (parseInt(await kv.get(dayKey) || '0', 10) || 0) : 0; } catch (e) { neuronsToday = 0; }
+  const reasonAllowed = voice && hard && neuronsToday < NEURON_FLOOR;
   const groqHop = env.GROQ_API_KEY ? { provider: 'groq', model: CHAT_GROQ_MODEL, kind: 'groq' } : null;
   /* A hard call needs a model that can think. flash-lite is marked thinking:false, so a thinking budget
      never reaches it, and a hard call it answered was answered with no reasoning at all. Measured
      2026-12-20: the same word problem, correct in text and wrong three times out of three on a call,
      all three answered by flash-lite. gpt-oss-120b reasons without being asked, so on a hard call it
      goes ahead of the non-thinking hop. It is not given to a simple call: it is slower. */
-  let groqPlaced = false;
+  let groqPlaced = false, reasonPlaced = false;
   for (const step of GEMINI_CHAIN) {
+    if (voice && hard && !step.thinking && reasonAllowed && !reasonPlaced) { hops.push({ provider: 'workersai-reason', model: REASON_AI_MODELS[0], kind: 'reason' }); reasonPlaced = true; }
     if (voice && hard && !step.thinking && groqHop && !groqPlaced) { hops.push(groqHop); groqPlaced = true; }
     keys.forEach((k, i) => hops.push({ provider: 'gemini' + (i + 1), model: step.model, kind: 'gemini', key: k, thinking: step.thinking }));
   }
   if (groqHop && !groqPlaced) hops.push(groqHop);
   hops.push({ provider: 'workersai', model: CHAT_AI_MODEL, kind: 'ai' });
   /* What each hop is doing right now, read once instead of per hop. */
-  const kv = env.LUCID_KV || null;
   const hopKeys = hops.map(h => 'hop:dead:' + h.provider + ' ' + h.model);
   const readBreaker = async (k) => { try { const v = kv ? await kv.get(k) : null; return v ? JSON.parse(v) : null; } catch (e) { return null; } };
   const states = kv ? await Promise.all(hopKeys.map(readBreaker)) : hopKeys.map(() => null);
   const skipped = [];
+  if (voice && hard && !reasonAllowed) skipped.push('workersai-reason pool-floor ' + neuronsToday + '/' + NEURON_POOL);
   let retryAfter = 0;
   for (let n = 0; n < hops.length; n++) {
     const hop = hops[n], hopIndex = n + 1;
@@ -632,10 +647,27 @@ async function brain(env, body, ctx) {
            by the first nonce question after the deploy. */
         if (hop.kind === 'gemini') { const g = await geminiCall(env, messages, voice ? 1200 : 2048, true, budget, hop.key, { model: hop.model, thinking: hop.thinking }); return geminiSse(g.res); }
         if (hop.kind === 'groq') return await groqCall(env, messages, voice ? 1200 : 2048);
+        if (hop.kind === 'reason') {
+          let bad = null;
+          for (const m of REASON_AI_MODELS) {
+            const rr = await relayRun(m, { messages, stream: true, max_tokens: 2048 });
+            if (rr && rr.ok) { hop.model = m; return rr; }
+            bad = new Error('http' + (rr ? rr.status : '0'));
+          }
+          throw bad || new Error('no-reason-model');
+        }
         return await relayRun(CHAT_AI_MODEL, { messages, stream: true, max_tokens: 2048 });
       })(), hopBudget);
       const ms = Date.now() - tp;
       usage(env, ctx, 'chat', hop.provider + ' ' + hop.model + ' hop' + hopIndex, 1, ms);
+      if (hop.kind === 'reason') {
+        /* The pool is shared with the image path, so the spend is recorded on the day. A streamed answer
+           does not report its token counts back, so this is an estimate from the prompt and a fixed
+           output allowance, and the row says est-neurons rather than presenting it as measured. */
+        const est = Math.ceil((JSON.stringify(messages).length / 4 + 1200) * 1.0);
+        usage(env, ctx, 'reason', hop.model + ' est-neurons=' + est, 1, ms);
+        if (kv && ctx && ctx.waitUntil) ctx.waitUntil((async () => { try { const cur = parseInt(await kv.get(dayKey) || '0', 10) || 0; await kv.put(dayKey, String(cur + est)); } catch (e) {} })());
+      }
       /* Which hop carried the last answer, readable from /api/health. Provider, model and time only:
          no key material, ever. */
       try { if (env.LUCID_KV && ctx && ctx.waitUntil) ctx.waitUntil(env.LUCID_KV.put('chat:lasthop', JSON.stringify({ provider: hop.provider, model: hop.model, ms, at: new Date().toISOString() }))); } catch (e) {}
