@@ -55,7 +55,7 @@ def centred(canvas_size, piece):
     return out
 
 
-def safe_zone_piece(mark, canvas):
+def safe_zone_piece(mark, canvas, fill=1.0):
     """The mark inside the adaptive icon's safe zone, with a margin so a circular mask never clips it.
 
     An adaptive foreground is a 108dp square and the launcher draws a shape inside it; the circle Google's
@@ -69,7 +69,7 @@ def safe_zone_piece(mark, canvas):
     r = canvas * (33.0 / 108.0)
     h = (2.0 * r) / ((ratio ** 2 + 1.0) ** 0.5)
     w = h * ratio
-    return fit(mark, w * 0.95, h * 0.95)
+    return fit(mark, w * 0.95 * fill, h * 0.95 * fill)
 
 
 def silhouette(piece):
@@ -84,7 +84,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--mark", required=True)
     ap.add_argument("--res", required=True)
-    ap.add_argument("--ground", default="#06070D")
+    ap.add_argument("--fill", type=float, default=1.0,
+                    help="multiplies the safe-zone fit; 1.0 keeps the mark inside the 66dp circle, above 1.0 fills more of the canvas")
+    ap.add_argument("--ground", default="#06070D",
+                    help='"none" leaves the legacy icons free of a plate, for a product whose mark carries its own ground')
     args = ap.parse_args()
 
     src = Image.open(args.mark).convert("RGBA")
@@ -92,7 +95,7 @@ def main():
     if not bbox:
         sys.exit("FAIL: the mark %s is empty - every pixel is transparent" % args.mark)
     mark = src.crop(bbox)
-    ground = hex_rgba(args.ground)
+    ground = None if args.ground.strip().lower() == "none" else hex_rgba(args.ground)
     print("mark %s: %dx%d content %dx%d" % (args.mark, src.width, src.height, mark.width, mark.height))
 
     written = 0
@@ -102,7 +105,7 @@ def main():
             print("  %-8s skipped: no mipmap-%s in this tree" % (d, d))
             continue
 
-        fg = centred(fg_px, safe_zone_piece(mark, fg_px))
+        fg = centred(fg_px, safe_zone_piece(mark, fg_px, args.fill))
         fg.save(os.path.join(mip, "ic_launcher_foreground.png"))
         silhouette(fg).save(os.path.join(mip, "ic_launcher_monochrome.png"))
 
@@ -112,16 +115,18 @@ def main():
         mask = Image.new("L", (legacy_px, legacy_px), 0)
         ImageDraw.Draw(mask).rounded_rectangle((0, 0, legacy_px - 1, legacy_px - 1),
                                                radius=int(legacy_px * 0.22), fill=255)
-        plate = Image.new("RGBA", (legacy_px, legacy_px), ground)
-        square.paste(plate, (0, 0), mask)
+        if ground is not None:
+            plate = Image.new("RGBA", (legacy_px, legacy_px), ground)
+            square.paste(plate, (0, 0), mask)
         square.alpha_composite(inner, ((legacy_px - inner.width) // 2, (legacy_px - inner.height) // 2))
         square.save(os.path.join(mip, "ic_launcher.png"))
 
         circle = Image.new("RGBA", (round_px, round_px), (0, 0, 0, 0))
         cmask = Image.new("L", (round_px, round_px), 0)
         ImageDraw.Draw(cmask).ellipse((0, 0, round_px - 1, round_px - 1), fill=255)
-        cplate = Image.new("RGBA", (round_px, round_px), ground)
-        circle.paste(cplate, (0, 0), cmask)
+        if ground is not None:
+            cplate = Image.new("RGBA", (round_px, round_px), ground)
+            circle.paste(cplate, (0, 0), cmask)
         cinner = fit(mark, round_px * 0.72, round_px * 0.62)
         circle.alpha_composite(cinner, ((round_px - cinner.width) // 2, (round_px - cinner.height) // 2))
         circle.save(os.path.join(mip, "ic_launcher_round.png"))

@@ -112,7 +112,7 @@ jobs:
       site: https://alhayat-789.pages.dev
       tag: alhayat-desktop-v${{ inputs.version }}
       version: ${{ inputs.version }}
-      icon: alhayat-mark/alhayat-mark-1024.png
+      icon: alhayat-mark/alhayat-mark-1024-clear.png
       fetcher: alhayat-desktop/fetch-alhayat-web.py
       background: '#0a0d12'
       publish: ${{ inputs.publish }}

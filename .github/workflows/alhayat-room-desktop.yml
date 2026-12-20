@@ -88,7 +88,7 @@ jobs:
       site: https://alhayat-room.aethongroup.workers.dev
       tag: alhayat-room-desktop-v${{ inputs.version }}
       version: ${{ inputs.version }}
-      icon: alhayat-mark/alhayat-mark-1024.png
+      icon: alhayat-mark/alhayat-mark-1024-clear.png
       fetcher: alhayat-room-desktop/fetch-alhayat-room-web.py
       # The page's own theme-color, so the window behind the page is the app's colour rather than a guess.
       background: '#0F1620'

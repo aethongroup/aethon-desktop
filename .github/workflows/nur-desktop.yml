@@ -135,7 +135,7 @@ jobs:
       tag: nur-desktop-v${{ inputs.version }}
       version: ${{ inputs.version }}
       expected_shell: ${{ inputs.expected_shell }}
-      icon: nur-mark/nur-mark-1024.png
+      icon: nur-mark/nur-mark-1024-clear.png
       fetcher: nur-desktop/fetch-nur-web.py
       background: '#F4EEDF'
       publish: ${{ inputs.publish }}

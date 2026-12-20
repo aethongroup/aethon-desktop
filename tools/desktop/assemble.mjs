@@ -512,6 +512,54 @@ if (pkgJson.author && !pkgJson.author.email) {
   // build.linux.maintainer is set, which is the caller's decision to make, not a string to invent here.
   delete pkgJson.author.email;
 }
+/* A size ladder for Linux. linux.icon names ONE file, and electron-builder then installs one icon into
+ * the package's hicolor tree - measured 2026-12-20 on the shipped debs: ten of eleven carried a single
+ * 1024 or 512 PNG, so the menu scales one large image down to 16, and two packages carried no icon under
+ * the name their .desktop entry asks for at all (CORTEX asked for "cortex" and shipped maskable-512.png;
+ * IDENT asked for "sentrix-desktop" and shipped nothing). A DIRECTORY of <N>x<N>.png files is the shape
+ * electron-builder installs every size from, under the executable name the entry looks up.
+ * Written only when python3 and Pillow are both present - the same pair the site build already needs -
+ * and the config is switched only when every file landed. Without them the package keeps the single
+ * icon it has always had rather than pointing at a directory that is not there.
+ * The 16 and 24 layers come from a second master when the product ships one: a file named
+ * <master>-small.png beside the master. A detailed mark cannot be resized into 16px - Al-Hayat's hand
+ * holding a torch out of an open book turns into a smudge at 24 and a blob at 16, measured 2026-12-20 -
+ * so the small sizes get a simplified drawing of the same seal, and 32 and above keep the real one.
+ * That is the same split Windows and macOS ship for their own icons. Without the sibling file the small
+ * layers are the master's own downscale, and every other product is unaffected. */
+const ICON_LADDER = [16, 24, 32, 48, 64, 128, 256, 512];
+const ladderDir = join(out, 'build', 'icons');
+let ladderOk = false;
+try {
+  mkdirSync(ladderDir, { recursive: true });
+  const py = [
+    'import sys',
+    'from PIL import Image',
+    'src, out = sys.argv[1], sys.argv[2]',
+    'im = Image.open(src).convert("RGBA")',
+    'small_src = src[:-4] + "-small.png" if src.lower().endswith(".png") else None',
+    'small = None',
+    'if small_src:',
+    '    try:',
+    '        small = Image.open(small_src).convert("RGBA")',
+    '    except Exception:',
+    '        small = None',
+    'for n in [16,24,32,48,64,128,256,512]:',
+    '    base = small if (small is not None and n <= 24) else im',
+    '    piece = base.resize((n, n), Image.LANCZOS)',
+    '    piece.save(out + "/%dx%d.png" % (n, n))',
+  ].join('\n');
+  const py2 = 'from PIL import Image, ImageFilter, ImageChops\n' + py;
+  const r = spawnSync('python3', ['-c', py2, icon, ladderDir], { encoding: 'utf8' });
+  ladderOk = r.status === 0 && ICON_LADDER.every((n) => existsSync(join(ladderDir, `${n}x${n}.png`)));
+  if (!ladderOk) console.error(`note: no icon ladder written (${(r.stderr || '').trim().split('\n')[0] || 'python3 or Pillow missing'}); the package keeps its single icon`);
+} catch (e) {
+  ladderOk = false;
+  console.error(`note: no icon ladder written (${e.message}); the package keeps its single icon`);
+}
+if (ladderOk) {
+  pkgJson.build.linux = { ...(pkgJson.build.linux || {}), icon: 'build/icons' };
+}
 let pkgFinal = JSON.stringify(pkgJson, null, 1);
 // The choke point, not each caller: every fact a package manager or a menu shows comes through here, so
 // a product assembled with --credit none cannot carry a DATUM credit even if a template or a caller

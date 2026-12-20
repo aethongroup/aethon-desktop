@@ -17,7 +17,7 @@
     <!-- the same prompt asks for this beside the fine location, which is what Android requires for a location request to be answered at all -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 <!-- permissions:end -->
-  <application android:label="FORGE" android:icon="@mipmap/ic_launcher" android:theme="@style/AppTheme" android:usesCleartextTraffic="false" android:allowBackup="false" android:supportsRtl="true" android:hardwareAccelerated="true">
+  <application android:label="FORGE" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:theme="@style/AppTheme" android:usesCleartextTraffic="false" android:allowBackup="false" android:supportsRtl="true" android:hardwareAccelerated="true">
     <activity android:name="dev.aethongroup.forge.MainActivity" android:exported="true" android:launchMode="singleTask" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout|uiMode" android:windowSoftInputMode="adjustResize">
       <intent-filter>
         <action android:name="android.intent.action.MAIN"/>
