@@ -14,6 +14,12 @@ on:
   schedule:
     - cron: '37 */6 * * *'
   workflow_dispatch:
+    inputs:
+      day:
+        description: 'The day to read, YYYY-MM-DD. Empty means today. A day that was missed can be read later, which is the only way a lost day is ever recovered.'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: write
@@ -45,7 +51,12 @@ jobs:
           printf '%s' "$CF_API_TOKEN" > "$tf"
           chmod 600 "$tf"
           rc=0
-          node tools/release/ai-day-total.mjs --token-file "$tf" --write || rc=$?
+          DAY="${{ inputs.day }}"
+          case "$DAY" in
+            '') node tools/release/ai-day-total.mjs --token-file "$tf" --write || rc=$? ;;
+            [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) node tools/release/ai-day-total.mjs --token-file "$tf" --write --day "$DAY" || rc=$? ;;
+            *) echo "COULD-NOT-RUN: the day input is '$DAY', which is not YYYY-MM-DD, so nothing was read and nothing written"; exit 3 ;;
+          esac
           if [ "$rc" = 3 ]; then echo "COULD-NOT-RUN: the read did not run; nothing was written"; exit 3; fi
           exit "$rc"
 
@@ -60,4 +71,21 @@ jobs:
           git config user.email "ci@aethongroup.local"
           git add tools/ci/ai-day-total.jsonl
           git commit -q -m "workers ai: the day's total, read from the account"
-          git push
+          # A COUNTER THAT ONLY RECORDS THE RUNS WHICH WIN A RACE IS NOT A COUNTER. Every lane in this repository
+          # pushes to main, so a single non-retried push loses most of the time: measured 2026-12-20, run
+          # 50614879755 read the account, appended its line, and died on "! [rejected] main -> main (fetch first)".
+          # The line never reached main and the number looked like a day with no activity. So the push rebases onto
+          # whatever arrived and tries again, with the concurrency group above keeping two of these from racing each
+          # other, and it fails loudly after the last attempt rather than reporting a clean day.
+          n=0
+          until git push; do
+            n=$((n+1))
+            if [ "$n" -ge 5 ]; then
+              echo "::error::FAIL: the line was read and appended on this runner but could not be pushed after 5 attempts, so it is NOT on main. The day's number is real; its record is missing."
+              exit 1
+            fi
+            echo "push attempt $n was rejected; fetching and rebasing before attempt $((n+1))"
+            sleep $((n * 5))
+            git fetch -q origin main
+            git rebase -q origin/main || { echo "::error::FAIL: the rebase onto origin/main conflicted, so the line is not on main and needs a person"; exit 1; }
+          done
