@@ -328,6 +328,18 @@ function short(v) {
    has waited; after PENDING_LIMIT_MINUTES the same state is reported as "the listener never ran", still
    could-not-run and still not a pass. Red is unchanged: no listener run at all, or a listener that refused. */
 const PENDING_LIMIT_MINUTES = 120;
+/* THE SELF-TEST MUST NOT WAIT. waitForRunToFinish below polls a run until it finishes or ten minutes are
+   spent, and the fixtures that plant an in-progress run took that wait literally: measured 2026-12-20,
+   the suite was still running past 100 seconds here and the Hygiene job that runs it killed it at exit
+   124, so the whole check reported FAIL and measured nothing. The comment on the wait claimed it was
+   "tunable so the self-test does not sleep" and nothing tuned it. This does, before the constants are
+   read, because they are read once at load. The self-test proves the verdicts, not the patience: a
+   planted run that stays in progress must answer "pending" on the first read, which is the fact the
+   wait exists to avoid inventing. */
+if (process.argv.includes('--self-test')) {
+  process.env.PROVENANCE_PENDING_WAIT_SECONDS = '0';
+  process.env.PROVENANCE_PENDING_POLL_MS = '0';
+}
 /* HOW LONG TO WAIT FOR A RUN THAT IS STILL GOING BEFORE CALLING A DEPLOYMENT UNJUDGED. A line naming a run that
    is in progress is a deploy that has not finished, and the honest answer is to read the run again rather than to
    report a state that clears itself. Measured 2026-12-20: surface provenance was red on datum-dl because its
