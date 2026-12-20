@@ -134,3 +134,11 @@ jobs:
       - name: Every availability declaration still describes a route the router refuses
         if: env.SKIP != '1'
         run: node tools/release/check-availability-declarations.mjs
+      # THE THIRD QUESTION, and the one a version map cannot answer: can a person reach the policy and the
+      # terms. Presence in the DOM is not reachability - measured tonight, FORGE's ⋯ panel opened at x=-97 on a
+      # 390 viewport, so the terms link sat off the left edge and was unreachable while the page "had" it.
+      # This script answers the markup half only and says so; the tap question is a person's, on a phone, in
+      # the language they are using (tools/release/legal-definition-of-done.md).
+      - name: Every surface carries a legal affordance, and the ones it could not read are named
+        if: env.SKIP != '1'
+        run: python3 tools/release/legal-link-check.py

@@ -9,6 +9,11 @@
  *
  * This is the sense gate's principle one step earlier: silence is the failure, not English.
  *
+ * Not a duplicate of check-english-keys.py in the ORBIT lane, which asks the running page for all 1,151
+ * keys and fails on any that come back as a marker: that is the authority on whether a key renders at
+ * all, and it should be cited rather than reimplemented. This gate answers the other half - whether a
+ * value that renders is English, and whether the pack says so.
+ *
  * One trap this checks mechanically, learned from ORBIT on 2026-12-20: a product may not read English
  * from lang/en.json at all, because langLoad() returns early for en and the English lives in inline
  * tables in index.html. A key added only to the json then falls through both lookups and renders as
