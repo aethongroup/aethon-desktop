@@ -1864,14 +1864,34 @@ jobs:
             echo "COULD-NOT-RUN: DL_WORKER_HOST is not set, so the mirror half of this comparison has no host and nothing was compared."
             exit 3
           fi
+          # A MIRROR THAT DISAGREES IS RE-ASKED BEFORE IT IS CALLED DRIFT. Measured 2026-12-20, run
+          # 50602880337: this step failed with "the deployment says 0.8.56 and the Worker says 0.8.55 for
+          # /version/redline/windows" seconds after 0.8.56 was published, and by the time a person read the
+          # red both hosts answered 0.8.56. The Worker resolves live and can lag a publish by seconds; the
+          # static document this run just deployed cannot. A real drift does not heal in a minute, so the
+          # comparison is repeated with a pause before anything is called a failure - and the retries are
+          # printed, so a run that passed on the third read says so rather than looking like a clean first
+          # read.
           bad=0
+          ask() { curl -fsSL --max-time 30 "$1/version/$2/windows?cb=$RANDOM" 2>/dev/null || true; }
           for p in redline prism; do
-            here=$(curl -fsSL --max-time 30 "$DEPLOYED_AT/version/$p/windows?cb=$RANDOM" 2>/dev/null || true)
-            there=$(curl -fsSL --max-time 30 "$MIRROR/version/$p/windows?cb=$RANDOM" 2>/dev/null || true)
-            hv=$(printf '%s' "$here" | jq -r '.version // empty' 2>/dev/null || true)
-            tv=$(printf '%s' "$there" | jq -r '.version // empty' 2>/dev/null || true)
-            hs=$(printf '%s' "$here" | jq -r '.sha256 // empty' 2>/dev/null || true)
-            ts=$(printf '%s' "$there" | jq -r '.sha256 // empty' 2>/dev/null || true)
+            attempt=0
+            while :; do
+              attempt=$((attempt + 1))
+              here=$(ask "$DEPLOYED_AT" "$p")
+              there=$(ask "$MIRROR" "$p")
+              hv=$(printf '%s' "$here" | jq -r '.version // empty' 2>/dev/null || true)
+              tv=$(printf '%s' "$there" | jq -r '.version // empty' 2>/dev/null || true)
+              hs=$(printf '%s' "$here" | jq -r '.sha256 // empty' 2>/dev/null || true)
+              ts=$(printf '%s' "$there" | jq -r '.sha256 // empty' 2>/dev/null || true)
+              if [ -n "$hv" ] && [ -n "$tv" ] && [ "$hv" = "$tv" ] && { [ -z "$hs" ] || [ -z "$ts" ] || [ "$hs" = "$ts" ]; }; then
+                [ "$attempt" = 1 ] || echo "  $p: agreed on attempt $attempt, after $((attempt - 1)) disagreement(s) that healed - a publish landing under the check, not drift"
+                break
+              fi
+              if [ "$attempt" -ge 4 ]; then break; fi
+              echo "  $p: attempt $attempt disagreed (deployment '${hv:-nothing}' / mirror '${tv:-nothing}'); asking again in 20s"
+              sleep 20
+            done
             if [ -z "$hv" ] || [ -z "$tv" ]; then
               echo "FAIL: $p - /version/$p/windows answered '${hv:-nothing}' on $DEPLOYED_AT and '${tv:-nothing}' on $MIRROR, so one of the two hosts is not answering."
               bad=1
