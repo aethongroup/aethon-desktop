@@ -1,3 +1,10 @@
+> **This copy is a read-only mirror.** The source of the `datum-tr` worker is
+> `aethongroup/majlis/datum-tr/index.js`, and it is deployed from there by
+> `aethongroup/majlis/.github/workflows/datum-tr-deploy.yml` (or `node datum-tr/deploy.mjs`). The live script
+> carries `/spend`, the per-call attempt rows, the pool breaker and the per-product share; this copy does not,
+> so deploying it would be a rollback. Do not edit or deploy the file here - change the source and let its
+> workflow run. Declared 20 Dec 2026.
+
 # Translation worker
 
 One endpoint for every product's build step, so no product calls a public translation service and no
