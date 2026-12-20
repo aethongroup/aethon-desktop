@@ -58,11 +58,13 @@ jobs:
         run: |
           set -euo pipefail
           test -f tools/clients/apps.js || { echo "COULD-NOT-RUN: tools/clients/apps.js is not in this tree"; exit 3; }
+          # APPS is an array of {name, client_id, redirect_uris}. The first version of this step used
+          # Object.entries, so run 50599844273 printed "0 -> ?" through "7 -> ?" - a display that looks
+          # like a reading and carries none of it.
           node -e '
             import("./tools/clients/apps.js").then(({APPS}) => {
-              const rows = Object.entries(APPS).map(([k,v]) => k + " -> " + (v.redirect_uri || v.redirect || "?"));
-              console.log(rows.join("\n"));
-              console.log("apps in apps.js:", rows.length);
+              for (const a of APPS) console.log(a.name + " (" + a.client_id + ") -> " + a.redirect_uris.join(", "));
+              console.log("apps in apps.js:", APPS.length);
             });'
       - name: Seed the live rows from apps.js
         if: github.event_name == 'workflow_dispatch' && inputs.seed
