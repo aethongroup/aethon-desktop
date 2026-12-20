@@ -494,6 +494,19 @@ if (entry.release_tag && !has('--force')) {
           + `nobody made, and a dispatch could cut a second package over one that already exists.`);
       }
       if (route.version !== values.version) {
+        /* The feed row can be landing right now: a release being published triggers a feed refresh of its
+           own, and on 2026-12-20 the room's deploy 50654425508 dispatched a feed-only cut for 1.5.49 in the
+           seconds between the release and that refresh writing the row. The refresh won, and the feed-only
+           cut then failed a guard that says the pointer may only move forward - a red run for a no-op. So the
+           route is read once more before a feed-only cut is sent, and a row that has landed is not chased. */
+        if (!has('--dry-run')) {
+          await new Promise((r) => setTimeout(r, 15000));
+          const again = await readRoute(routeUrl);
+          if (again.ok && again.version === values.version) {
+            say(`nothing dispatched: the release is public and the route now serves it (${again.version}${again.tag ? `, ${again.tag}` : ''}); the row landed while this was reading it`);
+            process.exit(0);
+          }
+        }
         if (!Object.prototype.hasOwnProperty.call(entry.values, 'feed_only')) {
           refuse(`REFUSED: release ${tag} is public, but the route serves ${route.version}${route.tag ? ` (${route.tag})` : ''} `
             + `and this tree says ${values.version}. This product's cut has no feed-only path, so nothing was dispatched. `
