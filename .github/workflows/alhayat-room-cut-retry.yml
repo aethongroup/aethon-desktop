@@ -73,8 +73,11 @@ jobs:
           API: https://api.github.com
         run: |
           set -uo pipefail
-          python3 tools/release/cut-retry-decision.py --step "$STEP" --log "$RUNNER_TEMP/job.log" --attempt "$ATTEMPT"
-          code=$?
+          # The runner runs this step under bash -e, so a decision that exits non-zero would end the step before the
+          # exit code could be read - which is what happened on the first real fire (run 50644239582): the decision
+          # said NO RETRY and the job still went red with exit 4. The code is captured instead of propagated.
+          code=0
+          python3 tools/release/cut-retry-decision.py --step "$STEP" --log "$RUNNER_TEMP/job.log" --attempt "$ATTEMPT" || code=$?
           if [ "$code" -eq 0 ]; then
             curl -sS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
               "$API/repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/rerun-failed-jobs" -o /dev/null -w 'rerun HTTP %{http_code}\n'

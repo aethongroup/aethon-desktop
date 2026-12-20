@@ -168,6 +168,29 @@ async function releaseGuard({ repo, tag, token, dryRun }) {
   return decideRelease(res.status, text);
 }
 
+// ---- the route: a public release is not the same as a route that offers it ---------------------------------
+// On 2026-12-20 the room's cut published alhayat-room-android-v1.5.42 and then failed its feed push three times
+// ("could not apply ... feed: alhayat-room names 1.5.42"), so the release existed and the route still served
+// 1.5.41. The guard above would have called that "already public, so the app already follows this payload" and
+// skipped every later deploy of the same version - a green about a comparison nobody made. So the release being
+// public is now only half the condition: the route has to name the version too.
+async function readRoute(url) {
+  const base = process.env.APKCUT_ROUTE_BASE || 'https://datum-dl.pages.dev';
+  const target = String(url).replace('https://datum-dl.pages.dev', base);
+  try {
+    const res = await fetch(target, { headers: { accept: 'application/json', 'user-agent': 'aethon-dispatch-apk-cut' } });
+    const text = await res.text().catch(() => '');
+    if (res.status !== 200) return { ok: false, why: `the route answered HTTP ${res.status}` };
+    let j;
+    try { j = JSON.parse(text); } catch { return { ok: false, why: 'the route answered 200 with a body that is not JSON' }; }
+    const v = String(j.version ?? '');
+    if (!v) return { ok: false, why: 'the route answered 200 with no version in it' };
+    return { ok: true, version: v, tag: String(j.tag ?? '') };
+  } catch (e) {
+    return { ok: false, why: `the route could not be reached (${e.message})` };
+  }
+}
+
 // ---- the dispatch ----------------------------------------------------------------------------------------
 async function dispatch({ repo, workflow, inputs, token, dryRun, derivedFrom }) {
   const url = `${API}/repos/${repo}/actions/workflows/${workflow}/dispatches`;
@@ -322,7 +345,15 @@ if (has('--self-test')) {
   const served = [];
   let releaseStatus = 200;
   let releaseBody = JSON.stringify({ draft: false, tag_name: 'eon-android-v1.12.31' });
+  let routeStatus = 200;
+  let routeBody = JSON.stringify({ version: '1.12.31', tag: 'eon-android-v1.12.31' });
   const srv = http.createServer((req, res) => {
+    if (req.url.includes('/version/')) {
+      served.push(`ROUTE ${req.url}`);
+      res.writeHead(routeStatus, { 'content-type': 'application/json' });
+      res.end(routeBody);
+      return;
+    }
     if (req.url.includes('/dispatches')) {
       let b = '';
       req.on('data', (d) => { b += d; });
@@ -337,7 +368,7 @@ if (has('--self-test')) {
   const base = `http://127.0.0.1:${srv.address().port}`;
   const runAsync = (argv) => new Promise((res) => {
     execFile(process.execPath, [fileURLToPath(import.meta.url), ...argv], {
-      encoding: 'utf8', env: { ...process.env, APKCUT_API_BASE: base, GH_TOKEN: 'stub' }
+      encoding: 'utf8', env: { ...process.env, APKCUT_API_BASE: base, APKCUT_ROUTE_BASE: base, GH_TOKEN: 'stub' }
     }, (err, stdout, stderr) => res({ code: err ? (err.code ?? 1) : 0, out: `${stdout || ''}${stderr || ''}` }));
   });
 
@@ -369,6 +400,35 @@ if (has('--self-test')) {
   } else if (!/derived as 1\*10000 \+ 5\*100 \+ 41/.test(c.out)) {
     failures.push(`the dispatch line did not print the derivation: ${c.out}`);
   }
+
+  // A PUBLIC RELEASE IS HALF THE CONDITION. The room's 1.5.42 cut published its release and then failed its feed
+  // push three times, so the release existed while the route still served 1.5.41 - and a guard that stopped at
+  // "already public" would have skipped every later deploy of that version. These cases hold the other half.
+  releaseStatus = 200; releaseBody = JSON.stringify({ draft: false, tag_name: 'alhayat-room-android-v1.5.41' });
+  routeStatus = 200; routeBody = JSON.stringify({ version: '1.5.40', tag: 'alhayat-room-android-v1.5.40' });
+  served.length = 0;
+  c = await runAsync(['alhayat-room', '--version-file', feed, '--tree', 'deadbeef']);
+  let feedPosts = served.filter((l) => l.startsWith('POST'));
+  if (c.code !== 0 || feedPosts.length !== 1 || !feedPosts[0].includes('"feed_only":"true"')
+      || !/the release is public but the route serves 1\.5\.40/.test(c.out)) {
+    failures.push(`a public release the route does not serve did not dispatch the feed only: ${c.out} | served: ${served.join(' ; ')}`);
+  }
+
+  routeBody = JSON.stringify({ version: '1.5.41', tag: 'alhayat-room-android-v1.5.41' });
+  served.length = 0;
+  c = await runAsync(['alhayat-room', '--version-file', feed, '--tree', 'deadbeef']);
+  if (c.code !== 0 || served.some((l) => l.startsWith('POST')) || !/nothing dispatched/.test(c.out)
+      || !/the route serves it \(1\.5\.41/.test(c.out)) {
+    failures.push(`a public release the route does serve was not a clean skip: ${c.out} | served: ${served.join(' ; ')}`);
+  }
+
+  routeStatus = 500; routeBody = '{"message":"nope"}';
+  served.length = 0;
+  c = await runAsync(['alhayat-room', '--version-file', feed, '--tree', 'deadbeef']);
+  if (c.code !== 3 || served.some((l) => l.startsWith('POST')) || !/COULD-NOT-RUN/.test(c.out)) {
+    failures.push(`an unreadable route was not could-not-run: ${c.out} | served: ${served.join(' ; ')}`);
+  }
+  routeStatus = 200;
 
   srv.close();
 
@@ -411,6 +471,29 @@ if (entry.release_tag && !has('--force')) {
   const tag = String(entry.release_tag).replace(/\{(\w+)\}/g, (_, k) => values[k] ?? '');
   const d = await releaseGuard({ repo: entry.repo, tag, token, dryRun: has('--dry-run') });
   if (d && d.act === 'skip') {
+    // A public release is half the condition. If the route does not name this version, the app does not follow this
+    // payload for a person who downloads it, and the product's own feed-only path is what writes the missing row.
+    const routeUrl = entry.route ? String(entry.route).replace('{product}', product) : '';
+    if (routeUrl) {
+      const route = await readRoute(routeUrl);
+      if (!route.ok) {
+        couldNotRun(`COULD-NOT-RUN: release ${tag} is public, but ${route.why}, so whether the app a person downloads `
+          + `already follows this payload is unknown. Nothing was dispatched: a skip would be a green about a comparison `
+          + `nobody made, and a dispatch could cut a second package over one that already exists.`);
+      }
+      if (route.version !== values.version) {
+        if (!Object.prototype.hasOwnProperty.call(entry.values, 'feed_only')) {
+          refuse(`REFUSED: release ${tag} is public, but the route serves ${route.version}${route.tag ? ` (${route.tag})` : ''} `
+            + `and this tree says ${values.version}. This product's cut has no feed-only path, so nothing was dispatched. `
+            + `The route and the feed behind it belong to the product's own lane.`);
+        }
+        const feedInputs = { ...inputs, feed_only: 'true' };
+        say(`the release is public but the route serves ${route.version}, so the feed never landed; dispatching the feed only`);
+        const c = await dispatch({ repo: entry.repo, workflow: entry.workflow, inputs: feedInputs, token, dryRun: has('--dry-run'), derivedFrom: values.derivedFrom });
+        process.exit(c);
+      }
+      say(`the release is public and the route serves it (${route.version}${route.tag ? `, ${route.tag}` : ''})`);
+    }
     // Say the numbers the tree carries beside the tag that stopped it. A skip that prints only "already public" cannot be
     // told apart from a skip over a versionCode that was raised on its own, and that is the one case this guard cannot see.
     say(`nothing dispatched: ${d.why} (${tag}); the tree says version ${values.version}, versionCode ${values.versionCode || '(none)'}${values.derivedFrom ? `, derived as ${values.derivedFrom}` : ''}`);

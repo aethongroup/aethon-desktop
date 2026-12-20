@@ -16,12 +16,14 @@
         "eon_ref": "{tree}"
       },
       "release_tag": "eon-android-v{version}",
+      "route": "https://datum-dl.pages.dev/version/eon/android",
       "dispatch_script_pin": {
         "sha": "4163bf8ca8ab588a16714906414fb626ecf45df4",
         "where": "aethongroup/eon, .github/workflows/site-deploy.yml, the actions/checkout ref for the pinned/ path that the step 'The Android app follows the payload this deploy just made live' runs this script from",
         "why_pinned": "The deploy runs this script out of a pinned checkout rather than out of this tree, so the pin decides which version of the dispatch logic eon gets. 4163bf8ca is the first pin that carries dispatch-apk-cut.mjs at all; before it the step had no script to run.",
         "moves_when": "the script changes in something eon's step actually reads - its arguments, the shape of eon's VERSION.json, or how a version code is derived. It does not move for a fix that only touches a product whose version file declares version_code_rule, such as 156ba51f4 (the room's feed pair), because eon's file carries its own versionCode and declares no rule. Moving it edits eon's release workflow, so it needs the same evidence any pin move needs: a deploy that proves the pinned script still names the right numbers, or a failure that names the old pin."
-      }
+      },
+      "route_note": "A public release is half the condition: the guard reads this route too, so a release that exists while the route still serves an older build is not read as the app already following the payload."
     },
     "cortex": {
       "repo": "aethongroup/aethon-desktop",
@@ -151,10 +153,12 @@
       },
       "note": "Its cut takes the version, the code and whether to publish only the feed. The version comes from webVersion, not version, because version.json here is the feed: version/webVersion is the web version the deploy served, while versionName/versionCode describe the last APK published. Reading that published code as the new version's code is what dispatched 1.5.41 with 10540 on 2026-12-20, and the cut refused it by name. So the code is derived by the product's own rule (the same one tools/apk-version.sh applies to the page) and the derivation is printed beside it. The page its cut wraps is named here too, so the dispatch reads the pair the page derives with tools/apk-version.sh and refuses when it disagrees with the pair the feed names - one number, two computations, and neither wins silently.",
       "release_tag": "alhayat-room-android-v{version}",
+      "route": "https://datum-dl.pages.dev/version/alhayat-room/android",
       "version_file": "alhayat-room/app/version.json",
       "version_from": "webVersion",
       "version_code_rule": "major*10000+minor*100+patch",
-      "page": "alhayat-room/deploy/public/index.html"
+      "page": "alhayat-room/deploy/public/index.html",
+      "route_note": "A public release is half the condition. On 2026-12-20 1.5.42's release published and its feed push failed three times, so the route still served 1.5.41; this route is what tells the difference, and feed_only=true is the path that writes the missing row."
     },
     "ident": {
       "repo": "aethongroup/aethon-desktop",
