@@ -54,3 +54,20 @@ console.log('requests made:', hits);
 console.log('exit:', code);
 console.log('STOPPED line:', /STOPPED:/.test(out));
 console.log(out.split('\n').filter((l) => /STOPPED|pool|refus/i.test(l)).slice(0, 3).join('\n'));
+
+/* IT ASSERTED NOTHING. This printed three observations and exited 0 whatever they said, so the sweep
+   counted it as a passing test while a fill that retried the refusal three times - the defect it exists
+   to catch - would have printed "requests made: 3" and still passed. A test that cannot fail is worse
+   than no test, because it reads as coverage. Measured 2026-12-20 while naming the scripts the sweep does
+   not run: this one ran, exited 0, and had never graded anything. */
+const bad = [];
+if (code === 'timeout') {
+  console.log('COULD-NOT-RUN: the fill did not exit within 30s, so nothing about the refusal was measured');
+  process.exit(3);
+}
+if (hits !== 1) bad.push(`the door was asked ${hits} time(s); a refusal must stop the fill after one`);
+if (!/STOPPED:/.test(out)) bad.push('no STOPPED line was printed, so the refusal did not stop the fill');
+if (code !== 0) bad.push(`the fill exited ${code}; a refusal is a clean stop, not a crash`);
+for (const b of bad) console.log('FAIL: ' + b);
+console.log(bad.length ? `FAIL: ${bad.length} of 3 assertion(s) broke` : 'PASS: one request, a STOPPED line, and a clean exit');
+process.exit(bad.length ? 1 : 0);
