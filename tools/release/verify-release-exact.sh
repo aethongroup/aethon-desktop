@@ -66,7 +66,21 @@ verify() { # tag repo asset dir sidecar
 
   # 2. The tag's own commit. An annotated tag names a tag object, which names the commit.
   local ref kind sha
-  ref=$(gh api "repos/$repo/git/ref/tags/$tag" 2>&1) || couldnot "the tag ref $tag could not be read ($(printf '%s' "$ref" | head -1)), so what commit it names was not measured"
+  # A RELEASE CREATES ITS OWN TAG, and this read can lose that race: measured 2026-12-20, almahdy-android-v1.0.31
+  # answered 404 moments after its release was created, and the run wrote NOT ESTABLISHED onto a build whose
+  # identity named the right commit all along. A row that calls a fine build unproven teaches its readers to
+  # ignore the row, so the read is retried before that verdict is written - and when a retry is what settled it,
+  # the line says so rather than hiding that the first look was too early.
+  local tries=0
+  while :; do
+    tries=$((tries+1))
+    if ref=$(gh api "repos/$repo/git/ref/tags/$tag" 2>&1); then break; fi
+    if [ "$tries" -ge 5 ]; then
+      couldnot "the tag ref $tag could not be read after $tries attempts, the last saying $(printf '%s' "$ref" | head -1), so what commit it names was not measured"
+    fi
+    sleep 3
+  done
+  [ "$tries" -eq 1 ] || echo "tag $tag: the ref answered on attempt $tries of 5, so the release had only just created it"
   kind=$(printf '%s' "$ref" | jq -r '.object.type // ""' 2>/dev/null)
   sha=$(printf '%s' "$ref" | jq -r '.object.sha // ""' 2>/dev/null)
   [ -n "$sha" ] || couldnot "the tag ref $tag carries no object sha"
