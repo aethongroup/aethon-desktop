@@ -1,0 +1,232 @@
+#!/usr/bin/env python3
+"""A script may not carry its own list of product names.
+
+AN IMPORT THAT SILENTLY YIELDS {} IS WORSE THAN A HARD FAILURE, because it turns one source of truth into
+none and nothing in the run says so. That is the failure this whole family shares - not a wrong answer,
+but a missing one that reads as agreement. On 2026-12-20, in one evening:
+  - check-version-docs.mjs held a ten-name constant; the page stopped listing the retired Al-Hayat row and
+    that constant went red on a product that had been removed on purpose;
+  - page-version-check.py held its own exclusion list, which still excluded products that were on the page;
+  - dl-hub-route-check.py imported that list from the other script, the import returned {}, and it began
+    requiring a page row for five products that are off the page by decision;
+  - the icons generator carried its own rule about letterforms.
+Each one was a copy of a decision, and each copy drifted from the decision it copied.
+
+The vocabulary lives in tools/release/products.json and the decisions about it live in
+tools/release/unlisted-products.json. A script that needs to know which products exist reads one of those.
+A script that spells three or more of them out in its own literals is holding a copy, and this lint fails
+on it by name.
+
+A file that must name products - a router table, a pin list, an ordering - says so in ALLOWED with the
+reason, so the exception is a decision with a sentence on it rather than a silence.
+
+Usage: lint-product-lists.py [--self-test]
+Exit 0 nothing to fix, 1 a copy found, 3 the vocabulary could not be read.
+"""
+import json
+import re
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+PRODUCTS = ROOT / "tools" / "release" / "products.json"
+SCAN_DIRS = [ROOT / "tools", ROOT / ".github" / "workflows"]
+SUFFIXES = {".mjs", ".js", ".py", ".yml", ".yaml"}
+SKIP_DIRS = {"__pycache__", "node_modules", ".git"}
+
+# A file may name products when naming them IS its job. Each entry carries the reason.
+ALLOWED = {
+    "tools/release/products.json": "the vocabulary itself: every other reader takes its names from here",
+    "tools/release/unlisted-products.json": "the decisions: which products are off the page, with a reason and a date",
+    "tools/release/android-pins.json": "the pins: one entry per product whose Android route is guarded, each with its tag and digest",
+    "tools/release/product-hosts.json": "the host table: one row per product, keyed by the product",
+    "tools/release/router-families.json": "the router's families, keyed by the product",
+    "tools/release/apk-cuts.json": "which products are cut from a payload, one entry each",
+    "tools/release/availability-reasons.json": "the reasons a product is not installable, one entry each",
+    "tools/release/id-def-baseline.json": "the baseline of derived ids, one entry per product",
+    "tools/ci/lint-product-lists.py": "this lint: it has to know the vocabulary to look for copies of it",
+}
+
+THRESHOLD = 3   # three names in one file is a list; one or two are a mention
+# THE RATCHET. Copies that already existed when this lint was written are recorded with their names, so the
+# lint starts green and fails on the next copy rather than on thirty-five at once. Converting each of these
+# to read tools/release/products.json is a separate change, and each one is a decision: a name table, an
+# icon set and a fleet verdict list may legitimately need to name products, but they must be recorded here
+# rather than pass by being invisible.
+BASELINE = ROOT / "tools" / "ci" / "product-list-baseline.json"
+
+
+def vocabulary():
+    doc = json.loads(PRODUCTS.read_text(encoding="utf-8"))
+    if not isinstance(doc, dict) or not doc:
+        raise ValueError("products.json is not a non-empty object of product keys")
+    return sorted(doc)
+
+
+def clusters_in(text, vocab, window=400):
+    """The vocabulary names that appear as a quoted literal, in a cluster close enough to be a list.
+
+    A name inside a sentence is not a list: the literal has to be the whole quoted value, so prose and
+    translation samples do not match. And the names have to sit within `window` characters of each other,
+    because a script that mentions 'forge' in one branch and 'lucid' three hundred lines later is not
+    holding a copy of the vocabulary - it is using two of its words.
+    """
+    hits = []
+    for name in vocab:
+        for m in re.finditer(r"""['"`](%s)['"`]""" % re.escape(name), text, re.IGNORECASE):
+            hits.append((m.start(), name.lower()))
+    hits.sort()
+    best = []
+    for i, (pos, _) in enumerate(hits):
+        group = {n for p2, n in hits if pos <= p2 <= pos + window}
+        if len(group) > len(best):
+            best = sorted(group)
+    return best
+
+
+def load_baseline(path=BASELINE):
+    """file -> the names it already carried. Unreadable is a COULD-NOT-MEASURE, never an empty baseline:
+    an empty baseline would fail every recorded file, and that is the same silent-{} defect this lint is
+    about, one level up."""
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    files = doc.get("files")
+    if not isinstance(files, dict):
+        raise ValueError("product-list-baseline.json carries no files object")
+    out = {}
+    for rel, entry in files.items():
+        names = entry.get("names") if isinstance(entry, dict) else None
+        if not isinstance(names, list) or not names:
+            raise ValueError(f"{rel} carries no names list")
+        out[rel] = set(names)
+    return out
+
+
+def scan(vocab, root=ROOT, allowed=None, suffixes=None, scan_dirs=None):
+    allowed = ALLOWED if allowed is None else allowed
+    suffixes = SUFFIXES if suffixes is None else suffixes
+    scan_dirs = SCAN_DIRS if scan_dirs is None else scan_dirs
+    hits = []
+    for base in scan_dirs:
+        for path in sorted(base.rglob("*")):
+            if not path.is_file() or path.suffix not in suffixes:
+                continue
+            if any(part in SKIP_DIRS for part in path.parts):
+                continue
+            rel = path.relative_to(root).as_posix()
+            if rel in allowed:
+                continue
+            try:
+                text = path.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            names = clusters_in(text, vocab)
+            if len(names) >= THRESHOLD:
+                hits.append((rel, sorted(names)))
+    return hits
+
+
+def classify(hits, baseline):
+    """(new, grown). A file that was not recorded is new; a recorded file whose names grew has grown.
+    Both are failures; a recorded file that matches its entry is the ratchet working."""
+    new, grown = [], []
+    for rel, names in hits:
+        recorded = baseline.get(rel)
+        if recorded is None:
+            new.append((rel, names))
+        elif not set(names) <= set(recorded):
+            grown.append((rel, sorted(set(names) - set(recorded))))
+    return new, grown
+
+
+def self_test():
+    cases, bad = 0, 0
+
+    def ok(cond, msg):
+        nonlocal cases, bad
+        cases += 1
+        print(("ok   " if cond else "FAIL ") + msg)
+        if not cond:
+            bad += 1
+
+    vocab = ["alhayat", "alhayat-room", "cortex", "eon", "forge", "lucid", "orion", "prism"]
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        (root / "tools").mkdir()
+        # THE PLANTED CASE. A script holding its own list must fail.
+        (root / "tools" / "carries-a-list.mjs").write_text(
+            "const EXPECTED = ['forge', 'eon', 'cortex', 'prism'];\n", encoding="utf-8")
+        # THE PASSING CASE. A script that reads the file must not.
+        (root / "tools" / "reads-the-file.mjs").write_text(
+            "import { readFileSync } from 'node:fs';\n"
+            "const P = JSON.parse(readFileSync(new URL('./products.json', import.meta.url), 'utf8'));\n"
+            "const names = Object.keys(P);\n", encoding="utf-8")
+        # A mention or two is not a list.
+        (root / "tools" / "mentions-two.py").write_text("if product == 'forge' or product == 'eon':\n    pass\n", encoding="utf-8")
+
+        hits = scan(vocab, root=root, allowed={}, scan_dirs=[root / "tools"])
+        names = [h[0] for h in hits]
+        ok("tools/carries-a-list.mjs" in names, "a script that spells out four product names in a literal fails")
+        ok("tools/reads-the-file.mjs" not in names, "a script that reads products.json passes")
+        ok("tools/mentions-two.py" not in names, "one or two names in a condition is a mention, not a list")
+
+        # the allowlist is what makes an exception a decision rather than a silence
+        allowed_hits = scan(vocab, root=root, allowed={"tools/carries-a-list.mjs": "planted"}, scan_dirs=[root / "tools"])
+        ok(allowed_hits == [], "a file recorded in ALLOWED with a reason is not reported")
+
+    # THE RATCHET, both ways: a copy that was recorded passes, and a new one - or a recorded one that grew -
+    # fails. Without the second half the baseline becomes a place to put anything, which is the same shape
+    # as the constant this whole family of defects came from.
+    planted = [("tools/new-copy.mjs", ["cortex", "eon", "forge"])]
+    n_new, n_grown = classify(planted, {})
+    ok(len(n_new) == 1 and not n_grown, "a copy that was never recorded fails")
+    r_new, r_grown = classify(planted, {"tools/new-copy.mjs": {"cortex", "eon", "forge"}})
+    ok(not r_new and not r_grown, "the same copy passes once it is recorded in the baseline")
+    g_new, g_grown = classify(planted, {"tools/new-copy.mjs": {"cortex", "eon"}})
+    ok(not g_new and len(g_grown) == 1 and g_grown[0][1] == ["forge"],
+       "a recorded copy that grows fails, naming only the name that was added")
+
+    # every allowlist entry carries a reason, so the file cannot become a list of names with no sentences
+    ok(all(v and v.strip() for v in ALLOWED.values()), "every ALLOWED entry carries a reason")
+    try:
+        real = vocabulary()
+        ok(len(real) >= 5, f"the real vocabulary reads ({len(real)} product(s) in tools/release/products.json)")
+    except (OSError, ValueError) as e:
+        ok(False, f"the real vocabulary could not be read ({e})")
+
+    if bad:
+        print(f"SELFTEST FAIL ({cases - bad} of {cases})", file=sys.stderr)
+        return 1
+    print(f"SELFTEST PASS ({cases} cases): a hard-coded list fails, a reader passes, and an exception needs a reason")
+    return 0
+
+
+def main(argv):
+    if "--self-test" in argv:
+        return self_test()
+    try:
+        vocab = vocabulary()
+    except (OSError, ValueError) as e:
+        print(f"COULD-NOT-MEASURE: tools/release/products.json could not be read ({e}), so there is no vocabulary to look for copies of")
+        return 3
+    try:
+        baseline = load_baseline()
+    except (OSError, ValueError) as e:
+        print(f"COULD-NOT-MEASURE: tools/ci/product-list-baseline.json could not be read ({e}), so a pre-existing copy cannot be told from a new one")
+        return 3
+    hits = scan(vocab)
+    new, grown = classify(hits, baseline)
+    if not new and not grown:
+        print(f"product lists: {len(vocab)} product name(s) in the vocabulary, {len(baseline)} recorded pre-existing cop(y/ies), and nothing new spells out three or more")
+        return 0
+    for rel, names in new:
+        print(f"FAIL {rel}: carries its own list of {len(names)} product name(s) - {', '.join(names)}")
+        print("     read tools/release/products.json (the vocabulary) or tools/release/unlisted-products.json (the decisions) instead, or record it in tools/ci/product-list-baseline.json with the reason it must name them.")
+    for rel, extra in grown:
+        print(f"FAIL {rel}: its recorded list grew by {len(extra)} name(s) - {', '.join(extra)}")
+    print(f"FAIL: {len(new)} new file(s) and {len(grown)} grown list(s) hold a copy of the product vocabulary. A copy drifts from the decision it copied, and when it drifts nothing says so.")
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

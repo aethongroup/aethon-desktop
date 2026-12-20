@@ -92,6 +92,12 @@ jobs:
         run: python3 tools/ci/lint-push-gates.py --self-test
       - name: Every push workflow reads the files the push changed, or is declared in the debt file
         run: python3 tools/ci/lint-push-gates.py
+      # The product-list lint. Every defect of 2026-12-20 had one shape: a script held its own copy of a
+      # decision that lives in a data file, and the copy drifted. This fails on the next copy.
+      - name: The product-list lint still catches a planted copy, and a recorded one that grows
+        run: python3 tools/ci/lint-product-lists.py --self-test
+      - name: No script carries its own list of product names
+        run: python3 tools/ci/lint-product-lists.py
       # The fan-out guard. On 2026-12-20 one release started six workflows and cost 1,329 runner-seconds plus
       # about 21 minutes of cancelled duplicates; they were folded into downloads-page.yml's release job, and this
       # is what stops a seventh arriving unnoticed.
