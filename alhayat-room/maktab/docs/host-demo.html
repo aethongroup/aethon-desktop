@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>الحياة — المكتب (demo mount)</title>
+<style>
+  :root{ --room-bg:#0C1116; --room-panel:#121A21; --room-line:rgba(255,255,255,.08); --room-text:#E7EEF4; --room-muted:#8FA1B0; --room-accent:#2FA3A0; }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--room-bg);color:var(--room-text);font-family:"IBM Plex Sans Arabic","Segoe UI",system-ui,sans-serif}
+  .room-app{display:grid;grid-template-columns:250px minmax(0,1fr);height:100%}
+  .rooms{background:var(--room-panel);border-inline-start:1px solid var(--room-line);padding:16px 12px;display:flex;flex-direction:column;gap:6px}
+  .brand{font-weight:800;letter-spacing:.12em;font-size:13px;color:var(--room-muted);margin:4px 6px 14px}
+  .room{padding:9px 10px;border-radius:10px;font-size:13px;color:var(--room-muted);display:flex;justify-content:space-between}
+  .room.on{background:rgba(47,163,160,.16);color:#CDEDEB;font-weight:700}
+  .room b{font-weight:800;font-size:11px;background:rgba(255,255,255,.08);border-radius:8px;padding:1px 6px}
+  .main{display:flex;flex-direction:column;min-width:0}
+  .main-head{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid var(--room-line)}
+  .main-head h1{margin:0;font-size:15px;font-weight:800}
+  .main-head span{font-size:11px;color:var(--room-muted)}
+  .mount{flex:1;min-height:0;background:#0E0C0A}
+  .mount iframe{width:100%;height:100%;border:0;display:block}
+</style>
+</head>
+<body>
+<div class="room-app">
+  <nav class="rooms">
+    <div class="brand">الحياة</div>
+    <div class="room">الغرف <b>12</b></div>
+    <div class="room">الطلاب <b>148</b></div>
+    <div class="room on">المكتب <b>6</b></div>
+    <div class="room">الحصص</div>
+    <div class="room">الملفات</div>
+    <div class="room">الإعدادات</div>
+  </nav>
+  <section class="main">
+    <header class="main-head"><h1>المكتب</h1><span>كل رسالة من الطلاب في مكان واحد</span></header>
+    <div class="mount">
+      <!-- the whole mount: one iframe, embed mode, language forced by the host -->
+      <iframe src="/?embed=1&lang=ar&theme=dark" title="المكتب"></iframe>
+    </div>
+  </section>
+</div>
+</body>
+</html>

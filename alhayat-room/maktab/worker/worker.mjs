@@ -1,0 +1,379 @@
+// MAKTAB — Cloudflare Worker: same API as the local server, on D1 + Workers AI.
+// The pure decision helpers are shared with the local build (server/engine.mjs),
+// so the rules that decide an away reply or an FAQ answer are one implementation.
+
+import { matchRule, isOpen, composeReply } from '../server/engine.mjs';
+import { verifyWebhook, parseWebhook, sendMessage, connected } from '../server/channels/meta.mjs';
+import { STATIC } from './static.mjs';
+
+/* ---------- tiny D1 helpers ---------- */
+const all = async (env, sql, ...a) => (await env.DB.prepare(sql).bind(...a).all()).results || [];
+const one = async (env, sql, ...a) => await env.DB.prepare(sql).bind(...a).first();
+const run = async (env, sql, ...a) => await env.DB.prepare(sql).bind(...a).run();
+
+const json = (obj, status = 200) => new Response(JSON.stringify(obj), {
+  status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+});
+const uid = (p) => p + Math.random().toString(36).slice(2, 10);
+const iso = (ms = 0) => new Date(Date.now() + ms).toISOString();
+
+async function settings(env) {
+  const rows = await all(env, 'SELECT key, value FROM settings');
+  const out = {};
+  for (const r of rows) { try { out[r.key] = JSON.parse(r.value); } catch { out[r.key] = r.value; } }
+  return out;
+}
+
+const CONV_SELECT = `
+  SELECT c.*, ct.name AS c_name, ct.handle AS c_handle, ct.tags AS c_tags, ct.city AS c_city,
+         ct.note AS c_note, ct.since AS c_since,
+         u.name AS a_name, u.initials AS a_initials, u.color AS a_color,
+         (SELECT body FROM messages m WHERE m.conversation_id = c.id ORDER BY m.created_at DESC LIMIT 1) AS last_body,
+         (SELECT dir FROM messages m WHERE m.conversation_id = c.id ORDER BY m.created_at DESC LIMIT 1) AS last_dir,
+         (SELECT author FROM messages m WHERE m.conversation_id = c.id ORDER BY m.created_at DESC LIMIT 1) AS last_author,
+         (SELECT created_at FROM messages m WHERE m.conversation_id = c.id ORDER BY m.created_at DESC LIMIT 1) AS last_msg_at
+  FROM conversations c
+  JOIN contacts ct ON ct.id = c.contact_id
+  LEFT JOIN users u ON u.id = c.assignee`;
+
+function convRow(r) {
+  return {
+    id: r.id, channel: r.channel, status: r.status, unread: r.unread, priority: r.priority, subject: r.subject,
+    last_at: r.last_msg_at || r.last_at, created_at: r.created_at, first_response_sec: r.first_response_sec, ai_handled: r.ai_handled,
+    contact: { id: r.contact_id, name: r.c_name, handle: r.c_handle, tags: r.c_tags ? r.c_tags.split(',').filter(Boolean) : [], city: r.c_city, note: r.c_note, since: r.c_since },
+    assignee: r.assignee ? { id: r.assignee, name: r.a_name, initials: r.a_initials, color: r.a_color } : null,
+    last: { body: r.last_body || '', dir: r.last_dir, author: r.last_author, at: r.last_msg_at },
+  };
+}
+
+async function conversation(env, id) {
+  const row = await one(env, `${CONV_SELECT} WHERE c.id = ?`, id);
+  if (!row) return null;
+  const out = convRow(row);
+  const msgs = await all(env, 'SELECT * FROM messages WHERE conversation_id = ? ORDER BY created_at ASC', id);
+  const users = await all(env, 'SELECT id, name, color FROM users');
+  const byId = Object.fromEntries(users.map(u => [u.id, u]));
+  out.messages = msgs.map(m => ({
+    id: m.id, dir: m.dir, author: m.author, body: m.body, at: m.created_at, kind: m.kind,
+    authorName: m.dir === 'in' ? out.contact.name : (byId[m.author]?.name || m.author),
+    authorColor: byId[m.author]?.color || null,
+  }));
+  out.orders = (await all(env, 'SELECT * FROM orders WHERE contact_id = ? ORDER BY created_at DESC', out.contact.id))
+    .map(o => ({ ...o, items: JSON.parse(o.items || '[]') }));
+  return out;
+}
+
+/* ---------- Workers AI ---------- */
+async function askModel(env, s, conv, lastIn, products, orders, rules) {
+  if (!env.AI || !s.ai || !s.ai.enabled) return null;
+  const stock = products.filter(p => p.qty > 0).slice(0, 6).map(p => `${p.name} (${p.qty} left, ${p.price} EGP)`).join('; ');
+  const gone = products.filter(p => p.qty === 0).map(p => p.name).join(', ');
+  const orderLines = orders.map(o => `${o.number}: ${o.status}, total ${o.total}`).join('; ') || 'no orders yet';
+  const faq = rules.filter(r => r.enabled).map(r => `- ${r.name}: ${r.reply}`).join('\n');
+  const system = [
+    `You are the front desk of ${s.workspace?.name || 'the shop'}, replying to customers on ${conv.channel}.`,
+    `Tone: ${s.ai.tone || 'warm'}. Sign off as ${s.ai.signoff || 'the team'}. Never invent prices, stock or delivery dates: use only the facts below.`,
+    'Reply in the language the customer wrote in, in their dialect. Keep it under 70 words, no markdown, no lists.',
+    `Stock: ${stock || 'nothing in stock'}. Out of stock: ${gone || 'none'}.`,
+    `Customer orders: ${orderLines}.`,
+    `Shop policies:\n${faq}`,
+  ].join('\n');
+  try {
+    const r = await env.AI.run('@cf/meta/llama-3.1-8b-instruct', {
+      messages: [{ role: 'system', content: system }, { role: 'user', content: lastIn || '(customer opened the chat)' }],
+      max_tokens: 220,
+      temperature: 0.4,
+    });
+    const text = (r.response || '').trim();
+    return text || null;
+  } catch (e) {
+    return null;
+  }
+}
+
+/* ---------- inbound handling ---------- */
+async function inbound(env, { channel = 'whatsapp', handle, name, body }) {
+  const s = await settings(env);
+  const rules = await all(env, 'SELECT * FROM rules WHERE enabled = 1');
+  const now = iso();
+
+  let contact = await one(env, 'SELECT * FROM contacts WHERE handle = ?', handle);
+  if (!contact) {
+    const id = uid('c');
+    await run(env, 'INSERT INTO contacts (id,name,handle,channel,tags,note,city,since) VALUES (?,?,?,?,?,?,?,?)', id, name || handle, handle, channel, '', '', '', now.slice(0, 10));
+    contact = await one(env, 'SELECT * FROM contacts WHERE id = ?', id);
+  }
+  let conv = await one(env, "SELECT * FROM conversations WHERE contact_id = ? AND status != 'solved' ORDER BY last_at DESC", contact.id);
+  if (!conv) {
+    const id = uid('v');
+    await run(env, 'INSERT INTO conversations (id,contact_id,channel,status,assignee,unread,priority,subject,created_at,last_at,first_response_sec,ai_handled) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+      id, contact.id, channel, 'open', null, 0, 'normal', String(body).slice(0, 48), now, now, null, 0);
+    conv = await one(env, 'SELECT * FROM conversations WHERE id = ?', id);
+  }
+  const mid = uid('m');
+  await run(env, 'INSERT INTO messages (id,conversation_id,dir,author,body,created_at,kind) VALUES (?,?,?,?,?,?,?)', mid, conv.id, 'in', contact.id, body, now, 'text');
+  await run(env, "UPDATE conversations SET last_at = ?, unread = unread + 1, status = CASE WHEN status = 'solved' THEN 'open' ELSE status END WHERE id = ?", now, conv.id);
+
+  const products = await all(env, 'SELECT * FROM products');
+  const orders = (await all(env, 'SELECT * FROM orders WHERE contact_id = ? ORDER BY created_at DESC', contact.id)).map(o => ({ ...o, items: JSON.parse(o.items || '[]') }));
+  const away = !isOpen(s.business_hours, s.business_hours?.tz) && s.away_reply && s.away_reply.enabled;
+
+  let reply = null;
+  if (s.ai && s.ai.enabled) {
+    let text = null;
+    if (!away) text = await askModel(env, s, conv, body, products, orders, rules);
+    const fallback = composeReply({ text: body, contact: { name: contact.name }, orders, products, rules, settings: s, away });
+    reply = { kind: away ? 'away' : 'ai', body: text || fallback.body, rule: text ? 'model' : fallback.rule };
+    const at = iso(900);
+    await run(env, 'INSERT INTO messages (id,conversation_id,dir,author,body,created_at,kind) VALUES (?,?,?,?,?,?,?)', uid('m'), conv.id, 'out', reply.kind, reply.body, at, 'text');
+    await run(env, 'UPDATE conversations SET last_at = ?, ai_handled = 1, first_response_sec = COALESCE(first_response_sec, 60) WHERE id = ?', at, conv.id);
+  }
+  return { contact, conversation: conv.id, inbound: { id: mid, body, channel }, reply };
+}
+
+/* ---------- analytics ---------- */
+async function analytics(env, days = 7) {
+  const since = new Date(Date.now() - days * 86400000).toISOString();
+  const convs = await all(env, 'SELECT * FROM conversations');
+  const msgs = await all(env, 'SELECT dir, author, created_at FROM messages WHERE created_at >= ?', since);
+  const inboundN = msgs.filter(m => m.dir === 'in').length;
+  const outboundN = msgs.filter(m => m.dir === 'out').length;
+  const aiN = msgs.filter(m => m.dir === 'out' && (m.author === 'ai' || m.author === 'away')).length;
+  const answered = convs.filter(c => c.first_response_sec).map(c => c.first_response_sec);
+  const open = convs.filter(c => c.status !== 'solved').length;
+  const solved = convs.filter(c => c.status === 'solved').length;
+  const byChannel = ['whatsapp', 'messenger', 'instagram'].map(ch => ({ channel: ch, count: convs.filter(c => c.channel === ch).length }));
+  const users = await all(env, 'SELECT * FROM users');
+  const agents = users.map(u => {
+    const mine = convs.filter(c => c.assignee === u.id);
+    const times = mine.filter(c => c.first_response_sec).map(c => c.first_response_sec);
+    return {
+      id: u.id, name: u.name, initials: u.initials, color: u.color, online: !!u.online,
+      conversations: mine.length, replies: msgs.filter(m => m.dir === 'out' && m.author === u.id).length,
+      avg: times.length ? Math.round(times.reduce((a, b) => a + b, 0) / times.length) : null,
+    };
+  }).sort((a, b) => b.conversations - a.conversations);
+  const series = [];
+  for (let i = days - 1; i >= 0; i--) {
+    const day = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
+    series.push({
+      day,
+      inbound: msgs.filter(m => m.dir === 'in' && m.created_at.slice(0, 10) === day).length,
+      outbound: msgs.filter(m => m.dir === 'out' && m.created_at.slice(0, 10) === day).length,
+    });
+  }
+  return {
+    days, conversations: convs.length, open, solved, inbound: inboundN, outbound: outboundN, aiReplies: aiN,
+    avgFirstResponseSec: answered.length ? Math.round(answered.reduce((a, b) => a + b, 0) / answered.length) : 0,
+    resolutionRate: convs.length ? Math.round((solved / convs.length) * 100) : 0,
+    byChannel, agents, series,
+  };
+}
+
+/* ---------- static ---------- */
+function serveStatic(pathname) {
+  const key = pathname === '/' ? '/index.html' : pathname;
+  const hit = STATIC[key];
+  if (!hit) return null;
+  return new Response(hit.body, {
+    headers: { 'content-type': hit.type, 'cache-control': key === '/index.html' ? 'no-cache' : 'public, max-age=300' },
+  });
+}
+
+/* ---------- router ---------- */
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const p = url.pathname;
+    const method = request.method;
+
+    // Meta webhook: subscription handshake on GET, inbound messages on POST.
+    if (p === '/webhook') {
+      if (request.method === 'GET') {
+        const v = verifyWebhook(url.searchParams, env);
+        return new Response(v.body, { status: v.ok ? 200 : (v.status || 403) });
+      }
+      const payload = await request.json().catch(() => null);
+      const events = parseWebhook(payload);
+      const handled = [];
+      for (const ev of events) {
+        const res = await inbound(env, { channel: ev.channel, handle: ev.handle, name: ev.name, body: ev.body });
+        let sent = null;
+        if (res.reply && res.reply.body) sent = await sendMessage(env, { channel: ev.channel, to: ev.handle, text: res.reply.body });
+        handled.push({ conversation: res.conversation, reply: res.reply?.kind || null, sent });
+      }
+      return json({ ok: true, handled });
+    }
+
+    if (!p.startsWith('/api/')) {
+      const asset = serveStatic(p);
+      if (asset) return asset;
+      return new Response('Not found', { status: 404 });
+    }
+
+    try {
+      if (p === '/api/bootstrap' && method === 'GET') {
+        const s = await settings(env);
+        const count = async (where = '1=1') => (await one(env, `SELECT count(*) AS n FROM conversations WHERE ${where}`)).n;
+        return json({
+          users: await all(env, 'SELECT * FROM users'),
+          settings: s,
+          open: isOpen(s.business_hours, s.business_hours?.tz),
+          counts: {
+            all: await count(), unassigned: await count('assignee IS NULL'), open: await count("status = 'open'"),
+            pending: await count("status = 'pending'"), solved: await count("status = 'solved'"),
+            ai: await count('ai_handled = 1'),
+            unread: (await one(env, 'SELECT COALESCE(sum(unread),0) AS n FROM conversations')).n,
+          },
+        });
+      }
+
+      if (p === '/api/conversations' && method === 'GET') {
+        const sp = url.searchParams;
+        const where = [];
+        const args = [];
+        const filter = sp.get('filter') || 'all';
+        if (filter === 'unassigned') where.push('c.assignee IS NULL');
+        if (filter === 'mine') { where.push('c.assignee = ?'); args.push(sp.get('me') || 'u1'); }
+        if (filter === 'open') where.push("c.status = 'open'");
+        if (filter === 'pending') where.push("c.status = 'pending'");
+        if (filter === 'solved') where.push("c.status = 'solved'");
+        if (filter === 'ai') where.push('c.ai_handled = 1');
+        const channel = sp.get('channel');
+        if (channel && channel !== 'all') { where.push('c.channel = ?'); args.push(channel); }
+        const q = (sp.get('q') || '').trim();
+        if (q) {
+          where.push('(ct.name LIKE ? OR ct.handle LIKE ? OR c.id IN (SELECT conversation_id FROM messages WHERE body LIKE ?))');
+          args.push(`%${q}%`, `%${q}%`, `%${q}%`);
+        }
+        const sql = `${CONV_SELECT} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY COALESCE(last_msg_at, c.last_at) DESC LIMIT 60`;
+        return json({ conversations: (await all(env, sql, ...args)).map(convRow) });
+      }
+
+      const m = p.match(/^\/api\/conversations\/([^/]+)(\/[a-z]+)?$/);
+      if (m) {
+        const id = m[1];
+        const action = m[2];
+        if (!action && method === 'GET') {
+          const c = await conversation(env, id);
+          return c ? json(c) : json({ error: 'not found' }, 404);
+        }
+        if (action === '/messages' && method === 'POST') {
+          const { body } = await request.json();
+          if (!body || !body.trim()) return json({ error: 'empty' }, 400);
+          // Host-authenticated staff identity: the room's Worker passes it as x-room-user (id or email).
+          let author = request.headers.get('x-room-user') || 'u1';
+          const who = await one(env, 'SELECT id FROM users WHERE id = ? OR email = ?', author, author);
+          author = who?.id || 'u1';
+          const mid = uid('m');
+          const now = iso();
+          await run(env, 'INSERT INTO messages (id,conversation_id,dir,author,body,created_at,kind) VALUES (?,?,?,?,?,?,?)', mid, id, 'out', author, body.trim(), now, 'text');
+          await run(env, "UPDATE conversations SET last_at = ?, unread = 0, status = CASE WHEN status = 'open' THEN 'pending' ELSE status END WHERE id = ?", now, id);
+          // Deliver on the conversation's own channel; a reply that never leaves the desk is a lie to the agent.
+          const conv = await conversation(env, id);
+          let sent = null;
+          if (conv?.contact?.handle) sent = await sendMessage(env, { channel: conv.channel, to: conv.contact.handle, text: body.trim() });
+          return json({ ok: true, id: mid, sent, conversation: conv });
+        }
+        if (action === '/assign' && method === 'POST') {
+          const { user_id } = await request.json();
+          await run(env, 'UPDATE conversations SET assignee = ? WHERE id = ?', user_id || null, id);
+          return json({ ok: true, conversation: await conversation(env, id) });
+        }
+        if (action === '/status' && method === 'POST') {
+          const { status } = await request.json();
+          await run(env, 'UPDATE conversations SET status = ?, unread = 0 WHERE id = ?', status, id);
+          return json({ ok: true, conversation: await conversation(env, id) });
+        }
+        if (action === '/suggest' && method === 'POST') {
+          const c = await conversation(env, id);
+          if (!c) return json({ error: 'not found' }, 404);
+          const s = await settings(env);
+          const rules = await all(env, 'SELECT * FROM rules WHERE enabled = 1');
+          const products = await all(env, 'SELECT * FROM products');
+          const lastIn = [...c.messages].reverse().find(x => x.dir === 'in');
+          const text = await askModel(env, s, { channel: c.channel }, lastIn?.body || '', products, c.orders, rules);
+          const fallback = composeReply({ text: lastIn?.body || '', contact: { name: c.contact.name }, orders: c.orders, products, rules, settings: s, away: false });
+          return json({ body: text || fallback.body, rule: text ? 'model' : fallback.rule });
+        }
+      }
+
+      if (p === '/api/inbound' && method === 'POST') return json(await inbound(env, await request.json()));
+      if (p === '/api/analytics') return json(await analytics(env, Number(url.searchParams.get('days') || 7)));
+
+      if (p === '/api/automations' && method === 'GET') {
+        const s = await settings(env);
+        const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString();
+        const outs = await all(env, "SELECT author FROM messages WHERE dir = 'out' AND created_at >= ?", weekAgo);
+        const aiMsgs = outs.filter(x => x.author === 'ai' || x.author === 'away').length;
+        return json({
+          rules: await all(env, 'SELECT * FROM rules ORDER BY id'),
+          hours: s.business_hours, away: s.away_reply, ai: s.ai,
+          stats: { aiReplies: aiMsgs, outbound: outs.length, share: outs.length ? Math.round(aiMsgs / outs.length * 100) : 0 },
+        });
+      }
+      if (p === '/api/automations' && method === 'POST') {
+        const b = await request.json();
+        const put = async (k, v) => run(env, 'INSERT OR REPLACE INTO settings (key, value) VALUES (?,?)', k, JSON.stringify(v));
+        if (b.hours) await put('business_hours', b.hours);
+        if (b.away) await put('away_reply', b.away);
+        if (b.ai) await put('ai', b.ai);
+        if (b.rule) await run(env, 'UPDATE rules SET enabled = ? WHERE id = ?', b.rule.enabled ? 1 : 0, b.rule.id);
+        return json({ ok: true });
+      }
+
+      if (p === '/api/orders') {
+        const orders = await all(env, 'SELECT o.*, c.name AS contact_name FROM orders o JOIN contacts c ON c.id = o.contact_id ORDER BY o.created_at DESC');
+        return json({ orders: orders.map(o => ({ ...o, items: JSON.parse(o.items || '[]') })), stock: await all(env, 'SELECT * FROM products ORDER BY qty ASC') });
+      }
+
+      if (p === '/api/settings' && method === 'POST') {
+        const b = await request.json();
+        for (const [k, v] of Object.entries(b)) await run(env, 'INSERT OR REPLACE INTO settings (key, value) VALUES (?,?)', k, JSON.stringify(v));
+        return json({ ok: true, settings: await settings(env) });
+      }
+
+      if (p === '/api/channels') return json(connected(env));
+
+      if (p === '/api/demo/traffic') return json({ ok: true, note: 'cron drives demo traffic on Workers' });
+
+      // Server-sent events without a shared runtime: the stream polls D1 for the newest message
+      // and forwards changes, then closes so the browser reconnects. Same events as the local build.
+      if (p === '/api/stream') {
+        const enc = new TextEncoder();
+        let last = (await one(env, 'SELECT COALESCE(max(created_at), \'\') AS t FROM messages')).t;
+        let ticks = 0;
+        const stream = new ReadableStream({
+          async pull(controller) {
+            if (ticks++ > 20) { controller.close(); return; }
+            await new Promise(r => setTimeout(r, 3000));
+            const t = (await one(env, 'SELECT COALESCE(max(created_at), \'\') AS t FROM messages')).t;
+            if (t && t !== last) {
+              last = t;
+              controller.enqueue(enc.encode(`event: message\ndata: {"at":"${t}"}\n\n`));
+            } else {
+              controller.enqueue(enc.encode(': ping\n\n'));
+            }
+          },
+        });
+        return new Response(stream, { headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' } });
+      }
+
+      return json({ error: 'no route' }, 404);
+    } catch (e) {
+      return json({ error: String(e && e.message || e) }, 500);
+    }
+  },
+
+  // Demo traffic on the deployed workspace: one inbound message every few minutes.
+  async scheduled(event, env, ctx) {
+    const people = [
+      ['+20 101 447 2205', 'Reem Saleh', 'whatsapp', 'التوصيل بياخد كام يوم للقاهرة؟'],
+      ['+20 109 882 1130', 'Hossam Adel', 'whatsapp', 'عايز أعرف سعر الكرسي المريح'],
+      ['nada.hassan', 'Nada Hassan', 'instagram', 'Is the walnut desk still available?'],
+      ['amr.zaki', 'Amr Zaki', 'messenger', 'Do you ship to Alexandria?'],
+    ];
+    const [handle, name, channel, body] = people[Math.floor(Math.random() * people.length)];
+    await inbound(env, { handle, name, channel, body });
+  },
+};

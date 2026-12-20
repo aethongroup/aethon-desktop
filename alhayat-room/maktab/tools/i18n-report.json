@@ -1,0 +1,116 @@
+{
+ "languages": 98,
+ "requested": 98,
+ "problems": {
+  "es": {
+   "missing": 0,
+   "longKeys": [
+    "rules_title"
+   ]
+  },
+  "ru": {
+   "missing": 0,
+   "longKeys": [
+    "rules_title"
+   ]
+  },
+  "it": {
+   "missing": 0,
+   "longKeys": [
+    "ai",
+    "rules_title"
+   ]
+  },
+  "pt": {
+   "missing": 0,
+   "longKeys": [
+    "rules_title"
+   ]
+  },
+  "ur": {
+   "missing": 0,
+   "longKeys": [
+    "rules_title"
+   ]
+  },
+  "hi": {
+   "missing": 0,
+   "longKeys": [
+    "rules_title"
+   ]
+  },
+  "nl": {
+   "missing": 0,
+   "longKeys": [
+    "rules_title"
+   ]
+  },
+  "pl": {
+   "missing": 0,
+   "longKeys": [
+    "ai",
+    "rules_title"
+   ]
+  },
+  "ro": {
+   "missing": 0,
+   "longKeys": [
+    "rules_title"
+   ]
+  },
+  "ta": {
+   "missing": 0,
+   "longKeys": [
+    "rules_title"
+   ]
+  },
+  "ka": {
+   "missing": 0,
+   "longKeys": [
+    "rules_title"
+   ]
+  },
+  "kk": {
+   "missing": 0,
+   "longKeys": [
+    "rules_title"
+   ]
+  },
+  "sw": {
+   "missing": 0,
+   "longKeys": [
+    "rules_title"
+   ]
+  },
+  "mk": {
+   "missing": 0,
+   "longKeys": [
+    "ai"
+   ]
+  },
+  "ga": {
+   "missing": 0,
+   "longKeys": [
+    "rules_title"
+   ]
+  },
+  "gd": {
+   "missing": 0,
+   "longKeys": [
+    "rules_title"
+   ]
+  },
+  "ca": {
+   "missing": 0,
+   "longKeys": [
+    "rules_title"
+   ]
+  },
+  "gl": {
+   "missing": 0,
+   "longKeys": [
+    "rules_title"
+   ]
+  }
+ }
+}
