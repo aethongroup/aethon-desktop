@@ -196,8 +196,12 @@ def verdict(found, record, timeout, runner=run_suite):
         names = set(declared_unread)
         unnamed = [p for p in unread if p not in names]
         if unnamed:
-            problems.append('%d script(s) are unread and not named in the record: %s'
-                            % (len(unnamed), ', '.join(unnamed[:4])))
+            # EVERY NAME, NOT THE FIRST FOUR. The list was cut at four with no ellipsis, so a log said
+            # "32 script(s) are unread and not named in the record" and named four of them: a number
+            # nobody can act on, which is what the record exists to prevent. One per line, so a reader
+            # can copy them.
+            problems.append('%d script(s) are unread and not named in the record:\n    %s'
+                            % (len(unnamed), '\n    '.join(unnamed)))
         read_now = [p for p in declared_unread if p in found and p not in unread]
         if read_now:
             problems.append('%d script(s) the record names as unread are now in another bucket, so the name has to '

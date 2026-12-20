@@ -1,4 +1,13 @@
 name: Hygiene checks
+#
+# A GREEN RUN OF THIS FILE IS NOT A GREEN TREE, AND READING IT AS ONE IS HOW A RED HIDES. This workflow runs
+# twice with different jobs: on a push it runs only the lints for the files that push changed, and on the
+# hourly schedule - through hygiene-full.yml, in a run no push can cancel - it carries every whole-tree gate.
+# Measured 2026-12-20: the push-triggered run on 7efcfea was green in one job, while the full run on 4e99e3f
+# was red with "ran 193 of 367: 189 passed, 2 failed, 2 could not run" and 32 unread scripts. Both were true.
+# So when you want to know whether the tree is clean, read the full run; when you want to know whether your
+# push broke something, read the push run. The names differ on purpose: "Hygiene checks" is the push half,
+# "Hygiene full run" is the sweep.
 # Three checks that each started their own run on the same push, merged into one workflow with three
 # jobs. Measured 2026-12-12: gate-rules 105 runner-minutes over 123 runs, workflow-hygiene-push 115 over
 # 73, hygiene-coverage 157 over 120 - 377 minutes a day across three workflows whose medians are 0.4,
