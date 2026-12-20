@@ -954,9 +954,18 @@ html[dir="rtl"] .send svg{transform:scaleX(-1)}
 .ws .ws-col-h .ws-chev{cursor:pointer;padding:0 3px;color:var(--txt-55)}
 .ws .ws-acts{display:flex;flex-direction:column;gap:4px;padding:0 2px 6px;border-bottom:1px solid var(--line-2);margin-bottom:4px}
 .ws .ws-acts .btn-sm{padding:4px 4px;font-size:10px;border-radius:8px;text-align:center;white-space:nowrap;overflow:hidden}
-.ws .ws-acts .run{display:flex;align-items:center;justify-content:center;gap:4px;color:var(--accent);font-weight:600;background:var(--accent-soft);border-radius:8px;padding:5px 4px;cursor:pointer;border:0;font-size:10.5px;white-space:nowrap}
+/* THE RUN BUTTON IS THE ONE CONTROL WHOSE STATE HAS TO BE CERTAIN. It was accent-soft on accent-soft, which on
+   white read as a pale ghost beside the filled new-file button and in the dark theme was the same tone as the
+   row behind it - a control that looks unavailable in both themes, on the card where a student decides whether
+   the program is running. So it is the column's only filled button, and its disabled state is not a paler
+   green: it is a hollow dashed outline with muted text and no shadow. Two states, two shapes, neither mistakable
+   for the other at phone width in daylight. Read from the served page on 2026-12-20 before this change. */
+.ws .ws-acts .run{display:flex;align-items:center;justify-content:center;gap:4px;background:var(--accent);color:#0C1F19;font-weight:800;border-radius:8px;padding:6px 4px;cursor:pointer;border:1px solid transparent;font-size:10.5px;white-space:nowrap;box-shadow:0 1px 0 rgba(0,0,0,.18)}
+html[data-theme="light"] .ws .ws-acts .run{background:var(--accent-strong);color:#fff}
 .ws .ws-acts .run svg{width:10px;height:10px}
+.ws .ws-acts .run:active{transform:translateY(1px);box-shadow:none}
 .ws .ws-acts .run.busy{opacity:.6;pointer-events:none}
+.ws .ws-acts .run:disabled,.ws .ws-acts .run[aria-disabled="true"]{background:transparent;color:var(--txt-40);border:1px dashed var(--line-2);box-shadow:none;cursor:not-allowed;font-weight:600}
 .ws .ws-list{flex:1;min-height:52px;overflow:auto;overscroll-behavior:contain}
 /* file names are latin: read left to right, so a name that does not fit loses its end, not its beginning */
 .ws .ws-list .ws-file,.ws .ws-list .ws-dir{direction:ltr;text-align:left}

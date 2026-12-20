@@ -196,7 +196,7 @@ window.WS = (() => {
             <button class="btn-sm" data-wsnew="file">${t("ws_new_file")}</button>
             <button class="btn-sm ghost" data-wsnew="dir">${t("ws_new_folder")}</button>
             <button class="btn-sm ghost" data-wsfind="1">${t("ws_find")}</button>
-            <button class="run" id="wsRun">${I.play}${t("run")}</button>
+            ${(() => { const can = !!(state().active && node(state().active)); return `<button class="run" id="wsRun"${can ? "" : ' disabled aria-disabled="true"'} title="${can ? t("run") : t("ws_no_file")}">${I.play}${t("run")}</button>`; })()}
           </div>
           <div class="ws-list">${treeHTML(buildTree(), 0)}</div>
           <div class="ws-col-f">${files().length} ${files().length === 1 ? t("ws_file_one") : t("ws_file_many")}</div>

@@ -1,13 +1,13 @@
 {
-  "version": "1.5.42",
+  "version": "1.5.43",
   "date": "2026-12-20",
   "notes": {
-    "ar": "لوحة الكود: الملفات بقت في العمود الشمال، والكود بياخد باقي المساحة، والملف بيفتح من أول سطر، والنتيجة بتتحرك جوه إطارها.",
-    "en": "The code panel: files sit in the left column, the code takes the rest of the space, a file opens at its first line, and the result scrolls inside its own frame."
+    "ar": "زرار التشغيل بقى واضح: لما يكون شغال بيبقى ملوّن، ولما مفيش ملف مفتوح بيبقى مفرّغ ومقفول.",
+    "en": "The run button now shows its state: filled when it can run, hollow and disabled when no file is open."
   },
   "versionCode": 10541,
   "versionName": "1.5.41",
-  "webVersion": "1.5.42",
+  "webVersion": "1.5.43",
   "size": 2907700,
   "sha256": "6cddef4f5cf99469b8b2a6a270d4132c72b31639d1791c21cd2c2ee2b16cb1ed",
   "apk": "https://github.com/aethongroup/aethon-desktop/releases/download/alhayat-room-android-v1.5.41/AlHayat-Room-1.5.41.apk"
