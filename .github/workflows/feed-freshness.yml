@@ -262,7 +262,6 @@ jobs:
           echo "the publisher run $id succeeded, so the feed this run asked for was published"
 
       - name: Is the edge serving the newest release at all?
-        if: steps.gate.outputs.skip != 'true'
         # Freshness, not a second read-back. The read-back answers "did this deploy land", and it only
         # runs when a deploy runs. On 2026-12-11 the edge sat on a generation from 00:05:18 for two
         # hours while four publisher runs came and went: three failed for reasons that had nothing to do
@@ -278,7 +277,7 @@ jobs:
         # The anchor is the generated feed, not the releases API: the newest thirty releases in this
         # repo are all drafts from other lanes, so a list of releases answers "no published release"
         # while a dozen are live.
-        if: always()
+        if: always() && steps.gate.outputs.skip != 'true'
         env:
           SITE: https://datum-dl.pages.dev
         run: |
@@ -459,14 +458,12 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node tools/release/edge-route-audit.mjs --feed downloads
       - name: Record that this feed has been walked
-        if: steps.gate.outputs.skip != 'true'
-        if: always() && steps.audit_gate.outputs.walk == 'yes'
+        if: always() && steps.audit_gate.outputs.walk == 'yes' && steps.gate.outputs.skip != 'true'
         run: |
           mkdir -p .audit-state
           node -e "const j=require('./downloads/versions.json');process.stdout.write((j.generated||'')+'|'+(j.generator||''))" > .audit-state/digest
           date -u +%s > .audit-state/walked_at
       - name: The live feed is not behind when this job ends
-        if: steps.gate.outputs.skip != 'true'
         # The dispatch step above can end green without publishing anything: when a regeneration is
         # already queued or running it prints "skip" and exits 0. That skip is right about content - the
         # queued run carries the newer releases - but it leaves a green that means "someone else is on
@@ -477,7 +474,7 @@ jobs:
         # green means the fact rather than the action taken. The same tolerance the edge check above uses
         # applies: a release younger than the publish-to-pointer window may legitimately still be in the
         # queue, and a check that reds on every release is the noise that hid the real alarm this morning.
-        if: always()
+        if: always() && steps.gate.outputs.skip != 'true'
         env:
           SITE: https://datum-dl.pages.dev
           # The tolerance is passed by the workflow that owns the decision, not defaulted in the step: a
