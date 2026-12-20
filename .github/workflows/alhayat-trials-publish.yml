@@ -49,9 +49,24 @@ jobs:
             title=$(grep -o '<title>[^<]*</title>' "$src/index.html" | head -1 | sed 's/<[^>]*>//g')
             echo "== $d: $title"
             # The project is created once and reused after that; "already exists" is the normal second run.
-            if ! npx --yes wrangler@4 pages project create "alhayat-$d" --production-branch main 2>&1 | tail -3; then
-              echo "   (project create said it could not; continuing only because the deploy below is the real test)"
-            fi
+            # Measured 2026-12-20 on run 50611781754: dir7's create succeeded and dir9's did not, and the
+            # only reason the failure was readable at all is that the deploy behind it said the project did
+            # not exist. So the create is retried once and its own output is printed in full - a create that
+            # fails for a reason nobody can read is the same defect as a deploy that leaves no log.
+            for attempt in 1 2; do
+              if npx --yes wrangler@4 pages project create "alhayat-$d" --production-branch main > /tmp/create-$d.log 2>&1; then
+                echo "   project alhayat-$d created (attempt $attempt)"
+                break
+              fi
+              if grep -qi 'already exists\|already taken' /tmp/create-$d.log; then
+                echo "   project alhayat-$d already exists"
+                break
+              fi
+              echo "   create attempt $attempt failed:"
+              sed 's/^/     /' /tmp/create-$d.log | tail -8
+              [ "$attempt" = 2 ] && echo "   both create attempts failed; the deploy below will say whether the project is there anyway"
+              sleep 5
+            done
             npx --yes wrangler@4 pages deploy "$src" --project-name "alhayat-$d" --branch main --commit-dirty=true 2>&1 | tail -8 || bad=1
           done
           exit "$bad"
