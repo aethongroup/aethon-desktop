@@ -413,8 +413,20 @@ jobs:
           VRC=0
           bash tools/release/assert-live-version.sh "$BASE" "$(cat /tmp/forge-src/VERSION)" "${{ steps.id.outputs.id }}" || VRC=$?
           if [ "$VRC" != "0" ]; then echo "RED: the shared version read-back did not verify $BASE (exit $VRC: 0 verified, 1 disagrees, 3 could not measure); its own sentence is above"; exit 1; fi
-          SERVEDMETA=$(curl -fsS -H 'cache-control: no-cache' "$BASE/" | grep -o '<meta name="build" content="[^"]*"' | sed 's/.*content="//;s/"//' | head -1)
-          echo "served page declares: $SERVEDMETA"
+          # THE PAGE'S OWN STAMP IS THE ONE READ THIS STEP TOOK ONCE, AND IT IS THE ONE THAT WENT RED ON A GOOD
+          # DEPLOY. Measured 2026-12-20 on run 50671133613: the upload landed, the documents above agreed, and
+          # this single sample of the page's meta came back from an edge that had not moved yet. A sample that
+          # can be wrong once is a red that is usually wrong, and a red that is usually wrong is how a real one
+          # gets ignored. So it polls, bounded, and says how long it waited - a slow propagation and a wrong
+          # build must not print the same sentence.
+          SERVEDMETA=""; META_WAIT=0
+          for i in $(seq 1 20); do
+            SERVEDMETA=$(curl -fsS -H 'cache-control: no-cache' "$BASE/?cb=$(date +%s)-$i" | grep -o '<meta name="build" content="[^"]*"' | sed 's/.*content="//;s/"//' | head -1 || true)
+            if [ "$SERVEDMETA" = "${{ steps.id.outputs.id }}" ]; then break; fi
+            META_WAIT=$(( META_WAIT + 6 ))
+            sleep 6
+          done
+          echo "served page declares: ${SERVEDMETA:-nothing}, read ${META_WAIT}s after the first sample"
           [ "$SERVEDMETA" = "${{ steps.id.outputs.id }}" ] || { echo "RED: the served page declares $SERVEDMETA, this run named ${{ steps.id.outputs.id }}"; exit 1; }
           # The Functions bundle propagates after the assets do: measured 2026-12-16 on run 49748805137, the
           # upload log said "Uploading Functions bundle" and /api/health answered 404 one second later, then
