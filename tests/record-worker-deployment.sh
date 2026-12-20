@@ -37,7 +37,9 @@ OTHER=0000000000000000000000000000000000000000
 DOC="$SITE/version/web.json"
 run() { # <record file> [extra args...]
   local f=$1; shift
-  node "$REC" --surface alhayat-room --file "$f" "$@" 2>&1
+  # RECORD_WAIT_MS=0: the recorder now waits for the deploy a run dispatched before deciding, and a fixture
+  # must not spend ten minutes proving what it can prove in a second. The wait itself is exercised below.
+  RECORD_WAIT_MS=0 node "$REC" --surface alhayat-room --file "$f" "$@" 2>&1
 }
 
 start_site
@@ -58,7 +60,10 @@ else fail "a second look at the same build writes nothing new" "exit $code :: $(
 # 3. The host serves a commit that is not this run's: refused, and nothing written. This is the case that
 #    keeps a green line meaning "the host answered" rather than "a job finished".
 out=$(run "$WORK/miss.jsonl" --from-worker-doc "$DOC" --commit "$OTHER" --run-id 44 --workflow alhayat-room-web-deploy.yml); code=$?
-if [ "$code" = 3 ] && [ ! -s "$WORK/miss.jsonl" ] && printf '%s' "$out" | grep -q "would claim a deployment this run did not make"; then
+# The refusal must name BOTH generations: what the host serves and what this run is for. It used to say only
+# "would claim a deployment this run did not make", which reads as the host being wrong when the deploy is
+# simply still in flight; the recorder now waits first, and a wait that runs out says so.
+if [ "$code" = 3 ] && [ ! -s "$WORK/miss.jsonl" ] && printf '%s' "$out" | grep -q "COULD-NOT-RUN" && printf '%s' "$out" | grep -q "${OTHER:0:12}"; then
   pass "a document built from another commit is could-not-run, and nothing is recorded"
 else fail "a document built from another commit is could-not-run" "exit $code :: $out"; fi
 

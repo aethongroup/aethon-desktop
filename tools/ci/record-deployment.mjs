@@ -260,9 +260,33 @@ if (FROM_HOST) {
 let WORKER_BUILD = '';
 if (FROM_WORKER_DOC) {
   const docUrl = FROM_WORKER_DOC;
-  const r = await fetch(docUrl, { headers: { 'user-agent': 'record-deployment', 'cache-control': 'no-cache' } })
+  const readDoc = () => fetch(docUrl, { headers: { 'user-agent': 'record-deployment', 'cache-control': 'no-cache' } })
     .then(async (x) => ({ ok: x.ok, status: x.status, body: await x.json().catch(() => null) }))
     .catch((e) => ({ ok: false, status: 0, body: String(e) }));
+  /* WAIT FOR THE DEPLOY THIS RUN DISPATCHED, THEN COMPARE.
+     On 2026-12-20 this read the host once, found the PREVIOUS deploy's document still live (vee656d7 from
+     c1754abc) while the run was for 0b456091, and refused - which reads on screen as the host being wrong when
+     it was simply a deploy still in flight. A recorder that samples once cannot tell "not yet" from "never".
+     So it samples for a bounded while and only then decides, and the decision names both generations: the one
+     the host serves and the one this run is for. HOST_WATCH (a clock that watches a surface nobody in this run
+     deployed) does not wait - there is nothing of ours to wait for. */
+  const WAIT_MS = Number(process.env.RECORD_WAIT_MS || 600000);
+  const STEP_MS = 15000;
+  let r = await readDoc();
+  if (!HOST_WATCH && r.ok && r.body && String(r.body.commit || '') && String(r.body.commit || '') !== String(commit || '')) {
+    const started = Date.now();
+    let last = r;
+    while (Date.now() - started < WAIT_MS) {
+      await new Promise((res) => setTimeout(res, STEP_MS));
+      last = await readDoc();
+      if (last.ok && last.body && String(last.body.commit || '') === String(commit || '')) break;
+    }
+    r = last;
+    if (!(r.ok && r.body && String(r.body.commit || '') === String(commit || ''))) {
+      say(`COULD-NOT-RUN: after ${Math.round((Date.now() - started) / 1000)}s of waiting the host still serves ${String((r.body || {}).build || 'an unreadable document')} built from ${String((r.body || {}).commit || 'an unnamed commit').slice(0, 12)}, and this run is for ${String(commit || '').slice(0, 12)}. Nothing was recorded: whether this run's deploy landed was not measured, and a wait that ran out is not the host being wrong.`);
+      process.exit(3);
+    }
+  }
   if (!r.ok || !r.body) {
     say(`COULD-NOT-RUN: the Worker's own document at ${docUrl} answered ${r.status} and no JSON, so which deployment the host serves was not read and nothing was recorded`);
     process.exit(3);
@@ -279,7 +303,7 @@ if (FROM_WORKER_DOC) {
   }
   const n = HOST_WATCH ? 0 : Math.min(hostCommit.length, commit.length);
   if (!HOST_WATCH && hostCommit.slice(0, n) !== commit.slice(0, n)) {
-    say(`COULD-NOT-RUN: the Worker serves the document built from ${hostCommit.slice(0, 12)} (${hostBuild}) and this run is for ${commit.slice(0, 12)} - nothing was recorded, because recording it would claim a deployment this run did not make`);
+    say(`COULD-NOT-RUN: the Worker serves the document built from ${hostCommit.slice(0, 12)} (${hostBuild}) and this run is for ${commit.slice(0, 12)} - nothing was recorded, because recording it would claim a deployment this run did not make. Two generations, neither treated as the wrong one: the host is serving what the last deploy left, and this run's own deploy is not what the host answers with.`);
     process.exit(3);
   }
   deploymentId = hostBuild;
