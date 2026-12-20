@@ -55,6 +55,7 @@ want = sys.argv[2].lower()
 try: xml = open(sys.argv[1], encoding='utf-8').read()
 except Exception: sys.exit(1)
 best = None
+empty = 0
 for m in re.finditer(r'<node[^>]*>', xml):
     tag = m.group(0)
     txt = (re.search(r'text="([^"]*)"', tag) or [None, ''])[1] or ''
@@ -63,9 +64,17 @@ for m in re.finditer(r'<node[^>]*>', xml):
     if not b: continue
     if want in txt.lower() or want in desc.lower():
         x1, y1, x2, y2 = map(int, b.groups())
+        # A node with no area is not a control you can tap. The WebView publishes its labels but often
+        # reports bounds as [0,0][0,0]; tapping that centre taps the top-left corner of the screen and the
+        # gate then reports the NEXT screen's missing control as the failure. Measured on run 50559068142:
+        # "settings node: 0 0 Settings (look 2 of 6)", then "no preview control".
+        if x2 - x1 < 8 or y2 - y1 < 8:
+            empty = empty + 1
+            continue
         best = ((x1 + x2) // 2, (y1 + y2) // 2, txt or desc)
         break
 if best: print('%d %d %s' % best); sys.exit(0)
+if empty: sys.stderr.write('%d matching node(s) carried no area (bounds [0,0][0,0]), so none could be tapped\n' % empty)
 sys.exit(1)
 PY
 }
