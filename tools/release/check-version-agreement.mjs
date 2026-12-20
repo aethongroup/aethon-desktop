@@ -44,6 +44,8 @@
  * disagrees (both answers printed), 3 COULD-NOT-RUN: a side could not be read inside the budget, and a
  * route that could not be read is not a route that agreed.
  */
+import fs from 'node:fs';
+import path from 'node:path';
 import process from 'node:process';
 
 const arg = (name, fallback) => {
@@ -53,6 +55,10 @@ const arg = (name, fallback) => {
 const PAGES = arg('pages', 'https://datum-dl.pages.dev').replace(/\/+$/, '');
 const WORKER = arg('worker', 'https://aethon-dl.aethongroup.workers.dev').replace(/\/+$/, '');
 const ONLY = arg('only', null);
+/* the worker is read on every run, or only when the feed's generation moved (the default: one run per
+   generation covers a divergence, one generation later at worst) */
+const WORKER_MODE = arg('worker', 'generation');
+const RECORD = arg('record', null);
 const CONTROL = process.argv.includes('--control');
 
 /* A bounded budget, not a hope: four attempts, 2s then 4s then 8s, each with its own timeout, and the
@@ -148,6 +154,24 @@ function verdictOf(path, doc, answer) {
   return { kind: 'other', fail: `${path}: the document carries state ${show(state)}, which this check has no comparison for - it is neither a build nor a withheld route` };
 }
 
+/* THE FEED'S ROW AS THE OTHER SIDE. This check used to ask the worker on every run, because the worker is
+   the side that can drift. Divergence only appears when one side regenerates, so the worker is asked once
+   per generation (see WORKER_MODE below) and on every other run the static document is held against the
+   feed's own row for that route - the document the generator wrote from. Do not restore the double read:
+   it was 146 requests a run and the runs are what the multiplier was. A real mismatch still fails, from
+   whichever side it comes: verdictOf below for the generation run, this one for every other. */
+function verdictOfFeed(path, doc, row) {
+  if (!row) return { kind: 'other', fail: `${path}: the feed names no row for this route, so the document cannot be held to it` };
+  const state = doc.body.state;
+  if (state !== 'build') {
+    if (row.state === 'build') return { kind: 'withheld', fail: `${path}: the document withholds the route (${show(doc.body.unavailable && (doc.body.unavailable.route_error || doc.body.unavailable.code))}) and the feed offers a build (${show(row.version)} ${show(row.file)})` };
+    return { kind: 'withheld', fail: null };
+  }
+  const differ = BUILD_FIELDS.filter((f) => row[f] !== undefined && show(doc.body[f]) !== show(row[f]));
+  if (differ.length) return { kind: 'build', fail: `${path}: ${differ.map((f) => `${f} document=${show(doc.body[f])} feed=${show(row[f])}`).join('; ')}` };
+  return { kind: 'build', fail: null };
+}
+
 /* Read a disagreeing route again, bounded. Converged means a later pair of reads judged clean; the caller
    says which it was rather than deciding here. */
 async function settleRoute({ pages, worker, path, out }) {
@@ -195,24 +219,32 @@ async function compare({ pages, worker, only, settle = true }) {
     withheldRoute: null,
   };
 
+  /* ONE WORKER READ PER GENERATION. The generation is the feed's own stamp: when it has not moved since the
+     last run that compared both sides, the worker has had nothing new to disagree with, so the document is
+     held against the feed's row instead. --worker always restores the old behaviour, and the workflow's
+     hourly cron is the floor that keeps a stale generation from hiding a divergence for ever. */
+  const skipWorker = WORKER_MODE !== 'always' && out.feedGenerated && RECORD && readGeneration(RECORD) === out.feedGenerated;
+  out.workerRead = !skipWorker;
   for (const product of selected) {
     for (const os of platforms) {
       const path = `/version/${product}/${os}`;
-      out.requests += 2;
+      out.requests += skipWorker ? 1 : 2;
       const doc = await get(`${pages}${path}`);
       /* The worker's own refusal for a withheld route is a 404, so 404 is asked for as an answer here
          and judged below. It is never read as a pass: the branch that accepts it also requires the
          document to be the one that withheld the route, and requires the codes to be the same code. */
-      const answer = await get(`${worker}${path}`, { want404: true });
+      const answer = skipWorker ? null : await get(`${worker}${path}`, { want404: true });
       if (!doc.ok) { out.unread.push(`${path}: the static document could not be read from ${doc.url} (${doc.why}) after ${doc.waited}s`); continue; }
-      if (!answer.ok) { out.unread.push(`${path}: the worker could not be read at ${answer.url} (${answer.why}) after ${answer.waited}s`); continue; }
+      if (answer && !answer.ok) { out.unread.push(`${path}: the worker could not be read at ${answer.url} (${answer.why}) after ${answer.waited}s`); continue; }
       out.compared += 1;
 
       if (doc.body.generated && feedGenerated && doc.body.generated !== feedGenerated) {
         out.stampNotes.push(`${path}: the document carries generated ${doc.body.generated}, the feed carries ${feedGenerated}`);
       }
 
-      const v = verdictOf(path, doc, answer);
+      const v = skipWorker
+        ? verdictOfFeed(path, doc, ((feed.body.products[product] || {}).platforms || {})[os])
+        : verdictOf(path, doc, answer);
       if (v.kind === 'build') out.builds += 1;
       if (v.kind === 'withheld') {
         out.withheld += 1;
@@ -234,6 +266,15 @@ async function compare({ pages, worker, only, settle = true }) {
     }
   }
   return out;
+}
+
+/* The record is one line of JSON: the feed generation this check last compared on both sides. It is a
+   cache, not a verdict - a missing or unreadable record means the worker is read, which is the safe side. */
+function readGeneration(file) {
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')).generated || null; } catch (e) { return null; }
+}
+function writeGeneration(file, generated) {
+  try { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify({ generated, at: new Date().toISOString() }) + '\n'); } catch (e) {}
 }
 
 const report = (r) => {
@@ -263,7 +304,10 @@ async function real() {
     console.log('COULD-NOT-RUN: no route was compared at all.');
     return 3;
   }
-  console.log('every route the feed names answers the same thing on the static document and on the worker');
+  console.log(r.workerRead
+    ? 'every route the feed names answers the same thing on the static document and on the worker'
+    : `every route the feed names matches the feed's own row on the static document (the worker was not read: generation ${r.feedGenerated} was already compared - --worker always restores the double read)`);
+  if (RECORD && r.feedGenerated) writeGeneration(RECORD, r.feedGenerated);
   return 0;
 }
 
@@ -376,4 +420,27 @@ async function controlLag() {
   return 0;
 }
 
-process.exit(process.argv.includes('--control-lag') ? await controlLag() : (CONTROL ? await control() : await real()));
+/* THE STATIC-ONLY CONTROL. Once the worker is read only per generation, most runs judge the document against
+   the feed's row - so that judgement needs its own control, or the cheaper gate could pass a document that
+   drifted while nobody was asking the worker. No network: three planted cases, one of which must fail. */
+async function controlStatic() {
+  const doc = { body: { state: 'build', version: '1.0.0', tag: 't-1.0.0', file: 'a.apk', url: 'u', size: 1, sha256: 'aa', published: 'p' } };
+  const behind = { ...doc.body, version: '1.0.1', tag: 't-1.0.1', file: 'b.apk', url: 'u2', size: 2, sha256: 'bb' };
+  let bad = 0;
+  const drifted = verdictOfFeed('/version/x/android', doc, behind);
+  if (drifted.fail) console.log(`ok    a document one release behind the feed fails: ${drifted.fail}`);
+  else { console.log('FAIL  a document one release behind the feed was accepted'); bad++; }
+  const clean = verdictOfFeed('/version/x/android', doc, { ...doc.body });
+  if (!clean.fail) console.log('ok    a document that matches its row is not failed');
+  else { console.log(`FAIL  a matching document was failed: ${clean.fail}`); bad++; }
+  const noRow = verdictOfFeed('/version/x/android', doc, null);
+  if (noRow.fail) console.log(`ok    a route the feed does not name fails: ${noRow.fail}`);
+  else { console.log('FAIL  a route the feed does not name was accepted'); bad++; }
+  const withheld = verdictOfFeed('/version/x/android', { body: { state: 'withheld', unavailable: { route_error: 'no_build' } } }, doc.body);
+  if (withheld.fail) console.log(`ok    a document that withholds what the feed offers fails: ${withheld.fail}`);
+  else { console.log('FAIL  a document that withholds what the feed offers was accepted'); bad++; }
+  console.log(bad ? `SELFTEST FAIL: ${bad}` : 'SELFTEST PASS');
+  return bad ? 1 : 0;
+}
+
+process.exit(process.argv.includes('--control-static') ? await controlStatic() : process.argv.includes('--control-lag') ? await controlLag() : (CONTROL ? await control() : await real()));

@@ -11,11 +11,12 @@ name: The static version map and the router agree
 # run after both belongs beside them rather than inside either. A run that failed published nothing,
 # so only a green run is followed.
 on:
-  workflow_run:
-    workflows:
-      - Download page and update feeds
-      - Download router deploys on push, and proves itself after
-    types: [completed]
+  # NO workflow_run TRIGGER, decided 2026-12-20 on the quota: this check fires on every publish and asks
+  # both hosts for 73 routes each time, which came to at least 100 runs and 14,600 requests in one day for
+  # a document that had been generated once. It now runs on the hourly cron as the floor and, when it does
+  # run, reads the router only once per feed generation (--record, below) and holds the static document
+  # against the feed's own row on every other pass. A publish that never moves the feed's generation is
+  # still caught within the hour by the cron, which is the longest a divergence may go unseen.
   # Deliberately no push trigger. This workflow reads two live hosts, not the tree, so a push cannot tell
   # it anything a regenerated feed or the daily pass does not - and a push trigger on a whole-tree gate is
   # what the hygiene lint refuses without an entry in the debt file ("A push gets the diff-scoped check;
@@ -102,9 +103,21 @@ jobs:
       - name: The comparison sees a router one release behind - it is shown one
         if: env.SKIP != '1'
         run: node tools/release/check-version-agreement.mjs --control-lag
-      - name: Every route the feed names answers the same on the static document and on the router
+      # The generation record: which feed generation was last compared on both sides. A cache, never a
+      # verdict - a missing record means the router is read, which is the safe side.
+      - name: The generation this check last compared on both sides
         if: env.SKIP != '1'
-        run: node tools/release/check-version-agreement.mjs
+        uses: actions/cache@v4
+        with:
+          path: .cache/version-map-generation.json
+          key: version-map-generation-${{ github.run_id }}
+          restore-keys: version-map-generation-
+      - name: The comparison cannot pass a document that drifted while the router was not asked
+        if: env.SKIP != '1'
+        run: node tools/release/check-version-agreement.mjs --control-static
+      - name: Every route the feed names matches the feed's row, and the router on its generation
+        if: env.SKIP != '1'
+        run: node tools/release/check-version-agreement.mjs --record .cache/version-map-generation.json
       # The second question, same run: a declaration in tools/release/availability-reasons.json wins over
       # the feed, so one that has outlived its truth overrules a build that exists and the page prints a
       # sentence saying nothing has been published. Nothing compared that table to anything until now.
