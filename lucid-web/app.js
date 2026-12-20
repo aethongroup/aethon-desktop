@@ -2058,6 +2058,12 @@ function renderVoices() {
     const acts = document.createElement('div'); acts.className = 'voice-acts';
     acts.appendChild(play); acts.appendChild(pick);
     row.appendChild(text); row.appendChild(acts);
+    // The row is drawn as a button - cursor:pointer, role="button", tabIndex 0 - and until now it did
+    // nothing when tapped, because only the two pills inside it had handlers. A person taps the card, not
+    // the word inside it, and a card that ignores the tap reads as a broken screen. Tapping the row picks
+    // that voice, exactly as the Choose pill does, and the pills keep their own handlers and stopPropagation.
+    row.onclick = () => { S.voice = v.id; save(); renderVoices(); };
+    row.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); S.voice = v.id; save(); renderVoices(); } };
     row.onclick = () => { S.voice = v.id; save(); renderVoices(); };
     row.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); S.voice = v.id; save(); renderVoices(); } };
     box.appendChild(row);
