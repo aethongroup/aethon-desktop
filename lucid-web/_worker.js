@@ -100,7 +100,8 @@ function geminiBody(messages, max, thinking, budget) {
   }));
   const gc = { temperature: 0.6, maxOutputTokens: max };
   /* thinkingBudget 0 turns reasoning off. It used to be set on the step named thinking, so the
-     model picked for hard questions was the one forbidden to think. A phone call stays at 0. */
+     model picked for hard questions was the one forbidden to think. A call now carries a budget as well:
+     zero thinking is why spoken answers guessed. */
   if (thinking) gc.thinkingConfig = { thinkingBudget: budget || 0 };
   const body = { contents, generationConfig: gc };
   if (sys) body.systemInstruction = { parts: [{ text: sys }] };
@@ -144,7 +145,11 @@ const CHAT_DEADLINE = 20000;
    waiting in silence there, and the 20s wall clock is unchanged. The last hop keeps a 2s reserve so
    the fallback is never starved by the Gemini hops spending the whole budget. */
 const HOP_DEADLINE = 12000;
-const HOP_DEADLINE_VOICE = 6000;
+/* A call used to get half the text path's room. Measured 2026-12-20: two of three call turns spent
+   6.7s and 8.1s before the first token, so the 6s cut was already firing, and the answers that came
+   back were guesses (84 and 96 seeded loaves where the answer is 72). A person waits through a bridge
+   line, not through a dead line: the client says one short sentence at 1.5s of silence. */
+const HOP_DEADLINE_VOICE = 12000;
 const LAST_HOP_RESERVE = 2000;
 const CHAT_GROQ_MODEL = 'openai/gpt-oss-120b';
 const CHAT_AI_MODEL = '@cf/meta/llama-3.1-8b-instruct-fp8-fast';
@@ -387,7 +392,7 @@ Rules:
 - Games and apps: fully working logic in inline JS, touch friendly.
 - Finish the whole file, never cut it short.`;
 
-const VOICE_SYS = ' You are on a live phone call right now, speaking out loud. Rules for a call: one or two short sentences, the way a person answers a phone. No lists, no headings, no markdown, no emoji, no code unless he asks for code. Never open with "Sure", "Certainly", "Of course", or a summary of what you are about to say - answer. Say numbers and names plainly so they can be heard. Egyptian Arabic when he speaks Arabic, English when he speaks English.';
+const VOICE_SYS = ' You are on a live phone call right now, speaking out loud. Answer the question fully in speech: give the result first, then the two or three steps that justify it, then stop. Short by discipline, not by a cap - when the question has an answer in it, the answer and the reasons for it are what to say, and nothing else. No lists, no headings, no markdown, no emoji, no code unless he asks for code. Never open with "Sure", "Certainly", "Of course", or a summary of what you are about to say - answer. Say numbers and names plainly so they can be heard, and work the arithmetic through instead of estimating it. Egyptian Arabic when he speaks Arabic, English when he speaks English.';
 
 /* ---------------- provider accounting ----------------
    One row per provider attempt. The reason it exists: when the question was "how many AI calls does
@@ -570,7 +575,12 @@ async function brain(env, body, ctx) {
   const hard = isHard(messages, body.mode);
   /* One chain, one wall clock. A hard written question gets room to reason; a phone call does not,
      because a person waits through silence and hangs up. */
-  const budget = (!voice && hard) ? 1024 : 0;
+  /* A call is allowed to think. It used to be forbidden (budget 0 on every call, whatever the
+     question), which made every spoken answer a first guess: the same model that solved a three-step
+     word problem in text answered it wrong three times out of three on a call. A hard call gets the
+     written path's 1024; any other call gets a floor, because a call that cannot think is a call that
+     guesses, and the floor costs nothing when the answer is short. */
+  const budget = voice ? (hard ? 1024 : 384) : (hard ? 1024 : 0);
   const t0 = Date.now();
   const keys = [env.GEMINI_API_KEY, env.GEMINI_API_KEY_2].filter(Boolean);
   const hops = [];
@@ -590,8 +600,8 @@ async function brain(env, body, ctx) {
         /* Gemini speaks its own SSE; the app reads OpenAI-style SSE, so the stream is converted here.
            Passing the raw Response through produced the body "[object Response]" - a live break caught
            by the first nonce question after the deploy. */
-        if (hop.kind === 'gemini') { const g = await geminiCall(env, messages, voice ? 500 : 2048, true, budget, hop.key, { model: hop.model, thinking: hop.thinking }); return geminiSse(g.res); }
-        if (hop.kind === 'groq') return await groqCall(env, messages, voice ? 500 : 2048);
+        if (hop.kind === 'gemini') { const g = await geminiCall(env, messages, voice ? 1200 : 2048, true, budget, hop.key, { model: hop.model, thinking: hop.thinking }); return geminiSse(g.res); }
+        if (hop.kind === 'groq') return await groqCall(env, messages, voice ? 1200 : 2048);
         return await relayRun(CHAT_AI_MODEL, { messages, stream: true, max_tokens: 2048 });
       })(), hopBudget);
       const ms = Date.now() - tp;
@@ -599,7 +609,10 @@ async function brain(env, body, ctx) {
       /* Which hop carried the last answer, readable from /api/health. Provider, model and time only:
          no key material, ever. */
       try { if (env.LUCID_KV && ctx && ctx.waitUntil) ctx.waitUntil(env.LUCID_KV.put('chat:lasthop', JSON.stringify({ provider: hop.provider, model: hop.model, ms, at: new Date().toISOString() }))); } catch (e) {}
-      return sseOf(r, hop.provider + ' ' + hop.model + (hop.kind === 'gemini' && budget ? '+think' : ''));
+      /* +think means the request carried a thinking budget, which only a step marked thinking can be sent:
+       the label said +think for flash-lite too, a model that is never given thinkingConfig, so a header
+       read as "the call was thinking" when the call was not. */
+      return sseOf(r, hop.provider + ' ' + hop.model + (hop.kind === 'gemini' && hop.thinking && budget ? '+think' : ''));
     } catch (e) {
       const msg = String((e && e.message) || e);
       const hm = /http(\d+)/.exec(msg);

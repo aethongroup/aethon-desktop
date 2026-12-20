@@ -1309,7 +1309,7 @@ function scrollBottom(force) {
 const SYSTEM_PROMPT = (lang) => `You are Lucid, an AI assistant by DATUM.
 Style: direct, warm, no lecturing, no filler, no "as an AI" disclaimers. Answer in the user's language (Arabic in Egyptian dialect if they write Arabic).
 You are strong at writing code and building complete web pages: when asked, give full runnable files, not fragments.
-${voiceOn ? 'This is a live voice call: answer in 1 to 3 short spoken sentences, no markdown, no lists, no code unless asked.\n' : ''}Be honest when you do not know or cannot do something (no live browsing, no image generation, no video).
+${voiceOn ? 'This is a live voice call: answer in speech, the result first and then the two or three steps that justify it, then stop. Short by discipline, not by a cap. No markdown, no lists, no code unless asked.\n' : ''}Be honest when you do not know or cannot do something (no live browsing, no image generation, no video).
 Reply in the language the user's last message is written in, whatever the interface language is. Egyptian Arabic in, Egyptian Arabic out - never Modern Standard, never English. Arabic mixed with English technical words is still Arabic. If the message is too short to tell the language, ask in one short line instead of guessing.
 
 Refuse only genuinely harmful requests (weapons, malware, sexual content involving minors, targeting real people).${S.reply && S.reply !== 'auto' ? `\nAlways reply in ${(window.LUCID_LANGS.find(l => l[0] === S.reply) || [])[1] || S.reply}, whatever language the user writes in.` : ''}`;
@@ -2424,9 +2424,10 @@ function finishUtterance() {
    voice run id, so an interruption stops everything at once. */
 let vqItems = [], vqBusy = false, vqSent = 0, vqRun = 0;
 function voiceClean(t) { return String(t || '').replace(/```[\s\S]*?```/g, ' ').replace(/https?:\/\/\S+/g, '').replace(/[*#`>_\[\]]/g, '').replace(/\s+/g, ' '); }
-function voiceQReset() { vqItems = []; vqBusy = false; vqSent = 0; vqRun = ++ttsRun; stopSpeaking(); }
+function voiceQReset() { vqItems = []; vqBusy = false; vqSent = 0; vqRun = ++ttsRun; window.__voiceFirst = false; stopSpeaking(); }
 function voiceFeed(acc) {
   if (!voiceOn || voiceMuted) return;
+  if (acc) window.__voiceFirst = true;
   const clean = voiceClean(acc);
   /* Sentence ends only, except for the very first cut: that one may be a clause, because the first
      audio is what a person is waiting for. Later clauses are never cut, since Arabic prose is full of
@@ -2521,7 +2522,17 @@ window.__probeTTS = async function (text, lang) {
 async function handleVoiceTurn(text) {
   voiceQReset();
   window.__voiceSink = voiceFeed;
-  try { await sendMessage(text); } finally { window.__voiceSink = null; }
+  /* A person waiting through silence hangs up. Thinking takes time now (a call is allowed a reasoning
+     budget), so the wait is covered by one short spoken line in the language of the turn instead of a
+     dead line. It is said only if the answer itself has not started inside 1.5s, and the answer follows
+     it in the same speech queue, so the bridge is never spoken over the reply. */
+  const bridgeAr = /[\u0600-\u06FF]/.test(String(text || ''));
+  const bridge = setTimeout(() => {
+    if (!voiceOn || voiceMuted || window.__voiceFirst) return;
+    vqItems.push(bridgeAr ? 'ثانية واحدة.' : 'One second.');
+    voiceQPump();
+  }, 1500);
+  try { await sendMessage(text); } finally { clearTimeout(bridge); window.__voiceSink = null; }
   if (!voiceOn) return;
   const c = activeChat();
   const last = c && [...c.messages].reverse().find(m => m.role === 'assistant');
