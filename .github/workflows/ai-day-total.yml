@@ -26,6 +26,12 @@ on:
 permissions:
   contents: write
 
+# WHAT THIS GROUP ACTUALLY DOES, OBSERVED RATHER THAN ASSUMED (2026-12-20). Two dispatches eight seconds apart
+# both ran and fought over tools/ci/ai-day-total.jsonl, so the group did not keep them apart the way its shape
+# suggests; later, a second dispatch while one was running sat as queued, which is what the group does do. So it
+# holds one running plus one pending and nothing more, and the file can still be written by two runs in a row.
+# That is why the push loop resolves a conflict by regenerating the day instead of trusting this group to have
+# prevented one. Do not read this group as "two runs of this workflow cannot touch the file at once".
 concurrency:
   group: ai-day-total
   cancel-in-progress: false
