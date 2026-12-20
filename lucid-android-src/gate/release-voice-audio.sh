@@ -81,18 +81,21 @@ try: xml = open(sys.argv[1], encoding='utf-8').read()
 except Exception: sys.exit(1)
 best = None
 empty = 0
+cand = []          # (clickable, exact, x, y, label)
 for m in re.finditer(r'<node[^>]*>', xml):
     tag = m.group(0)
     txt = (re.search(r'text="([^"]*)"', tag) or [None, ''])[1] or ''
     desc = (re.search(r'content-desc="([^"]*)"', tag) or [None, ''])[1] or ''
+    clickable = (re.search(r'clickable="(true|false)"', tag) or [None, 'false'])[1] == 'true'
     b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
     if not b: continue
     hit = False
+    exact = False
     for w in wants:
         if w.startswith('='):
             # '=voice' means the label is exactly Voice. Substring matching found "Voice call" - the
             # composer's call button - on run 50567982093 and tapped it instead of the settings tab.
-            if txt.strip().lower() == w[1:] or desc.strip().lower() == w[1:]: hit = True; break
+            if txt.strip().lower() == w[1:] or desc.strip().lower() == w[1:]: hit = True; exact = True; break
         elif w in txt.lower() or w in desc.lower():
             hit = True; break
     if hit:
@@ -104,8 +107,15 @@ for m in re.finditer(r'<node[^>]*>', xml):
         if x2 - x1 < 8 or y2 - y1 < 8:
             empty = empty + 1
             continue
-        best = ((x1 + x2) // 2, (y1 + y2) // 2, txt or desc)
-        break
+        cand.append((clickable, exact, (x1 + x2) // 2, (y1 + y2) // 2, txt or desc))
+# Prefer what a finger can actually press, then an exact label. Run 50569637220 matched the paragraph
+# "Lucid speaks with the voice you pick here... Each preview plays the same short line" because it contains
+# the word preview, and tapped that: a paragraph is not a button, and the gate then measured silence it had
+# itself caused.
+cand.sort(key=lambda c: (not c[0], not c[1]))
+if cand:
+    c = cand[0]
+    best = (c[2], c[3], c[4])
 if best: print('%d %d %s' % best); sys.exit(0)
 if empty: sys.stderr.write('%d matching node(s) carried no area (bounds [0,0][0,0]), so none could be tapped\n' % empty)
 sys.exit(1)
