@@ -390,10 +390,13 @@ app.whenReady().then(() => {
     agentClient.start().then((r) => { if (!r.ok) console.error('[lucid] agent did not start: ' + (r.reason || '') + ' ' + (r.detail || '')); })
       .catch((e) => console.error('[lucid] agent start threw: ' + e.message));
   }
-  /* one check shortly after start, then every six hours; a failure is silent here and
-     visible in the card's state, never a modal on launch */
+  /* one check shortly after start, and nothing after that. A failure is silent here and visible in
+     the card's state, never a modal on launch.
+     The six-hour interval that used to sit here was removed on 2026-12-20: nothing runs in the
+     background on his machine, and a timer that asks the download router every six hours is a
+     request nobody asked for on a clock nobody set. The check that matters still happens when the
+     app opens and whenever the person asks for it (ipcMain.handle('lucid:update:check') below). */
   setTimeout(() => { updCheck().catch(() => {}); }, 2500);
-  setInterval(() => { updCheck().catch(() => {}); }, 6 * 60 * 60 * 1000);
   app.on('activate', () => { if (!win || win.isDestroyed()) createWindow(); else win.show(); });
 });
 app.on('before-quit', () => { quitting = true; try { if (agentClient) agentClient.stop(); } catch {} });
