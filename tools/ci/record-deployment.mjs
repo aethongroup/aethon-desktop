@@ -49,7 +49,17 @@ if (JSON_OUT) {
 }
 /* A local deploy is recorded as what it is. It carries no run id, because there is no run, and the check
    reports it as could-not-run with the operator's name rather than passing it - the honest middle between
-   refusing a product its only deploy path and letting a hand deploy look like a workflow's. */
+   refusing a product its only deploy path and letting a hand deploy look like a workflow's.
+   WHEN THIS ROUTE IS RIGHT, AND WHEN IT IS NOT. A hand deploy recorded this way skips the deploy path's own
+   gates - the build-id derivation, the stamp and page-integrity checks, the version gate, and the preview-then-
+   promote proof - so it is for one case only: the content is provably identical to what the host already
+   serves, and the alternative is leaving a read path blind. Measured 2026-12-20 on prism-axd: the Pages
+   project had carried the SPEND KV binding since the day before, but a deployment is given its bindings when
+   it is made, so the live deployment - older than the binding - still answered /api/spend "available: false".
+   The deploy path refuses to upload bytes the site already serves ("no-op: the site already publishes..."),
+   so the same stamped tree was uploaded again: wrangler reported "Uploaded 0 files (288 already uploaded)",
+   the page's sha256 did not change, and the binding reached production. That is the shape this route is for.
+   A routine change is not: it belongs in the deploy path, with its gates and its run. */
 /* A deploy that happens in ANOTHER repository cannot be heard by this repository's workflow_run listener: a
    listener only ever sees its own repository's workflows. Measured 2026-12-16: datumhq, aethongroup and
    datum-legal are deployed from aethongroup/site-datum and nur-bpc from aethongroup/nur-web, so none of them
