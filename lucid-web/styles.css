@@ -1154,6 +1154,15 @@ html[dir="rtl"] .nb-cite{padding:4px 10px 4px 0}
     padding:calc(10px + var(--sat)) calc(14px + var(--sar)) calc(8px + var(--sab)) calc(14px + var(--sal));
   }
   #settings .sheet-head,#settings .tabs{flex:0 0 auto}
+  /* The sheet is the whole screen on a phone, so it is opaque. Measured on the device in dark: the card's
+     computed background was rgba(0,0,0,0) with backdrop-filter blur(26px) saturate(1.5) still on, so the
+     empty state behind it was being blurred and saturated into a purple-and-cyan blob under the title and
+     the tab row - the background value never landed, while --bg2 (#0d0d1a) resolved fine. A full-screen
+     sheet has nothing behind it worth showing, so it gets a flat surface and no backdrop filter at all. */
+  #settings .modal-card{
+    background:var(--bg2)!important;
+    -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+  }
   /* Air between the title and the tabs, and between the tab rows when they wrap: at 360 with six tabs the
      row is three lines deep and, butted against the head, it read as one crowded block. */
   #settings .sheet-head{margin-bottom:16px}
