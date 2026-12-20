@@ -3231,6 +3231,39 @@ else
   done
 fi
 
+# THE OPENING, MEASURED FROM INSIDE THE APP. Two instants the app stamps about itself on one clock -
+# the first paint of its own opening mark, and the release of the platform splash - so the gap between
+# them is the thing he complained about, with no frame capture in the path. This exists because the
+# frame-based reading could not answer: run 50625520984 found no cover of the app's on API 31+ for
+# SurfaceFlinger to watch, and on API 30 the strip's frames were 4140 ms apart on a shared runner
+# ("strips that saw a launch: 0"). This run is a MEASUREMENT, not a verdict: no bound is written until
+# a reading has been taken, because a threshold invented before the first number is a guess wearing a
+# gate's clothes (2026-12-20).
+# THE DIRECTION OF FAILURE, so the number is never read backwards. The fault is the platform splash
+# OUTLIVING the app's own paint, so a gap that is too LARGE is the failure and the bound will sit above
+# the observed value with a stated margin. A NEGATIVE gap is a different fault - the mark stamped after
+# the release it is supposed to precede, which would mean the line is written before the paint it
+# names - and it is named as that, never averaged into the same number.
+MARK_AT=$(sed -n 's/.*mark: the opening mark is first drawn .*clock=elapsedRealtime at=\([0-9][0-9]*\).*/\1/p' /tmp/almahdy-cold-log.txt 2>/dev/null | tail -1 || true)
+SPLASH_REL_AT=$(sed -n 's/.*reveal: the platform splash is released .*clock=elapsedRealtime at=\([0-9][0-9]*\).*/\1/p' /tmp/almahdy-cold-log.txt 2>/dev/null | tail -1 || true)
+PAGE_BUILD=$(sed -n 's/.*page build \([^ ]*\) .*/\1/p' /tmp/almahdy-cold-log.txt 2>/dev/null | tail -1 || true)
+# The mode travels in the mark line itself, so the number and the conditions of its own launch are one
+# sentence: a gap followed by a list of the four combinations that were measured leaves a reader guessing
+# which one the number came from, and it gets read as covering all four (2026-12-20).
+# no-fail: printed as ${MARK_MODE:-unread} in the line below; an empty value is the app not having said it
+MARK_MODE=$(sed -n 's/.*mark: the opening mark is first drawn .*app-mode=\([a-z]*\).*/\1/p' /tmp/almahdy-cold-log.txt 2>/dev/null | tail -1 || true)
+DEVICE_MODEL=$(adb shell getprop ro.product.model 2>/dev/null | tr -d '\r' || true)
+if [ -n "${MARK_AT:-}" ] && [ -n "${SPLASH_REL_AT:-}" ]; then
+  OPEN_GAP=$((SPLASH_REL_AT - MARK_AT))
+  if [ "$OPEN_GAP" -lt 0 ]; then
+    echo "opening: IMPOSSIBLE ORDER - the app stamped its opening mark at $MARK_AT and the splash release at $SPLASH_REL_AT, $((0 - OPEN_GAP)) ms BEFORE it: the mark line is written before the paint it names, so this reading is a fault in the marker and not a measurement of the opening. Device ${DEVICE_MODEL:-unread}, API $(device_sdk), page ${PAGE_BUILD:-unread}, app-mode ${MARK_MODE:-unread}"
+  else
+    echo "opening: the app's own mark was drawn at $MARK_AT and the platform splash was released at $SPLASH_REL_AT, ${OPEN_GAP} ms later. Device ${DEVICE_MODEL:-unread}, API $(device_sdk), page ${PAGE_BUILD:-unread}, app-mode ${MARK_MODE:-unread}. NO BOUND IS SET YET - this reading is what the bound will be set from, and the fault it will catch is the splash outliving the mark, so the bound goes above this value with a stated margin"
+  fi
+else
+  echo "opening: not measured from inside this launch (mark at=${MARK_AT:-none}, release at=${SPLASH_REL_AT:-none}). The app that writes the mark line ships in 1.0.31; a build without it cannot answer this row, and this line is not a pass"
+fi
+
 if grep -q "com.aethon.almahdy" /tmp/almahdy-crash.txt 2>/dev/null; then
   echo "--- crash buffer at the end"
   tail -40 /tmp/almahdy-crash.txt
