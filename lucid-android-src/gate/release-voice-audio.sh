@@ -243,6 +243,19 @@ echo "playback configurations from uid $APP_UID during the window: ${SEEN:-0} li
 echo "before the tap, from the app's uid: $(grep -c "u/pid:$APP_UID/" "$OUT/audio-before.txt" 2>/dev/null || echo 0) line(s); after: $(grep -c "u/pid:$APP_UID/" "$OUT/audio-after.txt" 2>/dev/null || echo 0) line(s)"
 grep -m3 "u/pid:$APP_UID/" "$OUT/players-during.txt" 2>/dev/null | sed 's/^/  /' || true
 
+# THE CONTROL. If the caller names a point, tap it and say whether the screen changed. This separates the two
+# bugs that look identical from outside: taps that never reach the WebView inside the sheet, and taps that land
+# while the control does nothing. It is run on a throwaway emulator guest, and it changes only that guest's
+# stored selection.
+if [ -n "${CONTROL_TAP:-}" ]; then
+  CX=${CONTROL_TAP%,*}; CY=${CONTROL_TAP#*,}
+  echo "control tap at $CX,$CY"
+  adb_t shell input tap "$CX" "$CY"
+  sleep 3
+  card_state after-control
+  adb_t exec-out screencap -p > "$OUT/04-after-control.png" 2>/dev/null
+fi
+
 if [ "${SEEN:-0}" -lt 1 ]; then
   echo "FAIL: $SUBJECT - the app's uid $APP_UID never appeared in the audio service's playback configurations while the preview was tapped"
   exit 1

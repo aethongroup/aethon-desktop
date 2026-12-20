@@ -34,6 +34,10 @@ on:
         description: 'Device-pixel y of the Preview button'
         required: false
         default: ''
+      control_tap:
+        description: 'Optional "x,y" in device pixels to tap after the preview, to prove taps reach the sheet at all. Changes only this throwaway guest.'
+        required: false
+        default: ''
 permissions:
   contents: read
 concurrency:
@@ -91,6 +95,7 @@ jobs:
         env:
           APK: ${{ github.workspace }}/release.apk
           OUT: ${{ github.workspace }}/voice-evidence
+          CONTROL_TAP: ${{ inputs.control_tap }}
         with:
           api-level: ${{ inputs.api_level }}
           target: ${{ inputs.target }}
