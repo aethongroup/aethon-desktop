@@ -112,6 +112,20 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+      # PINNED, AND IT FAILS LOUDLY. Two suites in the sweep need Pillow -
+      # tools/release/frame-content.py measures a frame's accent pixels and
+      # tools/brand/make-desktop-ico.py builds the .ico - and on a runner without it both report
+      # COULD-NOT-RUN, which is honest and means neither has measured anything. Measured 2026-12-20 on
+      # run 50599723177: the sweep read 356 passed, 1 failed, 2 could not run, and the "failure" was
+      # frame-content.py dying on a missing PIL. A check that can only say it could not look has not
+      # looked, so the dependency is installed here rather than reported as absent. The version is
+      # pinned so the two checks do not change behaviour because a runner image changed underneath them;
+      # move it deliberately, with the frame thresholds re-read if Pillow's sampling ever changes.
+      - name: Pillow, pinned, so the frame and .ico checks measure instead of saying they cannot
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet --disable-pip-version-check 'pillow==12.3.0'
+          python3 -c "import PIL, sys; print('Pillow', PIL.__version__); sys.exit(0 if PIL.__version__ == '12.3.0' else 1)"
       - name: The runner's own four controls, before it is trusted to judge 178 scripts
         run: python3 tools/ci/selftest-suites.py --self-test
       - name: Every self-test the tree exposes, in numbers
