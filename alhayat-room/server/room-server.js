@@ -1,6 +1,15 @@
 /* Al-Hayat room server: real presence and a shared chat, no dependencies.
    GET  /events?name=&device=  → server-sent events: presence + chat + history
-   POST /send  {name, text}    → a message from one client, delivered to every client
+   POST /send  {name, text, group?} → a message from one client: to the whole room, or to one group's members
+   GET  /groups?token=        → the groups this account is in, with their last message
+   POST /group/create {token,title}        → a group owned by this account
+   POST /group/join   {token,id}           → this account joins a group
+   POST /group/add    {token,id,name}      → a member puts another account in the group
+   POST /group/leave  {token,id}           → this account leaves
+   GET  /group/msgs?token=&id=             → that group's messages, members only
+   POST /dm {token,name}                   → the two-person group with that account, made if it is not there
+   POST /msg/state {token,id,state}        → open or done on a request, members only
+   GET  /stats?token=                      → the numbers screen, computed from this account's groups
    GET  /state                 → what the server currently holds (for checks)          */
 const http = require("http");
 const { execFile } = require("child_process");
@@ -10,6 +19,10 @@ const PORT = process.env.PORT || 8100;
 const clients = new Map();          // id -> {id, name, device, res, since, seen}
 const ALIVE_MS = 40000;
 const history = [];                 // last messages, replayed to anyone who joins
+const groups = new Map();           // id -> {id, title, owner, members:[name], at}
+const gmsgs = new Map();            // id -> that group's last messages, members only
+const MAX_GMSGS = 200;
+let gidN = 1;
 const names = new Map();            // device -> the name that student chose on first open
 const accounts = new Map();         // name -> {name, salt, hash, token, progress}
 
@@ -79,6 +92,85 @@ function prune() {
 setInterval(prune, 10000);
 function broadcastPresence() { broadcast("presence", { people: presence(), count: clients.size }); }
 
+/* GROUPS ARE CHANNELS, NOT LABELS. A message posted to a group is delivered only to the connections whose
+   account is a member of it, and its history is kept per group - filtering on the client would hand every
+   student every other group's messages and call it privacy. Membership is the account name, never the
+   device: a student who opens the app on a second phone is in the same groups. */
+function groupView(g) {
+  const ms = gmsgs.get(g.id) || [];
+  return { id: g.id, title: g.title, owner: g.owner, members: g.members.slice(),
+           count: ms.length, last: ms.length ? ms[ms.length - 1] : null };
+}
+function groupsFor(name) {
+  const out = [];
+  for (const g of groups.values()) if (g.members.indexOf(name) >= 0) out.push(groupView(g));
+  out.sort(function (a, b) { return String((b.last && b.last.at) || "").localeCompare(String((a.last && a.last.at) || "")); });
+  return out;
+}
+/* THE NUMBERS ARE COUNTED, NOT DECORATED. Every figure on the screen is computed here from the messages
+   this account's groups actually hold: first-reply time is the gap from a message to the first answer by
+   somebody else, resolution is done requests over all requests, and the AI share counts messages that
+   carry an ai flag - which nothing in this room sets, so it reads zero rather than a flattering number. */
+function statsFor(name) {
+  const mine = [];
+  for (const g of groups.values()) if (g.members.indexOf(name) >= 0) mine.push(g);
+  const days = {};
+  const now = Date.now();
+  for (let i = 0; i < 7; i++) {
+    const k = new Date(now - (6 - i) * 864e5).toISOString().slice(0, 10);
+    days[k] = { day: k, msgs: 0, asks: 0 };
+  }
+  let messages = 0, requests = 0, done = 0, aiN = 0, firstSum = 0, firstN = 0;
+  const byKind = new Map();
+  const load = new Map();
+  for (const g of mine) {
+    const list = gmsgs.get(g.id) || [];
+    for (let k = 0; k < list.length; k++) {
+      const m = list[k];
+      messages++;
+      const kind = m.kind || "msg";
+      byKind.set(kind, (byKind.get(kind) || 0) + 1);
+      if (kind !== "msg") { requests++; if (m.state === "done") done++; }
+      if (m.ai) aiN++;
+      const p = load.get(m.from) || { name: m.from, groups: new Set(), messages: 0, replySum: 0, replyN: 0 };
+      p.messages++;
+      p.groups.add(g.id);
+      const prev = list[k - 1];
+      if (prev && prev.from !== m.from) {
+        const gap = (new Date(m.at).getTime() - new Date(prev.at).getTime()) / 1000;
+        if (gap >= 0 && gap < 86400) { p.replySum += gap; p.replyN++; }
+      }
+      load.set(m.from, p);
+      const dk = String(m.at).slice(0, 10);
+      if (days[dk]) { days[dk].msgs++; if (kind !== "msg") days[dk].asks++; }
+    }
+    for (let k = 1; k < list.length; k++) {
+      if (list[k].from !== list[k - 1].from) {
+        const gap = (new Date(list[k].at).getTime() - new Date(list[k - 1].at).getTime()) / 1000;
+        if (gap >= 0 && gap < 86400) { firstSum += gap; firstN++; }
+        break;
+      }
+    }
+  }
+  const agents = [];
+  for (const p of load.values()) {
+    agents.push({ name: p.name, groups: p.groups.size, messages: p.messages,
+                  avg: p.replyN ? Math.round(p.replySum / p.replyN) : 0 });
+  }
+  agents.sort((a, b) => b.messages - a.messages);
+  return { ok: true, groups: mine.length, messages: messages, requests: requests, open: requests - done,
+           done: done, aiReplies: aiN, share: messages ? Math.round((aiN / messages) * 100) : 0,
+           avgFirst: firstN ? Math.round(firstSum / firstN) : 0,
+           resolution: requests ? Math.round((done / requests) * 100) : 0,
+           series: Object.keys(days).sort().map((k) => days[k]),
+           byKind: Array.from(byKind.entries()).map(([kind, count]) => ({ kind: kind, count: count }))
+                     .sort((a, b) => b.count - a.count),
+           agents: agents };
+}
+function broadcastGroups() {
+  for (const c of clients.values()) if (c.acc) send(c.res, "groups", { groups: groupsFor(c.acc) });
+}
+
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, "http://localhost");
   res.setHeader("Access-Control-Allow-Origin", "*");
@@ -104,9 +196,10 @@ const server = http.createServer((req, res) => {
     res.write("retry: 2000\n\n");
     /* one row per device: a reconnect replaces the old row instead of adding a second */
     for (const [oldId, c] of clients) if (device && c.device === device) { try { c.res.end(); } catch {} clients.delete(oldId); }
-    const client = { id, name, device, res, since: new Date().toISOString(), seen: Date.now(), pic: myPic };
+    const client = { id, name, device, res, since: new Date().toISOString(), seen: Date.now(), pic: myPic, acc: accName || null };
     clients.set(id, client);
-    send(res, "hello", { you: device || id, people: presence(), history });
+    send(res, "hello", { you: device || id, people: presence(), history,
+                         groups: accName ? groupsFor(accName) : [] });
     broadcastPresence();
     const beat = setInterval(() => { try { res.write(": ping\n\n"); } catch {} }, 15000);
     req.on("close", () => {
@@ -130,13 +223,137 @@ const server = http.createServer((req, res) => {
       const clientId = String(msg.device || "");
       if (!text) { res.writeHead(400); return res.end(JSON.stringify({ ok: false, error: "empty" })); }
       const accS = accName ? accounts.get(accName) : null;
+      const gid = String(msg.group || "");
+      const g = gid ? groups.get(gid) : null;
+      if (gid && !g) { res.writeHead(404); return res.end(JSON.stringify({ ok: false, error: "no_group" })); }
+      if (g && g.members.indexOf(from) < 0) { res.writeHead(403); return res.end(JSON.stringify({ ok: false, error: "not_member" })); }
+      const kind = String(msg.kind || "msg").slice(0, 12);
       const entry = { id: "m" + nextId++, from, text, at: new Date().toISOString(), clientId,
                       pic: accS && accS.pic ? accS.pic.data : null };
-      history.push(entry);
-      if (history.length > MAX_HISTORY) history.shift();
-      broadcast("message", entry);
+      if (kind && kind !== "msg") { entry.kind = kind; entry.state = "open"; }
+      if (msg.ai) entry.ai = true;
+      if (g) entry.group = g.id;
+      let delivered = 0;
+      if (g) {
+        const box = gmsgs.get(g.id) || [];
+        box.push(entry);
+        while (box.length > MAX_GMSGS) box.shift();
+        gmsgs.set(g.id, box);
+        for (const c of clients.values()) {
+          if (c.acc && g.members.indexOf(c.acc) >= 0) { send(c.res, "message", entry); delivered++; }
+        }
+      } else {
+        history.push(entry);
+        if (history.length > MAX_HISTORY) history.shift();
+        broadcast("message", entry);
+        delivered = clients.size;
+      }
       res.writeHead(200, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ ok: true, id: entry.id, delivered: clients.size }));
+      res.end(JSON.stringify({ ok: true, id: entry.id, delivered }));
+    });
+    return;
+  }
+
+  if (url.pathname === "/stats") {
+    const acc = accounts.get(tokens.get(String(url.searchParams.get("token") || "")) || "");
+    res.writeHead(200, { "Content-Type": "application/json" });
+    return res.end(JSON.stringify(acc ? statsFor(acc.name) : { ok: false }));
+  }
+
+  if (url.pathname === "/msg/state" && req.method === "POST") {
+    let body = "";
+    req.on("data", (d) => { body += d; if (body.length > 4000) req.destroy(); });
+    req.on("end", () => {
+      let m = {}; try { m = JSON.parse(body || "{}"); } catch { m = {}; }
+      const reply = (o, code) => { res.writeHead(code || 200, { "Content-Type": "application/json" }); res.end(JSON.stringify(o)); };
+      const acc = accounts.get(tokens.get(String(m.token || "")) || "");
+      if (!acc) return reply({ ok: false, error: "no_account" }, 401);
+      const want = String(m.id || "");
+      for (const g of groups.values()) {
+        if (g.members.indexOf(acc.name) < 0) continue;
+        const list = gmsgs.get(g.id) || [];
+        const hit = list.find((x) => x.id === want);
+        if (hit) { hit.state = String(m.state || "open") === "done" ? "done" : "open"; return reply({ ok: true, message: hit }); }
+      }
+      return reply({ ok: false, error: "no_message" }, 404);
+    });
+    return;
+  }
+
+  if (url.pathname === "/dm" && req.method === "POST") {
+    let body = "";
+    req.on("data", (d) => { body += d; if (body.length > 4000) req.destroy(); });
+    req.on("end", () => {
+      let m = {}; try { m = JSON.parse(body || "{}"); } catch { m = {}; }
+      const reply = (o, code) => { res.writeHead(code || 200, { "Content-Type": "application/json" }); res.end(JSON.stringify(o)); };
+      const acc = accounts.get(tokens.get(String(m.token || "")) || "");
+      if (!acc) return reply({ ok: false, error: "no_account" }, 401);
+      const other = String(m.name || "").trim().slice(0, 40);
+      if (!accounts.get(other) || other === acc.name) return reply({ ok: false, error: "no_account" }, 404);
+      for (const g of groups.values()) {
+        if (g.members.length === 2 && g.members.indexOf(acc.name) >= 0 && g.members.indexOf(other) >= 0 && g.dm) return reply({ ok: true, group: groupView(g) });
+      }
+      const g = { id: "g" + (gidN++), title: other, owner: acc.name, members: [acc.name, other], at: new Date().toISOString(), dm: true };
+      groups.set(g.id, g);
+      gmsgs.set(g.id, []);
+      broadcastGroups();
+      return reply({ ok: true, group: groupView(g) });
+    });
+    return;
+  }
+
+  if (url.pathname === "/groups") {
+    const acc = accounts.get(tokens.get(String(url.searchParams.get("token") || "")) || "");
+    res.writeHead(200, { "Content-Type": "application/json" });
+    return res.end(JSON.stringify({ ok: !!acc, groups: acc ? groupsFor(acc.name) : [] }));
+  }
+
+  if (url.pathname === "/group/msgs") {
+    const acc = accounts.get(tokens.get(String(url.searchParams.get("token") || "")) || "");
+    const g = groups.get(String(url.searchParams.get("id") || ""));
+    res.writeHead(200, { "Content-Type": "application/json" });
+    if (!acc || !g || g.members.indexOf(acc.name) < 0) return res.end(JSON.stringify({ ok: false, groups: [] }));
+    return res.end(JSON.stringify({ ok: true, group: groupView(g), messages: (gmsgs.get(g.id) || []).slice(-60) }));
+  }
+
+  if (url.pathname.indexOf("/group/") === 0 && req.method === "POST") {
+    let body = "";
+    req.on("data", (d) => { body += d; if (body.length > 8000) req.destroy(); });
+    req.on("end", () => {
+      let m = {}; try { m = JSON.parse(body || "{}"); } catch { m = {}; }
+      const reply = (o, code) => { res.writeHead(code || 200, { "Content-Type": "application/json" }); res.end(JSON.stringify(o)); };
+      const acc = accounts.get(tokens.get(String(m.token || "")) || "");
+      if (!acc) return reply({ ok: false, error: "no_account" }, 401);
+      const me = acc.name;
+      if (url.pathname === "/group/create") {
+        const title = String(m.title || "").trim().slice(0, 60);
+        if (title.length < 2) return reply({ ok: false, error: "bad_title" }, 400);
+        const g = { id: "g" + (gidN++), title: title, owner: me, members: [me], at: new Date().toISOString() };
+        groups.set(g.id, g);
+        gmsgs.set(g.id, []);
+        broadcastGroups();
+        return reply({ ok: true, group: groupView(g) });
+      }
+      const g = groups.get(String(m.id || ""));
+      if (!g) return reply({ ok: false, error: "no_group" }, 404);
+      if (url.pathname === "/group/join" || url.pathname === "/group/add") {
+        let who = me;
+        if (url.pathname === "/group/add") {
+          if (g.members.indexOf(me) < 0) return reply({ ok: false, error: "not_member" }, 403);
+          who = String(m.name || "").trim().slice(0, 40);
+          if (!accounts.get(who)) return reply({ ok: false, error: "no_account" }, 404);
+        }
+        if (g.members.indexOf(who) < 0) g.members.push(who);
+        broadcastGroups();
+        return reply({ ok: true, group: groupView(g) });
+      }
+      if (url.pathname === "/group/leave") {
+        const i = g.members.indexOf(me);
+        if (i >= 0) g.members.splice(i, 1);
+        broadcastGroups();
+        return reply({ ok: true, group: groupView(g) });
+      }
+      return reply({ ok: false, error: "bad_route" }, 404);
     });
     return;
   }
