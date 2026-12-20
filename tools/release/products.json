@@ -1016,6 +1016,15 @@
       }
     },
     "version_from": "sentrix-desk-src/package.json",
+  "bump": {
+   "_note": "What the number reaches, in the order it has to run. Added 2026-12-20 after a bump to 2.2.72 left the phone page under android/sentrix/assets generated from a console that had moved with the number: two release runs died on the same line, and the only reason anyone knew was a red run ten minutes into a build. tools/release/bump-version.mjs runs this list, stamps the web tree, regenerates every generated copy and refuses if they still disagree.",
+   "rebuild": [
+    "node ident-console/build.mjs",
+    "node ident-web/build.mjs",
+    "node tools/release/build-phone-page.mjs"
+   ],
+   "stamp": "ident-web"
+  },
     "tags": {
       "desktop": [
         "ident-v",
