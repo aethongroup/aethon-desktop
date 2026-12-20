@@ -139,6 +139,18 @@ jobs:
       # 390 viewport, so the terms link sat off the left edge and was unreachable while the page "had" it.
       # This script answers the markup half only and says so; the tap question is a person's, on a phone, in
       # the language they are using (tools/release/legal-definition-of-done.md).
+      # ONE BUILD, ONE NAME. Two products had two names for one build tonight - the room's page said 1.5.56
+      # while its feed said 1.5.52, and FORGE's page said v89ba4b0 while its worker's cache said forge-vbbeb887.
+      # The second is the one a person feels: a phone holding an old cache name serves the old shell however new
+      # the page is, so a fix live for a browser is not live for the phone. This reads the page's stamp against
+      # the worker's cache name from every served host, says n/a where a product ships no worker, and UNPROVEN
+      # where it could not read - never counted as a pass.
+      - name: The worker-stamp check can tell one build from two - planted cases first
+        if: env.SKIP != '1'
+        run: node tools/release/check-worker-stamp.mjs --self-test
+      - name: Every product's page and its worker's cache name describe one build
+        if: env.SKIP != '1'
+        run: node tools/release/check-worker-stamp.mjs
       - name: Every surface carries a legal affordance, and the ones it could not read are named
         if: env.SKIP != '1'
         run: python3 tools/release/legal-link-check.py
