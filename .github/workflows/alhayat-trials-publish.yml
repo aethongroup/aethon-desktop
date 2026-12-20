@@ -38,52 +38,54 @@ jobs:
             exit 3
           fi
           echo "the token is present; the account is ${CLOUDFLARE_ACCOUNT_ID:?CLOUDFLARE_ACCOUNT_ID is not set}"
-      - name: Publish each trial to its own project
+      - name: Publish both trials, each at its own path on one project
+        # THE ACCOUNT IS AT ITS PAGES PROJECT LIMIT. Measured 2026-12-20 on run 50611949788: creating
+        # alhayat-dir9 answered "You have reached the limit of projects you can have on your account"
+        # (code 8000027), twice. alhayat-dir7 was created a minute earlier and took the last slot, so the
+        # second copy could not have a project of its own without deleting somebody else's.
+        #
+        # So the two copies share one project and are separated by path instead of by host: /dir7/ and
+        # /dir9/, each a complete copy of its own tree, each with its own APK beside it. Nothing about the
+        # copies changes - they do not overwrite each other, they do not touch the live alhayat project,
+        # and each still answers at its own URL. The only thing given up is the separate hostname, and a
+        # hostname is not what makes them separate.
         run: |
           set -uo pipefail
-          bad=0
+          rm -rf /tmp/trials && mkdir -p /tmp/trials
           for d in dir7 dir9; do
-            if [ -n "${{ inputs.only }}" ] && [ "${{ inputs.only }}" != "$d" ]; then continue; fi
             src="alhayat-trials/$d"
-            [ -f "$src/index.html" ] || { echo "COULD-NOT-RUN: $src/index.html is not in this tree"; bad=1; continue; }
+            [ -f "$src/index.html" ] || { echo "COULD-NOT-RUN: $src/index.html is not in this tree"; exit 3; }
             title=$(grep -o '<title>[^<]*</title>' "$src/index.html" | head -1 | sed 's/<[^>]*>//g')
             echo "== $d: $title"
-            # The project is created once and reused after that; "already exists" is the normal second run.
-            # Measured 2026-12-20 on run 50611781754: dir7's create succeeded and dir9's did not, and the
-            # only reason the failure was readable at all is that the deploy behind it said the project did
-            # not exist. So the create is retried once and its own output is printed in full - a create that
-            # fails for a reason nobody can read is the same defect as a deploy that leaves no log.
-            for attempt in 1 2; do
-              if npx --yes wrangler@4 pages project create "alhayat-$d" --production-branch main > /tmp/create-$d.log 2>&1; then
-                echo "   project alhayat-$d created (attempt $attempt)"
-                break
-              fi
-              if grep -qi 'already exists\|already taken' /tmp/create-$d.log; then
-                echo "   project alhayat-$d already exists"
-                break
-              fi
-              echo "   create attempt $attempt failed:"
-              sed 's/^/     /' /tmp/create-$d.log | tail -8
-              [ "$attempt" = 2 ] && echo "   both create attempts failed; the deploy below will say whether the project is there anyway"
-              sleep 5
-            done
-            npx --yes wrangler@4 pages deploy "$src" --project-name "alhayat-$d" --branch main --commit-dirty=true 2>&1 | tail -8 || bad=1
+            cp -a "$src" "/tmp/trials/$d"
           done
-          exit "$bad"
+          # The orphan from the first attempt: it holds the slot and carries nothing anyone was given.
+          npx --yes wrangler@4 pages project delete alhayat-dir7 --yes > /tmp/del.log 2>&1 || true
+          grep -qi 'error' /tmp/del.log && { echo "note: deleting the orphan alhayat-dir7 said:"; sed 's/^/   /' /tmp/del.log | tail -4; }
+          for attempt in 1 2; do
+            if npx --yes wrangler@4 pages project create alhayat-trials --production-branch main > /tmp/create.log 2>&1; then
+              echo "project alhayat-trials created (attempt $attempt)"; break
+            fi
+            if grep -qi 'already exists\|already taken' /tmp/create.log; then echo "project alhayat-trials already exists"; break; fi
+            echo "create attempt $attempt failed:"; sed 's/^/   /' /tmp/create.log | tail -6
+            [ "$attempt" = 2 ] && { echo "FAIL: neither attempt created the project"; exit 1; }
+            sleep 5
+          done
+          npx --yes wrangler@4 pages deploy /tmp/trials --project-name alhayat-trials --branch main --commit-dirty=true 2>&1 | tail -8
       - name: Ask each URL what it serves
         run: |
           set -uo pipefail
           bad=0
           for d in dir7 dir9; do
-            if [ -n "${{ inputs.only }}" ] && [ "${{ inputs.only }}" != "$d" ]; then continue; fi
-            url="https://alhayat-$d.pages.dev"
-            code=$(curl -s -o /tmp/page.html -w '%{http_code}' --max-time 30 "$url/?cb=$RANDOM" || echo 000)
+            url="https://alhayat-trials.pages.dev/$d/"
+            code=$(curl -s -o /tmp/page.html -w '%{http_code}' --max-time 30 "$url?cb=$RANDOM" || echo 000)
             title=$(grep -o '<title>[^<]*</title>' /tmp/page.html 2>/dev/null | head -1 | sed 's/<[^>]*>//g')
-            dir=$(grep -o 'data-dir="[0-9]"' /tmp/page.html 2>/dev/null | head -1)
+            dirattr=$(grep -o 'data-dir="[0-9]"' /tmp/page.html 2>/dev/null | head -1)
             apk=$(curl -s -o /dev/null -w '%{http_code} %{size_download}' --max-time 60 -r 0-1023 "$url/alhayat-$d.apk" || echo "000 0")
-            echo "$d: page $code, title '$title', $dir, apk $apk"
+            echo "$d: page $code, title '$title', $dirattr, apk $apk"
+            echo "   $url"
+            echo "   $url/alhayat-$d.apk"
             [ "$code" = "200" ] || { echo "FAIL: $url answered $code"; bad=1; }
             case "$apk" in 206*|200*) ;; *) echo "FAIL: $url/alhayat-$d.apk answered $apk"; bad=1 ;; esac
-            echo "$url"
           done
           exit "$bad"
