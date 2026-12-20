@@ -163,7 +163,11 @@ const CHAT_AI_MODEL = '@cf/meta/llama-3.1-8b-instruct-fp8-fast';
    answer to "the call cannot think": the only Gemini hop that can think is capped at ~20 requests a
    day. Tried in order; the last name is a model this worker already uses, so no hop is a name nobody
    has run. */
-const REASON_AI_MODELS = ['@cf/qwen/qwq-32b', '@cf/deepseek-ai/deepseek-r1-distill-qwen-32b', '@cf/meta/llama-3.3-70b-instruct-fp8-fast'];
+/* Measured 2026-12-20: @cf/qwen/qwq-32b came back 5028 in 27ms, so the pool does not serve it here.
+   The order now leads with a model this worker already runs in production (the image path's
+   translation), then a reasoning distill, then the one that refused. A name that refuses is skipped,
+   not fatal: the next name is tried inside the same hop. */
+const REASON_AI_MODELS = ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/deepseek-ai/deepseek-r1-distill-qwen-32b', '@cf/qwen/qwq-32b'];
 /* Workers AI gives 10,000 neurons a day and the image path spends from the same pool, so the reasoning
    hop stops being offered once the day's spend reaches this floor: a better answer on a maths question
    is not worth the photo reading. */
@@ -650,9 +654,13 @@ async function brain(env, body, ctx) {
         if (hop.kind === 'reason') {
           let bad = null;
           for (const m of REASON_AI_MODELS) {
-            const rr = await relayRun(m, { messages, stream: true, max_tokens: 2048 });
-            if (rr && rr.ok) { hop.model = m; return rr; }
-            bad = new Error('http' + (rr ? rr.status : '0'));
+            /* One name refusing must not take the hop with it: qwq-32b answered 5028 in 27ms and the
+               exception left the loop, so the two names behind it were never tried. */
+            try {
+              const rr = await relayRun(m, { messages, stream: true, max_tokens: 2048 });
+              if (rr && rr.ok) { hop.model = m; return rr; }
+              bad = new Error('http' + (rr ? rr.status : '0'));
+            } catch (e) { bad = e; }
           }
           throw bad || new Error('no-reason-model');
         }
