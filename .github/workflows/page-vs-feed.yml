@@ -91,7 +91,18 @@ jobs:
           PAGE: ${{ matrix.page }}
           ROUTE: ${{ matrix.route }}
           PRODUCT: ${{ matrix.product }}
+          # THE WORKER'S COPY OF THE SAME PATH, from the repository variable rather than a literal.
+          # .github/scripts/no-literal-worker-host.mjs rule B: /version/<product> is a shimmed path both
+          # hosts answer, so a workflow that reads it must know where the other copy lives or a host move
+          # reaches one half of the file and not the other. Rule C: an unset variable is an empty string,
+          # so this refuses by name rather than asking a host that is not there.
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
         run: |
+          if [ -z "${DL_WORKER_HOST:-}" ]; then
+            echo "COULD-NOT-RUN: DL_WORKER_HOST is not set, so the Worker's copy of this route has no host and the two copies were not named."
+            exit 3
+          fi
+          echo "$PRODUCT: the static route is $ROUTE; the Worker answers the same path at $DL_WORKER_HOST"
           set +e
           node tools/release/page-vs-feed.mjs --page "$PAGE" --route "$ROUTE" --attempts 5 --pause-ms 12000
           CODE=$?
