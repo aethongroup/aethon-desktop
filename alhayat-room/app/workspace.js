@@ -172,7 +172,13 @@ window.WS = (() => {
   /* ---- the card ---- */
   function card() {
     const s = state();
-    const active = s.active && node(s.active) ? s.active : null;
+    /* ONE STATE, ONE SOURCE. This is decided here, before the tab and the hint are drawn: if nothing is open and
+       there are files, the first one is what is open. It used to be computed twice - null here, and then the
+       editor's wiring opened files()[0] after the tab had already been drawn - which is how two frames came out
+       saying «مفيش ملف مفتوح» in the tab and «اختار ملف من عمود الملفات» in the hint while main.js sat on screen.
+       A student should never have to work out which part of the card is telling the truth. */
+    let active = s.active && node(s.active) ? s.active : null;
+    if (!active && files().length) { active = files()[0].p; s.active = active; }
     const tabs = s.tabs.filter((p) => node(p)).map((p) => {
       const on = p === active ? " on" : "";
       const name = p.split("/").pop();
@@ -370,17 +376,32 @@ window.WS = (() => {
     el.out.hidden = false;
     el.out.classList.toggle("bad", !ok);
     el.out.innerHTML = ok && text === "" ? "" : `<span class="lbl">${t("console")}</span><pre>${esc(text)}</pre>`;
+    /* THE RESULT AND THE HINT DO NOT SHARE THE BOTTOM OF THE CARD. The hint tells a student how to run; once
+       there is a result, the result is the thing to read, so the hint goes and the console takes its place
+       rather than sitting above it and pushing it off the card. The console is scrolled to its end on every
+       run, because the last line is the one a student is waiting for. */
+    if (el.hint) el.hint.hidden = !el.out.hidden;
+    const pre = el.out.querySelector("pre");
+    if (pre) pre.scrollTop = pre.scrollHeight;
   }
 
   function wire(root) {
     el = {
       ta: root.querySelector("#wsTa"), hl: root.querySelector("#wsHl"), gutter: root.querySelector("#wsGutter"),
       sug: root.querySelector("#wsSug"), find: root.querySelector("#wsFind"), rep: root.querySelector("#wsRep"),
-      out: root.querySelector("#wsOut"), count: root.querySelector("#wsCount"), bar: root.querySelector("#wsFindBar")
+      out: root.querySelector("#wsOut"), count: root.querySelector("#wsCount"), bar: root.querySelector("#wsFindBar"),
+      hint: root.querySelector(".ws-hint")
     };
-    const active = state().active && node(state().active) ? state().active : (files()[0] || {}).p;
-    if (active && el.ta) {
-      if (!state().active) { open(active); }
+    const active = state().active && node(state().active) ? state().active : null;
+    if (!active && el.ta) {
+      /* NO FILE, NO CODE. The editor used to keep the last file's text after the only tab was closed, so the
+         card showed a file's code beside a tab that said no file was open. Empty is the honest state. */
+      el.ta.value = "";
+      if (el.hl) el.hl.innerHTML = "";
+      if (el.gutter) el.gutter.textContent = "";
+      el.ta.disabled = true;
+    } else if (active && el.ta) {
+      el.ta.disabled = false;
       el.ta.value = node(active).t;
       paint();
       /* a file opens at its first line: the panel is short, and a caret left at the end by the last
