@@ -26,6 +26,14 @@ on:
         description: 'The emulator target'
         required: false
         default: 'google_apis'
+      preview_x:
+        description: 'Device-pixel x of the Preview button, measured on a saved frame. Blank = look it up in the accessibility tree, which cannot separate the button from the card that contains it.'
+        required: false
+        default: ''
+      preview_y:
+        description: 'Device-pixel y of the Preview button'
+        required: false
+        default: ''
 permissions:
   contents: read
 concurrency:
@@ -93,7 +101,7 @@ jobs:
           # records the split on run 48311891393 (camera passed, microphone came back NotReadableError).
           audio: true
           extra-emulator-options: -allow-host-audio
-          script: "set +e; timeout 900 bash lucid-android-src/gate/release-voice-audio.sh \"$APK\" \"$OUT\"; rc=$?; exit \"$rc\""
+          script: "set +e; timeout 900 bash lucid-android-src/gate/release-voice-audio.sh \"$APK\" \"$OUT\" \"\" \"\" \"${{ inputs.preview_x }}\" \"${{ inputs.preview_y }}\"; rc=$?; exit \"$rc\""
       - name: Keep the evidence, whatever happened
         if: always()
         uses: actions/upload-artifact@v4

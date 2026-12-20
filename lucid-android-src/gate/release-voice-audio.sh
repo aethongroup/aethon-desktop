@@ -172,7 +172,15 @@ adb_t exec-out screencap -p > "$OUT/02-settings.png" 2>/dev/null
 # Preview may be on this screen already, or behind a Voice tab. Look before tapping, and when the tab is
 # needed match its label EXACTLY: substring matching found "Voice call", the composer's call button, on run
 # 50567982093 and tapped that.
-if TAPP=$(find_node "preview استماع"); then echo "preview node: $TAPP"; else
+# A coordinate the caller measured wins. The WebView publishes each voice as ONE node - "Kore Confident
+# female, direct - the current voice. Preview voice Kore Choose voice Kore" - with the Preview button as
+# painted pixels inside it and no node of its own, so no label lookup can separate the button from the card.
+# Measured on the saved frame of run 50570799815 (03-after-tap.png, 804x1429 for a 1080x1920 guest): the Kore
+# Preview button is centred at about (539,741) there, which is (724,995) in device pixels.
+if [ -n "$PREV_X" ] && [ -n "$PREV_Y" ]; then
+  TAPP="$PREV_X $PREV_Y preview-by-coordinate"
+  echo "preview node: $TAPP (given, not looked up)"
+elif TAPP=$(find_node "preview استماع"); then echo "preview node: $TAPP"; else
   if TAPV=$(find_node "=voice"); then
     echo "voice tab: $TAPV"
     set -- $TAPV; adb_t shell input tap "$1" "$2"; sleep 2
