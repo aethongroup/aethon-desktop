@@ -164,8 +164,17 @@ def run_suite(path, timeout):
         # Traceback (most recent call last):" with the exception's own line, the one that names the missing
         # module, never printed. The last line is carried too, and only when it differs.
         first = said or (out[0].strip()[:200] if out else 'exited 1 with nothing printed')
-        last = out[-1].strip()[:200] if out else ''
-        return 1, first if (not last or last == first) else '%s ... %s' % (first, last)
+        # A FAILURE'S OWN EVIDENCE IS NOT ONE LINE. Measured 2026-12-20, Hygiene full run 50601425932:
+        # tools/release/ensure-release.sh printed "SELF-TEST FAIL concurrent: 2 leg(s) said they created it
+        # and 2 create(s) actually happened" and then the two legs' output, which is the only thing that
+        # says whether the lock raced or the script mis-reported - and none of it reached the log, because
+        # this function carried one line. The last few non-empty lines are carried with the first, bounded,
+        # so a multi-line failure arrives as its own evidence.
+        tail = [l.strip()[:160] for l in out if l.strip()][-6:]
+        detail = ' | '.join(tail)
+        if not detail or detail == first:
+            return 1, first
+        return 1, '%s || %s' % (first, detail)
     return 3, said or 'exited %d' % p.returncode
 
 
