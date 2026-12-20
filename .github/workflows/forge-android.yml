@@ -50,6 +50,15 @@ on:
         required: false
         default: '1'
         type: string
+      site:
+        # DECLARED, BECAUSE THE STEP THAT NEEDS IT ALREADY READS inputs.site. Measured 2026-12-20: run
+        # 50670043430 died in "The site is an address, not a name" with "site is empty" - the guard was right
+        # and the workflow was wrong: it read an input it never declared, so every dispatch failed there before
+        # anything was built, and the default is the live site because that is the one a cut packages.
+        description: The live site this build packages - a URL, not a name
+        required: false
+        default: 'https://aethonforge.pages.dev/'
+        type: string
 
 jobs:
   android:
