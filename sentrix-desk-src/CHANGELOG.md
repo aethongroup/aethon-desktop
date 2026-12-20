@@ -2,6 +2,8 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.74 - 2026-12-20
+- Each time you open the console the colour has moved one visible step along its ring, starting from the colour it was on when you left, so a reopen seconds later is a different colour rather than the same pale one. // كل مرة تفتح الكونسول اللون بيبقى اتحرك خطوة واضحة على دايرته، من اللون اللي كان عليه لما سبت، فأي فتح تاني بعد ثواني بيبقى لون مختلف مش نفس اللون الباهت.
 ## 2.2.73 - 2026-12-20
 - The colour cycle runs on both base themes again, along the bottom edge, on a 300-second round, and it resumes where it stopped when the app is reopened. The appearance toggle is Dark and Light; Aurora and Aurora Light are gone. // دورة اللون بقت شغالة على الوضعين الأساسيين، على الحرف السفلي، وبلفة ٣٠٠ ثانية، وبترجع من حيث وقفت لما تفتح التطبيق تاني. زرار المظهر بقى غامق وفاتح، وأورورا وأورورا لايت اتشالوا.
 ## 2.2.71 - 2026-12-19

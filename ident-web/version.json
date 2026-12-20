@@ -1,8 +1,8 @@
 {
   "product": "ident",
-  "build": "v7029d41",
-  "version": "2.2.73",
+  "build": "v5b5ad64",
+  "version": "2.2.74",
   "server": "v756d5a4",
   "id_def": 4,
-  "source_commit": "c952aa75ab52a4f4e8d474bef02df360b11084bc"
+  "source_commit": "614841f85666a713c5d7bc12f16c753def9d4aca"
 }
