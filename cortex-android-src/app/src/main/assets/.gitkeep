@@ -1,5 +1,9 @@
 The web layer is not in this tree on purpose: the build pulls it from
-https://omniverse-6av.pages.dev with tools/pull-live-web.sh and
+https://cortex-datum.pages.dev with tools/pull-live-web.sh and
 tools/live-web/cortex.list before compiling, so the APK can never carry a stale
 copy of the site. An assets directory with only this file in it is a build that
 did not run that step.
+
+The host above is the live one. Until 2026-12-20 this file named omniverse-6av.pages.dev,
+which was deleted on 2026-12-12 and answers NXDOMAIN - a recipe naming it could not run, and
+the site it pointed at is cortex-datum.pages.dev.
