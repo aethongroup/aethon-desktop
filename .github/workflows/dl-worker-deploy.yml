@@ -421,7 +421,7 @@ jobs:
         # under three - and that reasoning stopped being true on 2026-12-16, when the page regenerations
         # themselves grew to 9m12s and 11m43s. Twenty minutes now, which is the wait budget below plus room
         # to write the notice: a wait shorter than the thing it waits for is not a gate.
-        timeout-minutes: 20
+        timeout-minutes: 30
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -440,12 +440,13 @@ jobs:
           # newer arrival, so the verdict call had no time left and the step died on its own timeout with
           # "Error: The action ... has timed out" - no verdict line at all, which is the one outcome the
           # three states exist to prevent.
-          # Fifteen minutes now. Eight was sized against a page run that took under three; by 2026-12-16 the
-          # page regenerations were taking 9m12s and 11m43s, so the budget was routinely shorter than the
-          # thing it waited for and run 49911304292 went red with 108s left on a deploy that would have
-          # worked. The step's own timeout is twenty, which leaves five for the notice and the annotations.
+          # Twenty-five minutes now, and the step's timeout thirty. Fifteen was already a raise from eight,
+          # and on 2026-12-20 run 50639456875 still went red with "still pending after 12 minute(s)" - the
+          # publisher it follows had been cancelled by a newer arrival and its replacement sat queued past the
+          # budget. A wait shorter than the queue it waits in is a stopwatch, not a gate: the honest options are
+          # a budget longer than a busy queue, or no wait at all. This is the first.
           STEP_START=$SECONDS
-          STEP_BUDGET=900
+          STEP_BUDGET=1500
           left() { echo $(( STEP_BUDGET - (SECONDS - STEP_START) )); }
           inflight=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml --limit 10 \
             --json databaseId,status --jq '[.[] | select(.status=="queued" or .status=="in_progress" or .status=="waiting" or .status=="pending" or .status=="requested")] | sort_by(.databaseId) | last | select(. != null) | "\(.databaseId) \(.status)"' 2>/dev/null || true)
