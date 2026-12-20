@@ -4,6 +4,43 @@ Every APK we publish, the permissions it actually declares, and the ones Google'
 guidance names. Read this before changing a manifest because a phone showed a warning, and update it
 when a product ships a new permission.
 
+## 2026-12-20: the re-run inventory, every APK we ship
+
+The 10 December list went stale the moment FERRY, Al-Hayat Room, the hub and REDLINE published again, so the
+whole fleet was re-read from the artifacts the feed serves, not from the newest release of each product. Every
+row below was read out of the APK itself with `tools/android/replace/apk-facts.py` on 2026-12-20, and the four
+permissions checked are the ones named in "What Google actually says" below: `RECEIVE_SMS`, `READ_SMS`,
+`BIND_NOTIFICATION_LISTENER_SERVICE`, `BIND_ACCESSIBILITY_SERVICE`.
+
+**None of the four appears in any APK we ship.** The manifest was also read for a notification-listener or
+accessibility service declaration (`NotificationListenerService`, `AccessibilityService`) and none carries one
+either, which matters because a listener is a service binding and would not necessarily show up as a
+uses-permission. CORTEX full is on the list at 5.87.8 and reads none: the listener that 5.87.3 carried was
+moved to the sideload edition on 2026-12-18 and has not come back.
+
+| product | package | version | targetSdk | Play Protect's four |
+| --- | --- | --- | --- | --- |
+| ALHAYAT | `com.datum.alhayat` | 2.7.14 | 33 | none |
+| ALHAYAT-ROOM | `com.alhayat.room` | 1.5.39 | 33 | none |
+| ALMAHDY | `com.aethon.almahdy` | 1.0.29 | 34 | none |
+| CORTEX | `com.aethon.omniverse` | 5.87.8 | 34 | none |
+| CORTEX full | `com.aethon.omniverse.full` | 5.87.8 | 34 | none |
+| DATUM TV | `com.datum.tv` | 1.0.4 | 34 | none |
+| EON | `com.aethon.eon` | 1.12.31 | 34 | none |
+| FERRY | `app.ferry` | 0.1.18 | 34 | none |
+| FORGE | `dev.aethongroup.forge` | 1.0.47 | 34 | none |
+| HUB | `group.datum.hub` | 1.1.20 | 34 | none |
+| IDENT | `app.sentrix` | 2.2.71 | 34 | none |
+| LUCID | `com.aethon.lucid` | 1.10.81 | 34 | none |
+| NUR | `com.aethon.nur` | 1.0.15 | 34 | none |
+| ORION | `com.aethon.orion` | 0.6.5 | 34 | none |
+| PRISM | `dev.aethongroup.prism` | 1.0.146 | 34 | none |
+| REDLINE | `group.aethon.overdrive` | 0.8.56 | 34 | none |
+| STASH | `com.aethon.stash` | 1.1.5 | 34 | none |
+
+That is the answer that closes the question this document was opened for: the warning string is about a
+sensitive-data permission, and no build we hand a person requests one.
+
 ## 2026-12-18: the CORTEX edition split, and a re-run of every row
 
 **The split, and why it must not be re-merged.** CORTEX ships in three editions from one source tree
