@@ -514,3 +514,4 @@
 {"surface":"datum-dl","deployment_id":"df08dc68-fb42-4d90-8de0-238e570b0237","commit":"e95ddc565f661ad49ebb56ee122989716cc6917b","run_id":50623305208,"workflow":"downloads-page.yml","at":"2026-12-20T12:26:29.578Z"}
 {"surface":"prism-axd","deployment_id":"b7f679dc-aab3-4da3-ab82-a431beb06371","commit":"b722cbaec048f3f8bba5cdf4e8dc457e2cdc748e","by":"local","operator":"instinct-agent (prism SPEND binding redeploy)","workflow":"prism-web-deploy.yml","at":"2026-12-20T12:38:25.851Z"}
 {"surface":"lucid-aethon","deployment_id":"7cbb4d3a-9458-4891-86e5-0ef2c030da69","commit":"711ad838b2ca767078cc68b23c688e5dbfc19fef","run_id":50626293093,"workflow":"lucid-web-deploy.yml","at":"2026-12-20T12:49:26.726Z"}
+{"surface":"datum-dl","deployment_id":"ca95d800-73a3-4591-972a-bd710df86cdc","commit":"a87efde15d1d7c6a98f697402abddb8b82739cb4","run_id":50626756608,"workflow":"downloads-page.yml","at":"2026-12-20T12:49:33.916Z"}
