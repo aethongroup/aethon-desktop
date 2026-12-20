@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
 """Build FORGE's launcher icons from the mark the product actually has.
 
-The shipped launcher carried a green F on a dark tile while the product's mark - the striped hexagon -
-sat unused in brand/icons/forge/. A letter is not a mark: the owner's rule is that no product of his
-ships a mark built from a letter, and every icon is transparent with no background square.
+FORGE's mark is the letter F, option #11, which the owner chose on 2026-12-11 after rejecting the
+icon before it. He overrode his own no-letterform rule for this one product, and FORGE is the only
+product in the fleet where a letter is the mark. The striped hexagon this file used to call "the
+product's mark" was #04 - the icon that pick replaced - and a rule about letterforms kept it in
+this tree after he had already moved on.
 
-So every icon here is derived from brand/icons/forge/source-mark.png and nothing is drawn by hand:
-  ic_launcher.png            the hexagon, contained in the square, transparent outside it
+So every icon here is derived from brand/icons/forge/source-mark.png - the chosen F - and nothing
+is drawn by hand:
+  ic_launcher.png            the F, contained in the square, transparent outside it
   ic_launcher_round.png      the same, for launchers that mask to a circle
-  ic_launcher_foreground.png the adaptive foreground: the hexagon inside the 66dp safe zone
-  ic_launcher_monochrome.png a real silhouette of the hexagon in one colour, for themed icons
+  ic_launcher_foreground.png the adaptive foreground: the F inside the 66dp safe zone
+  ic_launcher_monochrome.png a real silhouette of the F in one colour, for themed icons
 
 usage: python3 forge-android-src/tools/make-icons.py
 """

@@ -2,11 +2,15 @@
 """Build a product's launcher icons from the mark that product actually has.
 
 Why one tool and not one script per product: the same four layers are needed by every Android
-product, and a copy per product is how they drift apart. FORGE shipped a green F in all four
-slots while its hexagon sat unused in brand/icons/forge/; the layer that is easiest to get
-wrong is the monochrome one, which several products either omit or point at the coloured file -
-and on a themed-icon launcher (Android 13+) an omitted or coloured monochrome layer draws
-nothing or draws the colour anyway, so a person sees an empty or wrong tile.
+product, and a copy per product is how they drift apart. FORGE is the case that taught this: its
+launcher went back to the striped hexagon after the owner had already replaced that icon, because
+the mark was worked out from a rule about letterforms instead of read from his own pick. A
+letterform is allowed in exactly one place in this fleet - FORGE, where he overrode his own
+no-letterform rule on 2026-12-11 and chose F #11 from two sheets of twenty - and every other
+product's mark comes from its own recorded pick. The layer that is easiest to get wrong is the
+monochrome one, which several products either omit or point at the coloured file - and on a
+themed-icon launcher (Android 13+) an omitted or coloured monochrome layer draws nothing or
+draws the colour anyway, so a person sees an empty or wrong tile.
 
 Every layer here is derived from one source image and nothing is drawn by hand:
 
