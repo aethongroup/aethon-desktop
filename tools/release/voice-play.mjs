@@ -159,7 +159,17 @@ const probe = await ev(`
     const card = document.querySelector('#settings .modal-card');
     const head = document.querySelector('#settings .sheet-head');
     const tabs = document.querySelector('#settingsTabs');
-    if (card) { const cs = getComputedStyle(card); out.card = { bg: cs.backgroundColor, bgImage: cs.backgroundImage.slice(0, 60), backdrop: cs.backdropFilter, opacity: cs.opacity }; }
+    const paint = (sel) => { const e = document.querySelector(sel); if (!e) return 'absent';
+      const cs = getComputedStyle(e);
+      return { bg: cs.backgroundColor, bgImage: cs.backgroundImage.slice(0, 48), backdrop: cs.backdropFilter }; };
+    out.card = paint('#settings .modal-card');
+    /* The same construct carries every other surface in the app, so the question is not only about this
+       sheet: if one color-mix value is dropped on this WebView, the composer and the top bar are the next
+       two a person looks at. Read them here, while the run is already paid for. */
+    out.paint = { composer: paint('.composer'), topbar: paint('.topbar'), toolsMenu: paint('.tools-menu'), activeTab: paint('.tab.active') };
+    const root = getComputedStyle(document.documentElement);
+    out.vars = { bg: root.getPropertyValue('--bg').trim(), bg2: root.getPropertyValue('--bg2').trim(), panel2: root.getPropertyValue('--panel2').trim() };
+    out.ua = navigator.userAgent;
     if (head && tabs) { const h = head.getBoundingClientRect(), t = tabs.getBoundingClientRect();
       out.spacing = { headBottom: Math.round(h.bottom), tabsTop: Math.round(t.top), gap: Math.round(t.top - h.bottom), tabRows: [...new Set([].map.call(document.querySelectorAll('#settingsTabs .tab'), function (e) { return Math.round(e.getBoundingClientRect().top); }))] }; }
     return out;
