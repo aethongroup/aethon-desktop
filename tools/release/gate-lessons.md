@@ -4365,3 +4365,21 @@ Two more things came out of the same fault, both kept:
 - `ensureContent` resolved on `onload` alone, and go() swallowed the failure. The promise is now kept only when
   the course is actually there, and a course that does not arrive opens the room anyway, because the room is
   always open and its lessons section is the part that waits.
+
+## A read taken seconds after a deploy can be a read of the build before it.
+
+Measured 2026-12-20 on the Room lane: the deploy finished, the reader read, and the edge was still answering with
+the previous deployment. Ten seconds is a normal propagation gap, and it is long enough for a verify step to
+capture the old build, see a page that does not have the change it just published, and report a broken deploy. The
+fault was in the reader, not the deploy, and the reading it produced was indistinguishable from a real regression
+- same page, same URL, same shape of frame.
+
+The rule that came out of it: a post-deploy read must name the thing it is reading. Compare the build id the page
+carries against the commit that was just deployed, and re-read until they agree (bounded, and a read that never
+agrees is COULD-NOT-RUN naming the two ids, not a defect). A build id in the page is what makes that comparison
+possible; where a surface has none, that is the reason to add one, because a frame that cannot name its deploy is
+a picture of nothing in particular.
+
+  this applies to every verification of a publish, not only the Room: a versions.json read straight after a Pages
+  deploy, a feed row read straight after a Worker publish, a page read straight after a host update. Read the
+  deploy's own build document, compare it to the commit you dispatched, and only then look at the frame.
