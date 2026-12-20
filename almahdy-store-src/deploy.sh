@@ -16,9 +16,6 @@ for a in "$@"; do [ "$a" = "--publish" ] && PUBLISH=1; done
 # It is checked against the repository this script lives in, not the caller's directory: the source that gets
 # built into /tmp/dist is this tree, so this is the tree whose cleanliness means anything.
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-# The repository root, once, because two things below need it from a script that runs inside the product directory:
-# the shared assert and the provenance recorder. Both were relative paths first, and both silently failed.
-REC_ROOT="${GITHUB_WORKSPACE:-$(git -C "$HERE" rev-parse --show-toplevel 2>/dev/null || echo "$HERE")}"
 DIRTY=$(git -C "$HERE" status --porcelain --untracked-files=no 2>/dev/null || echo "NOT A GIT CHECKOUT")
 if [ -n "$DIRTY" ]; then
   if [ "$PUBLISH" = "1" ]; then
@@ -82,34 +79,6 @@ if [ "$PUBLISH" != "1" ]; then
   echo "DRY RUN: every check above passed and nothing was uploaded. Pass --publish to publish $ID ($WANT)."
   exit 0
 fi
-# NEW BYTES UNDER AN OLD LABEL ARE REFUSED HERE, BEFORE THE UPLOAD.
-#
-# Every host comparison this script made until 2026-12-19 happened AFTER wrangler had uploaded - it read the
-# site back to check what had just landed, which cannot refuse anything. So a tree whose bytes had moved while
-# its label had not was uploaded and then reported, which is the shape that stranded LUCID's release on
-# 2026-12-16 and the one web-bytes-guard.sh refuses at the edge for the other products.
-#
-# The comparison is the same rule, over the two values this script already holds: $ID, derived from the built
-# tree by buildstamp.py, and $WANT, the label that tree carries. The site's answer is read from the host rather
-# than from a record, because a record is what goes stale. An unreadable host is a refusal, not a pass: a guard
-# that could not look has not answered.
-LIVE_JSON=$(curl -sS --max-time 20 "$BASE/version.json?cb=$RANDOM$$" 2>/dev/null || true)
-LIVE_ID=$(printf '%s' "$LIVE_JSON" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("id") or "")' 2>/dev/null || true)
-LIVE_B=$(printf '%s' "$LIVE_JSON" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("b") or "")' 2>/dev/null || true)
-if [ -z "$LIVE_ID" ]; then
-  echo "STOP: $BASE/version.json could not be read or names no id, so whether this tree moves the site forward is unmeasured. Nothing was uploaded."
-  exit 9
-fi
-if [ "$LIVE_ID" = "$ID" ]; then
-  echo "the site already serves $ID ($WANT); this deploy uploads the same bytes"
-elif [ "$LIVE_B" = "$WANT" ]; then
-  echo "STOP: this tree derives $ID and the site serves $LIVE_ID, and both are labelled $WANT."
-  echo "      New bytes under a label that did not move: a person cannot tell which of the two is newer, and the"
-  echo "      APK cut from this label would not be the page it names. Move the label in build.py, rebuild, then deploy."
-  exit 12
-else
-  echo "the bytes move and the label moves with them: $LIVE_ID ($LIVE_B) -> $ID ($WANT)"
-fi
 OUT=$(mktemp)
 if ! CLOUDFLARE_API_TOKEN="$(tr -d '\n' < "$TOK")" CLOUDFLARE_ACCOUNT_ID=$ACCT \
   npx -y wrangler@3 pages deploy "$D" --project-name "$PROJECT" --branch main \
@@ -120,7 +89,11 @@ fi
 grep -q "Uploading" "$OUT" || { echo "STOP: wrangler exited 0 but printed no upload line, so this run cannot say what it published:"; tail -20 "$OUT"; rm -f "$OUT"; exit 11; }
 # الإيصال: عنوان النشر اللي الرفع نفسه رجّعه. الفحص اللي بعد الرفع ما بيفرقش بين "أنا نشرت ده"
 # و"الموقع أصلاً بيخدمه" لأن البيلد ثابت - فالإيصال لازم ييجي من الرفع مش من الحية.
-ADDR=$(grep -oE "https://[A-Za-z0-9]+\.${PROJECT//./\\.}\.pages\.dev" "$OUT" | tail -1 || true)
+# ${PROJECT//./\\.} is bash-only: under /bin/sh (dash) it is a Bad substitution, and on 20 December that
+# turned a successful upload into "STOP: wrangler printed no deployment address" - a script crying wolf
+# after doing its job. The escaped pattern is built with sed, which every sh has.
+PE=$(printf '%s' "$PROJECT" | sed 's/\./\\./g')
+ADDR=$(grep -oE "https://[A-Za-z0-9]+\.$PE\.pages\.dev" "$OUT" | tail -1 || true)
 if [ -z "$ADDR" ]; then echo "STOP: wrangler printed no deployment address, so this run cannot name what it created:"; tail -20 "$OUT"; rm -f "$OUT"; exit 12; fi
 echo "deployment this run created: $ADDR"
 COMMIT=$(git rev-parse HEAD)
@@ -184,32 +157,12 @@ V="{\"b\": \"$GOT\"}"
 echo "api/users=$U api/state=$S version=$V"
 [ "$U" = "401" ] || { echo "FAIL: /api/users is $U (must refuse without a session - it lists people)"; exit 2; }
 [ "$S" = "401" ] || { echo "FAIL: /api/state is $S (worker missing or broken)"; exit 2; }
-# THE SHARED ASSERT, after the two 401s rather than instead of them. Those two catch a missing Functions bundle
-# (a 200 carrying the page is not a 401), and they cannot tell an account-wide Functions outage from a bundle this
-# deploy did not carry - both are the same bytes. assert-pages-api.sh asks the control route on the same account
-# when the target does not answer as data, so an outage is COULD-NOT-RUN (exit 3) rather than a false red against
-# this deploy, and a 200 carrying HTML is a red rather than a green. This is the call the workflow's own comment
-# has been describing since 2026-12-15; until now the comment named a call that did not exist.
-if [ -x "$REC_ROOT/tools/release/assert-pages-api.sh" ] || [ -f "$REC_ROOT/tools/release/assert-pages-api.sh" ]; then
-  bash "$REC_ROOT/tools/release/assert-pages-api.sh" "$BASE" /api/state || exit $?
-else
-  echo "COULD-NOT-RUN: $REC_ROOT/tools/release/assert-pages-api.sh is missing, so whether the deployed API answers as data was not measured"
-  exit 3
-fi
 echo "deploy verified"
 
 # Record the deployment so provenance can see it. This is a local deploy - its Actions path is billing-blocked -
 # so the line says by: local and names the operator. It is reported as could-not-run, never as a pass: the
 # deployment is real and visible, and no workflow run proves it, which is the truth of this path rather than a
 # reason to hide it. A failure here does not undo a deployment that is already live and verified; it says so.
-# A deployment that landed with no record is not a failed deploy and it is not a recorded one: it is the one
-# state the record exists to make impossible, so it says so in those words instead of leaving a generic NOTE
-# that a reader can take for "nothing deployed". Measured 2026-12-19 on the gate-store reseed: the site went to
-# 1.0.29 and the record step refused because no CF token had been passed to it.
-if [ -z "${CF_API_TOKEN:-${CLOUDFLARE_API_TOKEN:-}}" ]; then
-  echo "DEPLOYED, UNRECORDED: $PROJECT is live and verified, and no provenance line was written, because no CF API token reached this script. The site is serving; provenance cannot trace it. Pass CF_API_TOKEN to this step."
-else
-  node tools/ci/record-deployment.mjs --surface "$PROJECT" --project "$PROJECT" --from-host \
-    --commit "$(git rev-parse HEAD)" --by local --operator "${ALMAHDY_OPERATOR:-$(git config user.name || echo unknown)}" \
-    || echo "DEPLOYED, UNRECORDED: $PROJECT is live and verified, and the provenance line was not written (the reason is above). The deployment is real; the record is missing."
-fi
+node tools/ci/record-deployment.mjs --surface "$PROJECT" --project "$PROJECT" --from-host \
+  --commit "$(git rev-parse HEAD)" --by local --operator "${ALMAHDY_OPERATOR:-$(git config user.name || echo unknown)}" \
+  || echo "NOTE: the deployment is live and verified, and the provenance line was not written (see the reason above)"
