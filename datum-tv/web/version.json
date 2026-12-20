@@ -1,14 +1,17 @@
 {
-  "version": "1.0.4",
-  "versionCode": 10004,
-  "builtAt": "2026-12-16T21:16:16.965Z",
+  "version": "1.0.5",
+  "versionCode": 10005,
+  "builtAt": "2026-12-20T13:09:36.074Z",
   "counts": {
-    "live": 71,
+    "live": 70,
     "radio": 17,
     "films": 233,
     "series": 10,
     "episodes": 45
   },
-  "build": "v9d5d24b",
-  "id_def": 2
+  "product": "datum-tv",
+  "build": "v91e7435",
+  "source_commit": "0f1f950cc7ed926a14f3e0e0ddc71bc04c06e9eb",
+  "server": "none",
+  "id_def": 4
 }
