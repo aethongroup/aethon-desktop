@@ -19,8 +19,10 @@ name: A published release is servable
 # as a link that points at it.
 
 on:
-  release:
-    types: [published]
+  # A published release is answered by the release job inside downloads-page.yml now - one workflow per
+  # release, not six queuing behind each other (measured 2026-12-20 on alhayat-room-android-v1.5.51: five runs,
+  # 1,329 runner-seconds, plus ~21 minutes of cancelled duplicates). The dispatch stays as the way to ask this
+  # question by hand.
   workflow_dispatch:
     inputs:
       tag:

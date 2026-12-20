@@ -92,6 +92,13 @@ jobs:
         run: python3 tools/ci/lint-push-gates.py --self-test
       - name: Every push workflow reads the files the push changed, or is declared in the debt file
         run: python3 tools/ci/lint-push-gates.py
+      # The fan-out guard. On 2026-12-20 one release started six workflows and cost 1,329 runner-seconds plus
+      # about 21 minutes of cancelled duplicates; they were folded into downloads-page.yml's release job, and this
+      # is what stops a seventh arriving unnoticed.
+      - name: The check still sees a release trigger however it is written
+        run: python3 tools/ci/one-release-listener.py --self-test
+      - name: One release answers in one workflow
+        run: python3 tools/ci/one-release-listener.py
       - name: The rule still catches a planted copy, and leaves a pointer alone
         run: python3 tools/ci/lint-gate-rules.py --self-test
       - name: Every lane README points at the shared list and carries no rule of its own

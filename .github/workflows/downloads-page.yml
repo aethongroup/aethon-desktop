@@ -3159,6 +3159,60 @@ jobs:
         if: always()
         run: bash tools/ci/require-secret.sh --assert-guarded CF_API_TOKEN
 
+  # ---- THE RELEASE THIS RUN ANSWERS ----------------------------------------------------------------------
+  # One release used to fire six workflows: this one, a feed refresh, a servability check, a window check and a
+  # surface record, each a full runner job queuing behind the others. Measured on release
+  # alhayat-room-android-v1.5.51 (2026-12-20 18:07:44Z): five real runs costing 1,329 runner-seconds, plus two
+  # cancelled duplicates that spent another ~21 minutes producing nothing.
+  #
+  # They are steps here now, in the order a release needs them, and only on a release event - a push or a
+  # schedule run skips the whole job. A job rather than steps on the end of `site` for one reason: the surface
+  # record commits, and this workflow is contents: read. Widening the deploy job's permissions to let a record
+  # write would be the wrong trade; a separate job declares exactly what it needs.
+  #
+  # What stays out, on purpose: the router deploy. It is a reconciler on its own schedule, and its own comment
+  # records why - nineteen dispatch runs in six hours on 2026-12-11, not one of them succeeding, because each
+  # arrival cancelled the last. Folding it in here would recreate that.
+  release:
+    name: release (the checks a published release owes)
+    needs: [site]
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: The release this run answers
+        id: rel
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG='${{ github.event.release.tag_name }}'
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          case "$TAG" in
+            alhayat-room-android-*)
+              echo "product=alhayat-room" >> "$GITHUB_OUTPUT"; echo "os=android" >> "$GITHUB_OUTPUT"
+              echo "surface=alhayat-room-android" >> "$GITHUB_OUTPUT" ;;
+            *)
+              echo "product=" >> "$GITHUB_OUTPUT"; echo "os=" >> "$GITHUB_OUTPUT"; echo "surface=" >> "$GITHUB_OUTPUT" ;;
+          esac
+          echo "this run answers release $TAG"
+      - name: The release is published and its bytes answer from outside
+        run: node tools/release/assert-published.mjs --tag '${{ steps.rel.outputs.tag }}'
+      - name: /latest against /version across the release window
+        if: steps.rel.outputs.product != ''
+        run: node tools/release/latest-version-window.mjs --product '${{ steps.rel.outputs.product }}' --os '${{ steps.rel.outputs.os }}' --steps 0,60,120,300,360
+      - name: The surface record for what this release changed
+        if: steps.rel.outputs.surface != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node tools/ci/record-deployment.mjs --surface '${{ steps.rel.outputs.surface }}' --from-host --by release-run
+
   alias:
     needs: [deploy, site, edge]
     # Only a run that deployed can speak for the alias. A run whose deploy was skipped yielded to a newer

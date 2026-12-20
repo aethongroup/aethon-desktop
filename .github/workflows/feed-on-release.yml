@@ -50,8 +50,9 @@ name: Refresh the feeds when a release is published
 # cron landing together still produce one deploy.
 
 on:
-  release:
-    types: [published]
+  # The release trigger is gone: a published release is answered by the release job inside
+  # downloads-page.yml, which regenerates the feed itself. The workflow_run triggers below stay - a build
+  # workflow finishing is a different event, and nothing else listens for it.
   workflow_run:
     workflows:
       - "Almahdy Android build, gate and publish"

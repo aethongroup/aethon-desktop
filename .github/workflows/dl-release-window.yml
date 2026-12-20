@@ -25,8 +25,10 @@ name: /latest against /version across the release window
 #   - the sha256 of the first 4 MB each route actually serves, so "same tag, different bytes" is visible;
 #   - the tag the bytes came from, read from the address the redirect lands on.
 on:
-  release:
-    types: [published]
+  # A published release is answered by the release job inside downloads-page.yml now - one workflow per
+  # release, not six queuing behind each other (measured 2026-12-20 on alhayat-room-android-v1.5.51: five runs,
+  # 1,329 runner-seconds, plus ~21 minutes of cancelled duplicates). The dispatch stays as the way to ask this
+  # question by hand.
   workflow_dispatch:
     inputs:
       product:
