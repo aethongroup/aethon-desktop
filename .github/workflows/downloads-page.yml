@@ -1850,10 +1850,20 @@ jobs:
         # does not offer, and the app's own updater would accept it as current.
         env:
           DEPLOYED_AT: ${{ env.DEPLOYED_AT }}
-          MIRROR: https://aethon-dl.aethongroup.workers.dev
+          # The Worker's host, from the repository variable, not typed here. It was the literal until
+          # 2026-12-20: .github/scripts/no-literal-worker-host.mjs found it on this line (rule A) after
+          # 6af04d0 added it, and a host copied into a workflow is a host that drifts.
+          MIRROR: ${{ vars.DL_WORKER_HOST }}
         run: |
           set -uo pipefail
           : "${DEPLOYED_AT:?the deployment address is not set, so neither host can be asked}"
+          # An unset variable is an empty string, and a URL built on an empty host fails like a network
+          # problem rather than a configuration one (rule C). So this refuses, naming the variable, rather
+          # than asking a host that is not there and calling the answer drift.
+          if [ -z "${MIRROR:-}" ]; then
+            echo "COULD-NOT-RUN: DL_WORKER_HOST is not set, so the mirror half of this comparison has no host and nothing was compared."
+            exit 3
+          fi
           bad=0
           for p in redline prism; do
             here=$(curl -fsSL --max-time 30 "$DEPLOYED_AT/version/$p/windows?cb=$RANDOM" 2>/dev/null || true)
