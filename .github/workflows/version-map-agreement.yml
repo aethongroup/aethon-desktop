@@ -115,9 +115,16 @@ jobs:
       - name: The comparison cannot pass a document that drifted while the router was not asked
         if: env.SKIP != '1'
         run: node tools/release/check-version-agreement.mjs --control-static
-      - name: Every route the feed names matches the feed's row, and the router on its generation
+      # THE CRON READS THE ROUTER, ALWAYS. A router-only lag - a document that moved and a router that did
+      # not - is invisible to the feed-row judgement, because the feed and the document agree. The hourly
+      # pass is the only surface that sees it without waiting for a generation to move, and once an hour is
+      # cheap: 73 routes x 2 sides against a host that serves tens of thousands a day. A dispatch keeps the
+      # generation mode, because a dispatch is usually a person asking about the tree, not the router.
+      - name: Every route the feed names matches the feed's row, and the router on every cron pass
         if: env.SKIP != '1'
-        run: node tools/release/check-version-agreement.mjs --record .cache/version-map-generation.json
+        env:
+          WORKER_MODE: ${{ github.event_name == 'schedule' && 'always' || 'generation' }}
+        run: node tools/release/check-version-agreement.mjs --record .cache/version-map-generation.json --worker "$WORKER_MODE"
       # The second question, same run: a declaration in tools/release/availability-reasons.json wins over
       # the feed, so one that has outlived its truth overrules a build that exists and the page prints a
       # sentence saying nothing has been published. Nothing compared that table to anything until now.

@@ -219,10 +219,13 @@ async function compare({ pages, worker, only, settle = true }) {
     withheldRoute: null,
   };
 
-  /* ONE WORKER READ PER GENERATION. The generation is the feed's own stamp: when it has not moved since the
-     last run that compared both sides, the worker has had nothing new to disagree with, so the document is
-     held against the feed's row instead. --worker always restores the old behaviour, and the workflow's
-     hourly cron is the floor that keeps a stale generation from hiding a divergence for ever. */
+  /* ONE WORKER READ PER GENERATION, EXCEPT ON THE CRON. The generation is the feed's own stamp: when it has
+     not moved since the last run that compared both sides, the document is held against the feed's row
+     instead of against the router. That is right for a publish, which is what a generation move is - but a
+     ROUTER-ONLY lag is invisible to it, because the feed and the document agree with each other while the
+     router serves an old APK. So the hourly cron passes --worker always and reads both sides every hour,
+     which is the only surface that catches a stale router without waiting for a generation to move.
+     Measured 2026-12-20: /version/alhayat-room/android was document 1.5.50, router 1.5.49. */
   const skipWorker = WORKER_MODE !== 'always' && out.feedGenerated && RECORD && readGeneration(RECORD) === out.feedGenerated;
   out.workerRead = !skipWorker;
   for (const product of selected) {
