@@ -154,10 +154,30 @@ sleep 6
 # on http://127.0.0.1:9222, so nothing was driven" - the app had been restarted two lines above and its
 # DevTools socket was not up yet. Waiting for it is the difference between an instrument that could not look
 # and a verdict about the app.
-for i in $(seq 1 60); do
-  curl -sf http://127.0.0.1:9222/json > /dev/null 2>&1 && break
-  sleep 1
+# A socket that answers is not a page that exists. On run 50623441189 this loop passed - /json answered - and
+# the step still reported "no page target", because the forward was still pointed at the pid the app had
+# before the force-stop two lines above: the old socket answered with no page in it, and a page that is not
+# there is not a page that failed to load. So the forward is rebuilt from the pid running now, every attempt,
+# and the condition is a target of type page rather than a 200.
+page_targets() {
+  curl -sf http://127.0.0.1:9222/json/list 2>/dev/null | grep -c '"type": *"page"' || true
+}
+refwd() {
+  local pid
+  pid=$(adb_t shell pidof "$QA_PKG" 2>/dev/null | tr -d '\r\n ')
+  [ -n "$pid" ] || return 1
+  adb_t forward --remove tcp:9222 > /dev/null 2>&1
+  adb_t forward tcp:9222 localabstract:webview_devtools_remote_"$pid" > /dev/null 2>&1
+}
+for i in $(seq 1 30); do
+  refwd
+  [ "$(page_targets)" -gt 0 ] && break
+  sleep 2
 done
+echo "  devtools page targets: $(page_targets)"
+if [ "$(page_targets)" -lt 1 ]; then
+  echo "  the app is running as pid $(adb_t shell pidof "$QA_PKG" 2>/dev/null | tr -d '\r\n '), the forward is $(adb_t forward --list 2>/dev/null | tr -d '\r\n')"
+fi
 set +e
 # By absolute path: this script has cd'd into the unpacked copy ($OUT/src/android) by this point, so a
 # relative tools/release/voice-play.mjs resolved inside that copy and the step died with
