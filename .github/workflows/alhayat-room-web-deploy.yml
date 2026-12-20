@@ -133,7 +133,11 @@ jobs:
       # before this deploy. So the deploy refuses first, and the order that makes it pass is: publish the APK,
       # which writes apk, sha256 and size in the same commit, and deploy the web after it.
       - name: The feed this deploy would publish names bytes that exist
-        run: node tools/release/app-feed.mjs --file alhayat-room/app/version.json
+        # THE POINTER FILE, NOT THE WEB NUMBER. Since 2026-12-20 the served /version.json is composed from two
+        # files, and this gate read the web one - which no longer carries apk/sha256/versionCode - so it failed
+        # with "apk is undefined" on 1.5.45 and blocked a deploy whose bytes were fine. What the gate exists to
+        # check is the pointer: that the row this deploy would publish names an APK a phone can fetch.
+        run: node tools/release/app-feed.mjs --file alhayat-room/app/apk.json
 
       - name: Deploy the Worker
         # CF_API_TOKEN is the account's Worker deploy token, the one dl-worker-deploy.yml deploys aethon-dl
