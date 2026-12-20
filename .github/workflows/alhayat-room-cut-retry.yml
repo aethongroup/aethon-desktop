@@ -1,0 +1,90 @@
+name: Al-Hayat Room Android - one retry for a cut that died on a fetch
+
+# A cut that fails on an artifact fetch is not a verdict about the build. On 2026-12-20 run 50642556595 was
+# dispatched for 1.5.42 / 10542 by the deploy's own step - a pair the dispatch line had already derived and printed -
+# and it died in "Build the release APK" with:
+#
+#     * What went wrong:
+#     A problem occurred configuring root project 'alhayat'.
+#     > Could not resolve all artifacts for configuration ':classpath'.
+#        > Could not resolve org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.9.20.
+#
+# Nothing retried it. The deploy that dispatched it had finished long before, so the feed stayed a version behind
+# with nobody to notice, and the parity check stayed red for a reason that had nothing to do with the app.
+#
+# This is the smallest thing that closes that hole: ONE retry, only when the failure is the build step and its log
+# names a dependency that could not be resolved, and only on attempt 1. It re-runs the same run rather than
+# dispatching a new one, so the retry cannot drift to a different version pair, and the loop guard is the attempt
+# number itself - attempt 2 that fails the same way stops and says where the fix belongs.
+#
+# tools/release/cut-retry-decision.py holds the decision and its self-test; this file only supplies the facts.
+
+on:
+  workflow_run:
+    workflows: ["Al-Hayat Room Android - build, sign and publish"]
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  # One retry per failed run, whatever else fires.
+  group: cut-retry-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: This repository, at the commit this retry runs from
+        uses: actions/checkout@v4
+
+      - name: Which step failed, and what the log says
+        id: facts
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          API: https://api.github.com
+        run: |
+          set -euo pipefail
+          JOBS=$(curl -sSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "$API/repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs")
+          JOB=$(printf '%s' "$JOBS" | jq -r '[.jobs[] | select(.conclusion=="failure")][0].id // empty')
+          STEP=$(printf '%s' "$JOBS" | jq -r '[.jobs[] | select(.conclusion=="failure")][0].steps[] | select(.conclusion=="failure") | .name' | head -1)
+          if [ -z "$JOB" ] || [ -z "$STEP" ]; then
+            echo "COULD-NOT-RUN: the run's jobs do not name a failing job and step, so whether this is a fetch is unknown. Nothing is retried."
+            exit 3
+          fi
+          echo "failing step: $STEP"
+          echo "step=$STEP" >> "$GITHUB_OUTPUT"
+          curl -sSL -H "Authorization: Bearer $GH_TOKEN" "$API/repos/$GITHUB_REPOSITORY/actions/jobs/$JOB/logs" -o "$RUNNER_TEMP/job.log"
+          echo "log bytes: $(wc -c < "$RUNNER_TEMP/job.log")"
+
+      - name: One retry, or none, and say which
+        id: decide
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          STEP: ${{ steps.facts.outputs.step }}
+          API: https://api.github.com
+        run: |
+          set -uo pipefail
+          python3 tools/release/cut-retry-decision.py --step "$STEP" --log "$RUNNER_TEMP/job.log" --attempt "$ATTEMPT"
+          code=$?
+          if [ "$code" -eq 0 ]; then
+            curl -sS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              "$API/repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/rerun-failed-jobs" -o /dev/null -w 'rerun HTTP %{http_code}\n'
+            echo "The retry is the same run, so it keeps the version pair it was dispatched with."
+            exit 0
+          fi
+          if [ "$code" -eq 4 ]; then
+            echo "No retry. This is left as it stands."
+            exit 0
+          fi
+          # 5 is "the retry already happened and failed the same way"; 3 is a source this could not read. Both are
+          # meant to be seen, so this job goes red and names what to do next.
+          exit "$code"
