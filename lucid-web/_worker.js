@@ -411,7 +411,19 @@ const sseOf = (stream, src) => new Response(stream, { headers: { ...CORS, 'conte
 /* The text of an OpenAI-style SSE stream, joined back into one string. Used where the answer has to be
    read before it is sent (the compute step). A body that is not SSE is taken as text. */
 async function readSseText(resp) {
-  const raw = await resp.text();
+  /* A hop does not hand back a Response: geminiSse returns the piped ReadableStream and sseOf is what
+     wraps it. Calling resp.text() on that threw "resp.text is not a function", which the hop loop read
+     as a provider failure and which then opened the breaker on the hop that had answered. Measured
+     2026-12-20: four rows of exactly that, and every hard call answered with a badge. */
+  let raw = '';
+  if (resp && typeof resp.text === 'function') raw = await resp.text();
+  else {
+    const stream = (resp && resp.body) ? resp.body : resp;
+    if (stream && typeof stream.getReader === 'function') {
+      const rd = stream.getReader(), dec = new TextDecoder();
+      for (;;) { const { done, value } = await rd.read(); if (done) break; raw += dec.decode(value, { stream: true }); }
+    } else raw = String(resp == null ? '' : resp);
+  }
   let out = '';
   for (const line of raw.split('\n')) {
     const t = line.trim();
