@@ -4383,3 +4383,32 @@ a picture of nothing in particular.
   this applies to every verification of a publish, not only the Room: a versions.json read straight after a Pages
   deploy, a feed row read straight after a Worker publish, a page read straight after a host update. Read the
   deploy's own build document, compare it to the commit you dispatched, and only then look at the frame.
+
+## A read taken immediately after a write is a read of the state before it, and "not there yet" is never a red.
+
+Three times in one night, 2026-12-19/20, the same mistake in three costumes. Each one red a lane that had done
+its work correctly, and each one would have been found by the same sentence.
+
+  1. The Room lane read its page ten seconds after the deploy. The edge was still serving the previous
+     deployment, the page had none of the change, and it looked like a broken deploy.
+  2. CORTEX desktop 5.87.7 (run 50446101804, 2026-12-19 05:10Z): the publish job uploaded
+     CORTEX-Setup-5.87.7-57.exe, read its own asset URL, got 404, asked the API and got nothing yet, and
+     reported "not published where the record says it is". The release was complete and downloadable forty
+     minutes later.
+  3. The same guard on the FORGE cut, and the same class in a feed read straight after a Pages deploy.
+
+The rule, in the words to keep: a read taken immediately after a write is a read of the state before it. The only
+safe answer to "not there yet" is a bounded retry - read again, a fixed number of times, a fixed interval, and say
+how long you waited - never a red. A red is for a state that persists past the wait, and the refusal then names
+both the state and the attempts, so the next person can tell a slow write from a missing artifact.
+
+What this is NOT: a licence to retry until green. The wait must be bounded, the attempts must be counted and
+printed, and the failure after the last attempt must be as loud as it was on the first. A retry that can run
+forever is the same fault wearing the opposite mask, and an unbounded read is already refused elsewhere in this
+tree for that reason.
+
+The sibling fault, found the same night and worth naming here because it hides in the same place: a step that
+cannot read its input and passes anyway. release-payload.yml's publish step printed "jq: error: Could not open
+file tools/release/products.json: No such file or directory" from a job with no checkout and the run still went
+green. A step that cannot read what it needs must fail, or say COULD-NOT-RUN and name the path - silence plus a
+green tick is a check reporting on itself.
