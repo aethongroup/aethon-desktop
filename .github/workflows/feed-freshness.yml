@@ -50,7 +50,15 @@ concurrency:
   # it has no business holding the publisher's queue slot. Serialised against itself, which is all it
   # needs.
   group: datum-dl-feed-probe
-  cancel-in-progress: true
+  # FALSE, AND THE REASON IS ARITHMETIC RATHER THAN TASTE. This job waits up to twenty minutes for the publisher
+  # it dispatches, and the cron arrives every thirty, so with cancel-in-progress true a run is very often still
+  # waiting when the next one arrives and cancels it. Measured 2026-12-20: three consecutive runs completed
+  # `cancelled` at 10:53, 10:54 and 10:54, none of them finished, while a fourth was already in progress. The cost
+  # is not a red run: the update feeds are what every in-app updater reads, so a freshness probe that never
+  # completes is every program slowly being offered a stale version.
+  # With false, GitHub keeps one in-progress and one pending and DROPS a third arrival - a dropped probe is fine,
+  # because the next tick asks the same question, while a cancelled one throws away twenty minutes of waiting.
+  cancel-in-progress: false
   # Which of the two costs the minutes, if this ever needs reading again: open the run that flipped the
   # pointer. The gap between the dispatch and that run's started_at is this group queueing behind an
   # earlier run; the step named "Generate the feeds from the release feed" is the generator itself, and
