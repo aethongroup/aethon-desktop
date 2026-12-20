@@ -230,6 +230,13 @@ adb_t logcat -c 2>/dev/null
 # prints under "players:", each entry naming u/pid and a state - taken before the tap and then every ~200ms.
 adb_t shell dumpsys audio > "$OUT/audio-before.txt" 2>/dev/null || true
 adb_t shell input tap "$1" "$2"
+# A frame one and three seconds after the tap. previewVoice toasts on failure and resets its own button within
+# a couple of seconds, so the frame taken at the end of the window cannot see either - which is exactly how a
+# failed fetch looked identical to a dead control for four runs.
+sleep 1
+adb_t exec-out screencap -p > "$OUT/05-tap-1s.png" 2>/dev/null
+sleep 2
+adb_t exec-out screencap -p > "$OUT/06-tap-3s.png" 2>/dev/null
 : > "$OUT/players-during.txt"
 for i in $(seq 1 60); do
   adb_t shell dumpsys audio 2>/dev/null | grep -E 'AudioPlaybackConfiguration|u/pid' >> "$OUT/players-during.txt" || true
