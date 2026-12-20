@@ -124,53 +124,38 @@ jobs:
       # that lands while a cut is still building is a fix nobody can see on a phone, and a parity line that
       # reads DRIFT until that cut publishes. Measured 2026-12-20: the site reached 1.5.52 while the newest
       # published APK was 1.5.51, with one cut in progress and one pending behind it.
+      # THE GATE'S OWN CASES RUN BEFORE THE GATE DECIDES. A gate whose fixture lives only in a workflow nobody
+      # runs is a comment; this one runs here, in the same job, a second before the decision it proves.
+      - name: The hold's own cases, before the hold decides
+        run: node tools/release/room-deploy-hold.test.mjs
+
       - name: No upload while a cut for this product is in flight
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
+          # THE DECISION IS A FUNCTION WITH A FIXTURE, NOT A BLOCK OF SHELL NOBODY CAN TEST. It was written
+          # three times tonight and twice it passed without proving it could fail. tools/release/room-deploy-hold.mjs
+          # holds the rule and tools/release/room-deploy-hold.test.mjs plants six cases against it, including the
+          # two the behaviour it replaced got wrong (a cut that has published, and a cut past the bound), so the
+          # fixture fails on the old rule before it passes on this one. This step only gathers the facts.
           V=$(node -p "(require('./alhayat-room/app/version.json').webVersion) || (require('./alhayat-room/app/version.json').version)")
+          CUT=none; PUB=none; AGE=0
           LIVE=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/alhayat-room-android-publish.yml/runs?per_page=10" \
             | jq -r '[.workflow_runs[] | select(.status=="queued" or .status=="in_progress" or .status=="pending" or .status=="waiting")][0] | if . then "\(.id) \(.status) \(.created_at)" else "" end')
           if [ -n "$LIVE" ]; then
-            # IN FLIGHT MEANS STILL BUILDING, NOT STILL RUNNING. A cut's publish job carries the release and the
-            # pointer, and once it has concluded the app has landed - the rest of that run is bookkeeping. Reading
-            # only the run's status made the hold and the cut deadlock on 2026-12-20: run 50660513885 published
-            # 1.5.52, its pointer commit landed at 18:32:13, the deploy it asked for queued at 18:32:16 and then
-            # read that same cut as in flight and held, while the cut sat waiting for the host that deploy would
-            # have moved. Two rules, one loop, nobody moving. So ask the job, not the run.
-            CUT_ID=${LIVE%% *}
+            CUT=${LIVE%% *}
             CREATED=$(printf '%s' "$LIVE" | awk '{print $3}')
-            # THE BOUND. Twenty minutes: a cut's own work is five minutes when it has a runner (measured on
-            # 50660513885: 4m23s from job start to published release, of which 2m44s is the device leg), so
-            # twenty is four times the work and still inside the time a person waits before asking why.
-            HOLD_MAX_MINUTES=20
+            AGE=$(( ( $(date -u +%s) - $(date -u -d "$CREATED" +%s) ) / 60 ))
+            # in flight means still building, not still running: ask the cut's publish job, not the run's status
             PUB=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
-              "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/runs/$CUT_ID/jobs?per_page=50" \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/runs/$CUT/jobs?per_page=50" \
               | jq -r '[.jobs[] | select(.name=="publish")][0] | if . then .status + "/" + (.conclusion // "-") else "absent" end')
-            # A CUT IN A QUEUE IS NOT A CUT BUILDING. The rule this gate exists for is the site not running a
-            # release ahead of an app that is still being built - a cut that is building. A cut that has not got
-            # a runner for half an hour is a capacity fact, and holding the site behind it freezes every fix
-            # pushed since: measured 2026-12-20, cut 50660513885 was created 18:03:13 and its job did not start
-            # until 18:25:01, so 1.5.56 sat unpublished for 42 minutes behind a build that had not begun. Past
-            # the bound the site goes, and says so: a site one release ahead is a small harm, a site frozen for
-            # an hour while the person who reported the bugs is looking at them is the harm being avoided.
-            AGE_MIN=$(( ( $(date -u +%s) - $(date -u -d "$CREATED" +%s) ) / 60 ))
-            if [ "$PUB" = "completed/success" ]; then
-              echo "NOT HELD: cut $CUT_ID has published its release and its pointer (publish $PUB), so the app has landed and the site may follow it with $V."
-            elif [ "$AGE_MIN" -gt "$HOLD_MAX_MINUTES" ]; then
-              echo "NOT HELD: the cut has been in progress $AGE_MIN minutes (run $CUT_ID, publish $PUB, started ${CREATED}), so the site is not being held behind it any longer."
-              echo "This deploy carries $V and the next cut will match it. A site one release ahead is a smaller harm than a site frozen while a cut waits for a runner."
-            else
-              echo "NOT DEPLOYING $V: a cut for this product is in flight (run $CUT_ID, ${LIVE#* }; publish $PUB; age ${AGE_MIN}m)."
-              echo "The site is not being put a release ahead of the app: this tree stays as it is, and the next deploy after that cut publishes carries $V or a later one."
-              echo "HELD=1" >> "$GITHUB_ENV"
-              echo "HELD_VERSION=$V" >> "$GITHUB_ENV"
-              exit 0
-            fi
           fi
+          node tools/release/room-deploy-hold.mjs --cut "$CUT" --publish "$PUB" --age-minutes "$AGE" \
+            --max-minutes 20 --version "$V" --github-env | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: The bytes do not move under a version that did not
         if: env.HELD != '1'
