@@ -751,9 +751,11 @@ async function brain(env, body, ctx) {
         const given = restatement(cp.text);
         const refused = cp.log.some(l => /=REFUSED$/.test(l));
         const bad = unverifiedFigures(cp.text, cp.log, lastU && lastU.content, given);
+        const invented = inventedLiterals(cp.log, lastU && lastU.content, given);
         const tag = ' compute=' + (cp.log.length ? cp.log.slice(0, 6).join(',') : 'none') +
                     (given ? ' given="' + given.slice(0, 120) + '"' : '') +
-                    (bad.length ? ' UNVERIFIED=' + bad.join(',') : '');
+                    (bad.length ? ' UNVERIFIED=' + bad.join(',') : '') +
+                    (invented.length ? ' INVENTED=' + invented.join(',') : '');
         /* A bracket never ships. If the parser could not evaluate one, the answer is not sent at all:
            markup in a spoken answer is worse than no answer, and a figure guessed around it is worse
            still. The computed values that did evaluate are kept in the header so the failure is visible. */
@@ -842,6 +844,14 @@ function arithEval(src) {
       if (back.getUTCFullYear() !== y || back.getUTCMonth() !== mo - 1 || back.getUTCDate() !== da) throw new Error('date');
       return Math.round(t / 86400000);
     }
+    const im = /^int\s*\(/.exec(s.slice(i));
+    if (im) {
+      i += im[0].length;
+      const v = expr(); ws();
+      if (s[i] !== ')') throw new Error('int-paren');
+      i++;
+      return v < 0 ? Math.ceil(v) : Math.floor(v);
+    }
     const m = /^round\s*\(/.exec(s.slice(i));
     if (!m) return null;
     i += m[0].length;
@@ -888,6 +898,28 @@ function computePass(text) {
 }
 /* The numbers the answer states that the compute step did not produce. A figure over 100 that is in
    neither the evaluated results nor the question is the shape of a sum done in the model's head. */
+/* The numbers an expression uses that appear in neither the question nor the restatement. A model that
+   invents a quantity is doing something different from a model that computes the wrong thing with the
+   right numbers, and measured 2026-12-20 both looked identical in the log: 150*1.2*(240/(150*12+190*19))
+   shipped "7.985213 loaves" as fact, and 240 and 190 were in neither place. Small constants and the
+   ordinary calendar ones are not quantities, so they are not flagged. */
+const COMMON = new Set(['7', '12', '24', '60', '100', '365', '1000']);
+function inventedLiterals(log, question, given) {
+  const have = new Set();
+  const pool = (String(question || '') + ' ' + String(given || '')).replace(/,/g, '');
+  (pool.match(/\d+(\.\d+)?/g) || []).forEach(n => { have.add(n); have.add(String(parseFloat(n))); });
+  const out = new Set();
+  log.forEach(l => {
+    const e = l.split('=')[0];
+    (String(e).match(/\d+(\.\d+)?/g) || []).forEach(n => {
+      const v = parseFloat(n);
+      if (v < 10) return;
+      if (COMMON.has(n) || have.has(n) || have.has(String(v))) return;
+      out.add(n);
+    });
+  });
+  return Array.from(out).slice(0, 6);
+}
 function restatement(text) {
   /* The model restates what it was given before it computes: quantities, rates, dates. It goes in the
      log because a wrong setup with correct arithmetic reads as more trustworthy than either alone, and
