@@ -3253,24 +3253,27 @@ PAGE_BUILD=$(sed -n 's/.*page build \([^ ]*\) .*/\1/p' /tmp/almahdy-cold-log.txt
 # no-fail: printed as ${MARK_MODE:-unread} in the line below; an empty value is the app not having said it
 MARK_MODE=$(sed -n 's/.*mark: the opening mark is first drawn .*app-mode=\([a-z]*\).*/\1/p' /tmp/almahdy-cold-log.txt 2>/dev/null | tail -1 || true)
 DEVICE_MODEL=$(adb shell getprop ro.product.model 2>/dev/null | tr -d '\r' || true)
-# THE CEILING, AND WHAT IT RESTS ON. 400 ms, set by main on 2026-12-20 from TWO readings on this
-# emulator - 155 ms (run 50633719849) and 103 ms (run 50637196169), both API 33, both app-mode on, both
-# on sdk_gphone64_x86_64. It is a ceiling on THIS MACHINE'S behaviour and not a claim about a phone: an
-# emulator's compositor is not a device's, and a bound stated without its conditions is quoted later as
-# if it applied everywhere. Two readings is thin evidence, so the row says how many it rests on and
-# that it is revisited when a third exists.
+# THE CEILING, AND WHAT IT RESTS ON. 400 ms, set by main on 2026-12-20 from readings on this emulator -
+# 155 ms (run 50633719849), 103 ms (run 50637196169), 106 ms (run 50644977749) and 126 ms (run
+# 50648816675, the publish leg), all API 33, all app-mode on, all on sdk_gphone64_x86_64. It is a ceiling
+# on THIS MACHINE'S behaviour and not a claim about a phone: an emulator's compositor is not a device's,
+# and a bound stated without its conditions is quoted later as if it applied everywhere. Four readings
+# is still a small sample, so the row says how many it rests on and is revisited when another lands.
 OPEN_CEILING_MS=400
-OPEN_CEILING_READINGS=3
-OPEN_CEILING_WHERE="API 33 on sdk_gphone64_x86_64, app-mode on, readings of 155, 103 and 106 ms on 2026-12-20"
+OPEN_CEILING_READINGS=4
+OPEN_CEILING_WHERE="API 33 on sdk_gphone64_x86_64, app-mode on, readings of 155, 103, 106 and 126 ms on 2026-12-20"
 # THE BAND, which is a different thing from the ceiling and answers a different question. The ceiling is
 # the one number a launch must not pass. The band is what this machine's readings have actually looked
 # like, and it exists so a real regression shows up as a SHAPE - a reading drifting away from the others -
 # rather than as a single red that could be the machine's own noise. Half the band's width is the margin:
 # inside it a reading is another sample of the same behaviour; beyond it the row says so in a note and
-# prints every reading, and still judges only against the ceiling. Set by main on 2026-12-20.
-OPEN_BAND_READINGS="155 103 106"
-OPEN_BAND_MIN=103
-OPEN_BAND_MAX=155
+# prints every reading, and still judges only against the ceiling. Set by main on 2026-12-20; the fourth
+# reading (126 ms) was added the same day on main's word, and the margin is now RECOMPUTED from the list
+# rather than typed beside it - a half-width carried over by hand is a number that stops describing the
+# band the moment a reading joins it.
+OPEN_BAND_READINGS="155 103 106 126"
+OPEN_BAND_MIN=$(printf '%s\n' $OPEN_BAND_READINGS | sort -n | head -1)
+OPEN_BAND_MAX=$(printf '%s\n' $OPEN_BAND_READINGS | sort -n | tail -1)
 OPEN_BAND_HALF=$(( (OPEN_BAND_MAX - OPEN_BAND_MIN) / 2 ))
 opening_band_note() {  # opening_band_note <gap> - a note, never a verdict
   local gap=$1 lo=$((OPEN_BAND_MIN - OPEN_BAND_HALF)) hi=$((OPEN_BAND_MAX + OPEN_BAND_HALF))
@@ -3286,7 +3289,7 @@ if [ -n "${MARK_AT:-}" ] && [ -n "${SPLASH_REL_AT:-}" ]; then
   elif [ "$OPEN_GAP" -le "$OPEN_CEILING_MS" ]; then
     echo "opening: the app's own mark was drawn at $MARK_AT and the platform splash was released at $SPLASH_REL_AT, ${OPEN_GAP} ms later"
     opening_band_note "$OPEN_GAP"
-    row PASS "$(inp "opening:read")" "the app drew its own opening mark and the platform splash was released ${OPEN_GAP} ms later, inside the ${OPEN_CEILING_MS} ms ceiling. That ceiling is a ceiling on this machine's behaviour, not a claim about a phone: it rests on ${OPEN_CEILING_READINGS} reading(s) (${OPEN_CEILING_WHERE}) and is revisited when a third exists. This launch: device ${DEVICE_MODEL:-unread}, API $(device_sdk), page ${PAGE_BUILD:-unread}, app-mode ${MARK_MODE:-unread}"
+    row PASS "$(inp "opening:read")" "the app drew its own opening mark and the platform splash was released ${OPEN_GAP} ms later, inside the ${OPEN_CEILING_MS} ms ceiling. That ceiling is a ceiling on this machine's behaviour, not a claim about a phone: it rests on ${OPEN_CEILING_READINGS} reading(s) (${OPEN_CEILING_WHERE}) and is revisited when another lands. This launch: device ${DEVICE_MODEL:-unread}, API $(device_sdk), page ${PAGE_BUILD:-unread}, app-mode ${MARK_MODE:-unread}"
   else
     echo "opening: the platform splash was released ${OPEN_GAP} ms after the app's own mark was drawn, past the ${OPEN_CEILING_MS} ms ceiling"
     opening_band_note "$OPEN_GAP"
