@@ -5,10 +5,10 @@
     "ar": "قسم الشات جوه الغرفة: جروبات، وكل جروب ليه رسايله، والأرقام بتتحسب من الرسايل نفسها.",
     "en": "The chat section inside the room: groups, each with its own messages, and the numbers counted from those messages."
   },
-  "versionCode": 10540,
-  "versionName": "1.5.40",
+  "versionCode": 10541,
+  "versionName": "1.5.41",
   "webVersion": "1.5.41",
-  "size": 2897354,
-  "sha256": "3e536bb612a1a5773c78963dd784b22cb57b1cbdc8808afd671c57fec2e92228",
-  "apk": "https://github.com/aethongroup/aethon-desktop/releases/download/alhayat-room-android-v1.5.40/AlHayat-Room-1.5.40.apk"
+  "size": 2907700,
+  "sha256": "6cddef4f5cf99469b8b2a6a270d4132c72b31639d1791c21cd2c2ee2b16cb1ed",
+  "apk": "https://github.com/aethongroup/aethon-desktop/releases/download/alhayat-room-android-v1.5.41/AlHayat-Room-1.5.41.apk"
 }
