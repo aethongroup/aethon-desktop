@@ -2770,18 +2770,16 @@ async function edgeCached(request, ctx, env, run) {
   var refresh = url.searchParams.get("refresh") === "1" || url.searchParams.has("no-cache");
   var cache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
   if (!cache) return run();
-  /* THE ANSWER IS A COPY OF A FACT, SO ITS KEY CARRIES THE FACT'S OWN GENERATION. Keyed on the path alone,
-     an answer outlived the document it was computed from: measured 2026-12-20, /version/alhayat-room/android
-     answered 1.5.49 for about fourteen minutes while versions.json named 1.5.50, and ?refresh=1 answered
-     1.5.50 immediately. The document names its generation, so the key does too: a regenerated document is a
-     different key, and the old answer is never handed to anyone again. Nothing is copied between the two
-     stores - the answer is still computed from the one document, it just cannot outlive it. */
-  var gen = "";
-  try {
-    var read = await documentRows(env, false);
-    if (read && read.ok && read.doc && read.doc.generated) gen = String(read.doc.generated);
-  } catch (e) {}
-  var key = new Request(url.origin + url.pathname + (gen ? "?docgen=" + encodeURIComponent(gen) : ""), { method: "GET" });
+  /* THE ANSWER MAY NOT OUTLIVE ITS MINUTE. Keyed on the path alone, an answer survived every regeneration
+     of the document it was computed from: measured 2026-12-20, /version/alhayat-room/android answered
+     1.5.49 for about fourteen minutes while versions.json named 1.5.50, and ?refresh=1 answered 1.5.50 at
+     once. So the key carries the minute it was computed in: a new minute is a new key, and the oldest
+     answer anyone can be handed is one minute old whatever the cache decides to do with its TTL.
+     A key built from the document's own generation would be tighter still, and it was the first attempt -
+     it cost a second document read on every request, which tests/dl-aggregate.mjs refused ("reads the
+     document exactly once (read 3)"). One read per request is the property this worker is built on, so the
+     bound is the clock rather than the document. */
+  var key = new Request(url.origin + url.pathname + "?minute=" + Math.floor(Date.now() / 60000), { method: "GET" });
   var served = refresh ? Promise.resolve(null) : cache.match(key).catch(function () { return null; });
   return served.then(function (hit) {
     if (hit) return hit;
