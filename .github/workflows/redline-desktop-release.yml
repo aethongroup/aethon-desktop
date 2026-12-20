@@ -211,6 +211,16 @@ jobs:
         working-directory: redline
       - name: Every language the desktop asks for is in the packaged app
         run: python3 redline/tools/i18n/release-gate.py --surface desktop --asar redline/dist/linux-unpacked/resources/app.asar
+      - name: The strings a person read and rejected do not come back
+        shell: bash
+        # The same list the Windows leg reads, on this leg's own tree. A gate on one leg tells you about a
+        # third of the problem: if 94 rejected strings can ship in the Windows build they can ship in the
+        # Linux and macOS ones, and the shipped 0.8.57 asar carries all 94 of them today.
+        run: node tools/release/i18n-known-wrong.mjs --table redline/src/ui/i18n-data.js --report
+      - name: One word may not do two jobs in a pack
+        shell: bash
+        # Report-only until its remaining hits are read, as on the Windows leg.
+        run: node tools/release/i18n-two-jobs.mjs --table redline/src/ui/i18n-data.js
       - name: Window dots are three, round, in order, physically left in Arabic, and all three work
         run: |
           sudo apt-get update -qq
@@ -297,6 +307,16 @@ jobs:
             test -f "$a" || { echo "::error::no packaged app at $a"; exit 1; }
             python3 redline/tools/i18n/release-gate.py --surface desktop --asar "$a"
           done
+      - name: The strings a person read and rejected do not come back
+        shell: bash
+        # The same list the Windows leg reads, on this leg's own tree. A gate on one leg tells you about a
+        # third of the problem: if 94 rejected strings can ship in the Windows build they can ship in the
+        # Linux and macOS ones, and the shipped 0.8.57 asar carries all 94 of them today.
+        run: node tools/release/i18n-known-wrong.mjs --table redline/src/ui/i18n-data.js --report
+      - name: One word may not do two jobs in a pack
+        shell: bash
+        # Report-only until its remaining hits are read, as on the Windows leg.
+        run: node tools/release/i18n-two-jobs.mjs --table redline/src/ui/i18n-data.js
       - name: Hand the macOS images to the release job
         working-directory: redline
         shell: bash
