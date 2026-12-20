@@ -461,3 +461,22 @@ jobs:
         # The half that survives the next workflow: a run that never called the guard cannot report
         # success, because this step asks for the marker the guard leaves and exits 3 without it.
         run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
+
+  # THE APP LEADS AND THE SITE FOLLOWS. The web deploy now holds itself while a cut is in flight, so a fix
+  # pushed during a cut - his emblem, his search removal - would sit unpublished until somebody happened to
+  # push again. The cut is the event that releases the hold, so the cut asks for the deploy: same direction of
+  # travel as the hold, and nobody has to remember. needs: publish, so this cannot fire for a cut that failed
+  # to publish anything; the deploy reads the tree on main when it runs, which is the tree the cut built from.
+  follow-up:
+    needs: [publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ask the room's site to carry what this cut just published
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/alhayat-room-web-deploy.yml/dispatches" \
+            -f ref=main -f "inputs[reason]=the cut published ${{ inputs.version }}; the site follows the app" >/dev/null
+          echo "dispatched the room web deploy after publishing ${{ inputs.version }}"
