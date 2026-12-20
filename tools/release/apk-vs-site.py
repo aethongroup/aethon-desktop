@@ -522,12 +522,10 @@ def self_test():
         # that passes against a script whose refusal is gone was never testing the refusal.
         neutered = os.path.join(tmp, 'neutered.py')
         src = open(os.path.abspath(__file__), encoding='utf-8').read()
-        stripped = src.replace("""    if o == 'behind':
-        print('BEHIND: %s packages""", """    if o == 'behind':
-        print('BEHIND: %s packages""").replace(
-            """              'since %s is on the web and not in this APK.' % (label, P, pver, S, sver, S))
+        stripped = src.replace(
+            """is on the web and not in this APK.' % (label, apk_say, site_say, S))
         return 1""",
-            """              'since %s is on the web and not in this APK.' % (label, P, pver, S, sver, S))
+            """is on the web and not in this APK.' % (label, apk_say, site_say, S))
         return 0""")
         open(neutered, 'w', encoding='utf-8').write(stripped)
         _, nfailed = suite(neutered, tmp)
@@ -762,14 +760,24 @@ def main():
         return 0
 
     o = order(pver, sver)
+    # THE SENTENCE NAMES TWO DIFFERENT THINGS, because it used to name them as one. It read
+    # "packages 5.162.7 (version v1409286)", which looks like an app version beside a build id and was read
+    # that way more than once. The pair being compared here is the ARTIFACT'S PAGE BUILD against the SITE'S
+    # PAGE BUILD; the versions beside them are the site versions those builds belonged to, and the APK's own
+    # versionName and versionCode are a third thing that this comparison never touched. Printed separately so
+    # a reader can tell which number they are being asked to change.
+    apk_vn = pids.get('versionName') or pids.get('version') or 'unread'
+    apk_vc = pids.get('versionCode') or 'unread'
+    apk_say = 'the APK is versionName %s / versionCode %s and its page build is %s (site version %s)' % (
+        apk_vn, apk_vc, P, pver or 'unstated')
+    site_say = 'the site serves page build %s (site version %s)' % (S, sver or 'unstated')
     if o == 'behind':
-        print('BEHIND: %s packages %s (version %s) and the site serves %s (version %s). Everything shipped '
-              'since %s is on the web and not in this APK.' % (label, P, pver, S, sver, S))
+        print('BEHIND: %s: %s; %s. The page builds are the pair compared here - everything shipped since %s '
+              'is on the web and not in this APK.' % (label, apk_say, site_say, S))
         return 1
     if o == 'ahead':
-        print('AHEAD: %s packages %s (version %s) and the site still serves %s (version %s). This APK '
-              'carries a build the site does not serve yet - a legitimate ship order, printed so nobody '
-              'reads it as in step.' % (label, P, pver, S, sver))
+        print('AHEAD: %s: %s; %s. This APK carries a page build the site does not serve yet - a legitimate '
+              'ship order, printed so nobody reads it as in step.' % (label, apk_say, site_say))
         return 0
     print('BEHIND (order unreadable, version not bumped): %s packages %s and the site serves %s, and both '
           'say version %s. A new build shipped under an unchanged version, so nothing downstream can tell '
