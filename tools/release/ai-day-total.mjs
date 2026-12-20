@@ -29,6 +29,66 @@ const TOKEN_FILE = opt('token-file', '');
 const ACCOUNT = opt('account', '958e5017e0e74e6858938ea978382ae9');
 const DAY = opt('day', new Date().toISOString().slice(0, 10));
 const OUT = opt('out', 'tools/ci/ai-day-total.jsonl');
+/* The endpoint is a flag and not an environment variable for the same reason the token is a file: what this
+   reads should be written down in the command that ran it. It exists so the refusal below can be proved by a
+   stub that answers a refusal, rather than by pointing at the real account and hoping. */
+const ENDPOINT = opt('endpoint', 'https://api.cloudflare.com/client/v4/graphql');
+
+/* THE REFUSALS, EACH WITH A CASE THAT MAKES IT FIRE. This file was written with four refusals and no case for
+   any of them, and the push-path audit named it: a refusal nobody has seen fire is a sentence, not a gate. The
+   cases run this same file as a child process, so what is proved is the exit code and the sentence a caller
+   actually gets - not a function called directly.
+   CASES_DECLARED is what this file claims to prove; the run prints what it ran, and the two are compared here
+   as well as by the tree's own lint, so a case that stops running cannot quietly leave the count behind. */
+const CASES_DECLARED = 4;
+
+if (argv.includes('--self-test')) {
+  const { spawn } = await import('node:child_process');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const http = await import('node:http');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-day-total-'));
+  const empty = path.join(dir, 'empty');
+  fs.writeFileSync(empty, '');
+  const tok = path.join(dir, 'tok');
+  fs.writeFileSync(tok, 'not-a-token');
+  let cases = 0;
+  /* ASYNCHRONOUS ON PURPOSE. execFileSync blocks the event loop, and one of the cases is answered by a stub
+     server living in this very process - so the synchronous version deadlocked for its full 30 s timeout and
+     reported a failure that was the harness, not the file. A self-test that cannot be answered by its own
+     fixture proves nothing about the file. */
+  const run = (args) => new Promise((ok) => {
+    const ch = spawn(process.execPath, [new URL(import.meta.url).pathname, ...args], { stdio: ['ignore', 'pipe', 'pipe'] });
+    let out = '';
+    ch.stdout.on('data', (d) => { out += d; });
+    ch.stderr.on('data', (d) => { out += d; });
+    ch.on('close', (code) => ok({ code: code == null ? -1 : code, out }));
+  });
+  const check = async (name, args, wantCode, wantText) => {
+    const r = await run(args);
+    const ok = r.code === wantCode && r.out.includes(wantText);
+    /* the words "self-test:" are load-bearing: the tree's coverage lint counts a case by the shape of the line
+       that reports it, and a case it cannot see is a case that does not exist to it. */
+    console.log(`${ok ? 'PASS' : 'FAIL'} self-test: ${name} -> exit ${r.code}${ok ? '' : `, wanted ${wantCode} and "${wantText}"`}`);
+    if (ok) cases += 1;
+  };
+  await check('no --token-file is refused', ['--day', '2026-12-20'], 2, '--token-file is required');
+  await check('a day that is not YYYY-MM-DD is refused', ['--token-file', tok, '--day', '2026-12-20T00:00'], 2, '--day must be YYYY-MM-DD');
+  await check('an empty token file is refused', ['--token-file', empty], 2, 'is empty, so no total was read');
+  /* the one that needs a server: a stub that answers 403 with a GraphQL authz error, which is the shape the
+     Pages deploy token really returns for this dataset. */
+  const stub = http.createServer((req, res) => {
+    res.writeHead(403, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ errors: [{ message: 'not authorized for that account', extensions: { code: 'authz' } }] }));
+  });
+  await new Promise((ok) => stub.listen(0, '127.0.0.1', ok));
+  const port = stub.address().port;
+  await check('a token without analytics read is COULD-NOT-RUN, not a zero', ['--token-file', tok, '--endpoint', `http://127.0.0.1:${port}/graphql`], 3, 'COULD-NOT-RUN');
+  await new Promise((ok) => stub.close(ok));
+  fs.rmSync(dir, { recursive: true, force: true });
+  console.log(`CASES RUN: ${cases} of ${CASES_DECLARED}`);
+  process.exit(cases === CASES_DECLARED ? 0 : 1);
+}
 
 if (!TOKEN_FILE) {
   console.error('FAIL: --token-file is required. The token is never taken from the environment or a flag value.');
@@ -51,13 +111,24 @@ const query = `query($account: String!, $day: Date!) {
       count sum { totalNeurons } dimensions { modelId }
     } } } }`;
 
-const r = await fetch('https://api.cloudflare.com/client/v4/graphql', {
-  method: 'POST',
-  headers: { Authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-  body: JSON.stringify({ query, variables: { account: ACCOUNT, day: DAY } }),
-  signal: AbortSignal.timeout(30000)
-});
-const body = await r.json().catch(() => null);
+/* A TIMEOUT IS NOT A VERDICT. This used to be a bare await: a slow or unreachable endpoint threw a
+   DOMException out of the file with exit 1, which reads exactly like a defect in the tree and says nothing
+   about the day. The abort is caught with the same words as a refused read, because it is the same fact -
+   the number was not read. */
+let r, body;
+try {
+  r = await fetch(ENDPOINT, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ query, variables: { account: ACCOUNT, day: DAY } }),
+    signal: AbortSignal.timeout(30000)
+  });
+  body = await r.json().catch(() => null);
+} catch (e) {
+  const why = (e && e.name === 'TimeoutError') ? 'the endpoint did not answer within 30 s' : String((e && e.message) || e);
+  console.error(`COULD-NOT-RUN: the account's AI spend for ${DAY} was not read - ${why}`);
+  process.exit(3);
+}
 if (!r.ok || !body || !body.data) {
   const err = body && body.errors && body.errors[0];
   /* A token without analytics read answers authz, not an empty day: saying "0 neurons" there would be the
