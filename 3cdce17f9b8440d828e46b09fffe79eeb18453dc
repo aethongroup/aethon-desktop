@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-20T04:09:22Z
+commit: 3cdce17f9b8440d828e46b09fffe79eeb18453dc
+branch: push-gates
+reason: no named reds; rule change with both planted directions proved
+rules the gate reported: nothing: the gate reported no failing rule when it was bypassed
