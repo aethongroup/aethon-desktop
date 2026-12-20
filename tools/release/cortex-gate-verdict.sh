@@ -131,7 +131,24 @@ for i in $(seq 1 90); do
   READ=$(gh run view "$GATE_ID" --json status,conclusion --jq '.status + " " + (.conclusion // "")' || echo "unknown ")
   case "$READ" in
     "completed success") echo "PASS: the device gate is green for this APK (run $GATE_ID)"; exit 0 ;;
-    completed*) echo "FAIL: the device gate did not pass (run $GATE_ID: $READ). Nothing is published from a build the gate has judged and refused, and a gate that could not run is not a pass either - a person who decides otherwise writes the reason into the release body."; exit 1 ;;
+    completed*)
+      # A GATE THAT COULD NOT MEASURE IS NOT A GATE THAT REFUSED. Measured 2026-12-20 on CORTEX 5.87.9:
+      # the gate's own rows read "failures: 0, not measured: 3" and the instrument underneath was broken -
+      # "Unable to connect to adb daemon on port: 5037", adb exiting 1 twice - yet this line called it a
+      # failure, so a dead emulator was indistinguishable from an APK that drew wrong. The refusal stands
+      # either way, because publishing on an unmeasured build is not acceptable; what changes is the
+      # sentence, so nobody spends an hour hunting a drawing bug that was an adb daemon.
+      WHY=$(gh run view "$GATE_ID" --log-failed 2>/dev/null \
+              | grep -viE '^deploy|^release' \
+              | grep -iE 'COULD-NOT-RUN|could not be measured|Unable to connect to adb|adb.*failed with exit code|adb daemon|no devices?|device offline' \
+              | head -1 | sed -E 's/^.*[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z ?//' || true)
+      if [ -n "$WHY" ]; then
+        echo "COULD-NOT-MEASURE: the device gate (run $GATE_ID) ended '$READ' and the instrument it needed did not work, so this APK was never judged: $WHY"
+        echo "  Nothing may publish from an unmeasured build. This is not a refusal - the gate never got to"
+        echo "  look at the APK - so the next step is another dispatch, not a fix to the product."
+        exit 3
+      fi
+      echo "FAIL: the device gate did not pass (run $GATE_ID: $READ). Nothing is published from a build the gate has judged and refused, and a gate that could not run is not a pass either - a person who decides otherwise writes the reason into the release body."; exit 1 ;;
   esac
   sleep 20
 done
