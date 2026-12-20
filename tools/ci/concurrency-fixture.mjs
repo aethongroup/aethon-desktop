@@ -157,7 +157,7 @@ if (!wfGroup) { console.error('COULD-NOT-RUN: downloads-page.yml has no workflow
 // declaration against the run. It is not the number of refusal sites - a refusal is a line that can say
 // FAIL, a case is one property proved - and two of the properties here would still be proved if the file
 // printed no FAIL line at all.
-const CASES_DECLARED = 10;
+const CASES_DECLARED = 15;
 const problems = [];
 let casesRun = 0;
 const say = (ok, msg) => {
@@ -168,10 +168,10 @@ const say = (ok, msg) => {
 
 // 1. the key, read from the file and evaluated for the event shapes it has to tell apart
 const keyFor = (ctx) => keyExpr(wfGroup, ctx);
-const base = { github: { workflow: 'Downloads page', event: {} }, inputs: {} };
-const sameReleaseA = keyFor({ ...base, github: { ...base.github, event: { release: { tag_name: 'ident-android-v2.2.44' } } } });
-const sameReleaseB = keyFor({ ...base, github: { ...base.github, event: { release: { tag_name: 'ident-android-v2.2.44' } } } });
-const otherRelease = keyFor({ ...base, github: { ...base.github, event: { release: { tag_name: 'ident-android-v2.2.45' } } } });
+const base = { github: { workflow: 'Downloads page', event_name: 'release', event: {} }, inputs: {} };
+const sameReleaseA = keyFor({ ...base, github: { ...base.github, event_name: 'release', event: { release: { tag_name: 'ident-android-v2.2.44' } } } });
+const sameReleaseB = keyFor({ ...base, github: { ...base.github, event_name: 'release', event: { release: { tag_name: 'ident-android-v2.2.44' } } } });
+const otherRelease = keyFor({ ...base, github: { ...base.github, event_name: 'release', event: { release: { tag_name: 'ident-android-v2.2.45' } } } });
 // The key was actually evaluated. Every property below compares keys, so a reader that could not substitute
 // left the literal text in place and made every arrival look like every other one - the 2026-12-16 shape,
 // where three properties failed about a key the fixture had never read. A key that still holds the dollar
@@ -184,7 +184,7 @@ say(sameReleaseA !== otherRelease, `two arrivals for different releases do not (
 //    second. This is the 2026-12-14 timeline in miniature.
 const burst = ['2.2.44', '2.2.45', '2.2.46', '2.2.47', '2.2.48', '2.2.49'].map((tag, i) => ({ id: `run${i + 1}`, tag, at: i * 60000 }));
 const oneBucket = simulate(burst, () => 'Downloads page-deploy');
-const namedKey = simulate(burst, (a) => keyFor({ ...base, github: { ...base.github, event: { release: { tag_name: `ident-android-v${a.tag}` } } } }));
+const namedKey = simulate(burst, (a) => keyFor({ ...base, github: { ...base.github, event_name: 'release', event: { release: { tag_name: `ident-android-v${a.tag}` } } } }));
 const cancelledIn = (r) => r.log.filter((l) => l.includes(': cancelled pending')).length;
 // The starvation signature is the cancellation, not the count of completions: the run that finishes before
 // the burst ends is the one that started first, and the last pending run still finishes afterwards. What
@@ -205,6 +205,32 @@ say(startB > finishA && startB !== -1, `two releases deploying do not race: the 
 
 // 4. and the setting that caused the starvation is still off
 say(/^false$/i.test(String(wfCancel)), `cancel-in-progress is still ${wfCancel}`);
+
+// 3b. A PUSH IS ITS OWN ARRIVAL AND MUST NOT EVICT ANOTHER PUSH. Measured 2026-12-20: three push arrivals
+//     in twelve minutes - 50661801869 (18:15:05Z), 50663137586 (18:27:23Z) and 50662584409 (18:22:08Z) - all
+//     cancelled while pending with zero jobs, because a push has no release tag and so every push landed in the
+//     one 'shared' group. Nothing regenerated the page from 18:12Z, and the retired Al-Hayat entry stayed on it.
+//     The comment above the key already claimed pushes got their own group; the expression did not implement it,
+//     which is why these cases exist now: the fixture was written to the comment, not to the code.
+const pushCtx = (sha) => ({ ...base, github: { ...base.github, event_name: 'push', event: {}, sha } });
+const pushA = keyFor(pushCtx('aaaa1111'));
+const pushAagain = keyFor(pushCtx('aaaa1111'));
+const pushB = keyFor(pushCtx('bbbb2222'));
+say(pushA !== pushB, `two pushes on different trees do not share a group (${pushA} vs ${pushB})`);
+say(pushA === pushAagain, `two arrivals for the same push share a group (${pushA})`);
+say(pushA !== sameReleaseA, `a push and a release do not share a group (${pushA} vs ${sameReleaseA})`);
+const pushBurst = [{ id: 'push1', sha: 's1', at: 0 }, { id: 'push2', sha: 's2', at: 60000 }, { id: 'push3', sha: 's3', at: 120000 }];
+const pushSim = simulate(pushBurst, (a) => keyFor(pushCtx(a.sha)));
+say(cancelledIn(pushSim) === 0 && pushSim.finished.length === pushBurst.length,
+    `three pushes in four minutes cancel nothing and all three regenerate (cancelled ${cancelledIn(pushSim)}, finished ${pushSim.finished.length} of ${pushBurst.length})`);
+
+// 3c. ... and a push and a release still cannot deploy at the same time, because the deploy bodies keep the
+//     constant group. Separate workflow keys must not become two workers replacing the page underneath each other.
+const mixed = [{ id: 'pushDeploy', at: 0 }, { id: 'releaseDeploy', at: 30000 }];
+const mixedSim = simulate(mixed, () => 'edge-deploy');
+const startRel = mixedSim.log.findIndex((l) => l.startsWith('releaseDeploy: started'));
+const finishPush = mixedSim.log.findIndex((l) => l.startsWith('pushDeploy: finished'));
+say(startRel > finishPush && startRel !== -1, `a push deploy and a release deploy do not race: the second starts only after the first finishes (${mixedSim.log.join(' | ')})`);
 
 // Counted where the cases run, not read off the declaration: a declaration is a claim about the file and
 // the counter is what happened. The last case is the check on that pair, so a case added without the

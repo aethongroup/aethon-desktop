@@ -132,6 +132,14 @@ def main():
     SLUG.clear(); SLUG.update({p: p for p in feed_rows})
     print(f"EXPECTED: {len(EXPECTED)} of {len(feed_rows)} feed product(s) must have a page row | "
           f"{len(NOT_ON_PAGE)} excluded with a reason")
+    # WHAT THIS CHECK DOES NOT COVER, SAID OUT LOUD. On 2026-12-20 it was green while the served page still
+    # carried the retired Al-Hayat 2.7.14 APK and the 2.6.24 desktop set - because "alhayat" is one of the
+    # excluded keys, so the page row it kept was never in the expected set and its absence was never in
+    # question either. A green that a reader can mistake for coverage of the defect just found is worse than
+    # no green at all, so the excluded products are named in the output and the verdict says what it is not.
+    print(f"COVERAGE: this check is not evidence about the {len(NOT_ON_PAGE)} product(s) it excludes by design - "
+          f"{', '.join(sorted(NOT_ON_PAGE))}. A page that still carries a retired entry for one of them, or "
+          f"drops one of them, is outside this check either way.")
 
     # Equality, not containment, and nothing else. "alhayat" is inside "alhayatroom", so a substring
     # test lets the Al-Hayat Room row stand in for the Al-Hayat row: if the Al-Hayat row vanished this
@@ -246,6 +254,8 @@ def main():
         return 3
     print(f"OK {len(shown)} of {len(EXPECTED)} product rows present, every advertised product's version "
           f"document answers clean, {len(feed_rows)} product(s) with build rows in the feed")
+    print(f"     this green covers the {len(EXPECTED)} advertised product(s) only; the {len(NOT_ON_PAGE)} named in "
+          f"COVERAGE are not judged by it")
     return 0
 
 

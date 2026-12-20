@@ -265,11 +265,22 @@ concurrency:
   # and its own question, so it gets its own group: nothing evicts it, and the "One generation at a time" step
   # in the decide job serialises the generations so they still do not run at once. Releases and dispatches keep
   # the shared key, because two arrivals about the same release are the same page and superseding is right there.
+  # A PUSH IS KEYED ON ITS OWN TREE, BECAUSE THE COMMENT ABOVE CLAIMED IT AND THE EXPRESSION DID NOT DO IT.
+  # Measured 2026-12-20: 50661801869 (push, 18:15:05Z), 50662584409 (push, 18:22:08Z) and 50663137586 (push,
+  # 18:27:23Z) were all cancelled while pending with zero jobs - a push carries no release tag, so every push
+  # fell into the one 'shared' group and each arrival evicted the one waiting there. The page did not regenerate
+  # from 18:12Z, and the retired Al-Hayat entry stayed on it while the fix sat in the tree. Three arrivals that
+  # each ran zero steps is worse than a slow queue: the queue finishes. tools/ci/concurrency-fixture.mjs now has
+  # the push-versus-push cases and they were red against the old key before this line changed.
+  # The deploy jobs still hold the constant edge-deploy and deploy-datumhq groups, so a push deploy and a release
+  # deploy still queue behind each other rather than replacing the page underneath one another - separate keys
+  # here must not become two workers writing the same project at once, which is the 2026-12-17 red this whole
+  # block exists to prevent.
   # A dispatch got its own group on 2026-12-19 for the same reason as a push, after two of mine - 50478049139 and
   # 50478206476 - were cancelled while pending with zero jobs, which is a hand asking for a deploy and being told
   # nothing happened. The generations still serialise: the "One generation at a time" step in the decide job is
   # what queues them now, not the concurrency group.
-  group: ${{ github.workflow }}-${{ inputs.full_release_list == 'true' && 'full-read' || (github.event.release.tag_name || 'shared') }}
+  group: ${{ github.workflow }}-${{ inputs.full_release_list == 'true' && 'full-read' || (github.event_name == 'release' && github.event.release.tag_name || (github.event_name == 'push' && format('push-{0}', github.sha) || 'shared')) }}
   cancel-in-progress: false
 
 env:
