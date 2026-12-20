@@ -177,8 +177,10 @@ window.WS = (() => {
        editor's wiring opened files()[0] after the tab had already been drawn - which is how two frames came out
        saying «مفيش ملف مفتوح» in the tab and «اختار ملف من عمود الملفات» in the hint while main.js sat on screen.
        A student should never have to work out which part of the card is telling the truth. */
-    let active = s.active && node(s.active) ? s.active : null;
-    if (!active && files().length) { active = files()[0].p; s.active = active; }
+    /* NOTHING IS OPEN MEANS NOTHING IS OPEN. An earlier version of this line adopted files()[0] whenever no tab
+       was active, which is how a card ended up with an empty tab row and a file's code in the editor: the tab set
+       is what "open" means, and a file that exists on disk is not an open file. */
+    const active = s.active && node(s.active) && s.tabs.indexOf(s.active) >= 0 ? s.active : null;
     const tabs = s.tabs.filter((p) => node(p)).map((p) => {
       const on = p === active ? " on" : "";
       const name = p.split("/").pop();
