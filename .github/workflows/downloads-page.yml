@@ -323,6 +323,7 @@ jobs:
           node-version: '22'
 
       - name: One generation at a time - queue behind any run already in flight
+        id: queue
         # Queue, do not cancel. cancel-in-progress is already false in this file, and that protects the RUNNING
         # run; it does not stop a new arrival from taking the single pending slot in the group and cancelling
         # the run that was waiting there. Measured 2026-12-19: four arrivals in ten minutes, three cancelled,
@@ -343,14 +344,33 @@ jobs:
           # seconds is enough for a sibling to register, and it costs a queued run almost nothing.
           sleep 15
           while :; do
-            others=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml --limit 20 \
-              --json databaseId,status \
-              --jq "[.[] | select(.status==\"in_progress\") | select(.databaseId < $self)] | length" 2>/dev/null || echo unreadable)
-            if [ "$others" = "unreadable" ]; then
-              echo "COULD-NOT-RUN: the run list could not be read, so whether another generation is in flight was not measured. Going ahead: this arrival is not the one that stops the feed."
+            if ! gh run list --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml --limit 20 \
+                 --json databaseId,status,event > /tmp/generation-queue-runs.json 2>/tmp/generation-queue.err; then
+              echo "COULD-NOT-RUN: the run list could not be read ($(tail -1 /tmp/generation-queue.err 2>/dev/null || echo no reason given)), so whether another generation is in flight was not measured. Going ahead: this arrival is not the one that stops the feed."
               break
             fi
-            [ "$others" = "0" ] && break
+            # THE DECISION LIVES IN tools/ci/generation-queue.py, WITH ITS OWN FIXTURE. It was four lines of jq
+            # here, and it counted a run parked in this step as a generation in flight - measured 2026-12-20
+            # 19:00Z, five runs of this workflow in flight at once, three of them waiting here and holding a
+            # runner while generating nothing, each with a twenty-minute deadline to drain by. A gate that
+            # cannot tell the state it guards from the state of waiting for it is the same defect as a stale
+            # page accusing a router it never asked.
+            verdict=$(python3 tools/ci/generation-queue.py --self "$self" --event "$GITHUB_EVENT_NAME" \
+              --runs-json /tmp/generation-queue-runs.json 2>/tmp/generation-queue.err) || verdict=go
+            case "$verdict" in
+              superseded*)
+                # MAIN IS LINEAR, SO AN OLDER PUSH'S TREE IS CONTAINED IN A NEWER ONE AND ITS GENERATION IS
+                # WASTED WORK, NOT WORK THAT MUST HAPPEN. Do not turn this back into a queue: a queue here
+                # spends a runner per arrival to generate a page a newer tree is already generating. A
+                # release is never superseded - a tag is a deliberate act and two tags are never the same work.
+                echo "SUPERSEDED: run(s) ${verdict#superseded } are newer pushes already in flight, and a newer push's tree contains this one. This run generates nothing; the newer run answers for this tree."
+                echo "superseded=true" >> "$GITHUB_OUTPUT"
+                exit 0
+                ;;
+              go) break ;;
+              wait*) : ;;
+              *) break ;;
+            esac
             if [ "$(date +%s)" -ge "$deadline" ]; then
               echo "another generation was still running after $(( QUEUE_WAIT_SECONDS / 60 )) minutes: going ahead, because a run that never decides is worse than two that do"
               break
@@ -365,7 +385,7 @@ jobs:
         # Only the 30-minute sweep takes this path. A release, a dispatch and the daily clock all have
         # work to do regardless, and the daily clock in particular exists to notice a release that was
         # pulled, which never changes the feed.
-        if: github.event.schedule == '*/30 * * * *'
+        if: steps.queue.outputs.superseded != 'true' && github.event.schedule == '*/30 * * * *'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -394,7 +414,7 @@ jobs:
           fi
 
       - name: The visibility answers an earlier run already read
-        if: steps.sweep.outputs.behind != 'false'
+        if: steps.queue.outputs.superseded != 'true' && steps.sweep.outputs.behind != 'false'
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/visibility.json
@@ -402,6 +422,7 @@ jobs:
           restore-keys: |
             visibility-
       - name: Lay out the generated tree
+        if: steps.queue.outputs.superseded != 'true'
         # downloads/ is not in the repository. The page is generated here and thrown away after the
         # deploy, and the only file that has to be present before the generator runs is the mirror's own
         # worker. On 2026-12-12 a committed downloads/ tree let a manual deploy publish the previous
@@ -417,7 +438,7 @@ jobs:
           ls -l downloads/
 
       - name: Generate the feed without touching a single download link
-        if: steps.sweep.outputs.behind != 'false'
+        if: steps.queue.outputs.superseded != 'true' && steps.sweep.outputs.behind != 'false'
         env:
           # RELEASE_TOKEN, not the job token, because this reads releases in repositories this run does not own.
           # Measured 2026-12-19 on the lucid-android-v1.10.78 tag push (run 50501079729): the generator refused with
@@ -443,6 +464,7 @@ jobs:
       # CSS rule inside a JavaScript string took a shell page down to a wallpaper and a clock and it served for
       # over an hour. This runs on the generated tree, before the deploy job reads it.
       - name: The generated page's own inline scripts parse
+        if: steps.queue.outputs.superseded != 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -451,7 +473,7 @@ jobs:
 
       - name: Is the live feed behind this one?
         id: cmp
-        if: steps.sweep.outputs.behind != 'false'
+        if: steps.queue.outputs.superseded != 'true' && steps.sweep.outputs.behind != 'false'
         run: |
           set -euo pipefail
           # Compare what a visitor actually downloads, not the feed's provenance. `generated` is a
