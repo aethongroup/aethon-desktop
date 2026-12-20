@@ -187,15 +187,26 @@ async function groqCall(env, messages, max) {
 /* The badge is the last thing a person sees when nothing answered, so it says when to come back
    rather than showing a spinner with no end. Gemini's daily quota resets at midnight Pacific (10:00
    Cairo), Workers AI's free allocation at midnight UTC (02:00 Cairo); a hop's own Retry-After wins. */
-function chatBadge(ar, retrySeconds) {
+function chatBadge(ar, retrySeconds, attempted) {
   /* "The assistant is busy" blamed the person's timing for our own timeout. If a provider actually
      reported a quota, the wait is real and it is named; if every hop merely ran out of time, there is
-     nothing to wait for and the badge says so. */
+     nothing to wait for and the badge says so.
+
+     And a badge that says the answer took too long when nothing was attempted is a lie about what
+     happened: on 2026-12-20 every hop was breaker-open at once, the chain tried nothing, and the app
+     told the person to wait for time that was never spent. That case says no model could be reached. */
   const mins = retrySeconds ? Math.max(1, Math.round(retrySeconds / 60)) : 0;
-  const en = mins ? 'The answer took too long, and a provider is out of quota. Try again in about ' + mins + ' minute' + (mins === 1 ? '' : 's') + '.'
-                  : 'The answer took too long. Try again.';
-  const arT = mins ? 'الإجابة اتأخرت، ومزوّد الخدمة خلص حصته. جرّب تاني بعد ' + mins + ' دقيقة.'
-                   : 'الإجابة اتأخرت. جرّب تاني.';
+  let en, arT;
+  if (!attempted) {
+    en = 'No model could be reached just now. Try again in a moment.';
+    arT = 'مفيش موديل ردّ دلوقتي. جرّب تاني بعد لحظة.';
+  } else if (mins) {
+    en = 'The answer took too long, and a provider is out of quota. Try again in about ' + mins + ' minute' + (mins === 1 ? '' : 's') + '.';
+    arT = 'الإجابة اتأخرت، ومزوّد الخدمة خلص حصته. جرّب تاني بعد ' + mins + ' دقيقة.';
+  } else {
+    en = 'The answer took too long. Try again.';
+    arT = 'الإجابة اتأخرت. جرّب تاني.';
+  }
   return jsonReply(ar ? arT : en, 'badge', 'answer_timeout', retrySeconds || 0);
 }
 
@@ -655,7 +666,7 @@ async function brain(env, body, ctx) {
     states[pick] = null;
   }
   if (voice && hard && !reasonAllowed) skipped.push('workersai-reason pool-floor ' + neuronsToday + '/' + NEURON_POOL);
-  let retryAfter = 0;
+  let retryAfter = 0, attempted = 0;
   for (let n = 0; n < hops.length; n++) {
     const hop = hops[n], hopIndex = n + 1;
     const st = states[n];
@@ -670,6 +681,7 @@ async function brain(env, body, ctx) {
       continue;
     }
     const hopBudget = Math.min(st && st.n ? FAILING_HOP_DEADLINE : (voice ? HOP_DEADLINE_VOICE : HOP_DEADLINE), left - reserve);
+    attempted++;
     const tp = Date.now();
     try {
       const r = await timeout((async () => {
@@ -744,7 +756,7 @@ async function brain(env, body, ctx) {
     }
   }
   /* Nothing answered. Say so and say when to come back - never a spinner without a deadline. */
-  return chatBadge(/[\u0600-\u06FF]/.test(String(lastU ? lastU.content : '')), retryAfter);
+  return chatBadge(/[\u0600-\u06FF]/.test(String(lastU ? lastU.content : '')), retryAfter, attempted);
 }
 
 
