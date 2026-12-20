@@ -11,13 +11,19 @@
 #   1  the feed answered something this publish cannot explain - a wrong pointer, or a dispatch that was
 #      refused. Red, because it is a fact.
 #   3  the feed could not be read at all. Red: a blind instrument has not answered the question.
-#   4  the feed is readable and still names an older release. The pointer is behind, which is lateness,
-#      not a wrong publish. GREEN, with "published, feed pending" in as many words.
+#   4  the feed is readable and still names an older release. The pointer is behind: not a wrong publish,
+#      and not a finished one. RED by default, because the release exists and nobody can install it yet.
 #
-# The fourth case is why this file exists. On 2026-12-16 LUCID 1.10.65's Windows leg published its exe,
-# asked the feed, waited the bound, and went red on "the feed ... was readable for 900s and did not carry
-# lucid-desktop-v1.10.65" while the release was public and correct. A person cannot act on late, and a red
-# nobody can act on is how a real one gets ignored.
+# Case 4 has been both ways, and the current rule is the second one. On 2026-12-16 LUCID 1.10.65's Windows
+# leg went red on lateness while the release was public and correct, so 4 was made green with "published,
+# feed pending" in as many words. Then on 2026-12-17, three publishes (1.1.7 against 1.1.6, 1.1.9 against
+# 1.1.8, 1.1.10 against 1.1.9) printed that notice, exited 0, and the run read as DONE while the route
+# still handed out the previous version - which is the worse failure of the two, because a green run stops
+# anyone looking. So 4 is red unless the lane says FEED_ACCEPT_BEHIND=1, and a lane that says it inherits
+# that decision for every cut after it.
+#
+# This header said "GREEN, with published, feed pending" until 2026-12-20, a day after the code changed
+# under it, and almahdy 1.0.32's publish went red while a reader of the header would have called it green.
 #
 # 4 means "behind" here and not gate-exit.sh's "not applicable": the two are different facts and the words
 # say which one this is. A caller that needs the gate contract for something else keeps gate-exit.sh.
