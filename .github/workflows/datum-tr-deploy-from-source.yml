@@ -1,0 +1,92 @@
+name: datum-tr deploys from its source, and answers a sentence after
+# The worker every product's build depends on had no deploy path: the source is aethongroup/majlis/datum-tr/
+# index.js, the deploy script in that tree was removed on 20 Dec, and nothing deployed the live script after
+# 19 Dec 11:31Z. It lives here because this repository's Actions actually run - majlis's do not; every run
+# there, this file's ancestors included, ends eight seconds after creation with no runner and an empty log.
+#
+# Two conditions, because this deploys the thing every product depends on:
+#   1. the door's own gate runs first, and a red gate stops the deploy - a worker that fails its own tests is
+#      not deployed over one that passes them;
+#   2. after the deploy the door is asked for a real translation with a fresh string, not a /health ping - a
+#      deploy that lands a worker which cannot answer a sentence is worse than no deploy at all.
+#
+# Dispatch only: the change that needs deploying is made in another repository, and a push there cannot reach
+# this file. Dispatch after changing datum-tr/index.js on majlis main.
+on:
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: 'majlis ref to deploy (empty = main)'
+        required: false
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: datum-tr-deploy-from-source
+  cancel-in-progress: false
+env:
+  ACCOUNT: 958e5017e0e74e6858938ea978382ae9
+  WORKER: datum-tr
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: The source tree, with the token this lane already holds
+        uses: actions/checkout@v4
+        with:
+          repository: aethongroup/majlis
+          token: ${{ secrets.RELEASE_TOKEN }}
+          ref: ${{ inputs.source_ref || '' }}
+          path: majlis
+
+      - name: Say which commit is being deployed
+        run: echo "deploying aethongroup/majlis@$(git -C majlis rev-parse HEAD) - $(git -C majlis log -1 --format=%s)"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: The door's own gate, before anything is deployed
+        run: |
+          set -euo pipefail
+          cd majlis
+          # Each file is the door's own claim about itself: the accounting, the privacy floor, and the gate
+          # that stops one caller taking the day. A red one here means the bytes about to be deployed are
+          # wrong, so the deploy does not happen.
+          node datum-tr/tests/gate.mjs
+          node datum-tr/tests/fixture.mjs
+          node datum-tr/tests/privacy.mjs
+          echo "gate green: the three files pass, so this tree may be deployed"
+
+      - name: Deploy the source, and read the module back
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          cd majlis
+          node datum-tr/deploy.mjs
+
+      - name: The door answers a sentence, not just /health
+        run: |
+          set -euo pipefail
+          # A fresh string, so a cache hit cannot stand in for a model call: the point of this step is that the
+          # deployed worker can still reach Workers AI and come back with a translation.
+          PROBE="notebook $RANDOM$RANDOM"
+          BODY=$(python3 -c 'import json,sys; print(json.dumps({"source":"en","target":"fr","strings":[sys.argv[1]],"product":"deploy-probe","purpose":"background"}))' "$PROBE")
+          CODE=$(curl -sS -o /tmp/tr.json -w '%{http_code}' -X POST "https://$WORKER.aethongroup.workers.dev/translate" \
+            -H 'content-type: application/json' -H 'x-aethon-product: deploy-probe' --data "$BODY" || echo 000)
+          echo "translate: http $CODE $(head -c 300 /tmp/tr.json)"
+          [ "$CODE" = "200" ] || { echo "FAIL: the deployed door answered $CODE to a real translation"; exit 1; }
+          python3 - <<'PY'
+          import json
+          d = json.load(open('/tmp/tr.json'))
+          out = ((d.get('results') or [{}])[0].get('out') or '').strip()
+          assert d.get('translated') == 1, 'the door did not translate the probe: %r' % (d,)
+          assert out, 'the door returned an empty translation'
+          print('the door answered with a translation:', repr(out))
+          PY
+          H=$(curl -sS -o /dev/null -w '%{http_code}' "https://$WORKER.aethongroup.workers.dev/health")
+          [ "$H" = "200" ] || { echo "FAIL: /health answered $H after a good translation"; exit 1; }
+          echo "health: $H, translation: ok - the deployed door is serving"
