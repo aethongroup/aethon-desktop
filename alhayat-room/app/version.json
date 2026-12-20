@@ -1,9 +1,9 @@
 {
-  "version": "1.5.50",
-  "webVersion": "1.5.50",
+  "version": "1.5.51",
+  "webVersion": "1.5.51",
   "date": "2026-12-20",
   "notes": {
-    "ar": "مسافة كروت المواد بقت ١٢ زي باقي الشاشة.",
-    "en": "The المواد cards now sit 12px apart, the same as the rest of the screen."
+    "ar": "نفس المسافات على كل الشاشات، مش على الغرفة بس.",
+    "en": "The same spacing scale on every screen, not only the room."
   }
 }

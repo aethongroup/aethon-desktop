@@ -1158,3 +1158,11 @@ html[data-theme="light"] .ws .ws-out pre{background:#F7FAFE}
 .ws .ws-toggle{display:flex;align-items:center;justify-content:space-between;width:100%;background:none;border:0;padding:10px 12px;color:var(--txt-70);font-family:inherit;font-size:11px;cursor:pointer}
 .ws .ws-toggle i{font-style:normal;font-size:12px;color:var(--txt-55)}
 .ws.collapsed .ws-body{display:none}
+
+/* THE SCALE HOLDS ON EVERY SCREEN. Measured at 390 on 1.5.50 after the scale landed: المواد and تقدمي put
+   their blocks 14px apart and الإعدادات put its cards 14px apart, because .cont carries a literal 14 and a
+   card that is a direct child of the view had none of the scale at all. These three rules put the top-level
+   blocks on --gap-sect and leave cards inside a section on --gap-card. */
+.view>.cont{margin-top:var(--gap-sect)}
+.view>.card{margin-top:var(--gap-sect)}
+.view>.card+.card{margin-top:var(--gap-card)}
