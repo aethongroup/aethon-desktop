@@ -158,7 +158,14 @@ def run_suite(path, timeout):
     if p.returncode == 0:
         return 0, said
     if p.returncode == 1:
-        return 1, said or (out[0].strip()[:200] if out else 'exited 1 with nothing printed')
+        # A TRACEBACK'S FIRST LINE SAYS NOTHING. This reported the first line that looked like a verdict,
+        # so a suite that died on an import reported "Traceback (most recent call last):" and stopped
+        # there - measured 2026-12-20, Hygiene full run 50595860202: "FAIL tools/release/frame-content.py:
+        # Traceback (most recent call last):" with the exception's own line, the one that names the missing
+        # module, never printed. The last line is carried too, and only when it differs.
+        first = said or (out[0].strip()[:200] if out else 'exited 1 with nothing printed')
+        last = out[-1].strip()[:200] if out else ''
+        return 1, first if (not last or last == first) else '%s ... %s' % (first, last)
     return 3, said or 'exited %d' % p.returncode
 
 
