@@ -5,3 +5,5 @@ node_modules/
 # local verification artefacts
 shots/
 *.log
+# the inbox's tree as build.sh copies it into the bundle: generated, like deploy/public
+deploy/maktab/
