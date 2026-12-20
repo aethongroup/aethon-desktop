@@ -301,7 +301,12 @@ if (!token && !has('--dry-run')) {
 if (entry.release_tag && !has('--force')) {
   const tag = String(entry.release_tag).replace(/\{(\w+)\}/g, (_, k) => values[k] ?? '');
   const d = await releaseGuard({ repo: entry.repo, tag, token, dryRun: has('--dry-run') });
-  if (d && d.act === 'skip') { say(`nothing dispatched: ${d.why} (${tag})`); process.exit(0); }
+  if (d && d.act === 'skip') {
+    // Say the numbers the tree carries beside the tag that stopped it. A skip that prints only "already public" cannot be
+    // told apart from a skip over a versionCode that was raised on its own, and that is the one case this guard cannot see.
+    say(`nothing dispatched: ${d.why} (${tag}); the tree says version ${values.version}, versionCode ${values.versionCode || '(none)'}`);
+    process.exit(0);
+  }
   if (d && d.act === 'refuse') refuse(`REFUSED: ${d.why}. Nothing was dispatched.`);
   if (d) say(`${d.why}; dispatching`);
 }

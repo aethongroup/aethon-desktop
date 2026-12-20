@@ -1,5 +1,5 @@
 {
-  "_note": "Every product's Android cut, in one table, so the cut can be dispatched by the payload deploy that makes it necessary instead of by a person who remembers. tools/release/dispatch-apk-cut.mjs reads this and nothing else: a product named here with a values template can be dispatched, a product named with 'needs' is refused by name with what it is missing, and a product not named at all is refused as unmapped. Nothing here is derived at read time from a workflow file, because a table that guesses another workflow's inputs is the same defect as a pin that keeps its own copy of a rule. release_tag is the guard that keeps this from dispatching on every push: when that tag is already a public release, the app already follows the payload and nothing is dispatched. A product with no release_tag is dispatched every time its deploy calls this, which is why the field is named per product rather than assumed.",
+  "_note": "Every product's Android cut, in one table, so the cut can be dispatched by the payload deploy that makes it necessary instead of by a person who remembers. tools/release/dispatch-apk-cut.mjs reads this and nothing else: a product named here with a values template can be dispatched, a product named with 'needs' is refused by name with what it is missing, and a product not named at all is refused as unmapped. Nothing here is derived at read time from a workflow file, because a table that guesses another workflow's inputs is the same defect as a pin that keeps its own copy of a rule. release_tag is the guard that keeps this from dispatching on every push: when that tag is already a public release, the app already follows the payload and nothing is dispatched. A product with no release_tag is dispatched every time its deploy calls this, which is why the field is named per product rather than assumed. A product's release_tag guard reads the release, not the route: the route can be an edge copy minutes old, and a second cut for a build that is already published is the noise this guard exists to prevent. Its limit is named where it bites: a versionCode raised on its own, with no payload change, does not run a deploy at all, so nothing dispatches either way - that re-cut stays a hand action and the skip line prints the code it read so a person can see it.",
   "products": {
     "eon": {
       "repo": "aethongroup/aethon-desktop",
@@ -128,14 +128,10 @@
         "repo": "aethongroup/forge",
         "workflow": "deploy.yml"
       },
-      "values": {
-        "version": "{version}",
-        "version_code": "{versionCode}",
-        "publish": "true",
-        "gate": "true"
-      },
-      "note": "Its cut takes version, version_code, publish and whether to run the gate, and FORGE's tree carries all four the same way EON's does. Ready to wire as soon as its deploy calls this script; the gate stays on.",
-      "release_tag": "forge-android-v{version}"
+      "note": "Its cut takes version, version_code, publish and whether to run the gate, and the tree carries only the version: aethongroup/forge's VERSION is the string 1.0.47 and no file in that repository holds a versionCode (searched, 0 hits). So the code is the caller's value, not the tree's, and this is not wired: guessing one would either refuse at the cut's rising-code gate or ship a build that installs as something else.",
+      "needs": [
+        "version_code"
+      ]
     },
     "alhayat-room": {
       "repo": "aethongroup/aethon-desktop",
@@ -150,7 +146,8 @@
         "feed_only": "false"
       },
       "note": "Ready to wire: its cut takes the version, the code and whether to publish only the feed.",
-      "release_tag": "alhayat-room-android-v{version}"
+      "release_tag": "alhayat-room-android-v{version}",
+      "version_file": "alhayat-room/app/version.json"
     },
     "ident": {
       "repo": "aethongroup/aethon-desktop",

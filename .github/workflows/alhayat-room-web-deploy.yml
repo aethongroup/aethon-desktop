@@ -23,6 +23,9 @@ permissions:
   # on run 49847159251, which printed "recorded alhayat-room deployment alhayat-room-web-1.5.19 on 504d8968a46c
   # (run 49847159251)" and had no step that committed it, so the record held no line for this surface at all.
   contents: write
+  # actions: write, because the last step of the deploy dispatches this product's Android cut. A dispatch is the one
+  # event the built-in token is allowed to start, so this needs no cross-repo secret and no second credential.
+  actions: write
 
 concurrency:
   group: alhayat-room-web
@@ -221,6 +224,24 @@ jobs:
           fi
           echo "COULD-NOT-RUN: the site could not be read back in six minutes, so whether it serves this build is unknown. Nothing here is evidence about the deploy, and it is not a failure."
           exit 3
+
+      # THE APP FOLLOWS THE PAYLOAD, from here, without anyone remembering.
+      #
+      # The rule is months old - every app carries what its web version carries - and it was enforced by memory.
+      # This is the room's half of the same mechanism EON's deploy now uses (tools/release/apk-cuts.json and
+      # dispatch-apk-cut.mjs in this repository): the version and versionCode come out of alhayat-room/app/version.json,
+      # the file this deploy just served, and never out of anything typed here.
+      #
+      # It runs after the deploy and its read-back, and before the secret guard, so it runs only when the deploy
+      # itself succeeded. A release for that version already public stops the step - the app already follows this
+      # payload, and most deploys do not move it - and it prints the numbers it read so a skip is never silent.
+      - name: The Android app follows the payload this deploy just made live
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          node tools/release/dispatch-apk-cut.mjs alhayat-room --version-file alhayat-room/app/version.json --tree "${{ github.sha }}"
 
   # Runs after the deploy has landed and been read back. The account is the one made before it.
       - name: Every secret this job needed was read through the guard
