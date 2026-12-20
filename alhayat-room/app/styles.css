@@ -85,7 +85,7 @@ input{font-family:inherit}
 /* THE BAR IS THE FLOOR OF EVERY SCREEN. He sent a settings screenshot with the last card behind the floating
    bar. One padding for the whole app, with the device's own safe area added, so a screen that grows a card
    cannot grow it under the bar. */
-.view{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding:0 18px calc(148px + env(safe-area-inset-bottom));scrollbar-width:none;scroll-padding-bottom:calc(148px + env(safe-area-inset-bottom))}
+.view{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding:0 18px calc(var(--navh,76px) + var(--gap-sect,20px) + 24px + env(safe-area-inset-bottom));scrollbar-width:none;scroll-padding-bottom:calc(var(--navh,76px) + 24px)}
 .view::-webkit-scrollbar{display:none}
 /* bottom nav */
 .nav{position:absolute;left:calc(12px + var(--sa-l));right:calc(12px + var(--sa-r));bottom:calc(12px + var(--sa-b));height:64px;display:flex;align-items:center;justify-content:space-around;
@@ -410,7 +410,7 @@ body.gated .view{padding-bottom:24px}
 
 /* ---- fill the phone, then use the room a wide screen actually has ---- */
 @media (max-width: 479px){
-  .view{padding:0 14px calc(148px + env(safe-area-inset-bottom))}
+  .view{padding:0 14px calc(var(--navh,76px) + var(--gap-sect,20px) + 24px + env(safe-area-inset-bottom))}
   .hd h1{font-size:26px}
   .st b{font-size:18px}
   .st small{font-size:10px}
@@ -429,7 +429,7 @@ body.gated .view{padding-bottom:24px}
      squeezed into a 182px editor. */
   /* 40px of bottom padding put the last card under the dock on a wide screen: the dock is 64px tall with a
      12px inset, so the room keeps room for it the way the phone layout already does. */
-  .view{padding:0 32px calc(120px + env(safe-area-inset-bottom));max-width:1180px;margin:0 auto;width:100%}
+  .view{padding:0 32px calc(var(--navh,64px) + var(--gap-sect,20px) + 24px + env(safe-area-inset-bottom));max-width:1180px;margin:0 auto;width:100%}
   .hd h1{font-size:32px}
   .stats{grid-template-columns:repeat(3,1fr);gap:16px}
   .st{padding:16px}

@@ -1,9 +1,9 @@
 {
-  "version": "1.5.53",
-  "webVersion": "1.5.53",
+  "version": "1.5.54",
+  "webVersion": "1.5.54",
   "date": "2026-12-20",
   "notes": {
-    "ar": "الشريط السفلي مابقاش يغطي آخر كارت، والبطارية مبتترسمش وهي فاضية، وأزرار الصورة بقت لون واحد، وشريط البحث في الكود بقى بينزل سطر لوحده.",
-    "en": "The bottom bar no longer covers the last card, the battery is not drawn when it has no level, the picture buttons share one weight, and the code find bar wraps instead of overlapping the column."
+    "ar": "مساحة آخر الشاشة بتتقاس من طول الشريط نفسه، فمفيش حاجة بتقع تحته.",
+    "en": "The bottom of every screen is inset by the bar's own measured height, so nothing sits under it."
   }
 }

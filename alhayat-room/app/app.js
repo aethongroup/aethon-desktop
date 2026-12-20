@@ -339,6 +339,17 @@ function battery() {
   el.hidden = false;
   fill.style.width = Math.max(2, Math.min(100, pct)) + "%";
 }
+/* THE SCROLL AREA ENDS ABOVE THE BAR, MEASURED RATHER THAN GUESSED. He sent a video of the settings screen with
+   its swatch row under the floating bar. A fixed padding is a guess about a bar whose height depends on the
+   device, the safe area and whether the app is running inside the Android wrapper - so the bar's own height is
+   read after it draws and published as --navh, and the scroll area's bottom inset is that height plus the
+   section gap plus the device's safe area. One rule, every screen, including the ones that do not scroll. */
+function measureNav() {
+  const el = document.getElementById("nav");
+  if (!el) return;
+  const h = Math.round(el.getBoundingClientRect().height);
+  if (h > 0) document.documentElement.style.setProperty("--navh", h + "px");
+}
 function nav() {
   const items = [
     ["room", I.room, "nav_room"],
@@ -1155,6 +1166,7 @@ function render() {
     state.lastHtml = html;
   }
   view.innerHTML = html;
+  measureNav();
   const target = pendingScroll !== null ? pendingScroll : 0;
   view.style.scrollBehavior = "auto";
   view.scrollTop = target;
