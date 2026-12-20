@@ -28,7 +28,7 @@ var CACHE_VERSION = "v35";
    runs on every feed change and the document names its own generation time, so this is a bound on how long
    a location can serve a superseded copy - not a refresh schedule. Five minutes is shorter than any window
    in which a person is told about a release, and long enough that ordinary traffic still shares one read. */
-var DOC_MAX_AGE_MS = 5 * 60 * 1000;
+var DOC_MAX_AGE_MS = 90 * 1000;
 
 /* The generated download document. The router answers a version question from this document instead of
    enumerating releases and tags on every request: that walk grew with the release feed until one read of
@@ -2764,20 +2764,35 @@ var CDN_CACHE_DOC = /^\/(?:dl\/)?versions(?:\.json)?$/;
    bypass the read-back gates already use, stated at those call sites. */
 var EDGE_CACHE_ROUTE = /^\/version\/[^\/]+(\/[^\/]+)?$/;
 
-function edgeCached(request, ctx, run) {
+async function edgeCached(request, ctx, env, run) {
   var url = new URL(request.url);
   if (request.method !== "GET" || !EDGE_CACHE_ROUTE.test(url.pathname)) return run();
   var refresh = url.searchParams.get("refresh") === "1" || url.searchParams.has("no-cache");
   var cache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
   if (!cache) return run();
-  var key = new Request(url.origin + url.pathname, { method: "GET" });
+  /* THE ANSWER IS A COPY OF A FACT, SO ITS KEY CARRIES THE FACT'S OWN GENERATION. Keyed on the path alone,
+     an answer outlived the document it was computed from: measured 2026-12-20, /version/alhayat-room/android
+     answered 1.5.49 for about fourteen minutes while versions.json named 1.5.50, and ?refresh=1 answered
+     1.5.50 immediately. The document names its generation, so the key does too: a regenerated document is a
+     different key, and the old answer is never handed to anyone again. Nothing is copied between the two
+     stores - the answer is still computed from the one document, it just cannot outlive it. */
+  var gen = "";
+  try {
+    var read = await documentRows(env, false);
+    if (read && read.ok && read.doc && read.doc.generated) gen = String(read.doc.generated);
+  } catch (e) {}
+  var key = new Request(url.origin + url.pathname + (gen ? "?docgen=" + encodeURIComponent(gen) : ""), { method: "GET" });
   var served = refresh ? Promise.resolve(null) : cache.match(key).catch(function () { return null; });
   return served.then(function (hit) {
     if (hit) return hit;
     return Promise.resolve(run()).then(function (res) {
       if (!refresh && res && res.status === 200 && !/no-store/.test(res.headers.get("cache-control") || "")) {
         try {
-          var put = cache.put(key, res.clone());
+          /* Stored with the TTL this worker means, whatever the answer's own header claims to a client. */
+          var h = new Headers(res.headers);
+          h.set("cache-control", "public, max-age=60");
+          var stored = new Response(res.clone().body, { status: res.status, statusText: res.statusText, headers: h });
+          var put = cache.put(key, stored);
           if (ctx && ctx.waitUntil) ctx.waitUntil(put); else put.catch(function () {});
         } catch (e) {}
       }
@@ -2794,7 +2809,12 @@ function cdnCache(path, res, method) {
     if (res.headers.get("x-dl-stale")) return res;
     if (/no-store/.test(res.headers.get("cache-control") || "")) return res;
     var h = new Headers(res.headers);
-    h.set("Cloudflare-CDN-Cache-Control", "public, s-maxage=900");
+    /* SIXTY SECONDS, NOT FIFTEEN MINUTES. This said s-maxage=900, so a /version answer could be served by
+       the CDN for a quarter of an hour after the document behind it had moved: measured 2026-12-20, the
+       router answered alhayat-room 1.5.49 for about fourteen minutes after the document named 1.5.50, while
+       ?refresh=1 on the same route answered 1.5.50 at once. The comment above this function already claimed
+       sixty seconds; the header was the thing that disagreed with it. */
+    h.set("Cloudflare-CDN-Cache-Control", "public, s-maxage=60");
     return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
   } catch (e) {
     return res;
@@ -2814,7 +2834,7 @@ export default {
     } catch (e) {}
     var oldName = SENTRIX_COMPAT_ROUTE.test(new URL(request.url).pathname);
     var res = oldName ? await compatibilityResponse(request, env)
-      : await edgeCached(request, ctx, function () { return handle(request, env); });
+      : await edgeCached(request, ctx, env, function () { return handle(request, env); });
     try { res = cdnCache(new URL(request.url).pathname, res, request.method); } catch (e) {}
     try { countRequest(env, request, res, started); } catch (e) {}
     if (trace) {
