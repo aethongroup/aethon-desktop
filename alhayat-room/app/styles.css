@@ -342,7 +342,7 @@ body.gated .view{padding-bottom:24px}
 .pane.err .out-pre{color:#FFC9C9}
 .preview{margin-top:12px;background:#fff;border-radius:14px;padding:8px}
 .preview .lbl{color:#4a5560;margin-bottom:6px}
-.preview iframe{width:100%;height:150px;border:0;border-radius:8px;background:#fff}
+.preview iframe{width:100%;height:min(42vh,340px);min-height:220px;border:0;border-radius:8px;background:#fff}
 
 /* four colour treatments for the simulated program window */
 .sim{--chrome:#2b2f3a;--chrome2:#22262f;--page:#ffffff;--page-ink:#1d2330;--edge:var(--s4);--tabink:#dfe6ef;--tool:#3a4150;--toolink:#eef3f8}
@@ -934,7 +934,12 @@ html[dir="rtl"] .send svg{transform:scaleX(-1)}
 /* ---------- the file workspace ----------
    A tree on the right, tabs and the editor on the left, and the console under both. The colours are the
    code block's own (--k, --num, --fn, .str, .cm), so a file looks like the sample it replaced. */
-.ws{padding:0;overflow:hidden}
+.ws{padding:0;overflow:hidden;display:flex;flex-direction:column}
+/* open, the card is a workspace: the file column on the left holds the files and the four controls, and the
+   editor takes the rest of the width and height. There is no bar above the code any more - the label and the
+   collapse arrow live at the top of the column, where the files are. */
+.ws:not(.collapsed){height:min(74vh,560px)}
+.ws:not(.collapsed) .ws-bar{display:none}
 .ws .ws-bar{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line-2);font-size:11px;color:var(--txt-55)}
 .ws .ws-bar .lbl{font-weight:600;color:var(--txt-80)}
 .ws .ws-bar .sp{flex:1}
@@ -942,8 +947,20 @@ html[dir="rtl"] .send svg{transform:scaleX(-1)}
 .ws .ws-bar .run{display:flex;align-items:center;gap:4px;color:var(--accent);font-weight:600;background:var(--accent-soft);border-radius:8px;padding:4px 9px;cursor:pointer;border:0}
 .ws .ws-bar .run svg{width:10px;height:10px}
 .ws .ws-bar .run.busy{opacity:.6;pointer-events:none}
-.ws .ws-body{display:flex;min-height:230px;direction:ltr}
-.ws .ws-tree{width:132px;flex:0 0 132px;border-right:1px solid var(--line-2);padding:8px 4px;overflow:auto;max-height:320px;direction:rtl}
+.ws .ws-body{display:flex;flex:1;min-height:0;direction:ltr}
+.ws .ws-tree{width:120px;flex:0 0 120px;border-right:1px solid var(--line-2);padding:6px 4px;display:flex;flex-direction:column;min-height:0;direction:rtl}
+.ws .ws-col-h{display:flex;align-items:center;gap:4px;padding:2px 4px 6px;font-size:10.5px;color:var(--txt-55)}
+.ws .ws-col-h .lbl{font-weight:600;color:var(--txt-80);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ws .ws-col-h .ws-chev{cursor:pointer;padding:0 3px;color:var(--txt-55)}
+.ws .ws-acts{display:flex;flex-direction:column;gap:4px;padding:0 2px 6px;border-bottom:1px solid var(--line-2);margin-bottom:4px}
+.ws .ws-acts .btn-sm{padding:4px 4px;font-size:10px;border-radius:8px;text-align:center;white-space:nowrap;overflow:hidden}
+.ws .ws-acts .run{display:flex;align-items:center;justify-content:center;gap:4px;color:var(--accent);font-weight:600;background:var(--accent-soft);border-radius:8px;padding:5px 4px;cursor:pointer;border:0;font-size:10.5px;white-space:nowrap}
+.ws .ws-acts .run svg{width:10px;height:10px}
+.ws .ws-acts .run.busy{opacity:.6;pointer-events:none}
+.ws .ws-list{flex:1;min-height:52px;overflow:auto;overscroll-behavior:contain}
+/* file names are latin: read left to right, so a name that does not fit loses its end, not its beginning */
+.ws .ws-list .ws-file,.ws .ws-list .ws-dir{direction:ltr;text-align:left}
+.ws .ws-col-f{padding:5px 4px 2px;border-top:1px solid var(--line-2);margin-top:4px;font-size:10px;color:var(--txt-40);text-align:center}
 .ws .ws-dir,.ws .ws-file{display:flex;align-items:center;gap:5px;font-size:11.5px;padding:4px 6px;border-radius:7px;cursor:pointer;color:var(--txt-70);white-space:nowrap;overflow:hidden}
 .ws .ws-dir{color:var(--txt-55);font-weight:600}
 .ws .ws-file:hover,.ws .ws-dir:hover{background:var(--s2)}
@@ -962,7 +979,7 @@ html[dir="rtl"] .send svg{transform:scaleX(-1)}
 .ws .ws-findbar .btn-sm{flex:0 0 auto;padding:4px 9px;font-size:10.5px;border-radius:9px}
 .ws .ws-findbar input{flex:1 1 70px;min-width:0;background:var(--s2);border:1px solid var(--hair);border-radius:8px;padding:5px 8px;font-size:11.5px;color:var(--txt);outline:0}
 .ws .ws-findbar .ws-count{font-size:10.5px;color:var(--txt-55);min-width:34px;text-align:center}
-.ws .ws-code{position:relative;display:flex;flex:1;min-height:168px;background:var(--s1);direction:ltr;overflow:hidden}
+.ws .ws-code{position:relative;display:flex;flex:1;min-height:0;background:var(--s1);direction:ltr;overflow:hidden}
 .ws .ws-gutter{flex:0 0 34px;padding:8px 6px 8px 0;text-align:right;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;line-height:1.7;color:var(--txt-40);background:var(--s1);overflow:hidden;user-select:none;white-space:pre}
 .ws .ws-layer{position:relative;flex:1;min-width:0}
 .ws .ws-hl,.ws .ws-ta{margin:0;padding:8px 10px;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;line-height:1.7;border:0;white-space:pre;tab-size:2;letter-spacing:0}
@@ -985,9 +1002,9 @@ html[dir="rtl"] .send svg{transform:scaleX(-1)}
 .ws .ws-out .lbl{font-weight:600;color:var(--txt-55);font-size:10.5px;display:block;margin-bottom:4px}
 .ws .ws-out pre{margin:4px 0 0;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11.5px;line-height:1.65;color:var(--txt);direction:ltr;text-align:left;white-space:pre-wrap;background:var(--s2);border:1px solid var(--line-2);border-radius:9px;padding:8px 10px;max-height:150px;overflow:auto}
 .ws .ws-out.bad pre{color:#FFB4A8}
-.ws .ws-frame{width:100%;height:180px;border:1px solid var(--hair);border-radius:8px;background:#fff}
+.ws .ws-frame{width:100%;height:min(30vh,240px);min-height:170px;border:1px solid var(--hair);border-radius:8px;background:#fff}
 .ws .ws-hint{padding:7px 12px;border-top:1px solid var(--line-2);font-size:10.5px;color:var(--txt-40);direction:rtl}
-@media (max-width:420px){.ws .ws-tree{width:104px;flex-basis:104px}}
+@media (max-width:420px){.ws .ws-tree{width:108px;flex-basis:108px}.ws .ws-list .ws-file,.ws .ws-list .ws-dir{font-size:10.5px;padding:4px 4px}}
 /* the editor's colours in the light theme, taken from the code block's own light rules so a file reads the
    same as the sample it replaced - white on white is the failure this prevents */
 html[data-theme="light"] .ws .ws-code{background:#F7FAFE}

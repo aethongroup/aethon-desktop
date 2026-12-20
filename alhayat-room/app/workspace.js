@@ -188,13 +188,19 @@ window.WS = (() => {
         <span class="lbl">${t("ws_files")}</span>
         <i class="ws-chev">${wsOpen ? "\u25b4" : "\u25be"}</i>
         <span class="sp"></span>
-        <button class="btn-sm" data-wsnew="file">${t("ws_new_file")}</button>
-        <button class="btn-sm ghost" data-wsnew="dir">${t("ws_new_folder")}</button>
-        <button class="btn-sm ghost" data-wsfind="1">${t("ws_find")}</button>
-        <button class="run" id="wsRun">${I.play}${t("run")}</button>
       </div>
       <div class="ws-body">
-        <div class="ws-tree">${treeHTML(buildTree(), 0)}</div>
+        <div class="ws-tree">
+          <div class="ws-col-h"><span class="lbl">${t("ws_files")}</span><i class="ws-chev" data-wstoggle="1" role="button" tabindex="0">\u25b4</i></div>
+          <div class="ws-acts">
+            <button class="btn-sm" data-wsnew="file">${t("ws_new_file")}</button>
+            <button class="btn-sm ghost" data-wsnew="dir">${t("ws_new_folder")}</button>
+            <button class="btn-sm ghost" data-wsfind="1">${t("ws_find")}</button>
+            <button class="run" id="wsRun">${I.play}${t("run")}</button>
+          </div>
+          <div class="ws-list">${treeHTML(buildTree(), 0)}</div>
+          <div class="ws-col-f">${files().length} ${files().length === 1 ? t("ws_file_one") : t("ws_file_many")}</div>
+        </div>
         <div class="ws-edit">
           <div class="ws-tabs">${tabs || `<span class="ws-tab on">${t("ws_no_file")}</span>`}</div>
           <div class="ws-findbar" id="wsFindBar" hidden>
@@ -238,6 +244,7 @@ window.WS = (() => {
     el.gutter.textContent = g;
     el.hl.scrollTop = el.ta.scrollTop;
     el.hl.scrollLeft = el.ta.scrollLeft;
+    el.gutter.scrollTop = el.ta.scrollTop;
   }
 
   function caretXY() {
@@ -376,6 +383,10 @@ window.WS = (() => {
       if (!state().active) { open(active); }
       el.ta.value = node(active).t;
       paint();
+      /* a file opens at its first line: the panel is short, and a caret left at the end by the last
+         session must not decide that a student sees line 40 of a file they have not read yet */
+      el.ta.scrollTop = 0; el.ta.scrollLeft = 0;
+      el.hl.scrollTop = 0; el.hl.scrollLeft = 0; el.gutter.scrollTop = 0;
     }
 
     root.addEventListener("click", (ev) => {
