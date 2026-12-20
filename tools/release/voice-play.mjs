@@ -104,7 +104,7 @@ for (let i = 0; i < 40 && !ready; i++) {
 }
 if (!ready) { cnm('COULD-NOT-RUN: the app shell never showed a settings button, so nothing was driven'); process.exit(3); }
 
-const rect = await ev(`
+const RECT_JS = `
   (() => {
     const s = document.querySelector('#settingsBtn'); if (!s) return { err: 'no settings button' };
     if (document.querySelector('#settings') && document.querySelector('#settings').hidden) s.click();
@@ -123,9 +123,62 @@ const rect = await ev(`
     const r = btn.getBoundingClientRect();
     return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2), count: rows.length };
   })()
-`);
+`;
+const rect = await ev(RECT_JS);
 if (!rect || rect.err) { cnm('COULD-NOT-RUN: ' + (rect && rect.err) + ', so no preview was tapped'); process.exit(3); }
 cnm('preview buttons: ' + rect.count + ', tapping at ' + rect.x + ',' + rect.y);
+
+/* WHAT THE TAP REACHES, named before anything is tapped. A pill that ignores a tap and a pill with
+   something lying over it look identical in a frame, and a tap aimed at a card and a tap aimed at a pill
+   look identical too, so the page is asked three things first: the CSS width it is actually laid out at,
+   what document.elementFromPoint returns at each pill's own centre, and what it returns on the row body -
+   because the row is what a thumb aims at. Then the row body is tapped for real and the selection is read
+   back from the app's own state. None of this changes the audio verdict below; it names the surface. */
+const probe = await ev(`
+  (() => {
+    const nm = (e) => !e ? 'none' : (e.tagName || '').toLowerCase() + (e.id ? '#' + e.id : '')
+      + (typeof e.className === 'string' && e.className ? '.' + e.className.split(/\\s+/).join('.') : '')
+      + ' [' + (e.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 24) + ']';
+    const list = document.querySelector('#voiceList');
+    const rows = list ? [...list.querySelectorAll('.voice-row')] : [];
+    const out = { width: innerWidth, height: innerHeight, dpr: devicePixelRatio, rows: rows.length, pills: [], cards: [] };
+    const at = (b) => { if (!b) return null; const q = b.getBoundingClientRect();
+      const cx = Math.round(q.left + q.width / 2), cy = Math.round(q.top + q.height / 2);
+      const h = document.elementFromPoint(cx, cy);
+      return { rect: [Math.round(q.left), Math.round(q.top), Math.round(q.width), Math.round(q.height)], point: [cx, cy], hit: nm(h), self: h === b }; };
+    rows.slice(0, 3).forEach((r) => {
+      out.pills.push({ play: at(r.querySelector('.voice-play')), pick: at(r.querySelector('.voice-pick')) });
+      const q = r.getBoundingClientRect();
+      const cx = Math.round(q.left + 24), cy = Math.round(q.top + q.height / 2);
+      out.cards.push({ rect: [Math.round(q.left), Math.round(q.top), Math.round(q.width), Math.round(q.height)], point: [cx, cy], hit: nm(document.elementFromPoint(cx, cy)) });
+    });
+    out.chosen = (typeof S !== 'undefined' && S.voice) || null;
+    return out;
+  })()
+`);
+cnm('PROBE ' + JSON.stringify(probe));
+if (probe && probe.cards && probe.cards[1]) {
+  const c = probe.cards[1].point;
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: c[0], y: c[1], button: 'left', clickCount: 1 });
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: c[0], y: c[1], button: 'left', clickCount: 1 });
+  await sleep(800);
+  const after = await ev(`(() => {
+    const rows = [...document.querySelectorAll('#voiceList .voice-row')];
+    const on = rows.find((r) => /(^|\\s)on(\\s|$)/.test(r.className));
+    const second = rows[1];
+    return { chosen: (typeof S !== 'undefined' && S.voice) || null,
+      onRow: on ? ((on.querySelector('.voice-name') || {}).textContent || null) : null,
+      secondClass: second ? second.className : null,
+      secondPickLabel: second && second.querySelector('.voice-pick') ? second.querySelector('.voice-pick').textContent : null };
+  })()`);
+  cnm('CARD-TAP ' + JSON.stringify({ before: probe.chosen, after }));
+}
+
+/* The card tap redraws the list, so the pill this run is about to tap is a different node: the point is
+   recomputed from the live rect rather than reused, or the preview tap would aim at where a button used
+   to be. */
+const again = await ev(RECT_JS);
+if (again && typeof again.x === 'number') { rect.x = again.x; rect.y = again.y; cnm('preview re-aimed at ' + again.x + ',' + again.y); }
 
 await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: rect.x, y: rect.y, button: 'left', clickCount: 1 });
 await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: rect.x, y: rect.y, button: 'left', clickCount: 1 });
