@@ -77,10 +77,12 @@ jobs:
           # rejected:"identical", correctly: a noun plus digits has nothing to translate. That made the step a
           # coin toss that went red for the probe's fault, not the worker's.
           #
-          # One word rotates so the probe usually misses the door's answer cache. When it does hit, the step
+          # One word rotates so the probe usually misses the door's answer cache. All three are words the model
+          # knows: "windowsill" was in the list for one run and came back untranslated inside an otherwise French
+          # sentence, which is the kind of half-answer that makes a green step mean less than it looks. When it does hit, the step
           # still proves the route is serving; the readback in the deploy step is what proves the module.
-          PLACE=(table desk shelf windowsill)
-          PROBE="The notebook is on the ${PLACE[$RANDOM % 4]}"
+          PLACE=(table desk shelf)
+          PROBE="The notebook is on the ${PLACE[$RANDOM % 3]}"
           BODY=$(python3 -c 'import json,sys; print(json.dumps({"source":"en","target":"fr","strings":[sys.argv[1]],"product":"deploy-probe","purpose":"background"}))' "$PROBE")
           CODE=$(curl -sS -o /tmp/tr.json -w '%{http_code}' -X POST "https://$WORKER.aethongroup.workers.dev/translate" \
             -H 'content-type: application/json' -H 'x-aethon-product: deploy-probe' --data "$BODY" || echo 000)
