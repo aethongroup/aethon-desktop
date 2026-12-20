@@ -966,6 +966,11 @@ html[data-theme="light"] .ws .ws-acts .run{background:var(--accent-strong);color
 .ws .ws-acts .run:active{transform:translateY(1px);box-shadow:none}
 .ws .ws-acts .run.busy{opacity:.6;pointer-events:none}
 .ws .ws-acts .run:disabled,.ws .ws-acts .run[aria-disabled="true"]{background:transparent;color:var(--txt-40);border:1px dashed var(--line-2);box-shadow:none;cursor:not-allowed;font-weight:600}
+/* THE LIGHT THEME NEEDS THIS SAID TWICE, and the first version of this rule is why: html[data-theme="light"]
+   .ws .ws-acts .run carries four classes and an element, so it outranks .ws .ws-acts .run:disabled - which is
+   also four - and the disabled button came out filled dark green with a dashed border. Caught in the capture,
+   not in the CSS: the computed background was rgb(11,110,88) on a button whose .disabled was true. */
+html[data-theme="light"] .ws .ws-acts .run:disabled,html[data-theme="light"] .ws .ws-acts .run[aria-disabled="true"]{background:transparent;color:var(--txt-40);border:1px dashed var(--line-2);box-shadow:none;cursor:not-allowed}
 .ws .ws-list{flex:1;min-height:52px;overflow:auto;overscroll-behavior:contain}
 /* file names are latin: read left to right, so a name that does not fit loses its end, not its beginning */
 .ws .ws-list .ws-file,.ws .ws-list .ws-dir{direction:ltr;text-align:left}
