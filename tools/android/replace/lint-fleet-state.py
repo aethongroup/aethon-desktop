@@ -38,25 +38,45 @@ def rows(path):
     return out
 
 
-def evidence(run_id, cache, repo):
+def verdicts_in(d):
+    return [os.path.join(root, f) for root, _, files in os.walk(d) for f in files if f == 'verdict.txt']
+
+
+def pick_verdict(paths, product):
+    """The verdict file that belongs to this row, or None when the run cannot say which is which.
+
+    ONE RUN CAN CARRY ELEVEN VERDICTS. A fleet run measures every product in one matrix, so its artifacts
+    hold eleven verdict.txt files, and taking "the first one found" reads another product's reading: on
+    2026-12-20 that would have compared STASH's NOT RUN line against every other row and failed ten rows
+    that were measured. A row is judged by its own product's line, so a multi-verdict run has to name the
+    product, and a run that carries several verdicts and none naming the row's product is a run this cannot
+    judge - which is a refusal, never a pass.
+    """
+    if not paths:
+        return None, 'the run carries no verdict artifact, so it has nothing to back a row with'
+    if len(paths) == 1:
+        return paths[0], None
+    if product:
+        want = re.escape(product.lower())
+        for p in paths:
+            if re.search(rf'reopen-{want}(-|/)', p.lower()) or re.search(rf'/{want}([-.])', p.lower()):
+                return p, None
+    return None, (f'the run carries {len(paths)} verdicts and none of them names {product}, so which line '
+                  f'belongs to this row cannot be read from the run')
+
+
+def evidence(run_id, cache, repo, product):
     """(ok, line_or_reason) for one run id, downloading it once into the cache."""
     d = os.path.join(cache, run_id)
-    verdict = None
-    for root, _, files in os.walk(d):
-        if 'verdict.txt' in files:
-            verdict = os.path.join(root, 'verdict.txt')
-            break
+    verdict, why = pick_verdict(verdicts_in(d), product)
     log = os.path.join(d, 'run.log')
     if not verdict:
         r = sh(['gh', 'run', 'download', run_id, '--repo', repo, '--dir', d])
         if r.returncode != 0:
             return False, f'the run could not be downloaded ({r.stderr.strip().splitlines()[-1] if r.stderr.strip() else "no reason given"})'
-        for root, _, files in os.walk(d):
-            if 'verdict.txt' in files:
-                verdict = os.path.join(root, 'verdict.txt')
-                break
+        verdict, why = pick_verdict(verdicts_in(d), product)
     if not verdict:
-        return False, 'the run carries no verdict artifact, so it has nothing to back a row with'
+        return False, why
     if not os.path.exists(log):
         r = sh(['gh', 'run', 'view', run_id, '--repo', repo, '--log'])
         if r.returncode == 0:
@@ -105,7 +125,7 @@ def main():
         if a.offline and not cached:
             unchecked += 1
             continue
-        ok, why = evidence(rid, a.cache, a.repo)
+        ok, why = evidence(rid, a.cache, a.repo, r['product'])
         if not ok:
             # THE RUN IS A LOCATOR, NOT THE PROOF. The row carries its own measurement - the pair it moved
             # between, the data directory it grew, what the person's route opened - and the run id is how a
