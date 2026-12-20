@@ -1,0 +1,79 @@
+/* THE SAME QUESTION AS check/groups-isolation.mjs, ASKED OF THE OBJECT THAT ACTUALLY SERVES.
+   The node server passing proves the behaviour is right; it does not prove production has it. Production is
+   the Durable Object in deploy/src/room.js, so this drives that class directly with a storage stand-in and
+   the room's real path shape, /room/<room>/<route>, which is what the Worker forwards.
+   Run: node check/groups-object.mjs */
+import { Room } from "../deploy/src/room.js";
+import { ROOM_PATH } from "../deploy/src/routes.js";
+
+let cases = 0, failed = 0;
+const check = (n, ok, d) => { console.log(`${ok ? "PASS" : "FAIL"} object: ${n}${ok ? "" : " -> " + JSON.stringify(d)}`); ok ? cases++ : failed++; };
+
+/* Durable Object storage, as much of it as the room uses: get, put, list({prefix}) */
+function storage() {
+  const m = new Map();
+  return { m, async get(k) { return m.has(k) ? structuredClone(m.get(k)) : undefined; },
+           async put(k, v) { m.set(k, structuredClone(v)); },
+           async list({ prefix } = {}) { const out = new Map(); for (const [k, v] of m) if (!prefix || k.startsWith(prefix)) out.set(k, structuredClone(v)); return out; } };
+}
+const room = new Room({ storage: storage() }, {});
+
+/* the path the Worker hands the object: /room/hayat/<route> reduced to /<route> */
+const call = async (route, body) => {
+  const url = "https://alhayat-room.aethongroup.workers.dev/room/hayat/" + route;
+  const r = await room.fetch(new Request(url, body === undefined ? { method: "GET" }
+    : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }));
+  let j = null; try { j = await r.json(); } catch {}
+  return { status: r.status, body: j };
+};
+const get = (route) => call(route);
+
+check("the Worker pattern matches every group route", ["groups", "dm", "stats", "group/create", "group/join", "group/add", "group/leave", "group/msgs", "msg/state"].every((r) => ROOM_PATH.test("/room/hayat/" + r)), ROOM_PATH.source);
+
+const acct = async (name) => (await call("account", { name, pin: "1234", mode: "create" })).body.token;
+const A = await acct("منة"), B = await acct("آدم"), C = await acct("سلمى");
+check("three accounts created", !!A && !!B && !!C, { A, B, C });
+
+const g = (await call("group/create", { token: A, title: "g1" })).body.group;
+check("A creates a group", !!g && !!g.id, g);
+check("B does not see it before being added", !JSON.stringify((await get("groups?token=" + B)).body).includes(g.id), "seen too early");
+check("A adds B", (await call("group/add", { token: A, id: g.id, name: "آدم" })).body.ok === true, "add refused");
+check("B sees it after being added", JSON.stringify((await get("groups?token=" + B)).body).includes(g.id), "not seen");
+check("C, not a member, does not see it", !JSON.stringify((await get("groups?token=" + C)).body).includes(g.id), "C sees it");
+
+/* the delivery rule, measured on the connections themselves: two live streams, one of them a non-member */
+const streams = { B: null, C: null };
+const open = async (token) => {
+  const r = await room.fetch(new Request("https://x/room/hayat/events?token=" + token + "&device=" + token.slice(0, 6)));
+  const reader = r.body.getReader(), dec = new TextDecoder();
+  const box = { text: "", done: false };
+  (async () => { for (;;) { const { value, done } = await reader.read(); if (done) break; box.text += dec.decode(value); } })();
+  return box;
+};
+streams.B = await open(B); streams.C = await open(C);
+await new Promise((r) => setTimeout(r, 50));
+const sent = await call("send", { token: A, text: "hello group", group: g.id });
+check("A may send to the group", sent.body.ok === true && sent.body.delivered === 1, sent.body);
+await new Promise((r) => setTimeout(r, 50));
+check("the member's stream received it", streams.B.text.includes("hello group"), streams.B.text.slice(-80));
+check("the non-member's stream received nothing", !streams.C.text.includes("hello group"), streams.C.text.slice(-80));
+
+const hist = await get("group/msgs?token=" + B + "&id=" + g.id);
+check("B gets the group history", hist.body.ok === true && hist.body.messages.length === 1, hist.body);
+const cHist = await get("group/msgs?token=" + C + "&id=" + g.id);
+check("C is refused the history", cHist.body.ok === false && !JSON.stringify(cHist.body).includes("hello group"), cHist.body);
+const cSend = await call("send", { token: C, text: "intruder", group: g.id });
+check("C cannot post into it", cSend.status === 403 && cSend.body.error === "not_member", cSend);
+
+const dm = (await call("dm", { token: B, name: "سلمى" })).body.group;
+check("a direct message is a two-person group", !!dm && dm.members.length === 2, dm);
+const st = (await get("stats?token=" + A)).body;
+check("stats count the messages that exist", st.ok === true && st.messages === 1 && st.groups === 1, st);
+const req = await call("send", { token: A, text: "سؤال", group: g.id, kind: "req" });
+const done = await call("msg/state", { token: A, id: req.body.id, state: "done" });
+check("a request is a message kind and can be closed", req.body.ok && done.body.ok && done.body.message.state === "done", { req: req.body, done: done.body });
+const st2 = (await get("stats?token=" + A)).body;
+check("the numbers move with the messages", st2.messages === 2 && st2.requests === 1 && st2.resolution === 100, st2);
+
+console.log(`CASES RUN: ${cases}`);
+process.exit(failed ? 1 : 0);

@@ -3,6 +3,7 @@
 import { ROOM_HANDLERS, routeOf } from "./routes.js";
 
 const MAX_HISTORY = 60;
+const MAX_GMSGS = 60;
 const ALIVE_MS = 40000;
 
 /* a device that worked offline must not wipe what another device did */
@@ -94,7 +95,10 @@ export class Room {
     let name = (url.searchParams.get("name") || "طالب").slice(0, 40);
     const device = (url.searchParams.get("device") || "").slice(0, 40);
     const tok = String(url.searchParams.get("token") || "");
-    if (tok) { const accName = await this.ctx.storage.get("tok:" + tok); if (accName) name = accName; }
+    let accName = null;
+    if (tok) { accName = (await this.ctx.storage.get("tok:" + tok)) || null; if (accName) name = accName; }
+    /* groups are membership of the ACCOUNT, never the device: a second phone is in the same groups */
+    const myGroups = accName ? await this.groupsFor(accName) : [];
     const acc0 = await this.ctx.storage.get("acc:" + String(name).toLowerCase());
     const myPic = acc0 && acc0.pic ? acc0.pic.data : null;
     const self = this;
@@ -104,11 +108,11 @@ export class Room {
       start(controller) {
         /* one row per device: a reconnect replaces the old row instead of adding a second */
         for (const [oldId, c] of self.clients) if (device && c.device === device) { self.clients.delete(oldId); }
-        const client = { id, name, device, seen: Date.now(), pic: myPic,
+        const client = { id, name, device, acc: accName, seen: Date.now(), pic: myPic,
                          write: (s) => controller.enqueue(enc.encode(s)) };
         self.clients.set(id, client);
         client.write("retry: 2000\n\n");
-        self.send(client, "hello", { you: device || id, people: self.presence(), history: self.history });
+        self.send(client, "hello", { you: device || id, people: self.presence(), history: self.history, groups: myGroups });
         self.broadcastPresence();
       },
       cancel() {
@@ -290,13 +294,225 @@ export class Room {
     if (!text) return new Response(JSON.stringify({ ok: false, error: "empty" }),
       { status: 400, headers: this.cors({ "content-type": "application/json" }) });
     const accS = await this.ctx.storage.get("acc:" + String(from).toLowerCase());
-    const entry = { id: "m" + this.nextId++, from, text, at: new Date().toISOString(), clientId: String(body.device || ""),
+    const gid = String(body.group || "");
+    const g = gid ? await this.groupGet(gid) : null;
+    const json = { "content-type": "application/json" };
+    if (gid && !g) return new Response(JSON.stringify({ ok: false, error: "no_group" }), { status: 404, headers: this.cors(json) });
+    if (g && g.members.indexOf(from) < 0) return new Response(JSON.stringify({ ok: false, error: "not_member" }), { status: 403, headers: this.cors(json) });
+    const kind = String(body.kind || "msg").slice(0, 12);
+    const entry = { id: await this.mid(), from, text, at: new Date().toISOString(), clientId: String(body.device || ""),
                     pic: accS && accS.pic ? accS.pic.data : null };
-    this.history.push(entry);
-    if (this.history.length > MAX_HISTORY) this.history.shift();
-    await this.ctx.storage.put("history", this.history);
-    this.broadcast("message", entry);
-    return new Response(JSON.stringify({ ok: true, id: entry.id, delivered: this.clients.size }),
+    if (kind && kind !== "msg") { entry.kind = kind; entry.state = "open"; }
+    if (body.ai) entry.ai = true;
+    let delivered = 0;
+    if (g) {
+      entry.group = g.id;
+      const box = await this.gbox(g.id);
+      box.push(entry);
+      while (box.length > MAX_GMSGS) box.shift();
+      await this.gboxPut(g.id, box);
+      /* the channel is the delivery rule: a non-member's connection is not written to at all */
+      for (const c of this.clients.values()) {
+        if (c.acc && g.members.indexOf(c.acc) >= 0) { this.send(c, "message", entry); delivered++; }
+      }
+    } else {
+      this.history.push(entry);
+      if (this.history.length > MAX_HISTORY) this.history.shift();
+      await this.ctx.storage.put("history", this.history);
+      this.broadcast("message", entry);
+      delivered = this.clients.size;
+    }
+    return new Response(JSON.stringify({ ok: true, id: entry.id, delivered }),
+      { headers: this.cors(json) });
+  }
+  /* GROUPS ARE CHANNELS, NOT LABELS - the same rule as the node server, kept here so the two cannot drift.
+     Storage is additive: grp:<id> is one group, gmsg:<id> its last messages, gseq/mseq the id counters.
+     No existing key changes shape, so this is not a migration. */
+  async gid() { const n = ((await this.ctx.storage.get("gseq")) || 0) + 1; await this.ctx.storage.put("gseq", n); return "g" + n; }
+  async mid() { const n = ((await this.ctx.storage.get("mseq")) || 0) + 1; await this.ctx.storage.put("mseq", n); return "m" + n; }
+  async groupGet(id) { return (await this.ctx.storage.get("grp:" + String(id || ""))) || null; }
+  async groupPut(g) { await this.ctx.storage.put("grp:" + g.id, g); }
+  async gbox(id) { return (await this.ctx.storage.get("gmsg:" + String(id || ""))) || []; }
+  async gboxPut(id, box) { await this.ctx.storage.put("gmsg:" + String(id || ""), box); }
+  async allGroups() { const m = await this.ctx.storage.list({ prefix: "grp:" }); return [...m.values()]; }
+
+  async groupView(g) {
+    const ms = await this.gbox(g.id);
+    return { id: g.id, title: g.title, owner: g.owner, members: g.members.slice(),
+             count: ms.length, last: ms.length ? ms[ms.length - 1] : null };
+  }
+
+  async groupsFor(name) {
+    const out = [];
+    for (const g of await this.allGroups()) if (g.members.indexOf(name) >= 0) out.push(await this.groupView(g));
+    out.sort((a, b) => String((b.last && b.last.at) || "").localeCompare(String((a.last && a.last.at) || "")));
+    return out;
+  }
+
+  async broadcastGroups() {
+    for (const c of this.clients.values()) if (c.acc) this.send(c, "groups", { groups: await this.groupsFor(c.acc) });
+  }
+
+  /* THE NUMBERS ARE COUNTED, NOT DECORATED: every figure comes from the messages this account's groups
+     actually hold. Nothing in this room sets an ai flag, so that share reads zero rather than flattering. */
+  async statsFor(name) {
+    const mine = [];
+    for (const g of await this.allGroups()) if (g.members.indexOf(name) >= 0) mine.push(g);
+    const days = {}, now = Date.now();
+    for (let i = 0; i < 7; i++) { const k = new Date(now - (6 - i) * 864e5).toISOString().slice(0, 10); days[k] = { day: k, msgs: 0, asks: 0 }; }
+    let messages = 0, requests = 0, done = 0, aiN = 0, firstSum = 0, firstN = 0;
+    const byKind = new Map(), load = new Map();
+    for (const g of mine) {
+      const list = await this.gbox(g.id);
+      for (let k = 0; k < list.length; k++) {
+        const m = list[k], kind = m.kind || "msg";
+        messages++;
+        byKind.set(kind, (byKind.get(kind) || 0) + 1);
+        if (kind !== "msg") { requests++; if (m.state === "done") done++; }
+        if (m.ai) aiN++;
+        const p = load.get(m.from) || { name: m.from, groups: new Set(), messages: 0, replySum: 0, replyN: 0 };
+        p.messages++; p.groups.add(g.id);
+        const prev = list[k - 1];
+        if (prev && prev.from !== m.from) {
+          const gap = (new Date(m.at).getTime() - new Date(prev.at).getTime()) / 1000;
+          if (gap >= 0 && gap < 86400) { p.replySum += gap; p.replyN++; }
+        }
+        load.set(m.from, p);
+        const dk = String(m.at).slice(0, 10);
+        if (days[dk]) { days[dk].msgs++; if (kind !== "msg") days[dk].asks++; }
+      }
+      for (let k = 1; k < list.length; k++) {
+        if (list[k].from !== list[k - 1].from) {
+          const gap = (new Date(list[k].at).getTime() - new Date(list[k - 1].at).getTime()) / 1000;
+          if (gap >= 0 && gap < 86400) { firstSum += gap; firstN++; }
+          break;
+        }
+      }
+    }
+    const agents = [];
+    for (const p of load.values()) agents.push({ name: p.name, groups: p.groups.size, messages: p.messages,
+                                                 avg: p.replyN ? Math.round(p.replySum / p.replyN) : 0 });
+    agents.sort((a, b) => b.messages - a.messages);
+    return { ok: true, groups: mine.length, messages, requests, open: requests - done, done, aiReplies: aiN,
+             share: messages ? Math.round((aiN / messages) * 100) : 0, avgFirst: firstN ? Math.round(firstSum / firstN) : 0,
+             resolution: requests ? Math.round((done / requests) * 100) : 0,
+             series: Object.keys(days).sort().map((k) => days[k]),
+             byKind: Array.from(byKind.entries()).map(([kind, count]) => ({ kind, count })).sort((a, b) => b.count - a.count),
+             agents };
+  }
+
+  async accNameOf(token) { return token ? ((await this.ctx.storage.get("tok:" + String(token))) || null) : null; }
+
+  async groups(request, url) {
+    const name = await this.accNameOf(url.searchParams.get("token"));
+    return new Response(JSON.stringify({ ok: !!name, groups: name ? await this.groupsFor(name) : [] }),
       { headers: this.cors({ "content-type": "application/json" }) });
   }
+
+  async stats(request, url) {
+    const name = await this.accNameOf(url.searchParams.get("token"));
+    return new Response(JSON.stringify(name ? await this.statsFor(name) : { ok: false }),
+      { headers: this.cors({ "content-type": "application/json" }) });
+  }
+
+  async groupMsgs(request, url) {
+    const name = await this.accNameOf(url.searchParams.get("token"));
+    const g = await this.groupGet(url.searchParams.get("id"));
+    const json = { "content-type": "application/json" };
+    if (!name || !g || g.members.indexOf(name) < 0)
+      return new Response(JSON.stringify({ ok: false, groups: [] }), { headers: this.cors(json) });
+    return new Response(JSON.stringify({ ok: true, group: await this.groupView(g), messages: (await this.gbox(g.id)).slice(-60) }),
+      { headers: this.cors(json) });
+  }
+
+  async groupCreate(request, url) {
+    const json = { "content-type": "application/json" };
+    let body = {}; try { body = await request.json(); } catch {}
+    const me = await this.accNameOf(body.token);
+    if (!me) return new Response(JSON.stringify({ ok: false, error: "no_account" }), { status: 401, headers: this.cors(json) });
+    const title = String(body.title || "").trim().slice(0, 60);
+    if (title.length < 2) return new Response(JSON.stringify({ ok: false, error: "bad_title" }), { status: 400, headers: this.cors(json) });
+    const g = { id: await this.gid(), title, owner: me, members: [me], at: new Date().toISOString() };
+    await this.groupPut(g); await this.gboxPut(g.id, []);
+    await this.broadcastGroups();
+    return new Response(JSON.stringify({ ok: true, group: await this.groupView(g) }), { headers: this.cors(json) });
+  }
+
+  async groupJoin(request, url) {
+    const json = { "content-type": "application/json" };
+    let body = {}; try { body = await request.json(); } catch {}
+    const me = await this.accNameOf(body.token);
+    if (!me) return new Response(JSON.stringify({ ok: false, error: "no_account" }), { status: 401, headers: this.cors(json) });
+    const g = await this.groupGet(body.id);
+    if (!g) return new Response(JSON.stringify({ ok: false, error: "no_group" }), { status: 404, headers: this.cors(json) });
+    if (g.members.indexOf(me) < 0) g.members.push(me);
+    await this.groupPut(g); await this.broadcastGroups();
+    return new Response(JSON.stringify({ ok: true, group: await this.groupView(g) }), { headers: this.cors(json) });
+  }
+
+  async groupAdd(request, url) {
+    const json = { "content-type": "application/json" };
+    let body = {}; try { body = await request.json(); } catch {}
+    const me = await this.accNameOf(body.token);
+    if (!me) return new Response(JSON.stringify({ ok: false, error: "no_account" }), { status: 401, headers: this.cors(json) });
+    const g = await this.groupGet(body.id);
+    if (!g) return new Response(JSON.stringify({ ok: false, error: "no_group" }), { status: 404, headers: this.cors(json) });
+    if (g.members.indexOf(me) < 0) return new Response(JSON.stringify({ ok: false, error: "not_member" }), { status: 403, headers: this.cors(json) });
+    const who = String(body.name || "").trim().slice(0, 40);
+    if (!(await this.ctx.storage.get("acc:" + who.toLowerCase())))
+      return new Response(JSON.stringify({ ok: false, error: "no_account" }), { status: 404, headers: this.cors(json) });
+    if (g.members.indexOf(who) < 0) g.members.push(who);
+    await this.groupPut(g); await this.broadcastGroups();
+    return new Response(JSON.stringify({ ok: true, group: await this.groupView(g) }), { headers: this.cors(json) });
+  }
+
+  async groupLeave(request, url) {
+    const json = { "content-type": "application/json" };
+    let body = {}; try { body = await request.json(); } catch {}
+    const me = await this.accNameOf(body.token);
+    if (!me) return new Response(JSON.stringify({ ok: false, error: "no_account" }), { status: 401, headers: this.cors(json) });
+    const g = await this.groupGet(body.id);
+    if (!g) return new Response(JSON.stringify({ ok: false, error: "no_group" }), { status: 404, headers: this.cors(json) });
+    const i = g.members.indexOf(me);
+    if (i >= 0) g.members.splice(i, 1);
+    await this.groupPut(g); await this.broadcastGroups();
+    return new Response(JSON.stringify({ ok: true, group: await this.groupView(g) }), { headers: this.cors(json) });
+  }
+
+  async dm(request, url) {
+    const json = { "content-type": "application/json" };
+    let body = {}; try { body = await request.json(); } catch {}
+    const me = await this.accNameOf(body.token);
+    if (!me) return new Response(JSON.stringify({ ok: false, error: "no_account" }), { status: 401, headers: this.cors(json) });
+    const other = String(body.name || "").trim().slice(0, 40);
+    if (other === me || !(await this.ctx.storage.get("acc:" + other.toLowerCase())))
+      return new Response(JSON.stringify({ ok: false, error: "no_account" }), { status: 404, headers: this.cors(json) });
+    for (const g of await this.allGroups())
+      if (g.dm && g.members.length === 2 && g.members.indexOf(me) >= 0 && g.members.indexOf(other) >= 0)
+        return new Response(JSON.stringify({ ok: true, group: await this.groupView(g) }), { headers: this.cors(json) });
+    const g = { id: await this.gid(), title: other, owner: me, members: [me, other], at: new Date().toISOString(), dm: true };
+    await this.groupPut(g); await this.gboxPut(g.id, []);
+    await this.broadcastGroups();
+    return new Response(JSON.stringify({ ok: true, group: await this.groupView(g) }), { headers: this.cors(json) });
+  }
+
+  async msgState(request, url) {
+    const json = { "content-type": "application/json" };
+    let body = {}; try { body = await request.json(); } catch {}
+    const me = await this.accNameOf(body.token);
+    if (!me) return new Response(JSON.stringify({ ok: false, error: "no_account" }), { status: 401, headers: this.cors(json) });
+    const want = String(body.id || "");
+    for (const g of await this.allGroups()) {
+      if (g.members.indexOf(me) < 0) continue;
+      const box = await this.gbox(g.id);
+      const hit = box.find((x) => x.id === want);
+      if (hit) {
+        hit.state = String(body.state || "open") === "done" ? "done" : "open";
+        await this.gboxPut(g.id, box);
+        return new Response(JSON.stringify({ ok: true, message: hit }), { headers: this.cors(json) });
+      }
+    }
+    return new Response(JSON.stringify({ ok: false, error: "no_message" }), { status: 404, headers: this.cors(json) });
+  }
+
 }

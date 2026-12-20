@@ -1,6 +1,6 @@
 /* The room server answers every route the Worker pattern exposes.
    Run by build.sh, so a route added to one side and forgotten on the other fails the build. */
-import { ROOM_ROUTES } from "../deploy/src/routes.js";
+import { ROOM_ALL } from "../deploy/src/routes.js";
 import { spawn } from "node:child_process";
 import http from "node:http";
 import { fileURLToPath } from "node:url";
@@ -23,7 +23,10 @@ function call(method, route, body) {
 }
 
 const METHOD = { events: "GET", send: "POST", name: "GET", run: "POST", ping: "POST",
-                 signal: "POST", account: "POST", progress: "GET", pic: "POST" };
+                 signal: "POST", account: "POST", progress: "GET", pic: "POST",
+                 groups: "GET", dm: "POST", stats: "GET",
+                 "group/create": "POST", "group/join": "POST", "group/add": "POST",
+                 "group/leave": "POST", "group/msgs": "GET", "msg/state": "POST" };
 
 const child = spawn(process.execPath, [path.join(root, "server/room-server.js")],
   { env: { ...process.env, PORT: String(PORT) }, stdio: "ignore" });
@@ -31,7 +34,7 @@ const child = spawn(process.execPath, [path.join(root, "server/room-server.js")]
 let failed = 0;
 try {
   await new Promise((r) => setTimeout(r, 900));
-  for (const route of ROOM_ROUTES) {
+  for (const route of ROOM_ALL) {
     const method = METHOD[route];
     if (!method) { console.error(`route ${route}: the check has no method for it`); failed++; continue; }
     const status = await call(method, route, method === "POST" ? {} : undefined);
@@ -44,4 +47,4 @@ try {
 }
 
 if (failed) { console.error(`routes: ${failed} failed`); process.exit(1); }
-console.log(`routes: all ${ROOM_ROUTES.length} answered`);
+console.log(`routes: all ${ROOM_ALL.length} answered`);
