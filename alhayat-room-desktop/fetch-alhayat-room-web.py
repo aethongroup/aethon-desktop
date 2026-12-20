@@ -234,6 +234,48 @@ def main():
         fail('%d file(s) the page references could not be fetched from %s' % (len(errors), site))
     files.extend(results)
 
+    # AND THE SCRIPTS THE PAGE ASKS FOR AT RUNTIME. The document's attributes are not the only references:
+    # the room loads its course with a script element it creates in code (app.js ensureContent: el.src =
+    # "content.js"), so the document never names content.js and this fetch never took it. Measured on
+    # 2026-12-19: the 1.5.37 desktop build fetched 14 files and content.js was not one of them - the same
+    # fault that froze the phone, one layer up. A change made one path independent of a dependency and cut
+    # the dependency off from the paths that still needed it. So the fetched JavaScript is read for the
+    # scripts it loads, those travel too, and one that cannot be fetched fails the build rather than
+    # shipping a package whose lessons never arrive.
+    runtime = set()
+    for f in files:
+        rel = f.get('path') or ''
+        if not rel.endswith('.js'):
+            continue
+        try:
+            body = open(os.path.join(dest, rel), encoding='utf-8', errors='replace').read()
+        except OSError:
+            continue
+        # A service worker is registered by the page, not loaded into it as a script, and a name that only
+        # appears in a demo file list (the editor's main.js) is content, not a file the page asks for.
+        sw = set(re.findall(r'serviceWorker\.register\(\s*["\']([^"\']+\.js)["\']', body))
+        for rx in (r'\.src\s*=\s*["\']([A-Za-z0-9_][A-Za-z0-9_./-]*\.js)["\']',
+                   r'import\(\s*["\']([A-Za-z0-9_][A-Za-z0-9_./-]*\.js)["\']'):
+            for m in re.finditer(rx, body):
+                name = m.group(1)
+                if name in sw or name.startswith('http') or '/' in name:
+                    continue
+                runtime.add('/' + name)
+    have = {f.get('path') for f in files}
+    extra = sorted(r for r in runtime if r.lstrip('/') not in have and not excluded(r))
+    if extra:
+        print('  the page loads these at runtime, so they travel too: %s' % ', '.join(e.lstrip('/') for e in extra))
+        with ThreadPoolExecutor(max_workers=8) as ex:
+            more = list(ex.map(one, extra))
+        bad = [r for r in more if r.get('error')]
+        for r in more:
+            if r.get('error'):
+                print('  %-40s %s' % (r['path'], r['error']))
+        if bad:
+            fail('%d script(s) the page loads at runtime could not be fetched from %s, so the package would '
+                 'ship a page whose own code asks for files it does not carry' % (len(bad), site))
+        files.extend(more)
+
     identity = {
         'product': PRODUCT,
         'shellStamp': stamp,
