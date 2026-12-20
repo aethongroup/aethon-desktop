@@ -187,7 +187,7 @@ async function groqCall(env, messages, max) {
 /* The badge is the last thing a person sees when nothing answered, so it says when to come back
    rather than showing a spinner with no end. Gemini's daily quota resets at midnight Pacific (10:00
    Cairo), Workers AI's free allocation at midnight UTC (02:00 Cairo); a hop's own Retry-After wins. */
-function chatBadge(ar, retrySeconds, attempted) {
+function chatBadge(ar, retrySeconds, attempted, oursOnly) {
   /* "The assistant is busy" blamed the person's timing for our own timeout. If a provider actually
      reported a quota, the wait is real and it is named; if every hop merely ran out of time, there is
      nothing to wait for and the badge says so.
@@ -200,6 +200,11 @@ function chatBadge(ar, retrySeconds, attempted) {
   if (!attempted) {
     en = 'No model could be reached just now. Try again in a moment.';
     arT = 'مفيش موديل ردّ دلوقتي. جرّب تاني بعد لحظة.';
+  } else if (oursOnly) {
+    /* The providers answered; our own client threw. Saying "no model could be reached" here would be
+       true of the world and false of us, and it would send the next reader to the wrong place. */
+    en = 'Something on our side failed while answering. Try again.';
+    arT = 'حصلت مشكلة من عندنا وأنا بجاوب. جرّب تاني.';
   } else if (mins) {
     en = 'The answer took too long, and a provider is out of quota. Try again in about ' + mins + ' minute' + (mins === 1 ? '' : 's') + '.';
     arT = 'الإجابة اتأخرت، ومزوّد الخدمة خلص حصته. جرّب تاني بعد ' + mins + ' دقيقة.';
@@ -678,7 +683,7 @@ async function brain(env, body, ctx) {
     states[pick] = null;
   }
   if (voice && hard && !reasonAllowed) skipped.push('workersai-reason pool-floor ' + neuronsToday + '/' + NEURON_POOL);
-  let retryAfter = 0, attempted = 0;
+  let retryAfter = 0, attempted = 0, oursFails = 0, providerFails = 0;
   for (let n = 0; n < hops.length; n++) {
     const hop = hops[n], hopIndex = n + 1;
     const st = states[n];
@@ -750,10 +755,22 @@ async function brain(env, body, ctx) {
       return sseOf(r, label);
     } catch (e) {
       const msg = String((e && e.message) || e);
+      /* WHERE THE FAILURE CAME FROM. A provider refusing is a fact about the world and the breaker is
+         the right answer. A throw inside our own client is a fact about us: on 2026-12-20 a TypeError
+         in our own code was counted as a provider failure, opened the breaker on the hop that had just
+         answered, and hid the bug behind an outage for an hour. So the two are counted apart, the
+         breaker only ever responds to the provider, and the health row for ours is the loud one. */
+      const ours = (e instanceof TypeError) || (e instanceof ReferenceError) || (e instanceof SyntaxError) ||
+                   /is not a function|is not defined|Cannot read|Cannot set|of undefined|of null/.test(msg);
       const hm = /http(\d+)/.exec(msg);
-      const code = /timeout/.test(msg) ? 'timeout' : hm ? 'http' + hm[1] : (msg === 'no-key' ? 'no-key' : msg.slice(0, 24));
+      const code = ours ? 'OURS ' + msg.slice(0, 60) : /timeout/.test(msg) ? 'timeout' : hm ? 'http' + hm[1] : (msg === 'no-key' ? 'no-key' : msg.slice(0, 24));
+      if (ours) oursFails++; else providerFails++;
       if (/http429|http402|4006/.test(code)) retryAfter = retryAfter || 60;
       usage(env, ctx, 'chat', hop.provider + ' ' + hop.model + ' hop' + hopIndex + ' ' + code, 0, Date.now() - tp);
+      if (kv && ctx && ctx.waitUntil) ctx.waitUntil((async () => {
+        try { const k = 'err:' + (ours ? 'ours' : 'provider') + ':' + new Date().toISOString().slice(0, 10); const cur = parseInt(await kv.get(k) || '0', 10) || 0; await kv.put(k, String(cur + 1)); } catch (e) {}
+      })());
+      if (ours) continue;
       if (kv && ctx && ctx.waitUntil) ctx.waitUntil((async () => {
         try {
           const prev = await readBreaker(hopKeys[n]);
@@ -768,7 +785,7 @@ async function brain(env, body, ctx) {
     }
   }
   /* Nothing answered. Say so and say when to come back - never a spinner without a deadline. */
-  return chatBadge(/[\u0600-\u06FF]/.test(String(lastU ? lastU.content : '')), retryAfter, attempted);
+  return chatBadge(/[\u0600-\u06FF]/.test(String(lastU ? lastU.content : '')), retryAfter, attempted, attempted > 0 && providerFails === 0 && oursFails > 0);
 }
 
 
@@ -1083,7 +1100,20 @@ async function healthBody(url, env) {
      alone. Provider, model and ms - no key material. */
   let chatLast = null;
   try { if (env && env.LUCID_KV) chatLast = JSON.parse((await env.LUCID_KV.get('chat:lasthop')) || 'null'); } catch (e) {}
-  const out = { ok: true, build, at: new Date().toISOString(), ai, chain, last: ttsSeen.last, lastAt: ttsSeen.at, chatLast, probe: null };
+  /* Today's chat failures, split by where they came from. A provider refusing is the world; a throw in
+     our own client is us, and the two are not the same event. Reading them apart is what turns a night
+     like 2026-12-20 into one look instead of three versions. */
+  const errDay = new Date().toISOString().slice(0, 10);
+  let chatErrors = { provider: 0, ours: 0 };
+  try {
+    if (env && env.LUCID_KV) {
+      chatErrors = {
+        provider: parseInt((await env.LUCID_KV.get('err:provider:' + errDay)) || '0', 10) || 0,
+        ours: parseInt((await env.LUCID_KV.get('err:ours:' + errDay)) || '0', 10) || 0
+      };
+    }
+  } catch (e) {}
+  const out = { ok: true, build, at: new Date().toISOString(), ai, chain, last: ttsSeen.last, lastAt: ttsSeen.at, chatLast, chatErrors, probe: null };
   /* GET /api/health reads back the last 24 hours of provider outcomes, so "how many calls, what
      succeeded" is one request instead of a night of probing. */
   if (env && env.LUCID_DB) {
