@@ -3253,15 +3253,30 @@ PAGE_BUILD=$(sed -n 's/.*page build \([^ ]*\) .*/\1/p' /tmp/almahdy-cold-log.txt
 # no-fail: printed as ${MARK_MODE:-unread} in the line below; an empty value is the app not having said it
 MARK_MODE=$(sed -n 's/.*mark: the opening mark is first drawn .*app-mode=\([a-z]*\).*/\1/p' /tmp/almahdy-cold-log.txt 2>/dev/null | tail -1 || true)
 DEVICE_MODEL=$(adb shell getprop ro.product.model 2>/dev/null | tr -d '\r' || true)
+# THE CEILING, AND WHAT IT RESTS ON. 400 ms, set by main on 2026-12-20 from TWO readings on this
+# emulator - 155 ms (run 50633719849) and 103 ms (run 50637196169), both API 33, both app-mode on, both
+# on sdk_gphone64_x86_64. It is a ceiling on THIS MACHINE'S behaviour and not a claim about a phone: an
+# emulator's compositor is not a device's, and a bound stated without its conditions is quoted later as
+# if it applied everywhere. Two readings is thin evidence, so the row says how many it rests on and
+# that it is revisited when a third exists.
+OPEN_CEILING_MS=400
+OPEN_CEILING_READINGS=2
+OPEN_CEILING_WHERE="API 33 on sdk_gphone64_x86_64, app-mode on, readings of 155 ms and 103 ms on 2026-12-20"
 if [ -n "${MARK_AT:-}" ] && [ -n "${SPLASH_REL_AT:-}" ]; then
   OPEN_GAP=$((SPLASH_REL_AT - MARK_AT))
   if [ "$OPEN_GAP" -lt 0 ]; then
-    echo "opening: IMPOSSIBLE ORDER - the app stamped its opening mark at $MARK_AT and the splash release at $SPLASH_REL_AT, $((0 - OPEN_GAP)) ms BEFORE it: the mark line is written before the paint it names, so this reading is a fault in the marker and not a measurement of the opening. Device ${DEVICE_MODEL:-unread}, API $(device_sdk), page ${PAGE_BUILD:-unread}, app-mode ${MARK_MODE:-unread}"
+    echo "opening: IMPOSSIBLE ORDER - the app stamped its opening mark at $MARK_AT and the splash release at $SPLASH_REL_AT, $((0 - OPEN_GAP)) ms BEFORE it"
+    row FAIL "$(inp "opening:read")" "the app stamped its opening mark at $MARK_AT and the platform splash release at $SPLASH_REL_AT, $((0 - OPEN_GAP)) ms BEFORE it, which cannot be a real opening: the mark line is written before the paint it names, so this is a fault in the marker rather than a measurement. Device ${DEVICE_MODEL:-unread}, API $(device_sdk), page ${PAGE_BUILD:-unread}, app-mode ${MARK_MODE:-unread}"
+  elif [ "$OPEN_GAP" -le "$OPEN_CEILING_MS" ]; then
+    echo "opening: the app's own mark was drawn at $MARK_AT and the platform splash was released at $SPLASH_REL_AT, ${OPEN_GAP} ms later"
+    row PASS "$(inp "opening:read")" "the app drew its own opening mark and the platform splash was released ${OPEN_GAP} ms later, inside the ${OPEN_CEILING_MS} ms ceiling. That ceiling is a ceiling on this machine's behaviour, not a claim about a phone: it rests on ${OPEN_CEILING_READINGS} reading(s) (${OPEN_CEILING_WHERE}) and is revisited when a third exists. This launch: device ${DEVICE_MODEL:-unread}, API $(device_sdk), page ${PAGE_BUILD:-unread}, app-mode ${MARK_MODE:-unread}"
   else
-    echo "opening: the app's own mark was drawn at $MARK_AT and the platform splash was released at $SPLASH_REL_AT, ${OPEN_GAP} ms later. Device ${DEVICE_MODEL:-unread}, API $(device_sdk), page ${PAGE_BUILD:-unread}, app-mode ${MARK_MODE:-unread}. NO BOUND IS SET YET - this reading is what the bound will be set from, and the fault it will catch is the splash outliving the mark, so the bound goes above this value with a stated margin"
+    echo "opening: the platform splash was released ${OPEN_GAP} ms after the app's own mark was drawn, past the ${OPEN_CEILING_MS} ms ceiling"
+    row FAIL "$(inp "opening:read")" "the platform splash was released ${OPEN_GAP} ms after the app drew its own opening mark, past the ${OPEN_CEILING_MS} ms ceiling (${OPEN_CEILING_READINGS} reading(s): ${OPEN_CEILING_WHERE}). The fault this row exists for is the splash OUTLIVING the app's paint, and this is it: the app's own opening was on screen and the platform's was still over it. Device ${DEVICE_MODEL:-unread}, API $(device_sdk), page ${PAGE_BUILD:-unread}, app-mode ${MARK_MODE:-unread}"
   fi
 else
-  echo "opening: not measured from inside this launch (mark at=${MARK_AT:-none}, release at=${SPLASH_REL_AT:-none}). The app that writes the mark line ships in 1.0.31; a build without it cannot answer this row, and this line is not a pass"
+  echo "opening: not measured from inside this launch (mark at=${MARK_AT:-none}, release at=${SPLASH_REL_AT:-none})"
+  row COULD-NOT-MEASURE "$(inp "opening:refused")" "the app wrote no opening mark line on this launch (mark at=${MARK_AT:-none}, release at=${SPLASH_REL_AT:-none}), so the opening was not measured from inside. The marker ships in 1.0.31 and a build without it cannot answer this row; this is not a pass and not a finding about the app. Device ${DEVICE_MODEL:-unread}, API $(device_sdk), page ${PAGE_BUILD:-unread}, app-mode ${MARK_MODE:-unread}"
 fi
 
 if grep -q "com.aethon.almahdy" /tmp/almahdy-crash.txt 2>/dev/null; then
