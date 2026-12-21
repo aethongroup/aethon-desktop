@@ -17,12 +17,18 @@
 # Usage: push-with-retry.sh --branch main [--attempts 3] [--remote origin]
 set -euo pipefail
 
-BRANCH=main; ATTEMPTS=3; REMOTE=origin
+BRANCH=main; ATTEMPTS=3; REMOTE=origin; BUILT_FROM=
 while [ $# -gt 0 ]; do
   case "$1" in
     --branch) BRANCH=${2:-}; shift 2 ;;
     --attempts) ATTEMPTS=${2:-}; shift 2 ;;
     --remote) REMOTE=${2:-}; shift 2 ;;
+    # --built-from <sha>: the commit the artifacts in this push were built from. A rebase cannot change
+    # what is inside them - they are already packed - but it can change which commit they name, and a
+    # release that names a tree it was not built from is the provenance hole one layer out. Main's ruling,
+    # 2026-12-21: keep the retry, make it prove the naming. Without this flag the naming is NOT checked and
+    # the script says so, because a silent pass is how the next person believes it was.
+    --built-from) BUILT_FROM=${2:-}; shift 2 ;;
     *) echo "push-with-retry: unknown argument $1" >&2; exit 64 ;;
   esac
 done
@@ -60,7 +66,20 @@ while [ "$attempt" -le "$ATTEMPTS" ]; do
   git fetch -q "$REMOTE" "$BRANCH"
   if git -c rebase.autoStash=true rebase -q "$REMOTE/$BRANCH"; then
     if git push -q "$REMOTE" "HEAD:$BRANCH"; then
-      echo "push-with-retry: pushed on attempt $attempt"
+      if [ -n "$BUILT_FROM" ]; then
+        built_tree=$(git rev-parse "${BUILT_FROM}^{tree}" 2>/dev/null) || {
+          echo "FAIL: --built-from $BUILT_FROM does not resolve in this tree, so whether the landed commit names the bytes the artifacts came from was NOT measured." >&2
+          exit 1
+        }
+        landed_tree=$(git rev-parse 'HEAD^{tree}')
+        if [ "$built_tree" != "$landed_tree" ]; then
+          echo "FAIL: the rebase moved the tree. The artifacts were built from $BUILT_FROM (tree $built_tree) and the push landed $(git rev-parse HEAD) (tree $landed_tree), so the release names a tree it was not built from. The bytes in the release are the ones that were packed; the commit it names is a different one." >&2
+          exit 1
+        fi
+        echo "push-with-retry: pushed on attempt $attempt, and the landed tree is the tree the artifacts were built from"
+      else
+        echo "push-with-retry: pushed on attempt $attempt (the naming was NOT checked: no --built-from was given, so whether the landed tree is the tree the artifacts came from was not measured)"
+      fi
       exit 0
     fi
     echo "push-with-retry: attempt $attempt was refused by the remote"

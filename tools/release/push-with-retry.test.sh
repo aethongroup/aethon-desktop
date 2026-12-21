@@ -60,5 +60,40 @@ out=$(bash "$script" --branch main --attempts 1 --remote nowhere 2>&1) && rc=0 |
 printf '%s' "$out" | grep -q 'STUCK-REBASE' && no "an unreachable remote is not called a stuck rebase" || ok "an unreachable remote is not called a stuck rebase"
 cd - >/dev/null
 
+# CASE 4: the rebase lands, and it moves the tree. The artifacts were packed before the push, so a rebase
+# cannot change what is inside them - but it can change which commit they name. Main's ruling 2026-12-21:
+# keep the retry, make it prove the naming. Without --built-from the script must say the naming was not
+# checked rather than pass silently.
+setup
+cd "$tmp/w"
+echo h > h; git add h; git commit -qm "the artifacts' tree"
+BUILT=$(git rev-parse HEAD)
+cd - >/dev/null
+# another lane lands a file on the remote while this push is in flight
+git clone -q "$tmp/r" "$tmp/c" 2>/dev/null
+cd "$tmp/c"; git config user.email t@example.com; git config user.name t
+echo g > g; git add g; git commit -qm "another lane"; git push -q origin main
+cd - >/dev/null
+cd "$tmp/w"
+out=$(bash "$script" --branch main --attempts 3 --built-from "$BUILT" 2>&1) && rc=0 || rc=$?
+[ "$rc" = 1 ] && ok "a rebase that moves the tree fails the push that would have named it" || no "a rebase that moves the tree fails (got $rc)"
+printf '%s' "$out" | grep -q 'the rebase moved the tree' && ok "the message says the rebase moved the tree" || no "the message says the rebase moved the tree"
+printf '%s' "$out" | grep -q 'built from' && ok "the message names the commit the artifacts were built from" || no "the message names the commit the artifacts were built from"
+# control: without --built-from the same push lands, and the script says the naming was not checked
+setup
+cd "$tmp/w"
+echo h2 > h; git add h; git commit -qm "the artifacts' tree again"
+cd - >/dev/null
+git clone -q "$tmp/r" "$tmp/c2" 2>/dev/null
+cd "$tmp/c2"; git config user.email t@example.com; git config user.name t
+echo g2 > g; git add g; git commit -qm "another lane again"; git push -q origin main
+cd - >/dev/null
+cd "$tmp/w"
+out=$(bash "$script" --branch main --attempts 3 2>&1) && rc=0 || rc=$?
+[ "$rc" = 0 ] && ok "without --built-from the retry still lands" || no "without --built-from the retry still lands (got $rc)"
+printf '%s' "$out" | grep -q 'NOT checked' && ok "without --built-from the script says the naming was not checked" || no "without --built-from the script says the naming was not checked"
+cd - >/dev/null
+
+
 printf 'CASES RUN: %d\n' $((pass+fail))
 [ "$fail" = 0 ]
