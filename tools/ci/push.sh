@@ -56,11 +56,60 @@ if [ -n "$BYPASS_WHY" ]; then
     && echo "push.sh: recorded on refs/notes/gate-bypass for $(git rev-parse --short HEAD)"
 fi
 
-if [ "$#" -gt 0 ]; then
-  git push "$@" || exit $?
-else
-  git push || exit $?
-fi
+# THE PUSH, AND THE RACE IT LOSES WHEN THE TIP MOVES UNDER IT.
+#
+# A fast-forward push is refused when somebody else's commit lands between this clone's fetch and its
+# push. The refusal is information, not a fault: this script never forces and never makes this tree the
+# remote's truth. But the safe path was also the slow one - a full round trip is about twenty-five seconds,
+# and on 2026-12-21 the tip moved twice inside two consecutive attempts, so the third push was made by hand
+# with `git push` and the rule was bent. A rule that is slower than the shortcut gets bent, and then it is
+# not a rule. So the rebase-and-retry lives here, bounded, and it only ever moves this clone's commit onto
+# the remote's tip:
+#
+#   - a refusal that is not a non-fast-forward is reported and stops;
+#   - a rebase that conflicts stops, because a conflict is a decision and not a race;
+#   - after three attempts it stops and says so rather than looping.
+#
+# Nothing about the gate above changes: this runs only after it passed or was bypassed with a reason.
+PUSH_ARGS="$*"
+attempt=0
+while : ; do
+  attempt=$((attempt + 1))
+  if [ -n "$PUSH_ARGS" ]; then
+    # shellcheck disable=SC2086
+    OUT=$(git push $PUSH_ARGS 2>&1); rc=$?
+  else
+    OUT=$(git push 2>&1); rc=$?
+  fi
+  printf '%s\n' "$OUT"
+  [ "$rc" -eq 0 ] && break
+  case "$OUT" in
+    *"non-fast-forward"*|*"fetch first"*|*"Updates were rejected"*)
+      if [ "$attempt" -ge 3 ]; then
+        echo "push.sh: refused three times as non-fast-forward while the tip kept moving. This is a race, not a fault: nothing was forced and this clone is unchanged apart from the rebase it just did. Re-run when the push traffic settles."
+        exit 1
+      fi
+      # `git push [remote [refspec]]`, so the first word is the remote and the second, when present, is the
+      # branch to rebase onto. The first version took the LAST word for the remote, asked the wrong host, and
+      # the fetch failed - which the race test caught before this ever ran against a real remote.
+      REMOTE_REF=$(printf '%s' "$PUSH_ARGS" | awk '{print $1}'); REMOTE_REF=${REMOTE_REF:-origin}
+      REFSPEC=$(printf '%s' "$PUSH_ARGS" | awk '{print $2}')
+      echo "push.sh: the remote moved under this push (attempt $attempt). Fetching and rebasing this clone's commit onto its tip; nothing is forced."
+      git fetch "$REMOTE_REF" >/dev/null 2>&1 || { echo "push.sh: FAIL: the fetch from $REMOTE_REF failed, so the race was not resolved"; exit 1; }
+      UPSTREAM=$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null || true)
+      [ -n "$UPSTREAM" ] || UPSTREAM="$REMOTE_REF/${REFSPEC:-main}"
+      if ! git rebase "$UPSTREAM" >/dev/null 2>&1; then
+        git rebase --abort >/dev/null 2>&1 || true
+        echo "push.sh: FAIL: rebasing onto $UPSTREAM conflicted, so this is a decision and not a race. The rebase was aborted; this clone is as it was before it. Resolve it by hand."
+        exit 1
+      fi
+      continue
+      ;;
+    *)
+      exit "$rc"
+      ;;
+  esac
+done
 
 # A PUSH IS NOT DONE UNTIL THE REMOTE SAYS THE SHA IS THERE. On 2026-12-20 four commits were believed
 # landed because the command reporting them kept the gate's RESULT line and threw away the push's own
