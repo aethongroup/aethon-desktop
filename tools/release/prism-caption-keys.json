@@ -1,0 +1,7 @@
+{
+  "why": "The caption-track sentences are the newest UI text in PRISM, and the two of them are the only keys whose translation state anyone has asked about by name. They are listed here so one command can answer how many packs actually carry a translation of them, instead of a number that counts a cell present and calls it translated. A key that no longer appears in en.json stops this check with exit 3 rather than measuring nothing: when the sentence is reworded again, this list is updated in the same commit.",
+  "keys": [
+    "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+    "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
+  ]
+}

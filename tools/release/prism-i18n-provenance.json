@@ -4292,9 +4292,9 @@
   },
   "Vignette": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "translated",
+   "reason": "the value differs from the English key and is a real translation; the route that wrote it is not recorded in this file, so this cell is not a fallback and no count should treat it as one",
+   "route": "unrecorded"
   },
   "Volume": {
    "at": "2026-12-18",
@@ -7984,9 +7984,9 @@
   },
   "SALE": {
    "at": "2026-12-18",
-   "source": "fallback",
-   "reason": "declared English fallback: this cell ships in English until it is translated",
-   "route": "declaration"
+   "source": "translated",
+   "reason": "the value differs from the English key and is a real translation; the route that wrote it is not recorded in this file, so this cell is not a fallback and no count should treat it as one",
+   "route": "unrecorded"
   },
   "Sample failed: ": {
    "at": "2026-12-18",

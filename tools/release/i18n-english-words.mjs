@@ -97,12 +97,16 @@ function collidingHomes(dir, baseName) {
 /* origin.json is the record of where the machine-made packs came from (a note, a rule, a per-locale
    count), written in English on purpose like provenance.json. Its prose was being read as three
    half-translated UI strings and failing the pass on text no interface ever shows. */
-/* folder-seeds is not a language pack: tools/i18n/gen-folder-seeds.mjs writes it as
-   `window.LUCID_FOLDER_SEEDS = {...}` (a folder index), so the pack shape this scan requires
-   (`X['xx-XX'] = {...}`) does not apply and reading it as one threw "not a keyed object literal".
-   That threw on the served directory and left this gate red for a file that was never a pack.
-   Skipped by name, and the selftest plants one to keep the skip narrow and visible. */
-const META = new Set(['notice', 'complete', 'unreferenced', 'index', 'MANIFEST', 'en', 'en-US', 'provenance', 'folder-seeds', 'origin', 'brand-debt', 'terms']);   /* terms.json is a product's vocabulary - English by design, not a half-translated pack */
+/* folder-seeds and chat-title-seeds are not language packs: tools/i18n/gen-folder-seeds.mjs writes
+   them as `window.LUCID_FOLDER_SEEDS = {...}` and `window.LUCID_CHAT_TITLE_SEEDS = {...}`, so the pack
+   shape this scan requires (`X['xx-XX'] = {...}`) does not apply and reading either as one throws
+   "not a keyed object literal". folder-seeds threw on the served directory and left this gate red for
+   a file that was never a pack; chat-title-seeds is the second file that generator writes, added to
+   the same skip the same day, because it is the same shape from the same writer - and it is English
+   on purpose: its own header says it is every word the "New chat" label has been written in, the
+   English literal included. Skipped by name, and the selftest plants both to keep the skip narrow
+   and visible: a new file in that directory still has to be read or be named here. */
+const META = new Set(['notice', 'complete', 'unreferenced', 'index', 'MANIFEST', 'en', 'en-US', 'provenance', 'folder-seeds', 'chat-title-seeds', 'origin', 'brand-debt', 'terms']);   /* terms.json is a product's vocabulary - English by design, not a half-translated pack */
 
 /* The word set and the Unicode boundary live in one file, shared with the PRISM copy of this
    gate: two copies of the list is how the same boundary bug had to be fixed twice in one night. */
@@ -309,17 +313,21 @@ if (flag('selftest')) {
   /* The generated folder index, in the shape gen-folder-seeds.mjs actually writes it. It must not
      land in unreadable and must not be counted as a pack, or the served directory stays red. */
   writeFileSync(join(tmp, 'folder-seeds.js'), "window.LUCID_FOLDER_SEEDS = {\"Chats\":\"Chats\"};\n");
+  /* The second file that same generator writes, in its own shape. It carries English words by design
+     (every wording of the "New chat" label, English literal included), so it must be skipped by name
+     and never read as a pack - and it must not be skipped in silence either: the selftest plants it. */
+  writeFileSync(join(tmp, 'chat-title-seeds.js'), "window.LUCID_CHAT_TITLE_SEEDS = {\"New chat\":\"New chat\"};\n");
   const shape = scanPacks(tmp);
   const readTrailingComment = shape.hits.some(h => h.code === 'yy-YY' && h.key === 'Comment');
   const namedUnreadable = shape.unreadable.length === 1 && /zz-ZZ\.js/.test(shape.unreadable[0]);
   const counted = shape.files === 3 && shape.packs === 2;
-  const seedsSkipped = !shape.unreadable.some(u => /folder-seeds/.test(u));
+  const seedsSkipped = !shape.unreadable.some(u => /folder-seeds|chat-title-seeds/.test(u));
   const shapesOk = readTrailingComment && namedUnreadable && counted && seedsSkipped;
   console.log('SELFTEST ' + (shapesOk ? 'PASS' : 'FAIL') + ': a pack with a comment after the object must be '
     + 'read and flagged, an unreadable pack must be named and not silently skipped, and the counts must say '
     + 'so; got read ' + shape.packs + ' of ' + shape.files + ' file(s), unreadable ' + JSON.stringify(shape.unreadable)
     + ', trailing-comment pack flagged ' + readTrailingComment
-    + ', generated folder-seeds.js skipped ' + seedsSkipped);
+    + ', generated folder-seeds.js and chat-title-seeds.js skipped ' + seedsSkipped);
   try { rmSync(tmp, { recursive: true, force: true }); } catch (e) {}
   /* The one-home guard, with the same planted cases the PRISM copy carried before this file absorbed it:
      a second file claiming the same record must be refused, and the per-string record beside it - which
