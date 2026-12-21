@@ -134,9 +134,15 @@ let commit = sha.slice(0, 40);
 if (!commit) {
   try { commit = require("child_process").execSync("git rev-parse HEAD", { cwd: __dirname }).toString().trim(); } catch (e) { commit = ""; }
 }
+// WHICH REPOSITORY PUBLISHED THIS. A document that names a commit and not the repository the commit
+// is in has to be read by guessing one; on 2026-12-21 a check guessed and reported a page 1604 commits
+// behind a repository it had been published from all along. GITHUB_REPOSITORY is the identity of the
+// job that writes this file, so it cannot drift the way a literal can.
+const repo = (process.env.GITHUB_REPOSITORY || "").trim() || "aethongroup/aethon-desktop";
 const doc = {
   product: "alhayat-room",
   os: "web",
+  repository: repo,
   version: v,
   build: process.env.WEB_ID,
   page: "alhayat-web-" + v,
