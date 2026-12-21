@@ -3,6 +3,27 @@
 Product defects that are not release blockers. Each one names what was observed, how, and what is
 still unknown, so a later cut can pick it up without re-deriving it.
 
+## A fix to a self-updater cannot be proved by the build that carries it (measured 2026-12-21)
+
+The code that performs an update is in the build that is RUNNING, not the one being installed. A 1.0.52 install
+checks the feed, downloads 1.0.53, and spawns that installer from its own updater - so a fix to the updater is only
+exercised one version later, by the next build that carries it as its from-build. Proving a press on the build that
+carries the fix proves the old code, and is a negative control at best.
+
+Measured twice in one afternoon. FORGE 1.0.52 carried the instrumentation for the handoff and the proof
+1.0.51 -> 1.0.52 could not read a single new line, because 1.0.51 was the build doing the spawning; 1.0.53 exists
+only so that 1.0.52 could become a from-build. CORTEX 5.162.18 exists for the same reason after its bare
+`spawn(dest, [])` was fixed: 5.162.18 has to be installed before 5.162.19 can be reached.
+
+So the rule for any change to an update path: it needs TWO numbers before anyone can say the update works. Cut the
+build with the fix, cut one more, install the first, press, and show it reach the second. Write that reason into
+the cut's message, because a version spent on instrumentation rather than on a fix looks arbitrary otherwise.
+
+The same applies to the fleet-wide installer arguments - `/S` makes an NSIS installer silent, `--updated` makes it
+relaunch the app afterwards, and neither is optional. Four products had four different argument lists on
+2026-12-21: FORGE and CORTEX spawned with none at all, LUCID and IDENT with `/S` alone, and PRISM with none but on a
+binary that is not an NSIS installer.
+
 ## A job with no checkout fails at 127 with a message that reads like a missing file (measured 2026-12-21)
 
 The FORGE publish job called `bash tools/release/publish-platforms.sh` from a job that never checked the repository
