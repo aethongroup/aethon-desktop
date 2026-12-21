@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-21T15:27:05Z
+commit: 75d55da887c67f5c67c75ccdb33fa8c82dee90b2
+branch: main
+reason: the six-hourly Workers AI ledger reading; data only
+rules the gate reported: nothing: the gate reported no failing rule when it was bypassed
