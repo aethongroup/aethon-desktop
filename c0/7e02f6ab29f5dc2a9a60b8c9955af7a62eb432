@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-21T15:13:46Z
+commit: c07e02f6ab29f5dc2a9a60b8c9955af7a62eb432
+branch: main
+reason: the UA sweep on the /latest walkers; other reds belong to other lanes
+rules the gate reported: nothing: the gate reported no failing rule when it was bypassed
