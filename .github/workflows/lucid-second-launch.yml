@@ -1,0 +1,103 @@
+name: LUCID desktop - two launches on one profile, and what the second one draws
+# A window that opens onto nothing is worse than one that refuses to start: a person sits and looks at it.
+# The mac proof found exactly that on a second launch and the first explanation offered for it - a service
+# worker registered over file:// - did not reproduce on a shell of the same shape, so the explanation is not
+# established and this is the measurement that settles it.
+#
+# It installs one published build, launches it twice on ONE user data directory, and after each launch reads
+# the page through the app's own devtools socket: does #sidebar exist, how many children does #app have, how
+# much text is on the glass, is a service worker controlling the page, how many registrations exist. Plus a
+# screenshot of each launch, checked for a frame with something in it.
+#
+# It proves a published artifact and publishes nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      tag: { required: true, type: string }
+      asset: { required: true, type: string }
+      sha256: { required: true, type: string }
+      version: { required: true, type: string }
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.tag }}
+  cancel-in-progress: false
+jobs:
+  twice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the published package and refuse anything that is not the file this run was told to test
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/proof"
+          gh release download "${{ inputs.tag }}" --repo "${{ github.repository }}" --pattern "${{ inputs.asset }}" --dir "$RUNNER_TEMP/proof" --clobber
+          DEB="$RUNNER_TEMP/proof/${{ inputs.asset }}"
+          test -f "$DEB" || { echo "FAIL: the release carries no ${{ inputs.asset }}"; exit 1; }
+          GOT=$(sha256sum "$DEB" | cut -d' ' -f1)
+          [ "$GOT" = "${{ inputs.sha256 }}" ] || { echo "FAIL: the package is $GOT, not ${{ inputs.sha256 }}"; exit 1; }
+          echo "package: $DEB $(stat -c%s "$DEB") bytes, sha256 $GOT"
+          echo "DEB=$DEB" >> "$GITHUB_ENV"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb imagemagick libgtk-3-0 libnss3 libasound2t64 >/dev/null
+      - name: Install it the way a person does
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y "$DEB"
+          ENTRY=$(grep -rl '^Exec=' /usr/share/applications/*lucid* 2>/dev/null | head -1 || true)
+          test -n "$ENTRY" || { echo "FAIL: no desktop entry, so a person cannot find the app"; ls /usr/share/applications | head; exit 1; }
+          grep -E '^(Name|Exec)=' "$ENTRY" || true
+          EXEC=$(grep -m1 '^Exec=' "$ENTRY" | sed 's/^Exec=//; s/ %[fFuU]//g')
+          echo "EXEC=$EXEC" >> "$GITHUB_ENV"
+          echo "exec: $EXEC"
+          stat -c '%U:%G %a %n' /opt/LUCID/chrome-sandbox 2>/dev/null || true
+      - name: Launch it twice on one profile and read the page after each
+        run: |
+          set -euo pipefail
+          export DISPLAY=:99
+          Xvfb :99 -screen 0 1440x900x24 >/tmp/xvfb.log 2>&1 &
+          sleep 3
+          PROFILE="$RUNNER_TEMP/profile"
+          mkdir -p "$PROFILE"
+          launch_and_read() {
+            NAME="$1"
+            echo "== launch $NAME"
+            $EXEC --remote-debugging-port=9333 --user-data-dir="$PROFILE" >"/tmp/lucid-$NAME.out" 2>&1 &
+            sleep 25
+            echo "-- processes"
+            pgrep -a -f "$EXEC" | head -6 || true
+            echo "-- what the page says"
+            python3 tools/mac/read-row.py --port 9333 || echo "the page could not be asked on launch $NAME"
+            echo "-- what is on the glass"
+            import -display :99 -window root "$RUNNER_TEMP/proof/shot-$NAME.png" || true
+            if [ -f "$RUNNER_TEMP/proof/shot-$NAME.png" ]; then
+              identify -format 'geometry %wx%h mean %[mean]\n' "$RUNNER_TEMP/proof/shot-$NAME.png" || true
+            fi
+            echo "-- the profile's service worker directory"
+            find "$PROFILE/Service Worker" -maxdepth 2 -type f 2>/dev/null | wc -l || true
+            pkill -f "$EXEC" >/dev/null 2>&1 || true
+            sleep 4
+            pgrep -f "$EXEC" >/dev/null && { echo "FAIL: still running after the kill, so launch 2 would not be a second launch"; exit 1; } || true
+          }
+          launch_and_read first
+          launch_and_read second
+          echo "== the app's own log, both launches"
+          find "$PROFILE" -maxdepth 2 -name 'update.log' -exec tail -40 {} \; 2>/dev/null || true
+      - name: Both launches, and what each drew
+        if: always()
+        run: |
+          set -uo pipefail
+          cd "$RUNNER_TEMP/proof" 2>/dev/null || exit 0
+          ls -l || true
+          { echo "LUCID ${{ inputs.version }} (${{ inputs.tag }}), two launches on one profile";
+            for f in shot-first.png shot-second.png; do
+              [ -f "$f" ] && echo "$f: $(identify -format '%wx%h mean %[mean]' "$f" 2>/dev/null || echo unreadable)";
+            done; } | tee "$RUNNER_TEMP/proof/summary.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lucid-second-launch
+          path: ${{ runner.temp }}/proof/*
