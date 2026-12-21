@@ -8,6 +8,13 @@ name: Windows installer - what a person actually sees
 # This launches the installer with NO switches, photographs the screen after every step, and keeps
 # the frames. It never completes an install: it walks the pages and cancels at the end.
 on:
+  # A caller, so this proof is not a file nobody runs: .github/workflows/proof-sweep.yml photographs the newest
+  # published installer of every Windows product, every morning.
+  workflow_call:
+    inputs:
+      asset_url: { required: true, type: string }
+      asset_sha256: { required: true, type: string }
+      label: { required: true, type: string }
   workflow_dispatch:
     inputs:
       asset_url:
@@ -46,6 +53,7 @@ jobs:
           v="${RELEASE_TOKEN-}"
           if [ -z "$v" ]; then
             echo "COULD-NOT-RUN: RELEASE_TOKEN is empty or unset, and this run needs it for what this job uses it for. A lane that cannot read its credential must refuse, not report clean." >&2
+            mkdir -p ev && printf '%s\n' "COULD-NOT-RUN" > ev/verdict.txt
             exit 3
           fi
           mkdir -p "${RUNNER_TEMP:-/tmp}/secret-guard"
@@ -121,7 +129,40 @@ jobs:
             Shot ($n + 1)
             if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
           }
-          Write-Host ("frames: " + (@(Get-ChildItem $dir -Filter *.png).Count))
+          $frames = @(Get-ChildItem $dir -Filter *.png | Sort-Object Name)
+          Write-Host ("frames: " + $frames.Count)
+          # WHAT THIS CLAIM IS. "The installer shows the wizard a person sees" is not satisfied by a first page
+          # that then installs with no second step: the rule is a wizard - pick the language, pick the folder -
+          # and a one-page installer is the thing this row exists to catch. Two consecutive identical frames
+          # mean the ENTER moved nothing, which is the same finding.
+          if ($frames.Count -lt 2) { throw ("FAIL: the installer showed " + $frames.Count + " page(s) and the claim is a wizard, so there was no second page to photograph") }
+          $h1 = (Get-FileHash $frames[0].FullName -Algorithm SHA256).Hash
+          $h2 = (Get-FileHash $frames[1].FullName -Algorithm SHA256).Hash
+          if ($h1 -eq $h2) { throw "FAIL: the second frame is identical to the first, so pressing the default button did not change the page" }
+          "PASS: the installer showed " + $frames.Count + " page(s) and the second differs from the first" | Out-File -FilePath ev/verdict.txt -Encoding utf8
+
+      - name: The verdict, in a word the caller can read
+        if: always()
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p ev
+          F=ev/verdict.txt
+          [ -s "$F" ] || echo "COULD-NOT-RUN: the proof ended without writing a verdict, so it did not reach its own ending" > "$F"
+          cat "$F"
+          case "$(cut -d: -f1 "$F" | tr -d '\r')" in
+            PASS) echo "the installer showed a wizard a person sees" ;;
+            FAIL) echo "::error title=FAIL::${{ inputs.label }} windows installer: $(cat "$F")" ;;
+            *)    bash tools/ci/verdict-annotate.sh 3 "${{ inputs.label }} windows installer: $(cat "$F")" ;;
+          esac
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verdict-${{ inputs.label }}-windows
+          path: ev/verdict.txt
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Keep the frames
         if: always()
@@ -138,6 +179,7 @@ jobs:
         run: |
           if [ ! -f "${RUNNER_TEMP:-/tmp}/secret-guard/RELEASE_TOKEN" ]; then
             echo "COULD-NOT-RUN: this run never read RELEASE_TOKEN, so whatever it produced is not evidence about it." >&2
+            mkdir -p ev && printf '%s\n' "COULD-NOT-RUN" > ev/verdict.txt
             exit 3
           fi
           echo "guarded: RELEASE_TOKEN - read by the guard in this run"

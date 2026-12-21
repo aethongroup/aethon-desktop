@@ -13,6 +13,21 @@ name: Desktop dmg - mount it, launch the app, photograph it
 # chain failed and the step names what it saw; 3 the runner could not look (no window server, no screenshot
 # tool), which is neither a pass nor a failure and must never be reported as one.
 on:
+  # A caller, so this proof is not a file nobody runs. .github/workflows/proof-sweep.yml calls it every
+  # morning for every product that publishes a dmg, and a person can still dispatch it for one release.
+  workflow_call:
+    inputs:
+      tag: { required: true, type: string }
+      asset: { required: true, type: string }
+      sha256: { required: true, type: string }
+      # Empty means "the dmg says which app it carries": the mount below discovers the single .app and
+      # refuses a dmg with none or several, so a caller does not have to know a bundle name to run this.
+      app: { required: false, default: '', type: string }
+      version: { required: true, type: string }
+      product: { required: true, type: string }
+      check: { required: false, default: 'launch', type: string }
+      arch: { required: false, default: 'arm64', type: string }
+      runner: { required: false, default: 'macos-15-intel', type: string }
   workflow_dispatch:
     inputs:
       tag:
@@ -28,8 +43,9 @@ on:
         required: true
         type: string
       app:
-        description: 'The app bundle inside the dmg, e.g. LUCID.app'
-        required: true
+        description: 'The app bundle inside the dmg, e.g. LUCID.app. Empty means the dmg is asked which one it carries.'
+        required: false
+        default: ''
         type: string
       version:
         description: 'The CFBundleShortVersionString the app must report, e.g. 1.10.38'
@@ -92,6 +108,7 @@ jobs:
             echo "FAIL: the dmg is not the one this run was told to test"
             echo "      read  $GOT"
             echo "      want  $WANT"
+            mkdir -p ev && printf '%s\n' "FAIL" > ev/verdict.txt
             exit 1
           fi
           echo "dmg: $DMG $(stat -f%z "$DMG") bytes, sha256 $GOT"
@@ -104,18 +121,35 @@ jobs:
           MNT=$(mktemp -d)
           hdiutil attach "$DMG" -nobrowse -readonly -mountpoint "$MNT" >/dev/null
           echo "MOUNT=$MNT" >> "$GITHUB_ENV"
-          test -d "$MNT/${{ inputs.app }}" || { echo "FAIL: the dmg carries no ${{ inputs.app }}"; ls -la "$MNT"; exit 1; }
-          rm -rf "/Applications/${{ inputs.app }}"
-          cp -R "$MNT/${{ inputs.app }}" /Applications/
-          test -d "/Applications/${{ inputs.app }}" || { echo "FAIL: the app did not land in /Applications"; exit 1; }
-          echo "installed: /Applications/${{ inputs.app }}"
+          # WHICH APP IS ASKED OF THE DMG. A caller that has to name the bundle before it may run is a caller
+          # that either guesses or does not run, and a guessed name fails a dmg that is fine. The volume is the
+          # authority: exactly one .app or this refuses and says what it saw.
+          APP="${APP}"
+          if [ -z "$APP" ]; then
+            FOUND=$(cd "$MNT" && ls -d *.app 2>/dev/null || true)
+            N=$(printf '%s\n' "$FOUND" | grep -c . || true)
+            if [ "$N" != "1" ]; then
+              echo "FAIL: the dmg carries $N app bundles (${FOUND:-none}), so which one a person installs is ambiguous"
+              ls -la "$MNT"
+              mkdir -p ev && printf '%s\n' "FAIL" > ev/verdict.txt
+              exit 1
+            fi
+            APP="$FOUND"
+            echo "the dmg carries one app bundle: $APP"
+          fi
+          echo "APP=$APP" >> "$GITHUB_ENV"
+          test -d "$MNT/$APP" || { echo "FAIL: the dmg carries no $APP"; ls -la "$MNT"; exit 1; }
+          rm -rf "/Applications/${APP}"
+          cp -R "$MNT/${APP}" /Applications/
+          test -d "/Applications/${APP}" || { echo "FAIL: the app did not land in /Applications"; exit 1; }
+          echo "installed: /Applications/${APP}"
           hdiutil detach "$MNT" >/dev/null || true
 
       - name: The bundle says the version this run was told to expect
         if: inputs.check == 'launch'
         run: |
           set -euo pipefail
-          PLIST="/Applications/${{ inputs.app }}/Contents/Info.plist"
+          PLIST="/Applications/${APP}/Contents/Info.plist"
           test -f "$PLIST" || { echo "FAIL: the installed app has no Info.plist, so it is not a bundle a person can open"; exit 1; }
           GOT=$(defaults read "$PLIST" CFBundleShortVersionString)
           WANT="${{ inputs.version }}"
@@ -123,23 +157,24 @@ jobs:
           if [ "$GOT" != "$WANT" ]; then echo "FAIL: the app reports $GOT, this run expected $WANT"; exit 1; fi
           # The executable the bundle names is the thing that will actually run.
           EXEC=$(defaults read "$PLIST" CFBundleExecutable)
-          test -x "/Applications/${{ inputs.app }}/Contents/MacOS/$EXEC" || { echo "FAIL: the bundle names $EXEC and there is no executable by that name"; exit 1; }
+          test -x "/Applications/${APP}/Contents/MacOS/$EXEC" || { echo "FAIL: the bundle names $EXEC and there is no executable by that name"; exit 1; }
           echo "executable: $EXEC"
 
       - name: Launch it the way a person does, and check it is still alive
         if: inputs.check == 'launch'
         run: |
           set -euo pipefail
-          open -a "/Applications/${{ inputs.app }}" || { echo "FAIL: open refused to launch the installed app"; exit 1; }
+          open -a "/Applications/${APP}" || { echo "FAIL: open refused to launch the installed app"; exit 1; }
           sleep 25
           # A process that starts and dies is a failure, so this is checked after the wait, not before it.
-          if ! pgrep -f "${{ inputs.app }}/Contents/MacOS/" >/dev/null; then
-            echo "FAIL: no ${{ inputs.app }} process is alive 25s after a launch from /Applications"
+          if ! pgrep -f "${APP}/Contents/MacOS/" >/dev/null; then
+            echo "FAIL: no ${APP} process is alive 25s after a launch from /Applications"
             echo "      recent crash reports:"
             ls -t ~/Library/Logs/DiagnosticReports 2>/dev/null | head -5 || true
+            mkdir -p ev && printf '%s\n' "FAIL" > ev/verdict.txt
             exit 1
           fi
-          pgrep -a -f "${{ inputs.app }}/Contents/MacOS/" | sed -n '1,5p'
+          pgrep -a -f "${APP}/Contents/MacOS/" | sed -n '1,5p'
 
       - name: Photograph the screen and refuse a black one
         if: inputs.check == 'launch'
@@ -148,6 +183,7 @@ jobs:
           OUT="$RUNNER_TEMP/proof/${{ inputs.product }}-macos-running.png"
           if ! screencapture -x "$OUT" 2>/tmp/screencapture.err; then
             echo "COULD-NOT-RUN: screencapture failed on this runner ($(cat /tmp/screencapture.err 2>/dev/null | sed -n '1,2p')) - there is no window server session to photograph, so this run cannot say the app drew"
+            mkdir -p ev && printf '%s\n' "COULD-NOT-RUN" > ev/verdict.txt
             exit 3
           fi
           test -s "$OUT" || { echo "COULD-NOT-RUN: screencapture wrote no file"; exit 3; }
@@ -185,7 +221,8 @@ jobs:
           sys.exit(0 if mean > 8 else 1)
           PY
           case "$RC" in
-            0) echo "the screen drew something; the screenshot is the evidence" ;;
+            0) mkdir -p ev && echo "PASS: the dmg mounted, the app installed, opened and drew" > ev/verdict.txt
+               echo "the screen drew something; the screenshot is the evidence" ;;
             1) echo "FAIL: the screenshot is black, so it proves nothing about the app drawing"; exit 1 ;;
             3) echo "COULD-NOT-RUN: the screenshot could not be read as a bitmap"; exit 3 ;;
             *) echo "FAIL: the screenshot check exited $RC"; exit 1 ;;
@@ -201,15 +238,23 @@ jobs:
           MNT=$(mktemp -d)
           hdiutil attach "$DMG" -nobrowse -readonly -mountpoint "$MNT" >/dev/null
           trap 'hdiutil detach "$MNT" >/dev/null 2>&1 || true' EXIT
-          test -d "$MNT/${{ inputs.app }}" || { echo "FAIL: the dmg carries no ${{ inputs.app }}"; ls -la "$MNT"; exit 1; }
-          PLIST="$MNT/${{ inputs.app }}/Contents/Info.plist"
+          APP="${{ inputs.app }}"
+          if [ -z "$APP" ]; then
+            FOUND=$(cd "$MNT" && ls -d *.app 2>/dev/null || true)
+            N=$(printf '%s\n' "$FOUND" | grep -c . || true)
+            if [ "$N" != "1" ]; then echo "FAIL: the dmg carries $N app bundles (${FOUND:-none})"; ls -la "$MNT"; exit 1; fi
+            APP="$FOUND"
+            echo "the dmg carries one app bundle: $APP"
+          fi
+          test -d "$MNT/${APP}" || { echo "FAIL: the dmg carries no ${APP}"; ls -la "$MNT"; exit 1; }
+          PLIST="$MNT/${APP}/Contents/Info.plist"
           test -f "$PLIST" || { echo "FAIL: the bundle has no Info.plist"; exit 1; }
           SHORT=$(defaults read "$PLIST" CFBundleShortVersionString)
           BUNDLE=$(defaults read "$PLIST" CFBundleVersion)
           EXEC=$(defaults read "$PLIST" CFBundleExecutable)
-          echo "bundle: ${{ inputs.app }} short=$SHORT bundle=$BUNDLE executable=$EXEC"
+          echo "bundle: ${APP} short=$SHORT bundle=$BUNDLE executable=$EXEC"
           if [ "$SHORT" != "${{ inputs.version }}" ]; then echo "FAIL: the bundle reports $SHORT, this run expected ${{ inputs.version }}"; exit 1; fi
-          BIN="$MNT/${{ inputs.app }}/Contents/MacOS/$EXEC"
+          BIN="$MNT/${APP}/Contents/MacOS/$EXEC"
           test -x "$BIN" || { echo "FAIL: the bundle names $EXEC and there is no executable by that name"; exit 1; }
           ARCHS=$(lipo -archs "$BIN" 2>/dev/null || true)
           if [ -z "$ARCHS" ]; then echo "COULD-NOT-RUN: lipo read no architectures from $BIN, so the slice was not compared"; exit 3; fi
@@ -222,6 +267,33 @@ jobs:
           ID=$(defaults read "$PLIST" CFBundleIdentifier)
           echo "bundle identifier: $ID"
           echo "VERDICT: well-formed. NOT LAUNCHED - this run does not claim the app opens."
+          mkdir -p ev && echo "PASS: well-formed (the bundle is the build it says it is; this run does not claim it opens)" > ev/verdict.txt
+      - name: The verdict, in a word the caller can read
+        if: always()
+        shell: bash
+        run: |
+          set -uo pipefail
+          # Every terminal exit above wrote ev/verdict.txt. If none did, the proof never reached its own
+          # ending - a runner that never started, a step that died - and that is COULD-NOT-RUN, never a pass.
+          mkdir -p ev
+          F=ev/verdict.txt
+          [ -s "$F" ] || echo "COULD-NOT-RUN: the proof ended without writing a verdict, so it did not reach its own ending" > "$F"
+          cat "$F"
+          WORD=$(cut -d: -f1 "$F")
+          case "$WORD" in
+            PASS) echo "the app installed, opened and drew" ;;
+            FAIL) echo "::error title=FAIL::${{ inputs.product }} mac install: $(cat "$F")" ;;
+            *)    bash tools/ci/verdict-annotate.sh 3 "${{ inputs.product }} mac install: $(cat "$F")" ;;
+          esac
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verdict-${{ inputs.product }}-mac
+          path: ev/verdict.txt
+          if-no-files-found: warn
+          retention-days: 14
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -1,0 +1,142 @@
+{
+  "_note": [
+    "Every product whose install we claim, and the platforms we claim it on. This is the list the daily proof",
+    "sweep works from (tools/release/proof-sweep-plan.py), and it is deliberately explicit: a product with no",
+    "entry here is not measured, so the plan refuses a published desktop installer whose product is not listed",
+    "rather than letting a new product's installs be silently unproven.",
+    "tag_prefix matches the release tags that product's desktop builds publish under, which is not always the",
+    "label: IDENT publishes ident-v<version> and ident-mac-v<version>, Al-Hayat Room publishes",
+    "alhayat-room-desktop-v<version>."
+  ],
+  "products": [
+    {
+      "label": "LUCID",
+      "tag_prefix": "lucid-",
+      "platforms": [
+        "mac",
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "label": "PRISM",
+      "tag_prefix": "prism-",
+      "platforms": [
+        "mac",
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "label": "FERRY",
+      "tag_prefix": "ferry-",
+      "platforms": [
+        "mac",
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "label": "CORTEX",
+      "tag_prefix": "cortex-",
+      "platforms": [
+        "mac",
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "label": "EON",
+      "tag_prefix": "eon-",
+      "platforms": [
+        "mac",
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "label": "NUR",
+      "tag_prefix": "nur-",
+      "platforms": [
+        "mac",
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "label": "ORION",
+      "tag_prefix": "orion-",
+      "platforms": [
+        "mac",
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "label": "Al-Hayat Room",
+      "tag_prefix": "alhayat-",
+      "platforms": [
+        "mac",
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "label": "IDENT",
+      "tag_prefix": "ident",
+      "platforms": [
+        "mac",
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "label": "FORGE",
+      "tag_prefix": "forge",
+      "platforms": [
+        "mac",
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "label": "SENTRIX",
+      "tag_prefix": "sentrix-",
+      "platforms": [
+        "mac",
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "label": "DATUM hub",
+      "tag_prefix": "hub-",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    }
+  ],
+  "android": [
+    {
+      "label": "Al-Hayat Room",
+      "package": "com.datum.alhayat",
+      "install_apk": "tools/android/self-update/alhayat/AlHayat-v1-vc2.apk",
+      "update_apk": "tools/android/self-update/alhayat/AlHayat-v2-vc3.apk",
+      "feed_json": "tools/android/self-update/alhayat/version.json",
+      "expect_vcode": "3",
+      "expect_vname": "1.2",
+      "logcat_tag": "AlHayatFileCheck",
+      "offer_path": "Room|غرفة>menu>App update|تحديث التطبيق",
+      "persist_log_expect": "kept=0",
+      "_note": "The only product with a committed pair of real signed APKs and a feed document (tools/android/self-update/alhayat/README.md). The other Android products have no committed pair, so they are named in the summary as unmeasured rather than dispatched against fixtures that do not exist."
+    }
+  ],
+  "_ignore_note": "Tag prefixes that publish installers and are not products we prove here: ci-build-* are per-run build artifacts, omniverse-* is CORTEX's retired name, aethon-* was the company's old prefix, and bare v<version> tags carry no product. A prefix listed here is excluded from the undeclared-product row and named, rather than silently skipped.",
+  "ignore_tag_prefixes": [
+    "ci-build-",
+    "omniverse-",
+    "aethon-",
+    "v"
+  ]
+}

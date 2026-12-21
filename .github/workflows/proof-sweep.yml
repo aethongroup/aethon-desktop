@@ -1,0 +1,207 @@
+name: Proof sweep - the install claims, measured every morning
+
+# WHY THIS EXISTS. Eight proofs in this repository are well written and nothing calls them, and the four that
+# matter most are the install claims: "the dmg mounts and the app opens", "it installs and updates itself",
+# "the installer shows the wizard a person sees", "the app updates itself on the phone". Those are the claims a
+# person acts on - he sends somebody a file and they cannot install it - and until this file they were only
+# ever checked when a person remembered to dispatch them.
+#
+# WHAT IT IS. A caller, not another proof. Every row below hands an existing proof the facts it needs, resolved
+# from the published release list by tools/release/proof-sweep-plan.py, and every row ends in one word the
+# proof itself wrote (ev/verdict.txt). The summary job is the one place a person reads the result:
+#
+#   PASS           the proof ran and the claim held
+#   FAIL           the proof ran and the claim is false, or the product declares a platform it does not publish
+#   COULD-NOT-RUN  nobody could look - no verdict, no readable digest, no pair to update from
+#
+# The three are kept apart all the way to the exit code: 0 all passed, 1 a row failed, 3 nothing failed and at
+# least one row could not be measured. GitHub has no third conclusion, so the run page shows a red for both 1
+# and 3 and the word is in the annotation, the summary table and the artifact - never folded into "failed".
+#
+# IT DOES NOT INVENT A ROW. A product whose platform has no published asset is a FAIL row with the reason, and
+# a published installer whose product is not declared in tools/release/proof-sweep-families.json is a row too -
+# a new product's desktop builds cannot publish unproven and have nobody say so.
+#
+# Dispatch it for one product before that product's next release (inputs only/platform): the daily run is for
+# regressions, the manual one is for changes.
+on:
+  schedule:
+    # 05:40 UTC daily. After the installer sweep (04:17) and the Windows updater sweep (Mondays 06:10).
+    - cron: '40 5 * * *'
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'One product label (LUCID, PRISM, FERRY, CORTEX, EON, NUR, ORION, Al-Hayat Room, IDENT, FORGE, DATUM hub). Empty sweeps every declared product.'
+        required: false
+        default: ''
+        type: string
+      platform:
+        description: 'mac, linux, windows or android. Empty sweeps all four.'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+  actions: read   # to read back this run's own verdict artifacts
+
+concurrency:
+  # One sweep at a time, and a dispatch never cancels the daily read: both are measurements of published
+  # artifacts, and a cancelled measurement is a could-not-run for no reason.
+  group: proof-sweep
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      mac: ${{ steps.plan.outputs.mac }}
+      linux: ${{ steps.plan.outputs.linux }}
+      windows: ${{ steps.plan.outputs.windows }}
+      android: ${{ steps.plan.outputs.android }}
+      rows: ${{ steps.plan.outputs.rows }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The resolver's own verdicts are proved before it is trusted to resolve anything
+        run: |
+          set -o pipefail
+          rc=0
+          python3 tools/release/proof-sweep-plan.py --self-test 2>&1 | tee /tmp/plan-selftest.txt || rc=$?
+          bash tools/release/gate-exit.sh "the resolver's own planted cases" "$rc" /tmp/plan-selftest.txt
+          rc=0
+          python3 tools/release/proof-sweep-summary.py --self-test 2>&1 | tee /tmp/summary-selftest.txt || rc=$?
+          bash tools/release/gate-exit.sh "the summary's own planted cases" "$rc" /tmp/summary-selftest.txt
+
+      - name: Resolve every declared product's newest published installer
+        id: plan
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ONLY: ${{ inputs.only }}
+          PLATFORM: ${{ inputs.platform }}
+        run: |
+          set -euo pipefail
+          # --slurp so the file is one JSON document (an array of pages); without it gh concatenates arrays and
+          # the reader gets "extra data" rather than a release list.
+          gh api --paginate --slurp "repos/${{ github.repository }}/releases?per_page=100" > /tmp/rels.json
+          echo "release list: $(stat -c%s /tmp/rels.json) bytes"
+          python3 tools/release/proof-sweep-plan.py --releases /tmp/rels.json \
+            --only "${ONLY:-}" --platform "${PLATFORM:-}" --out "$GITHUB_OUTPUT"
+
+      - name: Say what this run will measure, before it measures it
+        env:
+          ROWS: ${{ steps.plan.outputs.rows }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$ROWS" > /tmp/rows.json
+          python3 tools/release/proof-sweep-plan.py --releases /tmp/rels.json --render /tmp/rows.json --markdown /tmp/plan-table.md > /dev/null
+          cat /tmp/plan-table.md >> "$GITHUB_STEP_SUMMARY"
+
+  mac:
+    needs: plan
+    if: needs.plan.outputs.mac != '[]' && needs.plan.outputs.mac != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.plan.outputs.mac) }}
+    uses: ./.github/workflows/desktop-mac-install-proof.yml
+    # The proofs read their own credentials; a reusable workflow inherits nothing by default, and an empty
+    # RELEASE_TOKEN in the Windows leg is a could-not-run that would look like a product with no installer.
+    secrets: inherit
+    with:
+      tag: ${{ matrix.tag }}
+      asset: ${{ matrix.asset }}
+      sha256: ${{ matrix.sha256 }}
+      version: ${{ matrix.version }}
+      product: ${{ matrix.key }}
+      check: ${{ matrix.check }}
+      arch: ${{ matrix.arch }}
+      runner: ${{ matrix.runner }}
+
+  linux:
+    needs: plan
+    if: needs.plan.outputs.linux != '[]' && needs.plan.outputs.linux != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.plan.outputs.linux) }}
+    uses: ./.github/workflows/linux-self-update-proof.yml
+    # The proofs read their own credentials; a reusable workflow inherits nothing by default, and an empty
+    # RELEASE_TOKEN in the Windows leg is a could-not-run that would look like a product with no installer.
+    secrets: inherit
+    with:
+      from_url: ${{ matrix.from_url }}
+      from_sha256: ${{ matrix.from_sha256 }}
+      from_version: ${{ matrix.from_version }}
+      to_version: ${{ matrix.to_version }}
+      package: ${{ matrix.package }}
+      binary: ${{ matrix.binary }}
+      label: ${{ matrix.key }}
+
+  windows:
+    needs: plan
+    if: needs.plan.outputs.windows != '[]' && needs.plan.outputs.windows != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.plan.outputs.windows) }}
+    uses: ./.github/workflows/windows-installer-ui-proof.yml
+    # The proofs read their own credentials; a reusable workflow inherits nothing by default, and an empty
+    # RELEASE_TOKEN in the Windows leg is a could-not-run that would look like a product with no installer.
+    secrets: inherit
+    with:
+      asset_url: ${{ matrix.asset_url }}
+      asset_sha256: ${{ matrix.asset_sha256 }}
+      label: ${{ matrix.key }}
+
+  android:
+    needs: plan
+    if: needs.plan.outputs.android != '[]' && needs.plan.outputs.android != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.plan.outputs.android) }}
+    uses: ./.github/workflows/apk-self-update.yml
+    # The proofs read their own credentials; a reusable workflow inherits nothing by default, and an empty
+    # RELEASE_TOKEN in the Windows leg is a could-not-run that would look like a product with no installer.
+    secrets: inherit
+    with:
+      package: ${{ matrix.package }}
+      install_apk: ${{ matrix.install_apk }}
+      update_apk: ${{ matrix.update_apk }}
+      feed_json: ${{ matrix.feed_json }}
+      expect_vcode: ${{ matrix.expect_vcode }}
+      expect_vname: ${{ matrix.expect_vname }}
+      logcat_tag: ${{ matrix.logcat_tag }}
+      offer_path: ${{ matrix.offer_path }}
+      persist_log_expect: ${{ matrix.persist_log_expect }}
+
+  summary:
+    needs: [plan, mac, linux, windows, android]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read back every verdict this run recorded
+        id: read
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ROWS: ${{ needs.plan.outputs.rows }}
+        run: |
+          set -uo pipefail
+          mkdir -p verdicts
+          # The proofs upload their word as verdict-<row>. A row with no artifact is COULD-NOT-RUN below, not a
+          # pass - so a failed download is a fact about this run that the table then reports, never an error
+          # that hides the table.
+          gh run download "$GITHUB_RUN_ID" --dir verdicts --pattern 'verdict-*' 2>&1 | tail -5 || true
+          ls verdicts 2>/dev/null | head -40 || true
+          rc=0
+          python3 tools/release/proof-sweep-summary.py --rows <(printf '%s' "$ROWS") --dir verdicts \
+            --markdown /tmp/proof-table.md > /tmp/proof-rows.txt 2>&1 || rc=$?
+          cat /tmp/proof-rows.txt
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          cat /tmp/proof-table.md >> "$GITHUB_STEP_SUMMARY"
+          bash tools/release/gate-exit.sh "the install claims this fleet makes" "$rc" /tmp/proof-rows.txt

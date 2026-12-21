@@ -18,6 +18,21 @@ name: Linux self-update - a person presses Update and the installed package beco
 #   - the app never noticed anything, which is the defect the Windows leg was written for.
 # The version after the run is read from dpkg, and the app's own update.log is printed either way.
 on:
+  # A caller, so this leg is not a file nobody runs: .github/workflows/proof-sweep.yml pairs the newest two
+  # published Linux packages for every product that ships one, every morning.
+  workflow_call:
+    inputs:
+      from_url: { required: true, type: string }
+      from_sha256: { required: true, type: string }
+      from_version: { required: true, type: string }
+      to_version: { required: true, type: string }
+      # Empty means the package is asked which name it installed under (dpkg is diffed across the install),
+      # so a caller that cannot read a .deb's control file does not have to guess the name and fail a
+      # package that installed perfectly.
+      package: { required: false, default: '', type: string }
+      binary: { required: false, default: '', type: string }
+      label: { required: true, type: string }
+      wait_seconds: { required: false, default: '180', type: string }
   workflow_dispatch:
     inputs:
       from_url:
@@ -33,11 +48,13 @@ on:
         description: 'The version the update should reach'
         required: true
       package:
-        description: 'The dpkg package name, e.g. lucid-desktop'
-        required: true
+        description: 'The dpkg package name, e.g. lucid-desktop. Empty means it is discovered from dpkg across the install.'
+        required: false
+        default: ''
       binary:
-        description: 'The installed executable the postinst links, e.g. lucid-desktop'
-        required: true
+        description: 'The installed executable the postinst links, e.g. lucid-desktop (a fallback: the package is asked first)'
+        required: false
+        default: ''
       label:
         description: 'Product label, for the artifact name'
         required: true
@@ -84,14 +101,26 @@ jobs:
       - name: Install the older package the way a person does
         shell: bash
         env:
-          PKG: ${{ inputs.package }}
           BIN: ${{ inputs.binary }}
           WANT: ${{ inputs.from_version }}
         run: |
           set -uo pipefail
           # A .deb's uninstaller is dpkg itself, so the first fact is the package being registered as installed
           # and its own postinst having left a launcher on PATH. Both are read, not assumed.
+          # WHICH PACKAGE THIS IS, ASKED OF DPKG. When the caller could not read the control file it passes no
+          # name; the install then answers it by diffing the package list around itself. A guessed name is how a
+          # package that installed perfectly gets failed.
+          if [ -z "${PKG:-}" ]; then
+            dpkg-query -W -f='${Package}\n' 2>/dev/null | sort -u > /tmp/pkgs-before.txt || true
+          fi
           sudo apt-get install -y -qq ./older.deb || { echo "FAIL: the older package did not install"; dpkg -i older.deb 2>&1 | tail -5; exit 1; }
+          if [ -z "${PKG:-}" ]; then
+            dpkg-query -W -f='${Package}\n' 2>/dev/null | sort -u > /tmp/pkgs-after.txt || true
+            PKG=$(comm -13 /tmp/pkgs-before.txt /tmp/pkgs-after.txt | head -1)
+            [ -n "${PKG:-}" ] || { echo "FAIL: the package installed and dpkg lists no new package name, so this row cannot say what it is looking at"; exit 1; }
+            echo "the installed package is $PKG, discovered from dpkg rather than taken from an input"
+            echo "PKG=$PKG" >> "$GITHUB_ENV"
+          fi
           STATUS=$(dpkg-query -W -f='${Status}' "$PKG" 2>/dev/null)
           VER=$(dpkg-query -W -f='${Version}' "$PKG" 2>/dev/null)
           echo "dpkg says: status=[$STATUS] version=[$VER]"
@@ -136,6 +165,7 @@ jobs:
           else
             echo "FAIL: the package lists no executable under /usr/bin, carries no desktop entry naming one (entry '${ENTRY:-none}', exec '${EXEC_BIN:-none}'), and /usr/bin/$BIN does not exist - so there is nothing to launch"
             dpkg -L "$PKG" 2>/dev/null | head -20 || true
+            mkdir -p ev && printf '%s\n' "FAIL" > ev/verdict.txt
             exit 1
           fi
 
@@ -164,7 +194,6 @@ jobs:
       - name: Let it check its feed, and read what it did
         shell: bash
         env:
-          PKG: ${{ inputs.package }}
           WANT: ${{ inputs.to_version }}
           WAIT: ${{ inputs.wait_seconds }}
           # The format decides what is possible, so the row needs to know which one it installed.
@@ -188,6 +217,7 @@ jobs:
           echo "$VER" > ev/version-after.txt
           case "$VER" in
             *"$WANT"*)
+              mkdir -p ev && echo "PASS: the package installed, launched, and updated itself from ${{ inputs.from_version }} to $WANT" > ev/verdict.txt
               echo "PASS: column 3 - the installed package is now $WANT, so the app updated itself on Linux" ;;
             *)
               # The format decides what is possible, so ask the format (15 Dec, main's ruling): an AppImage
@@ -212,6 +242,29 @@ jobs:
               esac
               exit 3 ;;
           esac
+
+      - name: The verdict, in a word the caller can read
+        if: always()
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p ev
+          F=ev/verdict.txt
+          [ -s "$F" ] || echo "COULD-NOT-RUN: the proof ended without writing a verdict, so it did not reach its own ending" > "$F"
+          cat "$F"
+          case "$(cut -d: -f1 "$F")" in
+            PASS) echo "the Linux package installed, launched and updated itself" ;;
+            FAIL) echo "::error title=FAIL::${{ inputs.label }} linux self-update: $(cat "$F")" ;;
+            *)    bash tools/ci/verdict-annotate.sh 3 "${{ inputs.label }} linux self-update: $(cat "$F")" ;;
+          esac
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verdict-${{ inputs.label }}-linux
+          path: ev/verdict.txt
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Keep the evidence
         if: always()
