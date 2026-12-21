@@ -1803,8 +1803,16 @@ public class MainActivity extends Activity {
                             return !contentReady;
                         }
                     });
+            // The exit animation is the library's own, and it is what kept the platform splash layer in
+            // SurfaceFlinger 590 ms after the app asked for its reveal (gate run 50815266704: "the platform
+            // splash layer was still in SurfaceFlinger's list 590 ms after the app asked for its reveal").
+            // The layer belongs to the platform and the page cannot remove it; the wrapper can, by taking
+            // the exit over and removing the splash view the moment the condition clears, rather than
+            // letting an icon animation hold a window that has already handed over.
+            splash.setOnExitAnimationListener(
+                    androidx.core.splashscreen.SplashScreenViewProvider::remove);
             Log.i(TAG, "splash held until the page says it has content; the " + SPLASH_CAP_MS
-                    + " ms valve only names a page that never spoke");
+                    + " ms valve only names a page that never spoke, and the exit removes the layer at once");
         } catch (Throwable t) {
             Log.i(TAG, "splash could not be held: " + t);
         }

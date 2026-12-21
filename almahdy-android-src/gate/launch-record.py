@@ -44,6 +44,7 @@ FLAT_STD = float(os.environ.get('RECORD_FLAT_STD', '3.0'))
 # not the strip that frame had. A frame is the launch surface when one declared fill covers it: its own
 # deviation is small, and its mean is within tolerance of that fill.
 COVER_STD = float(os.environ.get('RECORD_COVER_STD', '14.0'))
+EDGE = float(os.environ.get('RECORD_EDGE_FRACTION', '0.06'))
 COVER_TOL = float(os.environ.get('RECORD_COVER_TOL', '26.0'))
 PAINT_CEILING = float(os.environ.get('RECORD_PAINT_CEILING', '2000'))
 FADE_LO = float(os.environ.get('RECORD_FADE_LO', '120'))
@@ -55,7 +56,11 @@ def lum(rgb):
 
 
 def frame_stats(path):
-    """The top strip's mean colour and deviation, and the whole frame's, from one magick call."""
+    """The top strip's mean colour and deviation, and the border ring's, from two magick calls.
+
+    The ring is the frame cropped to its central 80% and inverted in meaning: what is left outside that crop
+    is the band the centred mark cannot reach. A cover fills it with one colour; a page does not.
+    """
     h = int(subprocess.run(['magick', 'identify', '-format', '%h', path],
                            capture_output=True, text=True).stdout.strip() or 0)
     crop_h = max(8, int(h * TOP))
@@ -68,15 +73,31 @@ def frame_stats(path):
     a, b, c, s = (float(v) for v in r.stdout.strip().split(','))
     # The whole frame, for the property below: a cover is one fill outside a small centred mark, so the
     # frame's own deviation stays low however the header is laid out.
-    f = subprocess.run(
-        ['magick', path, '-format',
-         '%[fx:mean.r],%[fx:mean.g],%[fx:mean.b],%[fx:standard_deviation]', 'info:'],
-        capture_output=True, text=True)
-    if f.returncode != 0 or not f.stdout.strip():
-        return None
-    fa, fb, fc, fs = (float(v) for v in f.stdout.strip().split(','))
+    # The border, not the whole frame and not one strip: a cover is one fill outside a centred mark, so the
+    # four edges are where that shows and where a mark cannot reach. The whole frame's deviation was the
+    # first attempt and it could not settle a cover with a mark in it (gate run 50815266704) - the mark is
+    # exactly what moves a frame-wide statistic, which is a fact about the mark's size, not about whether the
+    # cover is drawn. A single strip was the attempt before that, and it encodes one layout at one size.
+    # Each edge is measured, and the frame is a cover only when every edge is the same single colour.
+    band = max(4, int(h * EDGE))
+    means, stds = [], []
+    for grav in ('North', 'South', 'West', 'East'):
+        crop = ('x%d+0+0' % band) if grav in ('North', 'South') else ('%dx%d+0+0' % (band, 0))
+        r = subprocess.run(
+            ['magick', path, '-gravity', grav, '-crop', crop, '+repage',
+             '-format', '%[fx:mean.r],%[fx:mean.g],%[fx:mean.b],%[fx:standard_deviation]', 'info:'],
+            capture_output=True, text=True)
+        if r.returncode != 0 or not r.stdout.strip():
+            return None
+        er, eg, eb, es = (float(v) for v in r.stdout.strip().split(','))
+        means.append((er * 255.0, eg * 255.0, eb * 255.0))
+        stds.append(es * 255.0)
+    fs = max(stds)
+    fa = sum(m[0] for m in means) / 4.0
+    fb = sum(m[1] for m in means) / 4.0
+    fc = sum(m[2] for m in means) / 4.0
     return (a * 255.0, b * 255.0, c * 255.0, s * 255.0,
-            fa * 255.0, fb * 255.0, fc * 255.0, fs * 255.0)
+            fa, fb, fc, fs)
 
 
 def log_has_first_frame(log_file):
