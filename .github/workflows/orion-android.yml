@@ -885,6 +885,17 @@ jobs:
           STAMP=$(unzip -p "$APK" assets/www/index.html | grep -o 'orion-web-v[0-9]\+' | head -1 || true)
           test -n "$STAMP" || { echo "FAIL: the packaged page carries no orion-web-vNNN build stamp"; exit 1; }
           echo "packaged build stamp: $STAMP"
+          # THE PAYLOAD'S TWO OTHER FACTS, read out of the APK rather than the tree, because they
+          # describe the bytes a stranger will install: the web's own version number, and the moment
+          # the payload was taken from the live site. Without them the notes named one number
+          # (orion-web-v760) with no word that it was the WEB's, beside an app version (0.6.5) that
+          # reads like the same counter ten builds ahead. They are two counters: versionName counts
+          # Android cuts, the web version counts web stamps, and a package carries the web as it was
+          # at cut time and never again. An audit on 2026-12-21 read the gap as drift for exactly
+          # this reason, so the notes now label both and date the payload.
+          WEBVER=$(unzip -p "$APK" assets/www/version.json 2>/dev/null | python3 -c "import json,sys;print((json.load(sys.stdin) or {}).get('version',''))" 2>/dev/null || true)
+          TAKEN=$(unzip -p "$APK" assets/www/BUILD-STAMP.json 2>/dev/null | python3 -c "import json,sys;print((json.load(sys.stdin) or {}).get('fetched_at',''))" 2>/dev/null || true)
+          echo "app versionName $VERSION versionCode $VCODE; web payload $STAMP${WEBVER:+ (web version $WEBVER)}${TAKEN:+, taken $TAKEN}"
           NOTES=$(mktemp)
           {
             echo "ORION for Android $VERSION."
@@ -892,9 +903,12 @@ jobs:
             echo "The ORION shell is bundled inside the APK and laid out at the phone's own portrait width, so the app runs the phone layout: portrait only, no sideways scrolling at 360 or 390 px. It opens with no network."
             echo "The app checks for its own updates and installs them inside the app."
             echo ""
-            echo "build stamp: $STAMP"
+            echo "app: versionName $VERSION, versionCode $VCODE"
+            echo "web payload: $STAMP${WEBVER:+, web version $WEBVER}${TAKEN:+, taken from the live site at $TAKEN}"
             echo "web index.html: $WEB"
             echo "signing: $CERT"
+            echo ""
+            echo "The app version and the web version are two different counters. The payload is the live site at the moment this package was cut, so it does not move after the APK is built; a newer web build reaches this phone only in a newer APK."
           } > "$NOTES"
           # A publish gate must never gate an asset that already exists under the version it is
           # about to publish (REDLINE, 2026-12-07: a re-run gated the draft's old installer and then

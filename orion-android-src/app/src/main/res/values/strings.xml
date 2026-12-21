@@ -6,6 +6,7 @@
     <string name="update_later">Later</string>
     <string name="install_blocked">Allow ORION to install updates in Settings, then tap Update now again.</string>
     <string name="version_line">ORION %1$s</string>
+    <string name="web_line">web build %1$s</string>
     <string name="update_checking">Checking for updates…</string>
     <string name="update_unreachable">Could not reach the update server. Check the internet and tap the version again.</string>
     <string name="update_current">You have the newest version, %1$s.</string>
