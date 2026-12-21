@@ -199,6 +199,9 @@ if (!rows.length) {
 }
 const result = compare(feed, readFileSync(redirectsPath, 'utf8'));
 
+const counts = {};
+for (const r of result.results) counts[r.verdict] = (counts[r.verdict] || 0) + 1;
+
 if (AS_JSON) {
   console.log(JSON.stringify({
     tree: TREE,
@@ -210,8 +213,6 @@ if (AS_JSON) {
   }, null, 2));
 } else {
   console.log(`feed names ${result.rows.length} product/platform pair(s); the table carries ${result.table.length} entr(y/ies)`);
-  const counts = {};
-  for (const r of result.results) counts[r.verdict] = (counts[r.verdict] || 0) + 1;
   console.log(`  resolution: ${Object.entries(counts).map(([k, v]) => `${v} ${k}`).join(', ')}`);
   for (const r of result.results.filter((x) => x.verdict === 'explicit')) {
     console.log(`  ${r.pair}: entry ${r.entry} names its release asset`);

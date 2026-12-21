@@ -5697,12 +5697,22 @@ const ordered = [
  * which is worse than a missing row: the page offers it, /version names it, and the link answers the site's 404.
  * So this compares the two sets and refuses the generation. It is a comparison, not a repair - a row missing from
  * `resolved` is a fact about that row's link check, and inventing a rule for it here would hide it. */
+/* ...AND SINCE 2026-12-22 THE RULE IS RESOLUTION, NOT A LINE PER ROW. The guard above was written when every
+ * row got its own /dl line; the table now carries one /dl/* catch-all onto the Worker instead, because a table
+ * that grows one entry per product reached 106 entries and stopped applying everything past the 100th (see
+ * EMIT_PAIR_RULES). A row is reachable when a rule answers its path - its own line, or the catch-all - so the
+ * comparison is against what the table actually resolves, and a table with neither still refuses. */
 {
-  const missingRules = rowsWithoutDlRules(all, lines.map(sourceOf));
-  if (missingRules.length) {
-    throw new Error('refusing to write the route table: ' + missingRules.length + ' feed row(s) have no /dl rule, so the download exists and cannot be reached - '
-      + missingRules.slice(0, 8).map((m) => `${m.src} (the feed names ${m.tag} ${m.file})`).join(', ')
-      + (missingRules.length > 8 ? `, and ${missingRules.length - 8} more` : ''));
+  const hasCatchAll = lines.some((l) => /^\/dl\/\* https:\/\/aethon-dl\.aethongroup\.workers\.dev\/dl\/:splat 302$/.test(l));
+  if (!hasCatchAll) {
+    const missingRules = rowsWithoutDlRules(all, lines.map(sourceOf));
+    if (missingRules.length) {
+      throw new Error('refusing to write the route table: ' + missingRules.length + ' feed row(s) have no /dl rule and the table carries no /dl/* catch-all, so the download exists and cannot be reached - '
+        + missingRules.slice(0, 8).map((m) => `${m.src} (the feed names ${m.tag} ${m.file})`).join(', ')
+        + (missingRules.length > 8 ? `, and ${missingRules.length - 8} more` : ''));
+    }
+  } else {
+    console.log(`route table: ${Object.keys(all).length} product row set(s) resolve through the /dl/* catch-all; no per-pair rule is written (EMIT_PAIR_RULES = ${EMIT_PAIR_RULES})`);
   }
 }
 writeFileSync(join(OUT, '_redirects'), ordered.map(doorLine).join('\n') + '\n');
