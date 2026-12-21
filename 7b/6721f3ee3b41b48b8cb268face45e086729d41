@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-21T15:52:26Z
+commit: 7b6721f3ee3b41b48b8cb268face45e086729d41
+branch: main
+reason: regenerates the stale APK page ident-web deploy is red on; the fix command is the one the check named
+rules the gate reported: generated-copies: every generated copy in this tree equals what its own generator builds, and a stale one names the command that regenerates it
