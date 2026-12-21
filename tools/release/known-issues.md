@@ -10,19 +10,23 @@ still unknown, so a later cut can pick it up without re-deriving it.
   eon-web-v1.12.34-d94bfc1b-s2acb5bf   2251885 bytes   sha256 cec8c63d...   published 16:45:26Z
   eon-web-vd94bfc1b-s2acb5bf           2251883 bytes   sha256 c518a634...   published 09:02:06Z
 
-It is a duplicate by the rule duplicate-names.mjs carries verbatim from the store lane's spec: the
-same NAME published more than once with DIFFERENT contents. It is not the "same name, same bytes, two
-tags" case the rule leaves out, and it should not be described as one - the two-byte difference is the
-version inside the zip's own version.json moving from 1.12.33 to 1.12.34 while the build (d94bfc1b)
-and the server (s2acb5bf) stayed the same. That is exactly the pair a version-only release has.
+Two rules read this pair and both were right about what they read. duplicate-names.mjs, carrying the
+store lane's spec verbatim, calls it a duplicate: one asset NAME published more than once with
+different contents. The site lane read the same releases and said it is one payload under two names -
+same build, same server, a different number - which is also true. The disagreement was in the name,
+not in either reading: the asset name could not tell a version-only move from a bytes-only one.
 
-Why both exist: the tag identity gained the version today (the payload tag now carries it), so the
-cut made at 09:02 under the old rule and the cut made at 16:45 under the new one name the same
-build-and-server pair differently. Neither is wrong; the second could not match the first, and the
-sibling guard refused three deploys before the pinned tool code carried the version on both of its
-wantPair constructions.
+That is fixed at the asset rather than argued in the record: tools/release/publish-web-release.mjs now
+names the zip `<product>-v[<version>-]<build>-web.zip`, so a version-only move produces a new tag AND
+a new asset name and no rule can read the two as one payload published twice. The two-byte difference
+here is the version inside the zip's own version.json moving from 1.12.33 to 1.12.34 while the build
+(d94bfc1b) and the server (s2acb5bf) stayed the same, which is exactly what a version-only release is.
 
-NOT DELETED, and the reason is the rule rather than caution: the versioned tag is the one the feed
+This entry records a pair published BEFORE that change, so the rule it was judged by is the one that
+existed when it was published. Nothing was deleted and nothing was renamed: the next web cut carries
+the new shape, and these two keep the names and digests they were published with.
+
+NOT DELETED, and the reason is the identity rule rather than caution: the versioned tag is the one the feed
 resolves and the one the identity rule will read. Withdrawing it reopens the version-only split that
 was closed an hour before this was noticed - one version naming one artifact is what the versioned
 tag now proves. The unversioned tag is the release 1.12.33 was served from, and it stays until a
