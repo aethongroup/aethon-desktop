@@ -283,11 +283,24 @@ jobs:
               *) exit "$ASK_RC" ;;
             esac
           fi
-          sleep 5
-          RUN=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow=downloads-page.yml --limit 1 --json databaseId -q '.[0].databaseId')
-          echo "feed rebuild run: ${RUN:-none}"
+          # THE RUN THIS ASKED FOR, not the newest run in the queue. Until 2026-12-21 this took
+          # `gh run list --limit 1`, and on a backed-up queue the newest run can be one that was created and
+          # finished BEFORE the ask: run 50827315222 concluded at 14:53:58, this lane published at 15:00:20,
+          # the wait watched that stale run, passed on it and printed "the download feed rebuilt from this
+          # release" - and the next step went red on a feed that had never seen the release. A run created
+          # before the ask cannot be the rebuild the ask caused.
+          ASK_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          RUN=""
+          for _ in $(seq 1 24); do
+            RUN=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow=downloads-page.yml --limit 20 \
+              --json databaseId,createdAt \
+              -q "[.[] | select(.createdAt >= \"$ASK_AT\")] | sort_by(.createdAt) | last | .databaseId // empty" 2>/dev/null || true)
+            [ -n "$RUN" ] && break
+            sleep 5
+          done
+          echo "feed rebuild run: ${RUN:-none} (created at or after the ask at $ASK_AT)"
           if [ -z "$RUN" ]; then
-            echo "NOT RUN: the rebuild was asked for but no downloads-page run appeared, so the check below would read a stale feed."
+            echo "NOT RUN: the rebuild was asked for at $ASK_AT and no downloads-page run was created after it, so nothing this lane can point at rebuilt the feed and its state is unknown."
             exit 78
           fi
           # The wait happens here, and it says which of the two endings happened.
@@ -316,7 +329,14 @@ jobs:
           done
           case "$concl" in
             success)
-              echo "PASS: the download feed rebuilt from this release" ;;
+              # A rebuild concluding is not the fact this step claims. The claim is that the feed now names
+              # the release this run published, so read the feed's own row and let it answer: it prints what
+              # it names on every attempt, and it fails naming both when the row never moves. The bytes are
+              # part of the claim - a version without its bytes is a tag without a tree.
+              ARM_SHA=$(awk '/arm64.*\.dmg/ {print $1}' FORGE-macOS.sha256 2>/dev/null | head -1)
+              [ -n "$ARM_SHA" ] || { echo "NOT RUN: FORGE-macOS.sha256 names no arm64 dmg, so which bytes this run published is unknown and the feed cannot be asked about them."; exit 78; }
+              bash tools/release/feed-carries-release.sh --product forge --os mac \
+                --version "$FORGE_VERSION" --sha "$ARM_SHA" --rebuild-run "$RUN" || exit $? ;;
             cancelled)
               # A deploy replaced in the `edge-deploy` queue ends its run cancelled, and calling that a
               # release failure asks a question that cannot be answered. Ask what published, not what

@@ -169,6 +169,10 @@ jobs:
         # A passing step whose script mentions a refusal must name nothing, and a real refusal must survive the
         # strip. The gate that consumes this puts a person's name on each file, so both directions are planted.
         run: node tests/log-refusals-cases.mjs
+      - name: The feed check reads the feed's own row, not a rebuild's conclusion
+        # The mac lane passed "the feed rebuilt from this release" on a rebuild that had concluded before the
+        # release existed. The cases plant the row states that matter, including exactly that one.
+        run: bash tests/feed-carries-release-cases.sh
       - name: Every keystore-restoring workflow pins its certificate after its build
         run: bash tools/release/check-pin-wiring.sh
 
