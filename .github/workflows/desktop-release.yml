@@ -1858,6 +1858,14 @@ jobs:
               echo "the push was refused (exit $PUSH_RC), so the ref was created through the API instead (exit $API_RC)"
             fi
             echo "creating $TAG on $TAG_SHA by $TAG_PATH: $TAG_CREATE"
+            # THIS RUN CREATED THE REF, AND IT SAYS SO WHERE A LATER STEP CAN READ IT. A cut that fails after
+            # the ref exists leaves a tag behind that every later cut for that version is refused by, because
+            # the release must name the commit that was built and the tag already names an older one. Measured
+            # 2026-12-21 on alhayat-room 1.5.58: run 39 pushed the tag and failed at finalize, runs 40 and 41
+            # were refused by that tag, and none of it was visible from outside. The marker names the ref this
+            # run created and the commit it names, so the failure path below can remove exactly its own work
+            # and nothing else.
+            printf '%s\n%s\n' "$TAG" "$TAG_SHA" > "$RUNNER_TEMP/tag-created-by-this-run"
           fi
           # A read that follows a write may be reading a stale view. Measured 2026-12-14: the API created the ref
           # (exit 0) and the very next read found nothing, so this step reported "not on the remote" for a tag that
@@ -2307,6 +2315,60 @@ jobs:
         # and exits 3 without it. It is in this job and not in a later one for that reason alone - the
         # marker does not cross a job boundary, and an assertion that cannot see it fails every run.
         run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
+
+      # A FAILED CUT MUST LEAVE NOTHING BEHIND THAT REFUSES THE NEXT ONE. The ref is created here, after every
+      # leg is green, and the draft follows it - so a failure between those two points leaves a tag naming this
+      # commit and a release nobody finished, and the next cut for the same version is refused because the tag
+      # already names an older tree. That is what cost alhayat-room 1.5.58 two runs on 2026-12-21.
+      #
+      # It removes only what this run created: the marker is written by the step that created the ref, and it
+      # carries the commit. A published release is never touched, and a tag is only deleted while the release
+      # it names is still a draft and the tag still points at the commit this run built. Anything else is
+      # reported and left alone - the rule that a published tag is never moved still stands.
+      - name: A failed cut leaves nothing behind that refuses the next one
+        if: failure()
+        shell: bash
+        env:
+          # The same token the other release-writing steps read, so the delete has the authority the create had.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+        run: |
+          set -uo pipefail
+          MARKER="$RUNNER_TEMP/tag-created-by-this-run"
+          if [ ! -f "$MARKER" ]; then
+            echo "this run created no tag ref, so it has nothing of its own to remove; a failure before the ref exists leaves nothing behind"
+            exit 0
+          fi
+          OWN_TAG=$(sed -n 1p "$MARKER")
+          OWN_SHA=$(sed -n 2p "$MARKER")
+          echo "this run created $OWN_TAG on $OWN_SHA, and the cut failed after that"
+          DRAFT=$(gh release view "$OWN_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft' 2>/dev/null || echo "absent")
+          case "$DRAFT" in
+            true)
+              echo "deleting the draft release $OWN_TAG, which this run created and never published"
+              gh release delete "$OWN_TAG" --repo "$GITHUB_REPOSITORY" --yes 2>&1 | tail -2 || echo "COULD-NOT-RUN: the draft could not be deleted, so it is still there" ;;
+            absent)
+              echo "no release is recorded under $OWN_TAG, so there is no draft to delete" ;;
+            false)
+              echo "REFUSING TO TOUCH $OWN_TAG: its release is PUBLISHED. A published release and the tag that names it are not removed to retry a cut; this run's failure is reported instead."
+              exit 0 ;;
+            *)
+              echo "COULD-NOT-RUN: whether $OWN_TAG's release is a draft could not be read (got '$DRAFT'), so nothing is deleted"
+              exit 0 ;;
+          esac
+          NOW_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${OWN_TAG}" --jq '.object.sha' 2>/dev/null || echo "")
+          if [ -z "$NOW_SHA" ]; then
+            echo "the ref $OWN_TAG is already gone, so there is nothing to delete"
+            exit 0
+          fi
+          if [ "$NOW_SHA" != "$OWN_SHA" ]; then
+            echo "REFUSING TO DELETE $OWN_TAG: it now names $NOW_SHA and this run built $OWN_SHA. A ref another run created or moved is not this run's to remove."
+            exit 0
+          fi
+          echo "deleting $OWN_TAG at $NOW_SHA, the ref this run created and never published"
+          gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/tags/${OWN_TAG}" 2>&1 | tail -2 || echo "COULD-NOT-RUN: the ref could not be deleted, so the next cut for this version will be refused by it"
+          LEFT=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${OWN_TAG}" --jq '.object.sha' 2>/dev/null || echo "gone")
+          echo "read back: $OWN_TAG is $LEFT"
+          [ "$LEFT" = "gone" ] || { echo "::warning::the ref $OWN_TAG is still on the remote after the delete; the next cut for this version will be refused by it"; }
 
   platforms-note:
     # It edits the release: annotate-platforms.sh writes which platforms the release carries.
