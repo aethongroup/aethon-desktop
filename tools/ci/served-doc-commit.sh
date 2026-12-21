@@ -45,6 +45,9 @@ bad=0; cnr=0; blinds=0
 ok() { echo "PASS $1"; }
 no() { bad=$((bad+1)); echo "FAIL $1"; }
 blind() { blinds=$((blinds+1)); echo "COULD-NOT-READ $1"; }
+# A QUESTION THAT WAS NOT ASKED IS SAID OUT LOUD, NOT SKIPPED. A surface that names no page is not a surface
+# whose page agrees with its document.
+note() { echo "NOT-CHECKED $1"; }
 carried() { echo "CARRIED $1"; }
 # A READ THAT DID NOT HAPPEN IS NOT A DOCUMENT THAT DISAGREES. Measured 2026-12-21 on aethonforge: build.json
 # answered a transient "fetch exit 22" at 16:58 and the check reported it in the same words it uses for a stale
@@ -97,23 +100,26 @@ run_self_test() {
   cat > "$tmp/stub.sh" <<'STUB'
 #!/usr/bin/env bash
 case "$1" in
-  *good*) printf '{"build":"b1","source_commit":"0123456789abcdef0123456789abcdef01234567","generated":"2026-12-17T00:00:00Z"}' ;;
+  *good*) printf '{"build":"v1a2b3c4","source_commit":"0123456789abcdef0123456789abcdef01234567","generated":"2026-12-17T00:00:00Z"}' ;;
   *buildonly*) printf '{"build":"b2","version":"1.0.0"}' ;;
   *html*) printf '<!doctype html><html></html>' ;;
   *committed*) printf '{"build":"b3","source_commit":"0123456789abcdef0123456789abcdef01234567"}' ;;
   *written*) printf '{"build":"b4","source_commit":"0123456789abcdef0123456789abcdef01234567","run_id":"12345"}' ;;
   *dead*) exit 7 ;;
+  *page-agree*) printf '<html><head><meta name="build" content="v1a2b3c4"></head></html>' ;;
+  *page-disagree*) printf '<html><head><meta name="build" content="v9f8e7d6"></head></html>' ;;
+  *page-nometa*) printf '<html><head></head></html>' ;;
 esac
 STUB
   chmod +x "$tmp/stub.sh"
   cat > "$tmp/surfaces.json" <<'J'
 {"surfaces":[
- {"surface":"s-good","project":"p","repo":"o/r","doc":"https://x/good"},
- {"surface":"s-buildonly","project":"p","repo":"o/r","doc":"https://x/buildonly"},
- {"surface":"s-html","project":"p","repo":"o/r","doc":"https://x/html"},
- {"surface":"s-nodoc","project":"","kind":"worker","repo":"o/r","doc":""},
- {"surface":"s-committed","project":"p","repo":"o/r","doc":"https://x/committed"},
- {"surface":"s-written","project":"p","repo":"o/r","doc":"https://x/written"}
+ {"surface":"s-good","project":"p","repo":"o/r","doc":"https://x/good","page":""},
+ {"surface":"s-buildonly","project":"p","repo":"o/r","doc":"https://x/buildonly","page":""},
+ {"surface":"s-html","project":"p","repo":"o/r","doc":"https://x/html","page":""},
+ {"surface":"s-nodoc","project":"","kind":"worker","repo":"o/r","doc":"","page":""},
+ {"surface":"s-committed","project":"p","repo":"o/r","doc":"https://x/committed","page":""},
+ {"surface":"s-written","project":"p","repo":"o/r","doc":"https://x/written","page":""}
 ]}
 J
   printf 's-buildonly carried\ns-html carried\ns-nodoc carried\ns-committed carried\n' > "$tmp/debt-carried.txt"
@@ -148,7 +154,21 @@ J
   case "$out" in *"COULD-NOT-READ s-dead:"*) ok "the blind surface is named alongside the failures" ;; *) no "the blind surface vanished when failures were present" ;; esac
   [ "$rc" = 1 ] && ok "a real failure still exits 1" || no "expected exit 1 with failures present, got $rc"
 
-  # 5. a fetch that cannot run at all is could-not-run, never a pass
+  # 5. the page above the document: agrees, disagrees, unreadable, and no id at all
+  printf '{"surfaces":[
+   {"surface":"s-page-ok","project":"p","repo":"o/r","doc":"https://x/good","page":"https://x/page-agree"},
+   {"surface":"s-page-bad","project":"p","repo":"o/r","doc":"https://x/good","page":"https://x/page-disagree"},
+   {"surface":"s-page-blind","project":"p","repo":"o/r","doc":"https://x/good","page":"https://x/dead"},
+   {"surface":"s-page-nometa","project":"p","repo":"o/r","doc":"https://x/good","page":"https://x/page-nometa"}
+  ]}' > "$tmp/surfaces-page.json"
+  out=$(bash "$0" --surfaces "$tmp/surfaces-page.json" --debt /dev/null --fetch "bash $tmp/stub.sh" 2>&1); rc=$?
+  case "$out" in *"PASS s-page-ok: the page declares v1a2b3c4"*) ok "a page that declares the document's own id passes" ;; *) no "a agreeing page did not pass" ;; esac
+  case "$out" in *"FAIL s-page-bad: the document is stale against the page"*) ok "a page declaring a different id than the document is the finding, named" ;; *) no "a stale document was not named against its page" ;; esac
+  case "$out" in *"COULD-NOT-READ s-page-blind:"*) ok "a page that cannot be read is COULD-NOT-READ, not agreement" ;; *) no "an unreadable page was not named" ;; esac
+  case "$out" in *"NOT-CHECKED s-page-nometa:"*) ok "a page that declares no id is said out loud, not skipped" ;; *) no "a page with no id was skipped silently" ;; esac
+  [ "$rc" = 1 ] && ok "a stale document fails the run (exit 1)" || no "expected exit 1 when a document is stale against its page, got $rc"
+
+  # 6. a fetch that cannot run at all is could-not-run, never a pass
   out=$(bash "$0" --surfaces "$tmp/surfaces.json" --debt /dev/null --fetch "definitely-not-a-command" 2>&1); rc=$?
   [ "$rc" = 3 ] && ok "a fetch command that cannot run exits 3, not 0 and not 1" || no "expected exit 3 when the fetch cannot run, got $rc"
   rm -rf "$tmp"
@@ -163,16 +183,26 @@ command -v python3 >/dev/null || { echo "COULD-NOT-RUN: python3 is missing, so $
 is_carried() { [ -f "$DEBT" ] && grep -qE "^$1[[:space:]]" "$DEBT"; }
 
 python3 - "$SURFACES" <<'PY' > /tmp/served-doc-surfaces.txt || exit 3
-import json,sys
+import json,re,sys
 try: d=json.load(open(sys.argv[1]))
 except Exception as e:
     print("COULD-NOT-RUN: %s is not JSON (%s)" % (sys.argv[1], e)); sys.exit(3)
 for s in d.get('surfaces',[]):
-    print("%s\t%s" % (s.get('surface',''), s.get('doc','') or ''))
+    # The page a person opens for this surface. An explicit "page" wins; otherwise the document's own origin
+    # is the page, because a surface's document is served by the same deployment as its page - that is what
+    # makes the two comparable at all. Nothing is guessed from a product name.
+    doc = s.get('doc','') or ''
+    # "page" present and empty means the surface names no page on purpose; absent means derive it from the
+    # document's own origin, which is the same deployment's page rather than a guess from a product name.
+    page = s['page'] if 'page' in s else ''
+    if 'page' not in s and doc:
+        m = re.match(r'(https?://[^/]+)', doc)
+        page = (m.group(1) + '/') if m else ''
+    print("%s\t%s\t%s" % (s.get('surface',''), doc, page))
 PY
 [ -s /tmp/served-doc-surfaces.txt ] || { echo "COULD-NOT-RUN: $SURFACES declares no surface"; exit 3; }
 
-while IFS=$'\t' read -r surface doc; do
+while IFS=$'\t' read -r surface doc page; do
   [ -n "$surface" ] || continue
   if [ -z "$doc" ]; then
     if is_carried "$surface"; then carried "$surface: declares no document, so which build is live cannot be read from the host"
@@ -186,6 +216,43 @@ while IFS=$'\t' read -r surface doc; do
     # surface is carried does not make a read that did not happen readable.
     blind "$surface: $doc answered nothing (fetch exit $rc) - the read did not happen, so nothing is said about the document"
     continue
+  fi
+  # THE PAGE ABOVE THE DOCUMENT. A document can name a commit and still be the wrong build for the page it sits
+  # under - measured on aethonforge 2026-12-21: the page declared vfd7cc80 over a build.json naming v735cbe8, so
+  # the surface could not be traced to a commit for what it was actually serving. The read above says what the
+  # deploy wrote; this says whether the page agrees with it. A page that cannot be read is COULD-NOT-READ and a
+  # page that declares no id is NOT-CHECKED, because neither is agreement.
+  if [ -n "$page" ]; then
+    page_out=$($FETCH "$page" 2>/dev/null); prc=$?
+    if [ "$prc" != 0 ] || [ -z "$page_out" ]; then
+      blind "$surface: $page answered nothing (fetch exit $prc) - the page was not read, so whether it agrees with $doc was not measured"
+    else
+      docid=$(printf '%s' "$out" | python3 -c 'import json,sys
+try: d=json.load(sys.stdin)
+except Exception: print(""); raise SystemExit
+print(d.get("id") or d.get("build") or "")' 2>/dev/null || true)
+      pageid=$(printf '%s' "$page_out" | grep -o '<meta name="build" content="[^"]*"' | sed 's/.*content="//;s/"//' | head -1)
+      # TWO NAMES FOR ONE BUILD ARE ONLY COMPARABLE WHEN THEY ARE THE SAME KIND OF NAME. Measured on the fleet
+      # 2026-12-21: nur-bpc's document names 82c86dbc5fbe while its page declares nur-web-v279, and almahdy-store's
+      # names v00c93f7 against almahdy-1.0.45 - a build id against a product version. Those are not a stale
+      # document, they are two naming schemes, and calling them a disagreement would be a false finding that
+      # teaches everyone to ignore the real one. So both sides must look like a build id; anything else is
+      # NOT-CHECKED with both values named, which is a fact a person can act on.
+      is_build_id() { printf '%s' "$1" | grep -qE '^(v?[0-9a-f]{7,})$'; }
+      if [ -z "$pageid" ]; then
+        note "$surface: the page $page declares no build id, so whether it agrees with $doc was not measured"
+      elif [ -z "$docid" ]; then
+        note "$surface: the page declares $pageid but $doc names no build id of its own, so there is nothing to compare it with"
+      elif ! is_build_id "$pageid" || ! is_build_id "${docid#forge-}"; then
+        note "$surface: the page declares $pageid and $doc names $docid - two kinds of name, so whether they disagree was not measured"
+      elif [ -n "$docid" ] && [ "$pageid" != "$docid" ] && [ "$pageid" != "forge-$docid" ] && [ "$docid" != "forge-$pageid" ]; then
+        no "$surface: the document is stale against the page - $doc names $docid while $page declares $pageid"
+      else
+        ok "$surface: the page declares $pageid, which is what $doc names"
+      fi
+    fi
+  else
+    note "$surface: names no page, so whether its document agrees with the page above it was not measured"
   fi
   sha=$(doc_commit "$out")
   if [ -n "$sha" ]; then
