@@ -23,7 +23,9 @@ on:
     paths:
       - 'lucid-web/i18n/**'
       - 'lucid-web/app.js'
+      - 'lucid-web/l/**'
       - 'tools/i18n-pack-gate.mjs'
+      - 'tools/lucid-pack-pin.mjs'
       - 'tools/arabic-register-gate.mjs'
       - '.github/workflows/lucid-brand-names.yml'
 
@@ -59,6 +61,24 @@ jobs:
           node-version: '22'
       - name: The register gate proves itself on planted dialect, then reads the pack and the bundle
         run: node tools/arabic-register-gate.mjs
+  pack-pin:
+    # window.LUCID_SRC is a positional spine and every pack in lucid-web/l is an array against it. Insert
+    # one string into the spine and every pack shifts by one: every pack still reads a plausible length,
+    # the interface still loads, and every label on the screen is one sentence wrong with no test to say
+    # so. This is the pin the header of i18n.js claimed and nothing provided - the file it named,
+    # i18nguard.mjs, is not in the tree. The check proves itself on a pack one entry long and one short
+    # before it reads a real one, and exits 3 when it finds no pack at all.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Every positional pack carries exactly one entry per spine entry
+        run: node tools/lucid-pack-pin.mjs
   brand-names:
     runs-on: ubuntu-latest
     timeout-minutes: 10
