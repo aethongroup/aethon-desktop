@@ -243,11 +243,16 @@ STAMP_COMMIT="${GITHUB_SHA:-$(git -C "$(dirname "$0")/../.." rev-parse HEAD 2>/d
 if [ -z "$STAMP_COMMIT" ]; then
   fail "no commit to stamp: GITHUB_SHA is empty and git could not be read here, so build.json would say unknown and no guard could compare this deploy"
 fi
-STAMP_COMMIT="$STAMP_COMMIT" python3 - "$OUT/build.json" <<'PYSTAMP'
+# WHICH REPOSITORY PUBLISHED THIS, and it is not decoration. A document naming a commit and not the
+# repository the commit is in has to be read by guessing one: on 2026-12-21 a check guessed and reported
+# a page 1604 commits behind a repository it had been published from all along. GITHUB_REPOSITORY is the
+# identity of the job that writes this file, so it cannot drift the way a literal can.
+STAMP_REPO="${GITHUB_REPOSITORY:-aethongroup/aethon-desktop}"
+STAMP_COMMIT="$STAMP_COMMIT" STAMP_REPO="$STAMP_REPO" python3 - "$OUT/build.json" <<'PYSTAMP'
 import json, os, sys
 from datetime import datetime, timezone
 now = datetime.now(timezone.utc)
-d = {'product': 'cortex', 'commit': os.environ['STAMP_COMMIT'],
+d = {'product': 'cortex', 'repository': os.environ['STAMP_REPO'], 'commit': os.environ['STAMP_COMMIT'],
      'generated': now.strftime('%Y-%m-%dT%H:%M:%S.') + '%03dZ' % (now.microsecond // 1000)}
 open(sys.argv[1], 'w').write(json.dumps(d, indent=2) + '\n')
 print('   build.json:', json.dumps(d))
