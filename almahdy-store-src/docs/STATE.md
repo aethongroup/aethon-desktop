@@ -335,3 +335,25 @@ The review screen had no total of its own: the line under each row (`الإجم�
 - Two entries and a payment: server 10,600 − 5,000 − 2,000 = 3,600, the page 3,600, and the screen shows the working («واصل 7,000 من 10,600 · عليه 3,600»).
 - **A payment posted twice is refused, not counted.** The first version counted it twice (two log rows, balance 1,600). It now keys on the client's own id: a `custPay` carrying an id already recorded is refused with `dup`, the row stores `cid`, and the page's error map says «الدفعة دي متسجلة خلاص، مامسجّلتهاش تاني». The harness posts the same payment twice and gets one 200 and one 400 `dup`, one payment, balance 3,600, and the page reads 3,600. Note `gid()` only honours an id of 6-24 letters or digits, so the dedupe keys on the raw client id, not the stored row id. Whether the pay button can double-submit on a slow line is still not measured.
 - `harness/navcheck.mjs`: the selected nav pill at 390×844 and 360×640 sits inside its track (pill 764–827 inside nav 759–832) and its label sits inside the pill (796–816); nothing clips. The header's top edge is at 0 in the harness because the harness frame has no status bar; the page's own top padding is 26px and the Android wrapper pads the window by the cutout top and the bottom inset, so the page is never under system UI.
+
+## The row that never arrived (21 Dec)
+
+- The five-column sheet's row «محمد سوية · جبس · 1 · نقل · عامل 1» parses as name, quantity 1 and worker read, with
+  the item and the note empty. It is not the matcher refusing: the reader records every item it scores in
+  `window.IRDBG`, and that row is not in the list at all - four items reach the matcher (أسمنت أ سود, طوب أحمر, زلط,
+  طوب مخصوص) and جبس never does. So the item cell never arrived, and neither did the note «نقل».
+- Every cell that did arrive on that sheet is four letters or more, or a number; the two that vanished are the two
+  three-letter words. That points at the reader's own word handling, not at the item matcher, but which layer drops
+  them (tesseract's word filter, the page's word collection, or the column band) is not yet measured - do not name a
+  culprit before it is.
+- The row is currently rendered as a sale with a blank item, quantity 1, price 0. That is the defect to fix first,
+  and it does not depend on knowing the layer: a sale whose item cell is blank must refuse and name the sheet's own
+  words on the card, the way an unplaceable line already does.
+- `harness/reportread.mjs` prints the reader's own item log after the ledger sheet; that is how the four-item list
+  above was measured.
+- Where it is not dropped: `tsvWords` keeps every word tesseract emits at level 5 with no confidence filter and no
+  length filter, and `tsvLines` groups them by row without dropping any. So the word «جبس» did not survive the OCR
+  pass itself, or the column band put it somewhere that is never rendered - the collector is not the place to look
+  for a length floor, which is what the first reading of this assumed. The next measurement is the TSV for that
+  sheet: if «جبس» is in it, the band assignment lost it; if it is not, the OCR pass never read a three-letter word
+  in that cell and the fix is a second read of the cell at a larger scale, not a filter.
