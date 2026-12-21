@@ -190,6 +190,50 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
 
+      - name: The pinned worker is not older than the one that is live
+        # A WORKER CAN BE ROLLED BACKWARDS BY A GREEN RUN. Measured 2026-12-21: datum-tr was deployed from
+        # its owner's tree (aethongroup/majlis, 1de0beb) while this workflow still pins aethongroup/prism at
+        # 112c23b9, whose copy of the worker predates it. Dispatching this job would have put that older
+        # script over the live one, read it back, found /health answering, and gone green - a deploy that
+        # undoes a fix and reports success. The site deploy refuses a backwards generation for the same
+        # reason, and a worker is no different: what is live is a fact, and a deploy older than it is not an
+        # upgrade. Compare the pinned commit's date with the live deployment's own created_on.
+        env:
+          CF: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          set -uo pipefail
+          LIVE_JSON=$(curl -sS -H "Authorization: Bearer $CF" \
+            "https://api.cloudflare.com/client/v4/accounts/958e5017e0e74e6858938ea978382ae9/workers/scripts/datum-tr/deployments?per_page=1") || {
+            echo "COULD-NOT-RUN: the live deployment could not be read, so whether the pinned worker is older than it was not measured. This is not a pass."; exit 3; }
+          PIN_DATE=$(git -C pinned show -s --format=%cI HEAD 2>/dev/null) || PIN_DATE=""
+          [ -n "$PIN_DATE" ] || { echo "COULD-NOT-RUN: the pinned commit has no date, so the comparison was not made. This is not a pass."; exit 3; }
+          LIVE_JSON="$LIVE_JSON" PIN_DATE="$PIN_DATE" python3 - <<'PY'
+          import json, os, sys, datetime
+          raw = os.environ.get("LIVE_JSON", "")
+          pin = os.environ.get("PIN_DATE", "")
+          try:
+              live = (json.loads(raw).get("result") or [{}])[0].get("created_on", "")
+          except Exception:
+              live = ""
+          if not live:
+              print("COULD-NOT-RUN: the live deployment answered no created_on, so which of the two is newer was not measured. This is not a pass.")
+              sys.exit(3)
+          def when(s):
+              return datetime.datetime.fromisoformat(s.replace("Z", "+00:00"))
+          try:
+              p, l = when(pin), when(live)
+          except Exception as e:
+              print(f"COULD-NOT-RUN: a date could not be parsed ({e}); pinned={pin!r} live={live!r}. This is not a pass.")
+              sys.exit(3)
+          if p < l:
+              print(f"REFUSING: the pinned worker is OLDER than the one that is live.")
+              print(f"  pinned commit: {pin}")
+              print(f"  live deployed: {live}")
+              print("  Deploying this would undo whatever the live worker carries, and the readback would still answer /health, so the run would go green.")
+              print("  Repoint the pin at a tree that carries the change (the owner's tree is aethongroup/majlis, datum-tr/), then dispatch again.")
+              sys.exit(1)
+          print(f"the pinned worker is not older than the live one: pinned {pin}, live {live}")
+          PY
       - name: The pinned commit is in the owner's history, and the tree can still spend and stop
         shell: bash
         run: |
