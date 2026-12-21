@@ -103,6 +103,13 @@ jobs:
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 30
     steps:
+      - uses: actions/checkout@v4
+        with:
+          # The screenshot this proof takes has to say which release it is of, and the unit that writes and
+          # checks that attribution lives in the repository (tools/release/frame-provenance.mjs). Reading it
+          # from the tree is the point: a second implementation inside this workflow is how two answers appear.
+          sparse-checkout: tools/release
+          sparse-checkout-cone-mode: false
       - name: Fetch the published dmg and refuse anything that is not the file this run was told to test
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -264,7 +271,16 @@ jobs:
           PY
           case "$RC" in
             0) mkdir -p ev && echo "PASS: the dmg mounted, the app installed, opened and drew" > ev/verdict.txt
-               echo "the screen drew something; the screenshot is the evidence" ;;
+               echo "the screen drew something; the screenshot is the evidence"
+               # THE PICTURE IS OF THE SHIPPED BUILD, and now it says so. Attribution is written into the file
+               # name and a sidecar beside it: the release tag, the asset, the sha256 this run was told to test,
+               # the width, and the frame's own hash. The check runs immediately, so a picture cannot be sent
+               # on afterwards without one. Audit row 25b; the owner's rule of 2026-12-19.
+               node tools/release/frame-provenance.mjs --write --dir "$RUNNER_TEMP/proof" \
+                 --tag "${{ inputs.tag }}" --asset "${{ inputs.asset }}" --asset-sha256 "${{ inputs.sha256 }}" \
+                 --width 1440 --asset-file "$RUNNER_TEMP/proof/${{ inputs.asset }}" || { echo "FAIL: the screenshot could not be attributed to the release this run tested"; exit 1; }
+               node tools/release/frame-provenance.mjs --check --dir "$RUNNER_TEMP/proof" --asset-file "$RUNNER_TEMP/proof/${{ inputs.asset }}" \
+                 || { echo "FAIL: a picture in this run has no provenance, or disagrees with the artefact"; exit 1; } ;;
             1) echo "FAIL: the screenshot is black, so it proves nothing about the app drawing"; exit 1 ;;
             3) echo "COULD-NOT-RUN: the screenshot could not be read as a bitmap"; exit 3 ;;
             *) echo "FAIL: the screenshot check exited $RC"; exit 1 ;;
