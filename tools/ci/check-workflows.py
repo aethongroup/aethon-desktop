@@ -74,23 +74,38 @@ def wipe_after_wipe(doc):
     return found
 
 
-MATRIX_IN_JOB_IF = re.compile(r"\bmatrix\s*[.\[]")
+# What GitHub does not offer to jobs.<job_id>.if. The matrix case reached production on 2026-12-21 and cost
+# five zero-job runs on every push; the others are the same fault waiting: a file that is valid YAML and that
+# GitHub refuses when it compiles the expression, which then produces a run named after the path with no job
+# in it. Each names what to use instead, because "this is wrong" is only half an answer at 3am.
+#   matrix  - filter the matrix itself (a plan job that emits it, then fromJson), or move the test to a step
+#   secrets - put the value in env: on the job or the step and test env there, or gate inside the step
+#   env     - env is not available at job level; move the test onto the step, where env is available
+#   steps   - a job's if runs before any step exists; use needs.<job>.outputs for a previous job's answer
+#   job     - a job's if runs before the job's own name/status exist; use github or inputs
+#   runner  - the runner is not chosen yet when the job's if is evaluated; use a step-level if
+JOB_IF_FORBIDDEN = {
+    "matrix": "filter the matrix itself (a plan job that emits it, then fromJson), or move the test onto the step",
+    "secrets": "put the value in env: on the job and test env inside the step, or use inputs",
+    "env": "env is not available at job level; move the test onto the step, where env is available",
+    "steps": "a job's if runs before any step exists; use needs.<job>.outputs for an earlier job's answer",
+    "job": "a job's if runs before its own status exists; use github or inputs",
+    "runner": "the runner is not chosen yet when the job's if is evaluated; use a step-level if",
+}
+CONTEXT_IN_EXPR = re.compile(r"\b(matrix|secrets|env|steps|job|runner)\s*[.\[]")
 
 
-def matrix_outside_a_matrix(doc):
-    """[(job, the if expression)] for every job-level if that reads the matrix context.
-
-    GitHub offers `matrix` to a job's steps and to jobs.<id>.with, and not to jobs.<id>.if. A file that
-    names it there is refused at parse time, and the run GitHub creates instead is named after the file
-    with no job in it - which reads like a queued run, not like a broken file.
-    """
+def context_outside_its_place(doc):
+    """[(job, context, the if expression)] for every job-level if that reads a context GitHub refuses there."""
     found = []
     for job_name, job in (doc.get("jobs") or {}).items():
         if not isinstance(job, dict):
             continue
         expr = job.get("if")
-        if isinstance(expr, str) and MATRIX_IN_JOB_IF.search(expr):
-            found.append((job_name, expr.strip()))
+        if not isinstance(expr, str):
+            continue
+        for m in CONTEXT_IN_EXPR.finditer(expr):
+            found.append((job_name, m.group(1), expr.strip()))
     return found
 
 
@@ -113,15 +128,14 @@ for f in files:
         bad += 1
         print("FAIL %s: no jobs block, so GitHub would accept the file and never run a job" % f)
         continue
-    misused = matrix_outside_a_matrix(doc)
+    misused = context_outside_its_place(doc)
     if misused:
         bad += 1
-        for job_name, expr in misused:
-            print("FAIL %s: job %s has a job-level if that reads the matrix context (%s). GitHub does not offer "
-                  "matrix to jobs.<job_id>.if, so the file is refused and every push produces a run with no job "
-                  "in it - the 2026-12-21 sweep did exactly that five times. Filter the matrix itself (a plan job "
-                  "that emits it, then fromJson), or move the condition onto the job's steps."
-                  % (f, job_name, expr[:120]))
+        for job_name, ctx, expr in misused:
+            print("FAIL %s: job %s has a job-level if that reads the %s context (%s). GitHub does not offer %s to "
+                  "jobs.<job_id>.if, so the file is refused when GitHub compiles it and every push produces a run "
+                  "named after the path with no job in it - the 2026-12-21 sweep did exactly that five times. %s."
+                  % (f, job_name, ctx, expr[:120], ctx, JOB_IF_FORBIDDEN.get(ctx, "move the test onto the step")))
         continue
     wipes = wipe_after_wipe(doc)
     if wipes:
