@@ -2,6 +2,8 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.79 - 2026-12-21
+- When IDENT runs inside the ORBIT window, it draws its own window controls at the start of the header, so close, minimise and maximise live inside the app instead of on a strip above it; opened on its own the page is exactly as it was. // لما IDENT يشتغل جوه شباك ORBIT بقى بيرسم أزرار الشباك بنفسه في أول الهيدر، فالقفل والتصغير والتكبير بقوا جوه التطبيق مش على شريط فوقه؛ ولما تفتحه لوحده الصفحة زي ما هي.
 ## 2.2.78 - 2026-12-21
 - Updating on Windows now tells the installer this is an update, so the app that comes back knows it was updated instead of starting as a fresh install. // التحديث على ويندوز بقى بيقول للمثبت إن ده تحديث، فالتطبيق اللي بيرجع بعد التحديث بيعرف إنه اتحدّث بدل ما يفتح كإنه تثبيت جديد.
 - The settings page now says that the signature header keeps its old product name so that anything already using it keeps working, instead of showing the old name as if it were the current one. // صفحة الإعدادات بقت بتقول إن هيدر التوقيع شايل اسم المنتج القديم عشان أي حاجة بتستخدمه تفضل شغالة، بدل ما تعرض الاسم القديم كإنه الاسم الحالي.
