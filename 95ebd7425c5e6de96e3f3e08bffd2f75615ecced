@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-21T13:42:55Z
+commit: 95ebd7425c5e6de96e3f3e08bffd2f75615ecced
+branch: main
+reason: the lucid scope list; other reds on the tree belong to other lanes
+rules the gate reported: nothing: the gate reported no failing rule when it was bypassed
