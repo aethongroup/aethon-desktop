@@ -1,0 +1,73 @@
+name: Main is only ever added to
+
+# A HISTORY REWRITE ON MAIN WAS INVISIBLE FOR FORTY MINUTES ON 2026-12-20. Four commits pushed to main
+# between 23:00 and 23:17 were gone from it by 23:29 - not reverted, not conflicted: absent, with the API
+# answering 422 for every one of them. Nothing failed. The only reason it was noticed is that a check kept
+# printing a message a fixed commit had already changed. Branch protection that could block this needs a
+# paid plan the account does not have, so this cannot be made impossible; it can be made loud within a
+# minute, which is the difference between losing work for an hour and losing it for a night.
+#
+# The event carries its own before and after. If before is not an ancestor of after, main was rewritten,
+# and this run fails with that sentence, both SHAs and the actor.
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: main-rewrite-guard
+  cancel-in-progress: false
+
+jobs:
+  ancestor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: The push before this one is still in the push this one made
+        shell: bash
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}
+          ACTOR: ${{ github.actor }}
+          TOKEN: ${{ github.token }}
+          PUSHER: ${{ github.event.pusher.name }}
+        run: |
+          set -uo pipefail
+          # A branch being created has no before. GitHub sends forty zeroes, and there is no ancestor
+          # question to ask - saying "rewritten" there would be a false alarm on the first push of a branch.
+          case "$BEFORE" in
+            0000000000000000000000000000000000000000|"")
+              echo "PASS: this push created main (before is empty), so there is no history to compare"
+              exit 0 ;;
+          esac
+          # A deletion sends an empty after for the same reason, and is not a rewrite of a branch that
+          # still exists.
+          case "$AFTER" in
+            0000000000000000000000000000000000000000|"")
+              echo "PASS: this push deleted main (after is empty); a deleted branch has no history to compare"
+              exit 0 ;;
+          esac
+          echo "before: $BEFORE"
+          echo "after:  $AFTER"
+          echo "actor:  ${ACTOR:-unknown} (pusher ${PUSHER:-unknown})"
+
+          # The objects are fetched by SHA, not by branch: after a rewrite the before-commit is not on any
+          # branch, and a branch fetch would not bring it.
+          git init -q .
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          rc=0
+          git fetch -q --depth 1 origin "$BEFORE" || rc=$?
+          [ "$rc" = 0 ] || { echo "COULD-NOT-RUN: the before-commit $BEFORE could not be fetched, so no ancestor question was answered"; exit 3; }
+          rc=0
+          git fetch -q --depth 1 origin "$AFTER" || rc=$?
+          [ "$rc" = 0 ] || { echo "COULD-NOT-RUN: the after-commit $AFTER could not be fetched, so no ancestor question was answered"; exit 3; }
+
+          if git merge-base --is-ancestor "$BEFORE" "$AFTER"; then
+            echo "PASS: main only grew - $BEFORE is an ancestor of $AFTER"
+            exit 0
+          fi
+          echo "FAIL: main was rewritten - the push before this one ($BEFORE) is not an ancestor of the push this one made ($AFTER). Commits that were on main are no longer on it. Actor: ${ACTOR:-unknown}, pusher: ${PUSHER:-unknown}. Nothing about this push is wrong; the history under it is. Restore the missing commits rather than pushing again over them."
+          exit 1
