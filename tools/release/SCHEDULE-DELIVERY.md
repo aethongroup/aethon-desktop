@@ -1,5 +1,30 @@
 # How often the downloads-page schedule actually fires
 
+## 2026-12-21: it can stop entirely, and the checks now say which fault a stale source is
+
+Measured 2026-12-21T06:12Z. The workflow's state is `active` and its only cron left is `37 3 * * *` (the
+`*/30` sweep was trimmed on 15 Dec). Its newest schedule run was 50599926359 at 2026-12-20T08:06:45Z, so
+nothing schedule-triggered had fired for 22 hours, including that day's 03:37Z fire. Every generation in
+between came from a push or a release. This is past the 14.6-hour worst case in the table below: the
+delivery rate is not the only problem, the delivery can stop.
+
+Two consequences, both now handled in the check rather than in someone's memory:
+
+1. **Refresh on demand.** `duplicate-names.json` is a full-read source and only the generator writes it.
+   A `workflow_dispatch` of `downloads-page.yml` with `full_release_list=true` takes a full read now, and
+   it lands in its own concurrency group (`<workflow>-full-read`), so a push cannot evict it. Dispatched
+   this way at 2026-12-21T04:12:39Z as run 50726414839, with the source at 1,433 of its 1,560 minutes.
+2. **Name the fault.** `route-freshness.py` now prints `SOURCE` and `GENERATOR` (the newest run of any
+   trigger, and its age) on every run, and when the source is past its cadence it prints a `VERDICT`
+   beside the red: `SCHEDULER GAP` when nothing that could take a full read has started since the source
+   was written and nothing failed, `RUNS FAILED` when runs since then concluded failure, `GENERATOR RAN,
+   SOURCE DID NOT MOVE` when one started and the file did not move, and `UNMEASURED` when the run list
+   could not be read. A cancelled run is never read as a failure, because the supersede rule cancels
+   pushes on purpose. Six planted cases assert the four words in `--self-test`.
+
+A stale source is therefore still a red, but the red no longer sends a reader to fix a setting that is
+fine, and it no longer hides a broken run behind a clock that simply did not ring.
+
 Measured 2026-12-14 06:08Z. Re-measure before re-arguing: the query is at the bottom and costs one API call
 per page.
 

@@ -41,7 +41,7 @@ Duplicate names are compared on the digest GitHub reports for each asset, and on
 size when an asset reports no digest; the report says which basis a row used.
 """
 import hashlib, json, os, re, subprocess, sys, tempfile, time, urllib.request, urllib.parse, urllib.error, collections
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 FEED = "https://datum-dl.pages.dev/versions.json"
 REPOS = ["aethongroup/aethon-desktop", "aethongroup/redline-downloads"]
@@ -494,6 +494,18 @@ RF_MAX_AGE_FULL_MIN = int(os.environ.get("RF_MAX_AGE_FULL_MIN", "1560"))
 # current, so it refuses at 180 minutes; the daily run is a wider sweep and may tolerate a day, so it uses
 # 1560. Written per lane on 2026-12-16 after the script and the hourly wake's prompt disagreed about it -
 # one said 180, the other 1560, and both were "the limit" depending on who read it.
+# The generator's own run list. A stale source has two causes that used to print the same red: nobody
+# asked the generator to run (the cron's delivery, which is GitHub's to have) and the generator ran and
+# did not publish (ours). The only thing that separates them is the run list, so every run reads it.
+RF_RUNS_URL = os.environ.get(
+    "RF_RUNS_URL",
+    "https://api.github.com/repos/aethongroup/aethon-desktop/actions/workflows/downloads-page.yml/runs?per_page=40")
+# What counts as a run that could have taken a full read. The daily cron does it on its own; a dispatch
+# does it only when it was asked to, and the run list does not carry inputs, so a dispatch is counted as
+# a candidate and named as one - if it ran without the input the verdict says the run happened and the
+# source did not move, which is true either way and is the fact a reader needs.
+RF_FULL_READ_EVENTS = ("schedule", "workflow_dispatch")
+RF_FAILED_CONCLUSIONS = ("failure", "timed_out", "startup_failure")
 RF_MAX_CARRIED = int(os.environ.get("RF_MAX_CARRIED", "10"))
 BUILD = os.environ.get("RF_BUILD", "https://datum-dl.pages.dev/build.json")
 
@@ -509,6 +521,93 @@ def _stamp(value):
             return None
 
 
+def generator_runs():
+    """The newest generator runs of any trigger, newest first, or {"error": why}.
+
+    Reads the workflow's own run list rather than a state file, because the question is about the clock
+    that asks for runs and only GitHub's list answers it. Anonymous reads work on this repo; a token is
+    used when one is in the environment only to lift the rate limit. A read that fails returns an error
+    and never an empty list - an empty list would read as "no runs happened", which is a claim about the
+    clock made from data we do not have.
+    """
+    try:
+        req = urllib.request.Request(RF_RUNS_URL, headers={"User-Agent": "route-freshness",
+                                                           "Accept": "application/vnd.github+json"})
+        token = os.environ.get("GITHUB_TOKEN") or os.environ.get("RF_TOKEN")
+        if token:
+            req.add_header("Authorization", "token " + token)
+        with urllib.request.urlopen(req, timeout=20) as r:
+            body = json.loads(r.read().decode() or "{}")
+    except Exception as e:
+        return {"error": f"the run list could not be read ({e})"}
+    runs = []
+    for r in body.get("workflow_runs") or []:
+        c = _stamp(str(r.get("created_at") or ""))
+        if c is None:
+            continue
+        runs.append({"id": r.get("id"), "event": r.get("event") or "?", "created": c,
+                     "conclusion": r.get("conclusion"), "status": r.get("status")})
+    if not runs:
+        return {"error": "the run list answered with no run whose start time could be read"}
+    runs.sort(key=lambda x: x["created"], reverse=True)
+    return {"runs": runs, "newest": runs[0]}
+
+
+def print_generator_row(gen, now=None):
+    """One line every run: when the generator last ran, whatever triggered it."""
+    now = now or datetime.now(timezone.utc)
+    if not gen or gen.get("error"):
+        print(f"GENERATOR: unmeasured - {(gen or {}).get('error') or 'no read'}; when the generator last "
+              f"ran was not measured this run")
+        return
+    n = gen["newest"]
+    age = (now - n["created"]).total_seconds() / 60.0
+    print(f"GENERATOR: newest run {n['id']} ({n['event']}, {n.get('conclusion') or n.get('status')}) started "
+          f"{n['created'].strftime('%Y-%m-%dT%H:%M:%SZ')}, {age:.0f} min old")
+
+
+def staleness_verdict(age, limit, gen, source_stamp, now=None):
+    """Which kind of staleness this is: the clock that asks for a run, or the run itself.
+
+    Returns (word, lines). The word is one of FRESH, RUNS FAILED, GENERATOR RAN, SOURCE DID NOT MOVE,
+    SCHEDULER GAP, UNMEASURED. When the run list could not be read the answer is UNMEASURED and never a
+    scheduler gap, because "nobody asked me to run" is a claim about a list we did not see.
+    """
+    if age <= limit:
+        return "FRESH", []
+    if not gen or gen.get("error"):
+        why = (gen or {}).get("error") or "the run list was not read"
+        return "UNMEASURED", [f"VERDICT: UNMEASURED - {why}, so whether this staleness is a scheduler gap "
+                              f"or a generator defect was not measured. The source is stale either way."]
+    now = now or datetime.now(timezone.utc)
+    runs = gen.get("runs") or []
+    since = [r for r in runs if source_stamp is not None and r["created"] > source_stamp]
+    failed = [r for r in since if (r.get("conclusion") or "") in RF_FAILED_CONCLUSIONS]
+    asked = [r for r in since if r.get("event") in RF_FULL_READ_EVENTS]
+    if failed:
+        n = failed[0]
+        return "RUNS FAILED", [
+            f"VERDICT: RUNS FAILED - {len(failed)} run(s) started after the source was written concluded "
+            f"{n.get('conclusion')} (newest {n['id']} at {n['created'].strftime('%Y-%m-%dT%H:%M:%SZ')}). "
+            f"The cause is the run, not the clock."]
+    if asked:
+        n = asked[0]
+        return "GENERATOR RAN, SOURCE DID NOT MOVE", [
+            f"VERDICT: GENERATOR RAN, SOURCE DID NOT MOVE - run {n['id']} ({n['event']}) started "
+            f"{n['created'].strftime('%Y-%m-%dT%H:%M:%SZ')}, after this source was written, and the served "
+            f"file is still stamped {source_stamp.strftime('%Y-%m-%dT%H:%M:%S.%fZ') if source_stamp else 'unknown'}. "
+            f"That is ours: the run had its chance and did not publish a new full read."]
+    newest = gen.get("newest") or {}
+    nage = (now - newest["created"]).total_seconds() / 60.0 if newest.get("created") else None
+    when = (f"the newest run of any trigger is {newest['id']} ({newest['event']}), {nage:.0f} min old"
+            if nage is not None else "no run could be dated")
+    return "SCHEDULER GAP", [
+        f"VERDICT: SCHEDULER GAP - nothing has started a run that could take a full read since this source "
+        f"was written, and nothing failed: {when}. Nothing of ours is broken; the clock that asks the "
+        f"generator to run did not fire. Refresh on demand with a workflow_dispatch of downloads-page.yml "
+        f"with full_release_list=true, which is a different concurrency group and is not evicted by pushes."]
+
+
 def source_stamp_guard(dupfeed):
     """Return None to carry on, or 3 when the source cannot be trusted for a verdict this run."""
     if not dupfeed:
@@ -521,6 +620,8 @@ def source_stamp_guard(dupfeed):
         return 3
     age = (datetime.now(timezone.utc) - t).total_seconds() / 60.0
     print(f"SOURCE: duplicate-names.json generated {gen} ({age:.0f} min old)")
+    gen_runs = generator_runs()
+    print_generator_row(gen_runs)
     try:
         state = json.load(open(RF_STATE))
     except Exception:
@@ -584,6 +685,11 @@ def source_stamp_guard(dupfeed):
               f"{age:.0f} min old, past the {limit} min limit for a {kind} source. The check is measuring nothing "
               f"until that file is regenerated; the generator is tools/release/duplicate-names.mjs and it is "
               f"published by the downloads-page deploy.")
+        # The red above is the same red for two different faults. Name which one this is, from the run
+        # list, so the morning's first reader knows whether to wait for a clock or fix a run.
+        _word, _lines = staleness_verdict(age, limit, gen_runs, t)
+        for _l in _lines:
+            print(_l)
         return 1
     print(f"SOURCE AGE: {age:.0f} min, within the {limit} min limit for a {kind} source on the {lane}")
     if last is not None and t < last:
@@ -1048,9 +1154,10 @@ def main():
         c = self_test_identity()
         d = self_test_coverage()
         e = self_test_absent_row()
+        f = self_test_staleness_verdict()
         if c:
             return c
-        return 0 if (a == 0 and b == 0 and d == 0 and e == 0) else 2
+        return 0 if (a == 0 and b == 0 and d == 0 and e == 0 and f == 0) else 2
     try:
         # A fixed URL is served from the edge cache for a while, and a cached feed reads as a route behind
         # a release that is already live: on 2026-12-10 the plain URL still answered the 07:45:30 object
@@ -1540,6 +1647,51 @@ def self_test():
         print("SELF-TEST: red as expected, so the duplicate-name row can fail on its own")
         return 0
     print("SELF-TEST: FAILED - the detector did not flag a duplicated name with different bytes")
+
+
+def self_test_staleness_verdict():
+    """Planted cases for the three kinds of staleness, because the whole point is telling them apart.
+
+    Each case plants a run list and the source stamp a real morning could produce, and asserts the word.
+    The cancelled case is the one that keeps the check honest in the other direction: this repo's supersede
+    rule cancels pushes on purpose, so a cancelled run must never be read as "the run failed".
+    """
+    now = datetime(2026, 12, 21, 6, 0, tzinfo=timezone.utc)
+    stamp = datetime(2026, 12, 20, 4, 20, tzinfo=timezone.utc)
+
+    def run(i, event, hours_ago, conclusion="success"):
+        return {"id": i, "event": event, "created": now - timedelta(hours=hours_ago),
+                "conclusion": conclusion, "status": "completed"}
+
+    old = run(1, "push", 26)
+    cases = [
+        ("no run since the source and nothing failed",
+         {"runs": [old], "newest": old}, 1600, "SCHEDULER GAP"),
+        ("a schedule run started after the source and the source did not move",
+         {"runs": [run(2, "schedule", 2), old], "newest": run(2, "schedule", 2)}, 1600,
+         "GENERATOR RAN, SOURCE DID NOT MOVE"),
+        ("a run after the source failed",
+         {"runs": [run(3, "push", 3, "failure"), old], "newest": run(3, "push", 3, "failure")}, 1600,
+         "RUNS FAILED"),
+        ("only a cancelled run after the source",
+         {"runs": [run(4, "push", 3, "cancelled"), old], "newest": run(4, "push", 3, "cancelled")}, 1600,
+         "SCHEDULER GAP"),
+        ("the run list could not be read", {"error": "HTTP 403"}, 1600, "UNMEASURED"),
+        ("a source inside its cadence", {"runs": [old], "newest": old}, 60, "FRESH"),
+    ]
+    bad = 0
+    for name, gen, age, want in cases:
+        got, lines = staleness_verdict(age, 1560, gen, stamp, now=now)
+        ok = got == want
+        if not ok:
+            bad += 1
+        print(f"SELF-TEST staleness: {name} -> {got} "
+              f"{'as expected' if ok else 'WRONG, expected ' + want}")
+        if want == "SCHEDULER GAP" and got != "SCHEDULER GAP":
+            for l in lines:
+                print(f"  {l}")
+    print(f"SELF-TEST staleness: {len(cases) - bad} of {len(cases)} cases as expected")
+    return 0 if bad == 0 else 1
 
 
 def self_test_exclusion():
