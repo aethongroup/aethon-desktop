@@ -526,8 +526,14 @@ jobs:
           # claim the run ran on forge's commit, which surface provenance rightly refused (run 49751270153).
           # With the run's window and head, the recorder writes commit = the host's (the tree's) and
           # run_commit + stamped_commit = this run's, which is the distinction the line was missing.
+          # THE HOST NAMES THE PRODUCT TREE'S COMMIT, NOT THIS REPOSITORY'S. The site is built from
+          # aethongroup/forge, so its deployment legitimately carries forge's sha - measured 2026-12-21 on run
+          # 50864328774, where the host named 64112e49e692 and this run was for 6b84350b6dc6, and the recorder
+          # refused a deployment this run really did make. --source-commit names the tree that was staged, and
+          # surfaces.json marks aethonforge vendored, so the line carries both: the run's commit and the product's.
           node tools/ci/record-deployment.mjs --surface aethonforge --project aethonforge --from-host \
-            --commit "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" --workflow forge-site-deploy.yml \
+            --commit "$GITHUB_SHA" --source-commit "${{ steps.forge.outputs.sha }}" \
+            --run-id "$GITHUB_RUN_ID" --workflow forge-site-deploy.yml \
             --run-started "$RUN_STARTED" --run-finished "$RUN_FINISHED" || rc=$?
           echo "rc=$rc" >> "$GITHUB_OUTPUT"
           exit "$rc"

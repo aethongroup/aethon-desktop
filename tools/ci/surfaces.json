@@ -64,9 +64,10 @@
       "project": "aethonforge",
       "repo": "aethongroup/aethon-desktop",
       "workflow": "forge-site-deploy.yml",
-      "note": "published from forge-desk-src/app in this repository; measured 2026-12-16 that the project IS on this account (the earlier not_on_this_account note was a token that could not see it)",
+      "note": "published from aethongroup/forge's main, which this workflow clones; measured 2026-12-21 that the tree is the forge repository and not forge-desk-src here, so the deployment names forge's commit and the record must carry both: the run's commit and the source commit. Marking it vendored is what lets record-deployment accept the host's commit instead of refusing a deployment this run did make.",
       "doc": "https://aethonforge.pages.dev/build.json",
-      "_doc_note": "build.json, not version.json: measured 2026-12-17, the host serves version.json naming source_commit 4c96fa19 and build.json naming source_commit f069528 with run_id 49750243064. version.json is committed in the tree - the deploy published it, it did not produce it - and 4c96fa19 has no run on it at all, which is what made a first reading call this surface unattributable. build.json is the document the deploy writes, so it is the one that answers where the build came from."
+      "_doc_note": "build.json, not version.json: measured 2026-12-17, the host serves version.json naming source_commit 4c96fa19 and build.json naming source_commit f069528 with run_id 49750243064. version.json is committed in the tree - the deploy published it, it did not produce it - and 4c96fa19 has no run on it at all, which is what made a first reading call this surface unattributable. build.json is the document the deploy writes, so it is the one that answers where the build came from.",
+      "vendored": true
     },
     {
       "surface": "aethon-eon",
