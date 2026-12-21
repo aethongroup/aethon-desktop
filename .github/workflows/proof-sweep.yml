@@ -82,7 +82,12 @@ jobs:
         #
         # A repository that cannot be read is written as null, never as an empty list: an empty list reads as
         # "this product publishes nothing", and the plan turns null into an unparsable row (could-not-run).
-        # Reading a PUBLIC repository needs no scope beyond this run's own token.
+        # Reading a PUBLIC repository needs no scope beyond this run's own token - but it needs that token in
+        # the environment: without GH_TOKEN, gh api runs unauthenticated and a rate limit reads as a repository
+        # that could not be read. Measured 2026-12-21 in run 50805310178, where every repo came back null and
+        # the plan honestly turned that into three COULD-NOT-RUN rows.
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -uo pipefail
           mkdir -p /tmp/rels
