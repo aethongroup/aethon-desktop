@@ -203,8 +203,11 @@ jobs:
           # "nothing" or "de", so it matches luci-payload-v and lucide-payload-v, and a published
           # lucid-payload-v788 is invisible to it. That is the same defect as a guard with no spelling
           # room at all, so the pattern is asserted on the spellings that exist before it is trusted.
-          GUARD='^lucid(e)?-payload-v[0-9]+$'
-          for t in lucid-payload-v788 lucide-payload-v792; do
+          # AND THE PATTERN ITSELF ONLY ACCEPTED DIGITS. A build id is hex - v1692f15, vbab48f0 - so a guard
+          # written as v[0-9]+ rejects most of the payload tags this repository actually cuts. It was applied
+          # to fixtures and never to the tag under test, which is the only reason it never refused a real one.
+          GUARD='^lucid(e)?-payload-v[0-9a-f]+$'
+          for t in lucid-payload-v788 lucide-payload-v792 lucide-payload-v1692f15; do
             printf '%s' "$t" | grep -Eq "$GUARD" || { echo "FAIL: the payload guard '$GUARD' does not accept '$t', so it would hide a published payload"; exit 1; }
           done
           printf '%s' 'prism-payload-v132' | grep -Eq "$GUARD" && { echo "FAIL: the LUCID payload guard accepts a PRISM tag"; exit 1; }
@@ -214,9 +217,21 @@ jobs:
             echo "$WANT comes from the artifact of run $RUN_ID, which is a preview pack and has no release"
             exit 0
           fi
-          gh release view "$WANT" --repo ${{ github.repository }} --json tagName >/dev/null 2>&1 \
-            || { echo "FAIL: there is no payload release $WANT. Cut one with the release chain workflow, or pass payload_run_id for a preview pack."; exit 1; }
-          echo "$WANT is a payload release; its packed commit is checked once it is unpacked"
+          # THE READ IS THE REST CALL, AND IT KEEPS ITS REASON. This asked `gh release view` and threw its
+          # stderr away, so a rate limit, an auth refusal and a GraphQL lag all printed the same sentence:
+          # "there is no payload release" - a claim about the world made from a read that failed. On
+          # 2026-12-21 that cost two dispatches against a payload that was public and readable through this
+          # API the whole time. Three endings, named: 200 there, 404 not there, anything else unread.
+          REL_CODE=$(curl -sS -o /tmp/payload-release.json -w '%{http_code}' \
+            -H "Authorization: Bearer ${GH_TOKEN:-}" -H 'Accept: application/vnd.github+json' \
+            "https://api.github.com/repos/${{ github.repository }}/releases/tags/$WANT" || echo 000)
+          case "$REL_CODE" in
+            200) echo "$WANT is a payload release; its packed commit is checked once it is unpacked" ;;
+            404) echo "FAIL: there is no payload release $WANT. Cut one with the release chain workflow, or pass payload_run_id for a preview pack."; exit 1 ;;
+            *)   echo "FAIL: the payload release $WANT could not be read (HTTP $REL_CODE), so whether it exists is unknown and nothing was built."
+                 echo "      the API said: $(jq -r '.message // empty' /tmp/payload-release.json 2>/dev/null | head -1)"
+                 exit 1 ;;
+          esac
 
       - name: The payload from the run that packed it, when it was a preview
         if: inputs.payload_run_id != ''
