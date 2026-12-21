@@ -108,6 +108,43 @@ The rule: a lane that proves asks the lane that cuts for the pair, and proves wh
 missing, the ask is "cut N and N+1", not "cut N myself". The build lane owns the cut for every product; the proof
 lane owns the row.
 
+## A proof that presses before the feed answers is measuring the feed (measured 2026-12-21)
+
+Three runs in one day pressed Update now before the release feed had caught up, and each came back reading as a
+verdict about the product. FORGE 1.0.52 -> 1.0.53, the Al-Hayat tag, and CORTEX 5.162.20 -> 5.162.21, whose first
+proof (50863432010) pressed at 17:57 for a release published at 17:53:32Z. The feed was still answering 5.162.20, so
+the app correctly offered nothing, and the row said COULD-NOT-PRESS about an app that was right.
+
+The same pair, re-dispatched at 18:14 once the feed served 5.162.21, is green (50866822500): version before
+5.162.20, the card offered and pressed through `.ota-card.on .ota-go`, version after 5.162.21, relaunched. Nothing
+about the product changed between the two runs. Only the feed did. That is the measurement: a proof that waits out a
+feed and then reports "nothing was offered" is worse than no proof, because it reports a verdict.
+
+So the wait is a PRECONDITION, not a retry (633f98a). Before the app is even launched - because the app asks the feed
+when it starts, and an app that starts against a stale feed has already made its offer or its silence - the run asks
+the feed the installed build will ask and does not press until that feed answers with the to-version. It refuses with
+COULD-NOT-RUN and the feed's own last answer when the window passes, and it refuses when the feed has moved PAST the
+pair, because the version afterwards would then not be the one the row names.
+
+The URL is read out of the install, not written into the workflow: app-config.json's updateBase and slug, via
+tools/release/read-installed-feed.mjs, which reads the packed and the unpacked layout. A host and a slug in the
+workflow would be a second answer to a question the package already answers, and the two would drift.
+
+Still unknown: how long the catch-up is. It was under 20 minutes on 2026-12-21 (17:53:32Z publish, feed serving it by
+18:13) and the window here is 600 s by default. A deploy that is slower than that is a COULD-NOT-RUN that says so,
+not a press.
+
+## CORTEX's updater is proven end to end (measured 2026-12-21)
+
+CORTEX 5.162.20 -> 5.162.21, proof run 50866822500, sweep 50866701817 green. Installed CORTEX-Setup-5.162.20-69.exe
+(108443648 bytes, sha256 d7646b44...), pressed the Update now control the card/button fix created, the app came back
+on 5.162.21 and relaunched from its own install directory. It is the first CORTEX build that has moved itself to the
+next published version, and it is the shared tools/desktop/shared/apply-update.cjs shape doing it.
+
+What is NOT proven by it: 5.162.19 -> 5.162.20 stays unprovable forever, because 5.162.19 predates the card/button
+fix and has no pressable control - a from-build without the control is a harness limit, not a product defect. The
+first attempt at this pair (50863432010) is superseded by 50866822500, not a second verdict on it.
+
 ## A fix to a self-updater cannot be proved by the build that carries it (measured 2026-12-21)
 
 The code that performs an update is in the build that is RUNNING, not the one being installed. A 1.0.52 install
