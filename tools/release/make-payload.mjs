@@ -227,6 +227,46 @@ for (const must of CFG.desktop.files) {
   fs.copyFileSync(path.join(DESK, must), dst);
 }
 
+/* WHAT THE DESKTOP PROGRAM LOADS, IT MUST CARRY.
+   The staging loop above copies exactly CFG.desktop.files, so a module main.js requires is in the payload
+   only if products.json names it - and on 2026-12-21 three of four desktop payloads could not start:
+   prism-payload-v2714 died on "Cannot find module ./drive-auth" and v2713 and v2711 on the same and on
+   ./tools/drive-chain-selftest and ./updatelog.cjs, cortex-payload-vddb9633 on ./auth-main and
+   ./updater.cjs, forge-payload-v1.0.53 on ./updatelog.cjs. LUCID started because its main.js has no
+   unresolved relative require. The packer was faithful and the declaration was incomplete, so the
+   declaration is what gets checked: every relative require and every __dirname-joined file the staged
+   program names must exist in the staged tree, and a payload that would die at require time does not get
+   packed. This reads the STAGED tree, not the source, so it can only pass on what the payload really carries. */
+{
+  const seen = new Set();
+  const missing = [];
+  const scan = (rel) => {
+    if (seen.has(rel)) return;
+    seen.add(rel);
+    const full = path.join(stageDesk, rel);
+    if (!fs.existsSync(full)) return;
+    const body = fs.readFileSync(full, 'utf8');
+    for (const m of body.matchAll(/require\(\s*['"](\.\.?\/[^'"]+)['"]\s*\)/g)) {
+      const want = m[1];
+      const base = path.resolve(path.dirname(full), want);
+      const cands = [base, base + '.js', base + '.cjs', base + '.json', path.join(base, 'index.js')];
+      const hit = cands.find((c) => fs.existsSync(c));
+      if (!hit) { missing.push(`${rel} requires ${want}, and the payload does not carry it`); continue; }
+      if (hit.startsWith(stageDesk + path.sep) && /\.(js|cjs)$/.test(hit)) scan(path.relative(stageDesk, hit));
+    }
+    /* The other shape: a file the program names by path rather than by require - a preload script for a
+       WebContentsView, or a card a window loads. forge-desk-src/main.js names barpreload.js and ota-card.js
+       that way, and a require-only check would have called that payload complete. */
+    for (const m of body.matchAll(/path\.join\(\s*__dirname\s*,\s*['"]([^'"]+)['"]\s*\)/g)) {
+      const rel2 = m[1];
+      if (!fs.existsSync(path.join(path.dirname(full), rel2))) missing.push(`${rel} loads ${rel2} from __dirname, and the payload does not carry it`);
+    }
+  };
+  scan('main.js');
+  if (missing.length) fail(`this payload's desktop program cannot start from what it carries: ${missing.join('; ')}. Name each file in products.json's desktop.files for this product, or stop the program requiring it.`);
+  console.log(`desktop requires: ${seen.size} file(s) walked from main.js, every one of them present in the payload`);
+}
+
 if (CFG.android.layout === 'tree') {
   stageAnd = path.join(OUT, '.and');
   copyTree(WEB, path.join(stageAnd, CFG.android.web_dir));

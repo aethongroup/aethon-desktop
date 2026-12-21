@@ -680,7 +680,10 @@
       "files": [
         "main.js",
         "preload.js",
-        "package.json"
+        "package.json",
+        "drive-auth.js",
+        "updatelog.cjs",
+        "tools/drive-chain-selftest.js"
       ],
       "web_dir": "app",
       "must_contain": {
@@ -786,7 +789,11 @@
       "files": [
         "main.js",
         "preload.js",
-        "package.json"
+        "package.json",
+        "auth-main.js",
+        "updater.cjs",
+        "updatelog.cjs",
+        "apply-update.cjs"
       ],
       "web_dir": "app",
       "must_contain": {
@@ -974,7 +981,10 @@
       "files": [
         "main.js",
         "preload.js",
-        "package.json"
+        "package.json",
+        "updatelog.cjs",
+        "barpreload.js",
+        "ota-card.js"
       ],
       "web_dir": "app",
       "must_contain": {
