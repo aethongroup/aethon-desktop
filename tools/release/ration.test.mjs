@@ -51,12 +51,21 @@ check('ten neurons under the ceiling buys one cell, not a hundred', r.code === 0
 r = run(['--product', 'nur-fill', '--cells', '100', '--route', 'instruct', '--day-neurons', '40000', '--day', DAY, '--ledger', tmp()]);
 check('a day at the ceiling grants nothing and says which ceiling', r.code === 3 && /ceiling/.test(r.json.why), JSON.stringify({ code: r.code, why: r.json && r.json.why }));
 
-/* 5. a recorded refusal closes the day for every product */
+/* 5. a refusal holds every product for a cool-off, then allows a probe, and a success clears it
+ *    (measured on 2026-12-21: 4006 at 03:41Z, all three instruct models serving at 04:03Z - a burst, not a day) */
 L = tmp();
 r = run(['--product', 'nur-fill', '--refused', 'cloudflare 4006 on es/Could not load the mushaf.', '--day', DAY, '--ledger', L]);
-check('a refusal is recorded and closes the day', r.code === 3 && /closed for every product/.test(r.json.why), JSON.stringify({ code: r.code }));
+check('a refusal is recorded with a cool-off time', r.code === 3 && /no product is granted cells until/.test(r.json.why) && !!r.json.until, JSON.stringify({ code: r.code, until: r.json && r.json.until }));
 r = run(['--product', 'aethon-desktop', '--cells', '100', '--route', 'instruct', '--day-neurons', '100', '--day', DAY, '--ledger', L]);
-check('and the next product is refused even with the whole ceiling free', r.code === 3 && r.json.grant_cells === 0 && /refused this account earlier today/.test(r.json.why), JSON.stringify({ code: r.code, why: r.json && r.json.why }));
+check('during the cool-off the next product is refused too', r.code === 3 && r.json.grant_cells === 0 && /until/.test(r.json.why), JSON.stringify({ code: r.code, why: r.json && r.json.why }));
+const after = new Date(Date.now() + 16 * 60000).toISOString();
+r = run(['--product', 'aethon-desktop', '--cells', '100', '--route', 'instruct', '--day-neurons', '100', '--day', DAY, '--ledger', L, '--now', after]);
+check('after the cool-off the grant is probe-sized, not a full portion', r.code === 0 && r.json.grant_cells === 10 && r.json.probe_grant === true, JSON.stringify({ code: r.code, grant: r.json && r.json.grant_cells }));
+r = run(['--product', 'aethon-desktop', '--ok', 'a cell answered after the cool-off', '--day', DAY, '--ledger', L, '--now', after]);
+check('a cell that answers after the refusal is recorded as clearing it', r.code === 0 && /cool-off is over/.test(r.json.why), JSON.stringify({ code: r.code }));
+const later = new Date(Date.now() + 17 * 60000).toISOString();
+r = run(['--product', 'aethon-desktop', '--cells', '100', '--route', 'instruct', '--day-neurons', '100', '--day', DAY, '--ledger', L, '--now', later]);
+check('and after that the full portion is available again', r.code === 0 && r.json.grant_cells === 100 && !r.json.probe_grant, JSON.stringify({ code: r.code, grant: r.json && r.json.grant_cells }));
 r = run(['--product', 'aethon-desktop', '--cells', '100', '--route', 'instruct', '--day-neurons', '100', '--day', '2026-12-22', '--ledger', L]);
 check('a refusal does not leak into the next day', r.code === 0 && r.json.grant_cells === 100, JSON.stringify({ code: r.code }));
 

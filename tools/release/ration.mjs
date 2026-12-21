@@ -15,13 +15,22 @@
  * the ceiling below is a POLICY number with its basis written down, and the ledger records every refusal so
  * that the policy can be corrected by evidence instead of by argument.
  *
- * THE REFUSAL IS THE EXACT BOUNDARY. Once Cloudflare answers 4006 on a day, this owner grants nothing more
- * that day - for any product - because a call after a refusal is charged and cannot succeed. A fill that
- * meets a refusal calls this script with --refused and the day is closed for everyone.
+ * WHAT A REFUSAL MEANS HERE, measured on 2026-12-21 rather than assumed: Cloudflare's 4006 arrives in bursts
+ * and clears. Refused at 00:27Z, serving again at 02:00Z; refused at 03:41Z, and at 04:03Z all three instruct
+ * models (8b, 70b, scout) answered a cell normally. The account's day stood at 5,691 neurons through both
+ * refusals, on an account that has spent 76,392 in a day. So 4006 is not a day's ration on this account.
+ *
+ * The first version of this file treated a refusal as closing the day for every product. That was the right
+ * rule for a spent day and the wrong rule here: it would have idled both fills for the rest of 21 Dec after a
+ * refusal that cleared in twenty minutes. So a refusal now records a cool-off (COOL_MINUTES, the same window
+ * the door's own breaker uses), grants are refused while it lasts, the first grant after it is probe-sized,
+ * and a cell that succeeds after the refusal clears it for the day. Nothing here is a theory about which
+ * Cloudflare limit produces 4006 - it is what three observations support.
  *
  * Usage:
  *   node tools/release/ration.mjs --product nur-fill --cells 300 --route instruct
  *   node tools/release/ration.mjs --product nur-fill --refused 'cloudflare 4006 on es/"Could not load the mushaf."'
+ *   node tools/release/ration.mjs --product nur-fill --ok 'a cell answered after the cool-off'
  *   node tools/release/ration.mjs --product nur-fill --cells 300 --route instruct --day-neurons 5691   # test seam
  *
  * Exit 0 grant, 3 refuse, 4 could not read the account (never a grant on an unread day).
@@ -47,6 +56,10 @@ const DEFAULT_PORTION_NEURONS = 5000;
  *   instruct (scout):   5.4 neurons per call, 1,459.6 over 270 calls on 21 Dec, and flat in string length.
  * The instruct figure is the one that replaced an earlier small-sample estimate of 8.9, which was 65% high. */
 const PER_CELL = { translate: 0.93, instruct: 5.4 };
+/* How long a refusal holds grants, and how large the first grant after it may be. The window matches the door's
+ * own breaker so the two cannot disagree about whether the route is open. */
+const COOL_MINUTES = 15;
+const PROBE_CELLS = 10;
 
 const argv = process.argv.slice(2);
 const argAt = (name) => { const i = argv.indexOf('--' + name); return i === -1 ? null : argv[i + 1]; };
@@ -59,6 +72,11 @@ const product = String(opt('product', '') || '').trim();
 const cellsAsked = Number(opt('cells', 0)) || 0;
 const route = String(opt('route', 'instruct'));
 const refused = opt('refused', null);
+const succeeded = opt('ok', null);
+/* A harness may move the clock, so the cool-off can be tested without waiting fifteen minutes for it. */
+const nowArg = opt('now', null);
+const nowMs = nowArg && nowArg !== true ? Date.parse(String(nowArg)) : Date.now();
+const nowIso = new Date(nowMs).toISOString();
 /* A harness may stub the day's total instead of reading the account: --day-neurons, or RATION_DAY_NEURONS in the
  * environment so a test can run the real fill against the real owner without a token. A stubbed day is a
  * stubbed read and the ledger row still says what was granted. */
@@ -83,16 +101,28 @@ const append = (row) => {
 
 const today = rows().filter((r) => r.day === day);
 
-/* A refusal closes the day for every product. This is the rule the fills used to apply one at a time, and
- * applying it once, here, is the whole point of a single owner. */
-const refusalToday = today.find((r) => r.kind === 'refused');
-
+/* A refusal holds grants for a cool-off; a cell that succeeds after it clears the day. Both are recorded here
+ * so that every fill reads the same state instead of each remembering its own. */
 if (refused) {
-  append({ kind: 'refused', ts: new Date().toISOString(), day, product, route, why: String(refused).slice(0, 400) });
-  const out = { verdict: 'refuse', why: 'refusal recorded: the day is closed for every product, because a call after a refusal is charged and cannot succeed', day, product, recorded: String(refused).slice(0, 400) };
-  console.log(JSON.stringify(out));
+  const until = new Date(nowMs + COOL_MINUTES * 60000).toISOString();
+  append({ kind: 'refused', ts: nowIso, day, product, route, until, why: String(refused).slice(0, 400) });
+  console.log(JSON.stringify({ verdict: 'refuse', why: 'refusal recorded: no product is granted cells until ' + until + ', then a probe-sized grant until a cell answers', day, product, until, recorded: String(refused).slice(0, 400) }));
   process.exit(3);
 }
+if (succeeded) {
+  append({ kind: 'ok', ts: nowIso, day, product, route, note: String(succeeded).slice(0, 400) });
+  console.log(JSON.stringify({ verdict: 'recorded', why: 'a cell answered after the refusal, so the cool-off is over for the rest of the day', day, product }));
+  process.exit(0);
+}
+
+const refusals = today.filter((r) => r.kind === 'refused').sort((a, b) => String(a.ts).localeCompare(String(b.ts)));
+const lastRefusal = refusals.length ? refusals[refusals.length - 1] : null;
+const clearedAfter = lastRefusal
+  ? today.some((r) => r.kind === 'ok' && String(r.ts) > String(lastRefusal.ts))
+  : true;
+const coolUntil = lastRefusal && !clearedAfter
+  ? Date.parse(lastRefusal.until || new Date(Date.parse(lastRefusal.ts) + COOL_MINUTES * 60000).toISOString())
+  : 0;
 
 let dayNeurons = null;
 if (seam !== null) {
@@ -123,7 +153,7 @@ const accountLeft = POLICY_CEILING_NEURONS - dayNeurons;
 const productLeft = portion - productSpent;
 const byCeiling = Math.floor(Math.max(0, accountLeft) / perCell);
 const byPortion = Math.floor(Math.max(0, productLeft) / perCell);
-const grant = Math.max(0, Math.min(byCeiling, byPortion, cellsAsked || Infinity));
+let grant = Math.max(0, Math.min(byCeiling, byPortion, cellsAsked || Infinity));
 
 const base = {
   day, product, route,
@@ -137,16 +167,20 @@ const base = {
   ceiling_basis: 'half of the largest day this account has spent (76,392 neurons, 2026-12-10); a policy number, not the account allowance, which is unknown'
 };
 
-if (refusalToday) {
-  console.log(JSON.stringify({ ...base, grant_cells: 0, verdict: 'refuse', why: 'Cloudflare refused this account earlier today (' + (refusalToday.why || 'no reason recorded') + '). The day is closed for every product: a call after a refusal is charged and cannot succeed.' }));
+if (coolUntil && nowMs < coolUntil) {
+  console.log(JSON.stringify({ ...base, grant_cells: 0, verdict: 'refuse', why: 'Cloudflare refused this account at ' + lastRefusal.ts + ' (' + (lastRefusal.why || 'no reason recorded') + '). Nothing is granted until ' + new Date(coolUntil).toISOString() + ', and then only a probe-sized grant until a cell answers.' }));
   process.exit(3);
 }
-if (grant <= 0) {
+/* After a refusal's cool-off, the first grant is probe-sized: the refusal may be over, and the cheapest way to
+ * find out is to let one fill try a handful of cells rather than hand out a full portion on a guess. */
+const probeCapped = coolUntil > 0;
+const effectiveGrant = probeCapped ? Math.min(grant, PROBE_CELLS) : grant;
+if (effectiveGrant <= 0) {
   const why = byCeiling <= 0
     ? 'the account has spent ' + Math.round(dayNeurons) + ' neurons today, at or past the ' + POLICY_CEILING_NEURONS + ' policy ceiling'
     : 'this product has taken its ' + portion + ' neuron portion of the day (' + grantedCells + ' cells already granted)';
   console.log(JSON.stringify({ ...base, grant_cells: 0, verdict: 'refuse', why }));
   process.exit(3);
 }
-append({ kind: 'grant', ts: new Date().toISOString(), day, product, route, cells_asked: cellsAsked, granted_cells: grant, account_day_neurons: Number(dayNeurons.toFixed(1)), ceiling_neurons: POLICY_CEILING_NEURONS });
-console.log(JSON.stringify({ ...base, grant_cells: grant, verdict: 'grant' }));
+append({ kind: 'grant', ts: nowIso, day, product, route, cells_asked: cellsAsked, granted_cells: effectiveGrant, probe: probeCapped, account_day_neurons: Number(dayNeurons.toFixed(1)), ceiling_neurons: POLICY_CEILING_NEURONS });
+console.log(JSON.stringify({ ...base, grant_cells: effectiveGrant, verdict: 'grant', probe_grant: probeCapped || undefined }));
