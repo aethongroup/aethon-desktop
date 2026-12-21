@@ -2,9 +2,5 @@
   "product": "lucid",
   "version": "1.10.110",
   "build": "vf74ac9e",
-  "web": "v40213ca",
-  "repository": "aethongroup/aethon-desktop",
-  "source_commit": "203d5941fc77a0c11f28e3131c5d34d307b0653f",
-  "server": "v552c29e",
-  "id_def": 4
+  "web": "vf74ac9e"
 }
