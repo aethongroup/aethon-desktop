@@ -536,7 +536,15 @@ jobs:
           WANT: ${{ inputs.expected_sha256 }}
         run: |
           set -e
-          got=$(sha256sum out/FORGE-Setup.exe | cut -d' ' -f1)
+          # THE NAME CARRIES THE VERSION, so this must not hardcode one. It read out/FORGE-Setup.exe and on
+          # 2026-12-21 the build wrote out/FORGE-Setup-1.0.51.exe, so the publish job died at "No such file or
+          # directory" on a build whose every check had passed - a fixed name is a name that is wrong the next
+          # time the version moves. One build, one installer: refuse unless out/ holds exactly one .exe.
+          mapfile -t EXES < <(ls out/*.exe 2>/dev/null || true)
+          [ "${#EXES[@]}" = "1" ] || { echo "FAIL: out/ holds ${#EXES[@]} .exe file(s) (${EXES[*]:-none}) and this step proves one installer; nothing was published"; exit 1; }
+          EXE="${EXES[0]}"
+          echo "the installer this run built is $EXE"
+          got=$(sha256sum "$EXE" | cut -d' ' -f1)
           echo "windows installer sha256: $got"
           if [ -n "$WANT" ]; then
             if [ "$got" != "$WANT" ]; then
