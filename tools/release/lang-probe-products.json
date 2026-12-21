@@ -11,24 +11,17 @@
     "The claim a pointed entry proves: the app is switched to a locale, the window reloads, and the page's own",
     "lang attribute and its first visible text come from that locale's pack. It fails when the pack is fetched and",
     "the interface stays English, which is the bug that nothing else catches.",
-    "storage_merge_field, when present, means the probe sets that one field inside the stored object instead of replacing it. A product whose settings object carries more than the language needs it; without it the app normalises the language back to its default and the probe reports a failure about the product that was really about the harness."
+    "storage_merge_field, when present, means the probe sets that one field inside the stored object instead of replacing it. A product whose settings object carries more than the language needs it; without it the app normalises the language back to its default and the probe reports a failure about the product that was really about the harness.",
+    "A product is pointed only when the probe can actually read its packs. An entry that is pointed with a stale payload produces a red about the app that is really about the payload, which is the most expensive mistake this file can cause - see LUCID's _previous."
   ],
   "products": [
     {
       "label": "LUCID",
-      "pointed": true,
-      "payload_tag": "lucid-payload-v63",
-      "payload_asset": "lucid-desktop-v63.tar.gz",
-      "payload_sha256": "b74cb4324e36d152cbeb5d1d27f6de17900600579a49dfedabd861d8f5dff5de",
-      "app_dir": "work",
-      "pack": "www/l/de-DE.js",
-      "storage_key": "lucid.v1",
-      "storage_value": "{\"v\":1,\"lang\":\"de-DE\",\"reply\":\"auto\",\"theme\":\"dark\",\"accent\":\"#7C5CFF\",\"font\":100,\"anim\":\"ball\",\"ballAnim\":1}",
-      "root": "#app",
-      "lang_attr": "de-DE",
-      "dir": "ltr",
+      "pointed": false,
       "_why_pointed": "It is the only product with a real Electron window harness in CI today, and the probe has been seen red on this exact payload (2026-12-06: stored de-DE, page stayed lang=en).",
-      "_storage_note": "The app rewrites its settings object on load and normalises anything it does not recognise, so the probe writes the object the app itself writes - read out of the payload (www/app.js: accent #7C5CFF, font 100, anim ball, ballAnim 1) and out of what the app wrote back in run 50836422166 (v 1, reply auto, theme dark) - with lang set to de-DE. A partial object, or one field merged into nothing, comes back as en."
+      "_storage_note": "The app rewrites its settings object on load and normalises anything it does not recognise, so the probe writes the object the app itself writes - read out of the payload (www/app.js: accent #7C5CFF, font 100, anim ball, ballAnim 1) and out of what the app wrote back in run 50836422166 (v 1, reply auto, theme dark) - with lang set to de-DE. A partial object, or one field merged into nothing, comes back as en.",
+      "needs": "tools/probe/lang-persistence.mjs, the app lane's probe, and a current payload: lucide-payload-v40213ca-desktop.tar.gz, sha256 b87c5d2d3c90e98cb25e04d8f5a247957fb73b639d742106fc0860055b1fe01f (2026-12-21). tools/qa/lang-probe.js reads the positional l/<code>.js packs that v63 carried; the live 1.10.109 build writes i18n/<code>.js keyed by English source, so pointing the old probe at a current payload would measure the probe rather than the app. The app lane drove the live build's own #setLang control and got html lang=de-DE with the picker reading Deutsch, so the product is not at fault - the v63 red was a stale payload.",
+      "_previous": "Pointed at lucid-payload-v63 until 2026-12-21 17:52, where three dispatches came back red. Two were the harness persisting language in a way the app does not read; the third wrote the object the app writes and still came back en, because v63 is not a current payload."
     },
     {
       "label": "IDENT",
