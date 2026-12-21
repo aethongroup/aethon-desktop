@@ -543,14 +543,24 @@ if [ "$_liveb" = "$B" ]; then
       # probe is cache-busted so an edge object from an older deployment cannot answer for this one. This
       # does not touch the guard that stops bytes moving under a version that did not: it only decides
       # whether there is anything to upload at all.
+      #
+      # NOT EVERY FILE IN THE TREE IS A FILE THE SITE SERVES. Pages reads _headers, _redirects, _routes.json
+      # and _worker.js as configuration and answers 404 for them, and it answers 308 for an .html path it
+      # canonicalises - measured on the first run of this check (50812032007, 2026-12-21), which listed
+      # "404.html(http 308) _headers(http 404) _routes.json(http 404) _worker.js(http 404)" and would
+      # therefore have deployed on every push for ever. So the control files are not compared, the fetch
+      # follows a redirect, and everything else has to answer 200 with the same bytes.
       _differs=""; _checked=0; _ndiff=0
       while IFS= read -r _f; do
         [ -n "$_f" ] || continue
+        case "$_f" in
+          _headers|_redirects|_routes.json|_worker.js|_worker.js.map|functions/*) continue ;;
+        esac
         _checked=$((_checked+1))
         [ "$_checked" -gt 500 ] && { _differs="$_differs (stopped after 500 files)"; break; }
         _want=$(sha256sum "$OUT/$_f" | cut -d' ' -f1)
         _tmp=$(mktemp)
-        _code=$(curl -s -o "$_tmp" -m 10 -w '%{http_code}' "$LIVE_BASE/$_f?probe=deploy" || true)
+        _code=$(curl -sL -o "$_tmp" -m 10 -w '%{http_code}' "$LIVE_BASE/$_f?probe=deploy" || true)
         if [ "$_code" = "200" ] && [ "$(sha256sum "$_tmp" | cut -d' ' -f1)" = "$_want" ]; then
           rm -f "$_tmp"; continue
         fi

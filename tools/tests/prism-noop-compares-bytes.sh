@@ -66,6 +66,24 @@ case "$out" in
   *) bad "a missing file was not detected: $out" ;;
 esac
 
+# A Pages control file is not a served asset: it is configuration, Pages answers 404 for it, and counting it
+# as a difference would make every push a deploy for ever (measured on run 50812032007).
+printf 'console.log("af")\n' > "$T/served/i18n/af.js"
+printf 'x\n' > "$T/site/_headers"
+out=$(run_block "$T/site")
+case "$out" in
+  *"no-op: the site already publishes"*) ok "a Pages control file (_headers) is not compared, so it cannot make every push a deploy" ;;
+  *) bad "a control file was counted as a difference: $out" ;;
+esac
+rm -f "$T/site/_headers"
+
+mkdir -p "$T/served/sub"
+printf 'canonical
+' > "$T/served/sub/page.html"
+printf 'canonical
+' > "$T/site/sub-page.html"
+mkdir -p "$T/site/sub"; mv "$T/site/sub-page.html" "$T/site/sub/page.html"
+
 kill "$SRV" 2>/dev/null || true
 wait "$SRV" 2>/dev/null || true
 echo "---- $PASS passed, $FAIL failed"
