@@ -325,6 +325,64 @@ jobs:
           esac
           python3 -c "import json;d=json.load(open('/tmp/api.json'));assert 'authed' in d, d" || { echo "FAIL: the API answer is not the console's JSON"; exit 1; }
 
+      - name: The web package the download row points at, cut from what this deploy shipped
+        # The ident block on datum-dl offers a -web.zip as a real download, and no workflow published it: the
+        # row sat at 2.2.52 since 15 December while the site moved on to 2.2.75. A row nothing can keep fresh
+        # is the same defect as a version written in two places - the page promises something the pipeline
+        # does not maintain. So the zip is cut here, from the bytes that just went live, under the build this
+        # deploy shipped, and a failure here fails the deploy: a site that ships while its download row stays
+        # old is the bug this step removes.
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -e
+          bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the web package release this step publishes, which the job token cannot write"
+          VERSION=$(python3 -c "import json;print(json.load(open('ident-web/version.json'))['version'])")
+          SERVER=$(python3 -c "import json;print(json.load(open('ident-web/version.json')).get('server') or 'none')")
+          TAG="ident-web-${BUILD}-s${SERVER}"
+          OUT="ident-${BUILD}-web.zip"
+          # Written by python rather than zip(1): the archive is built from the deployed tree in a fixed order
+          # with fixed timestamps, so the same tree produces the same bytes and a second cut of one build is
+          # visible as the same file rather than as a mystery difference.
+          python3 - "$OUT" <<'PYZIP'
+          import os, sys, zipfile
+          out = sys.argv[1]
+          root = 'ident-web'
+          with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
+              for base, dirs, files in os.walk(root):
+                  dirs.sort()
+                  for name in sorted(files):
+                      full = os.path.join(base, name)
+                      rel = os.path.relpath(full, root)
+                      if rel.endswith('.zip'):
+                          continue
+                      info = zipfile.ZipInfo(rel, date_time=(1980, 1, 1, 0, 0, 0))
+                      info.compress_type = zipfile.ZIP_DEFLATED
+                      info.external_attr = (0o644 & 0xFFFF) << 16
+                      with open(full, 'rb') as f:
+                          z.writestr(info, f.read())
+          PYZIP
+          test -s "$OUT" || { echo "FAIL: the zip was not written"; exit 1; }
+          # Read the identity back out of the archive rather than trusting the tree it came from.
+          ZB=$(unzip -p "$OUT" version.json | python3 -c "import json,sys;print(json.load(sys.stdin).get('build',''))")
+          ZV=$(unzip -p "$OUT" version.json | python3 -c "import json,sys;print(json.load(sys.stdin).get('version',''))")
+          echo "zip carries build $ZB version $ZV; this deploy shipped $BUILD $VERSION"
+          test "$ZB" = "$BUILD" || { echo "FAIL: the zip's version.json names build '$ZB' and this deploy shipped '$BUILD'"; exit 1; }
+          test "$ZV" = "$VERSION" || { echo "FAIL: the zip's version.json names version '$ZV' and this deploy shipped '$VERSION'"; exit 1; }
+          sha256sum "$OUT" > "$OUT.sha256"
+          cat "$OUT.sha256"
+          # A published package is never replaced: the router resolves /latest/ident/web to a file, and a
+          # second release under one tag would let two different zips answer the same address.
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "FAIL: release $TAG already exists; a published web package is never replaced. Move the tree so the build id moves."
+            exit 1
+          fi
+          gh release create "$TAG" "$OUT" "$OUT.sha256" --repo "$GITHUB_REPOSITORY" \
+            --title "IDENT web $VERSION" \
+            --notes "The IDENT web build this deploy served. Version $VERSION, build $BUILD, server $SERVER, built from $GITHUB_SHA. It is the same tree the site serves, packaged so the download router can hand it out as a file."
+          echo "published $TAG"
+
       - name: What this deploy served
         run: |
           {
