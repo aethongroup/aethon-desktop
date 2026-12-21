@@ -1362,13 +1362,17 @@ jobs:
           # that question is answered by the dependency itself, and this job does not start unless the
           # android job was green. They are removed rather than left unused, because a function that
           # describes a wait this file no longer performs reads like the wait is still there.
-          # NO WAIT. The android job this job depends on is green, and its own publish step asserts the
-          # release exists before it ends - so an absent release here is not a race to wait out, it is a
-          # contradiction worth failing on. The only lag this tolerates is the API's own: four reads over a
-          # minute, each saying what it saw, and then a FAIL that names both facts rather than a timeout
-          # that reads like a verdict.
+          # THIS WAITS, AND IT HAS TO. The android job builds and leaves the release as a DRAFT; the
+          # release-gate job is what publishes it, and that job is not a dependency of this one - so on a
+          # release whose gate is slower than this proof, the proof read a draft and failed the run for a
+          # release that went public two minutes later. Measured 2026-12-21 on orion-android-v0.6.8: this
+          # step read draft=true at 21:25:23, the gate published at 21:27:10, and the run went red over a
+          # correct publish. A gate whose reds are not real teaches everyone to ignore reds.
+          # So: bounded rounds, a sentence for each state it sees, and a named failure when the rounds run
+          # out - a genuinely missing or unpublishable release still fails loudly instead of hanging.
+          ROUNDS=40
           got=0
-          for attempt in 1 2 3 4; do
+          for attempt in $(seq 1 $ROUNDS); do
             JSON=$(curl -sS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" \
                      "https://api.github.com/repos/${{ github.repository }}/releases/tags/orion-android-v$VERSION" || true)
             DRAFT=$(printf '%s' "$JSON" | jq -r 'if .tag_name then (.draft|tostring) else empty end' 2>/dev/null || true)
@@ -1392,15 +1396,19 @@ jobs:
                 break
               fi
             else
-              echo "attempt $attempt: the android job is green and the release reads draft=${DRAFT:-missing}, apk=${ANAME:-none}, sha256 asset=$([ -n "$SURL" ] && echo present || echo none)"
+              if [ "$DRAFT" = "true" ]; then
+                echo "attempt $attempt of $ROUNDS: orion-android-v$VERSION is a DRAFT (apk=${ANAME:-none}); the release-gate job publishes it, so this waits rather than calling the publish a failure"
+              else
+                echo "attempt $attempt of $ROUNDS: the release reads draft=${DRAFT:-missing}, apk=${ANAME:-none}, sha256 asset=$([ -n "$SURL" ] && echo present || echo none) - the release-gate job has not created or published it yet"
+              fi
             fi
             sleep 15
           done
           if [ "$got" -ne 1 ]; then
-            echo "FAIL: the android job succeeded, so orion-android-v$VERSION must exist with an APK and its"
-            echo "      sha256 - and it does not (draft=${DRAFT:-missing}, apk=${ANAME:-none}). This is not a"
-            echo "      timing problem: the publish step in that job asserts the release before the job ends,"
-            echo "      so the two disagree and one of them is wrong. Read the android job's publish step."
+            echo "FAIL: $ROUNDS rounds over $((ROUNDS * 15))s and orion-android-v$VERSION is still not a published"
+            echo "      release with an APK and its sha256 (draft=${DRAFT:-missing}, apk=${ANAME:-none}," 
+            echo "      sha256 asset=$([ -n "$SURL" ] && echo present || echo none)). The android job built the"
+            echo "      bytes; the release-gate job is what publishes them, so read that job's run for this tag."
             exit 1
           fi
           # THE RELEASE IS THE AUTHORITY; THE FEED IS CONFIRMED, NOT REQUIRED.
