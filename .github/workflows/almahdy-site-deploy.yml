@@ -77,6 +77,46 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
 
+      - name: The store is held at a version, or it is free to move
+        # A hold is a line in tools/release/store-holds.json with a version, a reason and what releases it.
+        # It is read here, on every run, whatever started it - a push from the vendor lane or a dispatch -
+        # because "the lane remembers not to push" is a habit and habits break when someone is in a hurry.
+        # While a hold is set the publish step and the provenance record below are skipped, and this step
+        # says so in words: a held store must not look like a broken deploy.
+        id: hold
+        shell: bash
+        run: |
+          set -e
+          HELD=$(python3 - <<'PY'
+          import json
+          import sys
+          try:
+              doc = json.load(open("tools/release/store-holds.json"))
+          except FileNotFoundError:
+              print("")
+              raise SystemExit(0)
+          except Exception as e:
+              print("COULD-NOT-RUN: tools/release/store-holds.json could not be read (%s), so whether this store is held is unknown" % e, file=sys.stderr)
+              raise SystemExit(3)
+          h = (doc.get("holds") or {}).get("almahdy")
+          print(json.dumps(h) if h else "")
+          PY
+          )
+          if [ -n "$HELD" ]; then
+            V=$(printf '%s' "$HELD" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("version","?"))')
+            R=$(printf '%s' "$HELD" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("reason",""))')
+            S=$(printf '%s' "$HELD" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("since",""))')
+            W=$(printf '%s' "$HELD" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("release_when",""))')
+            echo "HELD: the Al-Mahdi store is held at $V since $S"
+            echo "HELD: $R"
+            echo "HELD: released when $W"
+            echo "HELD: nothing is published by this run. This is a decision recorded in tools/release/store-holds.json, not a failure; the gates below still run, and the publish step and its provenance record are skipped."
+            echo "held=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "not held: no entry for almahdy in tools/release/store-holds.json, so this run may publish"
+            echo "held=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Say which commit of the product this deploys
         shell: bash
         run: |
@@ -167,6 +207,7 @@ jobs:
           echo "BASE=$URL" >> "$GITHUB_ENV"
 
       - name: The product's own gated deploy
+        if: steps.hold.outputs.held != 'true'
         # From the product's own directory: deploy.sh calls gate/ and buildstamp.py by relative path.
         working-directory: almahdy-store-src
         env:
@@ -183,6 +224,7 @@ jobs:
           D=/tmp/dist PROJECT="$PROJECT" BASE="$BASE" bash deploy.sh --publish
 
       - name: Record it, so provenance can trace this surface to this run
+        if: steps.hold.outputs.held != 'true'
         env:
           # The same fallback the deploy step above already uses. Without it this step asked only for
           # ALMAHDY_CF_API_TOKEN, which is not set in this repository, so it answered "this run holds neither"
@@ -210,7 +252,7 @@ jobs:
         id: rec
 
       - name: Commit the line
-        if: steps.rec.outputs.rc == '0'
+        if: steps.hold.outputs.held != 'true' && steps.rec.outputs.rc == '0'
         run: |
           set -e
           # The same script the other four surfaces use. This step had its own copy of the push loop, and that
