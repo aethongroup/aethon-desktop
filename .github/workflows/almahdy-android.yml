@@ -60,6 +60,16 @@ on:
         required: true
         default: 'true'
         type: string
+      icon_against:
+        description: 'The released version to compare the adaptive icon against (for example 1.0.45). The build names which layers changed, and a cut with icon_change=1 is refused when nothing changed.'
+        required: false
+        default: ''
+        type: string
+      icon_change:
+        description: 'Set to 1 for a cut that claims the adaptive icon changed. The build then refuses a foreground that is byte-identical to the previous release, and names which layers changed when it is not.'
+        required: false
+        default: ''
+        type: string
       fast:
         description: 'Skip the regression proofs (back, full screen, microphone, keyboard) and go straight to the camera and the analysis'
         required: false
@@ -279,6 +289,8 @@ jobs:
           PAGE_MD5: ${{ inputs.page_md5 }}
           MARK_MD5: ${{ inputs.mark_md5 }}
           OPENING_MD5: ${{ inputs.opening_md5 }}
+          ICON_AGAINST: ${{ inputs.icon_against }}
+          ICON_CHANGE: ${{ inputs.icon_change }}
         run: |
           set -e
           # Three things come from the store, and each is checked against the
@@ -391,6 +403,31 @@ jobs:
           # The safe circle is checked inside mark.sh, on each layer as it is written, because that is where the number
           # that places the ink lives. Its own cases run here, so the check cannot be green on a day it stopped working.
           bash almahdy-android-src/gate/tests/safe-circle-test.sh
+          # What the adaptive foreground is, against the release on the route. The line goes into the release body, so
+          # the sentence a person reads about the icon is the check's own, not a description of it. A cut that claims
+          # the icon changed cannot ship a foreground identical to the last release's.
+          mkdir -p ev
+          if [ -z "${ICON_AGAINST:-}" ]; then
+            if [ "${ICON_CHANGE:-0}" = "1" ]; then
+              echo "FAIL: this cut claims the adaptive icon changed and names no release to compare it against (icon_against). A claim with nothing to measure it against is not a measurement."
+              exit 1
+            fi
+            echo "no icon_against was named, so the adaptive foreground was not compared with any release and the note says nothing about it"
+            : > ev/icon-layers.txt
+          else
+            ICON_RC=0
+            node tools/ci/almahdy-icon-foreground.mjs --res almahdy-android-src/app/src/main/res \
+              --against-version "$ICON_AGAINST" --baseline tools/release/almahdy-icon-baseline.json > ev/icon-layers.txt 2>&1 || ICON_RC=$?
+            cat ev/icon-layers.txt
+            if [ "$ICON_RC" = "0" ]; then
+              echo "the adaptive foreground differs from $ICON_AGAINST, and the line above names which layers"
+            elif [ "${ICON_CHANGE:-0}" = "1" ]; then
+              echo "FAIL: this cut claims the adaptive icon changed and the foreground is unchanged from $ICON_AGAINST"
+              exit 1
+            else
+              echo "the adaptive foreground is unchanged from $ICON_AGAINST, and this cut does not claim it changed"
+            fi
+          fi
           # cover-from-icon.sh used to run here and is deliberately not called any more. It was
           # written when the app was blue everywhere and mark-512.png was the old brown mark: its job
           # was to cut the cover from the blue icon and to fail if the cover carried the brown mark's
@@ -824,7 +861,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: almahdy-verdict-${{ env.VERSION }}
-          path: ev/verdict.txt
+          path: |
+            ev/verdict.txt
+            ev/icon-layers.txt
           if-no-files-found: error
           retention-days: 7
       # The frames are not uploaded. They are photographs of the yard's own screen - its items, its
@@ -1337,6 +1376,11 @@ jobs:
                   echo ""
                   echo "The app stopped responding on a first launch on one runner and did not on two consecutive re-runs of the same path - fresh install, first launch, the permission dialogs up - on comparable runners. Two clean re-runs, not one: an ANR on first launch is the class where a single sample says least."
                 fi
+              fi
+              if [ -f verdict/icon-layers.txt ]; then
+                echo ""
+                echo "The adaptive icon, as the build measured it against the release on the route:"
+                sed -n 's/^/  /p' verdict/icon-layers.txt | cut -c1-240
               fi
               RATE=$(sed -n 's/^strip_rate=//p' verdict/verdict.txt | head -1)
               echo ""

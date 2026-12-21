@@ -10,5 +10,17 @@
     "mipmap-xxhdpi/ic_launcher_monochrome.png": "81a52059923d4560c4b290e6a75772e1ac09a8937aff8b1dc438d4035489b690",
     "mipmap-xxxhdpi/ic_launcher_foreground.png": "b1080fb796ddea0b522ef3ffca85021f2da87eedcfb59763a368826257ca3672",
     "mipmap-xxxhdpi/ic_launcher_monochrome.png": "7ba80e1749370414e5c8fa29c4d11fe5dd6272447408c59f3781a1892967a8e2"
+  },
+  "1.0.46": {
+    "mipmap-hdpi/ic_launcher_foreground.png": "875743171a0b9774cf1c781a0157c492da1c2d4b00336d069836c70d14338c7b",
+    "mipmap-hdpi/ic_launcher_monochrome.png": "4e34ddb1747910185554b92e8bb14f2143651ddbe791c8ecf3fcd085807f454d",
+    "mipmap-mdpi/ic_launcher_foreground.png": "d81c3bffea47f346bcb135ac936e934b0d5c486d259ea2adb5c03d6307322734",
+    "mipmap-mdpi/ic_launcher_monochrome.png": "f026541971778ba7215a33f97d6ae6ff4b8e83f197564f389e4bb4663f325bd4",
+    "mipmap-xhdpi/ic_launcher_foreground.png": "bb0b460c231bd5a2f81ed9c9631d12cb9edc89fdab24cee870ae0f7d2711d84d",
+    "mipmap-xhdpi/ic_launcher_monochrome.png": "4bd72e3aaaa095a95207c54f66043d22ed08a848cc418fdcba3c7ea4ffadc3b5",
+    "mipmap-xxhdpi/ic_launcher_foreground.png": "a0585557f2a5728bbfe0560d80fb95847f20f131368fb3a7efec9fb01eed2cf9",
+    "mipmap-xxhdpi/ic_launcher_monochrome.png": "81a52059923d4560c4b290e6a75772e1ac09a8937aff8b1dc438d4035489b690",
+    "mipmap-xxxhdpi/ic_launcher_foreground.png": "b1080fb796ddea0b522ef3ffca85021f2da87eedcfb59763a368826257ca3672",
+    "mipmap-xxxhdpi/ic_launcher_monochrome.png": "7ba80e1749370414e5c8fa29c4d11fe5dd6272447408c59f3781a1892967a8e2"
   }
 }

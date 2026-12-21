@@ -1,9 +1,9 @@
 {
   "source_repository": "aethongroup/almahdy",
-  "source_commit": "b6f4718cb3f69fa7bdb43c997caf6700e6629a8d",
-  "source_commit_date": "2026-12-21T22:13:37+02:00",
-  "source_commit_subject": "A release number cannot be built carrying DEV",
-  "copied_at": "2026-12-21T22:15:15+02:00",
+  "source_commit": "875eef349afe15afbab0340c0c203a81c0cb174a",
+  "source_commit_date": "2026-12-21T22:31:43+02:00",
+  "source_commit_subject": "1.0.47: اللي اتغير - أيقونة التطبيق على الشاشة بقت الرسمة البيضا الصح",
+  "copied_at": "2026-12-21T23:20:10+02:00",
   "copied_by": "Instinct, the APK and wrapper builds lane, at the main agent's instruction and without publishing",
   "excluded": [
     ".git",
