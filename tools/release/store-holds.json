@@ -4,10 +4,10 @@
   "_not_a_version": "A hold names the version the store is standing on. It is not a version to cut against anything else, and it is not a promise about the product's next version.",
   "holds": {
     "almahdy": {
-      "version": "1.0.41",
-      "since": "2026-12-21T15:22:00+02:00",
-      "reason": "The Al-Mahdi APK is being cut against 1.0.41 and has to be verified against this exact page. The store does not move until that APK exists, because three deploys in twenty minutes is what made the cut impossible to finish.",
-      "release_when": "the 1.0.41 APK is published and the APK lane says so"
+      "version": "1.0.42",
+      "since": "2026-12-21T16:11:26+02:00",
+      "reason": "The store publishes 1.0.42 once, and does not move again until the 1.0.42 APK is published and verified against this exact page - one move, then the APK is cut against it. The previous entry held the store for a 1.0.41 APK that will never exist: 1.0.42 was cut precisely so the refusal of a duplicate payment could reach the yard under a number the store is willing to serve, so its release condition could never be met.",
+      "release_when": "the 1.0.42 APK is published and verified against this exact page"
     }
   }
 }
