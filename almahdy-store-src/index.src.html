@@ -960,6 +960,8 @@ function nameCands(nm,kind){const out=[];if(!nrmAr(nm))return out;
 function srPick(i,k,id){const r=SR[i];if(!r)return;const card=document.getElementById('sr'+i);const sel=card&&card.querySelector(k=='c'?'.sc':'.sw');
  if(sel)sel.value=id;if(k=='c'){r.ci=id;delete r.cc}else{r.wi=id;delete r.wc}
  const ch=card&&card.querySelector('.nch'+(k=='c'?'c':'w'));if(ch)ch.remove();try{srT(i)}catch(e){}}
+/* مقارنة الصنف بعد التنضيف: مسافات وتطويل وتشكيل مش اختلاف في الاسم. */
+function nrmI(t){try{return String(nrmAr(t)||'').replace(/[\s\u0640\u064B-\u065F\u0670\u200B-\u200F\u061C\u00A0\uFEFF]/g,'')}catch(e){return String(t||'')}}
 const naa=x=>{let t=String(x==null?'':x).replace(/\u066B/g,'.').replace(/\u066C/g,'').replace(/\u060C/g,'');t=adg(t).replace(/,/g,'').replace(/[^0-9.\-]/g,'');const n=parseFloat(t);return isFinite(n)?n:0};
 /* ── تطبيع الأرقام قبل القراية: ٠-٩ و ۰-۹ والفاصلة العشرية والفاصلة الألفية ── */
 function digN(t){let s=String(t==null?'':t).replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'')
@@ -1122,12 +1124,28 @@ let pvn='';const NR=rows.map(r=>{let nm=nameFixG(arOk(r.name));if(!nm)nm=pvn;pvn
  /* الصنف اللي السطر بيتحسب عليه، والسعر اللي القارئ قاله كاقتراح. سعر القارئ عمره ما بيملا الخانة:
    القارئ بيألّف رقم أحياناً - على ورقة مطبوعة مطبوعة قرا ٥٠٠ على إنها ٥٠٠٠ و٣٥٠ على إنها ٣٥٠٠ -
    والرقم الغلط في السعر محدش بيمسكه، لأنه بيبقى شكله سعر عادي. */
- const IR=(function(){let id=mFind(S.items,r.item,x=>x.n)||fuzzyItem(r.item,nz(r.price)),g=0;
-  if(!id){const z=oneEditItem(r.item);if(z){id=z;g=1}}
+ let IDC=null;
+ const IR=(function(){let id=null,g=0,src='';
+  /* الصنف بيتقابل مع القايمة بعد التنضيف الأول، وقبل أي تشابه: «أسمنت أ سود» مسافة زايدة جوّه الكلمة،
+     و«زلط» القايمة بتحط بعده وصف. مطابقة كاملة أو بادئة نظيفة لصنف واحد بس؛ «طوب» بادئة لصنفين فمفيش
+     اختيار. اللي بيتقرا هنا هو اللي بيتحسب، مش أقرب حاجة بالشبه. */
+  if(String(r.item||'').trim()){
+   const q0=nrmI(r.item);const L=(S.items||[]).map(function(x){return {id:x.id,n:nrmI(x.n)}}).filter(function(x){return x.n});
+   const eq=L.filter(function(x){return x.n===q0});
+   const pf=eq.length?[]:L.filter(function(x){return x.n.indexOf(q0)===0});
+   if(eq.length===1){id=eq[0].id;src='norm'}
+   else if(!eq.length&&q0.length>=3&&pf.length===1){id=pf[0].id;g=1;src='norm'}
+   /* الورقة بتقول «أسمنت أ سود» والقايمة فيها طن وشكارة. السطر ده مش هيتسعّر غير لما يختار، وهو واقف
+      في الشونة والورقة في إيده - فالكارت بيسمّي الوحدتين بدل ما يفتح قايمة. */
+   if(!id&&pf.length>1){try{IDC=pf.slice(0,3).map(function(x){const it=(S.items||[]).filter(function(y){return y.id==x.id})[0];return it?dN2(it.n,it.u):''}).filter(Boolean)}catch(e){}}
+   try{(window.IRDBG=window.IRDBG||[]).push({item:String(r.item||''),q0:q0,eq:eq.map(function(x){return x.id}),pf:pf.map(function(x){return x.id}),n:L.length,picked:id||''})}catch(e){}
+  }
+  if(!id){id=mFind(S.items,r.item,x=>x.n)||fuzzyItem(r.item,nz(r.price));if(id)src='fuzzy'}
+  if(!id){const z=oneEditItem(r.item);if(z){id=z;g=1;src='edit'}}
   if(!id)return {id:'',g:0};
   const itx=(S.items||[]).filter(function(x){return x.id==id})[0];const qq=String(r.item||'').trim();
   const tk=qq.split(/\s+/).filter(Boolean);
-  if(!g&&tk.length<2&&nrmAr(qq)!==nrmAr(itx?itx.n:''))return {id:'',g:0};
+  if(src!='norm'&&!g&&tk.length<2&&nrmAr(qq)!==nrmAr(itx?itx.n:''))return {id:'',g:0};
   return {id:id,g:g}})();
  /* الكمية: قارئ الموبايل بقى بيقرا خانتها من الصورة (قصّ الخانة على سطرها، والبصمة بترفض لما
     تكون مش واثقة)، فالرقم اللي جه منه بيتحط في السطر - ده رقم اتقرا، مش رقم اتخمّن. قارئ السحابة
@@ -1143,7 +1161,7 @@ let pvn='';const NR=rows.map(r=>{let nm=nameFixG(arOk(r.name));if(!nm)nm=pvn;pvn
     السطر ومابيغيّروش نوعه — شكارة وحدة قياس، ونقل ملاحظة. */
  const noteTxt=String(r.note||'').trim();
  const isPay=READSRC=='local'&&/(^|\s)(دفع|دفعة|دفعه|سداد|سدد)($|\s)/.test(noteTxt);
- return ({t:isPay?'payment':({sale:'sale',payment:'payment',stock_in:'in',adv:'adv',pay:'pay'}[r.type]||'sale'),nm,item:String(r.item||''),it:IR.id,gi:IR.g,ci,wi,cc,wc,pre:(PKN&&PKN.pre)?1:0,q:isPay?'':qRead,p:0,a:0,amD:0,qh:(isPay&&r.qty>0)?r.qty:'',ln:Math.max(0,Math.min(500,parseInt(r.line,10)||0)),note:noteTxt})});
+ return ({t:isPay?'payment':({sale:'sale',payment:'payment',stock_in:'in',adv:'adv',pay:'pay'}[r.type]||'sale'),nm,item:String(r.item||''),it:IR.id,gi:IR.g,ic:IDC,ci,wi,cc,wc,pre:(PKN&&PKN.pre)?1:0,q:isPay?'':qRead,p:0,a:0,amD:0,qh:(isPay&&r.qty>0)?r.qty:'',ln:Math.max(0,Math.min(500,parseInt(r.line,10)||0)),note:noteTxt})});
 try{if(LASTRT&&NR.some(function(r){return !r.nm||!r.ci||!r.wi})){const NX=namesFromText(LASTRT);NR.forEach(function(r,i){const g=NX[i]||{};
   if(!r.nm&&g.nm){r.nm=nameFixG(g.nm);const PK=pickName(nameCands(g.nm,'c'));if(PK.id)r.ci=PK.id;else if(PK.chips)r.cc=PK.chips}
   if(!r.wi&&g.wk){const PK2=pickName(nameCands(g.wk,'w'));if(PK2.id)r.wi=PK2.id;else if(PK2.chips)r.wc=PK2.chips}})}}catch(e){}
@@ -1165,6 +1183,7 @@ try{if(LASTRT&&NR.some(function(r){return !r.nm||!r.ci||!r.wi})){const NX=namesF
  SR=(append&&SR.length)?SR.concat(placed):placed;
  if(!append)SRX=[];SRX=SRX.concat(lost);
  if(!append)SRF=0;SRF+=placed.length;
+ try{window.NRDBG=placed.map(function(r){return {it:r.it,gi:r.gi,item:r.item}})}catch(e){}
  showScan()}
 let MR=null,MRCH=[];
 function blobB64(b){return new Promise(res=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result).split(',').pop());fr.readAsDataURL(b)})}
@@ -1376,7 +1395,7 @@ const ST=[['closed','مقفول'],['open','مفتوح'],['hold','محجوز'],['
 const bad=(r.t=='in'?!r.it:(r.t=='adv'||r.t=='pay'?!r.wi:(!r.nm||!r.ci)));
 return `<div class="card" id="sr${i}" ${bad?'style="border-color:var(--r)"':''}><div class="row" style="align-items:flex-end"><div style="flex:0 0 132px"><div class="mut lb">نوع السطر</div><select class="st" onchange="srT(${i})">${T.map(x=>`<option value="${x[0]}" ${r.t==x[0]?'selected':''}>${x[1]}</option>`).join('')}</select></div><div style="flex:1;min-width:0"><div class="mut lb">الاسم زي ما هو مكتوب على الورقة</div><input class="snm" list="ln${i}" placeholder="الاسم" oninput="srName(${i})" value="${esc(nameFixG(r.nm))}"><datalist id="ln${i}">${ledgerNames().map(x=>`<option value="${esc(x.n)}">`).join('')}</datalist></div></div><div class="row nsg" id="nsg${i}" style="gap:6px;flex-wrap:wrap;margin:2px 0 6px"></div>
 <div class="mut lb" data-f="sale">الشغل</div><div class="mut lb" data-f="in">الصنف</div>
-<div class="row" data-f="sale,in"><select class="si" onchange="srItem(${i})"><option value="" ${!r.it?'selected':''}>اختار الصنف</option>${io}</select><input class="sq" type="number" inputmode="decimal" placeholder="الكمية" oninput="srT(${i})" value="${r.q||''}"></div>
+<div class="row" data-f="sale,in"><select class="si" onchange="srItem(${i})"><option value="" ${!r.it?'selected':''}>اختار الصنف</option>${io}</select><input class="sq" type="number" inputmode="decimal" placeholder="الكمية" oninput="srT(${i})" value="${r.q||''}"></div>${(r.ic&&r.ic.length&&!r.it)?`<div class="mut" style="margin-top:2px;color:#b26a00;font-weight:700;line-height:1.7">الورقة مابتقولش أي وحدة: ${r.ic.map(function(x){return esc(x)}).join(' · ')} — اختار واحدة</div>`:''}
 <div class="row" data-f="sale,in"><select class="si2" onchange="srT(${i})"><option value="" ${!r.it2?'selected':''}>صنف تاني (اختياري)</option>${io2}</select><input class="sq2" type="number" inputmode="decimal" placeholder="كميته" oninput="srT(${i})" value="${r.q2||''}"></div>
 ${r.gi?'<div class="mut gs" style="color:#b26a00;font-weight:700;font-size:12.5px;margin:-2px 0 6px">الصنف ده متخمّن من اللي اتقري — راجع إنه صح</div>':''}
 <div class="mut lb cbk" data-f="sale,payment">العميل</div>

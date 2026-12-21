@@ -124,6 +124,8 @@ async function readSheet(pngPath, name) {
   console.log('== ' + name + ' read=' + r + ' ms=' + (Date.now() - t0));
   const immediate = await q(`(function(){try{return SR.map(function(x){return {nm:x.nm,it:x.it,item:JSON.stringify(x.item||''),q:x.q}})}catch(e){return 'ERR '+e}})()`);
   console.log('IMMEDIATE', JSON.stringify(immediate));
+  console.log('NRDBG', JSON.stringify(await q("(function(){try{return window.NRDBG||null}catch(e){return 'ERR '+e}})()")));
+  console.log('IRDBG', JSON.stringify(await q("(function(){try{return window.IRDBG||null}catch(e){return 'ERR '+e}})()")));
   await new Promise(x => setTimeout(x, 2500));
   const st = await q(`(function(){try{return {readsrc:(typeof READSRC!=='undefined'?READSRC:null),
     rows:SR.map(r=>({read:(r.nmR||''),nm:r.nm||'',ci:r.ci||null,pre:r.pre||0,t:r.t||'',it:r.it||'',item:r.item||'',q:r.q,p:r.p,note:r.note||'',wi:r.wi||''})),

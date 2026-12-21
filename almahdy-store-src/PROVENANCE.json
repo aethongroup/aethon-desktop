@@ -1,10 +1,10 @@
 {
   "source_repository": "aethongroup/almahdy",
-  "source_commit": "d40e31e89c7b049c5961f3fe083937a8cecb7ac5",
-  "source_commit_date": "2026-12-21T15:09:24+02:00",
-  "source_commit_subject": "1.0.39: the deploy that reads the API's body gets its own version",
-  "copied_at": "2026-12-21T15:09:26+02:00",
-  "copied_by": "Instinct, the Al-Mahdy lane",
+  "source_commit": "4efa3a2ff9b54421078b844b50a06c0b7b82e39f",
+  "source_commit_date": "2026-12-21T15:18:03+02:00",
+  "source_commit_subject": "1.0.40: an item is matched after normalising, and an ambiguous one names its units",
+  "copied_at": "2026-12-21T15:18:46+02:00",
+  "copied_by": "Instinct, the Al-Mahdi lane",
   "excluded": [
     ".git",
     ".github",

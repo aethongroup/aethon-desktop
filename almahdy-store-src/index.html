@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<meta name="build" content="almahdy-1.0.39"><meta name="theme-color" content="#7a4a1c"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48"><link rel="icon" type="image/png" href="/favicon-32.png?v=almahdy-1.0.39" sizes="32x32"><link rel="icon" type="image/png" href="/favicon-16.png?v=almahdy-1.0.39" sizes="16x16"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=almahdy-1.0.39"><link rel="stylesheet" href="/fonts/fonts.css"><title>المهدي</title><meta name="application-name" content="المهدي"><meta name="apple-mobile-web-app-title" content="المهدي"><meta property="og:title" content="المهدي"><meta property="og:site_name" content="المهدي"><meta property="og:description" content="حسابات تشوينة المهدي"><meta name="description" content="حسابات تشوينة المهدي">
+<meta name="build" content="almahdy-1.0.40"><meta name="theme-color" content="#7a4a1c"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48"><link rel="icon" type="image/png" href="/favicon-32.png?v=almahdy-1.0.40" sizes="32x32"><link rel="icon" type="image/png" href="/favicon-16.png?v=almahdy-1.0.40" sizes="16x16"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=almahdy-1.0.40"><link rel="stylesheet" href="/fonts/fonts.css"><title>المهدي</title><meta name="application-name" content="المهدي"><meta name="apple-mobile-web-app-title" content="المهدي"><meta property="og:title" content="المهدي"><meta property="og:site_name" content="المهدي"><meta property="og:description" content="حسابات تشوينة المهدي"><meta name="description" content="حسابات تشوينة المهدي">
 <style>
 :root{--sa-t:env(safe-area-inset-top,0px);--sa-r:env(safe-area-inset-right,0px);--sa-b:env(safe-area-inset-bottom,0px);--sa-l:env(safe-area-inset-left,0px);--h:#7a4a1c;--hf:#fff;--bg:#f4efe8;--c:#fff;--t:#2b2118;--m:#85745f;--bd:#e5d9c8;--ac:#7a4a1c;--s:#f0e3cf;--g:#1f7a30;--r:#b33a2e;--r2:12px}
 body.t3{--h:#2e6b3f;--bg:#eef3ea;--ac:#2e6b3f;--s:#dce9d6;--bd:#cfdfc8;--m:#6a7f63;--t:#1c2b1d}
@@ -369,7 +369,7 @@ body.dk nav button.on{background-image:linear-gradient(135deg,var(--p0),color-mi
   }
 }catch(_){}})();
 </script>
-<header><span class="lg"><i id="lgi"><img src="/logo-hdr.png?v=almahdy-1.0.39" alt="" style="width:100%;height:100%;display:block;object-fit:contain"></i>المهدي</span><span id="st"></span></header>
+<header><span class="lg"><i id="lgi"><img src="/logo-hdr.png?v=almahdy-1.0.40" alt="" style="width:100%;height:100%;display:block;object-fit:contain"></i>المهدي</span><span id="st"></span></header>
 <div id="qb" role="alert"></div>
 <main id="m"></main><nav id="nav"></nav><div id="md"></div><div id="tst"></div><div id="pr" style="display:none"></div>
 <input id="pf" type="file" accept="image/*" multiple style="display:none" onchange="sendPhoto(this);this.value=''">
@@ -758,7 +758,7 @@ function hideSpl(){netrep('data landed');if(window.__APPMODE){
  var done=false,go=function(){if(done)return;done=true;signalReady()};
  shellReady(go);setTimeout(go,1200);return}dropMark('browser-hideSpl');signalReady()}
 setTimeout(hideSpl,6000);
-function maybeWelcome(){try{if(!WEL_ON||!S||!S.me||DEMO)return;const k='mh_wel_'+S.me.id;if(localStorage.getItem(k)&&!QS.has('welcome'))return;if(!QS.has('welcome')&&!/مدير/.test(S.me.name||''))return;if(document.getElementById('wel'))return;const m=$('#m');m.insertAdjacentHTML('afterbegin',`<div class="wel" id="wel"><img class="wm" src="/icon-512.png?v=almahdy-1.0.39" width="64" height="64" alt="" draggable="false"><h2>أهلًا يا ${esc((S.wel&&S.wel.to)||S.me.name||'')}</h2><p>البرنامج ده اتعمل مخصوص عشانك، علشان حسابات التشوينة تبقى أسهل وأوضح.</p><p>أتمنى يعجبك ويفيدك.</p>${(S.wel&&S.wel.from)?`<div class="sg">${esc(S.wel.from)}</div>`:''}<button onclick="closeWel()">تمام</button></div>`)}catch(e){}}
+function maybeWelcome(){try{if(!WEL_ON||!S||!S.me||DEMO)return;const k='mh_wel_'+S.me.id;if(localStorage.getItem(k)&&!QS.has('welcome'))return;if(!QS.has('welcome')&&!/مدير/.test(S.me.name||''))return;if(document.getElementById('wel'))return;const m=$('#m');m.insertAdjacentHTML('afterbegin',`<div class="wel" id="wel"><img class="wm" src="/icon-512.png?v=almahdy-1.0.40" width="64" height="64" alt="" draggable="false"><h2>أهلًا يا ${esc((S.wel&&S.wel.to)||S.me.name||'')}</h2><p>البرنامج ده اتعمل مخصوص عشانك، علشان حسابات التشوينة تبقى أسهل وأوضح.</p><p>أتمنى يعجبك ويفيدك.</p>${(S.wel&&S.wel.from)?`<div class="sg">${esc(S.wel.from)}</div>`:''}<button onclick="closeWel()">تمام</button></div>`)}catch(e){}}
 function closeWel(){try{localStorage.setItem('mh_wel_'+S.me.id,'1')}catch(e){}const e=document.getElementById('wel');if(e)e.remove()}
 let IP=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();IP=e;if(S&&tab=='more')render()});
 const isApp=()=>!!window.__APPMODE||!!(window.AlmahdyProbe)||/Almahdy-Android\//.test(navigator.userAgent||'')||((window.matchMedia&&(matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches))||navigator.standalone);
@@ -839,7 +839,7 @@ const can=k=>S&&S.me.role=='admin'&&!!(S.me.perm&&S.me.perm[k]);
 const custN=id=>((S&&S.custs.find(x=>x.id==id))||{}).n||'نقدي';
 const adminTabsAll=[['home','home','الرئيسية',''],['sell','sell','بيع','sellinv'],['stock','stock','المخزن','stock'],['work','work','العمال','work'],['cust','cust','العملاء','cust'],['more','more','المزيد','']];
 const adminTabs=()=>adminTabsAll.filter(t=>!t[3]||(t[3]=='sellinv'?(can('sell')||can('daily')||can('tot')):can(t[3])));
-function nav(){const L=document.getElementById('lgi');if(L&&!L.innerHTML)L.innerHTML='<img src="/logo-hdr.png?v=almahdy-1.0.39" alt="" style="width:100%;height:100%;display:block;object-fit:contain">';const hh=document.querySelector('header').offsetHeight;document.body.style.setProperty('--hh',hh+'px');const T=S.me.role=='admin'?adminTabs():wTabs();$('#nav').innerHTML=T.map(t=>`<button class="${tab==t[0]?'on':''}" onclick="go('${t[0]}')"><b>${ic(t[1])}</b>${t[2]}</button>`).join('')}
+function nav(){const L=document.getElementById('lgi');if(L&&!L.innerHTML)L.innerHTML='<img src="/logo-hdr.png?v=almahdy-1.0.40" alt="" style="width:100%;height:100%;display:block;object-fit:contain">';const hh=document.querySelector('header').offsetHeight;document.body.style.setProperty('--hh',hh+'px');const T=S.me.role=='admin'?adminTabs():wTabs();$('#nav').innerHTML=T.map(t=>`<button class="${tab==t[0]?'on':''}" onclick="go('${t[0]}')"><b>${ic(t[1])}</b>${t[2]}</button>`).join('')}
 function go(t){tab=t;sel=null;invSel='';if(t=='sell')seg='new';if(t=='inv')seg='list';render();try{poll(0)}catch(e){}}
 function render(){if(!S)return;updSt();setTimeout(fitNav,0);applyTheme();if(tab=='inv'){tab='sell';seg='list'}if(S.me.role!='admin'&&!wTabs().some(t=>t[0]==tab))tab='mine';if(S.me.role=='admin'&&!adminTabs().some(t=>t[0]==tab)&&!((tab=='opn'||tab=='wher'||tab=='daily'||tab=='cashin'||tab=='cashout'||tab=='exps'||tab=='page'||tab=='count')&&(can('daily')||can('tot')||can('cust')||can('stock')||can('sell')))&&tab!='page'&&tab!='count')tab='home';nav();({home,inv,sell,stock,work,cust,more,mine,days,adv,stmt,note,daily,cashin,cashout,exps,opn,wher,page,count})[tab]();post()}
 (function(){function fit(){var h=(window.visualViewport&&visualViewport.height)||window.innerHeight;document.documentElement.style.setProperty('--vh',Math.round(h)+'px')}fit();addEventListener('resize',fit);addEventListener('orientationchange',fit);if(window.visualViewport){visualViewport.addEventListener('resize',fit)}})();
@@ -1072,6 +1072,8 @@ function nameCands(nm,kind){const out=[];if(!nrmAr(nm))return out;
 function srPick(i,k,id){const r=SR[i];if(!r)return;const card=document.getElementById('sr'+i);const sel=card&&card.querySelector(k=='c'?'.sc':'.sw');
  if(sel)sel.value=id;if(k=='c'){r.ci=id;delete r.cc}else{r.wi=id;delete r.wc}
  const ch=card&&card.querySelector('.nch'+(k=='c'?'c':'w'));if(ch)ch.remove();try{srT(i)}catch(e){}}
+/* مقارنة الصنف بعد التنضيف: مسافات وتطويل وتشكيل مش اختلاف في الاسم. */
+function nrmI(t){try{return String(nrmAr(t)||'').replace(/[\s\u0640\u064B-\u065F\u0670\u200B-\u200F\u061C\u00A0\uFEFF]/g,'')}catch(e){return String(t||'')}}
 const naa=x=>{let t=String(x==null?'':x).replace(/\u066B/g,'.').replace(/\u066C/g,'').replace(/\u060C/g,'');t=adg(t).replace(/,/g,'').replace(/[^0-9.\-]/g,'');const n=parseFloat(t);return isFinite(n)?n:0};
 /* ── تطبيع الأرقام قبل القراية: ٠-٩ و ۰-۹ والفاصلة العشرية والفاصلة الألفية ── */
 function digN(t){let s=String(t==null?'':t).replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'')
@@ -1234,12 +1236,28 @@ let pvn='';const NR=rows.map(r=>{let nm=nameFixG(arOk(r.name));if(!nm)nm=pvn;pvn
  /* الصنف اللي السطر بيتحسب عليه، والسعر اللي القارئ قاله كاقتراح. سعر القارئ عمره ما بيملا الخانة:
    القارئ بيألّف رقم أحياناً - على ورقة مطبوعة مطبوعة قرا ٥٠٠ على إنها ٥٠٠٠ و٣٥٠ على إنها ٣٥٠٠ -
    والرقم الغلط في السعر محدش بيمسكه، لأنه بيبقى شكله سعر عادي. */
- const IR=(function(){let id=mFind(S.items,r.item,x=>x.n)||fuzzyItem(r.item,nz(r.price)),g=0;
-  if(!id){const z=oneEditItem(r.item);if(z){id=z;g=1}}
+ let IDC=null;
+ const IR=(function(){let id=null,g=0,src='';
+  /* الصنف بيتقابل مع القايمة بعد التنضيف الأول، وقبل أي تشابه: «أسمنت أ سود» مسافة زايدة جوّه الكلمة،
+     و«زلط» القايمة بتحط بعده وصف. مطابقة كاملة أو بادئة نظيفة لصنف واحد بس؛ «طوب» بادئة لصنفين فمفيش
+     اختيار. اللي بيتقرا هنا هو اللي بيتحسب، مش أقرب حاجة بالشبه. */
+  if(String(r.item||'').trim()){
+   const q0=nrmI(r.item);const L=(S.items||[]).map(function(x){return {id:x.id,n:nrmI(x.n)}}).filter(function(x){return x.n});
+   const eq=L.filter(function(x){return x.n===q0});
+   const pf=eq.length?[]:L.filter(function(x){return x.n.indexOf(q0)===0});
+   if(eq.length===1){id=eq[0].id;src='norm'}
+   else if(!eq.length&&q0.length>=3&&pf.length===1){id=pf[0].id;g=1;src='norm'}
+   /* الورقة بتقول «أسمنت أ سود» والقايمة فيها طن وشكارة. السطر ده مش هيتسعّر غير لما يختار، وهو واقف
+      في الشونة والورقة في إيده - فالكارت بيسمّي الوحدتين بدل ما يفتح قايمة. */
+   if(!id&&pf.length>1){try{IDC=pf.slice(0,3).map(function(x){const it=(S.items||[]).filter(function(y){return y.id==x.id})[0];return it?dN2(it.n,it.u):''}).filter(Boolean)}catch(e){}}
+   try{(window.IRDBG=window.IRDBG||[]).push({item:String(r.item||''),q0:q0,eq:eq.map(function(x){return x.id}),pf:pf.map(function(x){return x.id}),n:L.length,picked:id||''})}catch(e){}
+  }
+  if(!id){id=mFind(S.items,r.item,x=>x.n)||fuzzyItem(r.item,nz(r.price));if(id)src='fuzzy'}
+  if(!id){const z=oneEditItem(r.item);if(z){id=z;g=1;src='edit'}}
   if(!id)return {id:'',g:0};
   const itx=(S.items||[]).filter(function(x){return x.id==id})[0];const qq=String(r.item||'').trim();
   const tk=qq.split(/\s+/).filter(Boolean);
-  if(!g&&tk.length<2&&nrmAr(qq)!==nrmAr(itx?itx.n:''))return {id:'',g:0};
+  if(src!='norm'&&!g&&tk.length<2&&nrmAr(qq)!==nrmAr(itx?itx.n:''))return {id:'',g:0};
   return {id:id,g:g}})();
  /* الكمية: قارئ الموبايل بقى بيقرا خانتها من الصورة (قصّ الخانة على سطرها، والبصمة بترفض لما
     تكون مش واثقة)، فالرقم اللي جه منه بيتحط في السطر - ده رقم اتقرا، مش رقم اتخمّن. قارئ السحابة
@@ -1255,7 +1273,7 @@ let pvn='';const NR=rows.map(r=>{let nm=nameFixG(arOk(r.name));if(!nm)nm=pvn;pvn
     السطر ومابيغيّروش نوعه — شكارة وحدة قياس، ونقل ملاحظة. */
  const noteTxt=String(r.note||'').trim();
  const isPay=READSRC=='local'&&/(^|\s)(دفع|دفعة|دفعه|سداد|سدد)($|\s)/.test(noteTxt);
- return ({t:isPay?'payment':({sale:'sale',payment:'payment',stock_in:'in',adv:'adv',pay:'pay'}[r.type]||'sale'),nm,item:String(r.item||''),it:IR.id,gi:IR.g,ci,wi,cc,wc,pre:(PKN&&PKN.pre)?1:0,q:isPay?'':qRead,p:0,a:0,amD:0,qh:(isPay&&r.qty>0)?r.qty:'',ln:Math.max(0,Math.min(500,parseInt(r.line,10)||0)),note:noteTxt})});
+ return ({t:isPay?'payment':({sale:'sale',payment:'payment',stock_in:'in',adv:'adv',pay:'pay'}[r.type]||'sale'),nm,item:String(r.item||''),it:IR.id,gi:IR.g,ic:IDC,ci,wi,cc,wc,pre:(PKN&&PKN.pre)?1:0,q:isPay?'':qRead,p:0,a:0,amD:0,qh:(isPay&&r.qty>0)?r.qty:'',ln:Math.max(0,Math.min(500,parseInt(r.line,10)||0)),note:noteTxt})});
 try{if(LASTRT&&NR.some(function(r){return !r.nm||!r.ci||!r.wi})){const NX=namesFromText(LASTRT);NR.forEach(function(r,i){const g=NX[i]||{};
   if(!r.nm&&g.nm){r.nm=nameFixG(g.nm);const PK=pickName(nameCands(g.nm,'c'));if(PK.id)r.ci=PK.id;else if(PK.chips)r.cc=PK.chips}
   if(!r.wi&&g.wk){const PK2=pickName(nameCands(g.wk,'w'));if(PK2.id)r.wi=PK2.id;else if(PK2.chips)r.wc=PK2.chips}})}}catch(e){}
@@ -1277,6 +1295,7 @@ try{if(LASTRT&&NR.some(function(r){return !r.nm||!r.ci||!r.wi})){const NX=namesF
  SR=(append&&SR.length)?SR.concat(placed):placed;
  if(!append)SRX=[];SRX=SRX.concat(lost);
  if(!append)SRF=0;SRF+=placed.length;
+ try{window.NRDBG=placed.map(function(r){return {it:r.it,gi:r.gi,item:r.item}})}catch(e){}
  showScan()}
 let MR=null,MRCH=[];
 function blobB64(b){return new Promise(res=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result).split(',').pop());fr.readAsDataURL(b)})}
@@ -1488,7 +1507,7 @@ const ST=[['closed','مقفول'],['open','مفتوح'],['hold','محجوز'],['
 const bad=(r.t=='in'?!r.it:(r.t=='adv'||r.t=='pay'?!r.wi:(!r.nm||!r.ci)));
 return `<div class="card" id="sr${i}" ${bad?'style="border-color:var(--r)"':''}><div class="row" style="align-items:flex-end"><div style="flex:0 0 132px"><div class="mut lb">نوع السطر</div><select class="st" onchange="srT(${i})">${T.map(x=>`<option value="${x[0]}" ${r.t==x[0]?'selected':''}>${x[1]}</option>`).join('')}</select></div><div style="flex:1;min-width:0"><div class="mut lb">الاسم زي ما هو مكتوب على الورقة</div><input class="snm" list="ln${i}" placeholder="الاسم" oninput="srName(${i})" value="${esc(nameFixG(r.nm))}"><datalist id="ln${i}">${ledgerNames().map(x=>`<option value="${esc(x.n)}">`).join('')}</datalist></div></div><div class="row nsg" id="nsg${i}" style="gap:6px;flex-wrap:wrap;margin:2px 0 6px"></div>
 <div class="mut lb" data-f="sale">الشغل</div><div class="mut lb" data-f="in">الصنف</div>
-<div class="row" data-f="sale,in"><select class="si" onchange="srItem(${i})"><option value="" ${!r.it?'selected':''}>اختار الصنف</option>${io}</select><input class="sq" type="number" inputmode="decimal" placeholder="الكمية" oninput="srT(${i})" value="${r.q||''}"></div>
+<div class="row" data-f="sale,in"><select class="si" onchange="srItem(${i})"><option value="" ${!r.it?'selected':''}>اختار الصنف</option>${io}</select><input class="sq" type="number" inputmode="decimal" placeholder="الكمية" oninput="srT(${i})" value="${r.q||''}"></div>${(r.ic&&r.ic.length&&!r.it)?`<div class="mut" style="margin-top:2px;color:#b26a00;font-weight:700;line-height:1.7">الورقة مابتقولش أي وحدة: ${r.ic.map(function(x){return esc(x)}).join(' · ')} — اختار واحدة</div>`:''}
 <div class="row" data-f="sale,in"><select class="si2" onchange="srT(${i})"><option value="" ${!r.it2?'selected':''}>صنف تاني (اختياري)</option>${io2}</select><input class="sq2" type="number" inputmode="decimal" placeholder="كميته" oninput="srT(${i})" value="${r.q2||''}"></div>
 ${r.gi?'<div class="mut gs" style="color:#b26a00;font-weight:700;font-size:12.5px;margin:-2px 0 6px">الصنف ده متخمّن من اللي اتقري — راجع إنه صح</div>':''}
 <div class="mut lb cbk" data-f="sale,payment">العميل</div>
@@ -2412,7 +2431,7 @@ function invTxt(s){return 'فاتورة المهدي رقم '+invNo(s)+'\nالع
 async function shareInv(s){const t=invTxt(s);try{if(navigator.share){await navigator.share({text:t});return}}catch(e){if(e&&e.name=='AbortError')return}try{await navigator.clipboard.writeText(t);toast('اتنسخت، ابعتها في أي مكان')}catch(e){toast('المشاركة مش متاحة على الجهاز ده')}}
 const pn=v=>`<td class="n">${v}</td>`;
 const invNo=s=>s&&s.no?String(s.no):'—';
-function pdoc(title,sub,body){const d=new Date().toLocaleDateString('ar-EG-u-nu-latn',{timeZone:'Africa/Cairo',day:'numeric',month:'long',year:'numeric'});return `<div class="ph"><div class="pl"><img src="/icon-192.png?v=almahdy-1.0.39" width="34" height="34" alt="" style="display:block;border-radius:8px"></div><div><div class="pn">المهدي</div><div class="ps">حسابات التشوينة</div></div><div class="pm"><b>${title}</b><div>${sub}</div></div></div>${body}<div class="sg"><div><span></span>توقيع المسؤول</div><div><span></span>توقيع المستلم</div></div><div class="pf">المهدي · طُبع بتاريخ ${d}</div>`}
+function pdoc(title,sub,body){const d=new Date().toLocaleDateString('ar-EG-u-nu-latn',{timeZone:'Africa/Cairo',day:'numeric',month:'long',year:'numeric'});return `<div class="ph"><div class="pl"><img src="/icon-192.png?v=almahdy-1.0.40" width="34" height="34" alt="" style="display:block;border-radius:8px"></div><div><div class="pn">المهدي</div><div class="ps">حسابات التشوينة</div></div><div class="pm"><b>${title}</b><div>${sub}</div></div></div>${body}<div class="sg"><div><span></span>توقيع المسؤول</div><div><span></span>توقيع المستلم</div></div><div class="pf">المهدي · طُبع بتاريخ ${d}</div>`}
 const dAr=d=>{try{return new Date(d+'T12:00:00Z').toLocaleDateString('ar-EG-u-nu-latn',{timeZone:'UTC',weekday:'long',day:'numeric',month:'long',year:'numeric'})}catch(e){return d}};
 function invPrint(s){prn(pdoc((s.no?'فاتورة بيع رقم '+esc(invNo(s)):'فاتورة بيع (من غير رقم لحد ما تتسجل)'),esc(dAr(s.d))+(s.tm?' · '+esc(s.tm):''),`<div style="margin:0 0 6px">العميل: <b>${esc(custN(s.c))}</b>${s.by?' · سجّلها: '+esc(s.by):''}</div><table><tr><th>الصنف</th><th class="n">الكمية</th><th class="n">السعر</th><th class="n">الإجمالي</th></tr>${s.lines.map(l=>`<tr><td>${esc(lnName(l))}</td>${pn(f(l.q))}${pn(f(l.p))}${pn(f(amtOf(l)))}</tr>`).join('')}<tr class="tt"><td colspan="3">الإجمالي</td>${pn(f(s.total))}</tr><tr><td colspan="3">المدفوع</td>${pn(f(s.paid))}</tr><tr class="tt"><td colspan="3">الباقي</td>${pn(s.total>s.paid?f(s.total-s.paid):'خالص')}</tr></table>`))}
 function custPrint(c){const S2=S.sales.filter(s=>s.c==c.id),P=S.log.filter(l=>l.c==c.id),b=cBal(c);
@@ -2588,7 +2607,7 @@ const d=new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Cairo'});
 return {v:1,theme:1,me:{id:'u1',name:'المدير',role:'admin'},users:[],workers:[{id:'w1',n:'عامل 1',r:'عزّائة'},{id:'w2',n:'عامل 2',r:'تريسكل'}],items:it,custs:[{id:'c1',n:'عميل تجريبي'},{id:'c2',n:'عميل 2'}],
 sales:[{id:'s1',d,c:'c1',lines:[{item:'i0',n:'أسمنت أسود (طن)',q:2,p:4200}],total:8400,paid:5000},{id:'s2',d,c:'',lines:[{item:'i1',n:'أسمنت أسود (شكارة)',q:10,p:220}],total:2200,paid:2200},{id:'s3',d,c:'c2',lines:[{item:'i4',n:'طوب مخصوص',q:1,p:4200}],total:4200,paid:1000}],
 log:[{id:'l1',w:'w1',t:'earn',a:300,d},{id:'l2',w:'w1',t:'adv',a:100,d},{id:'l3',w:'w2',t:'earn',a:250,d}],act:[{t:d+' 10:12',by:'المدير',x:'بيع أسمنت أسود (طن)×2 = 8400'},{t:d+' 10:40',by:'صاحب التشوينة',x:'وارد 6 زلط - حمولة عزائة'}]}}
-const BUILD='almahdy-1.0.39';
+const BUILD='almahdy-1.0.40';
 /* الهوية حقيقتين، مش رقم واحد: المحتوى اللي على السيرفر، والمحتوى اللي الـAPK اتبني عليه،
    ونسخة الباينري جنبهم. رقم نسخة الـAPK لوحده مايقولش أي محتوى جواه، فمابنعرضه كنسخة المنتج. */
 let CID='';
