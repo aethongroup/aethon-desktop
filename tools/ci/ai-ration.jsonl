@@ -5,3 +5,18 @@
 {"kind": "probe", "ts": "2026-12-21T04:03:55Z", "day": "2026-12-21", "route": "8b", "outcome": "200", "note": "one cell, Close -> Cerrar, back Close; raw model id accepted"}
 {"kind": "probe", "ts": "2026-12-21T04:03:56Z", "day": "2026-12-21", "route": "llama", "outcome": "200", "note": "one cell, Close -> Cerrar, back Close"}
 {"kind": "probe", "ts": "2026-12-21T04:03:57Z", "day": "2026-12-21", "route": "scout", "outcome": "200", "note": "one cell, Close -> Cerrar, back Close; the route that answered 4006 at 03:41Z serves again at 04:03Z"}
+{"kind":"grant","ts":"2026-12-21T04:04:37.706Z","day":"2026-12-21","product":"nur-fill","route":"instruct","cells_asked":60,"granted_cells":10,"probe":true,"account_day_neurons":5691,"ceiling_neurons":40000}
+{"kind":"ok","ts":"2026-12-21T04:04:43.502Z","day":"2026-12-21","product":"nur-fill","route":"instruct","note":"a cell answered on es after the cool-off"}
+{"kind":"grant","ts":"2026-12-21T04:05:13.819Z","day":"2026-12-21","product":"nur-fill","route":"instruct","cells_asked":60,"granted_cells":60,"probe":false,"account_day_neurons":5691,"ceiling_neurons":40000}
+{"kind":"ok","ts":"2026-12-21T04:05:18.414Z","day":"2026-12-21","product":"nur-fill","route":"instruct","note":"a cell answered on es after the cool-off"}
+{"kind":"grant","ts":"2026-12-21T04:07:00.469Z","day":"2026-12-21","product":"nur-fill","route":"instruct","cells_asked":1200,"granted_cells":1200,"probe":false,"account_day_neurons":5822.5,"ceiling_neurons":40000}
+{"kind":"ok","ts":"2026-12-21T04:07:06.232Z","day":"2026-12-21","product":"nur-fill","route":"instruct","note":"a cell answered on es after the cool-off"}
+{"kind":"grant","ts":"2026-12-21T04:07:48.669Z","day":"2026-12-21","product":"nur-fill","route":"instruct","cells_asked":80,"granted_cells":80,"probe":false,"account_day_neurons":5822.5,"ceiling_neurons":40000}
+{"kind":"ok","ts":"2026-12-21T04:07:50.237Z","day":"2026-12-21","product":"nur-fill","route":"instruct","note":"a cell answered on es after the cool-off"}
+{"kind":"grant","ts":"2026-12-21T04:09:41.916Z","day":"2026-12-21","product":"nur-fill","route":"instruct","cells_asked":80,"granted_cells":80,"probe":false,"account_day_neurons":6087.6,"ceiling_neurons":40000}
+{"kind":"ok","ts":"2026-12-21T04:09:45.962Z","day":"2026-12-21","product":"nur-fill","route":"instruct","note":"a cell answered on es after the cool-off"}
+{"kind":"grant","ts":"2026-12-21T04:11:28.646Z","day":"2026-12-21","product":"nur-fill","route":"instruct","cells_asked":80,"granted_cells":80,"probe":false,"account_day_neurons":6576.4,"ceiling_neurons":40000}
+{"kind":"ok","ts":"2026-12-21T04:11:32.605Z","day":"2026-12-21","product":"nur-fill","route":"instruct","note":"a cell answered on es after the cool-off"}
+{"kind":"grant","ts":"2026-12-21T04:13:16.030Z","day":"2026-12-21","product":"nur-fill","route":"instruct","cells_asked":80,"granted_cells":80,"probe":false,"account_day_neurons":6576.4,"ceiling_neurons":40000}
+{"kind":"ok","ts":"2026-12-21T04:13:19.144Z","day":"2026-12-21","product":"nur-fill","route":"instruct","note":"a cell answered on es after the cool-off"}
+{"kind":"refused","ts":"2026-12-21T04:14:03.688Z","day":"2026-12-21","product":"nur-fill","route":"instruct","until":"2026-12-21T04:29:03.688Z","why":"cloudflare 4006 on es/\"Remove download\""}
