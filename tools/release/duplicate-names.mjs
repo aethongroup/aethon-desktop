@@ -119,6 +119,11 @@ export function carryForwardDuplicates(current, previous, readTags) {
 
   const out = { payload: [], installer: [] };
   const carried = { payload: 0, installer: 0, partiallyRead: 0 };
+  // Every carried name with the tags that were not read, by name. The count alone was published for
+  // weeks and it was unreadable: "full read, 3 carried" looks like a hole and, measured 2026-12-21, was
+  // three copies that live in DRAFT releases - which a full read is right not to read. A carry nobody
+  // can name is the one that should stop a reader, so the name and its tag go in the file.
+  const carriedNames = [];
   const reads = readTags instanceof Set ? readTags : new Set(readTags || []);
 
   for (const rec of seen.values()) {
@@ -162,8 +167,10 @@ export function carryForwardDuplicates(current, previous, readTags) {
     };
     if (prevAdded > 0) {
       entry.carriedForward = true;
+      entry.carriedTags = copies.filter((c) => !reads.has(c.tag)).map((c) => c.tag);
       carried[rec.cls] = (carried[rec.cls] || 0) + 1;
       if (rec.cur) carried.partiallyRead++;
+      carriedNames.push({ name: entry.name, cls: rec.cls, tags: entry.carriedTags });
     }
     out[rec.cls].push(entry);
   }
@@ -171,7 +178,7 @@ export function carryForwardDuplicates(current, previous, readTags) {
   const weight = (a, b) => b.releases.length - a.releases.length || a.name.localeCompare(b.name);
   out.payload.sort(weight);
   out.installer.sort(weight);
-  return { duplicate_names: out, carried };
+  return { duplicate_names: out, carried, carried_names: carriedNames };
 }
 
 // Both files carry the same `generated` and are written together through temp names, so a reader

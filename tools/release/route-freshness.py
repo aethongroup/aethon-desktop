@@ -685,6 +685,43 @@ def staleness_verdict(age, limit, gen, source_stamp, crons_state=None, now=None)
         f"concurrency group and is not evicted by pushes."]
 
 
+def carry_probe(carry_names, repo="aethongroup/aethon-desktop", limit=8):
+    """Ask the release API whether each carried tag is a published release.
+
+    A full read reads every published, non-draft, non-prerelease release, so a carried tag should answer
+    404 (a draft is unreachable by tag, and so is a removed release). A tag that answers 200 with draft
+    false and prerelease false is a published release the generation did not read: that is a hole in a
+    file that says full_read, and it is the one case worth a red. An answer we could not get is
+    unmeasured and is never counted either way.
+    """
+    hole, consistent, unmeasured = [], [], []
+    for c in carry_names[:limit]:
+        for tag in (c.get("tags") or []):
+            url = f"https://api.github.com/repos/{repo}/releases/tags/{urllib.parse.quote(tag)}"
+            try:
+                req = urllib.request.Request(url, headers={"User-Agent": "route-freshness",
+                                                           "Accept": "application/vnd.github+json"})
+                token = os.environ.get("GITHUB_TOKEN") or os.environ.get("RF_TOKEN")
+                if token:
+                    req.add_header("Authorization", "token " + token)
+                with urllib.request.urlopen(req, timeout=15) as r:
+                    body = json.loads(r.read().decode() or "{}")
+            except urllib.error.HTTPError as e:
+                if e.code == 404:
+                    consistent.append(tag)
+                else:
+                    unmeasured.append(tag)
+                continue
+            except Exception:
+                unmeasured.append(tag)
+                continue
+            if body.get("draft") or body.get("prerelease"):
+                consistent.append(tag)
+            else:
+                hole.append(tag)
+    return hole, consistent, unmeasured
+
+
 def source_stamp_guard(dupfeed):
     """Return None to carry on, or 3 when the source cannot be trusted for a verdict this run."""
     if not dupfeed:
@@ -749,6 +786,25 @@ def source_stamp_guard(dupfeed):
     print(f"CARRY: {carried_total} name(s) carried forward unread this generation "
           f"(payload {carried.get('payload', 0)}, installer {carried.get('installer', 0)}, "
           f"partially read {carried.get('partiallyRead', 0)})")
+    if dupfeed.get("full_read_means"):
+        print(f"FULL READ MEANS: {dupfeed['full_read_means']}")
+    carry_names = dupfeed.get("carried_names") or []
+    if carried_total and not carry_names:
+        print(f"FAIL: {carried_total} name(s) are carried forward and the file does not name them, so "
+              f"what this generation did not read cannot be checked - not a green")
+        return 1
+    if carry_names:
+        print("CARRY NAMES: " + " | ".join(
+            f"{c.get('name')} ({c.get('cls')}) <- {', '.join(c.get('tags') or []) or 'NO TAG RECORDED'}"
+            for c in carry_names))
+        hole, consistent, unmeasured = carry_probe(carry_names)
+        print(f"CARRY REASON: {len(carry_names)} carried name(s) | {len(consistent)} tag(s) are not a "
+              f"published release now (consistent with a draft or a removed release, which a full read "
+              f"does not read) | {len(hole)} published but unread | {len(unmeasured)} unmeasured")
+        if hole:
+            print(f"FAIL: {len(hole)} carried tag(s) are published releases this generation did not read "
+                  f"({', '.join(hole)}) - that is a hole in a file that says full_read")
+            return 1
     if carried_total > RF_MAX_CARRIED:
         print(f"FAIL: {carried_total} name(s) were carried forward unread, past the reviewed "
               f"{RF_MAX_CARRIED} - the full read that answers the duplicate question is not keeping up "

@@ -4340,9 +4340,16 @@ const duplicateBody = {
   basis: 'sha256',
   repos_read: dupes.repos_read,
   full_read: !STOP_BEFORE,
+  // What "full read" MEANS, in the file, because the count alone cannot say it and a reader should not
+  // have to open the generator to find out. Measured 2026-12-21: the file said full_read true, 1,559
+  // releases and 3 carried names, and the three were copies living in DRAFT releases. 1,650 releases in
+  // both repos, less 66 drafts, less 25 prereleases, is exactly 1,559 read. Nothing was missed; the
+  // label was just silent about its own boundary.
+  full_read_means: 'every published, non-draft, non-prerelease release in both repos was read by this generation; a draft or prerelease release is not read, and a copy that lives only in one is listed in carried_names with its tag rather than counted as read',
   covers_releases_since: reach.length ? new Date(Math.min(...reach)).toISOString() : null,
   releases_read: releasesRead.length,
   carried_forward: carried.carried,
+  carried_names: carried.carried_names || [],
   newest,
   duplicate_names: carried.duplicate_names
 };
