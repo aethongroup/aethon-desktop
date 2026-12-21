@@ -272,6 +272,7 @@ jobs:
           BUILD=$(node -e 'process.stdout.write(String(require("/tmp/forge-src/public/version.json").build||""))')
           test -n "$BUILD" || { echo "COULD-NOT-RUN: the stamped version document names no build, so the worker's cache name cannot be set from it"; exit 3; }
           BARE=${BUILD#forge-}
+          echo "FORGE_BUILD_BARE=$BARE" >> "$GITHUB_ENV"
           node -e '
             const fs=require("fs");const id=process.argv[1],bare=process.argv[2];
             const sw="/tmp/forge-src/public/sw.js";let t=fs.readFileSync(sw,"utf8");
@@ -298,6 +299,49 @@ jobs:
           # STAGE by design, so the stage is not the tree and never was. What this step owns is one file, so it
           # asserts one file: the document wrangler will upload is the document the stamp just wrote.
           cmp /tmp/forge-src/public/version.json /tmp/stage/public/version.json
+
+      - name: build.json names the build that was stamped, not the one the tree carried
+        shell: bash
+        # MEASURED 2026-12-21: aethonforge served <meta name="build" content="vfd7cc80"> while build.json still
+        # named v735cbe8, and the document's own declared_difference recorded before and after as the same id.
+        # So the live build could not be traced to a commit for what it was actually serving, and the document
+        # said nothing had changed while the page moved.
+        #
+        # The cause is order, not a missing write: build.json is written by the "Name the deployment" step from
+        # the id the SOURCE tree declared, and the stamp that derives the id from the bytes runs later, after
+        # the bytes guard. A document about the build is only writable once the build exists, so it is written
+        # here, from the stamped id, and the declared difference is updated with it.
+        run: |
+          set -euo pipefail
+          test -n "${FORGE_BUILD_BARE:-}" || { echo "COULD-NOT-RUN: the stamped build id did not reach this step, so build.json cannot be made to name it"; exit 3; }
+          python3 - <<'PY'
+          import json, os
+          bare = os.environ["FORGE_BUILD_BARE"]
+          p = '/tmp/stage/public/build.json'
+          doc = json.load(open(p))
+          doc['id'] = bare
+          doc['build'] = bare
+          d = json.load(open('/tmp/declared-difference.json'))
+          d['after'] = bare
+          json.dump(d, open('/tmp/declared-difference.json', 'w'), indent=2, sort_keys=True)
+          doc['declared_difference'] = d
+          json.dump(doc, open(p, 'w'), indent=2, sort_keys=True)
+          print('build.json now names the stamped build:', bare)
+          PY
+          # The three names one deployment may carry, compared in the tree that will be uploaded.
+          python3 - <<'PY'
+          import json, re
+          b = json.load(open('/tmp/stage/public/build.json'))
+          v = json.load(open('/tmp/stage/public/version.json'))
+          meta = re.search(r'<meta name="build" content="([^"]*)"', open('/tmp/stage/public/index.html', encoding='utf-8').read())
+          meta = meta.group(1) if meta else ''
+          if not b.get('id') or not v.get('build') or not meta:
+              print('COULD-NOT-RUN: one of the three build names could not be read'); raise SystemExit(3)
+          if b['id'] != meta or v['build'] != meta:
+              print(f"REFUSING: three names for one build - build.json {b['id']}, version.json {v['build']}, page {meta}")
+              raise SystemExit(1)
+          print('one build, three names agree: build.json %s / version.json %s / page %s' % (b['id'], v['build'], meta))
+          PY
           echo "the staged tree carries the stamped version document, byte for byte the one the stamp wrote"
 
       - name: The two documents about to be published agree with each other
