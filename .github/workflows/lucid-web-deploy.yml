@@ -447,7 +447,7 @@ jobs:
           # products.json is the value the derivation itself reads, so it is what this deploy records; and a
           # declaration that disagrees with the tool's own definition is refused rather than written down,
           # because a literal that drifts is how this happened.
-          import subprocess, sys
+          import os, subprocess, sys
           _spec = json.load(open('tools/release/products.json', encoding='utf-8'))
           _declared = (((_spec.get('lucid') or {}).get('web') or {}).get('build') or {}).get('id_def')
           _cur = subprocess.run(['python3', 'tools/release/build-id.py', 'lucid', '--current-def'],
@@ -459,7 +459,12 @@ jobs:
                      'disagrees with the derivation (stderr: %s)'
                      % (_declared, _cur_def or '<unreadable>', (_cur.stderr or '').strip()))
           d['id_def'] = int(_declared)
-          print('version.json records id_def', d['id_def'], 'which is what products.json declares and what the derivation is at')
+          # WHICH REPOSITORY PUBLISHED THIS PAGE. A document that names a commit and not the repository the
+          # commit is in forces every reader to guess one, and on 2026-12-21 a check guessed and reported a
+          # page 1604 commits behind the repository it had been published from all along. GITHUB_REPOSITORY
+          # is the identity of the job writing the file, so it cannot drift the way a literal can.
+          d['repository'] = (os.environ.get('GITHUB_REPOSITORY') or 'aethongroup/aethon-desktop').strip()
+          print('version.json records id_def', d['id_def'], 'and the repository that published it,', d['repository'])
           open(p, 'w').write(json.dumps(d, indent=2) + '\n')
           print('version.json now names commit', d['commit'])
           PY
