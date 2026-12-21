@@ -1,5 +1,5 @@
-gate bypassed at 2026-12-21T09:30:09Z
+gate bypassed at 2026-12-21T09:30:12Z
 commit: 61c9009c7d7ba92891863bd644d092693f3d5db0
-branch: HEAD
+branch: main
 reason: record-only commit; no code changed
 rules the gate reported: nothing: the gate reported no failing rule when it was bypassed
