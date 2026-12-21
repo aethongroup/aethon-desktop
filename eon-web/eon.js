@@ -916,34 +916,13 @@ function bindNet(){
     addMem(S,'episodic','Asked '+R.name+': '+task.slice(0,100));addMem(R,'episodic','Did a task for '+S.name+': '+task.slice(0,100));
     lastEnv={sig:sigtxt+' / '+(ok2?'valid':'INVALID'),reply:reply,env:env};save();render()}
 }
-/* ---------- install prompt (v0.84) ----------
-   Same pattern as PRISM's About panel: capture beforeinstallprompt, keep the event, show the control only while
-   that event is held, and drop it once the app is installed or the choice has been made. The event never fires on
-   a browser that cannot install (desktop Firefox, an already-installed app, iOS Safari), so the control stays
-   hidden rather than offering something that does nothing. */
-var eonDP=null;
-function installStandalone(){try{return (matchMedia('(display-mode: standalone)').matches||navigator.standalone===true)===true}catch(e){return false}}
-function vInstall(){
-  return '<div class="card" id="instCard" style="display:none"><h3 aria-level="2">'+L('Install app')+'</h3>'+
-    '<div class="mu sm">'+L('Add EON to this device so it opens from its own icon and starts without a network.')+'</div>'+
-    '<div class="row" style="margin-top:8px"><button class="btn" id="btnInstall">'+L('Install app')+'</button></div></div>'
-}
-function syncInstall(){
-  var c=document.getElementById('instCard');if(!c)return;
-  c.style.display=(!!eonDP&&!installStandalone())?'':'none';
-}
-addEventListener('beforeinstallprompt',function(e){e.preventDefault();eonDP=e;syncInstall()});
-addEventListener('appinstalled',function(){eonDP=null;syncInstall()});
-function instBind(){
-  var b=document.getElementById('btnInstall');
-  if(b)b.onclick=async function(){
-    if(!eonDP)return;
-    eonDP.prompt();
-    try{await eonDP.userChoice}catch(e){}
-    eonDP=null;syncInstall();
-  };
-  syncInstall();
-}
+/* ---------- the browser's install prompt, removed 2026-12-21 ----------
+   This block captured beforeinstallprompt and showed an "Install app" card while the event was held. His rule is
+   that every program installs for real, and a web-app prompt is the substitute he refuses, so the card is gone.
+   EON already had the real path beside it - dlCard() and dlHero() above link /get?os=<platform> for android,
+   windows, mac and linux, and every one of those four was followed and hashed on 2026-12-21: 1.12.33, sha256
+   b6edb28c9384 (android), 6260d4e3760e (windows), fb928bdedf69 (mac), ffdb580f5886 (linux), each matching the
+   feed's own row. If the real path is ever missing, that is what to fix, not this card. */
 
 /* The eleven layer names are shown in capitals, but since 1.12.11 the packs carry one key per word (Genesis, not
    GENESIS and Genesis). Looking the capitals up exactly found nothing, so the About page showed GENESIS, MEMORY,
@@ -985,7 +964,7 @@ function vAbout(){
   return '<h1>'+L('What is v0')+'</h1>'+vAppear()+'<div class="card"><div class="sm"><b>EON '+RELEASE+'</b> · '+L('build')+' <bdi>'+VER+'</bdi>'+'</div></div><div class="card"><div class="sm">'+L('EON turns an AI into a persistent entity: its own identity, a genome that defines it, memory that grows, and rules set by a human. This first version runs entirely in your browser and a small free cloud function.')+'</div></div>'+
   '<div class="card"><h3 aria-level="2">'+T('Eleven layers')+'</h3>'+layers.map(function(l,i){return '<div class="tg"><div><b class="sm">'+((i+1)<10?'0':'')+(i+1)+' '+layerT(l[0])+'</b><div class="mu sm">'+T(l[1])+'</div></div><span class="pill '+(l[2]==='live'?'s-ACTIVE':'s-PAUSED')+'">'+stT(l[2])+'</span></div>'}).join('')+'</div>'+
   '<div class="card"><h3 aria-level="2">'+L('Not yet')+'</h3><div class="sm mu">'+L('Full federation remains partial: signed cross-server connection requests are supported, while direct messaging, ownership transfer, reputation scoring, real tool use by entities (all external actions are locked), and multi-user organizations are not yet implemented. The charter separates proven tech from research goals; so does this page: nothing here claims consciousness or real autonomy.')+'</div></div>'+
-  '<div class="card"><h3 aria-level="2">'+L('Your data')+'</h3><div class="sm mu">'+L('Entities, keys and memory live in this browser. Clearing site data deletes them. Messages you send to an entity go to the EON AI brain to get a reply.')+'</div></div>'+vPerm()+vBackup()+vInstall()
+  '<div class="card"><h3 aria-level="2">'+L('Your data')+'</h3><div class="sm mu">'+L('Entities, keys and memory live in this browser. Clearing site data deletes them. Messages you send to an entity go to the EON AI brain to get a reply.')+'</div></div>'+vPerm()+vBackup()
 }
 
 /* ---------- relationship center (v0.23) ---------- */
@@ -1433,7 +1412,7 @@ function render(){
   var sc=window.scrollY;takeAccount();app.innerHTML=shell(inner,route);a11yFix(app);mountAccount();
   $('#bT').onclick=function(){var c=localStorage.getItem(TK)||'system';localStorage.setItem(TK,theme()==='light'?'dark':'light');render()};
   $('#bL').onclick=openLangs;
-  if($('#sgn'))$('#sgn').onclick=function(){window.AethonAuth&&window.AethonAuth.open()};if($('#sgo'))$('#sgo').onclick=function(){window.AethonAuth&&window.AethonAuth.signOut();toast(L('Signed out.'));render()};if($('#syn'))$('#syn').onclick=function(){sync(true)};if(h==='#/entities')bindEntities();if(h==='#/new')bindNew();if(h==='#/net')bindNet();if(h==='#/squads')bindSquads();if(h==='#/dev')bindDev();if(h==='#/market')bindMarket();if(h==='#/about'){bindPerm();pxBind();bkBind();instBind();lookBind()}if(h==='#/relations')bindRelations();if(h==='#/messages')bindMessages();if(h==='#/governance')bindGovernance();if(h==='#/federation')bindFederation();if($('#qdp'))$('#qdp').onclick=function(){setTimeout(function(){var d=$('#dp');if(d)d.scrollIntoView()},300)};if(h.indexOf('#/e/')===0)bindEntity(h.slice(4));
+  if($('#sgn'))$('#sgn').onclick=function(){window.AethonAuth&&window.AethonAuth.open()};if($('#sgo'))$('#sgo').onclick=function(){window.AethonAuth&&window.AethonAuth.signOut();toast(L('Signed out.'));render()};if($('#syn'))$('#syn').onclick=function(){sync(true)};if(h==='#/entities')bindEntities();if(h==='#/new')bindNew();if(h==='#/net')bindNet();if(h==='#/squads')bindSquads();if(h==='#/dev')bindDev();if(h==='#/market')bindMarket();if(h==='#/about'){bindPerm();pxBind();bkBind();lookBind()}if(h==='#/relations')bindRelations();if(h==='#/messages')bindMessages();if(h==='#/governance')bindGovernance();if(h==='#/federation')bindFederation();if($('#qdp'))$('#qdp').onclick=function(){setTimeout(function(){var d=$('#dp');if(d)d.scrollIntoView()},300)};if(h.indexOf('#/e/')===0)bindEntity(h.slice(4));
   if(h==='#/relations'&&tok()&&!relState.loaded&&!relState.loading){relState.loading=true;relLoad().then(render)}if(h==='#/messages'&&tok()&&!msgState.loading&&!msgState.items.length){msgState.loading=true;msgLoad().then(render)}if(h==='#/governance'&&tok()&&!govState.loading&&!govState.reports.length){govState.loading=true;govLoad().then(render)}if(h==='#/federation'&&tok()&&!fedState.loading&&!fedState.profiles.length){fedState.loading=true;fedLoad().then(render)}
   window.scrollTo(0,h.indexOf('#/e/')===0?sc:sc);try{fitBottom()}catch(e){}try{fitAccount()}catch(e){}try{syncHasContainers()}catch(e){}
 }
