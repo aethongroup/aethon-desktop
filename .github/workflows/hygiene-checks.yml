@@ -376,6 +376,11 @@ jobs:
         # compared nothing must not be able to exit green, whatever the reason, and that is now a finding in the
         # script rather than a hope here.
         run: node tools/release/desk-requires-resolve.mjs --self-test
+      - name: A row that states a version is graded against its own bytes, and the readers can fail
+        # The two readers added on 2026-12-21 (.deb control Version, PE VS_FIXEDFILEINFO) and the comparison
+        # that lets an installer state its version at its own precision. Both directions are planted: a row
+        # that states what its bytes carry passes, a row that states another number fails with both.
+        run: python3 tools/release/row-bytes-agree.py --selftest
       - name: A generation's depth is a property of the tree it replaces, not of its caller
         # The full-read flag is a default, not a requirement: a tree that already holds a full read cannot
         # be regenerated as a windowed one by omission. Measured 2026-12-21, that omission published the

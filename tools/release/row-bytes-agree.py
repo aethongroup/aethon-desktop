@@ -41,8 +41,13 @@ STATE = "/downloads/watch/row-bytes-shape.json"
 
 FEED = "https://datum-dl.pages.dev/versions.json"
 UA = {"User-Agent": "row-bytes-agree", "Cache-Control": "no-cache"}
-COVERED = {"web", "android"}
-UNCOVERED = {"windows", "linux", "linux-deb", "mac", "mac-intel"}
+# What this check can read today, and why the rest is still uncovered. The uncovered set is not one
+# cause: a .deb and a .exe each carry their own version in a form the standard library can open, while an
+# AppImage and a .dmg carry theirs in a filesystem this file cannot mount without a platform tool. So the
+# two readable kinds moved into COVERED, and the two that need the build to write an identity beside the
+# artefact stay named here rather than being counted as agreeing.
+COVERED = {"web", "android", "linux-deb", "windows"}
+UNCOVERED = {"linux", "mac", "mac-intel"}
 
 
 def fetch_bytes(url, timeout=90):
@@ -93,6 +98,187 @@ def version_in_apk(data):
     return cands[0]
 
 
+def _dotted(v):
+    return [int(x) for x in re.findall(r"\d+", str(v or ""))]
+
+
+def same_version(stated, carried):
+    """True when the row's number and the artefact's number are the same build.
+
+    Not string equality, because an installer states its version with its own precision: a PE's
+    FileVersion is four fields and a .deb's Version may carry a packaging revision. The rule is that the
+    row's number must be a prefix of the artefact's and anything beyond it must be zero, so 1.0.42 and
+    1.0.42.0 agree while 1.0.42 and 1.0.41.0 do not, and a row cannot be waved through by a number that
+    merely starts the same way.
+    """
+    a, b = _dotted(stated), _dotted(carried)
+    if not a or not b:
+        return False
+    if a != b[:len(a)]:
+        return False
+    return all(x == 0 for x in b[len(a):])
+
+
+def range_reader(url, timeout=90):
+    """A reader for a byte window of a remote file.
+
+    The desktop installers are 80-100 MB each and the identity is a few hundred bytes inside them, so this
+    check asks for the window it needs rather than the whole file. Measured 2026-12-21: thirteen .deb and
+    thirteen .exe rows would have been 2.3 GB per run at full size, which is how a check gets switched off
+    rather than fixed. A server that ignores the Range header is reported rather than read as a verdict.
+    """
+    def get(first, last):
+        req = urllib.request.Request(url, headers={**UA, "Range": f"bytes={first}-{last}"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            body = r.read()
+            return body, r.status == 206
+    return get
+
+
+def version_in_deb(get):
+    """The Version a .deb's own control file states, read without dpkg.
+
+    A .deb is an ar archive holding control.tar.{gz,xz} and data.tar.*; the control file's Version is the
+    package's own claim about itself. The Debian revision after '-' is packaging rather than the build's
+    number, so the upstream part is what a feed row should agree with. The control archive sits within the
+    first few kilobytes, so one window is enough; a member that runs past the window is asked for by itself.
+    """
+    import gzip
+    import lzma
+    import tarfile
+    head, partial = get(0, 262143)
+    if not partial:
+        raise ValueError("the host ignored the range request, so the archive's start could not be read on its own")
+    if not head.startswith(b"!<arch>\n"):
+        raise ValueError("not an ar archive")
+    off = 8
+    while off + 60 <= len(head):
+        hdr = head[off:off + 60]
+        # GNU ar pads a member name to 16 bytes with a trailing slash, so "control.tar.xz/" is the name
+        # and the suffix test has to see the bare one. Measured 2026-12-21: the first version read every
+        # .deb as "neither gzip nor xz" for exactly this reason.
+        name = hdr[0:16].decode("ascii", "replace").strip().rstrip("/")
+        try:
+            size = int(hdr[48:58].decode("ascii", "replace").strip() or 0)
+        except ValueError:
+            raise ValueError("the ar member header carries no readable size")
+        if name.startswith("control.tar"):
+            body = head[off + 60:off + 60 + size]
+            if len(body) < size:
+                body, partial = get(off + 60, off + 60 + size - 1)
+                if not partial:
+                    raise ValueError("the control archive runs past the window and could not be asked for on its own")
+            if name.endswith(".xz"):
+                raw = lzma.decompress(body)
+            elif name.endswith(".gz"):
+                raw = gzip.decompress(body)
+            else:
+                raise ValueError(f"the control archive is {name}, which is neither gzip nor xz")
+            with tarfile.open(fileobj=io.BytesIO(raw)) as t:
+                member = next((m for m in t.getmembers()
+                               if m.name.lstrip("./") == "control" and m.isfile()), None)
+                if member is None:
+                    raise ValueError("the control archive carries no control file")
+                text = t.extractfile(member).read().decode("utf-8", "replace")
+            for line in text.splitlines():
+                if line.lower().startswith("version:"):
+                    return line.split(":", 1)[1].strip().split("-")[0], "control Version"
+            raise ValueError("the control file states no Version")
+        off += 60 + size + (size % 2)
+    raise ValueError("the archive carries no control.tar member in its first 256 KiB")
+
+
+def version_in_exe(get):
+    """The FileVersion a Windows PE states in its own resource table, read without tools.
+
+    RT_VERSION in the resource directory holds a VS_FIXEDFILEINFO block, which is the number Windows shows
+    in a file's Properties. That is the artefact's own claim about itself, which is exactly what a row is
+    compared against - the row's word is never evidence. Two windows: the headers and section table, then
+    the resource section where the block actually lives.
+    """
+    import struct
+    head, partial = get(0, 65535)
+    if not partial:
+        raise ValueError("the host ignored the range request, so the PE headers could not be read on their own")
+    if head[:2] != b"MZ":
+        raise ValueError("not a PE file (no MZ header)")
+    e_lfanew = struct.unpack_from("<I", head, 0x3C)[0]
+    if head[e_lfanew:e_lfanew + 4] != b"PE\0\0":
+        raise ValueError("no PE signature")
+    coff = e_lfanew + 4
+    nsect = struct.unpack_from("<H", head, coff + 2)[0]
+    optsize = struct.unpack_from("<H", head, coff + 16)[0]
+    opt = coff + 20
+    magic = struct.unpack_from("<H", head, opt)[0]
+    dd = opt + (96 if magic == 0x10B else 112)
+    rsrc_rva, _rsrc_size = struct.unpack_from("<II", head, dd + 2 * 8)
+    if not rsrc_rva:
+        raise ValueError("the PE carries no resource directory")
+    sect = opt + optsize
+    sections = []
+    for i in range(nsect):
+        b = sect + i * 40
+        vsize, vaddr, rawsize, rawptr = struct.unpack_from("<IIII", head, b + 8)
+        sections.append((vaddr, vsize, rawptr, rawsize))
+
+    def off_of(rva):
+        for vaddr, vsize, rawptr, rawsize in sections:
+            if vaddr <= rva < vaddr + max(vsize, rawsize):
+                return rawptr + (rva - vaddr)
+        raise ValueError("the resource rva falls outside every section")
+
+    base = off_of(rsrc_rva)
+    window, partial2 = get(base, base + 131071)
+    if not partial2:
+        raise ValueError("the resource section could not be asked for on its own")
+
+    def at(rva):
+        # The window starts at the resource section's FILE offset, and every offset inside the resource
+        # tree is an RVA, so each one has to be mapped through the section table before it can index the
+        # window. Subtracting the file offset from an RVA was the first version's bug: it read a buffer
+        # 1.7 MB past a 128 KB window and called every .exe unreadable.
+        return off_of(rva) - base
+
+    def entries(dir_rva):
+        d = at(dir_rva)
+        nname, nid = struct.unpack_from("<HH", window, d + 12)
+        out = []
+        for i in range(nname + nid):
+            name, target = struct.unpack_from("<II", window, d + 16 + i * 8)
+            out.append((name, target))
+        return out
+
+    def walk(dir_rva, want):
+        for name, target in entries(dir_rva):
+            if want is not None and (name & 0x7FFFFFFF) != want:
+                continue
+            if target & 0x80000000:
+                hit = walk(rsrc_rva + (target & 0x7FFFFFFF), None)
+                if hit:
+                    return hit
+            else:
+                d = at(rsrc_rva + target)
+                data_rva = struct.unpack_from("<I", window, d)[0]
+                size = struct.unpack_from("<I", window, d + 4)[0]
+                return data_rva, size
+        return None
+
+    hit = walk(rsrc_rva, 16)
+    if not hit:
+        raise ValueError("the PE carries no RT_VERSION resource in the resource section's first window")
+    start = off_of(hit[0])
+    blob = window[start - base:start - base + hit[1]]
+    if len(blob) < hit[1]:
+        blob, partial3 = get(start, start + hit[1] - 1)
+        if not partial3:
+            raise ValueError("the version block runs past the window and could not be asked for on its own")
+    sig = blob.find(struct.pack("<I", 0xFEEF04BD))
+    if sig < 0:
+        raise ValueError("the version resource carries no VS_FIXEDFILEINFO")
+    ms, ls = struct.unpack_from("<II", blob, sig + 8)
+    return f"{ms >> 16}.{ms & 0xFFFF}.{ls >> 16}.{ls & 0xFFFF}", "VS_FIXEDFILEINFO"
+
+
 def shape_of(where):
     """Which shape the payload has: its version.json at the root, or under a directory."""
     m = re.search(r"nested: (.+?)\)", where or "")
@@ -106,6 +292,18 @@ def grade_row(product, os_, row, opener=fetch_bytes):
         return ("unread", f"{product}/{os_}: the row states no version, so there is nothing to compare", None)
     if not url:
         return ("unread", f"{product}/{os_}: the row names no url for its file", None)
+    if os_ in ("linux-deb", "windows"):
+        # The identity is a few hundred bytes inside an 80-100 MB installer, so these two are read through
+        # windows rather than downloaded whole.
+        try:
+            carried, where = (version_in_deb if os_ == "linux-deb" else version_in_exe)(range_reader(url))
+        except Exception as e:
+            return ("unread", f"{product}/{os_}: the installer's identity could not be read ({e})", None)
+        if not carried:
+            return ("unread", f"{product}/{os_}: {where} names no version", None)
+        if same_version(stated, carried):
+            return ("agree", f"{product}/{os_}: row states {stated}, {where} carries {carried}", "n/a")
+        return ("disagree", f"{product}/{os_}: row states {stated}, {where} carries {carried}", "n/a")
     try:
         data = opener(url)
     except Exception as e:
@@ -113,15 +311,20 @@ def grade_row(product, os_, row, opener=fetch_bytes):
     try:
         if os_ == "web":
             carried, where, _doc = version_in_zip(data)
-        else:
+        elif os_ == "android":
             carried = version_in_apk(data)
             where = "AndroidManifest.xml"
+        elif os_ == "linux-deb":
+            carried, where = version_in_deb(data)
+        else:
+            carried, where = version_in_exe(data)
     except Exception as e:
         return ("unread", f"{product}/{os_}: the file came down but its identity could not be read ({e})", None)
     if not carried:
         return ("unread", f"{product}/{os_}: {where} names no version", None)
     shape = shape_of(where) if os_ == "web" else "n/a"
-    if str(carried) == str(stated):
+    ok = same_version(stated, carried) if os_ in ("linux-deb", "windows") else str(carried) == str(stated)
+    if ok:
         return ("agree", f"{product}/{os_}: row states {stated}, {where} carries {carried}", shape)
     return ("disagree", f"{product}/{os_}: row states {stated}, {where} carries {carried}", shape)
 
@@ -236,9 +439,32 @@ def _selftest():
             z.writestr("public/index.html", "<html></html>")
         return buf.getvalue()
 
-    payloads = {"same": zip_with("1.0.0"), "other": zip_with("9.9.9"), "nested": nested_zip_with("1.0.0")}
+    def deb_with(version):
+        """A .deb as the toolchain writes one: an ar archive holding control.tar.gz."""
+        import tarfile
+        import gzip
+        ctl = io.BytesIO()
+        with tarfile.open(fileobj=ctl, mode="w") as t:
+            body = f"Package: x\nVersion: {version}\nArchitecture: amd64\n".encode()
+            info = tarfile.TarInfo("./control")
+            info.size = len(body)
+            t.addfile(info, io.BytesIO(body))
+        gz = gzip.compress(ctl.getvalue())
+        buf = io.BytesIO()
+        buf.write(b"!<arch>\n")
+        for name, payload in (("debian-binary", b"2.0\n"), ("control.tar.gz", gz), ("data.tar.gz", b"")):
+            hdr = f"{name:<16}{0:<12}{0:<6}{0:<6}{'100644':<8}{len(payload):<10}`\n".encode()
+            buf.write(hdr)
+            buf.write(payload)
+            if len(payload) % 2:
+                buf.write(b"\n")
+        return buf.getvalue()
+
+    payloads = {"same": zip_with("1.0.0"), "other": zip_with("9.9.9"), "nested": nested_zip_with("1.0.0"),
+                "deb-ok": deb_with("1.0.42-1"), "deb-other": deb_with("1.0.41-1")}
     opener = lambda url: payloads[url]
 
+    bad = 0
     cases = [
         ("same", {"version": "1.0.0", "url": "same"}, "agree"),
         ("mislabelled row", {"version": "1.0.0", "url": "other"}, "disagree"),
@@ -246,9 +472,25 @@ def _selftest():
         ("no url", {"version": "1.0.0"}, "unread"),
         ("no version", {"url": "same"}, "unread"),
     ]
-    bad = 0
+    # The two readers added on 2026-12-21, and the comparison that lets an installer state its version at
+    # its own precision without letting a row be waved through by a number that merely starts the same way.
+    for stated, carried, want in [("1.0.42", "1.0.42.0", True), ("1.0.42", "1.0.41.0", False),
+                                  ("1.0.42", "1.0.42", True), ("2.6.24", "2.6.24.0", True),
+                                  ("1.0.42", "1.0.42.7", False), ("1.0.42", "", False)]:
+        if same_version(stated, carried) != want:
+            print(f"FAIL selftest: same_version({stated!r}, {carried!r}) did not come out {want}")
+            bad += 1
+
+    cases = cases + [
+        ("deb row stating the upstream version", {"version": "1.0.42", "url": "deb-ok"}, "agree"),
+        ("deb row stating another version", {"version": "1.0.42", "url": "deb-other"}, "disagree"),
+    ]
     for name, row, want in cases:
-        state, line, _shape = grade_row("x", "web", row, opener=opener)
+        os_ = "linux-deb" if name.startswith("deb ") else "web"
+        if os_ == "linux-deb":
+            blob = payloads[row["url"]]
+            globals()["range_reader"] = lambda _u, _b=blob: (lambda first, last: (_b[first:last + 1], True))
+        state, line, _shape = grade_row("x", os_, row, opener=opener)
         if state != want:
             print(f"FAIL selftest: {name} graded {state}, expected {want} ({line})")
             bad += 1
