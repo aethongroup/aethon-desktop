@@ -299,7 +299,15 @@ async function listReleases({ repo, token, maxPages = 10 }) {
    is the one without the server suffix, cut before the pair was part of the name, so the guard's own tag
    never met it. This is the rule as written, applied across every tag that names the same build. */
 export function siblingTags({ releases, product, build, tag }) {
-  const want = new RegExp(`^${product}-web-v${build}(?:-s[0-9a-z_-]+)?$`);
+  /* THE TAG MAY CARRY A VERSION BEFORE THE BUILD, AND THE RULE HAS TO READ THE BUILD OUT OF IT RATHER THAN
+     ASSUME WHERE IT SITS. A version-only release names its tag <product>-web-v<version>-<build>-s<server>, so a
+     pattern anchored on "v<build>" immediately after the product stopped matching any tag that carries a
+     number - which means the duplicate check silently found no siblings for exactly the releases it was
+     written for. Measured 2026-12-21 on lucid-web-v1.10.110-f74ac9e-s552c29e: the versioned tag and the older
+     unversioned tag for the same bytes are one payload under two names, and nothing compared them.
+     So the build is matched as a segment, with an optional version segment before it, and the server suffix
+     after it. The version segment is expected, not a failure. */
+  const want = new RegExp(`^${product}-web-v(?:[0-9][0-9A-Za-z._-]*-)?${build}(?:-s[0-9a-z_-]+)?$`);
   return (releases || []).filter(r => r && typeof r.tag_name === 'string' && r.tag_name !== tag && want.test(r.tag_name));
 }
 
@@ -745,7 +753,36 @@ async function selftest() {
     ['a sibling with no digest reported refuses rather than assume',
       [{ tag_name: 'lucid-web-v814', body: 'lucid web build v814, server v72227a6. Published', assets: [{ name: A, digest: '' }] }],
       'lucid-web-v814-s72227a6', 'aa', 'v72227a6', true, ['no digest reported']],
+    /* THE VERSIONED SHAPE, both directions. A tag may carry a version before the build; the rule has to find
+       the build segment inside it. Measured 2026-12-21: anchored on "v<build>" straight after the product, the
+       sibling scan found nothing for any tag that carries a number, so the duplicate check stopped working for
+       exactly the releases it exists for. */
+    ['a versioned tag finds its unversioned sibling for the same bytes',
+      [{ tag_name: 'lucid-web-v814-s72227a6', body: 'lucid web build v814, server v72227a6. Published', assets: [{ name: A, digest: 'sha256:bb' }] }],
+      'lucid-web-v1.10.110-814-s72227a6', 'bb', 'v72227a6', false, []],
+    /* The direction that proves the fix: the tag this deploy is about to write is the OLD shape, and the
+       sibling already published is the versioned one. Anchored on the build straight after the product, the
+       scan cannot see that sibling at all - which is how a versioned tag and an unversioned one for the same
+       payload came to stand as one payload under two names. */
+    ['an unversioned tag finds a versioned sibling for the same bytes',
+      [{ tag_name: 'lucid-web-v1.10.110-814-s72227a6', body: 'lucid web build v814, server v72227a6. Published', assets: [{ name: A, digest: 'sha256:bb' }] }],
+      'lucid-web-v814-s72227a6', 'bb', 'v72227a6', false, []],
+    ['a versioned tag does not adopt a sibling of a different build',
+      [{ tag_name: 'lucid-web-v813-s72227a6', body: 'lucid web build v813, server v72227a6. Published', assets: [{ name: A, digest: 'sha256:bb' }] }],
+      'lucid-web-v1.10.110-814-s72227a6', 'bb', 'v72227a6', false, []],
   ];
+  /* The sibling COUNT is the thing the versioned shape changes, and a refusal case cannot see it: an empty
+     sibling list refuses nothing and passes the same assertion. So the count is asserted directly, in both
+     directions, against a tag that carries a version before its build. */
+  {
+    const vrel = [{ tag_name: 'lucid-web-v1.10.110-814-s72227a6' }];
+    const found = siblingTags({ releases: vrel, product: 'lucid', build: '814', tag: 'lucid-web-v814-s72227a6' });
+    if (found.length !== 1) { console.error('selftest FAIL: an unversioned tag did not find the versioned sibling for its own build: ' + JSON.stringify(found.map(r => r.tag_name))); failed++; }
+    else console.log('ok    an unversioned tag finds the versioned sibling that carries its build');
+    const other = siblingTags({ releases: [{ tag_name: 'lucid-web-v1.10.110-813-s72227a6' }], product: 'lucid', build: '814', tag: 'lucid-web-v814-s72227a6' });
+    if (other.length !== 0) { console.error('selftest FAIL: a tag of a different build was adopted as a sibling: ' + JSON.stringify(other.map(r => r.tag_name))); failed++; }
+    else console.log('ok    a versioned tag of a different build is not a sibling');
+  }
   for (const [name, releases, tag, wantSha, wantServer, refuse, needles] of sibCases) {
     const got = planSiblings({
       siblings: siblingTags({ releases, product: 'lucid', build: '814', tag }),

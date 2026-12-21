@@ -1,0 +1,7 @@
+{
+  "_why": "One payload published under two web-release tags. A versioned tag and an unversioned tag naming the same build and server are one promise about bytes under two names, and the sibling guard in publish-web-release.mjs refuses a NEW deploy that would create one. These are the pairs that already exist. Nothing here is deleted on a machine's authority: a published release is removed by a person, in daylight, with the release's own history read first.",
+  "since": "2026-12-21",
+  "owner": "the product's web lane; the release lane only records them",
+  "pairs": [],
+  "_measured_2026_12_21": "Checked every web release on the repository (87) for one build and server under two tags. Exactly one pair matches: eon-web-vd94bfc1b-s2acb5bf (published 09:02:06Z) and eon-web-v1.12.34-d94bfc1b-s2acb5bf (published 16:45:26Z). They are NOT one payload under two names: both carry eon-vd94bfc1b-web.zip, and the bytes differ - 2,251,883 against 2,251,885, sha256 c518a634d326b against cec8c63d1e1de - because the second one's zip carries version 1.12.34 and the first carries 1.12.33. That is exactly the version-only move the versioned tag exists to make possible: same build, same server, different number, different bytes, and a tag with room for the number. So it is recorded here as NOT a duplicate, and nothing is deleted."
+}
