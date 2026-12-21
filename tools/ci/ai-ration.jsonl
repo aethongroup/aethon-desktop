@@ -37,3 +37,12 @@
 {"kind":"grant","ts":"2026-12-21T05:21:58.352Z","day":"2026-12-21","product":"nur-fill","route":"instruct-8b","cells_asked":200,"granted_cells":200,"probe":false,"account_day_neurons":7742.8,"ceiling_neurons":40000}
 {"kind":"ok","ts":"2026-12-21T05:21:59.342Z","day":"2026-12-21","product":"nur-fill","route":"instruct","note":"a cell answered on es after the cool-off"}
 {"kind":"grant","ts":"2026-12-21T05:23:34.032Z","day":"2026-12-21","product":"nur-fill","route":"instruct-8b","cells_asked":120,"granted_cells":120,"probe":false,"account_day_neurons":7935.5,"ceiling_neurons":40000}
+{"kind":"used","ts":"2026-12-21T05:24:48.174Z","day":"2026-12-21","product":"nur-fill","route":"instruct","cells":0}
+{"kind": "used", "ts": "2026-12-21T05:25:00Z", "day": "2026-12-21", "product": "nur-fill", "route": "instruct", "cells": 480, "note": "backfill before the fill reported usage: Spanish 329 cells attempted, the discarded German 8b run 151 cells. Grants today totalled 2,239 cells because each chunk asked for more than it could use in 100 seconds."}
+{"kind":"grant","ts":"2026-12-21T05:24:52.448Z","day":"2026-12-21","product":"nur-fill","route":"instruct-8b","cells_asked":200,"granted_cells":200,"probe":false,"account_day_neurons":7935.5,"ceiling_neurons":40000}
+{"kind":"ok","ts":"2026-12-21T05:24:52.906Z","day":"2026-12-21","product":"nur-fill","route":"instruct","note":"a cell answered on de after the cool-off"}
+{"kind":"used","ts":"2026-12-21T05:25:57.562Z","day":"2026-12-21","product":"nur-fill","route":"instruct","cells":126}
+{"kind":"grant","ts":"2026-12-21T05:26:01.340Z","day":"2026-12-21","product":"nur-fill","route":"instruct-8b","cells_asked":200,"granted_cells":200,"probe":false,"account_day_neurons":7935.5,"ceiling_neurons":40000}
+{"kind":"ok","ts":"2026-12-21T05:26:02.096Z","day":"2026-12-21","product":"nur-fill","route":"instruct","note":"a cell answered on it after the cool-off"}
+{"kind":"refused","ts":"2026-12-21T05:26:07.379Z","day":"2026-12-21","product":"nur-fill","route":"instruct","until":"2026-12-21T05:41:07.379Z","why":"cloudflare 4006 on it/\"Choose a reciter\""}
+{"kind":"used","ts":"2026-12-21T05:26:07.398Z","day":"2026-12-21","product":"nur-fill","route":"instruct","cells":10}

@@ -79,6 +79,10 @@ const cellsAsked = Number(opt('cells', 0)) || 0;
 const route = String(opt('route', 'instruct'));
 const refused = opt('refused', null);
 const succeeded = opt('ok', null);
+/* A fill reports what it ACTUALLY used when a chunk ends early. Without this, a grant of 200 cells that produced
+ * 30 spends the portion for work nobody did - measured on 21 Dec, when the NUR fill's portion ran out with
+ * 2,239 cells granted and about 465 used. */
+const used = opt('used', null);
 /* A harness may move the clock, so the cool-off can be tested without waiting fifteen minutes for it. */
 const nowArg = opt('now', null);
 const nowMs = nowArg && nowArg !== true ? Date.parse(String(nowArg)) : Date.now();
@@ -114,6 +118,11 @@ if (refused) {
   append({ kind: 'refused', ts: nowIso, day, product, route, until, why: String(refused).slice(0, 400) });
   console.log(JSON.stringify({ verdict: 'refuse', why: 'refusal recorded: no product is granted cells until ' + until + ', then a probe-sized grant until a cell answers', day, product, until, recorded: String(refused).slice(0, 400) }));
   process.exit(3);
+}
+if (used !== null && used !== true) {
+  append({ kind: 'used', ts: nowIso, day, product, route, cells: Number(used) || 0 });
+  console.log(JSON.stringify({ verdict: 'recorded', day, product, used_cells: Number(used) || 0 }));
+  process.exit(0);
 }
 if (succeeded) {
   append({ kind: 'ok', ts: nowIso, day, product, route, note: String(succeeded).slice(0, 400) });
@@ -153,8 +162,11 @@ if (seam !== null) {
 }
 
 const portion = PORTIONS[product] !== undefined ? PORTIONS[product] : DEFAULT_PORTION_NEURONS;
+/* What the product has spent is what it USED where it said so, and what it was granted where it did not. */
+const usedCells = today.filter((r) => r.kind === 'used' && r.product === product).reduce((n, r) => n + (r.cells || 0), 0);
 const grantedCells = today.filter((r) => r.kind === 'grant' && r.product === product).reduce((n, r) => n + (r.granted_cells || 0), 0);
-const productSpent = grantedCells * perCell;
+const spentCells = usedCells > 0 ? usedCells : grantedCells;
+const productSpent = spentCells * perCell;
 const accountLeft = POLICY_CEILING_NEURONS - dayNeurons;
 const productLeft = portion - productSpent;
 const byCeiling = Math.floor(Math.max(0, accountLeft) / perCell);
@@ -168,6 +180,7 @@ const base = {
   account_left_neurons: Number(accountLeft.toFixed(1)),
   product_portion_neurons: portion,
   product_granted_cells_today: grantedCells,
+  product_spent_cells_today: spentCells,
   per_cell_neurons: perCell,
   cells_asked: cellsAsked,
   ceiling_basis: 'half of the largest day this account has spent (76,392 neurons, 2026-12-10); a policy number, not the account allowance, which is unknown'
@@ -184,7 +197,7 @@ const effectiveGrant = probeCapped ? Math.min(grant, PROBE_CELLS) : grant;
 if (effectiveGrant <= 0) {
   const why = byCeiling <= 0
     ? 'the account has spent ' + Math.round(dayNeurons) + ' neurons today, at or past the ' + POLICY_CEILING_NEURONS + ' policy ceiling'
-    : 'this product has taken its ' + portion + ' neuron portion of the day (' + grantedCells + ' cells already granted)';
+    : 'this product has taken its ' + portion + ' neuron portion of the day (' + spentCells + ' cells spent of ' + grantedCells + ' granted)';
   console.log(JSON.stringify({ ...base, grant_cells: 0, verdict: 'refuse', why }));
   process.exit(3);
 }
