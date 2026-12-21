@@ -51,10 +51,28 @@ fi
 
 # The dedupe decision, as a function so --self-test drives it with no network and no dispatch. It prints
 # the run id this publish relies on, or nothing when it must dispatch its own.
-rely_decision() {
-  local inflight="$1" running="$2" have="$3"
+# Did the run start after the release was published? Both unreadable is not "after": an unprovable run is not
+# a reliable one, so this answers no and the caller dispatches instead of waiting on a document that may
+# already have been written.
+started_after_publish() { # <running_created_at> <published_at>
+  local started="${1:-}" published="${2:-}"
+  [ -n "$started" ] && [ -n "$published" ] && [ ! "$started" \< "$published" ]
+}
+
+# The start time is read out of the running entry itself ("<id> <status> <createdAt>") rather than passed
+# beside it, so a fixture and the real caller cannot disagree about which time is being compared.
+running_started_at() { # <running entry>
+  [ -n "${1:-}" ] || { printf ''; return 0; }
+  printf '%s' "$1" | awk '{print $3}'
+}
+
+rely_decision() { # <inflight> <running> <have> <published_at> <tag_named 0|1>
+  local inflight="$1" running="$2" have="$3" published="${4:-}" tag="${5:-0}" started=""
   if [ -n "$inflight" ]; then printf '%s' "${inflight%% *}"; return 0; fi
-  if [ -n "$running" ] && [ "$have" = 1 ]; then printf '%s' "${running%% *}"; return 0; fi
+  started=$(running_started_at "$running")
+  if [ -n "$running" ] && [ "$have" = 1 ] && [ "$tag" = 1 ] && started_after_publish "$started" "$published"; then
+    printf '%s' "${running%% *}"; return 0
+  fi
   return 0
 }
 
@@ -71,10 +89,17 @@ rely_decision() {
 # then asks: waiting adds no arrival, so nothing is cancelled, and the ask still happens. The wait is
 # bounded - when it runs out this asks anyway, which costs one pending arrival and still cancels nothing
 # that is running.
-debounce_decision() { # <inflight> <running> <have> <expired 0|1>
-  local inflight="$1" running="$2" have="$3" expired="$4" r
-  r=$(rely_decision "$inflight" "$running" "$have")
+debounce_decision() { # <inflight> <running> <have> <expired 0|1> <published_at> <tag_named 0|1>
+  local inflight="$1" running="$2" have="$3" expired="$4" published="${5:-}" tag="${6:-0}" r started=""
+  r=$(rely_decision "$inflight" "$running" "$have" "$published" "$tag")
   if [ -n "$r" ]; then printf 'rely %s' "$r"; return 0; fi
+  # A run that started before the release was published cannot carry it, and one whose start cannot be
+  # compared with the publish time cannot be shown to. Waiting for either is a wait that cannot help, so this
+  # dispatches now: with no pending arrival in the group, an arrival cancels nothing that is running.
+  started=$(running_started_at "$running")
+  if [ -n "$running" ] && [ "$have" = 1 ] && [ "$tag" = 1 ] && ! started_after_publish "$started" "$published"; then
+    printf 'dispatch'; return 0
+  fi
   if [ -n "$running" ] && [ "$expired" = 0 ]; then printf 'wait'; return 0; fi
   printf 'dispatch'
 }
@@ -103,8 +128,19 @@ self_test() {
   [ -z "$fam" ] && ok 0 "an unreadable document names nothing rather than a guess" "$fam" || ok 1 "an unreadable document names nothing rather than a guess" "$fam"
   got=$(rely_decision "902 queued" "" 1)
   [ "$got" = "902" ] && ok 0 "a queued regeneration is relied on when the caller named what it published" "$got" || ok 1 "a queued regeneration is relied on when the caller named what it published" "$got"
-  got=$(rely_decision "" "903 in_progress" 1)
-  [ "$got" = "903" ] && ok 0 "a running regeneration is relied on when the feed read below is the gate" "$got" || ok 1 "a running regeneration is relied on when the feed read below is the gate" "$got"
+  got=$(rely_decision "" "903 in_progress 2026-12-21T06:40:00Z" 1 "2026-12-21T06:37:50Z" 1)
+  [ "$got" = "903" ] && ok 0 "a running regeneration that STARTED AFTER the release was published is relied on" "$got" || ok 1 "a running regeneration that STARTED AFTER the release was published is relied on" "$got"
+  # The 1.10.103 case, with the numbers read off that run: rebuild 50743026027 created 06:27:16Z, the release
+  # published 06:37:50Z. This is the planted fault - the run is in progress, the caller named its release, and
+  # relying on it is the guaranteed red this rule exists to stop.
+  got=$(rely_decision "" "50743026027 in_progress 2026-12-21T06:27:16Z" 1 "2026-12-21T06:37:50Z" 1)
+  [ -z "$got" ] && ok 0 "a running regeneration that started BEFORE the release was published is NOT relied on" "$got" || ok 1 "a running regeneration that started BEFORE the release was published is NOT relied on" "$got"
+  got=$(debounce_decision "" "50743026027 in_progress 2026-12-21T06:27:16Z" 1 0 "2026-12-21T06:37:50Z" 1)
+  [ "$got" = "dispatch" ] && ok 0 "and the decision dispatches at once instead of waiting out a document already written" "$got" || ok 1 "and the decision dispatches at once instead of waiting out a document already written" "$got"
+  got=$(debounce_decision "" "905 in_progress 2026-12-21T06:40:00Z" 1 0 "" 1)
+  [ "$got" = "dispatch" ] && ok 0 "a publish time that could not be read is not a proof the run carries this release: dispatch" "$got" || ok 1 "a publish time that could not be read is not a proof the run carries this release: dispatch" "$got"
+  got=$(debounce_decision "" "905 in_progress 2026-12-21T06:37:50Z" 1 0 "2026-12-21T06:37:50Z" 1)
+  [ "$got" = "rely 905" ] && ok 0 "a run that started at the publish time itself is relied on - the boundary is inclusive" "$got" || ok 1 "a run that started at the publish time itself is relied on - the boundary is inclusive" "$got"
   got=$(rely_decision "" "904 in_progress" 0)
   [ -z "$got" ] && ok 0 "a running regeneration is NOT relied on by a caller with no feed gate - it may have read the releases before this release" "$got" || ok 1 "a running regeneration is NOT relied on by a caller with no feed gate - it may have read the releases before this release" "$got"
   got=$(rely_decision "" "" 1)
@@ -113,8 +149,8 @@ self_test() {
   [ "$got" = "wait" ] && ok 0 "a caller with no feed gate waits for the run in progress instead of adding an arrival" "$got" || ok 1 "a caller with no feed gate waits for the run in progress instead of adding an arrival" "$got"
   got=$(debounce_decision "" "905 in_progress" 0 1)
   [ "$got" = "dispatch" ] && ok 0 "the wait is bounded: when it runs out the ask still happens" "$got" || ok 1 "the wait is bounded: when it runs out the ask still happens" "$got"
-  got=$(debounce_decision "" "905 in_progress" 1 0)
-  [ "$got" = "rely 905" ] && ok 0 "a caller that named its release relies on the running run and is gated by the feed read" "$got" || ok 1 "a caller that named its release relies on the running run and is gated by the feed read" "$got"
+  got=$(debounce_decision "" "905 in_progress 2026-12-21T06:40:00Z" 1 0 "2026-12-21T06:37:50Z" 1)
+  [ "$got" = "rely 905" ] && ok 0 "a caller that named its release relies on a running run that started after the publish" "$got" || ok 1 "a caller that named its release relies on a running run that started after the publish" "$got"
   got=$(debounce_decision "906 queued" "905 in_progress" 0 0)
   [ "$got" = "rely 906" ] && ok 0 "a pending arrival is relied on ahead of the running one, so it is not cancelled" "$got" || ok 1 "a pending arrival is relied on ahead of the running one, so it is not cancelled" "$got"
   got=$(debounce_decision "" "" 0 0)
@@ -135,26 +171,47 @@ if [ "${1:-}" = "--self-test" ]; then self_test; fi
 # nine downloads-page runs in an hour ended cancelled and the feed stayed a version behind with every
 # publisher green. Read the group first.
 #
-# What may be relied on depends on whether the run has started:
+# What may be relied on depends on whether the run has started, and on when:
 #   queued/waiting  it reads the releases when it starts, so it carries this release - rely on it.
-#   in_progress     it may have read the releases before this release existed. A caller that named what it
-#                   published is gated by the feed read below, so relying on it fails honestly; a caller
-#                   that named nothing has only the run's own green as its gate, so it still dispatches -
-#                   and with no pending run in the group, that arrival cancels nothing.
+#   in_progress     it may have read the releases before this release existed, so it is relied on only if it
+#                   STARTED after the release was published. A caller that named nothing has only the run's
+#                   own green as its gate, so it still dispatches - and with no pending run in the group,
+#                   that arrival cancels nothing.
+#
+# Why the timestamp and not "it fails honestly". Until 2026-12-21 this file relied on any in-progress run
+# when the caller named what it published, and said the feed read below would catch it if that run could not
+# carry the release. It does catch it - and the catch is a red that was certain the moment it was chosen.
+# Measured on LUCID 1.10.103: the control gate published at 06:37:50Z, found rebuild 50743026027 in progress
+# (created 06:27:16Z), relied on it, and waited its full 900 s for a document that run had generated at
+# 06:28:25Z - nine minutes before the release existed. The gate went red at 06:53:00Z with the app published
+# and correct. An honest red that cannot be avoided is a red people learn to ignore, so the comparison is
+# made before the wait instead of after it. Both times are GitHub's own ISO-8601 UTC ("2026-12-21T06:27:16Z"),
+# the same shape and length, so ordering them as strings orders them as times.
 read_group() {
   inflight=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml --limit 10 \
     --json databaseId,status --jq '[.[] | select(.status=="queued" or .status=="waiting" or .status=="pending" or .status=="requested")] | sort_by(.databaseId) | last | select(. != null) | "\(.databaseId) \(.status)"' 2>/dev/null || true)
   running=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml --limit 10 \
-    --json databaseId,status --jq '[.[] | select(.status=="in_progress")] | sort_by(.databaseId) | last | select(. != null) | "\(.databaseId) \(.status)"' 2>/dev/null || true)
+    --json databaseId,status,createdAt --jq '[.[] | select(.status=="in_progress")] | sort_by(.databaseId) | last | select(. != null) | "\(.databaseId) \(.status) \(.createdAt)"' 2>/dev/null || true)
 }
 # The group is read, the decision is taken, and - when this caller may not rely on the run in flight - the
 # script waits rather than arriving on top of it. The group is re-read after every wait, so an arrival that
 # was queued while we waited is the one this caller relies on.
+# When the release became public, read once from the release itself. This is what a running rebuild has to
+# have started after to be able to carry it. Empty when the caller named no tag, or when the release could
+# not be read - and an unreadable time is not a proof, so a running run is then not relied on either.
+tag_named=0
+published_at=""
+if [ -n "${FEED_TAG:-}" ]; then
+  tag_named=1
+  published_at=$(gh release view "$FEED_TAG" --repo "$GITHUB_REPOSITORY" --json publishedAt --jq '.publishedAt // ""' 2>/dev/null || true)
+  echo "release $FEED_TAG was published at ${published_at:-<unreadable>}: a rebuild that started before that cannot carry it"
+fi
 expired=0
 deadline=$(( $(date +%s) + ${FEED_DEBOUNCE_WAIT_SECONDS:-600} ))
 while :; do
   read_group
-  action=$(debounce_decision "$inflight" "$running" "$have_target" "$expired")
+  running_started=$(running_started_at "$running")
+  action=$(debounce_decision "$inflight" "$running" "$have_target" "$expired" "$published_at" "$tag_named")
   case "$action" in
     "rely "*) rely_on="${action#rely }"; break ;;
     dispatch) rely_on=""; break ;;
@@ -170,7 +227,12 @@ done
 if [ -n "$rely_on" ]; then
   run_id="$rely_on"
   run_url="https://github.com/$GITHUB_REPOSITORY/actions/runs/$run_id"
-  echo "a download feed rebuild is already ${inflight:+$inflight}${inflight:-$running}: this publish adds no arrival and relies on run $run_id, because a third run in the same group would cancel the pending one"
+  echo "a download feed rebuild is already ${inflight:+$inflight}${inflight:-${running%% *}}: this publish adds no arrival and relies on run $run_id, because a third run in the same group would cancel the pending one"
+  if [ -n "$inflight" ] && [ -z "$running" ]; then
+    echo "  it is pending, so it reads the releases when it starts and can carry ${FEED_TAG:-this release}."
+  elif [ -n "$running" ]; then
+    echo "  it started at ${running_started:-<unreadable>}, which is after ${FEED_TAG:-the release} was published at ${published_at:-<unreadable>}, so it can carry it."
+  fi
   out=""
 else
   # A finish attaches assets to a release that is already published, and a generation that stops reading at
