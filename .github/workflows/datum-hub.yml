@@ -708,14 +708,21 @@ jobs:
           # hash for a file that was still being written. Measured on FORGE's mac 1.0.39 on 12 December - created
           # public at 15:08:51Z, dmgs written at 15:09:16 and 15:09:17. The publish happens below, through the one
           # script that counts non-empty assets against the family this tag belongs to.
+          # A TAG THAT ALREADY EXISTS IS A REFUSAL, NOT A CLOBBER. These artifacts are a new build, and
+          # replacing the bytes under an existing tag invalidates every hash anyone recorded against it.
+          # Measured 2026-12-21: this branch used to run `gh release upload --clobber`, a republish at
+          # 1.1.20 replaced all four hub assets, and the download page's gate then reported every recorded
+          # hash for hub-v1.1.20 wrong - windows was 87569589 bytes and became 87569785, and no record of
+          # the first file survived anywhere but the gate's own line. The gate is the wrong place to find
+          # this: the upload that would do it is right here, and it can refuse.
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" artifacts/* --clobber
-            gh release edit "$TAG" --notes-file /tmp/release-notes.md
-          else
-            gh release create "$TAG" artifacts/* --draft \
-              --title "DATUM hub $VERSION" \
-              --notes-file /tmp/release-notes.md
+            echo "FAIL: $TAG already exists, and these artifacts are a new build. Replacing the bytes under an existing tag makes every recorded hash for it wrong, so this refuses instead. A new build needs a new name: cut the next patch and dispatch that version." >&2
+            echo "FAIL: nothing was uploaded and $TAG is unchanged." >&2
+            exit 1
           fi
+          gh release create "$TAG" artifacts/* --draft \
+            --title "DATUM hub $VERSION" \
+            --notes-file /tmp/release-notes.md
 
           # ASSET PRESENCE IS NOT PUBLICATION, and until 2026-12-17 nothing here said so. Measured on run
           # 50095784999: this step reported success, hub-v1.1.18 existed with all four assets - and it was a
