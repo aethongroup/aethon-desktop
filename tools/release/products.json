@@ -793,7 +793,10 @@
         "auth-main.js",
         "updater.cjs",
         "updatelog.cjs",
-        "apply-update.cjs"
+        "apply-update.cjs",
+        "icon.png",
+        "tb-preload.js",
+        "titlebar.html"
       ],
       "web_dir": "app",
       "must_contain": {
