@@ -10,6 +10,11 @@
  * the release list it already fetched, a publish with the release it just made. Nothing in here reads a
  * global or a file; every input is a parameter.
  *
+ * prepareReleases travels WITH the rules on purpose: a row resolved from a draft is a wrong row, and the
+ * filter that removes drafts lived inside the generator's fetch until 2026-12-21, where a publish passing
+ * its own release list answered LUCID windows as 1.10.55 - a draft - against the feed's 1.10.109. Whoever
+ * calls resolveOne calls this first.
+ *
  * resolveOne is the whole decision: which release serves a product on a platform, which asset inside it,
  * what version that tag names, and whether a newer release held the platform back. The other three are
  * what it reads.
