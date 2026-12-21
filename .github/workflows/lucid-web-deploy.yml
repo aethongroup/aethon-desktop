@@ -147,8 +147,8 @@ jobs:
           if ! git cat-file -e "${LIVE}^{commit}" 2>/dev/null; then yes "the commit the live site serves ($LIVE) is not in this clone, so nothing can be compared and this deploys"; exit 0; fi
           CHANGED=$(git diff --name-only "$LIVE" "${{ github.sha }}" | sed '/^$/d')
           echo "changed since the deployed commit:"; printf '%s\n' "$CHANGED"
-          # What needs a deploy: anything under lucid-web except the label, the three tools the site is
-          # built and verified with, and this workflow file itself (a trigger edit is exercised here).
+          # What needs a deploy: anything under lucid-web except the label, the tools the site is built,
+          # stamped and verified with, and this workflow file itself (a trigger edit is exercised here).
           NEED=$(printf '%s\n' "$CHANGED" | grep -E '^lucid-web/' | grep -v -E '^lucid-web/version\.json$' || true)
           # The build id hashes the desk package's version (build-id.py definition 3), so a bump there moves
           # the site's id while changing no served byte. The scope used to ignore it, so the deploy skipped,
@@ -156,7 +156,12 @@ jobs:
           # build this app carries". 1.10.21 and 1.10.22 both stalled here, and both times it was cleared by
           # hand. A payload's automated bump now brings its own deploy.
           IDPKG=$(printf '%s\n' "$CHANGED" | grep -E '^lucid-desk-src/package\.json$' || true)
-          TOOLS=$(printf '%s\n' "$CHANGED" | grep -E '^(tools/release/(site-zip|verify-site|lucid-build-line)\.mjs|\.github/workflows/lucid-web-deploy\.yml)$' || true)
+          # stamp-build is on this list because it WRITES THE SERVED DOCUMENT: /version.json is composed by
+          # tools/release/stamp-build.mjs, so a change to it changes what the site publishes while touching no
+          # file under lucid-web. On 2026-12-21 the scope called that "nothing the site serves changed" and
+          # skipped the deploy, so a field added to every version document would have sat unserved until some
+          # unrelated lucid-web push - the same shape as the IDPKG case above, one file further out.
+          TOOLS=$(printf '%s\n' "$CHANGED" | grep -E '^(tools/release/(site-zip|verify-site|lucid-build-line|stamp-build|lucid-stamp)\.mjs|\.github/workflows/lucid-web-deploy\.yml)$' || true)
           if [ -n "$NEED$TOOLS$IDPKG" ]; then
             yes "the push changes what the site serves: $(printf '%s %s %s' "$NEED" "$TOOLS" "$IDPKG" | tr '\n' ' ' | cut -c1-300)"
           else
