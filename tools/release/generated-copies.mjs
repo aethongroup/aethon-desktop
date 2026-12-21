@@ -6,22 +6,22 @@
  * the one command that asks all of them, and it names the file and the two digests when a copy is stale -
  * a sentence like "the tree is out of date" only tells the next person that something is wrong.
  *
- * REBUILD THE GENERATOR BEFORE YOU REGENERATE ITS COPIES. On 2026-12-18 the copies were regenerated without
- * rebuilding the console first, and the desk page that came out had lost the Lift treatment: the generator it read
- * (ident-console/dist/worker.mjs) was stale while the console's own source carried the rule, so the copies agreed
- * with the stale generator and this check said "0 stale" - right about the wrong thing. The order is
- * `node ident-console/build.mjs` first, then `--update`. A generator that is not rebuilt regenerates yesterday's
- * page and calls it current, and no check downstream of it can tell.
+ * TWO MODES, AND THEY DO DIFFERENT THINGS.
  *
- * IT REPORTS. IT DOES NOT REPAIR. Until 2026-12-18 this file also ran the generators: one check built the
- * console bundle unconditionally, and --update repaired whatever failed. On the desk leg's Windows runner that
- * build threw, and the step's own line became "Error: Command failed: node ident-console/build.mjs" - a gate
- * that reported its repair failing instead of naming the stale file and the command that regenerates it. A
- * gate that repairs its own finding has two failure modes and no verdict: it passes because the repair worked,
- * hiding the stale copy that was committed, or it fails on the repair and says nothing about the copy.
+ *   no flags   compares only. It runs no generator, every failure names the file, both digests and the exact
+ *              command that regenerates it, and this is what pre-push and CI call. A gate that repairs its own
+ *              finding has two failure modes and no verdict - it passes because the repair worked, hiding the
+ *              stale copy that was committed, or it fails on the repair and says nothing about the copy.
+ *   --update   repairs, then re-checks. It runs each copy's recorded fix command IN THE ORDER THE CHECKS ARE
+ *              LISTED, which is the console bundle first because the two pages are derived from it, and it
+ *              makes at most two passes: a page built from a bundle that was itself stale is the case the
+ *              order fixes, and a second failure is the generator's problem, not the copy's. This is for a
+ *              person or a lane before pushing, never for a gate.
  *
- * So every check here only compares, every failure names the file and the exact command that regenerates it,
- * and nothing in this file invokes a generator. Regenerating is what a person or a lane does before pushing.
+ * The order is the part that bites: on 2026-12-18 the copies were regenerated without rebuilding the console,
+ * the desk page that came out had lost the Lift treatment, and the check said "0 stale" - right about the
+ * wrong thing, because the copies agreed with a stale generator. --update does that order for you; a hand
+ * regeneration has to do it itself.
  *
  * Usage: node tools/release/generated-copies.mjs [--quiet] [--update]
  * Exit:  0 every copy matches its generator, 1 a copy does not, 3 a check could not run.
