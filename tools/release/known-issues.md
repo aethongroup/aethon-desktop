@@ -95,6 +95,19 @@ agent, not an installer). There is nothing to fix in those four.
 COROLLARY to the two-number rule: the version you cut WITH the fix is not the version you prove FROM - it is the
 one after. FORGE proves 1.0.54 -> 1.0.55, not 1.0.53 -> 1.0.54, because 1.0.53 was cut before its fix.
 
+## The sweep proves versions; it never cuts them (ruled 2026-12-21)
+
+A prover that also cuts is how two lanes end up building one version number against two commits. On 2026-12-21 the
+proof lane dispatched CORTEX 5.162.21's legs while the build lane was cutting the same number: the build lane's
+Windows leg built 3e03db4 (run 50860046537) and created the tag, and the proof lane's leg an hour later built 6fde6f8
+and was refused with "tag cortex-desktop-v5.162.21 already points at 3e03db4... and this run is building 6fde6f8".
+A tag is not a release, so nothing refused the second tree earlier - the refusal arrived only at the last leg, after
+a mac and a linux build had already gone green against the wrong commit.
+
+The rule: a lane that proves asks the lane that cuts for the pair, and proves what it publishes. When a pair is
+missing, the ask is "cut N and N+1", not "cut N myself". The build lane owns the cut for every product; the proof
+lane owns the row.
+
 ## A fix to a self-updater cannot be proved by the build that carries it (measured 2026-12-21)
 
 The code that performs an update is in the build that is RUNNING, not the one being installed. A 1.0.52 install
