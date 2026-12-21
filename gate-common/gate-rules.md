@@ -814,6 +814,29 @@ What the rule requires:
 **Earned by:** FORGE's site gate on the night of 2026-12-15, which failed a good deploy by grading the served
 document after polling the service worker.
 
+## 50. A list or a count is never reported from a view that was cut
+
+2026-12-21, the PRISM 1.0.150 cut. Reading the new desktop release's assets to say which platforms it
+carried, the reader was a grep piped into `head -5`. It saw the arm64 pair, stopped, and reported that the
+release had no mac x64 build - which was about to cost an unnecessary cut, on a release that already carried
+`PRISM-macOS-x64-1.0.150.dmg`. The x64 pair was further down the same list. Nothing was wrong with the
+release; the view was truncated and the sentence built on it did not say so.
+
+This is the same defect as a gate that passes because it could not look: the output was true as far as it
+went, and the claim drawn from it was not.
+
+What the rule requires:
+- A list or a count is never stated from a command that can truncate. If the view can cut - `head`, `tail`,
+  a `--limit`, a paginated call, a scrollback, a query with a cap - then count the lines first and print the
+  count beside the list, so the reader sees whether the list is whole.
+- A report that names what is absent ("only arm64", "no APK", "nothing for Windows") is a claim about the
+  whole set. It needs a whole-set read: the complete list, or a count that matches the items printed.
+- When the set could not be read whole, say that instead of naming what is missing: "the list was cut at
+  five" is a fact; "there is no x64" is a claim that needs the whole list behind it.
+
+**Earned by:** the PRISM 1.0.150 release read on 2026-12-21, where a `head -5` was reported as the complete
+asset list and nearly cut a mac x64 build that already existed.
+
 ## How this file is kept
 
 - A new rule lands here first, with its incident and the date, in the strongest form it was learned in.
