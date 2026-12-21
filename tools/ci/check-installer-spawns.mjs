@@ -30,7 +30,7 @@ const ROOT = process.cwd();
 // The shells that ship an installer handoff. args: what the shell must pass, or [] for a product whose installer
 // needs nothing, with the evidence for that claim.
 const SHIPPING = {
-  'cortex/desk-src/updater.cjs': { args: ['/S', '--updated'], note: 'the installer needs /S to stay silent and --updated to relaunch the installed build' },
+  'cortex/desk-src/updater.cjs': { args: [], handoff: String.raw`applyWindowsUpdate\s*\(`, note: 'CORTEX hands the install to the shared apply-update module, which writes /wait and /S and starts the app again itself' },
   'forge-desk-src/main.js': { args: ['/S', '--updated'], note: 'same shape; 099c20c' },
   'sentrix-desk-src/updater.js': { args: ['/S', '--updated'], note: 'IDENT; 93b8513' },
   'lucid-desk-src/main.js': { args: ['/S', '--updated'], note: 'LUCID; the fix is in 1.10.107 onward' },
@@ -118,6 +118,26 @@ for (const hit of found) {
     const shown = args.length ? args.join(', ') : 'no arguments';
     const wanted = want.length ? want.map((a) => `'${a}'`).join(', ') : 'no arguments';
     problems.push(`${hit.rel}:${hit.line} hands the installer ${shown}, and this shell is expected to pass ${wanted} - ${rule.note}`);
+  }
+}
+
+// Vendored copies of the shared module must be byte-identical to the source of truth, or "one module" is five
+// copies again with a nicer name.
+{
+  const source = join(ROOT, 'tools/desktop/shared/apply-update.cjs');
+  const copies = ['cortex/desk-src/apply-update.cjs'];
+  let want = null;
+  try { want = readFileSync(source); } catch { problems.push('tools/desktop/shared/apply-update.cjs is missing: it is the source of truth for every shell that hands an install over.'); }
+  if (want) {
+    const text = want.toString('utf8');
+    if (!/\/wait/.test(text)) problems.push('tools/desktop/shared/apply-update.cjs does not wait for the installer (/wait is missing): the app can start over a half-replaced install.');
+    if (!/\/S/.test(text)) problems.push('tools/desktop/shared/apply-update.cjs does not pass /S: the installer would open its own window and wait for a person.');
+    for (const rel of copies) {
+      try {
+        const got = readFileSync(join(ROOT, rel));
+        if (!got.equals(want)) problems.push(`${rel} has drifted from tools/desktop/shared/apply-update.cjs. Copy the source of truth over it; do not edit the copy.`);
+      } catch { problems.push(`${rel} is missing, and its shell requires it - the app would fail to start its update path.`); }
+    }
   }
 }
 

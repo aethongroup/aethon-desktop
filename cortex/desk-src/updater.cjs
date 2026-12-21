@@ -16,6 +16,7 @@
 // and the renderer keeps using ipcRenderer.invoke('update:check') / ('update:apply') plus the
 // 'update:progress' event, which is what the CORTEX UI already speaks.
 const https = require('https');
+const { applyWindowsUpdate } = require('./apply-update.cjs');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -217,21 +218,23 @@ function installUpdater({app, ipcMain, getWindow}) {
       if (!want || want !== got) { try { fs.unlinkSync(dest); } catch (e) {} return {ok: false, reason: 'checksum'}; }
       send(100);
       if (process.platform === 'win32') {
-        // /S --updated, NOT AN EMPTY ARGUMENT LIST. Until 2026-12-21 this spawned the installer with no
-        // arguments: NSIS opened its own window and waited for a person while this process quit 1.2 seconds
-        // later, and the app was still on the old version when anyone looked. /S makes it silent; --updated
-        // is what tells electron-builder's NSIS that this is an update, so it relaunches the app afterwards.
-        // FORGE and LUCID were measured with the same defect the same day; neither argument is optional.
+        // The shared apply-update module, not a shape of our own. It writes a command that WAITS for this process
+        // to go, runs the installer with /wait and /S, then starts the app again itself. Until 2026-12-21 this
+        // spawned the installer and quit on a 1.2 s timer: on FORGE the same shape left the installer's window
+        // open waiting for a person, and with the app still up the installer never exited at all (runs
+        // 50824751163 and 50822385926). apply-update.cjs here is a byte-identical copy of
+        // tools/desktop/shared/apply-update.cjs, which is the source of truth.
         try {
-          if (!fs.existsSync(dest)) throw new Error('the downloaded installer is not at ' + dest);
-          const child = spawn(dest, ['/S', '--updated'], {detached: true, stdio: 'ignore'});
-          try { cortexUpdateLog(app, 'installing ' + dest + ': the installer started as pid ' + (child && child.pid)); } catch (e) {}
-          child.unref();
-          setTimeout(() => app.quit(), 1200);
+          applyWindowsUpdate({
+            installerPath: dest,
+            appPath: process.execPath,
+            log: (m) => { try { cortexUpdateLog(app, m); } catch (e) {} },
+          });
+          setTimeout(() => app.quit(), 600);
           return {ok: true, restarting: true};
         } catch (e) {
           const m = String((e && e.message) || e);
-          try { cortexUpdateLog(app, 'FAILED to start the installer: ' + m); } catch (e2) {}
+          try { cortexUpdateLog(app, 'FAILED to hand the install over: ' + m); } catch (e2) {}
           return {ok: false, reason: 'could not start the installer: ' + m};
         }
       }
