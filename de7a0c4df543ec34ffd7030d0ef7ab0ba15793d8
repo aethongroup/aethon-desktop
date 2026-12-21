@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-21T09:32:19Z
+commit: de7a0c4df543ec34ffd7030d0ef7ab0ba15793d8
+branch: main
+reason: docs only; no code or workflow changed
+rules the gate reported: nothing: the gate reported no failing rule when it was bypassed
