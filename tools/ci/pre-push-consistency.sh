@@ -154,6 +154,12 @@ pipe-status: a pipeline used as a verdict reads the command it means to read|bas
 # and main was red for every lane for a day, because that step only runs when publish=true. This is the same
 # check the hygiene job runs, in front of the push instead of behind it.
 workflow-shell: every shell block a workflow runs parses|python3 tools/ci/lint-workflow-shell.py|.github/workflows/
+# A FILE THAT DOES NOT PARSE IS NOT A CHECK. On 2026-12-21 verify-site.mjs reached main with an apostrophe
+# inside a single-quoted literal, and the guard that runs it could not run at all for twenty minutes - the
+# commit was being described as a fix at the time. Every other rule here measures something about the tree;
+# this one asks the question underneath all of them, of every file, and it is the cheapest: 392 files in
+# about eight seconds, no network, node's own parser.
+parses: every .mjs and .js under tools/ is a module node can load|bash tools/ci/node-check-all.sh|tools/
 RULES
 }
 

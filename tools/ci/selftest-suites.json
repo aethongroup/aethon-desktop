@@ -172,6 +172,7 @@
     "tools/ci/lint-workflow-shape.py",
     "tools/ci/lint-workflow-shell.py",
     "tools/ci/main-push-audit.sh",
+    "tools/ci/node-check-all.sh",
     "tools/ci/nothing-built.sh",
     "tools/ci/org-gate-scripts.py",
     "tools/ci/pages-sources.mjs",
