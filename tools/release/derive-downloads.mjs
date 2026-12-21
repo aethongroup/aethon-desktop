@@ -1547,6 +1547,9 @@ const DESCRIPTION_DEBT = {
    one number when it was two. A product here is unlisted on the site by decision, so a public sentence
    would be describing something nobody is meant to find. */
 const DESCRIPTION_UNLISTED = {
+  // MAJLIS is routable from 2026-12-21 so the feed carries its rows and the sandbox sweep can read its package;
+  // whether it appears on the company site is the user's decision, exactly as it is for the hub and DATUM TV.
+  majlis: 'routable and deliberately unlisted: MAJLIS publishes from aethongroup/majlis-desktop and its packages are served by the router, but putting a product on the company site is the user\'s decision and he has not made it',
   'cortex-full': 'unlisted on the site by decision - a second CORTEX package that reads your notifications, listed nowhere, so a public sentence would describe something nobody is meant to find',
   // Routable and not listed, and those are two separate decisions. The hub's packages are real and served -
   // datum-hub_1.0.0_amd64.deb, DATUM-1.0.0-Setup.exe and DATUM-1.0.0.AppImage - so its family is claimed in

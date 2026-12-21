@@ -394,6 +394,26 @@
           }
         }
       }
+    },
+    "majlis": {
+      "unavailable": {
+        "web": {
+          "status": "not_available",
+          "code": "desktop_only",
+          "kind": "product_decision",
+          "reason": "MAJLIS is a desktop application. There is no browser build of it; the rooms site is a separate product (majlis-rooms).",
+          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/majlis/web",
+          "route_error": "not_available"
+        },
+        "android": {
+          "status": "not_available",
+          "code": "desktop_only",
+          "kind": "product_decision",
+          "reason": "MAJLIS is published for Windows, macOS and Linux from aethongroup/majlis-desktop; its Android app is a separate product (majlis-rooms-android), so this family has no Android row.",
+          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/majlis/android",
+          "route_error": "not_available"
+        }
+      }
     }
   },
   "_note_ident_web": "IDENT web said not_published until 2026-12-14, measured 2026-12-11 against that day's feed snapshot - and it was true then: ident-web-v* had never been published and GET /version/ident/web answered no_release. The tree was built (ident-web/, generated from the console the Worker serves) and published as ident-web-v0275d27-s756d5a4, so the reason stopped being true and the declaration is removed rather than left to win over a build that exists. A declaration still wins when it is present; that is what makes it a declaration.",

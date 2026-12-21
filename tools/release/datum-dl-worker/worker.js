@@ -349,6 +349,12 @@ var PRODUCTS = {
      no bare-v tag is the newest in its family, i.e. once a release under redline-<kind>-v is published and
      nothing older is being served. Whoever ships REDLINE's next release owns that removal. */
   redline: { repo: "aethongroup/redline-downloads", desk: ["redline-desktop-v", "v"], mac: ["redline-mac-v", "v"], android: ["redline-android-v", "v"], web: null },
+  // MAJLIS publishes from its own repository under a bare v-prefix (v1.1.0), which is why it needs the repo entry
+  // the way redline does: a tag family claimed here without the repository would resolve against aethon-desktop,
+  // where no such tag exists, and every MAJLIS route would answer "no build published" while the package sat on
+  // a release. It is claimed here on 2026-12-21 because its deb is a package nothing could check while the router
+  // did not know it - a row the feed cannot carry is a package the sandbox sweep cannot see.
+  majlis: { repo: "aethongroup/majlis-desktop", desk: ["v"] },
   almahdy: { desk: null, mac: null, android: ["almahdy-android-v"], web: null },
   // STASH is Android only, and its 1.0.0 and 1.0.1 assets were deleted from their tags while 1.0.2
   // stayed. Two links in the user's chat point at the deleted ones, so the family gets a route and
