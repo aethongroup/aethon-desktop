@@ -121,6 +121,7 @@ product-names: every product name survives as written in every pack|node tools/r
 name-transliterations: no value carries a known spelling of a product name in another script|node tools/release/i18n-name-transliterations.mjs|lucid-web/ cortex/ prism/ eon-web/ eon-android-src/ sentrix-desk-src/ tools/release/
 two-sided-packs: a product that keeps two copies of its strings has no slot where they disagree|node tools/release/i18n-two-sided-sweep.mjs --gate|lucid-web/ cortex/ prism/ eon-web/ eon-android-src/ sentrix-desk-src/
 page-integrity: prism's inline script compiles and its cache name is a real build number|node tools/release/page-integrity.mjs prism/desk-src/app|prism/desk-src/
+generated-copies: every generated copy in this tree equals what its own generator builds, and a stale one names the command that regenerates it|node tools/release/generated-copies.mjs|ident-web/ ident-console/ android/sentrix/ sentrix-desk-src/src/ui/ tools/release/console-page-sync.mjs tools/release/build-phone-page.mjs
 build-id: a tree that must carry its id carries the id its own bytes derive|node tools/release/tree-carries-its-id.mjs|lucid-web/ cortex/ prism/ eon-web/ eon-android-src/ ident-web/ sentrix-desk-src/ alhayat-room/ tools/release/
 # The same invariant, through the guard, for the case that produced a red in the fleet on 2026-12-14: a fill
 # restamped its own tree, then a later edit moved one byte and nothing looked again. --check restamps nothing
