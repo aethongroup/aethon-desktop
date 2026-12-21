@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-21T15:58:48Z
+commit: d22463fab3c3d82fa9948103fa07e4756ae0ff5d
+branch: main
+reason: regenerates ident-web and the APK page after the 2.2.78 move; generated-copies 5 checked 0 stale
+rules the gate reported: nothing: the gate reported no failing rule when it was bypassed
