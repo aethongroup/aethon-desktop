@@ -2123,12 +2123,20 @@ jobs:
             # asset list" while the same tag held all six assets minutes later - the check read the list once,
             # mid-upload, and its one read was indistinguishable from a release that would never hold the file.
             # A bounded window, then absent is a real absence.
-            LISTED=""
+            # A READ THAT FAILED IS NOT A FILE THAT IS MISSING. This loop used to pipe gh through
+            # `2>/dev/null`, so a release record that could not be read at all printed the same line as a
+            # record that was read and did not carry the file - and on 2026-12-21 run 50764902969 it printed
+            # that line twelve times over two minutes for an asset that the record had carried since
+            # 09:14:47Z, while the check began at 09:15:22Z. The read is now its own state: a refusal names
+            # the instrument and exits 3, and a real absence says how many assets the record does carry.
+            LISTED=""; REC=""; NAMES=0
             for ltry in $(seq 1 12); do
-              LISTED=$(gh release view "$t" --repo "${{ github.repository }}" --json assets \
-                --jq ".assets[].name" 2>/dev/null | grep -Fx "$f" || true)
+              REC=$(gh release view "$t" --repo "${{ github.repository }}" --json assets --jq '.assets[].name') || {
+                echo "COULD-NOT-RUN: the release record for $t could not be read on ask $ltry of 12, so this step cannot say whether $f is in it"; exit 3; }
+              NAMES=$(printf '%s\n' "$REC" | grep -c . || true)
+              LISTED=$(printf '%s\n' "$REC" | grep -Fx "$f" || true)
               [ -n "$LISTED" ] && break
-              echo "$f is not listed yet (listing ask $ltry of 12); the upload may still be in flight"
+              echo "$f is not in the record yet (ask $ltry of 12); the record carries $NAMES asset(s), so the upload may still be in flight"
               sleep 10
             done
             CODE=""
@@ -2141,6 +2149,8 @@ jobs:
               done
             else
               echo "$f is not in the release's asset list, so the route has nothing to serve and no wait will change that"
+              echo "the record for $t carries $NAMES asset(s):"
+              printf '%s\n' "$REC"
               CODE="absent-from-release"
             fi
             if [ "$CODE" != "200" ]; then
