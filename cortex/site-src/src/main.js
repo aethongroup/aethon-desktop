@@ -194,7 +194,16 @@ async function boot() {
     later(seedDemoNotifs);
     showLock();
   });
-  if ('serviceWorker' in navigator) later(() => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+  // The desktop shell serves this page over file://, and a worker registered there is an origin-wide
+  // registration over a protocol with no cache: on the next launch it controls the navigation with an
+  // empty cache and the window shows a blank page with no error anywhere. Measured on LUCID's shell, which
+  // ships the same fix in 1.10.108: four processes alive, devtools answering, JS running, the document
+  // empty, no failed-load line, and the profile's Service Worker database holding the registration.
+  // CORTEX registers the same call shape, so it is guarded the same way: only http and https have a cache
+  // for the worker to serve from.
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    later(() => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+  }
 
   // Unified connectivity diagnostics and bounded in-memory retry queue.
   initNetworkManager(window);
