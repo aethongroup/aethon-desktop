@@ -10,12 +10,20 @@ the package and prints them side by side:
   the manifest   AndroidManifest.xml, binary XML, for versionName and versionCode - the pair Android
                  itself enforces and the one a store reads
 
-They must agree. When they do not, that is a package whose own two documents disagree about what it is,
-which is a worse fault than a stale row, and it exits 1 rather than choosing a winner.
+They must agree when the identity document names the product: then a version that differs from the
+manifest is the package contradicting itself, and it exits 1 rather than choosing a winner.
+
+A package that wraps a web app is a different shape, and 2026-12-21 is when that was learned the hard way.
+ORION's payload carries its own release line - the shell is 0.6.x and the page inside it is 0.5.x - so
+"version.json says 0.5.46 while the manifest says 0.6.6" is the shell and its content, not a contradiction.
+The measurable question for that shape is parity: does the payload's build equal the build the site
+serves? Pass --site and this answers it, which is the question that would catch an app wrapping a page
+nobody can get.
 
 Usage:
   python3 tools/release/apk-identity.py --url https://.../EON-Android-1.12.31.apk
   python3 tools/release/apk-identity.py --file /tmp/eon.apk
+  python3 tools/release/apk-identity.py --url https://.../ORION-Android-0.6.6-release.apk --site https://orion-2t5.pages.dev
   python3 tools/release/apk-identity.py --selftest
 """
 import io
@@ -260,6 +268,33 @@ def code_floor_verdict(package, version, code):
     return rc, lines
 
 
+def site_parity(site, payload_build):
+    """Does the page this package wraps exist on the site it belongs to, at the same build?
+
+    The payload's build id is the page's own; the site's meta build is the page it serves. An app whose
+    payload build is not the one the site serves wraps a page nobody can get - which is a real defect,
+    unlike a payload version that differs from the shell's. Returns (rc, lines).
+    """
+    if not payload_build:
+        return 3, ["PARITY: COULD-NOT-RUN - the package states no payload build id, so there is nothing "
+                   "to compare with the site"]
+    req = urllib.request.Request(site.rstrip("/") + "/", headers=UA)
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            html = r.read().decode("utf-8", "replace")
+    except Exception as e:
+        return 3, [f"PARITY: COULD-NOT-RUN - the site could not be read ({e})"]
+    m = re.search(r'<meta name="build" content="([^"]*)"', html)
+    if not m:
+        return 3, [f"PARITY: COULD-NOT-RUN - {site} serves no <meta name=\"build\">, so the site's build "
+                   f"was not measured"]
+    site_build = m.group(1)
+    if payload_build == site_build:
+        return 0, [f"PARITY: the payload's build {payload_build} is the build {site} serves"]
+    return 1, [f"PARITY: the package wraps build {payload_build} and {site} serves {site_build} - the app "
+               f"wraps a page that is not the one anyone gets from the site"]
+
+
 def main(argv):
     data = None
     ident_name = "unknown"
@@ -317,9 +352,15 @@ def main(argv):
               "identity todo names; the series rule above is the part this run could still measure.")
         return 1 if _rc else 3
     if str(vname) != str(stated):
-        print(f"DISAGREE the package's two documents disagree: version.json says {stated} and the manifest "
-              f"says versionName {vname}. That is the package contradicting itself, not a stale row.")
-        return 1
+        if ident.get("product"):
+            print(f"DISAGREE the package's two documents disagree: version.json says {stated} and the "
+                  f"manifest says versionName {vname}. The document names the product {ident.get('product')}, "
+                  f"so it claims to describe this app and contradicts it.")
+            return 1
+        print(f"PAYLOAD LINE: the payload document states version {stated} while the shell states {vname}. "
+              f"The wrapped payload carries its own release line - that is the shell and its content, not "
+              f"the app contradicting itself. What decides whether the app wraps a page anyone can get is "
+              f"the payload's build against the site's; pass --site to measure it.")
     derived = derived_code(stated)
     series_rc, series_lines = code_floor_verdict(str(package or "unknown"), str(vname), int(vcode))
     for line in series_lines:
@@ -328,8 +369,17 @@ def main(argv):
     if ident_code is not None and int(ident_code) != int(vcode):
         print(f"DISAGREE version.json states versionCode {ident_code} and the manifest carries {vcode}")
         return 1
-    print(f"AGREE version {stated} and versionCode {vcode} are the package's own pair"
-          + (f", and {vcode} is what {stated} derives" if derived is not None and int(vcode) == derived else ""))
+    print(f"AGREE the shell {vname} carries versionCode {vcode}"
+          + (f", and {vcode} is what {vname} derives" if derived is not None and int(vcode) == derived else "")
+          + ("" if str(vname) == str(stated) else f"; its payload states {stated}"))
+    if "--site" in argv:
+        site_rc, site_lines = site_parity(argv[argv.index("--site") + 1], str(ident.get("build") or ""))
+        for line in site_lines:
+            print(line)
+        if site_rc == 1:
+            return 1
+        if site_rc == 3 and series_rc == 0:
+            return 3
     return series_rc
 
 
@@ -355,7 +405,8 @@ def _selftest():
     open(floors_path, "w").write("# planted\n"
                                  "com.test.plain 11233\n"
                                  "com.test.minor1000 20103 minor1000\n"
-                                 "com.test.low 30000\n")
+                                 "com.test.low 30000\n"
+                                 "com.test.wrap 606\n")
     saved_floors = globals().get("FLOORS")
     globals()["FLOORS"] = floors_path
 
@@ -389,15 +440,15 @@ def _selftest():
             z.writestr("AndroidManifest.xml", build_manifest(vname, vcode))
         return buf.getvalue()
 
-    bad = 0
+    bad = []
     for vname, vcode in (("1.12.33", 11233), ("2.6.24", 20624)):
         got = manifest_identity(build_manifest(vname, vcode))
         if got[:2] != (vname, vcode) or got[2] != "com.test.plain":
             print(f"FAIL selftest: planted {vname}/{vcode} read as {got}")
-            bad += 1
+            bad.append('case failed')
     if derived_code("1.12.33") != 11233 or derived_code("2.6.24") != 20624:
         print("FAIL selftest: the derived versionCode is not what this project's scheme produces")
-        bad += 1
+        bad.append('case failed')
 
     with tempfile.TemporaryDirectory() as d:
         # agreeing pair -> exit 0
@@ -408,7 +459,7 @@ def _selftest():
             rc = main(["--file", good])
         if rc != 0 or "AGREE" not in buf.getvalue():
             print(f"FAIL selftest: an agreeing pair exited {rc}: {buf.getvalue().strip()[:160]}")
-            bad += 1
+            bad.append('case failed')
         # versionName disagrees with version.json -> exit 1
         mixed = os.path.join(d, "mixed.apk")
         b = io.BytesIO()
@@ -421,7 +472,7 @@ def _selftest():
             rc = main(["--file", mixed])
         if rc != 1 or "DISAGREE" not in buf.getvalue():
             print(f"FAIL selftest: a package contradicting itself exited {rc}")
-            bad += 1
+            bad.append('case failed')
         # The floor and derivation rule, planted against a floor file shaped like the real one.
         # the planted floor file installed at the top of this function is the one these cases read
         cases = [
@@ -436,7 +487,7 @@ def _selftest():
             joined = " ".join(lines)
             if got_rc != want or needle not in joined:
                 print(f"FAIL selftest: {name} -> rc {got_rc} ({joined[:140]}), expected {want} with {needle!r}")
-                bad += 1
+                bad.append('case failed')
 
         # no identity documents -> exit 3, never a pass
         empty = os.path.join(d, "empty.apk")
@@ -449,7 +500,30 @@ def _selftest():
             rc = main(["--file", empty])
         if rc != 3:
             print(f"FAIL selftest: an APK with no identity documents exited {rc}, expected 3")
-            bad += 1
+            bad.append('case failed')
+
+    # A wrapper whose payload names another version line is the shell and its content, not a contradiction.
+    rc, _lines = site_parity("https://example.invalid", "")
+    if rc != 3:
+        print("FAIL selftest: parity with no payload build id was not could-not-run"); bad.append("x")
+    d2 = tempfile.mkdtemp()
+    wrap = os.path.join(d2, "wrap.apk")
+    wb = io.BytesIO()
+    with zipfile.ZipFile(wb, "w") as z:
+        # ORION's shape: the payload document carries its own release line and names no product.
+        z.writestr("assets/www/version.json", json.dumps({"version": "0.5.46", "build": "81088467b41c"}))
+        z.writestr("AndroidManifest.xml", build_manifest("0.6.6", 606, package="com.test.wrap"))
+    open(wrap, "wb").write(wb.getvalue())
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = main(["--file", wrap])
+    out = buf.getvalue()
+    if "PAYLOAD LINE" not in out:
+        print("FAIL selftest: a wrapper's payload line was not reported as a payload line"); bad.append("x")
+    if "DISAGREE" in out:
+        print("FAIL selftest: a wrapper's payload line was reported as a contradiction"); bad.append("x")
+    if rc == 1:
+        print("FAIL selftest: a wrapper whose payload names its own line exited 1"); bad.append("x")
 
     if saved_floors is not None:
         globals()["FLOORS"] = saved_floors
@@ -459,8 +533,9 @@ def _selftest():
           "agreeing pair passes; a package whose two documents disagree fails; a package at its recorded "
           "floor passes and one below it fails; a package with no line in the floor file fails rather than "
           "being waved through on a general number; a package whose next release would not derive above "
-          "the code it carries fails; a minor1000 package is measured with its own formula; and an APK with "
-          "no identity is could-not-run rather than a pass")
+          "the code it carries fails; a minor1000 package is measured with its own formula; a wrapper whose "
+          "payload names its own line is a payload line and not a contradiction; parity with no payload "
+          "build is could-not-run; and an APK with no identity is could-not-run rather than a pass")
     return 0
 
 
