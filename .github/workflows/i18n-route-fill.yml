@@ -126,8 +126,11 @@ jobs:
           set -uo pipefail
           args=( "${{ inputs.product }}" "$FILL_DIR" "${{ inputs.kind }}" "${{ inputs.budget_minutes }}" --route "${{ inputs.route }}" )
           if [ -n "${{ inputs.locales }}" ]; then args+=( --locales "${{ inputs.locales }}" ); fi
-          echo "fill: node tools/release/i18n_route_fill.mjs ${args[*]}"
-          node tools/release/i18n_route_fill.mjs "${args[@]}"
+          # Through the wrapper, so every door call this run makes carries a user agent and a product even if the
+          # script's own header line changes: an unnamed client is booked as anonymous, and on 2026-12-21 one
+          # anonymous client was 6,497 neurons nobody could attribute to a product or a person.
+          echo "fill: tools/release/i18n-run.sh --product ${{ inputs.product }} node tools/release/i18n_route_fill.mjs ${args[*]}"
+          bash tools/release/i18n-run.sh --product "${{ inputs.product }}" node tools/release/i18n_route_fill.mjs "${args[@]}"
 
       - name: The product's own check, run on the product's own tree
         # The fleet's bar for a fill is the product's own check-tree, not a count this workflow makes up. NUR's

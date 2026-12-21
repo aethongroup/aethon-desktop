@@ -230,3 +230,25 @@ jobs:
       - name: The same rules run in the lane, before the push
         run: |
           echo "::notice::Run 'bash tools/ci/pre-push-consistency.sh' before you push: it is the same checks this job just ran, and it answers in seconds. On your own machine you can make it a pre-push hook with 'bash tools/ci/install-pre-push-hook.sh'. A lane working in these sandboxes cannot: git is configured there with core.hooksPath=/dev/null on every call, so a hook installed in .git/hooks would never fire."
+
+      - name: The wrapper that names every door call still names them
+        # A client that cannot say who it is cannot be billed to a product. On 2026-12-21 one unnamed client was
+        # 6,497 neurons on the most expensive model, and nobody could say which script spent it. tools/release/
+        # i18n-run.sh names whatever it runs: a Node preload wraps fetch, a Python sitecustomize wraps urllib and
+        # requests, and a run with no --product refuses with 3 before it sends anything.
+        #
+        # This runs the proof, not the claim: a local server records the headers and the test asserts both arrive,
+        # that a script's own product is not overruled, and that a run outside the wrapper is the unnamed case the
+        # wrapper exists to prevent.
+        run: node tools/release/i18n-door-identity.test.mjs
+
+      - name: Which scripts that reach the door still cannot name themselves (report only)
+        # The wrapper makes a call named at run time; it cannot make a file named at rest, and a static checker
+        # cannot see whether a script was run through the wrapper. So this reports and does not fail. Measured
+        # 2026-12-21 at 19a5259: 978 code files read under tools/, 38 of them call the door, 24 set both a user
+        # agent and a product, 5 set one of the two, and 9 set neither. The nine are printed by name on every run,
+        # because a number nobody reads is the same as no number.
+        continue-on-error: true
+        run: |
+          echo "NOT BLOCKING: this lists the files that would be anonymous if run outside tools/release/i18n-run.sh."
+          node tools/release/i18n-door-clients.mjs --dir tools || true

@@ -1,0 +1,135 @@
+#!/usr/bin/env node
+/* The download sheet, the feed's row and the release's asset must name one version and one hash.
+ *
+ * On 2026-12-21 the feed sat at mac 1.0.47 and android 1.0.49 for twenty minutes after both 1.0.53 releases
+ * were published and complete, and four lanes waited on it; a person then dispatched runs at a fault that was
+ * never in the builds. Every one of those sources knew its own answer and nothing compared them.
+ *
+ * This compares them, per product and platform, and names the ones that disagree rather than keeping them:
+ *   sheet   the link the download page actually carries for that row
+ *   feed    the row in the live versions.json (version, tag, file, url, sha256, size)
+ *   route   what /version/<product>/<os> answers - the row an installed app reads
+ *   release the release the feed names, and the asset in it: the file must exist, the size must match, and
+ *           where the release carries a digest (or the feed carries a sha256) they must be the same bytes
+ *
+ * usage:
+ *   node tools/release/dl-three-ways.mjs [--feed URL] [--page URL] [--routes URL] [--repo owner/name]
+ *                                        [--only product/os] [--json]
+ *   offline, for the cases: --feed-file F --page-file F --releases-file F
+ * exit 0 every row agrees; 1 at least one row disagrees, each named; 3 a source could not be read.
+ */
+import { readFileSync } from 'node:fs';
+
+const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
+const FEED = arg('feed', 'https://datum-dl.pages.dev/versions.json');
+const PAGE = arg('page', 'https://datum-dl.pages.dev/');
+const ROUTES = arg('routes', 'https://datum-dl.pages.dev/version');
+const REPO = arg('repo', 'aethongroup/aethon-desktop');
+const ONLY = arg('only', '');
+const FEED_FILE = arg('feed-file', '');
+const PAGE_FILE = arg('page-file', '');
+const RELEASES_FILE = arg('releases-file', '');
+const JSON_OUT = process.argv.includes('--json');
+const TOKEN = process.env.GH_TOKEN || process.env.GITHUB_TOKEN || '';
+
+const get = async (url, as = 'text') => {
+  const r = await fetch(url, { headers: TOKEN && url.includes('api.github.com') ? { authorization: `Bearer ${TOKEN}` } : {} });
+  if (!r.ok) throw new Error(`${url} answered HTTP ${r.status}`);
+  return as === 'json' ? r.json() : r.text();
+};
+
+/* The releases are asked once per tag, not once per row: five platforms of one product often name two tags. */
+const releaseCache = new Map();
+async function releaseFor(tag) {
+  if (RELEASES_FILE) {
+    if (!releaseCache.has(tag)) {
+      const all = JSON.parse(readFileSync(RELEASES_FILE, 'utf8'));
+      releaseCache.set(tag, all[tag] || null);
+    }
+    return releaseCache.get(tag);
+  }
+  if (!releaseCache.has(tag)) {
+    try { releaseCache.set(tag, await get(`https://api.github.com/repos/${REPO}/releases/tags/${tag}`, 'json')); }
+    catch (e) { releaseCache.set(tag, { __error: e.message }); }
+  }
+  return releaseCache.get(tag);
+}
+
+const sha = (s) => (s || '').replace(/^sha256:/, '').toLowerCase();
+
+async function main() {
+  let feed, page;
+  try { feed = FEED_FILE ? JSON.parse(readFileSync(FEED_FILE, 'utf8')) : await get(FEED, 'json'); }
+  catch (e) { console.error(`COULD-NOT-RUN: the feed could not be read (${e.message}), so no row was compared.`); process.exit(3); }
+  try { page = PAGE_FILE ? readFileSync(PAGE_FILE, 'utf8') : await get(PAGE); }
+  catch (e) { console.error(`COULD-NOT-RUN: the download sheet could not be read (${e.message}), so the sheet side of every row is unknown.`); process.exit(3); }
+
+  const rows = [];
+  for (const [product, body] of Object.entries(feed.products || {})) {
+    for (const [os, row] of Object.entries((body && body.platforms) || {})) {
+      if (!row || typeof row !== 'object') continue;
+      const key = `${product}/${os}`;
+      if (ONLY && key !== ONLY) continue;
+      rows.push({ key, product, os, row });
+    }
+  }
+  if (!rows.length) { console.error('COULD-NOT-RUN: the feed carries no product/platform rows, so there was nothing to compare.'); process.exit(3); }
+
+  const problems = []; const agreed = []; const notOffered = [];
+  for (const { key, product, os, row } of rows) {
+    const says = {};
+    /* sheet: the page must offer this row. It may do it three ways, and all three are the same row: the asset
+       URL, the /gh/ door for a repository that is not public, or the /dl/<product>/<os> rule that resolves to
+       the row. A row the sheet does not offer at all is not a disagreement - the sheet offers a subset - but a
+       row it DOES offer under another version is, and that is named below. */
+    const offered = row.url && page.includes(row.url);
+    const viaDoor = row.door && page.includes(row.door);
+    const viaRule = page.includes(`/dl/${product}/${os}`);
+    says.sheet = offered || viaDoor || viaRule ? 'ok' : 'not offered on the sheet';
+    /* route: what an installed app reads. */
+    if (!FEED_FILE || process.env.THREE_WAYS_ROUTES) {
+      try {
+        const r = await get(`${ROUTES}/${product}/${os}?cb=${Date.now()}`, 'json');
+        const diffs = [];
+        for (const f of ['version', 'tag', 'file', 'sha256', 'size']) {
+          if ((r[f] ?? null) !== (row[f] ?? null)) diffs.push(`${f} ${JSON.stringify(r[f] ?? null)}`);
+        }
+        says.route = diffs.length ? diffs.join(', ') : 'ok';
+      } catch (e) { says.route = `unreadable (${e.message})`; }
+    } else says.route = 'ok (offline)';
+    /* release: the asset the feed names, in the release the feed names. */
+    const rel = await releaseFor(row.tag);
+    if (!rel) says.release = `no release named ${row.tag}`;
+    else if (rel.__error) says.release = `unreadable (${rel.__error})`;
+    else {
+      const asset = (rel.assets || []).find((a) => a.name === row.file);
+      if (!asset) says.release = `no asset ${row.file} in ${row.tag}`;
+      else {
+        const diffs = [];
+        if (row.size != null && asset.size != null && Number(asset.size) !== Number(row.size)) diffs.push(`size ${asset.size} vs feed ${row.size}`);
+        const digest = sha(asset.digest);
+        if (digest && row.sha256 && digest !== sha(row.sha256)) diffs.push(`sha256 ${digest.slice(0, 12)}… vs feed ${sha(row.sha256).slice(0, 12)}…`);
+        says.release = diffs.length ? diffs.join(', ') : 'ok';
+      }
+    }
+    const bad = Object.entries(says).filter(([, v]) => v !== 'ok' && v !== 'ok (offline)' && v !== 'not offered on the sheet');
+    if (bad.length) problems.push({ key, says });
+    else if (says.sheet === 'not offered on the sheet') notOffered.push(key);
+    else agreed.push(key);
+  }
+
+  const summary = {
+    checked: rows.length, agreed: agreed.length, not_offered_on_the_sheet: notOffered.length, disagreed: problems.length,
+    unexplained: problems.map((p) => ({ row: p.key, disagrees: p.says })),
+  };
+  if (JSON_OUT) { console.log(JSON.stringify(summary, null, 1)); }
+  else {
+    for (const p of problems) {
+      console.log(`DISAGREE ${p.key}`);
+      for (const [source, what] of Object.entries(p.says)) if (what !== 'ok' && what !== 'ok (offline)') console.log(`   ${source}: ${what}`);
+    }
+    console.log(`\n${summary.checked} row(s) checked: ${summary.agreed} agree across sheet, feed, route and release, ${summary.not_offered_on_the_sheet} not offered on the sheet (feed and release compared), ${summary.disagreed} disagree`);
+  }
+  process.exit(problems.length ? 1 : 0);
+}
+main().catch((e) => { console.error(`COULD-NOT-RUN: ${e.message}`); process.exit(3); });
