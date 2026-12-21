@@ -13,6 +13,9 @@
 #   3  the feed could not be read at all. Red: a blind instrument has not answered the question.
 #   4  the feed is readable and still names an older release. The pointer is behind: not a wrong publish,
 #      and not a finished one. RED by default, because the release exists and nobody can install it yet.
+#   5  the rebuild that writes the feed never got a runner, so the feed was never asked. Also RED - nobody
+#      can install the release yet - but it is a different fact, and it says so: the release is not at
+#      fault and re-running this gate will not help until the queue moves.
 #
 # Case 4 has been both ways, and the current rule is the second one. On 2026-12-16 LUCID 1.10.65's Windows
 # leg went red on lateness while the release was public and correct, so 4 was made green with "published,
@@ -35,6 +38,7 @@ conclusion_for() {
     1) printf 'fail\n' ;;
     3) printf 'blind\n' ;;
     4) printf 'behind\n' ;;
+    5) printf 'queued\n' ;;
     *) printf 'defect\n' ;;
   esac
 }
@@ -50,12 +54,13 @@ if [ "${1:-}" = "--self-test" ]; then
   check fail 1
   check blind 3
   check behind 4
+  check queued 5
   # An exit code nobody planned for is a defect in the tooling, not a result, and it must not pass.
   check defect 2
-  check defect 5
+  check defect 6
   check defect 78
   check defect ''
-  [ "$F" = 0 ] && { echo "self-test: 8 of 8 mappings correct"; exit 0; }
+  [ "$F" = 0 ] && { echo "self-test: 9 of 9 mappings correct"; exit 0; }
   echo "self-test: $F mapping(s) wrong"; exit 1
 fi
 
@@ -102,6 +107,14 @@ case "$conclusion" in
     echo "FAIL: $label - the release is published and the feed still names an older one, so what was just published is not installable yet. This is not done."
     [ -n "$SENT" ] && echo "  the instrument's own line: $SENT"
     echo "::error title=published but not on the route::$label - the feed still names an older release."
+    rm -f "$log"
+    exit 1 ;;
+  queued)
+    SENT=$(grep -E '^QUEUED' "$log" | tail -1)
+    [ -n "$SENT" ] || SENT=$(grep -v '^[[:space:]]*$' "$log" | tail -1)
+    echo "FAIL: $label - the rebuild that writes the feed never got a runner, so the feed was never asked to carry the release. The release is public and its bytes are unchanged; this red is about the queue."
+    [ -n "$SENT" ] && echo "  the instrument's own line: $SENT"
+    echo "::error title=the feed rebuild never ran::$label - the rebuild sat queued for the whole window, so the feed was never asked."
     rm -f "$log"
     exit 1 ;;
   blind)

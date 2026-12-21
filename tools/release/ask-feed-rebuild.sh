@@ -410,6 +410,23 @@ if [ -n "${FEED_TAG:-}" ]; then
       # returns for a pointer that is late, and tools/release/feed-ask-step.sh turns it into a green
       # "published, feed pending". A caller that runs this file directly under `set -e` sees 4 as a failed
       # step, which is why that wrapper exists.
+      # A feed cannot name a release before the rebuild that writes it has run. A rebuild that sat queued
+      # for the whole window is a fact about the queue, not about the release: on 2026-12-21 LUCID
+      # 1.10.109's android gate read "the feed still names an older one" after 900 s while the rebuild's
+      # own page job had not got a runner for 20 minutes. Reporting that as the release's fault is how a
+      # correct publish earns a red nobody can act on, and a red nobody can act on teaches people to
+      # ignore the real one. So say which fact this is: 5, the rebuild never ran.
+      rebuild_state=""
+      if [ -n "${run_id:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ] && command -v gh >/dev/null 2>&1; then
+        rebuild_state=$(gh run view "$run_id" --repo "$GITHUB_REPOSITORY" --json status --jq '.status' 2>/dev/null || true)
+      fi
+      case "$rebuild_state" in
+        queued|requested|waiting|pending)
+          echo "QUEUED: the rebuild that writes this feed never got a runner in ${FEED_WAIT_SECONDS:-900}s (run ${run_url:-$run_id} is '$rebuild_state'), so the feed was never asked to carry $FEED_TAG."
+          echo "      That is a fact about the queue, not about this release: the release is public and its bytes are unchanged."
+          echo "      What the feed does name in that family: $(seen=$(family_seen "$last" "$FEED_TAG"); echo "${seen:-nothing}")"
+          exit 5 ;;
+      esac
       echo "NOT-YET: the feed at $FEED_BASE was readable for ${FEED_WAIT_SECONDS:-900}s and did not carry $FEED_TAG."
       echo "      What it does name in that family: $(seen=$(family_seen "$last" "$FEED_TAG"); echo "${seen:-nothing}")"
       echo "      The release is public, so this is either lateness past the bound or a publisher that yielded."

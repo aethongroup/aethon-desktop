@@ -203,7 +203,22 @@ jobs:
       - name: Record that the release is public, so a cancelled wait can say so
         env:
           TAG: ${{ inputs.tag }}
-        run: echo "PUBLISHED_TAG=$TAG" >> "$GITHUB_ENV"
+        run: |
+          set -uo pipefail
+          echo "PUBLISHED_TAG=$TAG" >> "$GITHUB_ENV"
+          # The line below is written HERE, not by a later step with `if: cancelled()`, because a job
+          # cancelled through the API never evaluates what is left: on 2026-12-21 this job was cancelled
+          # on its feed wait and the step meant to say "the release is public" reads `skipped`, so the run
+          # said nothing at all about a release that was already public. A marker written before the wait
+          # survives the cancellation that the step after it cannot.
+          {
+            echo "### $TAG is public"
+            echo ""
+            echo "This job reached the point where the release and its bytes exist. Anything after this line"
+            echo "that reads cancelled or failed is about the feed wait, not about the release: nothing was"
+            echo "un-shipped, and the bytes under $TAG do not change."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "PUBLISHED AFTER THIS POINT: $TAG is public. A cancellation from here on cuts only the feed wait."
 
       - name: A cancelled wait after a publish says the release is public
         if: cancelled()
