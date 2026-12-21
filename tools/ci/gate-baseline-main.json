@@ -1,6 +1,10 @@
 {
-  "i18n-half-strings": [
-    "0e01cced5029",
-    "bf105033f0bb"
-  ]
+  "_commit": "2bd4f31e7d7e3c84d5587bfed50cfef00b97c622",
+  "_checkout": "partial",
+  "rules": {
+    "i18n-half-strings": [
+      "0e01cced5029",
+      "bf105033f0bb"
+    ]
+  }
 }

@@ -33,10 +33,23 @@ extract() {
 }
 
 if [ "$MODE" = '--record' ]; then
+  # ONLY A FULL CHECKOUT MAY RECORD THE BASELINE. A partial clone lists rules that could not run as if they were
+  # red on main, and once that is a JSON file nobody can tell the difference. record-fold.yml runs it on a full
+  # checkout, which is why the baseline lives there; --allow-partial exists for a deliberate local experiment and
+  # says so in the file it writes.
+  if grep -q '^COULD-NOT-RUN' "$FILE" 2>/dev/null && [ "${ALLOW_PARTIAL:-0}" != "1" ]; then
+    echo "COULD-NOT-RUN: this run measured nothing for at least one rule, so it is not a picture of main and must not become the baseline. Run it where the rules can see what they need (record-fold.yml does), or set ALLOW_PARTIAL=1 to record a partial baseline deliberately - it will say so in the file."
+    exit 3
+  fi
   # ONE KEY PER RULE, ONE HASH PER FAILING INSTANCE. A rule can fire more than once - i18n-half-strings fires
   # once for prism and once for lucid - and two entries with the same key is not a JSON document, it is a file
   # that keeps whichever came last. Measured on the first recording: prism's line was silently dropped.
   tmp=$(mktemp)
+  # THE RECORD SAYS WHICH COMMIT AND WHICH KIND OF CHECKOUT IT CAME FROM. A baseline recorded in a partial clone
+  # lists rules that could not run there as if they were red on main, and a later reader has no way to tell the
+  # difference once it is a JSON file. So the file carries its own provenance: the commit, and whether any rule
+  # reported that it measured nothing.
+  SHA=$(git rev-parse HEAD 2>/dev/null || echo unknown)
   extract "$FILE" | python3 -c '
 import sys, hashlib, json, collections
 d = collections.defaultdict(set)
@@ -44,7 +57,8 @@ for line in sys.stdin:
     name, _, msg = line.rstrip("\n").partition("\t")
     if not name: continue
     d[name].add(hashlib.sha256(msg.encode()).hexdigest()[:12])
-print(json.dumps({k: sorted(v) for k, v in sorted(d.items())}, indent=2))' > "$tmp"
+doc = {"_commit": sys.argv[1], "_checkout": sys.argv[2], "rules": {k: sorted(v) for k, v in sorted(d.items())}}
+print(json.dumps(doc, indent=2))' "$SHA" "$(grep -q '^COULD-NOT-RUN' "$FILE" 2>/dev/null && echo partial || echo full)" > "$tmp"
   if [ -r "$BASE" ] && cmp -s "$tmp" "$BASE"; then
     echo "gate baseline: unchanged ($(grep -c '":' "$BASE" 2>/dev/null || echo 0) red rule(s) on main)"
     rm -f "$tmp"; exit 0
@@ -74,7 +88,7 @@ while IFS=$'\t' read -r name msg; do
   h=$(printf '%s' "$msg" | sha256sum | cut -c1-12)
   was=$(python3 -c '
 import json,sys
-d=json.load(open("tools/ci/gate-baseline-main.json"))
+d=json.load(open("tools/ci/gate-baseline-main.json")).get("rules", {})
 v=d.get(sys.argv[1])
 if v is None: print("")
 elif isinstance(v,list): print("same" if sys.argv[2] in v else "different")
@@ -92,6 +106,16 @@ else: print("same" if v==sys.argv[2] else "different")
   fi
 done < <(extract "$FILE")
 
+# A GATE THAT COULD NOT RUN IS A REFUSAL, IN ITS OWN BUCKET. The three buckets are separate everywhere else, and
+# they stay separate here: a rule that measured nothing in this checkout has not passed, so this push is refused
+# on it - but it is named as COULD-NOT-RUN with the reason the rule itself gave, never as a red.
+blind=$(grep -c '^COULD-NOT-RUN (' "$FILE" 2>/dev/null || true)
+if [ "${blind:-0}" -gt 0 ]; then
+  echo "COULD-NOT-RUN: $blind rule group(s) measured nothing in this checkout, so this push cannot claim them:"
+  grep -A3 '^COULD-NOT-RUN (' "$FILE" | sed 's/^/  /'
+  echo "gate: refused - a rule that could not run here is not a pass. Supply what each line above names (the workflow checks the owning repository out) or push from a full checkout."
+  exit 1
+fi
 if [ "$new" -gt 0 ]; then
   echo "gate: $new rule(s) this change broke, $inherited inherited from main and named above. The push is refused."
   exit 1

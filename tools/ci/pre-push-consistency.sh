@@ -48,17 +48,17 @@ while [ $# -gt 0 ]; do
       printf '%s' "$out" | grep -q '^PASS  a rule that passes' || { echo "self-test FAILED: a passing rule was not reported as passing"; bad=1; }
       printf '%s' "$out" | grep -q '^FAIL  a rule that fails' || { echo "self-test FAILED: a failing rule was not reported as failing"; bad=1; }
       printf '%s' "$out" | grep -q 'the reason, in words' || { echo "self-test FAILED: a rule's own reason was not passed through"; bad=1; }
-      printf '%s' "$out" | grep -q '3 of 4 rule(s) ran and failed' || { echo "self-test FAILED: the count of failures is wrong"; bad=1; }
+      printf '%s' "$out" | grep -q 'FAIL (3)' || { echo "self-test FAILED: the count of failures is wrong"; bad=1; }
       # Scoping: the same rules file, told that the push touches only tools/ci/, must skip the lucid rule
       # and pass. A runner that fails on another lane's red is the thing this flag exists to stop.
       out2=$(RULES_FILE="$d/rules" CHANGED_PATHS="tools/ci/x.sh" bash "$0" --changed 2>&1); rc2=$?
       printf '%s' "$out2" | grep -q '^SKIP  a rule in another lane' || { echo "self-test FAILED: a rule outside the push was not skipped"; bad=1; }
-      printf '%s' "$out2" | grep -q 'Also inherited, not run' || { echo "self-test FAILED: the run did not say what it skipped"; bad=1; }
+      printf '%s' "$out2" | grep -q 'INHERITED (1)' || { echo "self-test FAILED: the run did not say what it skipped"; bad=1; }
       [ "$rc2" -eq 1 ] || { echo "self-test FAILED: a rule inside the push that fails exited $rc2, not 1"; bad=1; }
       # and told the push touches lucid-web/, the same rule runs and its failure counts
       out3=$(RULES_FILE="$d/rules" CHANGED_PATHS="lucid-web/app.js" bash "$0" --changed 2>&1); rc3=$?
       printf '%s' "$out3" | grep -q '^FAIL  a rule in another lane' || { echo "self-test FAILED: a rule inside the push did not run"; bad=1; }
-      printf '%s' "$out3" | grep -q '3 of 4 rule(s) ran and failed' || { echo "self-test FAILED: with the lucid rule in scope the failure count is wrong"; bad=1; }
+      printf '%s' "$out3" | grep -q 'FAIL (3)' || { echo "self-test FAILED: with the lucid rule in scope the failure count is wrong"; bad=1; }
       rm -rf "$d"
       [ "$bad" -eq 0 ] && echo "self-test passed: a passing rule passes, a failing rule fails, a rule's own reason reaches the lane, the count is right, and the run exits 1 so the commit stops, and a rule outside the push is skipped and named rather than failed"
       exit "$bad"
@@ -258,12 +258,21 @@ scope_hit() {
   done
   return 1
 }
-ran=0; failed=0; failed_names=; passed=0; skipped=0; skipped_names=; couldnotrun=0; couldnotrun_names=
+ran=0; failed=0; failed_names=; passed=0; skipped=0; skipped_names=; couldnotrun=0; couldnotrun_names=; externalblind=0; external_names=
 TMP=$(mktemp -d) || { echo "COULD-NOT-RUN: no temp dir"; exit 3; }
 trap 'rm -rf "$TMP"' EXIT
 while IFS= read -r line; do
   case $line in ''|'#'*) continue ;; esac
   split_rule "$line"; name=$R_NAME; cmd=$R_CMD; scope=$R_SCOPE
+  # SOME RULES NEED A TREE THIS REPOSITORY DOES NOT CARRY. build-id asks eon's web tree to name its own id and
+  # generated-copies asks a generator whose node_modules live in another lane's build; a local clone has neither,
+  # and CI supplies both by checking the owning repository out. Their COULD-NOT-RUN is a fact about this checkout,
+  # not about the tree, so it is reported in the same bucket and does not refuse a push made from a partial
+  # clone. Every other rule must be able to run here: a gate that cannot run is a refusal.
+  external=0
+  case $name in
+    build-id*|generated-tree*|generated-copies*|vendored-copies*|derived-copies*|generator-loads*|i18n-*) external=1 ;;
+  esac
   [ -n "$ONLY" ] && case $name in *"$ONLY"*) ;; *) continue ;; esac
   # A rule that measures none of the paths in this push is not this lane's to answer for. It is printed
   # rather than dropped: the inherited red is real, and the next person to touch that tree owns it.
@@ -281,17 +290,28 @@ while IFS= read -r line; do
     printf 'PASS  %s\n' "$name"
   else
     rc=$?
-    failed=$((failed + 1)); failed_names="$failed_names
-  - $name"
     # Exit 3 is this repo's convention for COULD-NOT-RUN: the rule measured nothing (tools/ci/run-verdict.sh,
     # tools/release/ident-offline-executor.py). It is counted apart from a red, and it is not a pass. On
     # 2026-12-19 build-id exited 3 because eon's tree is not in that clone, and the gate printed the rule as
     # a failure with no reason at all - an unmeasured rule wearing a red's clothes.
+    #
+    # IT IS NOT COUNTED AS A FAILURE EITHER. Measured 2026-12-21: this counter was incremented before the exit
+    # code was read, so a rule that could not run appeared in BOTH the failed list and the could-not-run list,
+    # and the summary said "7 of 33 rules ran and failed" when two of the seven had measured nothing. The
+    # buckets are only separate if the counters are.
     if [ "$rc" -eq 3 ]; then
-      couldnotrun=$((couldnotrun + 1)); couldnotrun_names="$couldnotrun_names
+      if [ "$external" = "1" ]; then
+        externalblind=$((externalblind + 1)); external_names="$external_names
   - $name"
-      printf 'COULD-NOT-RUN  %s  (exit 3: the rule checked nothing, so this is not a pass)\n' "$name"
+        printf 'COULD-NOT-RUN  %s  (exit 3: it needs a tree this checkout does not carry; the workflow supplies it)\n' "$name"
+      else
+        couldnotrun=$((couldnotrun + 1)); couldnotrun_names="$couldnotrun_names
+  - $name"
+        printf 'COULD-NOT-RUN  %s  (exit 3: the rule checked nothing, so this is not a pass)\n' "$name"
+      fi
     else
+      failed=$((failed + 1)); failed_names="$failed_names
+  - $name"
       printf 'FAIL  %s\n' "$name"
     fi
     # Every line the rule printed, verbatim and unfiltered. This used to grep for FAIL|Error|error|missing|
@@ -328,13 +348,26 @@ if [ "$ran" -eq 0 ]; then
   fi
   echo "nothing matched --only '$ONLY'"; exit 2
 fi
-if [ "$failed" -gt 0 ]; then
-  printf 'RESULT: %s of %s rule(s) ran and failed (%s passed, %s skipped by scope, %s could not run), and these are the ones the fleet would have caught after the push:%s\n' "$failed" "$ran" "$passed" "$skipped" "$couldnotrun" "$failed_names"
+# THREE BUCKETS, ALWAYS SEPARATE, ALWAYS IN THIS ORDER: FAIL, COULD-NOT-RUN, INHERITED.
+#
+# Measured 2026-12-21: a full run in a partial clone listed seven "reds" and four of them were the clone
+# describing itself - build-id could not find eon's web tree, generated-tree could not find node_modules - and
+# they were printed in one list with the two real ones. A reader has no way to tell "this tree is broken" from
+# "this checkout cannot see that tree", and the build lane spent an evening looking for a cortex defect that
+# did not exist. The rule ran and found something, and the rule could not run here, are different facts.
+if [ "$failed" -gt 0 ] || [ "$couldnotrun" -gt 0 ]; then
+  printf 'RESULT: %s of %s rule(s) ran (%s passed, %s skipped by scope).\n' "$ran" "$ran" "$passed" "$skipped"
+  if [ "$failed" -gt 0 ]; then
+    printf 'FAIL (%s) - the rule ran and found something, and the fleet would catch it after the push:%s\n' "$failed" "$failed_names"
+  fi
   if [ "$couldnotrun" -gt 0 ]; then
-    printf 'Of those, %s measured nothing at all - a COULD-NOT-RUN is not a pass, and each one needs the tree or the tool it names:%s\n' "$couldnotrun" "$couldnotrun_names"
+    printf 'COULD-NOT-RUN (%s) - the rule measured nothing in THIS checkout, which is not the same as a red and is not a pass. Each line below says what it needs:%s\n' "$couldnotrun" "$couldnotrun_names"
+  fi
+  if [ "$externalblind" -gt 0 ]; then
+    printf 'COULD-NOT-RUN-external (%s) - these need a tree from another repository, so this checkout cannot measure them and CI does:%s\n' "$externalblind" "$external_names"
   fi
   if [ "$skipped" -gt 0 ]; then
-    printf 'Also inherited, not run because this push touches none of what they measure (%s):%s\n' "$skipped" "$skipped_names"
+    printf 'INHERITED (%s) - real rules this push does not touch, so they are not answerable by this lane:%s\n' "$skipped" "$skipped_names"
   fi
   echo "Fix the tree, or fix what has to agree with it, then commit. Nothing here needs the network."
   exit 1
