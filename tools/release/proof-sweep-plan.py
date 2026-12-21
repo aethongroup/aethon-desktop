@@ -122,7 +122,7 @@ def plan(rels_by_repo, decl, only='', platform=''):
                 if not digest(a):
                     rows.append(row(key, p['label'], 'mac', 'unparsable', 'the release publishes no sha256 digest for %s and this plan will not guess a hash' % a['name']))
                     continue
-                rows.append(row(key, p['label'], 'mac', 'dispatch', '', tag=rel['tag_name'], asset=a['name'],
+                rows.append(row(key, p['label'], 'mac', 'dispatch', '', repo=repo, tag=rel['tag_name'], asset=a['name'],
                                 sha256=digest(a), version=m.group(1), arch=arch,
                                 runner='macos-15-intel' if arch == 'x64' else 'macos-15', check='launch'))
             elif plat == 'linux':
@@ -155,7 +155,7 @@ def plan(rels_by_repo, decl, only='', platform=''):
                     rows.append(row(key, p['label'], 'linux', 'unparsable', 'the release publishes no sha256 digest for one of the two packages and this plan will not guess a hash'))
                     continue
                 mname = DEB_NAME.match(a_from['name'])
-                rows.append(row(key, p['label'], 'linux', 'dispatch', '',
+                rows.append(row(key, p['label'], 'linux', 'dispatch', '', repo=repo,
                                 from_url=a_from['browser_download_url'], from_sha256=digest(a_from),
                                 from_version=m_from.group(1), to_version=m_to.group(1),
                                 from_version_source=from_src, to_version_source=to_src,
@@ -169,7 +169,7 @@ def plan(rels_by_repo, decl, only='', platform=''):
                 if not digest(a):
                     rows.append(row(key, p['label'], 'windows', 'unparsable', 'the release publishes no sha256 digest for %s and this plan will not guess a hash' % a['name']))
                     continue
-                rows.append(row(key, p['label'], 'windows', 'dispatch', '', asset_url=a['browser_download_url'],
+                rows.append(row(key, p['label'], 'windows', 'dispatch', '', repo=repo, asset_url=a['browser_download_url'],
                                 asset_sha256=digest(a)))
     # An installer nobody declares is the hole this list exists to close: a new product's desktop builds would
     # otherwise publish unproven, and no row would ever say so.

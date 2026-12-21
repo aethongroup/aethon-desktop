@@ -141,6 +141,8 @@ jobs:
     # RELEASE_TOKEN in the Windows leg is a could-not-run that would look like a product with no installer.
     secrets: inherit
     with:
+      # The plan resolved this row against a specific repository; the proof must download from that one.
+      repo: ${{ matrix.repo }}
       tag: ${{ matrix.tag }}
       asset: ${{ matrix.asset }}
       sha256: ${{ matrix.sha256 }}
