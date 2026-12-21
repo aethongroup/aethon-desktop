@@ -31,7 +31,10 @@ const ROOT = process.cwd();
 // needs nothing, with the evidence for that claim.
 const SHIPPING = {
   'cortex/desk-src/updater.cjs': { args: [], handoff: String.raw`applyWindowsUpdate\s*\(`, note: 'CORTEX hands the install to the shared apply-update module, which writes /wait and /S and starts the app again itself' },
-  'forge-desk-src/main.js': { args: ['/S', '--updated'], note: 'same shape; 099c20c' },
+  // FORGE used a spawn of its own until 2026-12-21, and 1.0.54 -> 1.0.55 proved why that is not enough: the
+  // installer started, the app quit 1.2 s later, and the old build was removed with nothing installed in its
+  // place. It now hands the install to the same module CORTEX uses, so it is found by that call.
+  'forge-desk-src/main.js': { args: [], handoff: String.raw`applyWindowsUpdate\s*\(`, note: 'FORGE hands the install to the shared apply-update module, which pauses until this process is gone, runs the installer with /wait and /S, and starts the app again' },
   'sentrix-desk-src/updater.js': { args: ['/S', '--updated'], note: 'IDENT; 93b8513' },
   'lucid-desk-src/main.js': { args: ['/S', '--updated'], note: 'LUCID; the fix is in 1.10.107 onward' },
   // PRISM's handoff is its own launcher, which spawns the installer with no arguments. It is not a bare spawn

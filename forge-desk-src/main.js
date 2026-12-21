@@ -25,6 +25,8 @@ const fs = require('fs');
 const https = require('https');
 const http = require('http');
 const {spawn} = require('child_process');
+// The one apply-update, vendored byte-identical from tools/desktop/shared/apply-update.cjs.
+const {applyWindowsUpdate} = require('./apply-update.cjs');
 const {pathToFileURL} = require('url');
 if (process.env.AETHON_NOGPU === '1') { app.commandLine.appendSwitch('disable-gpu'); app.commandLine.appendSwitch('disable-gpu-compositing'); app.commandLine.appendSwitch('in-process-gpu'); app.disableHardwareAcceleration(); }
 // ---- GPU rescue: a missing or dying GPU must not leave a blank window with no explanation ----
@@ -326,18 +328,28 @@ ipcMain.handle('update:apply', async () => {
       try {
         if (!fs.existsSync(dest)) throw new Error('the downloaded installer is not at ' + dest);
         const st = fs.statSync(dest);
-        forgeUpdateLog('installing ' + dest + ' (' + st.size + ' bytes): spawning it detached');
+        forgeUpdateLog('installing ' + dest + ' (' + st.size + ' bytes): handing it to the shared apply-update command');
         // /S --updated, NOT AN EMPTY ARG LIST. Until now this spawned the installer with no arguments at all:
         // NSIS would open its window and wait for a person, while this process quit 1.2 seconds later. The
         // same defect was measured on LUCID today - "/S alone installs the new build and then leaves nothing
         // running", because electron-builder's NSIS relaunches the app after a silent update only when it is
         // told the update is one. --updated is that flag. One shell, one fix: a product that still spawns its
         // installer bare has this bug.
-        const child = spawn(dest, ['/S', '--updated'], {detached: true, stdio: 'ignore'});
-        if (child && child.pid) forgeUpdateLog('the installer started as pid ' + child.pid + '; quitting so it can replace this build');
-        else forgeUpdateLog('spawn returned no pid for ' + dest + ', so nothing was started');
-        child.unref();
-        setTimeout(() => app.quit(), 1200);
+        // THE SHARED APPLY-UPDATE, NOT A SPAWN OF OUR OWN. Measured 2026-12-21 on 1.0.54 -> 1.0.55: the installer
+        // started as pid 5692, the app quit 1.2 s later, and from the first read after that the install was gone
+        // from every root the resolver looks in - "installed exe now '' (layout none, package '')" for ten
+        // minutes. The old build had been removed and the new one had not landed, because a fire-and-quit spawn
+        // gives the installer no one to wait for and no guarantee this process has released its own .exe.
+        // apply-update.cjs pauses until this process is gone, runs the installer with /wait and /S, and starts
+        // the app again itself. CORTEX has used it since 5.162.18 and its 5.162.20 -> 5.162.21 proof passed;
+        // FORGE never got the copy, which is the whole difference between the two rows.
+        const child = applyWindowsUpdate({
+          installerPath: dest,
+          appPath: process.execPath,
+          log: forgeUpdateLog,
+        });
+        if (!(child && child.pid)) forgeUpdateLog('the apply-update command returned no pid for ' + dest + ', so nothing was started');
+        setTimeout(() => app.quit(), 600);
         return {ok: true, restarting: true};
       } catch (e) {
         const m = String((e && e.message) || e);
