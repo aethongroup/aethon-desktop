@@ -45,6 +45,15 @@ ALSO_READ = ("assets/build-identity.json", "assets/build-stamp.json", "assets/ww
 # A null `build` is allowed only when the document says why. The words are checked, not the intention:
 # "the product packages no web page" is a reason, an empty string is a shrug.
 NULL_BUILD_NEEDS = ("no web", "packages no", "no web page", "no web payload")
+# Names the fleet already uses for the five facts. Read, never required: a document that uses them is not a
+# gap in the package, it is a gap in the writer, and this reader says which.
+ALIASES = {
+    "product": ("app", "feed", "key"),
+    "version": ("versionName", "webVersion", "app_version"),
+    "build": ("pageId", "pageStamp", "stamp", "web_build", "build_id", "buildId"),
+    "commit": ("source_commit", "sourceCommit", "sha", "git_commit", "revision"),
+    "payload": ("payloadId", "payload_id", "payload_build"),
+}
 
 
 def _range(url, start, end):
@@ -104,18 +113,32 @@ def grade(raw, product=None):
         return "NOT-JSON", f"{DOC_NAME} is not JSON ({e})"
     if not isinstance(doc, dict):
         return "NOT-JSON", f"{DOC_NAME} is not an object"
+    # A DOCUMENT THAT CARRIES THE FACT UNDER ANOTHER NAME IS NOT A MISSING FACT. Seven of seventeen
+    # packages were being graded WRONG-NAME for exactly that (2026-12-21: CORTEX, FORGE and Al-Hayat wrote
+    # commit as source_commit, IDENT and PRISM wrote build as pageId), and a table where seven products are
+    # red for one naming habit is a table nobody can act on. The alias is read here, the row says which alias
+    # it came from, and the writer still has one fix to make - which is the difference between mapping a name
+    # and pretending the name is right.
+    # An empty string is not a value: a document that names the fact and leaves it blank is missing the fact.
+    for f in list(FIELDS):
+        if f in doc and doc[f] == "":
+            del doc[f]
+    adopted = {}
+    for f in FIELDS:
+        if f in doc:
+            continue
+        for a in ALIASES.get(f, ()):
+            if a in doc and doc[a] not in (None, ""):
+                doc[f] = doc[a]
+                adopted[f] = a
+                break
     missing = [f for f in FIELDS if f not in doc]
     if missing:
-        # A document that carries the same fact under another name is the failure this schema ends: the
-        # fact is there, the reader cannot find it, and every reader then invents its own key.
-        aliases = {"build": ("pageId", "pageStamp", "stamp", "id", "web_build"),
-                   "commit": ("source_commit", "sourceCommit", "sha"),
-                   "payload": ("payloadId", "payload_id")}
-        renamed = {f: [a for a in aliases.get(f, ()) if a in doc] for f in missing}
+        renamed = {f: [a for a in ALIASES.get(f, ()) if a in doc] for f in missing}
         renamed = {f: v for f, v in renamed.items() if v}
         if renamed:
             return "WRONG-NAME", "missing " + ", ".join(missing) + "; the same fact appears as " + \
-                ", ".join(f"{f}->{v[0]}" for f, v in renamed.items())
+                ", ".join(f"{f}->{v[0]}" for f, v in renamed.items()) + " but carries no value"
         return "FIELD-MISSING", "missing " + ", ".join(missing)
     if doc.get("build") is None:
         note = str(doc.get("note") or "").lower()
@@ -123,7 +146,10 @@ def grade(raw, product=None):
             return "NULL-BUILD-WITHOUT-REASON", "build is null and the document does not say why"
     if product and str(doc.get("product")) != str(product):
         return "PRODUCT-DISAGREES", f"document says {doc.get('product')!r}, row is {product!r}"
-    return "OK", f"{doc.get('product')} {doc.get('version')} build={doc.get('build')}"
+    note = ""
+    if adopted:
+        note = "; read " + ", ".join(f"{f}<{a}" for f, a in adopted.items()) + " - the writer should use the canonical name"
+    return "OK", f"{doc.get('product')} {doc.get('version')} build={doc.get('build')}{note}"
 
 
 def main(argv):
@@ -192,9 +218,15 @@ def _selftest():
         ("no document at all", None, "NO-DOCUMENT"),
         ("not JSON", b"{oops", "NOT-JSON"),
         ("a missing field", json.dumps({k: v for k, v in good.items() if k != "commit"}).encode(), "FIELD-MISSING"),
+        # 2026-12-21: a renamed fact is READ, not failed. Seven of seventeen packages wrote one of the five
+        # facts under another name, and the row now says which alias it came from so the writer's one fix stays
+        # visible. What still fails is an alias that carries no value.
         ("the same fact under another name",
          json.dumps({"product": "x", "version": "1.0.0", "pageId": "vabc1234", "commit": "d", "payload": "p"}).encode(),
-         "WRONG-NAME"),
+         "OK"),
+        ("a canonical name with no value",
+         json.dumps({"product": "x", "version": "1.0.0", "build": "", "commit": "d", "payload": "p"}).encode(),
+         "FIELD-MISSING"),
         ("a null build with no reason",
          json.dumps({**good, "build": None}).encode(), "NULL-BUILD-WITHOUT-REASON"),
         ("a null build that says why",
