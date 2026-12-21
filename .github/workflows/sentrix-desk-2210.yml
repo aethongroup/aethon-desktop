@@ -395,6 +395,7 @@ jobs:
           '@
 
 
+          $env:AETHON_NOGPU = "1"
           # THE HARNESS'S OWN DEPENDENCY IS NOT THE PRODUCT'S VERDICT. langall.js requires ws at its first
           # line, column 38, and no job in this file installed it: run 50891544160 failed three seconds in with
           # MODULE_NOT_FOUND and the step threw "language check failed", which reads as a finding about the app
@@ -407,7 +408,6 @@ jobs:
             Write-Host "COULD-NOT-MEASURE: the language check requires the ws module and it could not be installed, so no language was measured"
             exit 3
           }
-          $env:AETHON_NOGPU = "1"
           node langall.js 2>&1 | Tee-Object -FilePath evidence\lang\log.txt | Select-Object -Last 12
           $code = $LASTEXITCODE
           Get-Process | Where-Object { $_.ProcessName -eq 'Sentrix' } | ForEach-Object { try { $_.Kill() } catch {} }
