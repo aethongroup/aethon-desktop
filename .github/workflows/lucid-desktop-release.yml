@@ -193,6 +193,42 @@ jobs:
           PY
           cat /tmp/expect.json
           bash tools/release/publish-gate.sh --tag "$TAG" --version "$VERSION" --expect /tmp/expect.json --apply
+      # A CANCELLATION AFTER A PUBLISH MUST SAY THE RELEASE IS PUBLIC. Measured on
+      # lucid-desktop-v1.10.108 (run 50816303936): the publish completed at 14:36:03Z, the job was then
+      # cancelled at 14:45:18Z during its feed wait, and the run's own record reads "cancelled" - which to
+      # anyone looking later is indistinguishable from a release that failed, while the surface it describes
+      # was correct. The record disagreeing with the world is the same fault as a verdict naming another run.
+      # So the tag is recorded the moment the publish step returns, and a cancelled job writes the truth about
+      # what was cut.
+      - name: Record that the release is public, so a cancelled wait can say so
+        env:
+          TAG: ${{ inputs.tag }}
+        run: echo "PUBLISHED_TAG=$TAG" >> "$GITHUB_ENV"
+
+      - name: A cancelled wait after a publish says the release is public
+        if: cancelled()
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -uo pipefail
+          if [ -n "${PUBLISHED_TAG:-}" ]; then
+            echo "CANCELLED AFTER PUBLISH: $PUBLISHED_TAG is public. Only this job's feed wait was cut short; the release and its bytes are unaffected."
+            {
+              echo "### $PUBLISHED_TAG is public; this run was cancelled during its feed wait"
+              echo ""
+              echo "The publish completed before the cancellation, so nothing was un-shipped. The only thing"
+              echo "cut short was the wait for the download feed to name it, which the feed watch tracks."
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "CANCELLED BEFORE A PUBLISH WAS RECORDED: this run never recorded a published tag, so read the release itself rather than reading this cancellation as a failed release."
+            {
+              echo "### Cancelled before a publish was recorded"
+              echo ""
+              echo "No published tag was recorded by this run. This cancellation says nothing about the"
+              echo "release either way; check the release and the feed."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       # THE ANNOUNCEMENT AND THE ROUTE ARE ONE ACT, and this is the one job that may make it. Until
       # 2026-12-18 the three legs each asked the feed to name the tag and waited for it - a tag that was a
       # draft until this job ran - so a full-family dispatch could not pass: lucid-desktop-v1.10.73's linux
