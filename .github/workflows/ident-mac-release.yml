@@ -468,10 +468,17 @@ jobs:
           for f in mac/*.dmg; do (cd mac && shasum -a 256 "$(basename $f)" > "$(basename $f).sha256"); done
           cat mac/*.dmg.sha256
           gh release create "$TAG" --draft --repo ${{ github.repository }} --target "$GITHUB_SHA" --title "IDENT macOS $WANT" --notes "IDENT for macOS $WANT, Apple silicon and Intel. Built from the tree at this version by .github/workflows/ident-mac-release.yml, the lane that replaces the per-version mac workflow files. It was built and opened on a CI macOS runner, and it has never been run on a real Mac. A run interrupted by a crash now waits for Resume when it had already sent, written or called something, and a run that only did logic, data or trigger steps still resumes on its own. It is not signed or notarized, so macOS will warn you: right-click the app and choose Open the first time." mac/*.dmg mac/*.dmg.sha256
-          tag_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.sha')
-          printf 'release tag %s resolves to %s; dispatch SHA %s\n' "$TAG" "$tag_sha" "$GITHUB_SHA"
-          if [ "$tag_sha" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the release tag does not name the dispatch commit"
+          # A draft release has no tag yet: GitHub creates the ref when the release is published. So this
+          # step holds the draft to the dispatch commit through the draft's own record, and the tag is
+          # asserted at the end of the publish step, where the ref exists. Asserting the ref here failed
+          # two runs (50764907555, 50765874591) after both dmgs had already been built, opened and
+          # uploaded - the check could never pass on a new tag.
+          gh release view "$TAG" --repo ${{ github.repository }} --json tagName,targetCommitish,isDraft --jq '"draft \(.tagName) target \(.targetCommitish) isDraft \(.isDraft)"'
+          tc=$(gh release view "$TAG" --repo ${{ github.repository }} --json targetCommitish --jq '.targetCommitish')
+          tc_sha=$(git rev-parse --verify "${tc}^{commit}" 2>/dev/null || echo "")
+          printf 'draft %s targets %s (%s); dispatch SHA %s\n' "$TAG" "$tc" "$tc_sha" "$GITHUB_SHA"
+          if [ "$tc_sha" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the draft release targets $tc, not the dispatch commit $GITHUB_SHA"
             exit 1
           fi
           echo "--- the release must carry both dmgs and both sha256 files, by name"
@@ -517,6 +524,16 @@ jobs:
             exit 1
           fi
           echo "published $TAG; isDraft=$STATE"
+          # The tag exists now, because publishing is what creates it. This is the assertion the create
+          # step used to make too early.
+          tag_sha=$(gh api "repos/${{ github.repository }}/git/ref/tags/$TAG" --jq '.object.sha')
+          tag_type=$(gh api "repos/${{ github.repository }}/git/ref/tags/$TAG" --jq '.object.type')
+          if [ "$tag_type" = "tag" ]; then tag_sha=$(gh api "repos/${{ github.repository }}/git/tags/$tag_sha" --jq '.object.sha'); fi
+          printf 'release tag %s resolves to %s; dispatch SHA %s\n' "$TAG" "$tag_sha" "$GITHUB_SHA"
+          if [ "$tag_sha" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the release tag does not name the dispatch commit"
+            exit 1
+          fi
 
       - name: The router must serve this tag, as a field
         # The route's body carries two different things: "tag", the row the feed actually serves, and
