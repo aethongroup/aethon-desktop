@@ -20,7 +20,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: 'One product to sweep (LUCID, PRISM, FERRY, CORTEX, FORGE, IDENT). Empty sweeps all of them.'
+        description: 'One product to sweep (LUCID, PRISM, FERRY, CORTEX, FORGE, IDENT, EON). Empty sweeps all of them.'
         required: false
         default: ''
         type: string
@@ -63,7 +63,8 @@ jobs:
             {"family":"ferry","label":"FERRY"},
             {"family":"cortex-desktop","label":"CORTEX"},
             {"family":"forge-desktop","label":"FORGE"},
-            {"family":"ident","label":"IDENT"}
+            {"family":"ident","label":"IDENT"},
+            {"family":"eon-desktop","label":"EON"}
           ]'
           # IDENT publishes its desktop builds under ident-v<version>, not ident-desktop-v: the sweep
           # asked for a family with zero releases and reported "only 0 published release(s)" as a red

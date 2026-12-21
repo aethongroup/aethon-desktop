@@ -37,6 +37,11 @@ const SHIPPING = {
   // PRISM's handoff is its own launcher, which spawns the installer with no arguments. It is not a bare spawn
   // that was overlooked: PRISM 1.0.147 -> 1.0.149 is PROVEN with it, so its installer installs silently by
   // default, and naming a switch would change a proven path.
+  // The hub shell hands the installer to a generated apply-update.cmd - start "" /wait "<installer>" /S, then it
+  // starts the app itself - and runs that through cmd.exe. Its installer call is not a spawn of an installer
+  // variable, so the handoff is found by the cmd.exe spawn and the switch is asserted below, in the script the
+  // shell writes. This is the shape the per-product shells are being measured against.
+  'tools/desktop/shell/main.js': { args: [], handoff: String.raw`spawn\('cmd\.exe'`, note: 'the hub waits for the installer and relaunches the app itself; its /S lives in the generated apply-update.cmd' },
   'prism/desk-src/main.js': { args: [], handoff: String.raw`launchDetached\s*\(\s*dest\s*\)`, note: 'PRISM 1.0.147 -> 1.0.149 is proven with an empty argument list: this installer installs silently by default' },
 };
 
@@ -116,6 +121,19 @@ for (const hit of found) {
   }
 }
 
+// The hub's switch is in the script it writes, not in the spawn's argument list, so it is asserted on the text
+// that builds the script: `start "" /wait "<installer>" /S` followed by a start of the app.
+{
+  const hub = join(ROOT, 'tools/desktop/shell/main.js');
+  try {
+    const text = readFileSync(hub, 'utf8');
+    const waits = /\/wait/.test(text);
+    const silent = /q\(dest\)\s*\+\s*'\s*\/S'/.test(text) || /\+ ' \/S'/.test(text);
+    if (!waits) problems.push('tools/desktop/shell/main.js writes an installer command with no /wait: it would fire the installer and start the app over a half-replaced install.');
+    if (!silent) problems.push("tools/desktop/shell/main.js writes an installer command without /S: the installer would open its own window and wait for a person.");
+  } catch { /* the hub shell is not in this checkout */ }
+}
+
 for (const rel of Object.keys(SHIPPING)) {
   if (!seen.has(rel)) {
     problems.push(`${rel} is listed as a shipping shell but no installer handoff was found in it. If the shell moved, update this check; if the spawn was removed, remove the entry.`);
@@ -124,7 +142,7 @@ for (const rel of Object.keys(SHIPPING)) {
 
 for (const hit of found) {
   const args = hit.args === null ? 'no argument list' : (hit.args.length ? hit.args.join(', ') : 'no arguments');
-  console.log(`  ${hit.rel}:${hit.line}  ${hit.via === 'launcher' ? 'launchDetached(dest), which spawns with ' : 'spawn('}${args}${hit.via === 'launcher' ? '' : ')'}`);
+  console.log(`  ${hit.rel}:${hit.line}  ${hit.via === 'launcher' ? 'handoff found by its own call, installer spawn uses ' : 'spawn('}${args}${hit.via === 'launcher' ? '' : ')'}`);
 }
 
 if (problems.length) {
