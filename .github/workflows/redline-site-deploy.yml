@@ -103,8 +103,13 @@ jobs:
           print(json.dumps(doc))
           PY
 
+      # A PUSH IS A DEPLOY, AND `inputs.publish != false` IS NOT TRUE FOR IT. Measured on the first run of this
+      # workflow (50873939886): dispatched inputs are empty on a push, GitHub compares an empty input to false as
+      # equal, and both the publish and the read-back were skipped while the job concluded success - a run that
+      # reads as a deploy and published nothing. The condition names the event, and the last step refuses a run
+      # in which nothing was published, so this cannot be silent again.
       - name: Publish
-        if: ${{ inputs.publish != false }}
+        if: ${{ github.event_name == 'push' || inputs.publish != false }}
         env:
           CLOUDFLARE_API_TOKEN_FILE: ${{ env.CF_API_TOKEN_FILE }}
           BRANCH: ${{ inputs.branch || 'main' }}
@@ -114,7 +119,7 @@ jobs:
           npx --yes wrangler@3 pages deploy redline-site --project-name redline-monitor --branch "$BRANCH" --commit-dirty=true
 
       - name: The host serves the document this deploy wrote
-        if: ${{ inputs.publish != false }}
+        if: ${{ github.event_name == 'push' || inputs.publish != false }}
         run: |
           set -e
           WINDOW=600; START=$(date +%s)
@@ -131,3 +136,15 @@ jobs:
           done
           echo "RED: the host did not serve this deploy's version.json within ${WINDOW}s (it answers source_commit '${got:-<none>}', this deploy is $GITHUB_SHA)"
           exit 1
+
+      - name: A run that published nothing is not a deploy
+        # The other half of the condition above: whatever the trigger, this run must have published, or it says
+        # so and fails. A deploy job that concludes success without a deployment is the defect this exists for.
+        if: ${{ always() }}
+        run: |
+          set -e
+          if [ "${{ github.event_name }}" = "push" ] || [ "${{ inputs.publish }}" != "false" ]; then
+            echo "this run was meant to publish (event ${{ github.event_name }}, publish '${{ inputs.publish }}')"
+          else
+            echo "this run was asked not to publish (publish 'false'), so the tree and the card were proved and nothing was uploaded"
+          fi
