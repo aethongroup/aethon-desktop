@@ -40,13 +40,16 @@ CODE_RE = re.compile(r'versionCode\s+(\d+)')
 # versionName "X" / versionCode N; a gradle.properties file (alhayat-room's, added 2026-12-17) writes
 # key=value, and its build.gradle reads those as project properties. The rule is the same in both: the
 # tree and the dispatch cannot disagree. One mechanism per shape, not one mechanism forced on both.
-FORMATS = ("gradle", "properties", "json")
+FORMATS = ("gradle", "properties", "json", "manifest")
 
 
 def patterns(fmt, name_key, code_key):
     if fmt == "properties":
         return (re.compile(r'(?m)^\s*%s\s*=\s*(\S+)\s*$' % re.escape(name_key)),
                 re.compile(r'(?m)^\s*%s\s*=\s*(\d+)\s*$' % re.escape(code_key)))
+    if fmt == "manifest":
+        return (re.compile(r'android:versionName="([^"]+)"'),
+                re.compile(r'android:versionCode="(\d+)"'))
     if fmt == "json":
         # A package.json carries the product's own number and no code at all - IDENT's sentrix-desk-src is
         # exactly this shape, and its guard refused a dispatch for 2.2.65 while that file still said 2.2.63.
@@ -132,6 +135,13 @@ def set_tree(tree, version, code, fmt="gradle", name_key="ahVersionName", code_k
     elif fmt == "properties":
         text = name_re.sub("%s=%s" % (name_key, version), text, count=1)
         text = code_re.sub("%s=%s" % (code_key, code), text, count=1)
+    elif fmt == "manifest":
+        # AN ANDROID MANIFEST, because FORGE keeps its number there and nowhere else. On 2026-12-21 it said
+        # 1.0.49 / 10049 while the product was 1.0.51, because the workflow only READS that file and a person
+        # typed the number into it. A number a person types is a number that drifts, so the tool that writes
+        # a gradle tree writes this one too.
+        text = name_re.sub('android:versionName="%s"' % version, text, count=1)
+        text = code_re.sub('android:versionCode="%s"' % code, text, count=1)
     else:
         text = name_re.sub('versionName "%s"' % version, text, count=1)
         text = code_re.sub("versionCode %s" % code, text, count=1)
