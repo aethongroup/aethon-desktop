@@ -398,8 +398,12 @@ jobs:
           # whole family on 2026-12-21 because CORTEX-macOS-5.162.16-arm64.dmg had no .sha256 beside it.
           # Every other family publishes <file>.sha256; the combined manifest stays because it is what a
           # person reads, but the route reads the per-file one.
+          # The sidecar carries the checksum LINE, not the bare digest: publish-release-asset.sh reads
+          # "<hash>  <name>" pairs and refuses a file with no checksum line in it ("carries no checksum
+          # line, so it describes nothing"). Written from inside dist/ so the name in the line is the name
+          # of the asset, which is what a person comparing a download against it has in front of them.
           for d in dist/*.dmg; do
-            shasum -a 256 "$d" | awk '{print $1}' > "$d.sha256"
+            ( cd dist && shasum -a 256 "$(basename "$d")" > "$(basename "$d").sha256" )
             echo "sidecar: $d.sha256 $(cat "$d.sha256")"
           done
           bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" \
