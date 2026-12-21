@@ -131,6 +131,46 @@ jobs:
             echo "$P: site $SITE, web tree $WEBDIR, desktop $DESKDIR"
           fi
 
+      # A PAYLOAD IS A CLAIM ABOUT WHAT THE SITE SERVES, so the trees it packs are the ones the site was
+      # built from - not main. main moves; the served commit is the only code a person's browser can be
+      # running, and a payload packed from a tree one commit ahead claims a page nobody is being served.
+      # Measured 2026-12-21: prism-payload-v2715 was refused at the freshness check because main's tree
+      # hashed to v76e9376 while the site served vc7d738d - one comment-only commit (2f1c4046b) had landed
+      # after the deploy. The gate was right; the pack should never have been pointed at main.
+      # prism-web-release.yml has done this since it was written (checkout at live version.json's
+      # source_commit, then take tools/ from the run's own commit). This is the same shape: the product's
+      # trees come from the served commit, the tools stay from this run's commit, and both numbers are
+      # printed together so the two are never again a thing a person has to work out from a hash mismatch.
+      - name: The trees are the commit the site serves, not this run's
+        shell: bash
+        run: |
+          set -uo pipefail
+          source "$GITHUB_ENV"
+          if [ -z "${WEBDIR:-}" ] || [ "${WEBDIR}" = "null" ]; then
+            echo "the page comes from another repository at a named ref, so this checkout holds no page tree to move"
+            exit 0
+          fi
+          LIVE=$(curl -fsS --max-time 45 "$SITE/version.json" || true)
+          SERVED_COMMIT=$(printf '%s' "$LIVE" | jq -r '.source_commit // empty' 2>/dev/null || true)
+          SERVED_BUILD=$(printf '%s' "$LIVE" | jq -r '.build // empty' 2>/dev/null || true)
+          RUN_COMMIT="${GITHUB_SHA:-}"
+          if [ -z "$SERVED_COMMIT" ]; then
+            # A site that cannot name its commit is not a licence to pack main: say what was read and stop,
+            # because a payload from an unnamed tree is the provenance hole this step exists to close.
+            echo "COULD-NOT-RUN: $SITE/version.json names no source_commit (read: ${LIVE:-nothing}), so which code the site serves is unknown and the trees were not moved"
+            exit 3
+          fi
+          echo "the site serves build ${SERVED_BUILD:-unknown} at commit $SERVED_COMMIT; this run is at $RUN_COMMIT"
+          git fetch -q --depth=1 origin "$SERVED_COMMIT" 2>/dev/null || git fetch -q origin "$SERVED_COMMIT"
+          for d in "$WEBDIR" "${DESKDIR:-}"; do
+            [ -n "$d" ] || continue
+            git --work-tree=. checkout "$SERVED_COMMIT" -- "$d" || {
+              echo "FAIL: the served commit $SERVED_COMMIT carries no $d, so the tree the site was built from cannot be packed"; exit 1; }
+            echo "packing $d at $SERVED_COMMIT"
+          done
+          echo "PACKED_COMMIT=$SERVED_COMMIT" >> "$GITHUB_ENV"
+          echo "PACKED_BUILD=$SERVED_BUILD" >> "$GITHUB_ENV"
+
       - name: The tag names the tree this payload will hold, and it is derived rather than typed
         shell: bash
         # The tag used to be an input. On 2026-12-15 that cost two payloads and an hour: the site deployed
