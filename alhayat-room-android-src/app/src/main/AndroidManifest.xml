@@ -17,7 +17,7 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 <!-- permissions:end -->
   <uses-feature android:name="android.hardware.microphone" android:required="false"/>
-  <application android:label="الحياة" android:usesCleartextTraffic="true" android:theme="@style/Theme.AlHayat"
+  <application android:label="غرفة الحياة" android:usesCleartextTraffic="true" android:theme="@style/Theme.AlHayat"
                android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher">
     <activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden" android:windowSoftInputMode="adjustResize">
       <intent-filter>
