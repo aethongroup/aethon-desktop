@@ -1,0 +1,81 @@
+name: Download links - the links our own apps carry must answer with the file they claim
+
+# Found 2026-12-21: PRISM's download sheet linked prism-axd.pages.dev/download?os=... and every platform
+# answered 404. Nothing noticed, because the only check that looked at download surfaces measured the hub's page
+# and never the links inside an app's own tree. A dead download link is invisible to every build gate: the build
+# is fine, the page renders, and the person who clicks Download gets a 404.
+#
+# This walks the product trees, takes every link to one of our own hosts, and asks each one for its first byte.
+# A link passes when it answers 200/206 with a file; it fails when it 404s or answers with HTML where a file is
+# claimed. What it cannot measure it names: a link built at runtime, a link that is only a prefix, a host it
+# could not reach, a tree it did not scan. A coverage line that is printed is the difference between a check and
+# a claim.
+#
+# It reports; it does not fix. A dead link belongs to the product lane that owns the sheet.
+
+on:
+  workflow_dispatch:
+    inputs:
+      plant:
+        description: 'none | dead | live. dead must fail this run, live must pass it - the check proved able to bite both ways.'
+        required: false
+        default: 'none'
+        type: string
+      only_planted:
+        description: 'Measure only the planted link, so the planted cases say something about the check rather than about today''s fleet'
+        type: boolean
+        default: false
+  schedule:
+    # Weekly, Monday 06:40 UTC. A link rots when a release is renamed or a host moves, not when the code changes.
+    - cron: '40 6 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: The check's own cases run before it is trusted to check anything
+        run: node tools/release/download-links.mjs --selftest
+      - name: Every link to our own hosts, asked for its first byte
+        id: scan
+        env:
+          PLANT: ${{ inputs.plant }}
+          ONLY: ${{ inputs.only_planted }}
+        run: |
+          set -uo pipefail
+          ARGS=""
+          case "${PLANT:-none}" in
+            none) ;;
+            dead|live) ARGS="--plant $PLANT" ;;
+            *) echo "FAIL: plant must be none, dead or live"; exit 1 ;;
+          esac
+          if [ "${ONLY:-false}" = "true" ]; then ARGS="$ARGS --only-planted"; fi
+          rc=0
+          node tools/release/download-links.mjs $ARGS 2>&1 | tee /tmp/links.txt || rc=${PIPESTATUS[0]}
+          cat /tmp/links.txt >> "$GITHUB_STEP_SUMMARY"
+          mkdir -p ev
+          case "$rc" in
+            0) echo "PASS: every download link answered with the file it claims" > ev/verdict.txt ;;
+            3) echo "COULD-NOT-RUN: nothing could be measured" > ev/verdict.txt ;;
+            *) echo "FAIL: at least one download link did not answer with the file it claims" > ev/verdict.txt ;;
+          esac
+          echo "scan exit $rc"
+          exit "$rc"
+      - name: Say what this run measured and what it did not
+        if: always()
+        run: |
+          set -o pipefail
+          grep -E "^(DEAD|NOT A FILE|RUNTIME)|^download links:|^coverage:|^not covered:" /tmp/links.txt >> "$GITHUB_STEP_SUMMARY" || true
+          cat ev/verdict.txt 2>/dev/null >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: download-links
+          path: |
+            /tmp/links.txt
+            ev/verdict.txt
+          retention-days: 14
