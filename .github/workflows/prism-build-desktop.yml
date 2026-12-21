@@ -171,9 +171,29 @@ jobs:
           # version number read as evidence. sw.js stays the payload's: it carries the cache version the
           # updater path expects, and the page is what a person sees.
           SITE=https://prism-axd.pages.dev
-          curl -fsS --retry 4 --retry-all-errors "$SITE/" -o "$WEB/index.html"
+          # THE PAGE THE PACKAGE CARRIES IS THE PAYLOAD'S OWN, AND THE SERVED PAGE IS A READING BESIDE IT.
+          # Until 2026-12-21 the served page was fetched over the payload's, and the two were then required
+          # to agree - so the check could only pass when the site was already serving the build being
+          # packaged, which is by definition the next deploy. On run 50776077381 it refused a payload packed
+          # from the tree (ve41c407) because the site still served vd120999, and the site could not move
+          # because its gate refuses a version with no installable build behind it: a closed loop, and a
+          # check that compared one output against another output instead of against the source both came
+          # from. The source is the payload, which is built from this tree. The served page is still read,
+          # and printed with both ids, so a package that really is behind is a line in the log rather than
+          # a red that stops the release.
+          curl -fsS --retry 4 --retry-all-errors "$SITE/" -o /tmp/served-index.html \
+            || echo "WARNING: $SITE/ could not be read, so whether the site is behind this payload is unknown (not a verdict on the package)"
           STAMP=$(sed -n 's/.*<meta name="build" content="\([^"]*\)".*/\1/p' "$WEB/index.html" | head -1)
-          test -n "$STAMP" || { echo "FAIL: the fetched page carries no <meta name=\"build\"> stamp, so the package cannot say which site build it holds"; exit 1; }
+          test -n "$STAMP" || { echo "FAIL: the payload's page carries no <meta name=\"build\"> stamp, so the package cannot say which build it holds"; exit 1; }
+          SERVED_STAMP=""
+          if [ -s /tmp/served-index.html ]; then
+            SERVED_STAMP=$(sed -n 's/.*<meta name="build" content="\([^"]*\)".*/\1/p' /tmp/served-index.html | head -1)
+          fi
+          if [ -n "$SERVED_STAMP" ] && [ "$SERVED_STAMP" != "$STAMP" ]; then
+            echo "WARNING: the site serves $SERVED_STAMP and this payload's page is $STAMP - the site is one deploy behind this package, which is the normal state until its own deploy runs. The package carries the payload's page."
+          else
+            echo "the site serves $STAMP, the same build this payload carries"
+          fi
           PAGE_SHA=$(sha256sum "$WEB/index.html" | cut -d' ' -f1)
           PAGE_BYTES=$(stat -c%s "$WEB/index.html")
           echo "fetch: $SITE -> $PAGE_BYTES byte index.html, shell stamp $STAMP, sha256 $PAGE_SHA"
@@ -191,15 +211,14 @@ jobs:
           # disagreement is refused here, named, instead of shipped. Cut the payload from the tree that
           # built the live page; nothing in this repo makes payloads, so this is the only place the two
           # can be compared before they are welded together.
+          # The comparison lives in tools/release/prism-payload-page.sh so its self-test can plant the case it
+          # exists for: a payload whose page is one commit and whose assets are another. Its selftest runs five
+          # cases - a matching payload passes, a two-commit payload refuses, a site serving the same build
+          # prints nothing, a site one deploy behind warns, and a page with no id is COULD-NOT-RUN.
+          bash tools/release/prism-payload-page.sh --payload "$WEB" --served /tmp/served-index.html || exit $?
           PAGE_ID=$(node tools/release/stamp-id.mjs --page "$WEB/index.html") \
-            || { echo "FAIL: the fetched page's stamp '$STAMP' is not a build id"; exit 1; }
-          PAYLOAD_ID=$(node tools/release/stamp-id.mjs --cache-name "$BUILD") \
-            || { echo "FAIL: the payload's cache name '$BUILD' carries no build id"; exit 1; }
-          if [ "$PAGE_ID" != "$PAYLOAD_ID" ]; then
-            echo "FAIL: the live page is build $PAGE_ID and the payload's assets are $PAYLOAD_ID (sw.js CACHE=$BUILD). This package would wrap one build's page over another's files; make the payload from the tree that built $PAGE_ID."
-            exit 1
-          fi
-          echo "payload ok: $NAME, web build $PAGE_ID (fetched page and payload agree), $(find "$WEB" -type f | wc -l) files"
+            || { echo "FAIL: the payload's page stamp '$STAMP' is not a build id"; exit 1; }
+          echo "payload ok: $NAME, web build $PAGE_ID (the payload's page and its own assets agree), $(find "$WEB" -type f | wc -l) files"
           echo "build=$PAGE_ID" >> "$GITHUB_OUTPUT"
           # The id on its own, read by tools/release/stamp-id.mjs so its shape lives in one place. It is
           # computed here, where the repository is checked out, and handed to the publish job: that job has
