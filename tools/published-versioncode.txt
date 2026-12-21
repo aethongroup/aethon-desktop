@@ -30,12 +30,9 @@ com.aethon.almahdy 10032 minor100
 com.aethon.eon 11233 minor100
 com.aethon.lucid 20030 minor1000
 com.aethon.nur 10015 minor100
-# CORTEX ships under the Omniverse applicationId - the id stays, because changing it on Android makes a
-# different app and orphans every install, but the product name has to be findable in the file that governs
-# its numbers: on 2026-12-21 anyone looking for CORTEX here found nothing and concluded it had no floor.
 com.aethon.omniverse 58709 minor100   # CORTEX
 com.aethon.omniverse.full 58708 minor100   # CORTEX, the updater build
-com.aethon.orion 605 minor100
+com.aethon.orion 606 minor100
 com.aethon.stash 10105 minor100
 com.alhayat.room 10558 minor100
 com.datum.alhayat 20714 minor100
