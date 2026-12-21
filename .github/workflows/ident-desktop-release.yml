@@ -343,6 +343,26 @@ jobs:
           du -sb work/dist/win-unpacked | cut -f1 > unpacked.size
           cat unpacked.size
 
+      - name: The app says its own name on its own screen
+        # The installer said Sentrix and the page inside the app still said IDENT: <title>IDENT console</title>
+        # and a first heading of IDENT, read out of a Sentrix build by the updater test (run 50796610493). The
+        # product name is substituted into the packaged copy only - the source keeps IDENT, because the same
+        # source builds IDENT - so neither product wears the other's name on screen.
+        shell: bash
+        run: |
+          set -euo pipefail
+          P="${{ matrix.p }}"
+          if [ "$P" = "IDENT" ]; then echo "this cut is IDENT, so the source's own name is the right one"; exit 0; fi
+          n=0
+          for f in work/public/index.html work/index.html; do
+            [ -f "$f" ] || continue
+            sed -i "s|<title>IDENT console</title>|<title>${P} console</title>|" "$f"
+            sed -i "s|>IDENT<|>${P}<|g" "$f"
+            n=$((n+1))
+          done
+          [ "$n" -gt 0 ] || { echo "FAIL: neither work/public/index.html nor work/index.html exists, so the packaged page could not be renamed and would ship saying IDENT"; exit 1; }
+          grep -q "<title>${P} console</title>" work/public/index.html 2>/dev/null || grep -q "<title>${P} console</title>" work/index.html || { echo "FAIL: the packaged page still does not say ${P}"; exit 1; }
+          echo "the packaged page says ${P}"
       - name: The payload alone, with the same folder (a measurement, not a verdict)
         if: inputs.flake_only != 'true'
         shell: pwsh
@@ -950,7 +970,13 @@ jobs:
           $uniq = @($ev | Sort-Object RecordId -Unique)
           $baseApp = @('payload.exe','${{ matrix.p }}-Payload.exe')
           $baseMod = 'System.dll'; $baseOff = '0x00001581'; $baseCode = '0xc0000005'
-          $known = @(); $other = @()
+          $known = @(); $other = @(); $foreign = @()
+          # ONLY OUR OWN PROCESSES ARE THIS RUN'S VERDICT. On 2026-12-21 the only fault recorded on the runner was
+          # SearchHost.exe in ucrtbase.dll (0xc0000409) - Windows Search crashing on a hosted image, nothing to do
+          # with the app - and this check turned it into "a fault outside the baseline signature ... a different
+          # bug", which fails a cut for the operating system's own background process. Anything whose image is not
+          # ours is named in the log as foreign and cannot decide this step; anything of ours outside the baseline
+          # still fails exactly as before.
           foreach ($e in $uniq) {
             $m = $e.Message
             $app = ([regex]::Match($m, 'Faulting application name: ([^,]+),')).Groups[1].Value.Trim()
@@ -959,7 +985,9 @@ jobs:
             $cod = ([regex]::Match($m, 'Exception code: (0x[0-9a-fA-F]+)')).Groups[1].Value
             $sig = "$app|$mod|$off|$cod"
             Write-Host "=== $($e.TimeCreated) record $($e.RecordId) $sig"
-            if (($baseApp -contains $app) -and $mod -eq $baseMod -and $off -eq $baseOff -and $cod -eq $baseCode) { $known += $sig } else { $other += $sig }
+            $ours = ($baseApp -contains $app) -or ($app -like 'Sentrix*') -or ($app -like 'IDENT*')
+            if (-not $ours) { $foreign += $sig; Write-Host "  (not this app: $app - recorded, cannot decide this run)" }
+            elseif (($baseApp -contains $app) -and $mod -eq $baseMod -and $off -eq $baseOff -and $cod -eq $baseCode) { $known += $sig } else { $other += $sig }
           }
           Write-Host "application error events: $($ev.Count) read, $($uniq.Count) distinct by record id"
           Write-Host "faults inside the baseline signature: $($known.Count) event(s); outside it: $($other.Count) event(s)"
