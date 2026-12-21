@@ -41,7 +41,14 @@ concurrency:
   # sets kept running, which is how the runner pool reached 227 in progress and 53 queued. A build or
   # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
   # deploy that never re-runs leaves the tree ahead of the site.
-  group: ${{ github.workflow }}-${{ github.sha }}-${{ inputs.run_id || 'none' }}
+  #
+  # Changed 2026-12-21: the group is the MEASUREMENT - package, build run and site - not the tree. It was
+  # workflow-sha-run_id, so two parity runs of the same APK on the same tree shared a group whatever they
+  # were pointed at, and a negative control cancelled the real run it was sent to check (50780306080 was
+  # cancelled by 50780343076 at 10:27Z). An instrument must never be able to destroy the measurement it
+  # is controlling: a control differs from the run it controls by what it measures, so the site and the
+  # package are in the key. A true duplicate - same package, same build, same site - still cancels.
+  group: ${{ github.workflow }}-${{ inputs.pkg }}-${{ inputs.run_id }}-${{ inputs.site }}
   cancel-in-progress: true
 jobs:
   parity:
