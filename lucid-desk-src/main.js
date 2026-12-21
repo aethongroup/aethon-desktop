@@ -79,14 +79,30 @@ function createWindow() {
      running and the push that carried the answer arrived before the page had a listener. A row that is only
      correct if an event beats a script is not correct. The current state is pushed again once the page is
      ready, so a listener that arrives late still gets the truth. */
-  win.webContents.on('did-finish-load', () => { try { updLog('window: the page finished loading, pushing the updater state to it'); updPush(); } catch (e) {} });
+  /* Once per window, not once per load: a page that fails and reloads fires this every time, and a log that
+     repeats it fourteen times a second is noise, not evidence. */
+  let finishedLogged = false;
+  win.webContents.on('did-finish-load', () => {
+    try {
+      if (!finishedLogged) { finishedLogged = true; updLog('window: the page finished loading, pushing the updater state to it'); }
+      updPush();
+    } catch (e) {}
+  });
   /* A WINDOW THAT LOADS NOTHING IS A WINDOW A PERSON STARES AT. Until now a failed load was silent: the window
      appeared, drew nothing, and no line anywhere said why. Two launches in a row on the same profile did
      exactly that on run 50801340506, with four processes alive and a blank body. This says why and reloads
      once, and a renderer that dies is recorded rather than inferred from a screenshot. */
+  /* ONE reload, never a loop. Measured on the second-launch rig (run 50816264690): the page failed, the reload
+     was issued, the failed page counted as finished, and the pair repeated about fourteen times a second - a
+     shell burning a core on a blank window. The counter lives for the window, not the page, so a page that
+     cannot load is reported once and left alone. */
+  let reloadsAfterFailure = 0;
   win.webContents.on('did-fail-load', (e, code, desc, url, isMain) => {
     updLog('window: the page failed to load (' + code + ' ' + desc + ') for ' + url + (isMain ? '' : ' (not the main frame)'));
-    if (isMain) setTimeout(() => { try { updLog('window: reloading once after the failed load'); win.webContents.reload(); } catch (er) {} }, 800);
+    if (!isMain) return;
+    if (reloadsAfterFailure >= 1) { updLog('window: it failed again after one reload; not reloading a second time, so this window stays as it is and the log says why'); return; }
+    reloadsAfterFailure += 1;
+    setTimeout(() => { try { updLog('window: reloading once after the failed load'); win.webContents.reload(); } catch (er) {} }, 800);
   });
   win.webContents.on('render-process-gone', (e, d) => updLog('window: the renderer went away: ' + JSON.stringify(d)));
   // First launch after install: use the language picked in the installer wizard (UI is English or Arabic; reply language follows the pick).
