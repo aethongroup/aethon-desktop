@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-21T13:22:17Z
+commit: d12937b44b21fa9b721502474a02766746cd4f47
+branch: main
+reason: the proof sweep reds this fixes (identity sentence, linux package name, linux verdict sentence) belong to this lane; every other red on the tree is another lane and untouched
+rules the gate reported: nothing: the gate reported no failing rule when it was bypassed
