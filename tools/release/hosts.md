@@ -207,7 +207,7 @@ a sixth has one that publishes only when a human dispatches it.
     nur-bpc.pages.dev             nur                2026-12-11T03:38:35Z       22d955e8   ad_hoc
     almahdy-store.pages.dev       almahdy-store      2026-12-11T00:42:10Z       5cb6ef56   ad_hoc
     datum-legal.pages.dev         datum-legal        2026-12-11T01:35:09Z       5330cd16   ad_hoc
-    redline-monitor.pages.dev     redline-monitor    2026-12-09T23:50:26Z       cf749f64   ad_hoc
+    redline-monitor.pages.dev     redline-monitor    2026-12-21T18:56:23Z       47964558   push:redline-site-deploy
     aethonforge.pages.dev         aethonforge        2026-12-11T00:31:50Z       a61374e2   ad_hoc
 
 Three things this table says that the hostnames do not.
@@ -241,3 +241,12 @@ outside the path that records it.
 2026-12-08T14:17:55Z, commit field empty), which is the anonymous-deploy shape tools/ship.sh in the
 ORION tree was changed to refuse: a build id anyone can wear is not an id. The newest one carries
 cf749f64, so the practice improved; the older two are still unattributable.
+
+**Closed 2026-12-21**: redline-monitor now deploys from a committed source. The page as it served was
+fetched into `redline-site/` in aethon-desktop, byte for byte, and `.github/workflows/redline-site-deploy.yml`
+publishes it and writes the site's own version document from the bytes it uploads and the commit they came
+from, then reads the host back and refuses unless it serves that commit. The row above is that deploy:
+commit 47964558, and https://redline-monitor.pages.dev/version.json answers `source_commit` with it. The two
+empty-commit records stay as they are - history, not a state to correct. The card's six platforms now point
+at the hub's own file routes (`https://datum-dl.pages.dev/dl/redline/<os>`, each answering 302 to the current
+file for that platform) with the releases listing kept as the secondary link.
