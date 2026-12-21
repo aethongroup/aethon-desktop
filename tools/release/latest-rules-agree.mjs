@@ -188,6 +188,15 @@ function selfTest() {
   const unread = compareRows(feed, (p, os) => ({ status: 302, tag: tagOfLocation(signed), shape: locationShape(signed) }));
   if (unread.agree.length || unread.behind.length !== 3 || !unread.behind.every((b) => b.shape && !/SECRETVALUE123/.test(b.shape))) failures.push('shape: an unreadable Location must stay behind and carry its sanitized shape, got ' + JSON.stringify(unread.behind));
   if (verdict(unread) !== 1) failures.push('shape: an unreadable Location must still be red');
+  /* WHICH ROWS GET ASKED. The default asks one row per product, so this asserts both that the sample is
+     smaller than the matrix and that it still touches every product - a sample that skipped a product would
+     make that product unproven while the run reported agreement. */
+  const matrix = ['a/windows', 'a/linux', 'a/android', 'b/windows', 'b/mac', 'c/android'];
+  const sampled = sampleKeys(matrix, 'product');
+  if (sampled.length !== 3) failures.push('sample: one row per product over three products asked ' + sampled.length);
+  for (const p of ['a', 'b', 'c']) if (!sampled.some((k) => k.startsWith(p + '/'))) failures.push('sample: product ' + p + ' was not asked at all');
+  if (sampleKeys(matrix, 'all').length !== matrix.length) failures.push('sample: --rows all did not ask every row');
+
   if (failures.length) { for (const f of failures) console.log('self-test FAIL: ' + f); process.exit(1); }
   console.log('self-test: 3 rows agree, a stale rule is named with both tags, an unread edge is could-not-measure and never agreement, a behind row outranks an unmeasured one, a generation that skips the router deploy is RED, a landed deploy that catches up is green, the tag is read out of both the /gh path and the github releases/download path the edge answers, a stale tag behind either is red, and an unknown shape is unreadable');
   process.exit(0);
@@ -230,6 +239,24 @@ async function askEdge(product, os) {
   }
 }
 
+/* WHICH ROWS ARE ASKED. The rules the edge answers /latest from are ONE file, written whole by a router
+   deploy from the feed - so a stale edge is stale for every row, and asking all 300 paths to learn one fact
+   is what put 20,605 unattributable requests into a single hour on 2026-12-21 (aethon-dl, 10:00-11:00Z,
+   300 distinct /latest paths, one HEAD each, every downloads-page run). The default now asks ONE row per
+   product - fifteen questions instead of three hundred - and a product whose rule is missing or wrong still
+   fails, because each product is asked. What a sample cannot see is one platform of one product being wrong
+   while its sibling answers: that is why a sample that finds the edge behind falls back to the full walk, and
+   why --all asks everything for anyone who wants the matrix read in one pass. */
+export function sampleKeys(keys, mode) {
+  if (mode === 'all') return keys.slice();
+  const first = new Map();
+  for (const k of keys) {
+    const product = k.slice(0, k.indexOf('/'));
+    if (!first.has(product)) first.set(product, k);
+  }
+  return [...first.values()];
+}
+
 let feed;
 try { feed = await readFeed(); } catch (e) {
   console.log('COULD-NOT-RUN: the feed could not be read (' + String((e && e.message) || e) + '), so no row was compared.');
@@ -243,22 +270,51 @@ for (const product of Object.keys(feed.products || {})) {
   const platforms = (feed.products[product] && feed.products[product].platforms) || {};
   for (const os of PLATFORMS) if (platforms[os] && platforms[os].tag) keys.push(product + '/' + os);
 }
-const prefetched = {};
-for (const k of keys) {
-  const cut = k.indexOf('/');
-  prefetched[k] = await askEdge(k.slice(0, cut), k.slice(cut + 1));
+const MODE = opt('rows', 'product');            // 'product' (one row each) or 'all' (the matrix)
+async function askKeys(list) {
+  const got = {};
+  for (const k of list) {
+    const cut = k.indexOf('/');
+    got[k] = await askEdge(k.slice(0, cut), k.slice(cut + 1));
+  }
+  return got;
 }
-const counts = compareRows(feed, (product, os) => prefetched[product + '/' + os] || { couldNotMeasure: true, reason: 'this row was not asked' });
+let asked = sampleKeys(keys, MODE);
+let prefetched = await askKeys(asked);
+/* The comparison runs over the rows that were ASKED, not over the whole feed. A row nobody asked is not a
+   could-not-measure - it is a row this run did not take on - and counting it as one would turn the sample
+   into a permanent exit 3, which is the shape of a gate that everybody learns to ignore. */
+const askedFeed = (list) => {
+  const out = { products: {} };
+  for (const k of list) {
+    const cut = k.indexOf('/');
+    const product = k.slice(0, cut), os = k.slice(cut + 1);
+    out.products[product] = out.products[product] || { platforms: {} };
+    out.products[product].platforms[os] = feed.products[product].platforms[os];
+  }
+  return out;
+};
+const compare = () => compareRows(askedFeed(asked), (product, os) => prefetched[product + '/' + os] || { couldNotMeasure: true, reason: 'this row was asked and got no answer' });
+let counts = compare();
+/* A sample that finds the edge behind is the case where the matrix is worth reading: the full walk names
+   every row rather than one, and it only happens when something is wrong. */
+if (counts.behind.length && MODE !== 'all' && asked.length < keys.length) {
+  console.log(`the sample found the edge behind on ${counts.behind.length} row(s), so every row is being asked to name them all`);
+  asked = keys.slice();
+  prefetched = await askKeys(asked);
+  counts = compare();
+}
 const code = verdict(counts);
+const askedNote = `${asked.length} of ${keys.length} row(s) asked (${MODE === 'all' ? 'every row' : 'one row per product'})`;
 
 if (process.argv.includes('--json')) {
-  console.log(JSON.stringify({ feed: FEED, router: ROUTER, verdict: code, agree: counts.agree.length, behind: counts.behind, unmeasured: counts.unmeasured }, null, 2));
+  console.log(JSON.stringify({ feed: FEED, router: ROUTER, verdict: code, rows_asked: asked.length, rows_total: keys.length, mode: MODE, agree: counts.agree.length, behind: counts.behind, unmeasured: counts.unmeasured }, null, 2));
 } else {
   for (const b of counts.behind) console.log(`BEHIND: ${b.row} - the feed states ${b.feed_tag}, the edge answers ${b.edge_tag || 'nothing'} (HTTP ${b.status})${b.edge_tag ? '' : '; Location shape: ' + b.shape}`);
   const shapes = {};
   for (const b of counts.behind) if (!b.edge_tag) shapes[b.shape] = (shapes[b.shape] || 0) + 1;
   for (const k of Object.keys(shapes)) console.log(`unreadable Location shape: ${shapes[k]} row(s) answered ${k}`);
   for (const u of counts.unmeasured) console.log(`COULD-NOT-MEASURE: ${u.row} - ${u.reason}`);
-  console.log(`${counts.agree.length} row(s) agree, ${counts.behind.length} behind, ${counts.unmeasured.length} not measured`);
+  console.log(`${counts.agree.length} row(s) agree, ${counts.behind.length} behind, ${counts.unmeasured.length} not measured - ${askedNote}`);
 }
 process.exit(code);
