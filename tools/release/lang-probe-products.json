@@ -1,0 +1,82 @@
+{
+  "_note": [
+    "One probe, one config: which products can have their language claim measured today, and what a probe needs",
+    "to run against each. tools/qa/lang-probe.js is the probe and it is already parameterised; this file is the",
+    "only thing that was missing. tools/release/lang-probe-run.py reads it, and .github/workflows/lang-probe.yml",
+    "runs one job per pointed product.",
+    "A product with pointed=false is NAMED in every run as UNMEASURED, with the reason. That is the whole point:",
+    "the audit's row 21 is '98 languages, every one works' being a count of packs rather than of behaviour, and a",
+    "product silently missing from a green table is how that count stayed unchallenged. Do not delete an entry to",
+    "make the list look finished - fill in what it needs.",
+    "The claim a pointed entry proves: the app is switched to a locale, the window reloads, and the page's own",
+    "lang attribute and its first visible text come from that locale's pack. It fails when the pack is fetched and",
+    "the interface stays English, which is the bug that nothing else catches."
+  ],
+  "products": [
+    {
+      "label": "LUCID",
+      "pointed": true,
+      "payload_tag": "lucid-payload-v63",
+      "payload_asset": "lucid-desktop-v63.tar.gz",
+      "payload_sha256": "b74cb4324e36d152cbeb5d1d27f6de17900600579a49dfedabd861d8f5dff5de",
+      "app_dir": "work",
+      "pack": "www/l/de-DE.js",
+      "storage_key": "lucid.v1",
+      "storage_value": "{\"lang\":\"de-DE\"}",
+      "root": "#app",
+      "lang_attr": "de-DE",
+      "dir": "ltr",
+      "_why_pointed": "It is the only product with a real Electron window harness in CI today, and the probe has been seen red on this exact payload (2026-12-06: stored de-DE, page stayed lang=en)."
+    },
+    {
+      "label": "IDENT",
+      "pointed": false,
+      "needs": "its desk payload and the storage key its settings screen writes; the desk app builds both IDENT and its variants from one source, so one config covers it"
+    },
+    {
+      "label": "PRISM",
+      "pointed": false,
+      "needs": "its desk payload and the key app/i18n/<locale>.json is read under"
+    },
+    {
+      "label": "CORTEX",
+      "pointed": false,
+      "needs": "its desk payload; CORTEX ships its own web tree rather than a payload tarball, so the probe needs the tree's pack path"
+    },
+    {
+      "label": "EON",
+      "pointed": false,
+      "needs": "its desk payload and its pack path"
+    },
+    {
+      "label": "FORGE",
+      "pointed": false,
+      "needs": "its desk payload and its pack path"
+    },
+    {
+      "label": "NUR",
+      "pointed": false,
+      "needs": "its desk payload and its pack path"
+    },
+    {
+      "label": "ORION",
+      "pointed": false,
+      "needs": "its desk payload and its pack path"
+    },
+    {
+      "label": "ALMAHDY",
+      "pointed": false,
+      "needs": "its Android payload; the probe drives a window, so this needs either a desk build or the CDP mode against the app"
+    },
+    {
+      "label": "DATUM TV",
+      "pointed": false,
+      "needs": "a web tree rather than a desktop payload, so the probe would attach over CDP to a served page"
+    },
+    {
+      "label": "DATUM hub",
+      "pointed": false,
+      "needs": "its payload from aethongroup/datum-hub, which is a different repository"
+    }
+  ]
+}

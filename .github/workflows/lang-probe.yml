@@ -1,0 +1,153 @@
+name: Language probe - a stored language must reach the screen
+
+# Audit row 21, written once. The claim is "98 languages, every one works", and until today the only evidence
+# was one hand measurement on 2026-12-06: tools/qa/lang-probe.js had zero callers in 535 workflows. The probe
+# itself is fine and already parameterised - what was missing was one place saying which products it can be
+# pointed at, and one saying which it cannot.
+#
+# So this workflow reads tools/release/lang-probe-products.json and runs one job per pointed product, in the
+# same shape as the install sweep: a plan job that emits the matrix, a job per row, and a summary that refuses
+# to be green when nothing was measured. A product that is not pointed is NAMED in the summary with what it
+# needs - a product silently absent from a green table is how "98 languages" stayed a count of packs.
+#
+# The planted red: dispatch with planted_red=true and the probe stores the language under a key the app never
+# reads, so the page must stay English and the probe must fail. A probe nobody has watched fail is a receipt.
+
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'One product label, e.g. LUCID. Empty means every pointed product.'
+        required: false
+        default: ''
+      planted_red:
+        description: 'Store the language under a key the app never reads, so the probe MUST fail. Proves the probe can see the bug.'
+        type: boolean
+        default: false
+  schedule:
+    # Weekly, Monday 06:10 UTC. The pack set changes with every payload, and a language that stops reaching the
+    # screen is silent: the request returns 200 and the interface stays English.
+    - cron: '10 6 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      matrix: ${{ steps.pick.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The config is readable and every unpointed product says what it needs
+        run: |
+          set -o pipefail
+          rc=0
+          python3 tools/release/lang-probe-run.py --selftest 2>&1 | tee /tmp/lp-selftest.txt || rc=$?
+          bash tools/release/gate-exit.sh "the language probe config's own cases" "$rc" /tmp/lp-selftest.txt
+      - name: Which products can be measured today, and which cannot
+        id: pick
+        env:
+          ONLY: ${{ inputs.only }}
+        run: |
+          set -euo pipefail
+          python3 tools/release/lang-probe-run.py --unmeasured | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 tools/release/lang-probe-run.py --matrix > /tmp/lp-matrix.json
+          python3 - "$ONLY" <<'PY' > /tmp/lp-matrix-filtered.json
+          import json, sys
+          only = (sys.argv[1] or '').strip().lower()
+          rows = json.load(open('/tmp/lp-matrix.json'))
+          if only:
+              rows = [r for r in rows if r['label'].lower() == only]
+              if not rows:
+                  print('[]'); raise SystemExit
+          json.dump(rows, sys.stdout)
+          PY
+          printf 'matrix=%s\n' "$(cat /tmp/lp-matrix-filtered.json)" >> "$GITHUB_OUTPUT"
+
+  probe:
+    needs: plan
+    if: needs.plan.outputs.matrix != '[]' && needs.plan.outputs.matrix != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.plan.outputs.matrix) }}
+    # The one product with a real Electron window harness in CI runs on windows-latest, because that runner has
+    # a display; the probe drives the product's own window, so it goes where the window can exist.
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: The payload this row was pointed at, and nothing else
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          rm -rf /tmp/pl work && mkdir -p /tmp/pl work
+          gh release download "${{ matrix.payload_tag }}" --repo "${{ matrix.repo || github.repository }}" \
+            --pattern "${{ matrix.payload_asset }}" --dir /tmp/pl --clobber || { echo "FAIL: the release ${{ matrix.payload_tag }} carries no ${{ matrix.payload_asset }}"; exit 1; }
+          got="$(sha256sum "/tmp/pl/${{ matrix.payload_asset }}" | cut -d' ' -f1)"
+          [ "$got" = "${{ matrix.payload_sha256 }}" ] || { echo "FAIL: the payload is $got, not the one this row names"; exit 1; }
+          tar xzf "/tmp/pl/${{ matrix.payload_asset }}" -C work
+          echo "payload verified: ${{ matrix.payload_asset }} sha256 $got"
+      - name: Install the app's own dependencies
+        shell: bash
+        run: cd work && npm install
+      - name: The stored language reaches the screen
+        shell: bash
+        env:
+          PLANTED: ${{ inputs.planted_red }}
+        run: |
+          set -uo pipefail
+          mkdir -p work/qa && cp tools/qa/lang-probe.js work/qa/lang-probe.js
+          KEY="${{ matrix.storage_key }}"
+          if [ "${PLANTED:-false}" = "true" ]; then
+            KEY="planted.key.nothing.reads"
+            echo "PLANTED RED: the language is stored under $KEY, which the app never reads, so the page must stay English and this probe must fail."
+          fi
+          cd work
+          PACK="${{ matrix.pack }}"
+          if [ ! -f "$PACK" ]; then
+            echo "COULD-NOT-RUN: this payload carries no $PACK, so the probe has no pack to render and nothing about the languages was measured"
+            exit 3
+          fi
+          rc=0
+          node_modules/.bin/electron qa/lang-probe.js --key "$KEY" --value '${{ matrix.storage_value }}' \
+            --pack "$PACK" --root '${{ matrix.root }}' --lang-attr '${{ matrix.lang_attr }}' --dir '${{ matrix.dir }}' \
+            > lang-probe.log 2>&1 || rc=$?
+          cat lang-probe.log
+          mkdir -p ../ev
+          case "$rc" in
+            0) echo "PASS: the pack reached the screen and the document named the locale" | tee ../ev/verdict.txt ;;
+            3) echo "COULD-NOT-RUN: the probe could not open a window on this runner, so it measured nothing" | tee ../ev/verdict.txt; exit 3 ;;
+            *) echo "FAIL: the pack did not reach the screen (probe exit $rc) - the interface stayed in English or the direction was wrong" | tee ../ev/verdict.txt; exit 1 ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lang-probe-${{ matrix.label }}
+          path: |
+            work/lang-probe.log
+            ev/verdict.txt
+          retention-days: 3
+
+  summary:
+    needs: [plan, probe]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read back what this run measured, and what it did not
+        run: |
+          set -o pipefail
+          python3 tools/release/lang-probe-run.py --unmeasured | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Probe verdict: ${{ needs.probe.result }}" >> "$GITHUB_STEP_SUMMARY"
+          case "${{ needs.probe.result }}" in
+            success) echo "PASS: every pointed product's language pack reached the screen"; exit 0 ;;
+            skipped) echo "COULD-NOT-RUN: no pointed product matched, so no language claim was measured"; exit 3 ;;
+            *) echo "FAIL: at least one pointed product's language pack did not reach the screen"; exit 1 ;;
+          esac
