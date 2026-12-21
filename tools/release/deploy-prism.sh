@@ -541,9 +541,14 @@ if [ "$_liveb" = "$B" ]; then
         echo "no-op: the site already publishes $B at version $PV and prism-web-$B is published, and every generated file this tree carries is live; nothing was deployed and no row was added"
         exit 0
       fi
+    else
+      # The unreleased case, kept as its own branch: on 2026-12-21 these two lines sat after the inner
+      # if instead of in an else, so the "upload anyway" decision above was overwritten by SKIP_UPLOAD=1
+      # one line later and the deploy printed "skipped: the site already serves these exact bytes" while
+      # the packs were still missing. The log said both things and only one of them was true.
+      echo "the site already serves $B but prism-web-$B was never published; skipping the upload and publishing the row for bytes that are already live"
+      SKIP_UPLOAD=1
     fi
-    echo "the site already serves $B but prism-web-$B was never published; skipping the upload and publishing the row for bytes that are already live"
-    SKIP_UPLOAD=1
   fi
 fi
 case "$_liveb" in
