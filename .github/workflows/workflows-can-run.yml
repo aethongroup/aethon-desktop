@@ -75,6 +75,19 @@ jobs:
             echo "FAIL: the checker accepted a joined '- name:' that GitHub would refuse"; exit 1
           fi
           echo "PASS: the checker refuses the shape that produced a zero-job run"
+      - name: The matrix rule can go red
+        # The rule that would have caught the 2026-12-21 sweep: a job-level if that reads the matrix
+        # context. That file parsed as YAML, so the shape check passed it, and GitHub answered every push
+        # with a run named after the file and no job in it - five of them. A rule nobody has seen refuse
+        # the real shape is a rule that may not be looking at it.
+        run: |
+          set -e
+          tmp=$(mktemp -d)
+          printf 'name: planted\non: push\njobs:\n  a:\n    if: matrix.label == A\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        include:\n          - label: A\n    steps:\n      - run: echo hi\n' > "$tmp/planted.yml"
+          if python3 tools/ci/check-workflows.py "$tmp/planted.yml" >/dev/null 2>&1; then
+            echo "FAIL: the checker accepted a job-level if that reads the matrix context"; exit 1
+          fi
+          echo "PASS: the checker refuses the shape that produced five zero-job runs"
       - name: The tree-wipe rule can go red
         # The rule that stops a step from following `git rm -rf .`. It has to refuse the planted case, or it is a
         # rule nobody has seen work - and the case it protects against cost a twelve-minute Windows build on
