@@ -131,8 +131,17 @@ def main():
         return 3
     EXPECTED = [p.upper() for p in sorted(feed_rows) if p not in NOT_ON_PAGE]
     SLUG.clear(); SLUG.update({p: p for p in feed_rows})
+    # The arithmetic has to close: on 2026-12-21 this line read "12 of 16 ... | 5 excluded", which sums to
+    # 17 because datum-tv was still named as excluded after its only build row was withheld. A count that
+    # does not add up is how a reader stops trusting the line, and this line is the one the verdict rests
+    # on. Exclusions are counted against the products that actually carry build rows, and an excluded
+    # product with no build row today is named rather than folded into a number it is not part of.
+    excluded_with_rows = sorted(p for p in NOT_ON_PAGE if p in feed_rows)
+    excluded_without_rows = sorted(p for p in NOT_ON_PAGE if p not in feed_rows)
     print(f"EXPECTED: {len(EXPECTED)} of {len(feed_rows)} feed product(s) must have a page row | "
-          f"{len(NOT_ON_PAGE)} excluded with a reason")
+          f"{len(excluded_with_rows)} of those {len(feed_rows)} excluded with a reason"
+          + (f" | {len(excluded_without_rows)} excluded product(s) carry no build row today: "
+             f"{', '.join(excluded_without_rows)}" if excluded_without_rows else ""))
     # WHAT THIS CHECK DOES NOT COVER, SAID OUT LOUD. On 2026-12-20 it was green while the served page still
     # carried the retired Al-Hayat 2.7.14 APK and the 2.6.24 desktop set - because "alhayat" is one of the
     # excluded keys, so the page row it kept was never in the expected set and its absence was never in
