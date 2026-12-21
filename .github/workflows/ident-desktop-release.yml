@@ -127,7 +127,12 @@ jobs:
         # that already sent an email must not be resumed on its own after a crash, and the guard is only worth
         # having if it is red on that case. The first case in the file is the defect itself.
         shell: bash
-        run: node sentrix-desk-src/test-auto-resume.js
+        run: |
+          node sentrix-desk-src/test-auto-resume.js
+          # The rename of this product's app from IDENT to Sentrix is a migration, and this is the unit that proves
+          # nobody loses their state when it happens: a directory written under the old name is carried forward, a
+          # second run never overwrites newer state, and nothing is deleted.
+          node sentrix-desk-src/test-userdata-migration.js
       - name: Every generated copy in the tree equals what its generator produces
         # Four generated copies fell behind their source on 14 December - the web tree's id, the desk's
         # console page, the phone page and CORTEX's pair - and one of them shipped: 2.2.44 carried an

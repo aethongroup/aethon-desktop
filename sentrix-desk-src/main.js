@@ -22,6 +22,24 @@ try {
 } catch (e) { /* nothing here may stop the app from starting */ }
 // IDENT Desktop: runs the full IDENT engine locally (own database, webhooks, cron) and opens the console.
 const { app, dialog } = require('electron');
+/* BEFORE ANYTHING READS A PATH. This tree was built as productName IDENT for every release so far, so every
+   install of it wrote its state under the IDENT name. The moment the product is renamed to Sentrix that
+   directory is not where the app looks, and an update that comes up empty reads as "it deleted my data".
+   `to` is the app's own name, so this is a no-op on any build that is still called IDENT and starts working
+   the moment the name changes - there is no flag to remember to flip. See migrate-userdata.js for why it
+   copies rather than renames, and for the one thing it deliberately does not move (the install folder). */
+try {
+  require('./migrate-userdata').migrate({
+    appData: app.getPath('appData'),
+    from: 'IDENT',
+    to: app.getName(),
+    log: (m) => { try { process.stderr.write('[sentrix] ' + m + '\n'); } catch (_) {} }
+  });
+} catch (e) {
+  // A migration that throws must not stop the app from starting: the old directory is still there and the
+  // next launch tries again.
+  try { process.stderr.write('[sentrix] userdata migration failed: ' + String((e && e.message) || e) + '\n'); } catch (_) {}
+}
 const { createShell } = require('./shell');
 const { spawn, execFileSync } = require('child_process');
 const path = require('path'), http = require('http'), net = require('net'), fs = require('fs');
