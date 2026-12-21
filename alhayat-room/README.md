@@ -62,3 +62,15 @@ deployed origin.
 - Progress, the place in each section, and the picture live on the account. The device keeps a copy and
   paints from it; the server wins on conflict.
 - Every number on screen is read from real state. Nothing is faked for a screenshot.
+
+## A push to this directory is a deploy, and the version is the number the app should carry
+
+`alhayat-room-web-deploy.yml` runs on a push that touches `alhayat-room/**`. After the deploy it reads
+back the live page, then dispatches the Android cut from the version in `alhayat-room/app/version.json`.
+A release for that version already being public stops the cut and prints why, so an ordinary push costs
+a deploy and one line.
+
+The rule that follows from it, and the one to read before editing anything here: **a page change that
+should not cut a new app must not move the version, and a page change that should cut one must move it.**
+The version in `alhayat-room/app/version.json` is the number the APK will carry, so it is not a label for
+the page alone - it is the pair's number.
