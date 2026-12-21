@@ -3080,7 +3080,12 @@ function wire() {
   window.addEventListener('online', () => { $('#netBanner').hidden = true; renderMain(); });
   window.addEventListener('offline', () => { $('#netBanner').hidden = false; });
 
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  /* NOT ON file://. The desktop shell loads this page from app.asar, and a service worker registered there
+     controls the NEXT navigation with a cache that holds nothing, so the second launch of the app opened onto
+     a blank document: no sidebar, no row, an empty window with four processes behind it. Measured on
+     LUCID-1.10.106 in the mac proof, run 50811994108, state 4. A worker has no job over file:// anyway - there
+     is no network to serve from - so it is registered only where there is one. */
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
 /* ================= v34: Code Canvas + file comparison ================= */

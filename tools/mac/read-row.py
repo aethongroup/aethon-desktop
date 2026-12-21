@@ -34,7 +34,20 @@ EXPR = r"""
   const cs = row ? getComputedStyle(row) : null;
   const r = row ? row.getBoundingClientRect() : null;
   const sr = side ? side.getBoundingClientRect() : null;
+  let sw = null, cacheKeys = null;
+  try {
+    sw = navigator.serviceWorker ? { supported: true, controller: !!(navigator.serviceWorker.controller),
+      controllerUrl: navigator.serviceWorker.controller ? navigator.serviceWorker.controller.scriptURL : null } : { supported: false };
+    if (window.caches) cacheKeys = await caches.keys();
+  } catch (e) { sw = { error: String((e && e.message) || e) }; }
   return JSON.stringify({
+    protocol: location.protocol,
+    readyState: document.readyState,
+    htmlLength: document.documentElement ? document.documentElement.outerHTML.length : 0,
+    bodyLength: document.body ? document.body.innerHTML.length : 0,
+    title: document.title,
+    serviceWorker: sw,
+    caches: cacheKeys,
     bridge: !!U,
     stateError: err,
     state: st,
@@ -95,6 +108,9 @@ def main():
         print('COULD-NOT-RUN: the page returned no reading: %r' % (val,))
         return 3
     d = json.loads(val)
+    print('page: protocol=%s readyState=%s title=%r html=%d bytes body=%d bytes' % (d.get('protocol'), d.get('readyState'), d.get('title'), d.get('htmlLength') or 0, d.get('bodyLength') or 0))
+    print('service worker: %s' % json.dumps(d.get('serviceWorker'), ensure_ascii=False))
+    print('cache keys: %s' % json.dumps(d.get('caches'), ensure_ascii=False))
     print('bridge present: %s' % d['bridge'])
     print('updater state: %s' % json.dumps(d['state'], ensure_ascii=False))
     if d.get('stateError'):

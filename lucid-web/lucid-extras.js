@@ -400,6 +400,13 @@
 (function () {
   var U = window.aethonDesktop && window.aethonDesktop.update;
   if (!U) return;
+  /* ITS OWN TRANSLATOR. This file has two other IIFEs and each declares tt inside itself; this one did not,
+     so tt('Version') threw a ReferenceError on the very first paint. The promise chain caught it and the
+     re-ask's catch swallowed it, and the row sat in the document empty and hidden through three releases
+     while every reading said the updater knew the version. Found by running the page in a real browser
+     against a stand-in bridge that answers exactly what the app answers: cbErr "tt is not defined", and with
+     this one function added the same stand-in paints "Version 1.10.107". */
+  function tt(s) { try { return (typeof window.__PTR === 'function') ? window.__PTR(s) : (window.trText ? window.trText(s) : s); } catch (e) { return s; } }
   var row = null;
   function label(s) {
     var st = (s && s.status) || '';
@@ -422,7 +429,16 @@
   var painted = false;
   function paint(s) {
     if (!row) row = build(); if (!row) return;
-    var l = label(s);
+    var l = null;
+    /* A THROW HERE IS RECORDED, NOT SWALLOWED. The ReferenceError that kept this row blank for three releases
+       disappeared into a .catch() and a try/catch, so the only evidence was an empty button. Now the error is
+       on the element itself, where a reading can find it, and in the console. */
+    try { l = label(s); } catch (e) {
+      row.setAttribute('data-upd-error', String((e && e.message) || e));
+      try { if (window.console && console.warn) console.warn('LUCID update row: ' + ((e && e.message) || e)); } catch (e2) {}
+      return;
+    }
+    row.removeAttribute('data-upd-error');
     if (!l) { row.hidden = true; row.removeAttribute('data-upd'); return; }
     row.hidden = false; row.setAttribute('data-upd', l.state); row.textContent = l.text; painted = true;
   }
