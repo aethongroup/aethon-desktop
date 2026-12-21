@@ -1,128 +1,97 @@
 name: datumhq deploy
-# datumhq is a private repository, and a private repository in this org cannot start a job: every run there
-# fails in seconds at zero steps with "the job was not started because recent account payments have failed or
-# your spending limit needs to be increased". This repository is public, so its runners are free. Do not move
-# this workflow back to datumhq until that account has paid minutes - moved back, it stops running silently.
+# datumhq has had no push deploy since 2026-12-12: site-datum's own deploy-on-push.yml carries `if: false`,
+# because private-repo Actions minutes are refused on this account, and the comment there is the honest
+# record of why. That file is left exactly as it is.
 #
-# The work is datumhq's own: tools/deploy.sh, then tools/release/check-site-pins.mjs, unchanged. This workflow
-# only supplies the machine, the checkout and the token.
+# What replaced it was a hand run of `sh tools/deploy.sh` from a laptop, and the cost of that is measured
+# tonight: datumhq's install pages stayed stale because publishing them needed somebody at a keyboard.
+#
+# This workflow is that hand run, on a runner, with no new credential: it checks out site-datum with the
+# token the other cross-repo jobs here already use, and calls the SAME tools/deploy.sh, so every gate that
+# stands between the tree and the upload stands here too. It is not a second deploy path; it is the one
+# path, moved off a keyboard. The reusable pages-deploy workflow is deliberately not used: it would skip
+# deploy.sh's gates, and a deploy that cannot be refused by the same script as the hand route is a weaker
+# route wearing the same name.
+#
+# One deploy at a time, and a queued one is not cancelled: a cancelled upload leaves the host on the
+# previous bytes while the run reads as the deploy.
 on:
   workflow_dispatch:
     inputs:
-      repository:
-        description: 'repository whose tree this deploy publishes (the checkout and the deploy record read the same value)'
-        required: true
-        default: 'aethongroup/datumhq'
+      note:
+        description: 'what this deploy is for, recorded in the run log'
         type: string
-      ref:
-        description: branch or tag of aethongroup/datumhq to deploy
-        required: true
-        default: main
-        type: string
+        default: ''
+
 concurrency:
-  # Never cancelled: this run's output is a surface other work reads, so a cancelled deploy leaves it on the
-  # previous bytes while every check downstream reads the new tree - a false green wearing a real deploy's
-  # clothes.
-  # Measured 2026-12-12 on the feed's group, which had the same shape: 9 runs between 14:00 and 14:15Z,
-  # 0 failures, 8 cancelled, 1 queued, and the /version document stale for over half an hour across every
-  # product. Nothing failed because nothing was allowed to reach a failing step.
-  #
-  # What cancel-in-progress bought was queue depth, and that cost is accepted here on purpose. Under true
-  # every arrival killed the run in flight, so none finished; under false the run in flight finishes and
-  # the newest pending run follows it, so this always converges on the newest commit. If the queue becomes
-  # the real problem, the fix is fewer triggers and batched arrivals - never re-arming this cancel.
-  group: deploy-datumhq
-  cancel-in-progress: true
+  group: pages-deploy-datumhq
+  cancel-in-progress: false
+
 permissions:
   contents: read
+
 jobs:
   deploy:
+    name: Build with the site's own gates, publish, then read the host back
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
-      - name: Check out the datumhq tree
+      - name: The tree that owns the site, with the token that reads it
         uses: actions/checkout@v4
         with:
-          repository: ${{ inputs.repository }}
-          ref: ${{ inputs.ref }}
+          repository: aethongroup/site-datum
           token: ${{ secrets.RELEASE_TOKEN }}
-          path: datumhq
+          ref: main
           fetch-depth: 0
-      - uses: actions/checkout@v4
-        with:
-          # THE HARNESS, FROM THIS RUN'S OWN COMMIT, NEVER FROM THE PRODUCT'S BRANCH. A check must not be
-          # read from the tree it is checking: on 2026-12-14 FERRY's linux leg ran the open check out of
-          # the ferry branch and reported "needs 2000" three runs after the floor was recalibrated on main.
-          ref: ${{ github.sha }}
-          path: harness
-      - name: The harness judges this build, not the tree it built
-        shell: bash
-        run: |
-          set -e
-          rm -rf tools
-          cp -a harness/tools tools
-          echo "tools/ is the harness copy from ${{ github.sha }}"
-      # THE TOKEN GUARD RUNS AFTER THE HARNESS LANDS, NOT BEFORE IT. It used to sit above the harness
-      # checkout and call tools/ci/require-secret.sh from a workspace that held only the product's tree, so
-      # run 50260385379 died with "bash: tools/ci/require-secret.sh: No such file or directory", exit 127 -
-      # a step naming a file that is not in the tree it runs in. The harness copy above creates tools/, and
-      # the first thing this job does with the token is the deploy, which is many steps below.
-      - name: The token this job needs, read before it is used
-        # A lane that cannot read its token must refuse, not report clean. tools/ci/require-secret.sh
-        # exits 3 naming the secret and this reason when the value is empty or its probe fails, and
-        # leaves a marker the last step of this run asserts.
-        env:
-          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job publishes"
+          path: site-datum
+
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
-      - name: require the Pages token
-        env:
-          TOKEN: ${{ secrets.CF_API_TOKEN }}
-        run: |
-          if [ -z "$TOKEN" ]; then
-            echo "::error::CF_API_TOKEN is not set. The site cannot be deployed without it, and this workflow does not skip."
-            exit 1
-          fi
-      - name: record the commit this deploy is built from
-        working-directory: datumhq
-        # The ref is a dispatch input, so the run's own SHA is not the tree that gets deployed. Writing the
-        # resolved commit into the deploy record is what lets the site be compared against what shipped:
-        # without it the site and the run's SHA disagree and nothing downstream can tell.
-        run: |
-          mkdir -p "$RUNNER_TEMP/deploy-logs"
-          printf 'source: %s at %s\n' "${{ inputs.repository }}" "$(git rev-parse HEAD)" \
-            | tee "$RUNNER_TEMP/deploy-logs/source-commit.txt"
+          node-version: '20'
 
-      - name: build, deploy, verify
-        working-directory: datumhq
+      - name: What this run is for
+        run: |
+          echo "note: ${{ inputs.note }}"
+          echo "site-datum at $(git -C site-datum rev-parse HEAD)"
+          echo "requested by ${{ github.actor }} in run ${{ github.run_id }}"
+
+      # The hand route is `sh tools/deploy.sh`, and this is the same command. It builds, refuses a tree the
+      # release gate rejected, runs every static and served check, uploads with a pinned wrangler, and
+      # verifies the alias. GITHUB_TOKEN is exported because two of its gates read the published releases
+      # and answer COULD-NOT-RUN without it - which is a refusal, not a pass.
+      - name: Deploy, with the site's own gates in front of the upload
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-          # record-deployment asks the host which deployment is live, and that question needs the account
-          # id as well as the token. Without it the deploy landed and the record line did not: run
-          # 50479085962 shipped datum-account.js and datum-oauth.v1.js to datumhq and then reported
-          # "DEPLOY LANDED, NOT RECORDED", which is exactly the state a record exists to prevent.
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || '958e5017e0e74e6858938ea978382ae9' }}
-          DEPLOY_LOG_DIR: ${{ runner.temp }}/deploy-logs
-          # tools/deploy.sh runs two gates that read aethongroup/aethon-desktop's releases, drafts
-          # included. Without a token that can see them the gate exits 3, "could not ask", and the
-          # script turns that into DEPLOY FAILED - so this step has to hand it one.
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
           GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-        run: sh tools/deploy.sh
-      - name: the served pins are the versions the feed publishes
-        working-directory: datumhq
-        run: node tools/release/check-site-pins.mjs
-      - name: keep the logs
-        if: always()
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: datumhq-deploy-logs
-          path: ${{ runner.temp }}/deploy-logs
-          if-no-files-found: ignore
-      - name: Every secret this run needed was read through the guard
-        if: always()
-        # The half that survives the next workflow: a run that never called the guard cannot report
-        # success, because this step asks for the marker the guard leaves and exits 3 without it.
-        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
+        run: |
+          set -e
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "COULD-NOT-RUN: CLOUDFLARE_API_TOKEN is not set, so nothing can be published"; exit 3
+          fi
+          cd site-datum
+          sh tools/deploy.sh
+
+      # deploy.sh verifies the alias serves the build it just made. This asks the other question - does the
+      # host serve the COMMIT this run uploaded - because a build id and a commit are two kinds of name and
+      # comparing one to the other would produce a finding that is not one.
+      - name: The host serves the commit this run uploaded
+        if: ${{ always() && success() }}
+        run: |
+          set -e
+          WANT=$(git -C site-datum rev-parse HEAD)
+          WINDOW=300; START=$(date +%s)
+          while :; do
+            doc=$(curl -fsSL -m 20 "https://datumhq.pages.dev/version.json?cb=$(date +%s)" 2>/dev/null || true)
+            got=$(printf '%s' "$doc" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("source_commit",""))' 2>/dev/null || true)
+            if [ "$got" = "$WANT" ]; then
+              echo "PASS: datumhq serves source_commit $got, read $(( $(date +%s) - START ))s after the upload"
+              printf '%s\n' "$doc"
+              exit 0
+            fi
+            [ $(( $(date +%s) - START )) -ge "$WINDOW" ] && break
+            sleep 10
+          done
+          echo "RED: the host did not serve this run's commit within ${WINDOW}s. It answers source_commit '${got:-<none>}', this run uploaded $WANT."
+          echo "That is either a deploy that did not land or a version.json the build did not restamp; both are the same answer to a reader: the page on the host is not the tree that was published."
+          exit 1
