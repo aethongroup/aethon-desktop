@@ -2,6 +2,9 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.78 - 2026-12-21
+- Updating on Windows now tells the installer this is an update, so the app that comes back knows it was updated instead of starting as a fresh install. // التحديث على ويندوز بقى بيقول للمثبت إن ده تحديث، فالتطبيق اللي بيرجع بعد التحديث بيعرف إنه اتحدّث بدل ما يفتح كإنه تثبيت جديد.
+- The settings page now says that the signature header keeps its old product name so that anything already using it keeps working, instead of showing the old name as if it were the current one. // صفحة الإعدادات بقت بتقول إن هيدر التوقيع شايل اسم المنتج القديم عشان أي حاجة بتستخدمه تفضل شغالة، بدل ما تعرض الاسم القديم كإنه الاسم الحالي.
 ## 2.2.77 - 2026-12-21
 - The desktop app is called Sentrix now, not IDENT: the app, the installed exe, the uninstaller and the update log all say Sentrix, so the name on the installer matches the name in the app. Your existing settings and data are carried across automatically the first time the renamed app starts, and the old folder is left where it was. // تطبيق الديسكتوب بقى اسمه Sentrix مش IDENT: التطبيق والملف المثبت وملف الإزالة وسجل التحديث كلهم بيقولوا Sentrix، فالاسم اللي على المثبت بقى هو الاسم اللي جوه التطبيق. إعداداتك وبياناتك بتتنقل لوحدها أول مرة التطبيق يفتح بالاسم الجديد، والفولدر القديم بيفضل زي ما هو.
 ## 2.2.75 - 2026-12-21
