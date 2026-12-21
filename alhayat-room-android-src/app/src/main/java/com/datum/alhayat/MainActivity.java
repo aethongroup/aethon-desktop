@@ -14,11 +14,13 @@ import android.provider.Settings;
 import android.os.Build;
 import android.os.Bundle;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.webkit.WebChromeClient;
 import android.webkit.WebViewClient;
 
 import android.util.Base64;
@@ -59,6 +61,11 @@ public class MainActivity extends Activity {
     private static final String FEED_URL = "https://alhayat-room.aethongroup.workers.dev/version.json";
     private com.datum.alhayat.nativeui.NativeRoot nativeRoot;
     private WebView web;
+    /* the page's own capture request, held while Android asks the person for the permission it
+       needs. A WebView denies getUserMedia by default, and with no handler the refusal happens
+       before Android is ever asked - which is why the mic did nothing while RECORD_AUDIO was in
+       the dex and the phone's own permission was already granted. */
+    private PermissionRequest pendingCapture;
     private ServerSocket server;
     private int port;
     private String room = "";
@@ -145,6 +152,27 @@ public class MainActivity extends Activity {
         s.setDatabaseEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         web.setWebViewClient(new WebViewClient());
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public void onPermissionRequest(final PermissionRequest request) {
+                final String[] res = request.getResources();
+                java.util.List<String> need = new java.util.ArrayList<>();
+                for (String r : res) {
+                    if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)
+                            && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
+                        need.add(Manifest.permission.RECORD_AUDIO);
+                    else if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)
+                            && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED)
+                        need.add(Manifest.permission.CAMERA);
+                }
+                if (need.isEmpty()) { request.grant(res); return; }
+                if (pendingCapture != null) { try { pendingCapture.deny(); } catch (Exception e) {} }
+                pendingCapture = request;
+                requestPermissions(need.toArray(new String[0]), REQ_CAPTURE);
+            }
+            @Override public void onPermissionRequestCanceled(PermissionRequest request) {
+                if (pendingCapture == request) pendingCapture = null;
+            }
+        });
         web.addJavascriptInterface(new Bridge(), "AlHayatNative");
 
         /* Full screen: the app owns the whole display. The bars are hidden, and the page is told
@@ -405,6 +433,31 @@ public class MainActivity extends Activity {
             });
         }
 
+        /* What this shell can actually capture. The page asks before it draws a control that would
+           lie: Android's WebView implements no getDisplayMedia at all, so screen sharing is a real no
+           here and the page disables the control instead of letting a tap fail. */
+        @JavascriptInterface
+        public String canCapture(String what) {
+            if ("screen".equals(what)) return "no";
+            if ("mic".equals(what) || "camera".equals(what)) return "yes";
+            return "no";
+        }
+
+        /* A tap on something this shell cannot do opens it where it can be done. Chrome has
+           getDisplayMedia and its own consent dialog; the room is the same account there. */
+        @JavascriptInterface
+        public void openUrl(final String url) {
+            MainActivity.this.runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    try {
+                        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(i);
+                    } catch (Exception e) { Log.w("AlHayat", "openUrl: " + e); }
+                }
+            });
+        }
+
         @JavascriptInterface
         public void openAppSettings() {
             MainActivity.this.runOnUiThread(new Runnable() {
@@ -506,7 +559,7 @@ public class MainActivity extends Activity {
     }
 
     /* ---- permissions, one at a time, at the moment of use -------------------- */
-    private static final int REQ_NOTIFY = 9, REQ_MIC = 11, REQ_FILE = 501;
+    private static final int REQ_NOTIFY = 9, REQ_MIC = 11, REQ_FILE = 501, REQ_CAPTURE = 91;
 
     private SharedPreferences prefs() { return getSharedPreferences("alhayat.perms", MODE_PRIVATE); }
     private void askedBefore(String kind) { prefs().edit().putBoolean("asked." + kind, true).apply(); }
@@ -530,6 +583,15 @@ public class MainActivity extends Activity {
 
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        if (code == REQ_CAPTURE && pendingCapture != null) {
+            boolean all = results.length > 0;
+            for (int r : results) if (r != PackageManager.PERMISSION_GRANTED) all = false;
+            try { if (all) pendingCapture.grant(pendingCapture.getResources()); else pendingCapture.deny(); }
+            catch (Exception e) { Log.w("AlHayat", "page capture: " + e); }
+            pendingCapture = null;
+            pushPerm("mic", stateOf("mic"));
+            return;
+        }
         String kind = code == REQ_MIC ? "mic" : null;
         if (kind == null) return;
         String state = (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) ? "granted" : stateOf(kind);

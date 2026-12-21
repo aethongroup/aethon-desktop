@@ -7,6 +7,9 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- push-to-talk in the classroom: the student's voice is recorded only while they hold the button, and the microphone is asked for at that moment -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- The page asks for video at app.js:420 for the avatar camera. Without this line the video branch
+         asks for a permission the app never declared and is refused immediately, the same way the mic was. -->
+    <uses-permission android:name="android.permission.CAMERA" />
     <!-- keeps the screen share alive while the person is sharing and the app is not in front of them; it starts when they pick share screen and stops when they stop -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <!-- the type Android 14 and newer require beside FOREGROUND_SERVICE for a screen-share service; the share begins only when the person chooses to share their screen -->
