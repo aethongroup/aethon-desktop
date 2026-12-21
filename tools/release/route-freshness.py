@@ -1256,6 +1256,26 @@ def self_test_coverage():
     return 2 if bad else 0
 
 
+def classify_absent_rows(newest, feed_products):
+    """A published release with no feed row: a cell the feed withholds by declaration, or a row that went
+    missing.
+
+    Both halves are true of the same fact - the row is absent - and only the feed can say which it is. On
+    2026-12-21 datum-tv/android was withheld because its APK is signed by a key the record declares lost;
+    the row was correctly absent and this check called it a missing row. So the reason is read, not just
+    the row: a cell named in products.<p>.unavailable is a decision, and anything else is a hole. Returns
+    (declared, missing), each a sorted list of (product, platform) keys.
+    """
+    have = {(p, pl) for p, pd in (feed_products or {}).items() for pl in ((pd or {}).get("platforms") or {})}
+    withheld = {(p, pl) for p, pd in (feed_products or {}).items() for pl in ((pd or {}).get("unavailable") or {})}
+    declared, missing = [], []
+    for key in sorted(newest):
+        if key in have:
+            continue
+        (declared if key in withheld else missing).append(key)
+    return declared, missing
+
+
 def self_test_absent_row():
     """A row that does not exist must still be a finding, and the release that proves it must be seen.
 
@@ -1287,6 +1307,20 @@ def self_test_absent_row():
     ok = missing == [("alhayat-room", "mac"), ("alhayat-room", "mac-intel")]
     bad += 0 if ok else 1
     print("SELF-TEST absent row: %-46s -> %s %s" % ("a published mac pair with no mac row is named", missing, "PASS" if ok else "FAIL"))
+
+    # The other half of the same question: an absent row the feed withholds on purpose is a decision, and
+    # only the feed can tell the two apart. Without this case the fix for 2026-12-21 could have been
+    # "never report an absent row", which would have made the check blind instead of precise.
+    withheld_feed = {"datum-tv": {"platforms": {}, "unavailable": {"android": {"state": "withheld", "code": "x", "reason": "y"}}}}
+    newest2 = {("datum-tv", "android"): ("2026-12-20T13:30:54Z", "datum-tv-android-v1.0.6")}
+    dec, mis = classify_absent_rows(newest2, withheld_feed)
+    ok = dec == [("datum-tv", "android")] and mis == []
+    bad += 0 if ok else 1
+    print("SELF-TEST absent row: %-46s -> declared=%s missing=%s %s" % ("a withheld cell is declared, not missing", dec, mis, "PASS" if ok else "FAIL"))
+    dec2, mis2 = classify_absent_rows(newest2, {"datum-tv": {"platforms": {}}})
+    ok = dec2 == [] and mis2 == [("datum-tv", "android")]
+    bad += 0 if ok else 1
+    print("SELF-TEST absent row: %-46s -> declared=%s missing=%s %s" % ("the same cell without a reason is missing", dec2, mis2, "PASS" if ok else "FAIL"))
     return 2 if bad else 0
 
 
@@ -1373,12 +1407,18 @@ def main():
     # release lists itself (RF_LIST_READ=1, or the file missing) reported no missing row however many
     # there were. The newest map is built either way, so the comparison is made either way: a check that
     # only inspects the rows that exist cannot see a row that does not.
-    missing_rows = []
-    have = {(p, pl) for p, pd in (feed.get("products") or {}).items()
-            for pl in ((pd or {}).get("platforms") or {})}
-    for (prod, pl), b in sorted(newest.items()):
-        if (prod, pl) not in have:
-            missing_rows.append((prod, pl, b[1] if len(b) > 1 else "", b[0] if b else ""))
+    declared_keys, missing_keys = classify_absent_rows(newest, feed.get("products") or {})
+    declared = [(prod, pl, newest[(prod, pl)][1] if len(newest[(prod, pl)]) > 1 else "",
+                 newest[(prod, pl)][0] if newest[(prod, pl)] else "") for (prod, pl) in declared_keys]
+    missing_rows = [(prod, pl, newest[(prod, pl)][1] if len(newest[(prod, pl)]) > 1 else "",
+                     newest[(prod, pl)][0] if newest[(prod, pl)] else "") for (prod, pl) in missing_keys]
+    if declared:
+        print(f"DECLARED: {len(declared)} published release(s) sit behind a withheld cell in the feed, which is a "
+              f"decision and not a missing row")
+        for prod, pl, tag, pub in declared:
+            print(f"  {prod}/{pl}: release {tag} published {pub} is withheld by declaration - "
+                  f"products.{prod}.unavailable.{pl} carries the reason, and the page shows it instead of a button")
+
     if missing_rows:
         print(f"MISSING ROW: {len(missing_rows)} published release(s) have no row in the feed's product map"
               f" (feed generated {feed.get('generated')}, {age_of(feed.get('generated') or '')} old)")
