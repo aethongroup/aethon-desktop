@@ -25,6 +25,13 @@ const run = (args) => {
   }
 };
 const tmp = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ration-')), 'ledger.jsonl');
+/* Read the per-cell figures out of the script rather than hardcoding them: these tests are about the
+ * arithmetic and the three refusals, not about what a cell costs this month. When a measurement replaces a
+ * figure, the tests follow it instead of breaking. */
+const SRC = fs.readFileSync(SCRIPT, 'utf8');
+const PER_INSTRUCT = Number((SRC.match(/[\s{,]instruct:\s*([\d.]+)/) || [])[1]);
+const CEILING = Number((SRC.match(/POLICY_CEILING_NEURONS = (\d+)/) || [])[1]);
+const PORTION = Number((SRC.match(/'nur-fill': (\d+)/) || [])[1]);
 const DAY = '2026-12-21';
 
 /* 1. a quiet day grants what is asked */
@@ -36,7 +43,8 @@ check('the grant is recorded in the ledger', JSON.parse(fs.readFileSync(L, 'utf8
 /* 2. the product's portion is enforced across runs, not per run */
 r = run(['--product', 'nur-fill', '--cells', '3000', '--route', 'instruct', '--day-neurons', '5000', '--day', DAY, '--ledger', L]);
 // 12,000 / 5.4 = 2,222 cells for the product; 300 already granted, so 1,922 left
-check('the product portion is spent across runs', r.code === 0 && r.json.grant_cells === 1922, JSON.stringify({ code: r.code, grant: r.json && r.json.grant_cells, left: r.json && r.json.account_left_neurons }));
+const expectedLeft = Math.floor((PORTION - 300 * PER_INSTRUCT) / PER_INSTRUCT);
+check('the product portion is spent across runs', r.code === 0 && r.json.grant_cells === expectedLeft, JSON.stringify({ code: r.code, grant: r.json && r.json.grant_cells, expected: expectedLeft }));
 r = run(['--product', 'nur-fill', '--cells', '10', '--route', 'instruct', '--day-neurons', '5000', '--day', DAY, '--ledger', L]);
 check('a third run on the same day is refused: the portion is gone', r.code === 3 && r.json.grant_cells === 0 && /portion/.test(r.json.why), JSON.stringify({ code: r.code, why: r.json && r.json.why }));
 
@@ -46,9 +54,9 @@ check('a second product is not starved by the first', r.code === 0 && r.json.gra
 
 /* 4. the ceiling */
 L = tmp();
-r = run(['--product', 'nur-fill', '--cells', '100', '--route', 'instruct', '--day-neurons', '39990', '--day', DAY, '--ledger', L]);
-check('ten neurons under the ceiling buys one cell, not a hundred', r.code === 0 && r.json.grant_cells === 1, JSON.stringify({ code: r.code, grant: r.json && r.json.grant_cells }));
-r = run(['--product', 'nur-fill', '--cells', '100', '--route', 'instruct', '--day-neurons', '40000', '--day', DAY, '--ledger', tmp()]);
+r = run(['--product', 'nur-fill', '--cells', '100', '--route', 'instruct', '--day-neurons', String(Math.floor(CEILING - PER_INSTRUCT)), '--day', DAY, '--ledger', L]);
+check('one cell short of the ceiling buys one cell, not a hundred', r.code === 0 && r.json.grant_cells === 1, JSON.stringify({ code: r.code, grant: r.json && r.json.grant_cells, per: PER_INSTRUCT }));
+r = run(['--product', 'nur-fill', '--cells', '100', '--route', 'instruct', '--day-neurons', String(CEILING), '--day', DAY, '--ledger', tmp()]);
 check('a day at the ceiling grants nothing and says which ceiling', r.code === 3 && /ceiling/.test(r.json.why), JSON.stringify({ code: r.code, why: r.json && r.json.why }));
 
 /* 5. a refusal holds every product for a cool-off, then allows a probe, and a success clears it

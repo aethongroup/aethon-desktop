@@ -51,15 +51,17 @@ const POLICY_CEILING_NEURONS = 40000;
 /* Each product's portion of the ceiling, so one fill cannot take the day before another asks. */
 const PORTIONS = { 'nur-fill': 12000, 'aethon-desktop': 20000 };
 const DEFAULT_PORTION_NEURONS = 5000;
-/* What a cell costs, measured on this account and stated with its source:
- *   translate (m2m100): 0.93 neurons per string, 962 calls costing 811 neurons on 20 Dec.
- *   instruct (scout):   5.4 neurons per call, 1,459.6 over 270 calls on 21 Dec, and flat in string length.
- *   instruct-8b:        1.1 neurons per call - and this one is the weakest figure here, because it is 928 calls
- *                       on llama-3.1-8b (1,000.4 neurons on 21 Dec) made by another workload with other prompts,
- *                       not by a fill. It is a reservation, not a cost: the door settles to the real usage after
- *                       every call. Replace it with a measured figure as soon as a chunk has run on 8b.
- * The instruct figure is the one that replaced an earlier small-sample estimate of 8.9, which was 65% high. */
-const PER_CELL = { translate: 0.93, instruct: 5.4, 'instruct-8b': 1.1 };
+/* WHAT A CELL COSTS, per cell and not per call - a distinction this file got wrong once and the projection
+ * was wrong by five times because of it. A cell is one key in one language; the gate asks a back-translation
+ * for every cell and a sense question for some, so a cell is several calls. Measured on this account:
+ *   translate (m2m100): 0.93 a call and one call a cell, 962 calls costing 811 neurons on 20 Dec.
+ *   instruct (scout):   4.9-5.1 a call and about 4.8 calls a cell, so ~24.5 a cell - 1,459.6 neurons over 270
+ *                       calls on 21 Dec. An earlier figure of 5.4 was per call and was read as per cell.
+ *   instruct-8b:        1.14 a call (439 calls, 499.2 neurons, 21 Dec) at about 3.2 calls a cell, plus the
+ *                       short-cell second opinion at ~12 a call (qwen: 28 calls, 335 neurons) on 62% of cells.
+ *                       Measured end to end on Spanish: 834 neurons for 136 cells = 6.1 a cell.
+ */
+const PER_CELL = { translate: 0.93, instruct: 24.5, 'instruct-8b': 6.1 };
 /* How long a refusal holds grants, and how large the first grant after it may be. The window matches the door's
  * own breaker so the two cannot disagree about whether the route is open. */
 const COOL_MINUTES = 15;

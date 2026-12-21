@@ -24,3 +24,16 @@
 {"kind":"refused","ts":"2026-12-21T04:29:26.289Z","day":"2026-12-21","product":"nur-fill","route":"instruct","until":"2026-12-21T04:44:26.289Z","why":"cloudflare 4006 on es/\"Remove download\""}
 {"kind":"grant","ts":"2026-12-21T04:50:51.107Z","day":"2026-12-21","product":"nur-fill","route":"instruct","cells_asked":1,"granted_cells":1,"probe":true,"account_day_neurons":7304.6,"ceiling_neurons":40000}
 {"kind":"refused","ts":"2026-12-21T04:50:51.834Z","day":"2026-12-21","product":"nur-fill","route":"instruct","until":"2026-12-21T05:05:51.834Z","why":"cloudflare 4006 on es/\"Remove download\""}
+{"kind":"grant","ts":"2026-12-21T05:11:47.007Z","day":"2026-12-21","product":"nur-fill","route":"instruct","cells_asked":60,"granted_cells":10,"probe":true,"account_day_neurons":7304.6,"ceiling_neurons":40000}
+{"kind":"ok","ts":"2026-12-21T05:13:26.756Z","day":"2026-12-21","product":"nur-fill","route":"instruct","note":"a cell answered on es after the cool-off"}
+{"kind":"grant","ts":"2026-12-21T05:14:30.089Z","day":"2026-12-21","product":"nur-fill","route":"instruct","cells_asked":40,"granted_cells":40,"probe":false,"account_day_neurons":7316.6,"ceiling_neurons":40000}
+{"kind":"ok","ts":"2026-12-21T05:15:27.555Z","day":"2026-12-21","product":"nur-fill","route":"instruct","note":"a cell answered on es after the cool-off"}
+{"kind":"grant","ts":"2026-12-21T05:15:39.928Z","day":"2026-12-21","product":"nur-fill","route":"instruct-8b","cells_asked":6,"granted_cells":6,"probe":false,"account_day_neurons":7316.6,"ceiling_neurons":40000}
+{"kind":"ok","ts":"2026-12-21T05:15:40.486Z","day":"2026-12-21","product":"nur-fill","route":"instruct","note":"a cell answered on de after the cool-off"}
+{"kind":"grant","ts":"2026-12-21T05:15:47.256Z","day":"2026-12-21","product":"nur-fill","route":"instruct-8b","cells_asked":200,"granted_cells":200,"probe":false,"account_day_neurons":7316.6,"ceiling_neurons":40000}
+{"kind":"ok","ts":"2026-12-21T05:15:48.195Z","day":"2026-12-21","product":"nur-fill","route":"instruct","note":"a cell answered on de after the cool-off"}
+{"kind":"grant","ts":"2026-12-21T05:20:02.900Z","day":"2026-12-21","product":"nur-fill","route":"instruct","cells_asked":60,"granted_cells":60,"probe":false,"account_day_neurons":7742.8,"ceiling_neurons":40000}
+{"kind":"ok","ts":"2026-12-21T05:21:01.216Z","day":"2026-12-21","product":"nur-fill","route":"instruct","note":"a cell answered on es after the cool-off"}
+{"kind":"grant","ts":"2026-12-21T05:21:58.352Z","day":"2026-12-21","product":"nur-fill","route":"instruct-8b","cells_asked":200,"granted_cells":200,"probe":false,"account_day_neurons":7742.8,"ceiling_neurons":40000}
+{"kind":"ok","ts":"2026-12-21T05:21:59.342Z","day":"2026-12-21","product":"nur-fill","route":"instruct","note":"a cell answered on es after the cool-off"}
+{"kind":"grant","ts":"2026-12-21T05:23:34.032Z","day":"2026-12-21","product":"nur-fill","route":"instruct-8b","cells_asked":120,"granted_cells":120,"probe":false,"account_day_neurons":7935.5,"ceiling_neurons":40000}
