@@ -766,3 +766,4 @@
 {"surface":"datum-dl","deployment_id":"a4205a20-1ed8-4030-a7fd-ceb59254599e","commit":"d163e112a273472da055615ce5ac081af19b19c6","run_id":50851319883,"workflow":"downloads-page.yml","at":"2026-12-21T17:27:55.475Z"}
 {"surface":"cortex-datum","deployment_id":"956e9f5a-3851-4e89-8763-c0ce911ceb08","commit":"6ae52b0972755d1b037e25d84096db6fb42a8b2e","run_id":50858736126,"workflow":"cortex-web-deploy.yml","at":"2026-12-21T17:33:20.007Z"}
 {"surface":"aethonforge","deployment_id":"c9d62acf-2e3c-4266-b04e-500f1a1ab726","commit":"c0b39779e45f4abac037c8be3820433d89113193","run_id":50865176134,"run_commit":"6b84350b6dc67f57ee3413adc02921b1aad38f3c","stamped_commit":true,"workflow":"forge-site-deploy.yml","at":"2026-12-21T18:07:41.132Z"}
+{"surface":"lucid-aethon","deployment_id":"0f4b39be-1175-447a-987c-fb42da87d7cd","commit":"6b84350b6dc67f57ee3413adc02921b1aad38f3c","run_id":50864431341,"workflow":"lucid-web-deploy.yml","at":"2026-12-21T18:10:19.930Z"}
