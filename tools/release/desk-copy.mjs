@@ -184,7 +184,13 @@ if (MODE === 'sync') {
 
   /* The sync is only finished if the tree it wrote passes its own check. A sync that half-applies hands the
      next person a remedy that cannot work, so the last thing this does is derive again and refuse, by name,
-     when the id it stamped is not the id the bytes have. */
+     when the id it stamped is not the id the bytes have.
+
+     This is not a hypothetical. Before the guard, EVERY run of --sync in the hour after the version authority
+     split produced a tree its own gate refuses - the copy reverted by hand at 17:11 and the copy another lane
+     committed at 17:14 (b818279d0) were both in that state, stamped one id and deriving another. It happened
+     twice in one hour, to two different people, and both times the tool reported success. A warning would have
+     been read as noise; the refusal is the only thing that stops the next person inheriting it. */
   try {
     const finalId = execFileSync('python3', [join(TOOLS, 'build-id.py'), 'cortex', '--from-tree', DESK], { encoding: 'utf8' }).trim();
     const stampedId = JSON.parse(readFileSync(join(DESK, 'version.json'), 'utf8')).build;
