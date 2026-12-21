@@ -10,7 +10,7 @@
  *   each deploy calls it with its own product name, build number and zip.
  *
  * What it does:
- *   1. Creates <product>-web-v<build> (or reuses it) and attaches <product>-v<build>-web.zip plus a
+ *   1. Creates <product>-web-v[<version>-]<build> (or reuses it) and attaches <product>-v[<version>-]<build>-web.zip plus a
  *      SHA256SUMS.txt sidecar, unless the asset is already there with the same sha256.
  *   2. Verifies through the worker's own routes, not through the GitHub API: /version/<product>/web
  *      must name this tag and this file with this size, /latest/<product>/web must redirect into this
@@ -91,6 +91,23 @@ export function webTag(product, build, server, version) {
     return `${product}-web-v${v}-${build}-s${s}`;
   }
   return `${product}-web-v${build}-s${s}`;
+}
+
+/* THE ZIP'S NAME CARRIES THE VERSION FOR THE SAME REASON THE TAG DOES.
+   The tag gained the version so a version-only move could reach the download page. The asset did not,
+   and on 2026-12-21 that produced two tags carrying one asset name with different bytes:
+   eon-vd94bfc1b-web.zip at 2251883 bytes under eon-web-vd94bfc1b-s2acb5bf and 2251885 bytes under
+   eon-web-v1.12.34-d94bfc1b-s2acb5bf. duplicate-names.mjs calls that a duplicate by its own rule -
+   same name, different contents - and it is right about the name it was given. A version-only move
+   must produce a new tag AND a new asset name, so no rule can read two releases as one payload
+   published twice. A bytes-only release keeps its version, so its asset name is what it is today. */
+export function webAsset(product, build, version) {
+  if (version) {
+    const v = String(version).replace(/^v/, '');
+    if (!/^[0-9][0-9A-Za-z._-]*$/.test(v)) throw new Error('bad version: ' + version);
+    return `${product}-v${v}-${build}-web.zip`;
+  }
+  return `${product}-v${build}-web.zip`;
 }
 
 export function sha256(buf) { return createHash('sha256').update(buf).digest('hex'); }
@@ -446,7 +463,7 @@ async function main() {
   if (!product || !build) throw new Error('--product and --build are required');
 
   const tag = webTag(product, build, server, version);
-  const assetName = `${product}-v${build}-web.zip`;
+  const assetName = webAsset(product, build, version);
 
   /* --verify-only: the routes are read on their own, after the feed and the static rules have been
      asked for. /latest is answered from rules the router deploy generates, and those rules cannot
@@ -688,6 +705,27 @@ async function selftest() {
     if (!ok) failed++;
     const word = got.code === 0 ? 'pass' : got.code === 3 ? 'could-not-measure' : 'fail';
     console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name} -> ${word} (${got.why})`);
+  }
+  /* THE NAME CARRIES THE VERSION, and the pair below is the one that failed on 2026-12-21: same build,
+     same server, version moved. The two names must differ, or the duplicate rule reads them as one
+     payload published twice with different bytes - which is what it did. */
+  {
+    const cases = [
+      ['a version-only move names a new asset', webAsset('eon', 'd94bfc1b', '1.12.34'), 'eon-v1.12.34-d94bfc1b-web.zip'],
+      ['a bytes-only release keeps the name it has today', webAsset('eon', 'd94bfc1b', ''), 'eon-vd94bfc1b-web.zip'],
+      ['the v prefix is not doubled', webAsset('lucid', '814', 'v1.10.13'), 'lucid-v1.10.13-814-web.zip'],
+      ['the old shape is what this changes', webAsset('eon', 'd94bfc1b', ''), 'eon-vd94bfc1b-web.zip'],
+    ];
+    for (const [name, got, want] of cases) {
+      const ok = got === want;
+      if (!ok) failed++;
+      console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name} -> ${got}${ok ? '' : ' (wanted ' + want + ')'}`);
+    }
+    const moved = webAsset('eon', 'd94bfc1b', '1.12.34');
+    const before = webAsset('eon', 'd94bfc1b', '1.12.33');
+    const ok = moved !== before;
+    if (!ok) failed++;
+    console.log(`${ok ? 'ok  ' : 'FAIL'}  the two sides of a version-only move carry different asset names -> ${before} / ${moved}`);
   }
   const A = 'lucid-v814-web.zip';
   const asset = (id, sha) => [A, { id, digest: sha ? 'sha256:' + sha : undefined }];
