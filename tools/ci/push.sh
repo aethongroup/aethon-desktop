@@ -62,6 +62,26 @@ else
   git push || exit $?
 fi
 
+# A PUSH IS NOT DONE UNTIL THE REMOTE SAYS THE SHA IS THERE. On 2026-12-20 four commits were believed
+# landed because the command reporting them kept the gate's RESULT line and threw away the push's own
+# refusal; a clone with corrupt objects had failed every one of them. `git log` on that clone then printed
+# the commits as if they were main, because it was describing the local HEAD and not the server. So the
+# push is now confirmed against the API, by SHA, before anything downstream is told it landed.
+PUSHED_SHA=$(git rev-parse HEAD 2>/dev/null || true)
+REMOTE_URL=$(git remote get-url "${1:-origin}" 2>/dev/null || true)
+SLUG=$(printf '%s' "$REMOTE_URL" | sed -E 's#.*github\.com[:/]([^/]+/[^/]+?)(\.git)?$#\1#')
+if [ -z "${GH_TOKEN:-}" ] || [ -z "$SLUG" ] || [ -z "$PUSHED_SHA" ]; then
+  echo "push.sh: COULD-NOT-RUN: the push was not confirmed against the API (token ${GH_TOKEN:+set}${GH_TOKEN:-unset}, remote '${SLUG:-unknown}', sha '${PUSHED_SHA:-unknown}'). The push command itself exited 0; whether the remote carries it is unproved."
+else
+  CODE=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$SLUG/commits/$PUSHED_SHA" || echo 000)
+  if [ "$CODE" = "200" ]; then
+    echo "PUSH CONFIRMED: $PUSHED_SHA is on $SLUG"
+  else
+    echo "FAIL: the push command exited 0 but $SLUG does not carry $PUSHED_SHA (the API answered $CODE). Nothing downstream may treat this commit as landed."
+    exit 1
+  fi
+fi
+
 if [ -n "$BYPASS_WHY" ]; then
   REMOTE=${1:-origin}
   git push "$REMOTE" refs/notes/gate-bypass 2>/dev/null \

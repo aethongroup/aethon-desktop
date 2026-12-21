@@ -45,24 +45,38 @@ is damaged cannot repair it - it fetches into the same store and fails the same 
 clone starts from packs GitHub built, which is the only version of this repository known to be
 intact.
 
+## A commit is on main when the API says so, and a push reports its own failure
+
+**A commit that is not on main is not a rewrite. Ask the API, never the clone.** `git log --oneline -1`
+prints your local HEAD, which is a statement about your machine, not about the server, and a clone with
+corrupt objects makes that statement wrong while looking exactly like a right one.
+
+**A push that fails must print its failure, in its own line, next to the gate's result.** On 2026-12-20 the
+gate's RESULT line was kept and the push's refusal was thrown away, so four failed pushes read as four
+landed commits for half an hour. Same defect as a row that says "no window" while the frame shows a window:
+the report was narrower than the event.
+
+**Never filter the output of the command that performs the action.** Grep the output of the command that
+measures; keep the tail of the command that acts.
+
+What that night actually was, since this file first carried the wrong account of it: four commits pushed
+between 23:00 and 23:17 were missing from main by 23:30, and the first explanation here was that a lane had
+force-pushed. It had not. `tools/release/push-with-retry.sh` has no force and no reset,
+`tools/ci/commit-record.sh` has no force, and the pointer job that pushed the commit in question logged
+"pushed on attempt 1", a fast-forward. The commits had never arrived.
+
+`tools/ci/push.sh` now ends by asking the API for the SHA it just pushed, and fails if the answer is not
+200. Without a token it says COULD-NOT-RUN in its own words rather than passing quietly.
+
 ## No force-push to main, by anyone, ever
 
-On 2026-12-20 main was rewritten between 23:17 and 23:29 and four commits pushed earlier that night were
-simply absent afterwards - the API answered 422 for all four. Nothing failed. The rewrite was noticed only
-because a check kept printing a message one of those commits had already changed. The commit that replaced
-the tip (`faf851c`, authored as ORION) had as its parent a commit from 22:21, an hour before the work it
-replaced, which is what a rewrite looks like from the outside.
-
-The rules, in the form a lane can check itself against:
-
 1. **No force-push to main. Ever.** Not `--force`, not `--force-with-lease`, not a `git reset --hard` on a
-   main checkout followed by a push. If a lane believes main needs rewriting, it does not: it rebases on
-   its own branch and pushes that, or it reports the problem.
+   main checkout followed by a push. A lane that believes main needs rewriting rebases on its own branch
+   and pushes that, or it reports the problem.
 2. **A lane that needs to rebase does it on its own branch.** A rebase of main is a rewrite of everybody
-   else's work, whoever is standing nearest at the time.
-3. **A refused push is information, not an obstacle.** A non-fast-forward rejection means someone else's
-   commit is already there. Fetch, look at what it is, and work on top of it. Never resolve a refusal by
-   making your tree the truth.
-4. **`.github/workflows/main-rewrite-guard.yml` fails within a minute of any rewrite**, naming both SHAs
-   and the actor. If that run is red, the recovery is to restore the missing commits - not to push again
-   over them.
+   else's work.
+3. **A refused push is information, not an obstacle.** Fetch, look at what is already there, work on top of
+   it. Never resolve a refusal by making your tree the truth.
+4. **`.github/workflows/main-rewrite-guard.yml` fails within a minute of a real rewrite**, naming both SHAs
+   and the actor. It has never fired for a real one; if it goes red, first check whether the before-commit
+   exists at all, because a push that never arrived looks similar from a distance and is a different fault.

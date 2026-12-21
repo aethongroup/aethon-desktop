@@ -1,11 +1,20 @@
-name: Main is only ever added to
-
-# A HISTORY REWRITE ON MAIN WAS INVISIBLE FOR FORTY MINUTES ON 2026-12-20. Four commits pushed to main
-# between 23:00 and 23:17 were gone from it by 23:29 - not reverted, not conflicted: absent, with the API
-# answering 422 for every one of them. Nothing failed. The only reason it was noticed is that a check kept
-# printing a message a fixed commit had already changed. Branch protection that could block this needs a
-# paid plan the account does not have, so this cannot be made impossible; it can be made loud within a
-# minute, which is the difference between losing work for an hour and losing it for a night.
+# A TRIPWIRE FOR A REWRITE OF MAIN, AND A RECORD OF THE NIGHT ONE WAS WRONGLY REPORTED.
+#
+# On 2026-12-20 four commits pushed to main between 23:00 and 23:17 were found missing from it, and the
+# first account of that - mine - was that a lane had force-pushed. It had not. push-with-retry.sh has no
+# force and no reset, commit-record.sh has no force, and the pointer job that pushed the commit in question
+# logged "pushed on attempt 1", a fast-forward. The commits had never landed: their pushes failed from a
+# clone with corrupt objects, and the command that reported them kept only the gate's RESULT line and threw
+# away the push's own failure. The 422s that looked like "unknown because rewritten" meant "not on the
+# server".
+#
+# So this guard has never fired for a real rewrite. It is here for the day one happens, and its comment
+# records the false alarm so the next reader can tell the two apart: a rewrite leaves the before-commit
+# reachable and unparented; a failed push leaves it never having arrived. If this run is red, check that
+# the before-commit exists at all before concluding anything about a lane.
+#
+# Branch protection that could block a rewrite needs a paid plan this account does not have, so this cannot
+# be made impossible; it can be made loud within a minute.
 #
 # The event carries its own before and after. If before is not an ancestor of after, main was rewritten,
 # and this run fails with that sentence, both SHAs and the actor.
