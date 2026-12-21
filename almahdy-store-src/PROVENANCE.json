@@ -1,10 +1,10 @@
 {
   "source_repository": "aethongroup/almahdy",
-  "source_commit": "d4a9573f859347079121bb7aec195ae53c4e483b",
-  "source_commit_date": "2026-12-21T15:56:00+02:00",
-  "source_commit_subject": "Refuse a payment posted twice instead of counting it",
-  "copied_at": "2026-12-21T16:05:43+02:00",
-  "copied_by": "Instinct, the APK and wrapper lane",
+  "source_commit": "a13e4f8cb9ac3c12ee68cb7fcc1b350383913c3a",
+  "source_commit_date": "2026-12-21T16:07:22+02:00",
+  "source_commit_subject": "1.0.42: the version that carries the refused duplicate payment",
+  "copied_at": "2026-12-21T16:08:21+02:00",
+  "copied_by": "Instinct, the Al-Mahdi lane",
   "excluded": [
     ".git",
     ".github",
