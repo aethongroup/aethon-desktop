@@ -91,7 +91,7 @@ html{background:var(--bg,#07040a)}
 @media (max-width:560px){#toast{bottom:calc(var(--toast-lift,56px) + var(--sab) + 12px)}}
 
 </style>
-<script>(function(){try{var t=null;try{t=localStorage.getItem("prism-theme")}catch(e){}if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";var r=document.documentElement;r.setAttribute("data-theme",t);try{var a=JSON.parse(localStorage.getItem("prism-appearance")||"null");if(a){var K=["bg","panel","panel2","txt","dim","acc1","acc2","cut"];for(var i2=0;i2<K.length;i2++){if(a[K[i2]])r.style.setProperty("--"+K[i2],a[K[i2]]);}if(a.lineA!=null&&a.txt){var hx=String(a.txt).replace("#","");if(hx.length===3)hx=hx[0]+hx[0]+hx[1]+hx[1]+hx[2]+hx[2];r.style.setProperty("--line","rgba("+parseInt(hx.slice(0,2),16)+","+parseInt(hx.slice(2,4),16)+","+parseInt(hx.slice(4,6),16)+","+a.lineA+")");}}}catch(e){}var m=document.querySelector("meta[name=theme-color]");if(m)m.content=t==="light"?"#f3f4fa":"#07040a"}catch(e){}})()</script>
+<script>(function(){try{/* THE SHELL OPENS THIS PAGE WITH ITS OWN THEME. ORBIT frames this app from another origin, so it can neither read nor write this storage; it passes ?theme=light|dark, and the parameter wins for this load. It is NOT written back, so a person who set PRISM to light keeps it the next time a page opens it without one. */var q=null;try{q=new URLSearchParams(location.search).get("theme")}catch(e){}var t=(q==="light"||q==="dark")?q:null;if(!t){try{t=localStorage.getItem("prism-theme")}catch(e){}}if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";var r=document.documentElement;r.setAttribute("data-theme",t);try{var a=JSON.parse(localStorage.getItem("prism-appearance")||"null");if(a){var K=["bg","panel","panel2","txt","dim","acc1","acc2","cut"];for(var i2=0;i2<K.length;i2++){if(a[K[i2]])r.style.setProperty("--"+K[i2],a[K[i2]]);}if(a.lineA!=null&&a.txt){var hx=String(a.txt).replace("#","");if(hx.length===3)hx=hx[0]+hx[0]+hx[1]+hx[1]+hx[2]+hx[2];r.style.setProperty("--line","rgba("+parseInt(hx.slice(0,2),16)+","+parseInt(hx.slice(2,4),16)+","+parseInt(hx.slice(4,6),16)+","+a.lineA+")");}}}catch(e){}var m=document.querySelector("meta[name=theme-color]");if(m)m.content=t==="light"?"#f3f4fa":"#07040a"}catch(e){}})()</script>
 <script>/* Language and direction before the first paint. The app picks the language later, in setLang,
    and doing it only there means an Arabic page paints left-to-right and then jumps: the Arabic text is
    already in the body from the first byte. This applies what is already known - ?lang=, then the stored
@@ -8978,6 +8978,15 @@ html[lang^="ar"] *:not(.brand-mark), html[dir="rtl"] *:not(.brand-mark), [lang^=
     subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['lang', 'dir']
   });
 })();
+</script>
+<script>/* THE SHELL'S THEME HAS THE LAST WORD ON data-theme. PRISM paints its theme from an appearance preset
+   after this page has started, which would overwrite the parameter the shell passes; measured 2026-12-21,
+   ?theme=dark still ended at data-theme="light" for exactly that reason. The preset still decides every
+   other token - this only re-asserts which of the two themes the shell is in, and only when the shell
+   said so. Without the parameter nothing here runs. */
+(function(){try{var q=new URLSearchParams(location.search).get("theme");if(q!=="light"&&q!=="dark")return;
+var r=document.documentElement;r.setAttribute("data-theme",q);
+var m=document.querySelector('meta[name="theme-color"]');if(m)m.content=q==="light"?"#f3f4fa":"#07040a";}catch(e){}})()
 </script>
 </body>
 </html>

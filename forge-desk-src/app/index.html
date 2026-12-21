@@ -5,7 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script id="preboot">(function(){var d=document.documentElement;try{
 var u=JSON.parse(localStorage.getItem('forge-ui')||'{}')||{};
-var th=(u.th==='light')?'light':'dark';
+/* THE SHELL OPENS THIS PAGE WITH ITS OWN THEME: ORBIT frames this app from another origin and cannot read
+   this storage, so it passes ?theme=light|dark and the parameter wins for this load. It is not written back. */
+var q=null;try{q=new URLSearchParams(location.search).get('theme')}catch(e){}
+var th=(q==='light'||q==='dark')?q:((u.th==='light')?'light':'dark');
 var lg=(u.lang==='ar')?'ar':'en';
 d.setAttribute('data-th',th);d.setAttribute('lang',lg);d.setAttribute('dir',lg==='ar'?'rtl':'ltr');
 d.style.colorScheme=(th==='light')?'light':'dark';
@@ -2580,4 +2583,9 @@ function arm(){all();setTimeout(all,300);setTimeout(all,1200)}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',arm);else arm();
 window.addEventListener('resize',function(){all()});window.addEventListener('load',arm);
 try{new MutationObserver(function(){all()}).observe(document.body,{childList:true,subtree:true})}catch(e){}})();</script>
-<script src="ota.js"></script></body></html>
+<script src="ota.js"></script><script>/* The shell's theme has the last word: ui() re-applies the stored theme after preboot, so the
+   parameter is re-asserted here when one was passed. Without it nothing in this script runs. */
+(function(){try{var q=new URLSearchParams(location.search).get("theme");if(q!=="light"&&q!=="dark")return;
+var d=document.documentElement;d.setAttribute("data-th",q);d.style.colorScheme=(q==="light")?"light":"dark";}catch(e){}})()
+</script>
+</body></html>
