@@ -1654,3 +1654,22 @@ Closed by measurement the same evening, on the deployed Worker:
 - The MFA columns the first apply skipped (`cortex_users.mfa_enabled`, `mfa_secret_enc`, `mfa_enabled_at`, and the
   four on `cortex_auditor_users`) were applied additively after the sign-in proof. This entry lands with them, so
   the record and the schema move together.
+
+## The fleet has one lane of execution for the things that publish, and it is fed work that supersedes itself (measured 2026-12-21)
+
+Four products waited on the download feed while it named 1.0.47 for mac and 1.0.49 for android, with the 1.0.53
+releases published and complete. The queue, read at 15:18Z: two rebuilds created one second apart on one commit
+(50829834563 push, 50829836510 release), a third pending since 15:05, and a release-triggered rebuild from 14:53
+still running twenty-five minutes later. Nothing was broken; everything was waiting.
+
+The shape is the same one as the private-repo capacity: publishing work has one lane, and the work arriving in
+that lane supersedes itself. A feed rebuild reads the newest releases and the current tree, so a rebuild
+overtaken by a newer one is worth nothing - and the fleet was spending its one slot on rebuilds of the same
+commit, one per trigger, none of which could cancel the others.
+
+What changed here, and what to check first when a queue looks slow: the feed's concurrency key is now the commit
+rather than the event (downloads-page.yml), so two arrivals for one commit are one rebuild, and the feed's upload
+slot is named feed-rebuild rather than edge-deploy, which no other workflow used. What did NOT change, and is the
+finding to carry: any new publisher added to this fleet joins the same single lane, so a new publisher that can
+be asked for repeatedly is a new source of self-superseding work. The next person will meet this as a slow queue
+and not recognise it, which is why it is written down.

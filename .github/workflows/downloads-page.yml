@@ -280,8 +280,18 @@ concurrency:
   # 50478206476 - were cancelled while pending with zero jobs, which is a hand asking for a deploy and being told
   # nothing happened. The generations still serialise: the "One generation at a time" step in the decide job is
   # what queues them now, not the concurrency group.
-  group: ${{ github.workflow }}-${{ inputs.full_release_list == 'true' && 'full-read' || (github.event_name == 'release' && github.event.release.tag_name || (github.event_name == 'push' && format('push-{0}', github.sha) || 'shared')) }}
-  cancel-in-progress: false
+  # THE KEY IS THE COMMIT, NOT THE EVENT. A push and a release fired one second apart on 0173aecbd on
+  # 2026-12-21 (50829834563 at 15:06:42, 50829836510 at 15:06:43) and both started a full generation: the push
+  # keyed on push-<sha> and the release on its tag, so two arrivals for the same commit, with the same releases
+  # at their start and therefore the same output, queued as two rebuilds through one deploy slot. The feed was
+  # still naming 1.0.47 for mac and 1.0.49 for android an hour later while four lanes waited on it.
+  #
+  # This does not undo the 2026-12-12 measurement above, it uses its own conclusion: what must never be
+  # cancelled is a DIFFERENT generation, and a commit is the unit of "the same generation". A full-release read
+  # stays its own key because it is a different job, and a manual dispatch keeps its key so two people asking
+  # are still two rebuilds. Two arrivals for one commit are one rebuild.
+  group: ${{ github.workflow }}-${{ inputs.full_release_list == 'true' && 'full-read' || format('{0}-{1}', github.event_name == 'workflow_dispatch' && 'manual' || 'commit', github.sha) }}
+  cancel-in-progress: true
 
 env:
   DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
@@ -1445,7 +1455,14 @@ jobs:
     # false on every run that does not name a run: a normal run takes the path it always took.
     if: ${{ !cancelled() && inputs.skip_deploy != 'true' && (inputs.restore_from_run != '' || (needs.page.result == 'success' && needs.page.outputs.deployed == 'yes')) }}
     concurrency:
-      group: edge-deploy
+      # This is the feed's own upload slot, named for what it is. It was called edge-deploy until 2026-12-21,
+      # and the measurements quoted above name it that way because that is what it was called when they were
+      # taken; every current reference says feed-rebuild. No other workflow in this repository uses
+      # edge-deploy (checked 2026-12-21 across .github/workflows), so the name described a sharing that did not
+      # exist and made the queue look like it belonged to real deploys. Uploads still serialise and are never
+      # cancelled mid-flight: a superseded rebuild is cancelled by its own commit's newer arrival at the
+      # workflow level, before it ever asks for this slot.
+      group: feed-rebuild
       cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -1472,7 +1489,7 @@ jobs:
           # The queue's evidence is in the timings: this job's started_at against the run's created_at.
           echo "deploy job started at $(date -u +%FT%TZ)"
           echo "generation ${GITHUB_SHA} built by run ${GITHUB_RUN_ID}"
-          echo "concurrency group edge-deploy: one deploy runs, one waits, a newly queued deploy replaces the waiting one"
+          echo "concurrency group feed-rebuild: one deploy runs, one waits, a newly queued deploy replaces the waiting one"
 
       - name: The token this job needs, read before it is used
         # THIS JOB IS WHERE THE TOKEN IS USED, so the guard belongs here and nowhere else. The marker
