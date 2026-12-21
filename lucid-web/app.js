@@ -141,6 +141,9 @@ function idbEntries(store) {
    rewrite is skipped instead of dropping the only copy. */
 const BAK = LS + '.premigrate';
 let legacyRaw = null, legacyBackedUp = true;
+/* What this page last saw in the store's language, so a write can tell a language another page stored
+   since from its own. Declared here because loadSettings() fills it at parse time. */
+let langSeen = null;
 function backupLegacy() {
   if (!legacyRaw) return true;
   try {
@@ -196,10 +199,14 @@ function loadSettings() {
        instead of being inferable from a mixed-script sidebar months later. */
     if (converted) { try { console.info('[lucid] folder chips: ' + converted + ' seeded name(s) converted to keys, stored names kept'); } catch (e) {} }
   }
-  return Object.assign(DEFAULT(), s, {
+  const out = Object.assign(DEFAULT(), s, {
     usage: Object.assign({ day: todayKey(), tokens: 0, msgs: 0 }, s.usage || {}),
     folders: s.folders || DEFAULT().folders
   });
+  /* What this page has seen in the store, so a write can tell a language another page stored since
+     from its own. See langChangedElsewhere(). */
+  langSeen = { lang: out.lang === undefined ? null : out.lang, auto: !!out.langAuto };
+  return out;
 }
 let S = loadSettings();
 /* Chats made by an older build carry the "New chat" label of the language they were created in.
@@ -249,7 +256,29 @@ const drafts = new Map();
 /* Following the phone is stored as an absence, not as a value: the language key is left out entirely, so
    nothing in storage can pin the app to whatever the phone's language happened to be on the day it was
    first opened. A stored code is a person's choice, and a choice outranks the device. */
-function settingsOnly() { const o = Object.assign({}, S); delete o.chats; if (o.langAuto) delete o.lang; return o; }
+/* A page that loaded earlier holds its own settings and writes them back on pagehide. If another page
+   stored a language in the meantime, that write put the older language back and the choice was gone
+   from the store - measured on 1.10.109: a page in English closing erased a de-DE another page had
+   just stored, so the next load came back in English. So the store keeps a language it gained after
+   this page last read or wrote it; only a pick in THIS page overrides it. */
+function langChangedElsewhere() {
+  let o;
+  try { o = JSON.parse(localStorage.getItem(LS) || '{}') || {}; } catch (e) { return null; }
+  if (!langSeen) return null;
+  const now = { lang: o.lang === undefined ? null : o.lang, auto: !!o.langAuto };
+  if (now.lang === langSeen.lang && now.auto === langSeen.auto) return null;
+  return now;
+}
+function settingsOnly() {
+  const o = Object.assign({}, S); delete o.chats;
+  const other = langChangedElsewhere();
+  if (other && other.lang !== S.lang) {
+    if (other.auto) o.langAuto = true;
+    else { o.langAuto = false; if (other.lang) o.lang = other.lang; }
+  }
+  if (o.langAuto) delete o.lang;
+  return o;
+}
 function chatForStore(c) {
   const out = Object.assign({}, c);
   out.messages = (c.messages || []).map(m => { if (!m.image) return m; const x = Object.assign({}, m); delete x.image; return x; });
@@ -258,7 +287,7 @@ function chatForStore(c) {
 function flush() {
   clearTimeout(saveTimer); saveTimer = null;
   if (!legacyBackedUp) backupLegacy();
-  if (legacyBackedUp) { try { localStorage.setItem(LS, JSON.stringify(settingsOnly())); } catch (e) {} }
+  if (legacyBackedUp) { try { const o = settingsOnly(); localStorage.setItem(LS, JSON.stringify(o)); langSeen = { lang: o.lang === undefined ? null : o.lang, auto: !!o.langAuto }; } catch (e) {} }
   if (!db) return;
   const live = new Set(S.chats.map(c => c.id));
   for (const c of S.chats) {
@@ -2030,6 +2059,9 @@ function applyLang(code, done) {
      phone-following install and the picker would stop offering the way back. Only 'auto' sets it. */
   if (code === 'auto') { S.langAuto = true; S.lang = deviceLang(); }
   else { S.lang = code || 'en'; }
+  /* A pick in this page is the newest word on the language, so this page's write must not be turned
+     back into whatever the store held a moment ago (langChangedElsewhere would do exactly that). */
+  langSeen = { lang: S.langAuto ? null : S.lang, auto: !!S.langAuto };
   try { saveNow(); } catch (e) {}
   const rtl = /^(ar|fa|he|ur|ps|sd|ug|ku|yi)(-|$)/i.test(S.lang);
   document.documentElement.lang = S.lang;
