@@ -22,6 +22,7 @@ on:
       - 'lucid-android-src/gate/**'
       - 'tests/lucid-*.sh'
       - 'tests/lucid-upd-card.mjs'
+      - 'tests/lucid-chat-title-rule.mjs'
       - 'lucid-web/index.html'
       - 'lucid-web/styles.css'
       - 'lucid-web/redesign.css'
@@ -71,6 +72,8 @@ jobs:
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
       - name: The pair's decision table, each row with its fault planted in the stub
+      - name: A chat's title is a label or a name, never a renamed name
+        run: node tests/lucid-chat-title-rule.mjs
         run: bash tests/lucid-control-gate-pair.sh
       - name: The family publishes once, at the end, and only when every platform is on it
         run: bash tools/ci/publish-platforms-legs-selftest.sh

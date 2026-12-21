@@ -202,11 +202,47 @@ function loadSettings() {
   });
 }
 let S = loadSettings();
+/* Chats made by an older build carry the "New chat" label of the language they were created in.
+   Cleared here, once, before anything draws, so an empty chat reads in the interface's language. */
+
 /* The deferred install prompt, held between the event and the tap. */
 let installEvent = null;
 
 const written = new Map();
 const fp = c => [c.updatedAt || 0, (c.messages || []).length, c.title || '', c.pinned ? 1 : 0, c.folder || '', (c.draft || '').length].join('|');
+// What a chat is called on screen: its own title, or the current interface label while it has none.
+// Every label this session renders is remembered, so a title the old code wrote in a language the
+// person has since left can be recognised as untitled without loading all 105 packs.
+const newChatLabels = new Set(['New chat']);
+const shownTitle = c => { const l = t('New chat'); if (l) newChatLabels.add(l); return (c && c.title) || l; };
+/* An empty chat that carries a label as its title is untitled, whatever language wrote it. The guard
+   is the message count: a chat with a message has a title from that message (or one the person
+   typed), and nothing here may rename it. */
+function untitleEmptyChats() {
+  /* The words an older build could have written: the generated set of the label in every shipped pack
+     (i18n/chat-title-seeds.js, from tools/i18n/gen-folder-seeds.mjs), plus whatever this session has
+     painted. The message count is the guard that makes this safe: a chat with a message has a title from
+     that message or one a person typed, and a rule that renamed one of those would be worse than an
+     English label. */
+  const seeds = (window.LUCID_CHAT_TITLE_SEEDS && window.LUCID_CHAT_TITLE_SEEDS.words) || {};
+  let cleared = 0;
+  (S.chats || []).forEach(c => {
+    if (!c) return;
+    if (untitledChatTitle(c.title, (c.messages || []).length, newChatLabels, seeds)) { c.title = ''; cleared++; }
+  });
+  return cleared;
+}
+/* The rule itself, with no state and no DOM, so it can be proved without a browser: a title is untitled
+   when it is the "New chat" label of some shipped pack (the generated set) or one this session painted,
+   AND the chat has no messages. A chat with a message is never touched - its title came from that message
+   or from the person, and a rule that renamed one of those would be worse than an English label. */
+function untitledChatTitle(title, messageCount, labels, seeds) {
+  if (!title || messageCount > 0) return false;
+  const t2 = String(title).trim();
+  if (!t2) return false;
+  if (labels && labels.has && labels.has(t2)) return true;
+  return !!(seeds && Object.prototype.hasOwnProperty.call(seeds, t2));
+}
 let saveTimer = null, draftTimer = null;
 const drafts = new Map();
 
@@ -806,7 +842,11 @@ function mdBlocks(s) {
 const activeChat = () => S.chats.find(c => c.id === S.activeChat) || null;
 
 function newChat(folder = null) {
-  const c = { id: uid(), title: t('New chat'), folder, pinned: false, createdAt: Date.now(), updatedAt: Date.now(), messages: [], draft: '' };
+  // An untitled chat, not a chat titled with the label of the moment. A title written from t() at
+  // creation is frozen in the language it was born in: the drawer of a phone that switched to Bangla
+  // showed "New chat" in English beside a button reading "নতুন চ্যাট", because the chat was made
+  // while the interface was English. The list renders the current label for an empty title instead.
+  const c = { id: uid(), title: '', folder, pinned: false, createdAt: Date.now(), updatedAt: Date.now(), messages: [], draft: '' };
   S.chats.unshift(c);
   S.activeChat = c.id;
   save(); renderAll(); focusInput();
@@ -966,7 +1006,7 @@ function renderChats() {
 
   let chats = S.chats.slice();
   if (filterFolder) chats = chats.filter(c => c.folder === filterFolder);
-  if (q) chats = chats.filter(c => (c.title + ' ' + c.messages.map(m => m.content).join(' ')).toLowerCase().includes(q));
+  if (q) chats = chats.filter(c => (shownTitle(c) + ' ' + c.messages.map(m => m.content).join(' ')).toLowerCase().includes(q));
   chats.sort((a, b) => (b.pinned - a.pinned) || (b.updatedAt - a.updatedAt));
 
   if (!chats.length) { list.appendChild(el('div', 'empty-note', t('emptyChats'))); return; }
@@ -1021,7 +1061,7 @@ function chatRow(c) {
      a list where every row carries one is a list where nobody trusts a timestamp. The row now says
      when the conversation last moved, and nothing else. */
   const clock = chatClock(c);
-  row.innerHTML = `<span class="row-main"><span class="t">${esc(c.title)}</span>${clock ? `<span class="row-meta">${esc(clock)}</span>` : ''}</span>${c.pinned ? '<span class="pin"><svg class="ic" viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M12 4.6l2.3 4.6 5.1.8-3.7 3.6.9 5.1-4.6-2.5-4.6 2.5.9-5.1-3.7-3.6 5.1-.8z"/></svg></span>' : ''}<button class="more" title="${t('Options')}"><svg class="ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5.5" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor" stroke="none"/></svg></button>`;
+  row.innerHTML = `<span class="row-main"><span class="t">${esc(shownTitle(c))}</span>${clock ? `<span class="row-meta">${esc(clock)}</span>` : ''}</span>${c.pinned ? '<span class="pin"><svg class="ic" viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M12 4.6l2.3 4.6 5.1.8-3.7 3.6.9 5.1-4.6-2.5-4.6 2.5.9-5.1-3.7-3.6 5.1-.8z"/></svg></span>' : ''}<button class="more" title="${t('Options')}"><svg class="ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5.5" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor" stroke="none"/></svg></button>`;
   row.querySelector('.more').onclick = (e) => { e.stopPropagation(); openChatMenu(c.id); };
   row.onclick = () => { setActive(c.id); closeSidebar(); };
   return row;
@@ -1031,7 +1071,7 @@ let filterFolder = null;
 
 function renderMain() {
   const c = activeChat();
-  $('#chatTitle').textContent = c ? c.title : '';
+  $('#chatTitle').textContent = c ? shownTitle(c) : '';
   if (!c || !c.messages.length) {
     $('#welcome').hidden = false; $('#chatScroll').hidden = true;
     $('#input').value = c ? (c.draft || '') : ''; $('#composer').classList.toggle('has-text', !!$('#input').value.trim());
@@ -2830,7 +2870,7 @@ function wire() {
      applyTheme()'s [data-i18n] pass. So the live path calls both, and the pack's arrival is the moment
      to call the second. */
   const repaintForLang = (code) => {
-    try { applyLang(code, () => { try { applyTheme(); renderAll(); } catch (e) {} }); }
+    try { applyLang(code, () => { try { applyTheme(); const n = untitleEmptyChats(); if (n) saveNow(); renderAll(); } catch (e) {} }); }
     catch (e) { location.reload(); }
   };
   $('#setLang').onchange = (e) => {
@@ -3256,6 +3296,10 @@ async function init() {
   const UL = urlLang();
   if (UL && UL !== S.lang) { S.lang = UL; try { saveNow(); } catch (e) {} }
   if (S.lang && S.lang !== 'en' && !(window.LUCIDTR && window.LUCIDTR[S.lang])) applyLang(S.lang);
+  /* Before the first paint: an empty chat still carrying the "New chat" label of the language it was
+     made in becomes untitled, so it reads in the language the interface is in now. The pack for the
+     current language is in memory by this line, so its label is one of the ones recognised. */
+  try { if (untitleEmptyChats()) saveNow(); } catch (e) {}
   applyTheme(); wire(); fillLangSelect(); renderAll(); startTranslator();
   markReady();
   /* The machine-translation notice used to be a toast at the moment of the pick, and the reload above
