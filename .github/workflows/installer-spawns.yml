@@ -1,0 +1,40 @@
+name: Installer handoffs - only a shipping shell, and only with what its installer needs
+# A bare spawn - spawn(dest) with no arguments - opens the NSIS installer's own window and waits for a person.
+# Measured on FORGE 1.0.52 on 2026-12-21 (run 50824751163): the installer's command line carried no arguments,
+# its window title was "FORGE Setup ", nothing held the exe, no UAC prompt was up, and the version never moved.
+# The same defect was found in three shells in one day - CORTEX 9f2e934, FORGE 099c20c, IDENT 93b8513 - and a
+# fourth copy turned up that nothing shipped: cortex/site-src/desk-src/updater.cjs, bare, labelled 'omniverse'.
+#
+# tools/ci/check-installer-spawns.mjs holds the two rules: a file that is not a shipping shell may not contain an
+# installer handoff at all, and a shipping shell must pass what its installer needs. PRISM's entry passes nothing
+# on purpose - its 1.0.147 -> 1.0.149 proof is green with an empty argument list - so the rule is per product,
+# "does its installer need the switch", not "does it spawn bare".
+#
+# Runs on every push that touches a shell or the check itself, and on demand. It reads the tree only: no secrets,
+# no network, no release.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'cortex/desk-src/updater.cjs'
+      - 'forge-desk-src/main.js'
+      - 'lucid-desk-src/main.js'
+      - 'prism/desk-src/main.js'
+      - 'sentrix-desk-src/updater.js'
+      - 'tools/ci/check-installer-spawns.mjs'
+      - '.github/workflows/installer-spawns.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  spawns:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Every installer handoff, and whether it is allowed
+        shell: bash
+        run: node tools/ci/check-installer-spawns.mjs
