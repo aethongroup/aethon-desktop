@@ -37,6 +37,11 @@ export const DEFAULT_ROUTE = 'm2m';
    says --route translate does not silently become something else. Anything else unknown is a stop, not a
    fallback: a route nobody recognises must not quietly become the expensive one or the cheap one. */
 export function resolveRoute(flag) {
+  /* `auto` IS A REQUEST, NOT A MISSING ONE. The fill workflow's route input defaults to the literal string "auto"
+     and passes it as --route auto, so a dispatch that changed nothing died here with 'unknown route "auto"' before
+     printing its plan. Auto means "choose per locale", which is not one of the two routes this table holds, so it
+     is answered here as its own key and the fill reads it. */
+  if (flag === 'auto') return { key: 'auto', label: 'auto - m2m where m2m100 has the language, instruct where it does not' };
   const key = flag === 'translate' ? 'm2m' : (flag || DEFAULT_ROUTE);
   const r = ROUTES[key];
   if (!r) {

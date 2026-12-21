@@ -102,7 +102,7 @@ const R = resolveRoute(opt('route'));
  * nothing either spends on a route that cannot do the set, or spends fifteen times too much on the locales the
  * cheap one could have done. --route auto (the new default) picks per locale: m2m where m2m100 has the language,
  * instruct where it does not, and prints what each side will take before the first call. */
-const routeMode = opt('route') ? (R.key === 'm2m' ? 'translate' : 'instruct') : 'auto';
+const routeMode = R.key === 'auto' ? 'auto' : (R.key === 'm2m' ? 'translate' : 'instruct');
 let route = routeMode === 'auto' ? 'translate' : routeMode;
 console.log(`route: ${routeMode === 'auto' ? 'auto - m2m where m2m100 has the language, instruct where it does not' : R.label}`);
 const localesArg = opt('locales');
