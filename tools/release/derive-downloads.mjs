@@ -261,6 +261,17 @@ if (!DECLARED_RETIRED || !Object.keys(DECLARED_RETIRED).length) {
 // Two rules, both about not letting a row move backwards:
 //   A. Never move a row backwards. If the incoming version is lower than the one the previous feed
 //      served, keep the previous numbers and record `regression` naming the release that was skipped.
+//
+//      A WITHDRAWAL IS A FORWARD MOVE OR A DECLARATION, NEVER A FLAG ON A NEIGHBOURING DOCUMENT. Measured
+//      2026-12-21: FORGE 1.0.55's installer removed the installed app and installed nothing, and the release was
+//      marked a prerelease to stop it being offered. Nothing moved. Rule A did exactly what it says: hiding
+//      1.0.55 made the newest release 1.0.54, 1.0.54 is lower than the 1.0.55 the previous feed serves, so the
+//      row kept 1.0.55 and recorded a regression. Three generations and a deploy later the row was still 1.0.55.
+//      A release flag changes a list; it does not change what this file decides. To withdraw, either publish a
+//      HIGHER version - the forward move satisfies rule A on its own and is always the cheaper answer - or
+//      declare the cell in availability-reasons.json, which is read before this rule and beats a resolved row.
+//      The declared-rollback shape (serving a LOWER version on purpose) does not exist yet; when it does, it
+//      belongs here, in front of rule A, with its own reason printed.
 //   B. No asset replacement under an existing tag. If the tag is the same but the size or the sha256
 //      changed, that is a hard failure: every recorded hash pointing at that tag is now a lie.
 //
