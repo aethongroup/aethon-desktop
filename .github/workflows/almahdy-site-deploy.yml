@@ -77,45 +77,32 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
 
+      # The gate is graded before it decides anything, the same way the promote logic below is: a check that has
+      # never been seen to fail is a check nobody can trust, and this one decides whether a deploy happens.
+      - name: The hold gate decides what it claims
+        shell: bash
+        run: bash tools/ci/almahdy-hold-test.sh tools/ci/almahdy-hold-gate.sh
+
+      # A hold is a line in tools/release/store-holds.json naming a version, read here on every run, whatever
+      # started it - a push from the vendor lane or a dispatch - because "the lane remembers not to push" is a
+      # habit and habits break when someone is in a hurry.
+      #
+      # It is a TARGET, not a switch. Until 2026-12-21 any entry meant "publish nothing" and no entry meant
+      # "publish", so the entry had to be cleared for every deploy and a hold could never be the thing that stops
+      # a store moving. Run 50819103718 proved it: an entry naming 1.0.42, a tree at 1.0.42, green, published
+      # nothing - the hold swallowed the very deploy it was written for. The gate now compares three versions:
+      # the hold's, the tree's and the one the destination already serves. See tools/ci/almahdy-hold-gate.sh.
       - name: The store is held at a version, or it is free to move
-        # A hold is a line in tools/release/store-holds.json with a version, a reason and what releases it.
-        # It is read here, on every run, whatever started it - a push from the vendor lane or a dispatch -
-        # because "the lane remembers not to push" is a habit and habits break when someone is in a hurry.
-        # While a hold is set the publish step and the provenance record below are skipped, and this step
-        # says so in words: a held store must not look like a broken deploy.
         id: hold
         shell: bash
+        env:
+          WANT: ${{ inputs.destination }}
         run: |
           set -e
-          HELD=$(python3 - <<'PY'
-          import json
-          import sys
-          try:
-              doc = json.load(open("tools/release/store-holds.json"))
-          except FileNotFoundError:
-              print("")
-              raise SystemExit(0)
-          except Exception as e:
-              print("COULD-NOT-RUN: tools/release/store-holds.json could not be read (%s), so whether this store is held is unknown" % e, file=sys.stderr)
-              raise SystemExit(3)
-          h = (doc.get("holds") or {}).get("almahdy")
-          print(json.dumps(h) if h else "")
-          PY
-          )
-          if [ -n "$HELD" ]; then
-            V=$(printf '%s' "$HELD" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("version","?"))')
-            R=$(printf '%s' "$HELD" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("reason",""))')
-            S=$(printf '%s' "$HELD" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("since",""))')
-            W=$(printf '%s' "$HELD" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("release_when",""))')
-            echo "HELD: the Al-Mahdi store is held at $V since $S"
-            echo "HELD: $R"
-            echo "HELD: released when $W"
-            echo "HELD: nothing is published by this run. This is a decision recorded in tools/release/store-holds.json, not a failure; the gates below still run, and the publish step and its provenance record are skipped."
-            echo "held=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "not held: no entry for almahdy in tools/release/store-holds.json, so this run may publish"
-            echo "held=false" >> "$GITHUB_OUTPUT"
-          fi
+          bash tools/ci/almahdy-hold-gate.sh \
+            --holds tools/release/store-holds.json \
+            --tree almahdy-store-src/version.json \
+            --dest "${WANT:-production}"
 
       - name: Say which commit of the product this deploys
         shell: bash
