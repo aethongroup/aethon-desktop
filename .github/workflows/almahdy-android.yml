@@ -1303,6 +1303,14 @@ jobs:
                 echo "Declared gaps - a property of the device or the platform, not counted as a pass and not counted as a failure, with the reason and the figure each got:"
                 sed -n 's/^declared_row=/  /p' verdict/verdict.txt | cut -c1-240
               fi
+              # The one gap a reader will get wrong if it is only listed below the counts. "35 rows passed" reads
+              # as a verdict on everything, and on API 33 the app's own cover does not exist: the row that would
+              # judge it declares itself out. Said here, beside the counts, because that is where the misreading
+              # happens.
+              if grep -q '^declared_row=\[SurfaceFlinger check' verdict/verdict.txt; then
+                echo ""
+                echo "The cover path is not among the rows passed. On this API level the app holds no cover of its own - the platform draws the splash and the window manager's transition is the reveal - so that row declared itself out instead of passing. What was measured for the opening is the page's own mark and the platform's release of the splash, further up."
+              fi
               if grep -q '^unmeasured_row=' verdict/verdict.txt; then
                 echo ""
                 echo "What this run did not measure, named - these are not passes and not failures:"
