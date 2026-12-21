@@ -1,5 +1,5 @@
 -- MAKTAB demo data
-INSERT INTO users (id,name,name_ar,role,initials,color,online,email) VALUES ('u1','Abdelrhman Kotb','عبدالرحمن قطب','admin','AK','#F2A33C',1,'abdelrhman@maktab.app');
+INSERT INTO users (id,name,name_ar,role,initials,color,online,email) VALUES ('u1','Nour Hassan','نور حسن','admin','NH','#F2A33C',1,'nour@maktab.app');
 INSERT INTO users (id,name,name_ar,role,initials,color,online,email) VALUES ('u2','Mariam Adel','مريم عادل','agent','MA','#7C6CF0',1,'mariam@maktab.app');
 INSERT INTO users (id,name,name_ar,role,initials,color,online,email) VALUES ('u3','Youssef Hany','يوسف هاني','agent','YH','#3FB6A8',1,'youssef@maktab.app');
 INSERT INTO users (id,name,name_ar,role,initials,color,online,email) VALUES ('u4','Salma Nabil','سلمى نبيل','agent','SN','#E06A8B',0,'salma@maktab.app');

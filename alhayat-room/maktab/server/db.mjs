@@ -41,7 +41,7 @@ const now = Date.now();
 const iso = (minsAgo) => new Date(now - minsAgo * 60000).toISOString();
 
 const users = [
-  ['u1','Abdelrhman Kotb','عبدالرحمن قطب','admin','AK','#F2A33C',1,'abdelrhman@maktab.app'],
+  ['u1','Nour Hassan','نور حسن','admin','NH','#F2A33C',1,'nour@maktab.app'],
   ['u2','Mariam Adel','مريم عادل','agent','MA','#7C6CF0',1,'mariam@maktab.app'],
   ['u3','Youssef Hany','يوسف هاني','agent','YH','#3FB6A8',1,'youssef@maktab.app'],
   ['u4','Salma Nabil','سلمى نبيل','agent','SN','#E06A8B',0,'salma@maktab.app'],
