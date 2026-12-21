@@ -81,7 +81,12 @@ rules() {
 # A workflow GitHub refuses fails with a run that has no job, which reads exactly like a run still in the
 # queue. Twice on 14 Dec a workflow was pushed with invalid YAML and cost a run to notice; a duplicate
 # key is the other shape, which PyYAML keeps the last of and GitHub rejects.
-workflow-yaml: a workflow GitHub would refuse|python3 tools/ci/check-workflows.py|.github/workflows/
+# UNSCOPED ON PURPOSE. A workflow can be broken by a commit that touches no workflow file - measured on
+# 2026-12-21: eon-android-build.yml carried a duplicate `required` key for days, the rule only ran on pushes
+# that touched .github/workflows/, so it never saw it, and GitHub answered every push that matched that
+# workflow's paths with a run that had no jobs at all - 0.0s, failure, and a lane that had stopped existing
+# while looking like it had simply not fired. 545 files cost 6.6s here, which is less than one wasted run.
+workflow-yaml: a workflow GitHub would refuse|python3 tools/ci/check-workflows.py
 # A module that calls a function it never imported still parses, so `node --check` passes it and the run
 # dies at that line: on 2026-12-21 derive-downloads.mjs did exactly that and froze every feed run for hours.
 # This runs the generator and asserts only that it gets past loading its own module, with a planted copy
