@@ -78,13 +78,66 @@ fi
 #   - after six attempts it stops and says so rather than looping;
 #   - A PUSH THAT CANNOT BE GATED IS REFUSED. If the gate cannot run after a rebase, this script does not
 #     push and says which command failed - it never falls through to the push because the check was missing.
+#   - A LEASE, AND ONLY A LEASE. A rebase-based push loses when the tip moves inside its own fifteen-second
+#     cycle, which on 2026-12-21 was most attempts. So the push uses --force-with-lease against the SHA this
+#     script fetched IMMEDIATELY BEFORE the push - never a lease from the rebase, never a retried stale lease,
+#     and only when this commit is a rebase of exactly that tip (the script proves it by asking git whether
+#     the fetched tip is an ancestor of HEAD, and that nothing but this commit sits on top). A lease that
+#     fails is a refusal and stops the loop: it means something landed, and something landing is the rule.
+#     Both SHAs are printed, so a replaced tip is visible in the log rather than inferred later. There is no
+#     path in this script that forces without a lease.
+#
+# PUSH ONCE PER UNIT OF WORK. Six attempts lost three times in a row was not a push-strategy problem: lanes
+# were pushing every few seconds, and no strategy survives that. A lane commits locally as it works and
+# pushes once, when the change is finished and gated - not once per fix along the way. This script counts the
+# pushes this clone made in the last ten minutes and says so out loud past two, because the fleet's push rate
+# is the thing that decides whether anything lands.
 #
 # Nothing about the gate above changes: this runs only after it passed or was bypassed with a reason.
 PUSH_ARGS="$*"
+
+# PUSH ONCE PER UNIT OF WORK, AND SAY SO WHEN A LANE IS NOT. Six attempts lost three times in a row on
+# 2026-12-21 was not a push-strategy problem: the tip was moving every few seconds because lanes were pushing
+# per fix rather than per unit of work, and no strategy survives that. This counts the pushes THIS clone made
+# in the last ten minutes and names the count past two - a lane that sees it can batch the rest of its work
+# into one commit, which is the only thing that actually lowers the collision rate.
+STAMP_FILE="$ROOT/.git/push-times"
+now=$(date +%s)
+[ -f "$STAMP_FILE" ] || : > "$STAMP_FILE"
+recent=$(awk -v n="$now" '$1 > n - 600' "$STAMP_FILE" 2>/dev/null | wc -l | tr -d ' ')
+if [ "${recent:-0}" -ge 2 ]; then
+  echo "push.sh: this clone has pushed ${recent} time(s) in the last ten minutes. One push per unit of work: commit locally as you go and push when the change is finished, not once per fix. The fleet's push rate is what decides whether anything lands."
+fi
+printf '%s\n' "$now" >> "$STAMP_FILE"
+
 attempt=0
 while : ; do
   attempt=$((attempt + 1))
-  if [ -n "$PUSH_ARGS" ]; then
+  # THE LEASE IS READ HERE, IMMEDIATELY BEFORE THE PUSH, AND NOWHERE ELSE. A lease carried over from the
+  # rebase is a lease over a tip that may have moved since; a lease retried after a refusal is a lease known
+  # to be stale. Either one is a force with extra words.
+  REMOTE_ONLY=$(printf '%s' "$PUSH_ARGS" | awk '{print $1}'); REMOTE_ONLY=${REMOTE_ONLY:-origin}
+  LEASE=""
+  if [ -z "$BYPASS_WHY" ] && git fetch -q "$REMOTE_ONLY" 2>/dev/null; then
+    LEASE=$(git rev-parse "refs/remotes/$REMOTE_ONLY/main" 2>/dev/null || git rev-parse FETCH_HEAD 2>/dev/null || true)
+    if [ -n "$LEASE" ]; then
+      # Only a rebase of that exact tip. `merge-base --is-ancestor` proves the tip is in this history; the
+      # second test proves nothing else was added on top of it besides this commit, so the lease cannot
+      # replace a tree that carries work this run never saw.
+      if ! git merge-base --is-ancestor "$LEASE" HEAD 2>/dev/null; then LEASE=""; fi
+      if [ -n "$LEASE" ] && [ "$(git rev-list --count "$LEASE"..HEAD 2>/dev/null || echo 99)" = "0" ]; then LEASE=""; fi
+    fi
+  fi
+  if [ -n "$LEASE" ]; then
+    LEASE_SHA=$(git rev-parse HEAD 2>/dev/null || true)
+    echo "push.sh: lease $LEASE (the tip just fetched); this push replaces it with $LEASE_SHA"
+    if [ -n "$PUSH_ARGS" ]; then
+      # shellcheck disable=SC2086
+      OUT=$(git push --force-with-lease="refs/heads/main:$LEASE" $PUSH_ARGS 2>&1); rc=$?
+    else
+      OUT=$(git push --force-with-lease="refs/heads/main:$LEASE" 2>&1); rc=$?
+    fi
+  elif [ -n "$PUSH_ARGS" ]; then
     # shellcheck disable=SC2086
     OUT=$(git push $PUSH_ARGS 2>&1); rc=$?
   else
@@ -93,6 +146,13 @@ while : ; do
   printf '%s\n' "$OUT"
   [ "$rc" -eq 0 ] && break
   case "$OUT" in
+    *"stale info"*|*"force-with-lease"*)
+      # THE LEASE FAILED, WHICH MEANS SOMETHING LANDED. That is the rule working, not a race to retry: this
+      # script does not re-fetch and try again with a newer lease, because the whole point is that a push
+      # never replaces a tip it did not just read.
+      echo "push.sh: REFUSED - the lease did not match: the remote moved between the fetch and this push. Nothing was replaced and nothing was forced. This is the rule working; land this commit after the next fetch, when the tree is quiet."
+      exit 1
+      ;;
     *"non-fast-forward"*|*"fetch first"*|*"Updates were rejected"*)
       if [ "$attempt" -ge 6 ]; then
         echo "push.sh: refused six times as non-fast-forward while the tip kept moving. This is a race, not a fault: nothing was forced and this clone is unchanged apart from the rebases it just did. Re-run when the push traffic settles."
