@@ -2,5 +2,16 @@
   "_note": "A pack may show English. It may not show English silently. Every cell whose value is the English source string is declared here, with a reason and the date it was marked, or the gate refuses it. The reason names one of two things: the reader queued for that language, or the fact that there is no reader yet - 'no reader for this language; English source-language fallback, reviewed when one exists' is honest, dated and true. 'Needed for build' is refused: it says nothing about the language and everything about the person who wanted to ship. A declaration is not a translation and not a verification. Remove the entry in the same commit that lands the translation, and watch the count the gate prints every run: it is the number of cells running on English, in how many languages.",
   "_english_lives_in": "Where the app reads its English from. Not always lang/en.json: ORBIT's langLoad() returns early for en and the English comes from inline tables in index.html, so a key added only to the json renders as [[key]] in English. The gate counts a pack key that the English source does not carry, because a reader would otherwise be checking a value nothing reads.",
   "english_lives_in": "lang/en.json",
-  "cells": {}
+  "cells": {
+    "ta::Subtitle": {
+      "reason": "no reader for Tamil yet; the pack carried a leaked identifier and the English word is the honest fallback until one exists",
+      "marked": "2026-12-21",
+      "english_lives_in": "the pack itself - the key is the English string"
+    },
+    "tg::Subtitle": {
+      "reason": "no reader for Tajik yet; the pack carried a leaked identifier and the English word is the honest fallback until one exists",
+      "marked": "2026-12-21",
+      "english_lives_in": "the pack itself - the key is the English string"
+    }
+  }
 }
