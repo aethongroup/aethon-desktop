@@ -81,6 +81,10 @@ cp ../VERSION assets/VERSION
 : "${FERRY_IDENTITY_FILE:?build.sh needs FERRY_IDENTITY_FILE - the identity document the release run wrote}"
 [ -s "$FERRY_IDENTITY_FILE" ] || { echo "FAIL: FERRY_IDENTITY_FILE ($FERRY_IDENTITY_FILE) is missing or empty"; exit 1; }
 cp "$FERRY_IDENTITY_FILE" assets/build-identity.json
+# The same document at the fleet's own path (tools/release/APK-IDENTITY-SCHEMA.md). build-identity.json is
+# where this lane has always written the facts; assets/version.json is the one path every reader looks at, so
+# a checker no longer has to know which lane produced the package. One author for the values, two paths.
+cp "$FERRY_IDENTITY_FILE" assets/version.json
 echo "identity: $(cat assets/build-identity.json)"
 [ -f assets/www/index.html ] || { echo "FAIL: assets/www/index.html is missing"; exit 1; }
 # The page's stamp is the content hash, not the version: they answer different questions and the
