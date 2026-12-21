@@ -845,7 +845,10 @@ jobs:
           # this run published" - a verdict about the route for a fact about timing. Measured on this sweep
           # 2026-12-18: four steps in this tree read a host in the same job that uploaded to it, and this was
           # one of the two that could turn propagation into a red. 180 seconds, one read every 10.
-          WINDOW=180; START=$(date +%s); ELAPSED=0; CODE=000; GOT=""
+          # 180 seconds was shorter than the route took: on 2026-12-20 the route answered correctly at 183
+          # seconds, three past a window that then called the publish wrong. The window is now 600, and the
+          # read prints every attempt so a lag is visible as a lag.
+          WINDOW=${ROUTE_WINDOW_SECONDS:-600}; START=$(date +%s); ELAPSED=0; CODE=000; GOT=""
           while :; do
             CODE=$(curl -sSL -o "$GOT_FILE" -w '%{http_code}' --max-time 60 https://datum-dl.pages.dev/dl/forge/android || true)
             [ -n "$CODE" ] || CODE=000
@@ -853,6 +856,7 @@ jobs:
             ELAPSED=$(( $(date +%s) - START ))
             if [ "$CODE" = "200" ] && [ "$GOT" = "$WANT" ]; then break; fi
             if [ "$ELAPSED" -ge "$WINDOW" ]; then break; fi
+            echo "  route attempt at ${ELAPSED}s: HTTP $CODE, sha256 ${GOT:-none} (want ${WANT:-none})"
             sleep 10
           done
           SIZE=$(stat -c%s "$GOT_FILE" 2>/dev/null || echo 0)

@@ -295,7 +295,11 @@ jobs:
           # dispatched: gh run watch returns at once on a queued run, so the timeout branch fired with no
           # time spent, no status read, and a slash where a state belongs. A wait that never waits, dressed
           # as patience, is the same fault as a guard that reads green on nothing.
-          start=$(date +%s); deadline=$(( start + ${FEED_WAIT_SECONDS:-900} ))
+          # 900 seconds was shorter than the rebuild itself: on 2026-12-20 this branch fired at 908s with the
+          # rebuild still in progress, so a correct mac build went red for waiting less than the thing it
+          # waits for. The default is now 1800, and every poll prints the state it read and the time spent,
+          # so a reader sees a wait rather than a verdict.
+          start=$(date +%s); deadline=$(( start + ${FEED_WAIT_SECONDS:-1800} ))
           st=""; concl=""
           while :; do
             got=$(gh run view "$RUN" --repo "$GITHUB_REPOSITORY" --json status,conclusion \
@@ -303,6 +307,7 @@ jobs:
             st=${got%% *}; concl=${got##* }
             [ "$st" = "completed" ] && break
             now=$(date +%s)
+            echo "  feed rebuild $RUN is $st after $(( now - start ))s of a $(( deadline - start ))s bound"
             if [ "$now" -ge "$deadline" ]; then
               echo "NOT RUN: the feed rebuild run $RUN was still $st after $(( now - start ))s of waiting here, so the feed was not rebuilt and its state is unknown - nothing was measured"
               exit 78
