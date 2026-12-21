@@ -44,52 +44,165 @@
     {
       "label": "IDENT",
       "pointed": false,
-      "needs": "its desk payload and the storage key its settings screen writes; the desk app builds both IDENT and its variants from one source, so one config covers it"
+      "needs": "a desktop payload or a web row: IDENT publishes a web zip, Android APKs and installers, and no desktop tarball.",
+      "payload_found": {
+        "desktop_tarball": null,
+        "shapes_published": [
+          "ident-<ver>-web.zip",
+          "IDENT-Android-<ver>.apk",
+          "desktop installers"
+        ],
+        "newest": "ident-web-v97ce1ab-s756d5a4 on 2026-12-21"
+      }
     },
     {
       "label": "PRISM",
       "pointed": false,
-      "needs": "its desk payload and the key app/i18n/<locale>.json is read under"
+      "needs": "a desktop payload that starts: this one throws on ./drive-auth before it opens a window. Once one does, the row is interpreter node, probe tools/qa/lang-probe.js, args --cdp {port} --key prism-lang --value \"de\" --pack work/app/i18n/de.json --lang-attr de --dir ltr, no cases.",
+      "payload_found": {
+        "tag": "prism-payload-v2714",
+        "asset": "prism-payload-v2714-desktop.tar.gz",
+        "sha256": "d42b001fccdd4c2acac83ab46fe234fca5fbac0a9533d6dcd8c63cec81a48cdb",
+        "size_bytes": 4318689,
+        "verified": "downloaded and hashed 2026-12-21; digest equals the release's own",
+        "cannot_start": "main.js line 25 requires ./drive-auth, and the tarball carries only main.js, package.json, preload.js and app/. Started under xvfb with --remote-debugging-port: 'Cannot find module ./drive-auth', no window, no port. v2713 and v2711 carry the same three gaps (./drive-auth, ./tools/drive-chain-selftest, ./updatelog.cjs), so this is how the payload is packaged rather than one bad release."
+      },
+      "probe_config_measured": {
+        "key": "prism-lang",
+        "value": "a JSON string, e.g. \"de\" (localStorage.setItem('prism-lang', JSON.stringify(lang)))",
+        "pack": "work/app/i18n/de.json",
+        "lang_attr": "de",
+        "dir": "ltr",
+        "pack_reads": "644 strings; 592 of 644 translated, 52 equal the English key"
+      }
     },
     {
       "label": "CORTEX",
       "pointed": false,
-      "needs": "its desk payload; CORTEX ships its own web tree rather than a payload tarball, so the probe needs the tree's pack path"
+      "needs": "a desktop payload that starts: main.js requires ./auth-main and ./updater.cjs, which the tarball does not carry. Once one does, the row is interpreter node, probe tools/qa/lang-probe.js, args --cdp {port} --key omni.lang --value de --pack work/app/i18n/de.json --lang-attr de --dir ltr, no cases.",
+      "payload_found": {
+        "tag": "cortex-payload-vddb9633",
+        "asset": "cortex-payload-vddb9633-desktop.tar.gz",
+        "sha256": "be0084e8cbe9380b15f9ce42aedf4d2ea8f9088cd69eeece5b08de47105f5ed9",
+        "size_bytes": 7810203,
+        "verified": "downloaded and hashed 2026-12-21; digest equals the release's own",
+        "cannot_start": "main.js requires ./auth-main and ./updater.cjs, and the tarball carries neither. Its devDependencies is {} as well, but the missing modules are the first wall: electron is the runner's now, the modules are the payload's."
+      },
+      "probe_config_measured": {
+        "key": "omni.lang",
+        "value": "a plain string, e.g. de (localStorage.setItem(\"omni.lang\", t))",
+        "pack": "work/app/i18n/de.json",
+        "lang_attr": "de",
+        "dir": "ltr",
+        "pack_reads": "1165 strings; 1097 of 1165 translated, 68 equal the English key"
+      }
     },
     {
       "label": "EON",
       "pointed": false,
-      "needs": "its desk payload and its pack path"
+      "needs": "a desktop payload: EON publishes a web zip, Android APKs and installers, and no desktop tarball the runner can untar and start. A web row would need a served tree and a CDP attach, which the runner does not do.",
+      "payload_found": {
+        "desktop_tarball": null,
+        "shapes_published": [
+          "eon-<ver>-web.zip",
+          "EON-Android-<ver>.apk",
+          "desktop installers (dmg, exe, AppImage)"
+        ],
+        "newest": "eon-android-v1.12.34 on 2026-12-21"
+      }
     },
     {
       "label": "FORGE",
       "pointed": false,
-      "needs": "its desk payload and its pack path"
+      "needs": "a desktop payload that starts: main.js requires ./updatelog.cjs, which the tarball does not carry. Once one does, the row is interpreter node, probe tools/qa/lang-probe.js, args --cdp {port} --key forge-ui --merge-field lang --value de --pack work/app/i18n/de.json --lang-attr de --dir ltr, no cases.",
+      "payload_found": {
+        "tag": "forge-payload-v1.0.53",
+        "asset": "forge-payload-v1.0.53-desktop.tar.gz",
+        "sha256": "1ce291410c1d8768e12633c5f38ed6a25d58cf0773370bf0253b0bc795762cee",
+        "size_bytes": 2629339,
+        "verified": "downloaded and hashed 2026-12-21; digest equals the release's own",
+        "cannot_start": "main.js requires ./updatelog.cjs, which the tarball does not carry. It has no devDependencies either, which the runner now covers by installing electron itself."
+      },
+      "probe_config_measured": {
+        "key": "forge-ui",
+        "merge_field": "lang",
+        "value": "the locale inside the stored settings object (ui.lang = c; localStorage.setItem('forge-ui', JSON.stringify(ui)))",
+        "pack": "work/app/i18n/de.json",
+        "lang_attr": "de",
+        "dir": "ltr",
+        "pack_reads": "441 strings; 424 of 441 translated, 17 equal the English key"
+      }
     },
     {
       "label": "NUR",
       "pointed": false,
-      "needs": "its desk payload and its pack path"
+      "needs": "a desktop payload: NUR publishes Nour.apk and installers only. Its web tree is served from nur-bpc.pages.dev, so a web row needs a served tree and a CDP attach.",
+      "payload_found": {
+        "desktop_tarball": null,
+        "shapes_published": [
+          "Nour.apk",
+          "Nur-<ver> installers (exe, dmg)"
+        ],
+        "newest": "nur-android-v1.0.15 on 2026-12-19"
+      }
     },
     {
       "label": "ORION",
       "pointed": false,
-      "needs": "its desk payload and its pack path"
+      "needs": "a desktop payload: ORION publishes an APK and installers and no desktop tarball.",
+      "payload_found": {
+        "desktop_tarball": null,
+        "shapes_published": [
+          "ORION-Android-<ver>-release.apk",
+          "desktop installers (dmg, exe, AppImage)"
+        ],
+        "newest": "orion-android-v0.6.6 on 2026-12-21"
+      }
     },
     {
       "label": "ALMAHDY",
       "pointed": false,
-      "needs": "its Android payload; the probe drives a window, so this needs either a desk build or the CDP mode against the app"
+      "needs": "an Android row: ALMAHDY publishes only an APK, so this needs an emulator and a CDP bridge rather than an Electron window. No desk build is published.",
+      "payload_found": {
+        "desktop_tarball": null,
+        "shapes_published": [
+          "Almahdy-Android-<ver>-release.apk"
+        ],
+        "newest": "almahdy-android-v1.0.32 on 2026-12-20"
+      }
     },
     {
       "label": "DATUM TV",
       "pointed": false,
-      "needs": "a web tree rather than a desktop payload, so the probe would attach over CDP to a served page"
+      "needs": "a payload the runner can start: DATUM TV publishes only an APK, so this needs an Android row (emulator plus CDP) or a web tree to serve.",
+      "payload_found": {
+        "desktop_tarball": null,
+        "shapes_published": [
+          "DATUM-TV-<ver>.apk"
+        ],
+        "newest": "datum-tv-android-v1.0.6 on 2026-12-20"
+      }
     },
     {
       "label": "DATUM hub",
       "pointed": false,
-      "needs": "its payload from aethongroup/datum-hub, which is a different repository"
+      "needs": "a desktop payload from aethongroup/datum-hub, or a runner that can drive an installed build: hub-v1.1.23 carries installers and an APK and nothing the runner can untar and start.",
+      "payload_found": {
+        "desktop_tarball": null,
+        "shapes_published": [
+          "DATUM-<ver>-Setup.exe",
+          "DATUM-<ver>.apk",
+          "DATUM-<ver>.AppImage",
+          "datum-hub_<ver>_amd64.deb"
+        ],
+        "newest": "hub-v1.1.23 on 2026-12-21",
+        "note": "the payload repository is aethongroup/datum-hub; the releases in this repository carry installers only"
+      }
     }
-  ]
+  ],
+  "_measurement": {
+    "measured_at": "2026-12-21",
+    "how": "Releases API for aethongroup/aethon-desktop (1,000 releases), every desktop tarball downloaded and sha256-checked against the release digest, and each payload extracted and read: the package.json, the localStorage key the app writes, the pack path it fetches, and every relative require() resolved against the files the tarball actually carries. PRISM v2714 was also started under xvfb with --remote-debugging-port, which is how the missing module was found rather than inferred.",
+    "what_it_found": "Only LUCID's desktop payload can start. PRISM, CORTEX and FORGE tarballs carry main.js, package.json and app/, and their main.js requires sibling modules the tarball does not contain, so the app throws before it opens a window. A row pointed at one of those produces COULD-NOT-RUN about the payload, which is the mistake this file's note calls the most expensive."
+  }
 }
