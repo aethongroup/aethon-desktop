@@ -5515,6 +5515,47 @@ const doorLine = (line) => line;
    /version/<product>/<os>, checked by grep on 2026-12-13 - so they redirect to the Worker host, which
    answers JSON. A `404` rule cannot: measured on a preview deployment, a 404 rule serves the project's
    404.html and not its target, so a caller expecting a document would get a page. */
+/* ONE JUDGEMENT, ONE PLACE: a pair the feed serves gets its rule, whatever the resolution said.
+ *
+ * The /dl loop above writes a rule for every cell whose resolution says ok, and the feed writes a row for
+ * every pair it serves. Those are two questions about one pair, and on 2026-12-21 they answered
+ * differently for four of them: datum-dl named ferry/mac, ferry/mac-intel, ferry/android and
+ * ferry/linux-deb in versions.json while its _redirects carried no rule for any of the four, so four
+ * downloads on the install page answered 404 for two and a half hours.
+ *
+ * The reason is structural rather than a bad rule. resolveOne reads the release list this generation
+ * actually paged, and that list stops paging at the previous generation's oldest page; the feed also
+ * carries forward a row whose file still answers (the carry-forward at the resolution step above). So a
+ * release that falls past the stop can be served from the previous feed while the resolution in hand
+ * cannot see it - the feed keeps the promise and the edge never learns it. The trigger that night was a
+ * spent GitHub budget pushing the read shallow; the next trigger will be something else, and the split
+ * would produce the same four 404s under a different cause.
+ *
+ * So the rule is written from the row the feed is about to publish, not from the resolution that may not
+ * have seen it. The row names a tag and a file, which is everything a rule needs, and `boundTarget`
+ * still refuses an address that does not name the release carrying the file - the same refusal the loop
+ * above makes, so a carried row cannot put a path to nowhere in the table.
+ */
+{
+  const haveRule = new Set();
+  for (const l of lines) {
+    const m = /^\/dl\/([^/*]+)\/([^/*]+)\s/.exec(l);
+    if (m) haveRule.add(`${m[1]}/${m[2]}`);
+  }
+  for (const product of Object.keys(all)) {
+    const platforms = (all[product] && all[product].platforms) || {};
+    for (const os of Object.keys(platforms)) {
+      const row = platforms[os];
+      if (!row || typeof row !== 'object' || !row.tag || !row.url) continue;
+      if (haveRule.has(`${product}/${os}`)) continue;
+      const href = directHref(PRODUCTS[product].repo || REPO_DEFAULT, row.tag, row.file, row) || row.url;
+      if (!boundTarget(href)) throw new Error('refusing to write a /dl rule for ' + product + '/' + os + ' from the served row: ' + href + ' does not name the release that carries the file');
+      lines.push(`/dl/${product}/${os} ${href} 302`);
+      haveRule.add(`${product}/${os}`);
+      console.log(`/dl/${product}/${os}: the resolution this generation did not carry it (${row.tag} came from the feed it was carried in), and the rule is written from the row the feed serves`);
+    }
+  }
+}
 lines.push('/versions/ /versions.json 302');
 // Both aliases name one document. A single prefix redirect preserves both spellings without adding
 // another entry ahead of the actual download rows. The live table served entries 1 through 100,
