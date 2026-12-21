@@ -2,6 +2,8 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.80 - 2026-12-21
+- The window controls now sit inside the header on the same row as the name and take their room from the header's own end padding and spacing, so the header keeps its exact height at every width - it no longer wraps to an extra row at 1366 or at 1100. // أزرار النافذة بقت جوه الهيدر على نفس سطر الاسم، وبتاخد مكانها من الحشو والمسافات اللي في آخر الهيدر، فالهيدر حافظ على طوله بالظبط في كل المقاسات، ومبقاش بياخد سطر زيادة عند 1366 ولا عند 1100.
 ## 2.2.79 - 2026-12-21
 - When IDENT runs inside the ORBIT window, it draws its own window controls at the start of the header, so close, minimise and maximise live inside the app instead of on a strip above it; opened on its own the page is exactly as it was. // لما IDENT يشتغل جوه شباك ORBIT بقى بيرسم أزرار الشباك بنفسه في أول الهيدر، فالقفل والتصغير والتكبير بقوا جوه التطبيق مش على شريط فوقه؛ ولما تفتحه لوحده الصفحة زي ما هي.
 ## 2.2.78 - 2026-12-21
