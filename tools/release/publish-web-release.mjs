@@ -310,6 +310,12 @@ export function planSiblings({ siblings, wantPair, assetName, wantSha }) {
        a different pair and a different tag, which the tree allows on purpose. */
     const pair = pairFromBody(rel.body);
     if (pair.build !== wantPair.build || (pair.server || '') !== (wantPair.server || '')) continue;
+    /* THE VERSION IS PART OF THE IDENTITY TOO, since 2026-12-21. A release whose number moved while the page
+       stood still has the same (build, server) pair and different bytes - its zip's version.json carries the
+       new number - so it is a different promise under a different name, not the same name with different
+       bytes. Comparing the pair alone refused EON 1.12.34's own deploy for doing exactly what the tag change
+       exists to allow. The guard still fires where it must: same name, different bytes. */
+    if (String(pair.version || '') !== String(wantPair.version || '')) continue;
     const a = (rel.assets || []).find(x => x && x.name === assetName);
     if (!a) continue;
     const have = String(a.digest || '').replace(/^sha256:/, '');
