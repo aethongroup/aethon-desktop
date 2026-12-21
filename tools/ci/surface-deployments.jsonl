@@ -669,3 +669,4 @@
 {"surface":"aethonforge","deployment_id":"58c08a22-7f81-4127-a781-365fbd004c20","commit":"910f8ed3242f553d53c1e7de4a08167ca882123d","run_id":50760852908,"run_commit":"6e90e19d3ccdad450a75eb002c940af14e0bd650","stamped_commit":true,"workflow":"forge-site-deploy.yml","at":"2026-12-21T08:33:33.155Z"}
 {"surface":"cortex-datum","deployment_id":"5658fab1-4690-412c-a063-489ef4634413","commit":"6768abc18f82e14c14ad581f8c8e6bfa6eaeef4a","run_id":50761747797,"workflow":"cortex-web-deploy.yml","at":"2026-12-21T08:38:34.858Z"}
 {"surface":"datum-dl","deployment_id":"8812cc71-c5b9-4816-9c0d-38e75efd74f7","commit":"6e90e19d3ccdad450a75eb002c940af14e0bd650","run_id":50760624767,"workflow":"downloads-page.yml","at":"2026-12-21T08:41:54.481Z"}
+{"surface":"aethon-eon","deployment_id":"8ac26c17-e743-4bda-84fc-a83f002bf715","commit":"1623e6b29d460eef8ccef829938c112caad9e598","by":"host-watch","deployed_from":"aethongroup/eon","workflow":"heads","at":"2026-12-21T08:46:40.654Z"}
