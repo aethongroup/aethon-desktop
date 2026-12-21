@@ -419,12 +419,23 @@
     if (dl && dl.parentNode) dl.parentNode.insertBefore(b, dl); else side.appendChild(b);
     return b;
   }
+  var painted = false;
   function paint(s) {
     if (!row) row = build(); if (!row) return;
     var l = label(s);
     if (!l) { row.hidden = true; row.removeAttribute('data-upd'); return; }
-    row.hidden = false; row.setAttribute('data-upd', l.state); row.textContent = l.text;
+    row.hidden = false; row.setAttribute('data-upd', l.state); row.textContent = l.text; painted = true;
   }
   try { U.onState(function (s) { paint(s); }); } catch (e) {}
   try { Promise.resolve(U.state()).then(paint).catch(function () { paint({ status: 'unknown' }); }); } catch (e) {}
+  /* THE ROW DOES NOT TRUST ONE EVENT. Measured on the mac proof, run 50801340506: the row was in the document,
+     empty and hidden, because the page's first state() read landed while the check was still running and the
+     answer was pushed before this listener existed. A row that is only right when an event beats a script is
+     not right, so it asks twice more and then stops. A real answer paints on the first of these. */
+  [1500, 6000].forEach(function (ms) {
+    setTimeout(function () {
+      if (painted) return;
+      try { Promise.resolve(U.state()).then(paint).catch(function () {}); } catch (e) {}
+    }, ms);
+  });
 })();

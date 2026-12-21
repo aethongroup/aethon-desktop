@@ -132,7 +132,7 @@ jobs:
               exit 1
             fi
             echo "== LUCID processes: a window with no renderer under it is the failure this run has to see"
-            pgrep -a -f "LUCID" | sed -n '1,12p' || true
+            ps -ax -o pid,command | grep -i "LUCID.app" | grep -v grep | sed -n '1,10p' || true
             OUT="$RUNNER_TEMP/proof/shot-${NAME}.png"
             if ! screencapture -x "$OUT" 2>/tmp/screencapture.err; then
               echo "COULD-NOT-RUN: screencapture failed ($(sed -n '1,2p' /tmp/screencapture.err 2>/dev/null)) - there is no window server session to photograph"
@@ -140,7 +140,11 @@ jobs:
             fi
             test -s "$OUT" || { echo "COULD-NOT-RUN: screencapture wrote no file"; exit 3; }
             echo "screenshot: $OUT $(stat -f%z "$OUT") bytes"
-            python3 tools/mac/shot-mean.py "$OUT"
+            # THE EVIDENCE IS KEPT WHATEVER HAPPENED. The first version of this exited on a failed frame check
+            # and the run that found the empty window never reached the page reading or the app's own log, so
+            # the finding arrived without its cause. The verdict is held and the step fails after the reading.
+            FRAME_RC=0
+            python3 tools/mac/shot-mean.py "$OUT" || FRAME_RC=$?
             echo "== what the page says about its own row, in $NAME"
             python3 tools/mac/read-row.py --port 9333 || echo "the page could not be asked (exit $?) - the frame is the only evidence for this state"
             dump_update_log "$NAME"
@@ -148,6 +152,10 @@ jobs:
             ls -t "$HOME/Library/Logs/DiagnosticReports" 2>/dev/null | head -5 || true
             log show --last 2m --predicate 'process CONTAINS "LUCID"' --style compact 2>/dev/null \
               | grep -iE "error|crash|fail|denied|unable" | tail -12 || true
+            if [ "$FRAME_RC" != "0" ]; then
+              echo "FAIL: the frame for $NAME is not evidence (the check above said why, exit $FRAME_RC)"
+              exit 1
+            fi
           }
           SH
           echo "helpers written to $RUNNER_TEMP/mac-states.sh"

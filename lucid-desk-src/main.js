@@ -74,6 +74,21 @@ function createWindow() {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false }
   });
   win.loadFile(path.join(__dirname, 'www', 'index.html'));
+  /* THE PAGE ASKS ONCE AND LISTENS AFTERWARDS. Measured on run 50801340506: the update row was in the document
+     with no text and hidden=true, because the page's single state() call landed while the check was still
+     running and the push that carried the answer arrived before the page had a listener. A row that is only
+     correct if an event beats a script is not correct. The current state is pushed again once the page is
+     ready, so a listener that arrives late still gets the truth. */
+  win.webContents.on('did-finish-load', () => { try { updLog('window: the page finished loading, pushing the updater state to it'); updPush(); } catch (e) {} });
+  /* A WINDOW THAT LOADS NOTHING IS A WINDOW A PERSON STARES AT. Until now a failed load was silent: the window
+     appeared, drew nothing, and no line anywhere said why. Two launches in a row on the same profile did
+     exactly that on run 50801340506, with four processes alive and a blank body. This says why and reloads
+     once, and a renderer that dies is recorded rather than inferred from a screenshot. */
+  win.webContents.on('did-fail-load', (e, code, desc, url, isMain) => {
+    updLog('window: the page failed to load (' + code + ' ' + desc + ') for ' + url + (isMain ? '' : ' (not the main frame)'));
+    if (isMain) setTimeout(() => { try { updLog('window: reloading once after the failed load'); win.webContents.reload(); } catch (er) {} }, 800);
+  });
+  win.webContents.on('render-process-gone', (e, d) => updLog('window: the renderer went away: ' + JSON.stringify(d)));
   // First launch after install: use the language picked in the installer wizard (UI is English or Arabic; reply language follows the pick).
   win.webContents.once('did-finish-load', () => {
     try {
@@ -82,7 +97,7 @@ function createWindow() {
       win.webContents.executeJavaScript('(function(c){try{if(localStorage.getItem("lucid.v1"))return false;var o={};if(/^ar/i.test(c))o.lang="ar";var L=window.LUCID_LANGS||[];for(var i=0;i<L.length;i++){if(L[i][0].toLowerCase()===c.toLowerCase()||L[i][0].split("-")[0].toLowerCase()===c.split("-")[0].toLowerCase()){o.reply=L[i][0];break;}}if(!o.lang&&!o.reply)return false;localStorage.setItem("lucid.v1",JSON.stringify(o));return true}catch(e){return false}})' + '(' + JSON.stringify(c) + ')').then(ch => { if (ch) win.webContents.reload(); }).catch(() => {});
     } catch (e) {}
   });
-  win.once('ready-to-show', () => win.show());
+  win.once('ready-to-show', () => { try { updLog('window: ready to show, showing it'); } catch (e) {} win.show(); });
   win.on('page-title-updated', (e) => { e.preventDefault(); win.setTitle('LUCID'); });
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file://')) { e.preventDefault(); if (/^https?:/.test(url)) shell.openExternal(url); } });
@@ -214,9 +229,45 @@ const { createUpdateLog } = require('./updatelog.cjs');
 const lucidLog = createUpdateLog({ app, product: 'LUCID' });
 function updLog(line) { lucidLog.write(line); }
 
+/* WHETHER THE UPDATE CAME BACK. The Windows self-update sweep on 2026-12-21 (1.10.104 -> 1.10.106) found the
+   download, the checksum, the install and the version bump all working, and then "FAIL: the version moved but
+   the app is not running again, so the update did not reopen it". A person presses Update, the app disappears,
+   and nothing tells them whether it is coming back - on Windows they conclude it broke and stop using it.
+   Two halves to the fix, and this is the second: the handoff writes a marker naming the version it expects to
+   come back as, and the next start reads it and says whether it did. A marker that cannot be written never
+   changes what the updater does; it only means the next start has nothing to answer with. */
+const relaunchMarker = () => path.join(app.getPath('userData'), 'relaunch.json');
+function writeRelaunchMarker(from, to) {
+  try {
+    require('fs').writeFileSync(relaunchMarker(), JSON.stringify({ from: String(from || ''), to: String(to || ''), at: new Date().toISOString() }));
+    updLog('handoff: wrote the relaunch marker ' + from + ' -> ' + to + ', so the next start can say whether the update brought the app back');
+  } catch (e) { updLog('handoff: could not write the relaunch marker: ' + ((e && e.message) || e)); }
+}
+function readRelaunchMarker() {
+  try {
+    const f = relaunchMarker();
+    if (!require('fs').existsSync(f)) return null;
+    const j = JSON.parse(require('fs').readFileSync(f, 'utf8'));
+    require('fs').unlinkSync(f);
+    return j;
+  } catch (e) { updLog('relaunch: the marker could not be read: ' + ((e && e.message) || e)); return null; }
+}
+function reportRelaunch() {
+  const back = readRelaunchMarker();
+  if (!back) return;
+  const now = app.getVersion();
+  if (String(back.to) === String(now)) {
+    updLog('relaunch: came back as ' + now + ' after handing ' + back.from + ' -> ' + back.to + '; the update reopened the app and the marker is cleared');
+    return;
+  }
+  updLog('relaunch: came back as ' + now + ' but the update it handed over was ' + back.to + ' (from ' + back.from + ') - the installer did not bring the new build back, so what is running is not what was installed');
+}
+
 const upd = { app: 'lucid', os: null, current: null, status: 'idle', version: null, url: null,
   sha256Url: null, checks: 0, lastCheck: null, error: null, errorKind: null, target: null, file: null, sha256: null,
   verified: false, handed: false, progress: 0, base: UPD_BASE, packaged: UPD_PACKAGED, dryrun: UPD_DRYRUN,
+  /* the version the handoff expects to come back as; null until an update is handed over */
+  relaunchExpected: null,
   pkg: UPD_PKG };
 
 function updPush() { if (win && !win.isDestroyed()) { try { win.webContents.send('lucid:update:state', Object.assign({}, upd)); } catch (e) {} } }
@@ -327,16 +378,22 @@ async function updDownload() {
         fail('replace', 'could not replace ' + appimg + ': ' + ((e && e.message) || e) + '. The update is saved at ' + dest);
       }
       upd.file = appimg;
-      require('child_process').spawn(appimg, [], { detached: true, stdio: 'ignore' }).unref(); upd.handed = true;
+      writeRelaunchMarker(app.getVersion(), upd.version);
+      require('child_process').spawn(appimg, [], { detached: true, stdio: 'ignore' }).unref(); upd.handed = true; upd.relaunchExpected = upd.version || null;
     }
     else if (process.platform === 'win32') {
       updLog('handoff: starting the verified installer ' + dest + ' with /S');
       /* /S, not an empty argument list. Without it the NSIS installer opens its own window and
          waits for a person, so an update nobody clicks never lands: IDENT's proof sat on 2.2.69
          for ten minutes after a verified handoff on run 50755988683 for exactly this reason. */
-      require('child_process').spawn(dest, ['/S'], { detached: true, stdio: 'ignore' }).unref();
+      /* --updated, because /S alone installs the new build and then leaves nothing running: electron-builder's
+         NSIS relaunches the app after a silent update only when it is told this is an update. That is the
+         sweep's finding, measured - the version moved and no window came back. */
+      require('child_process').spawn(dest, ['/S', '--updated'], { detached: true, stdio: 'ignore' }).unref();
       upd.handed = true;
-      updLog('handoff: the installer was started; this process is the old version until it exits');
+      upd.relaunchExpected = upd.version || null;
+      writeRelaunchMarker(app.getVersion(), upd.version);
+      updLog('handoff: the installer was started with --updated; this process is the old version until it exits, and the installer is expected to bring ' + (upd.version || 'the new build') + ' back');
       /* Then get out of the installer's way. NSIS cannot replace the files of a running app: left
          running, it either refuses or sits on "LUCID is running, close it?" - and a person who does
          not answer that prompt still has the old version, which is the complaint this whole path
@@ -386,6 +443,8 @@ app.whenReady().then(() => {
   // The startup line, so a proof can tell "it never started" from "it started and never offered". The
   // 1.10.20 run could not: the app left no update.log at all, and nothing here said whether it ran.
   updLog('start LUCID ' + app.getVersion() + ' build ' + (process.env.BUILD_ID || 'unlabelled') + ' on ' + process.platform + '-' + process.arch);
+  /* Answers the question the sweep asked, on the first start after a handoff. */
+  reportRelaunch();
   const ours = (wc) => { try { return wc.getURL().startsWith('file://'); } catch (e) { return false; } };
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb, details) => cb(ours(wc) && ['media', 'clipboard-sanitized-write'].includes(perm) && (perm !== 'media' || !details || !details.mediaTypes || details.mediaTypes.every((t) => t === 'audio'))));
   session.defaultSession.setPermissionCheckHandler((wc, perm) => ours(wc) && ['media', 'clipboard-sanitized-write'].includes(perm));
