@@ -41,10 +41,17 @@ while [ $# -gt 0 ]; do
     *) echo "COULD-NOT-RUN: unknown argument $1"; exit 3 ;;
   esac
 done
-bad=0; cnr=0
+bad=0; cnr=0; blinds=0
 ok() { echo "PASS $1"; }
 no() { bad=$((bad+1)); echo "FAIL $1"; }
+blind() { blinds=$((blinds+1)); echo "COULD-NOT-READ $1"; }
 carried() { echo "CARRIED $1"; }
+# A READ THAT DID NOT HAPPEN IS NOT A DOCUMENT THAT DISAGREES. Measured 2026-12-21 on aethonforge: build.json
+# answered a transient "fetch exit 22" at 16:58 and the check reported it in the same words it uses for a stale
+# document, so a flake read as a finding - while the real finding, a live page declaring vfd7cc80 over a
+# build.json still naming v735cbe8, read as nothing at all. Those are two different facts and they must not
+# share a sentence: a fetch that failed is COULD-NOT-READ (exit 3 when it is the only problem), and a document
+# that answered and is stale against the page is the finding.
 
 # The commit a document names, or empty. A 40-hex sha under any of the three names this fleet uses; anything else
 # is not a commit, and a build id is not one however much it looks like one.
@@ -129,7 +136,19 @@ J
   out=$(bash "$0" --surfaces "$tmp/surfaces.json" --debt "$tmp/debt-good-stale.txt" --fetch "bash $tmp/stub.sh" 2>&1); rc=$?
   case "$out" in *"FAIL s-good:"*"stale"*) ok "a carried entry that now passes is a stale entry" ;; *) no "a stale entry was not named" ;; esac
   [ "$rc" = 1 ] && ok "a stale entry fails the run (exit 1)" || no "expected exit 1 on a stale entry, got $rc"
-  # 4. a fetch that cannot run at all is could-not-run, never a pass
+  # 4. a document that does not answer is COULD-NOT-READ, not a verdict about the document
+  printf '{"surfaces":[{"surface":"s-dead","project":"p","repo":"o/r","doc":"https://x/dead"}]}' > "$tmp/surfaces-dead.json"
+  out=$(bash "$0" --surfaces "$tmp/surfaces-dead.json" --debt /dev/null --fetch "bash $tmp/stub.sh" 2>&1); rc=$?
+  case "$out" in *"COULD-NOT-READ s-dead:"*) ok "a document that answered nothing is named COULD-NOT-READ" ;; *) no "a failed fetch was not named COULD-NOT-READ: $(echo "$out" | grep -c 'FAIL')" ;; esac
+  case "$out" in *"FAIL s-dead"*) no "a failed fetch was still reported as a FAIL about the document" ;; *) ok "a failed fetch is not reported as a failure of the document" ;; esac
+  [ "$rc" = 3 ] && ok "a run whose only problem is an unread surface exits 3, not 0 and not 1" || no "expected exit 3 when the only problem is an unread document, got $rc"
+  # and with a real failure present the exit stays 1, while the blind surface is still named
+  printf '{"surfaces":[{"surface":"s-buildonly","project":"p","repo":"o/r","doc":"https://x/buildonly"},{"surface":"s-dead","project":"p","repo":"o/r","doc":"https://x/dead"}]}' > "$tmp/surfaces-mixed.json"
+  out=$(bash "$0" --surfaces "$tmp/surfaces-mixed.json" --debt /dev/null --fetch "bash $tmp/stub.sh" 2>&1); rc=$?
+  case "$out" in *"COULD-NOT-READ s-dead:"*) ok "the blind surface is named alongside the failures" ;; *) no "the blind surface vanished when failures were present" ;; esac
+  [ "$rc" = 1 ] && ok "a real failure still exits 1" || no "expected exit 1 with failures present, got $rc"
+
+  # 5. a fetch that cannot run at all is could-not-run, never a pass
   out=$(bash "$0" --surfaces "$tmp/surfaces.json" --debt /dev/null --fetch "definitely-not-a-command" 2>&1); rc=$?
   [ "$rc" = 3 ] && ok "a fetch command that cannot run exits 3, not 0 and not 1" || no "expected exit 3 when the fetch cannot run, got $rc"
   rm -rf "$tmp"
@@ -163,8 +182,9 @@ while IFS=$'\t' read -r surface doc; do
   out=$($FETCH "$doc" 2>/dev/null); rc=$?
   if [ "$rc" = 127 ]; then echo "COULD-NOT-RUN: the fetch command could not run, so $surface was not read"; exit 3; fi
   if [ "$rc" != 0 ] || [ -z "$out" ]; then
-    if is_carried "$surface"; then carried "$surface: $doc answered nothing (fetch exit $rc)"
-    else no "$surface: $doc answered nothing (fetch exit $rc)"; fi
+    # A fetch that failed says so, in its own word, and it is not a verdict about the document. Whether the
+    # surface is carried does not make a read that did not happen readable.
+    blind "$surface: $doc answered nothing (fetch exit $rc) - the read did not happen, so nothing is said about the document"
     continue
   fi
   sha=$(doc_commit "$out")
@@ -184,5 +204,6 @@ while IFS=$'\t' read -r surface doc; do
 done < /tmp/served-doc-surfaces.txt
 
 echo
-if [ "$bad" = 0 ]; then echo "served-doc-commit: every surface names a commit or is carried by $DEBT"; exit 0; fi
-echo "served-doc-commit: $bad surface(s) above"; exit 1
+if [ "$bad" != 0 ]; then echo "served-doc-commit: $bad surface(s) above${blinds:+ and $blinds that could not be read}"; exit 1; fi
+if [ "${blinds:-0}" != 0 ]; then echo "served-doc-commit: COULD-NOT-READ - $blinds surface(s) did not answer, so they were not measured. This is not a pass."; exit 3; fi
+echo "served-doc-commit: every surface names a commit or is carried by $DEBT"; exit 0
