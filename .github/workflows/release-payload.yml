@@ -170,7 +170,12 @@ jobs:
           rm -rf "$WT"
           git worktree add --detach "$WT" "$SERVED_COMMIT" >/dev/null 2>&1 || {
             echo "FAIL: the served commit $SERVED_COMMIT could not be checked out, so the tree the site was built from cannot be packed"; exit 1; }
-          for pair in "WEBDIR:$WEBDIR" "DESKDIR:${DESKDIR:-}"; do
+          # ONLY THE PAGE MOVES. The desktop tree is the tree the version being released lives in - the
+          # payload's version is its package.json's version, and the bump that follows a pack is committed
+          # there - so moving it to the served commit would pack a desktop whose number is the one before
+          # this release. The page is the half that must be the bytes the site serves; the desktop is the
+          # half that must carry the number this release is.
+          for pair in "WEBDIR:$WEBDIR"; do
             name=${pair%%:*}; dir=${pair#*:}
             [ -n "$dir" ] || continue
             if [ ! -d "$WT/$dir" ]; then
@@ -386,10 +391,6 @@ jobs:
 
       - name: The version this payload carries is the version in the tree
         shell: bash
-        env:
-          # The trees were moved to the commit the site serves, so the version this compares is the one in
-          # that tree - not the one in main, which is what the checkout holds.
-          TREE_ROOT: /tmp/served-tree
         run: bash tools/release/tree-version.sh "$PRODUCT" "${{ inputs.version }}"
 
       - name: Record the build the site is serving, and refuse a payload older than it
