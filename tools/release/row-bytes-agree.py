@@ -444,9 +444,15 @@ def main(argv):
         print(f"SHAPE {len(nested)} row(s) were read through a nested version.json, not the root: "
               + ", ".join(nested) + " - if a re-cut moves the payload to the root this line disappears, "
               "and if it moves again the path is named here rather than silently followed")
+    # THE UNCOVERED COUNT PRINTS EVEN WHEN IT IS ZERO. A zero that is never printed is indistinguishable
+    # from a check that stopped looking: the line would vanish the day every installer row gained an
+    # identity, and the next reader would have no way to tell that from a coverage set that quietly shrank.
     if uncovered:
         print(f"UNCOVERED {len(uncovered)} installer row(s) carry no identity this check can read: "
               + ", ".join(uncovered))
+    else:
+        print("UNCOVERED 0 installer row(s) carry no identity this check can read - every installer row "
+              "was graded from its own bytes or from the identity published beside it")
     print(f"COUNT agree={len(agree)} disagree={len(disagree)} unread={len(unread)} "
           f"uncovered={len(uncovered)}")
     if disagree:
@@ -592,6 +598,28 @@ def _selftest():
     if st != "uncovered":
         print(f"FAIL selftest: a row with no identity beside it graded {st}, expected uncovered")
         bad += 1
+
+    # A ZERO MUST PRINT. Run the whole document over a feed whose only row is a web row, so the uncovered
+    # set is empty, and assert the line is there rather than absent.
+    import contextlib
+    with tempfile.TemporaryDirectory() as d2:
+        globals()["STATE"] = _os.path.join(d2, "row-bytes-shape.json")
+        feedp = _os.path.join(d2, "versions.json")
+        json.dump({"generated": "2026-01-01T00:00:00Z",
+                   "products": {"x": {"platforms": {"web": {"version": "1.0.0",
+                                                           "url": "file:///" + _os.path.join(d2, "z.zip")}}}}},
+                  open(feedp, "w"))
+        open(_os.path.join(d2, "z.zip"), "wb").write(payloads["same"])
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = main(["--feed", feedp])
+        out = buf.getvalue()
+        if "UNCOVERED 0 installer row(s)" not in out:
+            print("FAIL selftest: an empty uncovered set did not print its zero line")
+            bad += 1
+        if "COUNT" not in out or "uncovered=0" not in out:
+            print(f"FAIL selftest: the count line did not carry uncovered=0 (exit {rc})")
+            bad += 1
 
     if bad:
         return 1
