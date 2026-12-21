@@ -112,6 +112,12 @@ jobs:
         if: ${{ github.event_name == 'push' || inputs.publish != false }}
         env:
           CLOUDFLARE_API_TOKEN_FILE: ${{ env.CF_API_TOKEN_FILE }}
+          # The account id is given rather than looked up. Measured on this workflow's second run (50874329132):
+          # without it wrangler asks the API for the token's memberships, and a token scoped to Pages for one
+          # account answers "A request to the Cloudflare API (/memberships) failed: Authentication error" - an
+          # auth failure about a call the deploy does not need, on a token that can publish the project. Same
+          # account id the forge deploy names for the same reason.
+          CLOUDFLARE_ACCOUNT_ID: 958e5017e0e74e6858938ea978382ae9
           BRANCH: ${{ inputs.branch || 'main' }}
         run: |
           set -e
