@@ -4496,3 +4496,18 @@ the rule and exactly which violation was permitted, so a reader never has to kno
 
 The rule: a permitted violation is part of the output, not part of the configuration. If the exemption cannot be
 named in a sentence that includes why, it is not an exemption, it is a hole.
+
+2026-12-21: a check that fails on its own invention. The build lane's download-parity check reported six dead
+download rows, and all six were live. It had asked the wrong repository for the tags, then measured the real
+addresses against the addresses it had invented from that answer - so the finding was about the check's guess,
+and acting on it would have deleted six working downloads.
+
+This is the family the rest of this file is about, in its most expensive direction. A check that cannot fail
+hides a defect; a check that fails on its own invention destroys the thing it was pointed at, and it does so
+with the authority of a red run. The two look identical in a report: a row, a name, a reason.
+
+The rule: a check reads the address from the artefact it is checking, never constructs one and then measures
+against the construction. Where the address is genuinely unknown, the row is unparsable - could-not-run - and
+not missing, because "missing" is a claim about the thing and "unparsable" is a claim about the reader. The
+cases that pin it: a row that names its own repository resolves; a row whose repository the check had to guess
+is unparsable; and a row the check invented an address for cannot produce a finding at all.
