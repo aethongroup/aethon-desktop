@@ -3,7 +3,7 @@
 Product defects that are not release blockers. Each one names what was observed, how, and what is
 still unknown, so a later cut can pick it up without re-deriving it.
 
-## FERRY's update offer is a dialog no process of the launched app owns (measured 2026-12-21)
+## FERRY's update dialog belongs to the running instance, not the process you launch (measured 2026-12-21)
 
 FERRY is the one product whose update offer is a native dialog rather than a card in its own page, and the
 Windows self-update proof cannot find that dialog inside the process it launches.
@@ -29,9 +29,16 @@ Later on 2026-12-18 (2022d1ac2), so a press that relies on ENTER now means "not 
 after that date. The proof's Win32 pass acts only on a window whose title names the product, and prints
 the windows that do name it when it finds nothing.
 
-**Still unknown:** which process owns the dialog, and whether that is FERRY's own single-instance handoff
-or something in the shared shell. The next proof run prints every window whose title names FERRY with its
-class and process id; that line settles it.
+**Settled on run 50763122060, which updated 0.1.14 -> 0.1.18.** The dialog belongs to the FERRY instance
+that is already running, not to the process the proof launched - FERRY is single-instance, so a second
+launch hands off and exits while the first shows the box. The proof's own line says it: searching by the
+launched process found no buttons and printed the window that names FERRY (`'FERRY by DATUM'
+[Chrome_WidgetWin_1]`), and then, searching the whole desktop by title, the dialog's own window `FERRY`
+gave up `Update now | Later` and the Win32 pass clicked `Update now`. UI Automation still found nothing,
+because that pass only searches the process it launched.
+
+So the rule for anyone automating or assisting FERRY: find the window by its title across the desktop, not
+by the process you launched, and press the button by its text - `Update now`, not ENTER.
 
 
 ## datum-dl.pages.dev carries no sentrix row, so the console's Android link cannot leave the Worker (measured 2026-12-19)
