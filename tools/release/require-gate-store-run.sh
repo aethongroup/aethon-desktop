@@ -92,6 +92,12 @@ case "${1:-} ${2:-}" in
     mkdir -p "$d"
     [ -n "${ARTIFACT_NO_VERDICT:-}" ] && exit 0
     cp "$VERDICT" "$d/verdict.txt" ;;
+  "api "*)
+    # What the run holds. The download failing and the artifact being absent are different findings, and this
+    # is how the script tells them apart.
+    printf '%s\n' "${ARTIFACTS:-}" ;;
+  "api")
+    printf '%s\n' "${ARTIFACTS:-}" ;;
   *) echo "stub gh: unhandled: $*" >&2; exit 1 ;;
 esac
 STUB
@@ -232,6 +238,11 @@ STUB
   unset TMPDIR
   VERDICT=""; export VERDICT
   run_case artifact-missing "a run with no verdict artifact is could-not-run" 3 "has no readable artifact" $ARGS
+  # The other half: an artifact the run does hold, which this job could not fetch. Same exit, different sentence,
+  # because the two send a reader to different places - one to the gate run, one to this job's token.
+  ARTIFACTS="almahdy-verdict-1.2.3"; export ARTIFACTS
+  run_case artifact-unreadable "an artifact that exists but cannot be fetched says so" 3 "could not be downloaded" $ARGS
+  ARTIFACTS=""; export ARTIFACTS
   verdict PASS 1.2.3 12 gate.example bbb 0 20
   ARTIFACT_NO_VERDICT=1; export ARTIFACT_NO_VERDICT
   run_case verdict-file-missing "an artifact holding no verdict.txt is could-not-run" 3 "holds no verdict.txt" $ARGS
@@ -361,8 +372,15 @@ ART="almahdy-verdict-$VERSION"
 # failed; "it is not there" and "I could not read it" are different findings and they send you to different
 # places. That is the fourth swallowed stderr on a publish path today.
 if ! err=$(gh run download "$RUN" --repo "$REPO" --name "$ART" --dir "$D" 2>&1 >/dev/null); then
-  echo "COULD-NOT-RUN: the artifact $ART could not be downloaded from run $RUN, so this publish has no verdict from the gate to stand on. gh said: ${err:-<nothing>}"
-  echo "  An artifact that exists and cannot be fetched is a token or permissions problem, not a missing verdict: check that this job can read another run's artifacts before concluding the gate left nothing."
+  # "It is not there" and "I could not read it" send you to different places, and a download that fails says
+  # neither by itself. So ask what the run actually holds before choosing the sentence.
+  if gh api "repos/$REPO/actions/runs/$RUN/artifacts" --jq '.artifacts[].name' 2>/dev/null | grep -qx "$ART"; then
+    echo "COULD-NOT-RUN: the artifact $ART could not be downloaded from run $RUN, so this publish has no verdict from the gate to stand on. gh said: ${err:-<nothing>}"
+    echo "  The run does hold an artifact with that name, so this is a token or permissions problem rather than a missing verdict: check that this job can read another run's artifacts before concluding the gate left nothing."
+  else
+    echo "COULD-NOT-RUN: run $RUN has no readable artifact named $ART, so this publish has no verdict from the gate to stand on. gh said: ${err:-<nothing>}"
+    echo "  The run holds no artifact with that name at all: the gate finished without leaving a verdict, which is a fault in the gate run rather than in this job's token."
+  fi
   exit 3
 fi
 V=$(find "$D" -name 'verdict.txt' -type f | head -1)
