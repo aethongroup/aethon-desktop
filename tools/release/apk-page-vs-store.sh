@@ -63,8 +63,8 @@ except Exception:
 print(d.get("id") or "")'
 }
 
-run() { # <apk> <site> [version]
-  local apk="$1" site="$2" want="${3:-}" carried live label
+run() { # <apk> <site> [version] [label-only]
+  local apk="$1" site="$2" want="${3:-}" label_only="${4:-}" carried live label
   if [ ! -f "$apk" ]; then
     echo "COULD-NOT-RUN: $apk is not a file, so the page inside it was not read"
     return 3
@@ -85,6 +85,13 @@ run() { # <apk> <site> [version]
       *) echo "FAIL: the APK carries page label $label and this release is $want - the package wraps another version's page. The build fetched the page before the store deploy moved it, so the app's own copy is behind the number on the tin."
          return 1 ;;
     esac
+  fi
+  if [ -n "$label_only" ]; then
+    # The page has not been deployed yet at this point in a publishing run - the order is: this run's rows pass, the
+    # page deploys, the package ships. So the store comparison is asked after the deploy, and here the package's own
+    # label is held to the version being released.
+    echo "PASS: the APK carries page label $label, which names this release ($want)"
+    return 0
   fi
   carried=$(carried_id "$apk")
   if [ -z "$carried" ]; then
@@ -172,16 +179,17 @@ PY
   echo "SELF-TEST: every case behaved as declared"
 }
 
-apk=""; site=""; version=""
+apk=""; site=""; version=""; label_only=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --apk) apk="${2:-}"; shift 2 ;;
     --site) site="${2:-}"; shift 2 ;;
     --version) version="${2:-}"; shift 2 ;;
+    --label-only) label_only=1; shift ;;
     --self-test) self_test; exit $? ;;
     -h|--help) usage; exit 0 ;;
     *) echo "unknown argument: $1" >&2; usage >&2; exit 2 ;;
   esac
 done
 [ -n "$apk" ] && [ -n "$site" ] || { usage >&2; exit 2; }
-run "$apk" "$site" "${version:-}"
+run "$apk" "$site" "${version:-}" "${label_only:-}"

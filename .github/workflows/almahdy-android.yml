@@ -60,6 +60,11 @@ on:
         required: true
         default: 'true'
         type: string
+      page_site:
+        description: 'Where the page this build embeds is fetched from. Empty means the gate store for a publish run and the site itself for a gate run: the live store is a version behind until the page is deployed after this run passes.'
+        required: false
+        default: ''
+        type: string
       icon_against:
         description: 'The released version to compare the adaptive icon against (for example 1.0.45). The build names which layers changed, and a cut with icon_change=1 is refused when nothing changed.'
         required: false
@@ -172,6 +177,7 @@ jobs:
               echo "FAIL: this gate run said site=$GIVEN and the recorded gate destination for ALMAHDY is $WANT."; exit 1
             fi
             echo "SITE=$WANT" >> "$GITHUB_ENV"
+            echo "PAGE_SITE=$WANT" >> "$GITHUB_ENV"
             echo "GATE_RUN=1" >> "$GITHUB_ENV"
             echo "measuring against the recorded gate destination: $WANT"
           else
@@ -181,6 +187,24 @@ jobs:
             fi
             echo "SITE=$WANT" >> "$GITHUB_ENV"
             echo "publishing to the recorded destination: $WANT"
+            # THE PAGE THIS BUILD EMBEDS DOES NOT COME FROM THE LIVE STORE. On 1.0.47 the live store still served the
+            # previous version when the APK was built, so the package carried almahdy-1.0.45's page under a 1.0.47
+            # number. The gate store already holds this version's page - it was refreshed for the gate run - and the
+            # page's bytes are the same on both hosts, because both are built from this tree. So the build fetches the
+            # page from the gate store and stamps the live URL into the app; the live page is deployed later, after
+            # this run's own rows pass.
+            PAGEWANT=$(awk '/^[[:space:]]*#/{next} NF>=3 && toupper($1)=="ALMAHDY" && $3=="gate"{print $2; exit}' "$REC")
+            GIVEN_PAGE="${{ inputs.page_site }}"
+            if [ -n "$GIVEN_PAGE" ]; then
+              echo "PAGE_SITE=$GIVEN_PAGE" >> "$GITHUB_ENV"
+              echo "the page this build embeds comes from $GIVEN_PAGE, as the dispatch named it"
+            elif [ -n "$PAGEWANT" ]; then
+              echo "PAGE_SITE=$PAGEWANT" >> "$GITHUB_ENV"
+              echo "the page this build embeds comes from the gate store, $PAGEWANT, which holds this version's page"
+            else
+              echo "PAGE_SITE=$WANT" >> "$GITHUB_ENV"
+              echo "no gate destination is recorded, so the page this build embeds comes from $WANT"
+            fi
           fi
       - uses: actions/checkout@v4
         with:
@@ -283,43 +307,6 @@ jobs:
           fi
           command -v magick || command -v convert
 
-      - name: Deploy the page this build wraps, before the build fetches it
-        # THE ORDER WAS WRONG AND 1.0.47 SHIPPED THE PROOF. The APK embeds the page it fetches from the store at build
-        # time, and on 1.0.47 that fetch happened at 22:44 while the store deploy only moved the page at 01:13 - so the
-        # released package carried the previous version's page (assets/version.json: b almahdy-1.0.45) under a 1.0.47
-        # number. The row that compares the APK with the store printed PASS, because both were behind: two things that
-        # are both behind cannot disagree.
-        # So a publishing run deploys the page first and waits until the store names the version it is about to wrap.
-        # The gate has already passed by the time this job runs - it names a green gate-store run - so this is not a
-        # page moving ahead of an untested build.
-        if: ${{ inputs.publish == 'true' }}
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}   # release-guard-ok: dispatches the site deploy, writes no release
-          VERSION: ${{ inputs.version }}
-        run: |
-          set -uo pipefail
-          SITE=$(awk '/^[[:space:]]*#/{next} NF>=2 && toupper($1)=="ALMAHDY" && $3!="gate"{print $2; exit}' tools/android/publish-destinations.txt)
-          test -n "$SITE" || { echo "COULD-NOT-RUN: tools/android/publish-destinations.txt names no live destination for ALMAHDY, so there is no page to deploy before the build"; exit 3; }
-          GOT=$(curl -sS --max-time 20 "$SITE/version.json" | sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)
-          if [ "$GOT" = "$VERSION" ]; then
-            echo "the store already names $VERSION, so this build wraps this version's page"
-            exit 0
-          fi
-          echo "the store names ${GOT:-nothing}; deploying $VERSION before the build fetches its page"
-          gh workflow run almahdy-site-deploy.yml --ref main -f destination=production \
-            -f note="almahdy $VERSION: the page is deployed before the APK is built, so the package wraps this version's page (run $GITHUB_RUN_ID)" \
-            || { echo "FAIL: the site deploy could not be dispatched, so the build would wrap the page the store serves now (${GOT:-nothing})"; exit 1; }
-          for i in $(seq 1 60); do
-            GOT=$(curl -sS --max-time 20 "$SITE/version.json" | sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)
-            if [ "$GOT" = "$VERSION" ]; then
-              echo "the store names $VERSION after $((i*10))s, before this build fetches its page"
-              exit 0
-            fi
-            sleep 10
-          done
-          echo "FAIL: the store still names ${GOT:-nothing} after 600s, so this build would wrap another version's page under this version's number"
-          exit 1
       - name: Take the store's mark and the page the app opens
         shell: bash
         env:
@@ -339,7 +326,7 @@ jobs:
           # something it could fetch, and it made this lane the one that could not prove itself
           # unattended. A digest given by hand still wins, and a hand-given digest that disagrees with
           # what the store serves still fails the run - the pin keeps its meaning either way.
-          curl -fsS -o /tmp/page.html "$SITE/"
+          curl -fsS -o /tmp/page.html "${PAGE_SITE:?}/"
           GOT=$(md5sum /tmp/page.html | cut -d' ' -f1)
           if [ -z "$PAGE_MD5" ]; then
             PAGE_MD5="$GOT"
@@ -403,13 +390,13 @@ jobs:
           # icon-512.png is still fetched and its digest still asserted, but nothing is built from it:
           # it is the page's own tile, and a build ordered against a page whose tile changed is a build
           # nobody checked.
-          curl -fsS -o /tmp/icon.png "$SITE/icon-512.png"
+          curl -fsS -o /tmp/icon.png "${PAGE_SITE:?}/icon-512.png"
           GOT=$(md5sum /tmp/icon.png | cut -d' ' -f1)
           echo "launcher icon source: $(stat -c%s /tmp/icon.png) bytes md5 $GOT"
           if [ -z "$MARK_MD5" ]; then MARK_MD5="$GOT"; echo "no icon digest was given: taking the store's own, $MARK_MD5"; fi
           test "$GOT" = "$MARK_MD5" || { echo "FAIL: the store served icon $GOT, not the $MARK_MD5 this build was ordered with"; exit 1; }
 
-          curl -fsS -o /tmp/mark.png "$SITE/mark-512.png"
+          curl -fsS -o /tmp/mark.png "${PAGE_SITE:?}/mark-512.png"
           GOT=$(md5sum /tmp/mark.png | cut -d' ' -f1)
           echo "opening mark: $(stat -c%s /tmp/mark.png) bytes md5 $GOT"
           if [ -z "$OPENING_MD5" ]; then OPENING_MD5="$GOT"; echo "no opening-mark digest was given: taking the store's own, $OPENING_MD5"; fi
@@ -1292,7 +1279,7 @@ jobs:
           # nothing ships over it. A red row is the app; a row this machine could not measure is not
           # a red, and it does not stop a release - but it is named, so nobody reads this as a clean pass.
           bash tools/release/publish-permitted.sh verdict/verdict.txt
-      - name: The store still serves the page this APK wraps, measured here
+      - name: The package names the version being released
         shell: bash
         env:
           VERSION: ${{ inputs.version }}
@@ -1312,7 +1299,10 @@ jobs:
           # page, so the package carried the previous version's page under a new version number - and the row passed,
           # because the APK and the store both said the same old page. Two things that are both behind cannot
           # disagree. Now the APK's own page label has to name the version being released.
-          bash tools/release/apk-page-vs-store.sh --apk "$APK" --site "$SITE" --version "${VERSION:?}"
+          # Label only: the page deploys after this run's own rows pass, so at this instant the store is still a
+          # version behind and comparing against it would refuse every honest cut. The store comparison is asked
+          # after the deploy, in the step below.
+          bash tools/release/apk-page-vs-store.sh --apk "$APK" --site "$SITE" --version "${VERSION:?}" --label-only
 
       - name: Name it
         run: |
@@ -1330,6 +1320,39 @@ jobs:
           cp "$APK" "$GITHUB_WORKSPACE/$(basename "$APK")"
           ls -l "$GITHUB_WORKSPACE"/*.apk
           sha256sum "$GITHUB_WORKSPACE"/*.apk | tee /tmp/apk.sha256
+      - name: Deploy the page, then prove the package wraps what the store serves
+        # THE ORDER: this run's own rows pass (publish-permitted, above), the page deploys, and only then does the
+        # package ship - with the comparison that proves the page it carries is the page the store now serves.
+        # 1.0.47 shipped the other way round: built at 22:44 against a store that still served 1.0.45, deployed at
+        # 01:13, and the row that compared the two printed PASS because both were behind. Nothing goes live on the
+        # strength of another run's green, and nothing ships until the page it carries is the page on the route.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}   # release-guard-ok: dispatches the site deploy, writes no release
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -uo pipefail
+          SITE=$(awk '/^[[:space:]]*#/{next} NF>=2 && toupper($1)=="ALMAHDY" && $3!="gate"{print $2; exit}' tools/android/publish-destinations.txt)
+          test -n "$SITE" || { echo "COULD-NOT-RUN: tools/android/publish-destinations.txt names no live destination for ALMAHDY"; exit 3; }
+          APK=$(find apk -name '*.apk' | head -1 || true)
+          test -n "$APK" || { echo "COULD-NOT-RUN: no APK in the artifact, so there is nothing to hold the store to"; exit 3; }
+          GOT=$(curl -sS --max-time 20 "$SITE/version.json" | sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)
+          if [ "$GOT" != "$VERSION" ]; then
+            echo "the store names ${GOT:-nothing}; deploying $VERSION now that this run's rows have passed"
+            gh workflow run almahdy-site-deploy.yml --ref main -f destination=production \
+              -f note="almahdy $VERSION published by run $GITHUB_RUN_ID" \
+              || { echo "FAIL: the site deploy could not be dispatched, so nothing asked the store to move"; exit 1; }
+            for i in $(seq 1 60); do
+              GOT=$(curl -sS --max-time 20 "$SITE/version.json" | sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)
+              [ "$GOT" = "$VERSION" ] && break
+              sleep 10
+            done
+            [ "$GOT" = "$VERSION" ] || { echo "FAIL: the store still names ${GOT:-nothing} after 600s, so this package would ship against a page it does not carry"; exit 1; }
+            echo "the store names $VERSION after $((i*10))s"
+          else
+            echo "the store already names $VERSION"
+          fi
+          bash tools/release/apk-page-vs-store.sh --apk "$APK" --site "$SITE" --version "$VERSION"
       - name: The token this job needs, read before it is used
         # THIS JOB IS WHERE THE TOKEN IS USED, so the guard belongs here and nowhere else. The marker
         # it leaves lives in this job's $RUNNER_TEMP: a call in another job cannot be seen by the
@@ -1588,51 +1611,6 @@ jobs:
           echo "  The release itself is published and its asset matches its own .sha256 (checked above). The download link on the page will carry ${VERSION} when the feed's pointer moves; nothing about this release is wrong, and no client is handed the wrong file - it is handed the previous one until then."
           echo "::notice title=route catch-up pending::the download feed still names ${GOT:-nothing} and this run published ${VERSION} (${LATE}s behind). The release is published and verified; only the pointer is late."
           exit 0
-      - name: Ask the store to deploy the version this run published
-        # The yard app had no automatic deploy at all: almahdy-site-deploy.yml was dispatch-only, so a new
-        # version went live only if somebody remembered to dispatch it. This is the call at the end of the
-        # publish, with the run's own token - actions: write is already granted above for the feed rebuild.
-        # The deploy is a separate run with its own verdict: if its credentials are missing it refuses there,
-        # by name, instead of this step pretending the site moved.
-        if: ${{ inputs.publish == 'true' }}
-        env:
-          GH_TOKEN: ${{ github.token }}   # release-guard-ok: dispatches the site deploy, writes no release
-        run: |
-          set -uo pipefail
-          VERSION='${{ inputs.version }}'
-          # destination is required by the deploy lane since 2026-12-19: a destination is a fact about the
-          # product, not a choice a dispatch makes, and the lane reads the address from
-          # tools/android/publish-destinations.txt and refuses a name that is not in it. A publish asks the
-          # store to move, which is the production line by definition - the gate store is reseeded by hand
-          # with destination=gate and never by a publish.
-          # The page is normally deployed by the build job now, before the APK fetches it, so that the package wraps
-          # this version's page. This step verifies that and only dispatches when the page is still behind - which is
-          # the case for a re-run of a publish whose build happened before that rule existed.
-          SITE=$(awk '/^[[:space:]]*#/{next} NF>=2 && toupper($1)=="ALMAHDY" && $3!="gate"{print $2; exit}' tools/android/publish-destinations.txt)
-          GOT=$(curl -sS --max-time 20 "$SITE/version.json" | sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)
-          if [ "$GOT" = "$VERSION" ]; then
-            echo "the store already names $VERSION: the build job deployed it before the APK was cut, so nothing is asked to move here"
-            exit 0
-          fi
-          echo "the store names ${GOT:-nothing}; asking it to deploy $VERSION"
-          gh workflow run almahdy-site-deploy.yml --ref main -f destination=production \
-            -f note="almahdy $VERSION published by run $GITHUB_RUN_ID" \
-            || { echo "FAIL: the site deploy could not be dispatched, so nothing asked the store to move"; exit 1; }
-          # Read the run back: a dispatch that created nothing would otherwise read as success.
-          for i in $(seq 1 20); do
-            RID=$(gh run list --workflow almahdy-site-deploy.yml --limit 1 --json databaseId,createdAt,headBranch \
-                   --jq '.[0] | select(.headBranch == "main") | .databaseId' 2>/dev/null || true)
-            [ -n "${RID:-}" ] && break
-            sleep 3
-          done
-          [ -n "${RID:-}" ] || { echo "FAIL: the deploy was dispatched but no run appeared for it"; exit 1; }
-          echo "the store deploy is run $RID: https://github.com/$GITHUB_REPOSITORY/actions/runs/$RID"
-
-  # A skipped job is not a success. The publish job is skipped when publish=false or when a leg was
-  # cancelled or failed, and in the run list that looks exactly like a release that went out. It happened
-  # on 2026-12-14: the publish job was skipped over a version nobody released, and the run read green.
-  # This turns that into a red that names what happened.
-
       - name: Every secret this job needed was read through the guard
         if: always()
         # The marker the guard leaves is in this job's temp directory and does not cross a job
