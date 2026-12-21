@@ -1,0 +1,17 @@
+{
+  "_why": "A versionCode may only ever increase: Android refuses to install an update whose versionCode is not higher than the one already installed. The fleet scheme is tools/apk-version.sh's major*10000 + minor*100 + patch, and a product that already shipped above that scheme cannot come back down to it without breaking every existing install. So the divergence is recorded here with its reason, and the next release continues the shipped series (current code + 1 or more) instead of taking the scheme value. A product that sits BELOW the scheme needs no entry: its next release moves up to the scheme and nothing is refused.",
+  "_read_by": "tools/release/apk-identity.py, which fails a package whose series is above the scheme and not recorded here",
+  "recorded": "2026-12-21",
+  "series": {
+    "lucid": {
+      "version": "1.10.103",
+      "code": 20103,
+      "reason": "Shipped above the scheme: 1.10.103 derives 11103 and the package carries 20103, which is what 2.0.103 would derive. Measured 2026-12-21 by reading the package off the route. The next release continues this series at 20104 or higher; taking 1.10.104's scheme value 11104 would be a downgrade and would install for nobody who already has the app. Recorded rather than corrected by lowering, because lowering cannot be installed."
+    },
+    "ferry": {
+      "version": "0.1.18",
+      "code": 1018,
+      "reason": "Shipped above the scheme: 0.1.18 derives 118 and the package carries 1018. Measured 2026-12-21 off the route. The next release continues this series at 1019 or higher; 0.1.19's scheme value 119 would be refused as a downgrade."
+    }
+  }
+}
