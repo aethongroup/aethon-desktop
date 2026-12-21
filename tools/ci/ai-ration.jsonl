@@ -62,3 +62,7 @@
 {"kind":"grant","ts":"2026-12-21T07:29:58.012Z","day":"2026-12-21","product":"nur-fill","route":"instruct-8b","cells_asked":200,"granted_cells":200,"probe":false,"account_day_neurons":10230.5,"ceiling_neurons":40000}
 {"kind":"ok","ts":"2026-12-21T07:29:58.770Z","day":"2026-12-21","product":"nur-fill","route":"instruct","note":"a cell answered on fa after the cool-off"}
 {"kind":"used","ts":"2026-12-21T07:30:34.030Z","day":"2026-12-21","product":"nur-fill","route":"instruct","cells":59}
+{"kind":"grant","ts":"2026-12-21T08:43:07.858Z","day":"2026-12-21","product":"nur-fill","route":"instruct-8b","cells_asked":200,"granted_cells":200,"probe":false,"account_day_neurons":14083.1,"ceiling_neurons":40000}
+{"kind":"refused","ts":"2026-12-21T08:43:08.396Z","day":"2026-12-21","product":"nur-fill","route":"instruct","until":"2026-12-21T08:58:08.396Z","why":"cloudflare 4006 on fa/\"Skip to content\""}
+{"kind":"used","ts":"2026-12-21T08:43:08.417Z","day":"2026-12-21","product":"nur-fill","route":"instruct","cells":0}
+{"kind":"refused","ts":"2026-12-21T08:43:15.191Z","day":"2026-12-21","product":"nur-fill","route":"instruct","until":"2026-12-21T08:58:15.191Z","why":"cloudflare 4006 on fa/\"Skip to content\" at 08:43Z, first cell of the run; the account day had risen to 14,083 neurons from 10,230 an hour earlier with no fill work by us, so another product is spending"}
