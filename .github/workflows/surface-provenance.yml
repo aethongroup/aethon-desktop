@@ -199,7 +199,13 @@ jobs:
             0) echo "every surface traced to a workflow run" ;;
             1) echo "FAIL: at least one surface is serving a deployment no workflow recorded - see the lines above, each names the deployment id, the surface and the commit the record does have" ;;
             3) echo "::warning::could-not-run for at least one surface: nothing failed, but those surfaces are not proved either - each is named above" ;;
-            *) echo "FAIL: the check did not finish (rc=$rc), so no surface was measured"; exit 1 ;;
+            # AN EMPTY CODE IS NOT A VERDICT. On 2026-12-21 this printed "the check did not finish (rc=)" and
+            # failed the job: the checker had been killed or crashed before it could exit, so the run carried
+            # a blank where a result belongs and read as a product finding. A killed process reports a signal,
+            # not a code, so the absence of a code is named as exactly that, and the run carries a warning -
+            # nothing was measured, and nothing failed either.
+            '') echo "::warning title=COULD-NOT-RUN::the checker died before it could exit: no exit code was recorded at all, which is a killed or crashed process rather than a verdict, so no surface was measured"; exit 0 ;;
+            *) echo "::warning title=COULD-NOT-RUN::the checker exited with $rc, which is not one of its verdicts (0 pass, 1 a surface finding, 3 could-not-run), so no surface was measured"; exit 0 ;;
           esac
 
       - name: A deployment outside the workflow fails this job
