@@ -148,14 +148,23 @@ The cron regenerates when a NEW downloadable release appears, and un-publishing 
 derive-downloads.mjs does drop drafts and prereleases, but only when it runs, so the flag has no effect until
 something asks for a generation. A green feed-freshness run reads like the withdrawal landed and it did not.
 
-What does move it: a new release (feed-freshness then regenerates and the held build disappears), or an explicit
-`gh workflow run downloads-page.yml --ref main`, which is the workflow feed-freshness dispatches when it decides to
-regenerate. What does not: the prerelease flag alone, on any schedule.
+And a forced regeneration does NOT fix it either, which is the second half and the reason this is worth writing
+down together with the first. derive-downloads.mjs rule A (line 262) never moves a row backwards: when the release
+list stops offering 1.0.55 the newest becomes 1.0.54, 1.0.54 is lower than what the feed already serves, and the
+generator keeps 1.0.55 and records a `regression` naming what it skipped. The file's own note at line 269 already
+described this exact case - "row kept 1.0.55 and recorded a regression. Three generations and a deploy later the row
+was still 1.0.55". I proposed `gh workflow run downloads-page.yml --ref main` as the remedy before reading rule A;
+it would have landed the same page with the same row, and that correction is the build lane's, not mine.
 
-Not fixed here, because it is the release lane's surface rather than the proof lane's: the durable fix is a
-feed-freshness path that regenerates when a published release becomes a prerelease, so a withdrawal cannot sit
-behind a skipped cron. Until then, anyone withdrawing a build has to force the generation and check the feed
-answers what they think it answers.
+So a withdrawal is one of two moves, never a flag alone:
+  - a forward move: publish the next build. It is a new release, so feed-freshness regenerates by itself and the
+    held build leaves the row; or
+  - a declaration: mark the rows unavailable with the reason (tools/release/availability-reasons.json), then force
+    the regeneration. That is a deliberate act with a dispatch behind it, not a consequence of the flag.
+
+Not fixed here, because it is the release lane's surface: the durable fix is a feed-freshness path that regenerates
+when a published release becomes a prerelease, so a withdrawal cannot sit behind a skipped cron. Until then, whoever
+withdraws a build has to know which of the two moves they are making.
 
 ## FORGE's Update now removed the app and installed nothing (measured 2026-12-21)
 
