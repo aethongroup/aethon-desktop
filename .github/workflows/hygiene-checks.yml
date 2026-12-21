@@ -111,6 +111,11 @@ jobs:
         run: python3 tools/ci/lint-gate-rules.py
       - name: The artefact-name check still catches the order it was written for
         run: python3 tools/ci/lint-artifact-names.py --self-test
+      - name: The log-marker check still catches a finding outside a marked block
+        # A check that prints its own source unmarked makes a finding out of an argument: on 2026-12-21 a
+        # FORGE mac log's "FAIL: no i18n directory holding json packs" was the check's text, and two lanes
+        # went looking at a pack that was in the artifact and correct.
+        run: python3 tools/ci/lint-log-markers.py --self-test
       - name: An artefact's name puts its version before its architecture
         # The fleet settled on version first on 2026-12-21: a reader anchored on the product name finds the
         # version there, and CORTEX and LUCID already shipped that order. The baseline holds the configs that
