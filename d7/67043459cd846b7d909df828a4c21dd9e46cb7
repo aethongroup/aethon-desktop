@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-21T15:16:58Z
+commit: d767043459cd846b7d909df828a4c21dd9e46cb7
+branch: main
+reason: lucid-site-guard red since 10:56Z on /dl host move, fixed here; pre-existing reds elsewhere unchanged
+rules the gate reported: nothing: the gate reported no failing rule when it was bypassed
