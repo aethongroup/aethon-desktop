@@ -1,0 +1,211 @@
+name: LUCID on a Mac - the three states the update row can be in
+# The install proof answers "does it open". It does not answer "what does a person see when a new version
+# exists", and that is the only state anybody acts on - so a harness with one state skips it by construction.
+#
+# This run forces each of the three states on a real machine and photographs it:
+#   1 newest          1.10.106 installed, the route serving 1.10.106  -> the row names the version it was told
+#   2 update available1.10.104 installed, the route serving 1.10.106  -> the card offers 1.10.106
+#   3 feed unreachablethe feed host pointed at 127.0.0.1             -> the row says the check could not be answered
+#
+# A black frame fails rather than passing as a picture of a dark app, and the three frames are compared to each
+# other: one picture taken three times would otherwise look like three states. The app's own update log is
+# printed after each launch, so the sentence on the screen and the check behind it can be read together.
+#
+# It proves a published artifact and publishes nothing. It refuses a dmg whose sha256 is not the one it was
+# told to test, so it cannot end up photographing a different file.
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: 'Runner label. An x64 dmg proves on macos-15-intel; an arm64 dmg needs macos-15 (capacity constrained).'
+        required: false
+        default: 'macos-15-intel'
+        type: string
+      new_tag: { required: false, default: 'lucid-desktop-v1.10.106', type: string }
+      new_asset: { required: false, default: 'LUCID-1.10.106-x64.dmg', type: string }
+      new_sha: { required: false, default: '736a7895a9b0450cd7866482a65544a849c8fa571c7cdd2b6d4f5862d9315402', type: string }
+      new_version: { required: false, default: '1.10.106', type: string }
+      old_tag: { required: false, default: 'lucid-desktop-v1.10.104', type: string }
+      old_asset: { required: false, default: 'LUCID-1.10.104-x64.dmg', type: string }
+      old_sha: { required: false, default: '5c8a33c809794b01b5dd08692be9f81e81fe4a2160887c693d8cf12a39b72e15', type: string }
+      old_version: { required: false, default: '1.10.104', type: string }
+permissions:
+  contents: read
+concurrency:
+  # One run per workflow per ref. Nothing here publishes, so a new dispatch supersedes the last one.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  states:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch both published dmgs, refuse anything that is not the file this run was told to test
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/proof"
+          gh release download "${{ inputs.new_tag }}" --repo "${{ github.repository }}" \
+            --pattern "${{ inputs.new_asset }}" --dir "$RUNNER_TEMP/proof" --clobber
+          gh release download "${{ inputs.old_tag }}" --repo "${{ github.repository }}" \
+            --pattern "${{ inputs.old_asset }}" --dir "$RUNNER_TEMP/proof" --clobber
+          NEW="$RUNNER_TEMP/proof/${{ inputs.new_asset }}"
+          OLD="$RUNNER_TEMP/proof/${{ inputs.old_asset }}"
+          check() {
+            f="$1"; want="$2"
+            test -f "$f" || { echo "FAIL: the release carries no $f"; exit 1; }
+            [ -n "$want" ] || { echo "FAIL: no sha256 was given for $f, so nothing was compared"; exit 1; }
+            got=$(shasum -a 256 "$f" | cut -d' ' -f1)
+            if [ "$got" != "$want" ]; then
+              echo "FAIL: $f is not the file this run was told to test"; echo "      read  $got"; echo "      want  $want"; exit 1
+            fi
+            echo "dmg: $f $(stat -f%z "$f") bytes, sha256 $got"
+          }
+          check "$NEW" "${{ inputs.new_sha }}"
+          check "$OLD" "${{ inputs.old_sha }}"
+          { echo "NEW=$NEW"; echo "OLD=$OLD"; } >> "$GITHUB_ENV"
+          # The helpers live in one file so the three states cannot drift apart: an install that skips the
+          # version check in one step and not another is how a state gets photographed on the wrong build.
+          cat > "$RUNNER_TEMP/mac-states.sh" <<'SH'
+          set -euo pipefail
+          install_dmg() {
+            DMG="$1"; WANT="$2"; TAG="$3"
+            MNT=$(mktemp -d)
+            hdiutil attach "$DMG" -nobrowse -readonly -mountpoint "$MNT" >/dev/null
+            FOUND=$(cd "$MNT" && ls -d *.app 2>/dev/null || true)
+            N=$(printf '%s\n' "$FOUND" | grep -c . || true)
+            if [ "$N" = "0" ]; then echo "FAIL: no app bundle in $TAG - the volume carries nothing a person can install"; ls -la "$MNT"; exit 1; fi
+            if [ "$N" != "1" ]; then echo "FAIL: $TAG carries $N app bundles (${FOUND:-none}), so which one a person installs is ambiguous"; ls -la "$MNT"; exit 1; fi
+            APP="$FOUND"
+            echo "APP=$APP" >> "$GITHUB_ENV"
+            pkill -f "/Applications/${APP}/Contents/MacOS/" >/dev/null 2>&1 || true
+            sleep 2
+            rm -rf "/Applications/${APP}"
+            cp -R "$MNT/${APP}" /Applications/
+            xattr -dr com.apple.quarantine "/Applications/${APP}" >/dev/null 2>&1 || true
+            hdiutil detach "$MNT" >/dev/null || true
+            GOT=$(defaults read "/Applications/${APP}/Contents/Info.plist" CFBundleShortVersionString)
+            echo "installed $APP $GOT (expected $WANT, from $TAG)"
+            if [ "$GOT" != "$WANT" ]; then echo "FAIL: the installed app reports $GOT, this run expected $WANT"; exit 1; fi
+          }
+          quit_app() {
+            osascript -e "tell application \"${APP%.app}\" to quit" >/dev/null 2>&1 || true
+            sleep 6
+            pkill -f "/Applications/${APP}/Contents/MacOS/" >/dev/null 2>&1 || true
+            sleep 2
+            if pgrep -f "/Applications/${APP}/Contents/MacOS/" >/dev/null; then
+              echo "FAIL: the app is still running, so the next state would be measured on the old process"; exit 1
+            fi
+          }
+          dump_update_log() {
+            D="$HOME/Library/Application Support/LUCID"
+            echo "== the app's own update log, after $1"
+            if [ -d "$D" ]; then
+              find "$D" -maxdepth 3 -type f -name '*.log' 2>/dev/null | head -5 | while read -r f; do
+                echo "-- $f"; tail -14 "$f" || true
+              done
+            else
+              echo "no LUCID support directory at $D, so there is no log to read"
+            fi
+          }
+          launch_and_shoot() {
+            NAME="$1"; WAIT="$2"
+            open -a "/Applications/${APP}" || { echo "FAIL: open refused to launch the installed app"; exit 1; }
+            sleep "$WAIT"
+            if ! pgrep -f "${APP}/Contents/MacOS/" >/dev/null; then
+              echo "FAIL: no ${APP} process is alive ${WAIT}s after a launch from /Applications"
+              ls -t "$HOME/Library/Logs/DiagnosticReports" 2>/dev/null | head -5 || true
+              exit 1
+            fi
+            OUT="$RUNNER_TEMP/proof/shot-${NAME}.png"
+            if ! screencapture -x "$OUT" 2>/tmp/screencapture.err; then
+              echo "COULD-NOT-RUN: screencapture failed ($(sed -n '1,2p' /tmp/screencapture.err 2>/dev/null)) - there is no window server session to photograph"
+              exit 3
+            fi
+            test -s "$OUT" || { echo "COULD-NOT-RUN: screencapture wrote no file"; exit 3; }
+            echo "screenshot: $OUT $(stat -f%z "$OUT") bytes"
+            python3 tools/mac/shot-mean.py "$OUT"
+            dump_update_log "$NAME"
+          }
+          SH
+          echo "helpers written to $RUNNER_TEMP/mac-states.sh"
+
+      - name: 'State 1 - newest: 1.10.106 installed while the route serves 1.10.106'
+        run: |
+          set -euo pipefail
+          . "$RUNNER_TEMP/mac-states.sh"
+          install_dmg "$NEW" "${{ inputs.new_version }}" "${{ inputs.new_tag }}"
+          launch_and_shoot newest 30
+
+      - name: Stop it before the next state
+        run: |
+          set -euo pipefail
+          . "$RUNNER_TEMP/mac-states.sh"
+          quit_app
+          echo "stopped; the next state gets its own process"
+
+      - name: 'State 2 - update available: 1.10.104 installed while the route serves 1.10.106'
+        run: |
+          set -euo pipefail
+          . "$RUNNER_TEMP/mac-states.sh"
+          install_dmg "$OLD" "${{ inputs.old_version }}" "${{ inputs.old_tag }}"
+          launch_and_shoot update-available 45
+
+      - name: Stop it, then point the feed host at nowhere
+        run: |
+          set -euo pipefail
+          . "$RUNNER_TEMP/mac-states.sh"
+          quit_app
+          sudo sh -c 'echo "127.0.0.1 datum-dl.pages.dev" >> /etc/hosts'
+          sudo dscacheutil -flushcache || true
+          grep datum-dl /etc/hosts
+          # The state has to be FORCED, not hoped for: if the feed still answers from this machine then the
+          # third picture would be a picture of a working feed and would prove nothing.
+          if curl -sS -m 8 "https://datum-dl.pages.dev/version/lucid/mac-intel" -o /dev/null 2>/tmp/curl.err; then
+            echo "FAIL: the feed answered while this run believed it was unreachable, so state 3 was not forced"
+            exit 1
+          fi
+          echo "the feed does not answer from this machine ($(sed -n '1,2p' /tmp/curl.err)): state 3 is forced"
+
+      - name: 'State 3 - feed unreachable: the check cannot be answered'
+        run: |
+          set -euo pipefail
+          . "$RUNNER_TEMP/mac-states.sh"
+          launch_and_shoot feed-unreachable 45
+
+      - name: Stop it and put the machine back
+        if: always()
+        run: |
+          set -euo pipefail
+          . "$RUNNER_TEMP/mac-states.sh" || true
+          quit_app || true
+          sudo sed -i '' '/datum-dl\.pages\.dev/d' /etc/hosts || true
+          sudo dscacheutil -flushcache || true
+          grep datum-dl /etc/hosts || echo "the hosts file no longer names the feed host"
+
+      - name: 'Three states, three different pictures - or this is not evidence of three states'
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/proof"
+          ls -l shot-*.png
+          N=$(ls shot-*.png 2>/dev/null | wc -l | tr -d ' ')
+          [ "$N" = "3" ] || { echo "FAIL: $N of 3 states were photographed"; exit 1; }
+          SUM=$(shasum -a 256 shot-*.png | awk '{print $1}' | sort -u | wc -l | tr -d ' ')
+          [ "$SUM" = "3" ] || { echo "FAIL: only $SUM distinct picture(s) for 3 states - one frame was photographed twice, so at least one state was never forced"; exit 1; }
+          echo "three frames, three distinct pictures"
+          { echo "LUCID on a Mac, three update states, forced on ${{ inputs.runner }}";
+            echo "1 newest: ${{ inputs.new_version }} installed, route serving ${{ inputs.new_version }} -> shot-newest.png";
+            echo "2 update available: ${{ inputs.old_version }} installed, route serving ${{ inputs.new_version }} -> shot-update-available.png";
+            echo "3 feed unreachable: datum-dl.pages.dev at 127.0.0.1 -> shot-feed-unreachable.png";
+          } > states.txt
+          cat states.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lucid-mac-update-states
+          path: ${{ runner.temp }}/proof/*
