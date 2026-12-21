@@ -1,0 +1,111 @@
+name: Served build frames - the deployment at 1440 and 390, attributed to its release
+
+# Audit row 25b, the half an installer proof cannot do. A dmg is photographed at the runner's width, which is
+# right for an installer and useless for a page a person opens in a browser or on a phone: the same page has to
+# be looked at at 1440 and at 390, because that is where layout breaks.
+#
+# It photographs what is SERVED - the deployment - and then attributes the pictures to the release they are
+# supposed to be of: tools/release/frame-provenance.mjs writes the tag, the asset, the sha256 this run verified
+# and the frame's own hash into the file name and a sidecar, and refuses a picture that has none. One unit does
+# attribution; this workflow does not re-implement it.
+#
+# The artefact is verified before a single picture is taken: the release's own web tree is downloaded and its
+# sha256 compared with the one the caller names, because a picture of a page that is not the release is worse
+# than no picture.
+
+on:
+  workflow_dispatch:
+    inputs:
+      label:
+        description: 'Product label, used in the output names (e.g. LUCID)'
+        required: true
+        type: string
+      url:
+        description: 'The served page to photograph, e.g. https://lucid-aethon.pages.dev'
+        required: true
+        type: string
+      tag:
+        description: 'Release tag holding the web tree this deployment serves'
+        required: true
+        type: string
+      asset:
+        description: 'Asset name on that release (the web zip or tarball)'
+        required: true
+        type: string
+      sha256:
+        description: 'The sha256 that asset must have, so this cannot photograph a deployment nobody published'
+        required: true
+        type: string
+      widths:
+        description: 'Comma-separated widths. Default 1440,390'
+        required: false
+        default: '1440,390'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  frames:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/release
+          sparse-checkout-cone-mode: false
+      - name: The release this deployment is supposed to be
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p artefact
+          gh release download "${{ inputs.tag }}" --repo "${{ github.repository }}" \
+            --pattern "${{ inputs.asset }}" --dir artefact --clobber \
+            || { echo "FAIL: the release ${{ inputs.tag }} carries no ${{ inputs.asset }}"; exit 1; }
+          got="$(sha256sum "artefact/${{ inputs.asset }}" | cut -d' ' -f1)"
+          [ "$got" = "${{ inputs.sha256 }}" ] || { echo "FAIL: the artefact is $got, not the one this run was told to photograph"; exit 1; }
+          echo "artefact verified: ${{ inputs.asset }} sha256 $got"
+      - name: The capture's own cases run before it is trusted to capture
+        run: node tools/release/served-frames.mjs --selftest
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install the browser the capture drives
+        run: |
+          set -euo pipefail
+          npm init -y > /dev/null 2>&1 || true
+          npm install --no-save playwright@1 > /tmp/npm.log 2>&1 || { echo "COULD-NOT-RUN: playwright did not install, so nothing could be photographed"; tail -5 /tmp/npm.log; exit 3; }
+          npx playwright install --with-deps chromium > /tmp/pw.log 2>&1 || { echo "COULD-NOT-RUN: the browser did not install"; tail -5 /tmp/pw.log; exit 3; }
+      - name: Photograph the served build at the widths a person uses
+        run: |
+          set -uo pipefail
+          mkdir -p shots ev
+          r=0
+          node tools/release/served-frames.mjs --url "${{ inputs.url }}" --out shots --widths "${{ inputs.widths }}" || r=$?
+          case "$r" in
+            0) echo "PASS: the page was photographed at every width asked for" > ev/verdict.txt ;;
+            3) echo "COULD-NOT-RUN: the served page could not be loaded, so nothing was photographed" > ev/verdict.txt; cat ev/verdict.txt; exit 3 ;;
+            *) echo "FAIL: the capture exited $r" > ev/verdict.txt; cat ev/verdict.txt; exit 1 ;;
+          esac
+      - name: Attribute every picture to the release, and refuse one that has no provenance
+        run: |
+          set -euo pipefail
+          for w in $(printf '%s' "${{ inputs.widths }}" | tr ',' ' '); do
+            # --write attributes every image in the directory, so each width gets its own pass and its own
+            # sidecar; a single pass would label a 390-wide frame as 1440.
+            mkdir -p "shots/w$w" && mv shots/served-$w.png "shots/w$w/" 2>/dev/null || true
+            node tools/release/frame-provenance.mjs --write --dir "shots/w$w" \
+              --tag "${{ inputs.tag }}" --asset "${{ inputs.asset }}" --asset-sha256 "${{ inputs.sha256 }}" \
+              --width "$w" --asset-file "artefact/${{ inputs.asset }}"
+            node tools/release/frame-provenance.mjs --check --dir "shots/w$w" --asset-file "artefact/${{ inputs.asset }}"
+          done
+          find shots -type f | sort
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: served-frames-${{ inputs.label }}
+          path: |
+            shots/**
+            ev/verdict.txt
+          retention-days: 14
