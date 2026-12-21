@@ -70,7 +70,8 @@
       "artifactName": "IDENT-Linux-x64.${ext}"
     },
     "deb": {
-      "artifactName": "IDENT-Linux-x64.${ext}"
+      "artifactName": "IDENT-Linux-x64.${ext}",
+      "afterInstall": "deb-after-install.sh"
     }
   },
   "scripts": {

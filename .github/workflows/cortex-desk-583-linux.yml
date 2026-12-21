@@ -116,6 +116,17 @@ jobs:
           ls -l work/dist
           ls work/dist/*.AppImage >/dev/null || { echo 'FAIL: no AppImage was built'; exit 1; }
           ls work/dist/*.deb >/dev/null || { echo 'FAIL: the deb was not built'; exit 1; }
+      - name: The deb sets its own sandbox helper, or the installed CORTEX cannot start
+        # cortex-desktop-v5.162.18 shipped electron-builder's default postinst, whose chmod 4755 sits in the branch
+        # that never runs during an install: the published package's chrome-sandbox was 0755 and the app aborted
+        # for anyone who installed it on a current Ubuntu. The gate reads the control script out of the .deb this
+        # job just built, so the template cannot ship again from here.
+        shell: bash
+        run: |
+          set -euo pipefail
+          DEB=$(ls work/dist/*.deb 2>/dev/null | head -1)
+          [ -n "$DEB" ] || { echo "COULD-NOT-RUN: no .deb in work/dist, so the package this job built was not read"; exit 3; }
+          bash tools/release/deb-sandbox-gate.sh "$DEB"
       - name: Drive the app's real UI over CDP (Linux, software rendering)
         shell: bash
         run: |

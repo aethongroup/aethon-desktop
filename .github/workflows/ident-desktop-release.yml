@@ -1587,6 +1587,17 @@ jobs:
           test "$apv" = "${{ matrix.ver }}" || { echo "FAIL: the unpacked app carries $apv and this run built ${{ matrix.ver }}"; exit 1; }
           cp work/dist/*.AppImage work/dist/*.deb out/
           ls -l out
+      - name: The deb sets its own sandbox helper, or the installed app cannot start
+        # ident-v2.2.75 shipped electron-builder's default postinst, whose chmod 4755 sits in the branch that never
+        # runs during an install: the published package's chrome-sandbox was 0755 and the app aborted for anyone who
+        # installed it. The gate reads the control script out of the .deb this job just built, so the template
+        # cannot ship again from here - and this tree is shared with SENTRIX, so both are covered.
+        shell: bash
+        run: |
+          set -euo pipefail
+          DEB=$(ls work/dist/*.deb 2>/dev/null | head -1)
+          [ -n "$DEB" ] || { echo "COULD-NOT-RUN: no .deb in work/dist, so the package this job built was not read"; exit 3; }
+          bash tools/release/deb-sandbox-gate.sh "$DEB"
       - name: The packaged pages carry a stamp that verifies
         run: node work/scripts/check-stamp.js work ${{ matrix.ver }}
       - uses: actions/upload-artifact@v4
