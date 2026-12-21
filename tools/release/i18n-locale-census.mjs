@@ -1,0 +1,154 @@
+#!/usr/bin/env node
+/* How many locales each product actually has, counted from its packs rather than from its intentions.
+
+ * WHY. The site says every app ships in 98 site languages. A pack file existing is not that claim: a pack can be
+ * missing keys the app asks for (which fall back to English on screen), and it can carry every key while every
+ * value is the English key - "English with a different label", which is the failure mode worse than missing,
+ * because a missing locale is visibly missing and a mislabelled one looks done.
+ *
+ * WHAT IT COUNTS. Per locale: keys, missing against the product's English source, and cells whose value is the
+ * English key itself (with the allowance for words every language keeps: no letters, a placeholder, a number and
+ * its unit, or one of the fleet's own names). A locale is:
+ *   complete        every key the English source has is present
+ *   translating     fewer than half of its answers are the English key
+ * A locale that is complete and translating is done. Complete and not translating is English with a different
+ * label. Not complete is short, and the number of missing keys is printed.
+ *
+ * Usage: node tools/release/i18n-locale-census.mjs [--tree <dir>]... [--json]
+ * Exit 0 always - this is a count, not a gate. Exit 3 when no pack was readable, because a census of nothing is
+ * not a census of zero.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const argv = process.argv.slice(2);
+const treesArg = [];
+for (let i = 0; i < argv.length; i += 1) if (argv[i] === '--tree') treesArg.push(argv[i + 1]);
+
+const PRODUCTS = [
+  ['LUCID', 'lucid-web/i18n'],
+  ['PRISM', 'prism/desk-src/app/i18n'],
+  ['CORTEX site', 'cortex/site-src/public/i18n'],
+  ['CORTEX desk', 'cortex/desk-src/app/i18n'],
+  ['EON web', 'eon-web/i18n'],
+  ['EON android', 'eon-android-src/www/i18n'],
+  ['IDENT', 'ident-web/i18n'],
+  ['SENTRIX android', 'android/sentrix/assets/i18n'],
+  ['SENTRIX desk', 'sentrix-desk-src/public/i18n'],
+];
+
+const FLEET = ['lucid', 'prism', 'cortex', 'eon', 'nur', 'sentrix', 'ident', 'redline', 'aethon', 'datum', 'ahly', 'alhayat'];
+const sameWord = (k) => {
+  const t = String(k).trim();
+  if (!t || !/[A-Za-z]/.test(t)) return true;
+  if (/^\{[^}]*\}$/.test(t)) return true;
+  if (FLEET.includes(t.toLowerCase())) return true;
+  return /^[\d.,\s]+\s*[A-Za-z%°]{0,4}$/.test(t);
+};
+
+/* Two shapes in this fleet: <code>.json, and <code>.js holding window.XTR["<code>"] = {...}. */
+const CODE = /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/;
+function objectIn(src) {
+  let best = null, bestKeys = 0;
+  for (let i = 0; i < src.length; i += 1) {
+    if (src[i] !== '{') continue;
+    let depth = 0, inStr = false, q = '', esc = false, end = -1;
+    for (let j = i; j < src.length; j += 1) {
+      const c = src[j];
+      if (inStr) { if (esc) { esc = false; continue; } if (c === '\\') { esc = true; continue; } if (c === q) inStr = false; continue; }
+      if (c === '"' || c === "'") { inStr = true; q = c; continue; }
+      if (c === '{') depth += 1;
+      else if (c === '}') { depth -= 1; if (depth === 0) { end = j; break; } }
+    }
+    if (end < 0) continue;
+    let j2 = null;
+    try { j2 = JSON.parse(src.slice(i, end + 1)); } catch { continue; }
+    if (!j2 || typeof j2 !== 'object' || Array.isArray(j2)) continue;
+    const n = Object.keys(j2).length;
+    if (n > bestKeys) { bestKeys = n; best = j2; }
+    if (best === null) best = j2;
+    i = end;
+  }
+  return best;
+}
+
+const read = (file) => {
+  const raw = fs.readFileSync(file, 'utf8');
+  return file.endsWith('.js') ? objectIn(raw) : JSON.parse(raw);
+};
+
+function census(dir) {
+  if (!fs.existsSync(dir)) return null;
+  const files = fs.readdirSync(dir).filter((f) => /\.(json|js)$/.test(f) && CODE.test(f.replace(/\.(json|js)$/, '')));
+  const packs = {};
+  for (const f of files) {
+    const code = f.replace(/\.(json|js)$/, '');
+    try {
+      const j = read(path.join(dir, f));
+      if (j && typeof j === 'object') packs[code] = j;
+    } catch { /* an unreadable pack is counted as unreadable below */ }
+  }
+  const codes = Object.keys(packs);
+  if (!codes.length) return null;
+  /* The English source is the en pack when there is one. EON keeps none - English lives in its code - so the
+   * union of every key the packs carry is the best available statement of what the product asks for, and that
+   * limit is printed rather than hidden. */
+  const en = packs.en || packs['en-US'] || null;
+  const biggest = Math.max(...codes.map((c) => Object.keys(packs[c]).length));
+  /* An en pack that is empty or a fraction of the others is not the English source - LUCID's is deliberately
+   * window.LUCIDTR['en'] = {} because English is the key text, and SENTRIX's desk en holds two keys. Trusting it
+   * made 104 empty-key LUCID packs read as done. Below half the largest pack, the union of every key any pack
+   * carries is the better statement of what the product asks for, and the line says which one was used. */
+  const useEn = en && Object.keys(en).length * 2 >= biggest && Object.keys(en).length > 0;
+  const keys = useEn ? Object.keys(en) : [...new Set(codes.flatMap((c) => Object.keys(packs[c])))];
+  const rows = codes.filter((c) => c !== 'en').map((code) => {
+    const p = packs[code];
+    const missing = keys.filter((k) => !(k in p)).length;
+    const answered = keys.filter((k) => k in p);
+    const translated = answered.filter((k) => !sameWord(k) && String(p[k]) !== k).length;
+    const englishOnly = answered.length - translated - answered.filter(sameWord).length;
+    /* Two questions, counted apart: is it short of keys, and is what it carries actually translated. Merging them
+     * hid LUCID's sn-ZW - a pack that is both short and three quarters English - inside the "short" list. */
+    const englishShare = answered.length ? englishOnly / answered.length : 0;
+    const mostlyEnglish = answered.length > 0 && englishShare >= 0.5;
+    const state = missing > 0 ? 'short' : (mostlyEnglish ? 'english' : 'done');
+    return { code, keys: Object.keys(p).length, missing, translated, englishOnly, englishShare, mostlyEnglish, state };
+  });
+  return { keys: keys.length, source: useEn ? 'en pack' : 'union of every pack (the en pack here is empty or a fraction of the rest)', rows };
+}
+
+const targets = treesArg.length ? treesArg.map((d) => [d, d]) : PRODUCTS;
+const out = [];
+let readPacks = 0;
+for (const [name, dir] of targets) {
+  const c = census(path.join(root, dir));
+  if (!c) { out.push({ product: name, dir, readable: false }); continue; }
+  readPacks += c.rows.length;
+  const done = c.rows.filter((r) => r.state === 'done');
+  const english = c.rows.filter((r) => r.state === 'english');
+  const short = c.rows.filter((r) => r.state === 'short');
+  const echo = c.rows.filter((r) => r.mostlyEnglish);
+  out.push({ product: name, dir, readable: true, keys: c.keys, source: c.source, locales: c.rows.length,
+    done: done.length, english: english.map((r) => r.code + ' ' + r.translated + '/' + (r.translated + r.englishOnly)),
+    echo: echo.map((r) => r.code + ' ' + r.translated + '/' + (r.translated + r.englishOnly) + (r.missing ? ' (-' + r.missing + ' keys)' : '')),
+    short: short.map((r) => r.code + ' -' + r.missing), rows: c.rows });
+}
+if (readPacks === 0) { console.error('COULD-NOT-RUN: no pack was readable in any tree named, so nothing was counted'); process.exit(3); }
+
+if (argv.includes('--json')) {
+  console.log(JSON.stringify(out, null, 1));
+} else {
+  console.log(`counted ${readPacks} locale pack(s) across ${out.filter((o) => o.readable).length} product tree(s)\n`);
+  for (const o of out) {
+    if (!o.readable) { console.log(`${o.product.padEnd(16)} COULD-NOT-RUN: ${o.dir} is not here`); continue; }
+    console.log(`${o.product.padEnd(16)} ${String(o.locales).padStart(3)} locales of ${o.keys} keys (source: ${o.source})`);
+    console.log(`${''.padEnd(16)} done ${o.done} | English with a different label ${o.english.length} | short ${o.short.length}`);
+    if (o.echo.length) console.log(`${''.padEnd(16)} English with a different label (>= half their answers are the English key): ${o.echo.slice(0, 12).join(', ')}${o.echo.length > 12 ? ' ...' : ''}`);
+    if (o.short.length) console.log(`${''.padEnd(16)} short: ${o.short.slice(0, 12).join(', ')}${o.short.length > 12 ? ' ...' : ''}`);
+  }
+  const tot = out.filter((o) => o.readable).reduce((a, o) => ({ d: a.d + o.done, e: a.e + o.echo.length, s: a.s + o.short.length, n: a.n + o.locales }), { d: 0, e: 0, s: 0, n: 0 });
+  console.log(`\nacross every product: ${tot.d} of ${tot.n} locale packs are complete and translating; ${tot.s} are short of keys; ` +
+    `${tot.e} are English with a different label, whether or not they are also short`);
+}

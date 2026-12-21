@@ -46,11 +46,11 @@ on:
         default: ''
         type: string
       route:
-        description: 'the translate route to spend'
+        description: 'the translate route to spend: auto picks per locale (m2m where m2m100 has the language, instruct where it does not) and prints the split before the first call'
         required: true
-        default: 'translate'
+        default: 'auto'
         type: choice
-        options: [translate, instruct]
+        options: [auto, translate, instruct]
       budget_minutes:
         description: 'wall-clock budget for the fill; it stops itself at this deadline'
         required: true

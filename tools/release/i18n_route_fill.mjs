@@ -97,8 +97,14 @@ const only = (process.env.ONLY_LOCALES || '').split(',').filter(Boolean);
    says which branch it took instead of doing something plausible: the expensive route is never inherited by
    saying nothing. `--route translate` is the old spelling of m2m and still works. */
 const R = resolveRoute(opt('route'));
-const route = R.key === 'm2m' ? 'translate' : 'instruct';
-console.log(`route: ${R.label}${opt('route') ? '' : ' (the default; pass --route instruct to spend fifteen times more per string)'}`);
+/* ONE ROUTE FOR A WHOLE RUN WAS THE DEFECT. The cheap route cannot do the eighteen, and the capable route costs
+ * about fifteen times more per string, so neither is a default that can be left alone: a dispatch that changes
+ * nothing either spends on a route that cannot do the set, or spends fifteen times too much on the locales the
+ * cheap one could have done. --route auto (the new default) picks per locale: m2m where m2m100 has the language,
+ * instruct where it does not, and prints what each side will take before the first call. */
+const routeMode = opt('route') ? (R.key === 'm2m' ? 'translate' : 'instruct') : 'auto';
+let route = routeMode === 'auto' ? 'translate' : routeMode;
+console.log(`route: ${routeMode === 'auto' ? 'auto - m2m where m2m100 has the language, instruct where it does not' : R.label}`);
 const localesArg = opt('locales');
 const list = (localesArg || '').split(',').filter(Boolean);
 if (!localesArg) console.log('no --locales: running the eighteen route-only codes');
@@ -112,7 +118,7 @@ const M2M_LANGS = JSON.parse(fs.readFileSync('tools/release/m2m100-languages.jso
 const requested = list.length ? list : codes;
 const bare = (c) => (/^zh-TW$/i.test(c) ? c : (c.includes('-') ? c.split('-')[0] : c));
 const m2mCanDo = requested.filter((c) => M2M_LANGS.includes(bare(c)));
-if (route === 'translate' && m2mCanDo.length === 0) {
+if (routeMode === 'translate' && m2mCanDo.length === 0) {
   console.error('COULD-NOT-RUN: route m2m (m2m100) has no vocabulary for any of the ' + requested.length +
     ' locale(s) asked for: ' + requested.join(' '));
   console.error('  m2m100 declares 100 languages and none of these is among them (tools/release/m2m100-languages.json). ' +
@@ -120,12 +126,23 @@ if (route === 'translate' && m2mCanDo.length === 0) {
   console.error('  Nothing was sent and nothing was spent.');
   process.exit(3);
 }
-if (route === 'translate' && m2mCanDo.length < requested.length) {
+if (routeMode === 'translate' && m2mCanDo.length < requested.length) {
   const dropped = requested.filter((c) => !m2mCanDo.includes(c));
   console.error('route m2m cannot do ' + dropped.length + ' of ' + requested.length + ' locale(s), so they are not asked: ' +
     dropped.join(' ') + ' - they need --route instruct');
 }
-const targets = route === 'translate' ? m2mCanDo : requested;
+/* With auto, every locale has a route, so nothing is dropped; with a named route, the targets are the ones that
+   route can do. */
+const targets = routeMode === 'auto' ? requested : (routeMode === 'translate' ? m2mCanDo : requested);
+const routeFor = (code) => (routeMode === 'auto' ? (M2M_LANGS.includes(bare(code)) ? 'translate' : 'instruct') : routeMode);
+{
+  const onM2M = targets.filter((c) => routeFor(c) === 'translate');
+  const onInstruct = targets.filter((c) => routeFor(c) === 'instruct');
+  console.log('plan: ' + onM2M.length + ' locale(s) on m2m (cheap), ' + onInstruct.length + ' on instruct (about fifteen times ' +
+    'the price per string)' + (onInstruct.length ? ': ' + onInstruct.join(' ') : ''));
+  if (onInstruct.length) console.log('plan: the expensive route is the only one that carries those codes; the cost is ' +
+    'printed here, before the first call, so it is chosen rather than discovered');
+}
 const onlyKey = opt('key');
 /* A fill is only worth a cell the gate counts. --sources-file is the slot list the gate dumped, so the
    two cannot disagree about what a slot is: a locale's targets are the intersection of "still English"
@@ -215,6 +232,7 @@ function splitFillable(keys, allSources, code) {
 const BATCH = Math.min(200, Math.max(1, Number((process.argv.find((a) => a.startsWith('--batch=')) || '').split('=')[1]) || 40));
 let askedTotal = 0;   /* batches actually sent: an empty backlog and a silent route are different answers */
 for (const code of targets) {
+  route = routeFor(code);
   if (only.length && !only.includes(code)) continue;
   const p = `${dir}/${code}.${kind}`;
   const pack = load(p);
