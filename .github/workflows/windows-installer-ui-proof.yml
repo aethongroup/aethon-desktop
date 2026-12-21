@@ -34,8 +34,10 @@ concurrency:
   # sets kept running, which is how the runner pool reached 227 in progress and 53 queued. A build or
   # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
   # deploy that never re-runs leaves the tree ahead of the site.
-  group: ${{ github.workflow }}-${{ github.sha }}
-  cancel-in-progress: true
+  # PER PRODUCT: with one group per sha, eleven products called by the sweep share it and cancel each other,
+  # and a dispatch a person made by hand is cancelled by the next product's call. This publishes nothing.
+  group: ${{ github.workflow }}-${{ inputs.label }}-${{ github.sha }}
+  cancel-in-progress: false
 jobs:
   ui:
     runs-on: windows-2022

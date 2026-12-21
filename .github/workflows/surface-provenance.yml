@@ -90,6 +90,25 @@ jobs:
           cat /tmp/surface-decl.txt
           bash tools/release/gate-exit.sh "every surface entry declares how it is read and recorded" "$rc" /tmp/surface-decl.txt
 
+      - name: The site serves the tree this repository commits
+        # Priority 2 from the 2026-12-21 audit, and this is the clock it belongs on: three separate cases that day
+        # served bytes no committed tree contained (CORTEX, Al-Mahdy), and each one was found by hand. The check
+        # existed - tools/release/served-vs-committed.mjs - and nothing called it. It ends 0 every measured surface
+        # matches, 1 drift, 3 nothing could be measured, and gate-exit keeps 3 from reading as green.
+        run: |
+          set -o pipefail
+          rc=0
+          node tools/release/served-vs-committed.mjs > /tmp/served-vs-committed.txt 2>&1 || rc=$?
+          cat /tmp/served-vs-committed.txt
+          {
+            echo '### Served vs committed'
+            echo ''
+            echo '```'
+            cat /tmp/served-vs-committed.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          bash tools/release/gate-exit.sh "the site serves the tree this repository commits" "$rc" /tmp/served-vs-committed.txt
+
       - name: Read every surface's newest production deployment and its record
         id: check
         # No continue-on-error: it swallowed the adapter's 3. Every step after this one is `if: always()`.

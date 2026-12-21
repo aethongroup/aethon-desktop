@@ -177,8 +177,41 @@ jobs:
       offer_path: ${{ matrix.offer_path }}
       persist_log_expect: ${{ matrix.persist_log_expect }}
 
+  identity:
+    # Priority 3 from the audit, and it belongs in this run rather than in a lane of its own: an APK that cannot
+    # name its own product, version, build and commit is the package that cannot be proved at all, so its row
+    # sits beside the install rows on the same page.
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The schema's own planted documents are graded before it grades the fleet
+        run: |
+          set -o pipefail
+          rc=0
+          python3 tools/release/apk-identity-schema.py --selftest 2>&1 | tee /tmp/apk-schema-selftest.txt || rc=$?
+          bash tools/release/gate-exit.sh "the identity schema's own planted cases" "$rc" /tmp/apk-schema-selftest.txt
+
+      - name: Every published APK's identity document, read out of the artifact itself
+        id: schema
+        run: |
+          set -uo pipefail
+          rc=0
+          python3 tools/release/apk-identity-schema.py --feed > /tmp/apk-identity.txt 2>&1 || rc=$?
+          cat /tmp/apk-identity.txt
+          {
+            echo '### APK identity documents'
+            echo ''
+            echo '```'
+            cat /tmp/apk-identity.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          bash tools/release/gate-exit.sh "every published APK's identity document" "$rc" /tmp/apk-identity.txt
+
   summary:
-    needs: [plan, mac, linux, windows, android]
+    needs: [plan, mac, linux, windows, android, identity]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 15

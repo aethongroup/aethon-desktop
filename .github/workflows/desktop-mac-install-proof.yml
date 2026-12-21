@@ -81,10 +81,13 @@ on:
 permissions:
   contents: read
 concurrency:
-  # One run per workflow per ref, and a new push supersedes its predecessor: this checks and reports and
-  # publishes nothing (tools/ci/concurrency-rule.md, rules 1 and 2).
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # PER PRODUCT, NOT PER REF. Until 2026-12-21 this was one group per workflow per ref with
+  # cancel-in-progress, which was fine while only a person ever dispatched it. The moment the sweep calls it
+  # once per product, every call shares that group and they cancel each other - and a dispatch a person made
+  # by hand is cancelled by the next product's call (run 50778405976 was cancelled exactly that way). Nothing
+  # here publishes, so nothing needs superseding.
+  group: ${{ github.workflow }}-${{ inputs.product }}-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   macos:
