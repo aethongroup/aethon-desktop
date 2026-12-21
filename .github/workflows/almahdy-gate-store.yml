@@ -101,10 +101,27 @@ jobs:
           set -e
           rm -rf /tmp/dist && mkdir -p /tmp/dist
           tar -cf - --exclude=.git -C almahdy-store-src . | tar -xf - -C /tmp/dist
-          TAG="almahdy-$(python3 -c 'import json;print(json.load(open("/tmp/dist/PROVENANCE.json"))["source_commit"][:12])')"
+          # THE LABEL COMES FROM THE COMMITTED DOCUMENT, the same rule the production deploy uses. It used to be
+          # almahdy-<source_commit[:12]> here while the production deploy used the label the tree carries, so one
+          # payload got two labels - and because the label is stamped into the files the id is derived from, two
+          # labels meant two ids for one payload: the store served 1.0.44 as v7db4c46 and this gate as vf89fb3d on
+          # 2026-12-21. Two hosts disagreeing about what a label is will keep producing that however good the
+          # blanking is, so the gate stamps what the tree says, and refuses if the tree says nothing.
+          TAG=$(python3 -c 'import json;print(json.load(open("/tmp/dist/version.json")).get("b") or "")')
+          case "$TAG" in
+            almahdy-*) : ;;
+            *) echo "FAIL: the vendored version.json carries no build label ('$TAG'), so this gate cannot know which build it is publishing"; exit 1 ;;
+          esac
+          echo "this gate builds the label the vendored tree carries: $TAG"
           cd /tmp/dist && python3 build.py "$TAG"
           python3 buildstamp.py --dir /tmp/dist
           python3 -c 'import json;d=json.load(open("/tmp/dist/version.json"));print("built tag",d.get("b"),"id",d.get("id"))'
+
+      - name: The derivation is an id and not a label, planted both ways
+        # A label changing must not move the id, and content changing must. The tool shipped in the tree is the
+        # one the cases run, so this fails the deploy before it publishes a store that cannot name its own bytes.
+        shell: bash
+        run: bash /tmp/dist/tests/buildstamp-cases.sh
 
       - name: The project, its database and its namespace - created once, then reused
         shell: bash
