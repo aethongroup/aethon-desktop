@@ -4487,10 +4487,17 @@ if (!pair.fullRead) {
       : ', and there was NO previous full read to carry, so the served duplicate-names.json is this window with full_read:false saying so - the next full read replaces it.'));
 }
 
-// /build.json: which commit the live files came from. This is the only thing an assertion should
-// poll before it judges anything else - it is how "the edge has not turned over yet" stops looking
-// like "the code is wrong".
-writeFileSync(join(OUT, 'build.json'), JSON.stringify({ commit: COMMIT, generated, generator: GENERATOR }, null, 2) + '\n');
+// /build.json: which commit the live files came from, and which repository that commit is in. This is
+// the only thing an assertion should poll before it judges anything else - it is how "the edge has not
+// turned over yet" stops looking like "the code is wrong".
+//
+// THE REPOSITORY IS NOT DECORATION. A document naming a commit but not the repository has to be read
+// by guessing one: on 2026-12-21 a check guessed, compared this page's commit against aethon-desktop
+// main, and reported 1604 commits behind a page that was published from the same repository - the
+// number was true and meant nothing. GITHUB_REPOSITORY is the identity of the job that writes this
+// file, so it cannot drift from the publisher the way a literal can.
+const REPOSITORY = process.env.GITHUB_REPOSITORY || 'aethongroup/aethon-desktop';
+writeFileSync(join(OUT, 'build.json'), JSON.stringify({ repository: REPOSITORY, commit: COMMIT, generated, generator: GENERATOR }, null, 2) + '\n');
 
 // /sha256/<product>/<os>: the digest of the exact file that route serves, as text.
 //

@@ -135,6 +135,14 @@
       "_repo_note": "Corrected 2026-12-19: this surface was declared against aethongroup/site-datum, and that is wrong. The host serves deployment f217d747-17d9-4383-b915-14e21c4dbbe4 on commit 1f83691c9211, and gh api repos/aethongroup/site-datum/commits/1f83691c9211 answers 422 - site-datum has never held that commit. aethongroup/datum-legal does: 1f83691c9211 is 'CORTEX: the account claim was wrong, and the product link was dead', authored 2026-12-17T11:31:52Z. site-datum's record has zero lines for this surface, which was the clue: a repository that never deployed it has never recorded it."
     },
     {
+      "surface": "datum-hub",
+      "project": "datum-hub",
+      "repo": "aethongroup/aethon-desktop",
+      "workflow": "datum-hub.yml",
+      "doc": "https://datum-hub-4o8.pages.dev/build.json",
+      "_note": "Added 2026-12-21. This surface was graded by datum-hub's own drift check while being absent from this file, so nothing else watched it - the same defect as a product missing from the family file. It is published by this repository's hub job (datum-hub.yml), which builds the page from aethongroup/datum-hub at the pinned commit, and its build.json names both the repository that published it and the hub source it was built from."
+    },
+    {
       "surface": "alhayat-room",
       "project": "",
       "kind": "worker",
