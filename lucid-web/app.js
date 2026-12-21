@@ -312,6 +312,11 @@ async function loadChats() {
   }
   if (!S.chats.length && legacyChats.length) { S.chats = legacyChats; legacyChats = []; await adoptInlineImages(S); }
   await resolveImages();
+  /* The chats that need untitling are the ones on disk, and they arrive here - after the first paint,
+     which is why the call at startup found nothing to clear. An empty chat made by an older build still
+     carries the "New chat" label of the language it was made in; clearing it here, before the write-back
+     below, means the store is corrected on this load rather than the next one. */
+  try { if (untitleEmptyChats()) { for (const c of S.chats) written.delete(c.id); } } catch (e) {}
   /* Commit anything not already on disk BEFORE flush() rewrites settings, because that rewrite is what drops
      the legacy chats out of localStorage. A chat seeded as "already written" that was never written is lost. */
   if (db) {

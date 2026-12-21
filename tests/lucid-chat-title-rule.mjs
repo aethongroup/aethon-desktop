@@ -34,4 +34,30 @@ for (const [name, title, n, want] of cases) {
   console.log((ok ? 'ok   ' : 'FAIL ') + name + ': got ' + got + ', wanted ' + want);
 }
 console.log(bad ? `FAIL: ${bad} case(s)` : `PASS: ${cases.length} cases`);
-process.exit(bad ? 1 : 0);
+
+// The miss this test exists for. On 1.10.102 the rule was right and the call was in the wrong place: it ran
+// at startup, and LUCID's chats load from IndexedDB in loadChats() after the first paint, so it cleared an
+// empty list. The rule's own cases passed and the live drawer still read "New chat". So the order inside
+// loadChats is asserted here too: the untitling must come after the rows are in memory and before they are
+// written back, or the store keeps the English title for another load.
+const loadChats = /async function loadChats\(\)[\s\S]*?\n\}/.exec(src);
+if (!loadChats) { console.log('FAIL: loadChats is not in app.js, so the order this test checks does not exist'); process.exit(1); }
+const body = loadChats[0];
+const iRows = body.indexOf('S.chats = rows');
+const iUntitle = body.indexOf('untitleEmptyChats()');
+const iWrite = body.indexOf("idbPut('chats'");
+const order = [
+  ['the rows arrive (S.chats = rows)', iRows],
+  ['the titles are cleared (untitleEmptyChats())', iUntitle],
+  ['the chats are written back (idbPut)', iWrite],
+];
+let orderBad = 0;
+for (const [what, at] of order) if (at < 0) { console.log('FAIL: loadChats does not contain ' + what + ' - the call this test is about is missing'); orderBad++; }
+if (!orderBad && !(iRows < iUntitle && iUntitle < iWrite)) {
+  console.log('FAIL: in loadChats the order is rows@' + iRows + ', untitle@' + iUntitle + ', write@' + iWrite
+    + ' - clearing must happen after the rows arrive and before they are written back, or the store keeps the old title');
+  orderBad++;
+}
+if (!orderBad) console.log('ok   loadChats clears titles after the rows arrive and before the write-back');
+console.log(orderBad ? `FAIL: ${orderBad} order case(s)` : 'PASS: 1 order case');
+process.exit(bad + orderBad ? 1 : 0);
