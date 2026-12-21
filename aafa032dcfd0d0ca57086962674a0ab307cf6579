@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-21T13:40:13Z
+commit: aafa032dcfd0d0ca57086962674a0ab307cf6579
+branch: main
+reason: the shared stamp writes the repository field; other reds on the tree belong to other lanes
+rules the gate reported: nothing: the gate reported no failing rule when it was bypassed
