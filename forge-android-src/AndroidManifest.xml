@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.aethongroup.forge" android:versionCode="10051" android:versionName="1.0.51">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.aethongroup.forge" android:versionCode="10053" android:versionName="1.0.53">
   <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="34"/>
 <!-- permissions:begin: generated from permissions.json by tools/android/permissions-agree.mjs -->
     <!-- Generated from permissions.json in write mode: edit that file and run the tool, and both sides
