@@ -32,6 +32,7 @@
       "tb-preload.js",
       "titlebar.html",
       "updater.cjs",
+      "apply-update.cjs",
       "updatelog.cjs"
     ],
     "win": {
