@@ -37,6 +37,8 @@ on:
       - 'android/sentrix/assets/i18n/**'
       - 'sentrix-desk-src/public/i18n/**'
       - 'tools/release/i18n-pack-honesty.mjs'
+      - 'tools/release/i18n-source-drift.mjs'
+      - 'tools/release/i18n-source-baseline.json'
       - 'tools/i18n/source-gate.py'
       - 'tools/i18n/known-gaps.json'
       - 'tools/release/i18n-script-gate.mjs'
@@ -65,6 +67,8 @@ on:
       - 'android/sentrix/assets/i18n/**'
       - 'sentrix-desk-src/public/i18n/**'
       - 'tools/release/i18n-pack-honesty.mjs'
+      - 'tools/release/i18n-source-drift.mjs'
+      - 'tools/release/i18n-source-baseline.json'
       - 'tools/i18n/source-gate.py'
       - 'tools/i18n/known-gaps.json'
       - 'tools/release/i18n-placeholders.mjs'
@@ -222,6 +226,17 @@ jobs:
             }
           done
           exit "$rc"
+
+      # A SOURCE STRING THAT CHANGED IS A LANGUAGE CHANGE IN DISGUISE. On 2026-12-21 commit 7b6721f renamed one
+      # SENTRIX sentence in all 96 android packs - the English gained "kept under its old product name for
+      # compatibility" - and carried every translated value over untouched, so 96 packs translated the old
+      # sentence and every string gate passed them. The baseline records, per tree and per key, the date that
+      # source was last known good; a key that arrived after it while the packs already carried a translated
+      # value is stale until it is redone, or until a person advances the baseline with --update --why.
+      - name: No cell translates a source that has since changed
+        run: |
+          node tools/release/i18n-source-drift.mjs --selftest
+          node tools/release/i18n-source-drift.mjs
 
       # A product name is not a translation decision. Nine values had translated one into a different
       # meaning on 2026-12-14: PRISM's Arabic said "حساب التاريخ" (date/history) for "DATUM account", and a

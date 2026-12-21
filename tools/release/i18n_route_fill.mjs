@@ -23,6 +23,18 @@ const ENDPOINT = opt('endpoint') || 'https://datum-tr.aethongroup.workers.dev';
    the day's total. So a non-door endpoint books nothing and says so once. */
 const STUB = !!opt('endpoint') && !/^https:\/\/datum-tr\.aethongroup\.workers\.dev/.test(String(opt('endpoint')));
 if (STUB) console.error('endpoint: ' + opt('endpoint') + ' is not the door, so nothing is booked to the spend ledger');
+
+/* A STALE CELL IS NOT A CANDIDATE BY THE FILL'S OWN RULE. The default set is the cells whose value still equals the
+   English key, and a cell that translates an older sentence of the same key has a translated value, so the fill
+   would walk past it - the same blindness that let 96 SENTRIX cells sit behind every gate on 2026-12-21. --stale-file
+   is the drift gate's list of exactly those cells: its locales are added to the targets and its keys are the slots,
+   so the two instruments cannot disagree about what needs redoing. */
+const staleFile = opt('stale-file');
+const staleByLocale = staleFile ? JSON.parse(fs.readFileSync(staleFile, 'utf8')) : null;
+if (staleFile) {
+  if (!staleByLocale || typeof staleByLocale !== 'object' || Array.isArray(staleByLocale)) { console.error(`COULD-NOT-RUN: --stale-file ${staleFile} is not the { "<locale>": ["<key>", ...] } object the drift gate writes`); process.exit(3); }
+  console.log('stale-file: ' + staleFile + ' (' + Object.keys(staleByLocale).length + ' locale(s), ' + Object.values(staleByLocale).reduce((n, a) => n + a.length, 0) + ' cell(s) the source drift gate found)');
+}
 const deadline = Date.now() + (Number(budgetMin || 8) * 60000);
 const log = { product: name, date: '2026-12-10', proven: process.argv.includes('--no-prove') ? 'OFF: every written cell is unproven (--no-prove)' : 'back-translation per batch', route: resolveRoute(opt('route')).label + ', guard v6', short_label_path: {}, english_kept: {}, filled: {} };
 const load = (p) => {
@@ -146,7 +158,8 @@ if (!localesArg) console.log('no --locales: running the eighteen route-only code
    refuses before the first call instead of after the last, and a mixed list is narrowed rather than paid for. */
 const M2M_DOC = JSON.parse(fs.readFileSync('tools/release/m2m100-languages.json', 'utf8'));
 const M2M_LANGS = M2M_DOC.languages;
-const requested = list.length ? list : codes;
+const staleCodes = staleByLocale ? Object.keys(staleByLocale) : [];
+const requested = [...new Set([...(list.length ? list : (staleCodes.length ? [] : codes)), ...staleCodes])];
 const bare = (c) => (/^zh-TW$/i.test(c) ? c : (c.includes('-') ? c.split('-')[0] : c));
 /* THREE OF OUR CODES ARE ANOTHER SPELLING OF A LANGUAGE m2m100 DOES HAVE: fil is tl, nb is no, jw is jv. Sending
  * our spelling made them instruct-only and put them on the route that costs about fifteen times more, for a
@@ -231,6 +244,7 @@ if (!provFile) console.error('WARNING: no --provenance file, so this run has no 
 const sourcesFile = opt('sources-file');
 const sourcesByLocale = sourcesFile ? JSON.parse(fs.readFileSync(sourcesFile, 'utf8')) : null;
 if (sourcesFile) console.log('sources-file: ' + sourcesFile);
+
 if (!onlyKey) console.log('no --key: every cell still identical to its English key is a target');
 // A one-character key is a unit or a format token, not a word: m2m100 reads "m" as an abbreviation and
 // answers "M oor" for Afrikaans and "M M" for Czech. Those cells are left English and counted as English
@@ -286,7 +300,10 @@ for (const code of targets) {
   const p = `${dir}/${code}.${kind}`;
   const pack = load(p);
   if (!pack) continue;
-  const allow = sourcesByLocale ? new Set(sourcesByLocale[code] || []) : null;
+  const staleKeys = staleByLocale && Array.isArray(staleByLocale[code]) ? staleByLocale[code] : [];
+  const allow = (sourcesByLocale || staleKeys.length)
+    ? new Set([...(sourcesByLocale ? sourcesByLocale[code] || [] : []), ...staleKeys])
+    : null;
   /* When the gate dumped the slots, its list is the definition of a target, not "the value equals the key".
      The gate counts a slot when the value reads as English, and a cell can read as English without being
      byte-identical to the key: EON zh-TW had 47 counted slots and the equality test found none of them, so

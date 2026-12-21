@@ -173,6 +173,25 @@ jobs:
           set -uo pipefail
           args=( "$PRODUCT" "$FILL_DIR" "$KIND" "$BUDGET" --route "$ROUTE" )
           if [ -n "$LOCALES" ]; then args+=( --locales "$LOCALES" ); fi
+          # A STALE CELL IS NOT IN THE FILL'S DEFAULT SET. That set is the cells whose value still equals the English
+          # key; a cell that translates an older sentence of the same key has a translated value, so the fill walks
+          # past it - which is how 96 SENTRIX cells sat behind every gate on 2026-12-21 while every run reported
+          # nothing to do. So every run asks the drift gate for this tree's slot list and fills exactly those cells.
+          # Nothing is invented here: the list is what the gate found, and a tree the gate cannot read is named
+          # rather than passed over. The gate exits 1 when it finds stale cells, which is the case this exists for,
+          # so its exit code is not this step's.
+          SLOTS="${RUNNER_TEMP:-/tmp}/stale-slots.json"
+          rm -f "$SLOTS"
+          if [ -d "$FILL_DIR" ]; then
+            node tools/release/i18n-source-drift.mjs --tree "$FILL_DIR" --sources-file "$SLOTS" >/dev/null 2>&1 || true
+          fi
+          if [ -s "$SLOTS" ]; then
+            N=$(node -e 'const j=require(process.argv[1]);console.log(Object.values(j).reduce((n,a)=>n+a.length,0))' "$SLOTS")
+            echo "stale: $N cell(s) the source-drift gate found in $FILL_DIR will be redone before the rest"
+            args+=( --stale-file "$SLOTS" )
+          else
+            echo "stale: no slot list for $FILL_DIR (the gate could not read this tree here), so this run fills the default set only"
+          fi
           # Through the wrapper, so every door call this run makes carries a user agent and a product even if the
           # script's own header line changes: an unnamed client is booked as anonymous, and on 2026-12-21 one
           # anonymous client was 6,497 neurons nobody could attribute to a product or a person.
