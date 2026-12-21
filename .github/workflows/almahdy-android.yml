@@ -388,6 +388,12 @@ jobs:
             done
           done > /tmp/almahdy-regenerated.txt
           bash tools/ci/assert-regenerated.sh $(cat /tmp/almahdy-regenerated.txt)
+          # The number that places the ink and the drawing that fills it live in different files, so nothing compared
+          # them until 2026-12-21: 62 dp of ink put the drawing's bottom corners and base outside the circle a
+          # launcher masks with, and the preview showed a white bar with both ends cut. This measures the built layer
+          # itself - the furthest opaque ink from the centre of the 108 dp canvas - and refuses a build that reaches
+          # past the 66 dp safe circle.
+          python3 almahdy-android-src/gate/safe-circle.py --res almahdy-android-src/app/src/main/res
           # cover-from-icon.sh used to run here and is deliberately not called any more. It was
           # written when the app was blue everywhere and mark-512.png was the old brown mark: its job
           # was to cut the cover from the blue icon and to fail if the cover carried the brown mark's

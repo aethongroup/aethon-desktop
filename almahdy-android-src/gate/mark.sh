@@ -153,7 +153,10 @@ for pair in mdpi:1 hdpi:1.5 xhdpi:2 xxhdpi:3 xxxhdpi:4; do
   # 72 dp of the 108 dp canvas, and 62 is 86 percent of that 72 - the same share of the icon
   # the mark has on the legacy tile today - so a solid background does not make the mark
   # grow. It sits inside the safe zone with 2 dp to spare on each side.
-  fgpx=$(awk -v s="$s" 'BEGIN{printf "%d", 62*s + 0.5}')
+  # 52 dp, not 62. At 62 dp the drawing's bottom corners and its base reached past the 66 dp safe circle a launcher
+  # guarantees, and the mask ate them: the preview showed a white bar with both ends cut. The number lived here while
+  # the drawing lived in a PNG, so nothing compared them - safe-circle.py does now, and this is the number that fits.
+  fgpx=$(awk -v s="$s" 'BEGIN{printf "%d", 52*s + 0.5}')
   adpx=$(awk -v s="$s" 'BEGIN{printf "%d", 108*s + 0.5}')
 
   p="$res/mipmap-$d/ic_launcher_foreground.png"
