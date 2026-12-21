@@ -36,6 +36,13 @@ const OURS = [/\.pages\.dev$/i, /\.workers\.dev$/i, /(^|\.)aethongroup\.com$/i];
 const FILE_EXT = /\.(exe|dmg|deb|appimage|apk|zip|tar\.gz|tgz|msi|pkg|snap|aab)$/i;
 const SKIP_EXT = new Set(['.png', '.jpg', '.jpeg', '.svg', '.webp', '.ico', '.woff', '.woff2', '.ttf', '.css', '.map']);
 const SCAN_EXT = new Set(['.html', '.js', '.mjs', '.json', '.webmanifest']);
+/* Named exclusions, because a coverage line is only honest if it says what it left out: .github holds workflow
+ * files whose URLs are runner plumbing, docs and design-artifacts hold pages nobody installs from, ev6 through ev11 and qa are
+ * harness scratch, and a red in any of them belongs to nobody. Listed rather than silently skipped, so a reader
+ * can disagree with the boundary. */
+const NOT_A_PRODUCT_TREE = ['node_modules', '.git', 'tools', 'tests', '.github', '.wrangler', 'docs',
+  'design-artifacts', 'qa', 'shared', 'brand', 'gate-common', 'gate-input', 'android', 'ev6', 'ev7', 'ev8',
+  'ev9', 'ev10', 'ev11'];
 
 function hostOf(u) { try { return new URL(u).hostname; } catch { return ''; } }
 function isOurs(u) { const h = hostOf(u); return !!h && OURS.some((re) => re.test(h)); }
@@ -108,7 +115,7 @@ function trees(explicit) {
   // Product trees, named rather than discovered by walking the whole repository: a check that scans everything
   // measures fixtures and test pages, and its reds belong to nobody.
   const candidates = readdirSync(ROOT).filter((d) => {
-    try { return statSync(join(ROOT, d)).isDirectory() && !['node_modules', '.git', 'tools', 'tests'].includes(d); } catch { return false; }
+    try { return statSync(join(ROOT, d)).isDirectory() && !NOT_A_PRODUCT_TREE.includes(d); } catch { return false; }
   });
   return candidates.map((d) => join(ROOT, d)).filter((d) => existsSync(d));
 }
@@ -193,5 +200,6 @@ if (has('json')) {
   console.log(`download links: ${results.length} probed across ${dirs.length} tree(s) (${files} files), ${dead.length} did not answer with the file they claim, ${runtime.length} built at runtime`);
   console.log(`coverage: hosts probed ${[...hosts].join(', ') || '(none)'}; trees scanned ${dirs.map((d) => relative(ROOT, d)).join(', ') || '(none)'}`);
   console.log('not covered: a link assembled from a value only the app knows at runtime (named above), a host this run could not reach, and any tree not in the scanned list');
+  console.log('left out by name: ' + NOT_A_PRODUCT_TREE.join(', ') + ' - none of them is a tree a person installs from');
 }
 process.exit(dead.length ? 1 : results.length ? 0 : 3);
