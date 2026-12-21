@@ -23,13 +23,12 @@
       "app_dir": "work",
       "pack": "www/l/de-DE.js",
       "storage_key": "lucid.v1",
-      "storage_value": "de-DE",
+      "storage_value": "{\"v\":1,\"lang\":\"de-DE\",\"reply\":\"auto\",\"theme\":\"dark\",\"accent\":\"#7C5CFF\",\"font\":100,\"anim\":\"ball\",\"ballAnim\":1}",
       "root": "#app",
       "lang_attr": "de-DE",
       "dir": "ltr",
       "_why_pointed": "It is the only product with a real Electron window harness in CI today, and the probe has been seen red on this exact payload (2026-12-06: stored de-DE, page stayed lang=en).",
-      "storage_merge_field": "lang",
-      "_storage_note": "The app's stored object carries v, reply, theme, accent, font and anim as well as lang, and it rewrites the object on load. Replacing the whole value made the app normalise lang back to en - measured 2026-12-21 in run 50835775721 - so the probe sets the one field inside it instead."
+      "_storage_note": "The app rewrites its settings object on load and normalises anything it does not recognise, so the probe writes the object the app itself writes - read out of the payload (www/app.js: accent #7C5CFF, font 100, anim ball, ballAnim 1) and out of what the app wrote back in run 50836422166 (v 1, reply auto, theme dark) - with lang set to de-DE. A partial object, or one field merged into nothing, comes back as en."
     },
     {
       "label": "IDENT",
