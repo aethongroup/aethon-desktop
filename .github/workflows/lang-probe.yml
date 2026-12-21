@@ -20,8 +20,8 @@ on:
         description: 'One product label, e.g. LUCID. Empty means every pointed product.'
         required: false
         default: ''
-      planted_red:
-        description: 'Store the language under a key the app never reads, so the probe MUST fail. Proves the probe can see the bug.'
+      plant:
+        description: 'Run the clobber case with --plant, which puts the fault back, so it MUST come back red. Proves the probe can see the bug.'
         type: boolean
         default: false
   schedule:
@@ -95,44 +95,73 @@ jobs:
       - name: Install the app's own dependencies
         shell: bash
         run: cd work && npm install
-      - name: The stored language reaches the screen
+      - name: Start the app the way a person does, with its debugging port open
         shell: bash
-        env:
-          PLANTED: ${{ inputs.planted_red }}
         run: |
           set -uo pipefail
-          mkdir -p work/qa && cp tools/qa/lang-probe.js work/qa/lang-probe.js
-          KEY="${{ matrix.storage_key }}"
-          if [ "${PLANTED:-false}" = "true" ]; then
-            KEY="planted.key.nothing.reads"
-            echo "PLANTED RED: the language is stored under $KEY, which the app never reads, so the page must stay English and this probe must fail."
-          fi
           cd work
-          PACK="${{ matrix.pack }}"
-          if [ ! -f "$PACK" ]; then
-            echo "COULD-NOT-RUN: this payload carries no $PACK, so the probe has no pack to render and nothing about the languages was measured"
+          # The probe reads a page that is already open, exactly as the other rigs do (tools/mac/read-row.py).
+          # It is started detached so the probe can talk to it, and the port is polled rather than slept on: a
+          # sleep that is too short reads as "the page could not be asked", which is the one verdict that must
+          # never be produced by a slow runner.
+          node_modules/.bin/electron . --remote-debugging-port=${{ matrix.port }} > /tmp/app.log 2>&1 &
+          echo "app pid $!"
+          for i in $(seq 1 60); do
+            if curl -sf "http://127.0.0.1:${{ matrix.port }}/json/version" > /dev/null 2>&1; then
+              echo "the debugging port answered after ${i}s"; exit 0
+            fi
+            sleep 1
+          done
+          echo "COULD-NOT-RUN: the app never opened its debugging port, so no page could be asked anything"
+          tail -20 /tmp/app.log
+          exit 3
+      - name: The language a person picked survives, and a hidden page cannot put it back
+        shell: bash
+        env:
+          PLANT: ${{ inputs.plant }}
+        run: |
+          set -uo pipefail
+          cd ..
+          PROBE="${{ matrix.probe }}"
+          if [ ! -f "$PROBE" ]; then
+            echo "COULD-NOT-RUN: this row names $PROBE and it is not in the checkout, so nothing was measured"
             exit 3
           fi
-          MERGE="${{ matrix.storage_merge_field }}"
-          MERGE_ARG=""
-          if [ -n "$MERGE" ]; then MERGE_ARG="--merge-field $MERGE"; echo "the language is set inside the stored object, field $MERGE, rather than replacing it"; fi
           rc=0
-          node_modules/.bin/electron qa/lang-probe.js --key "$KEY" --value '${{ matrix.storage_value }}' $MERGE_ARG \
-            --pack "$PACK" --root '${{ matrix.root }}' --lang-attr '${{ matrix.lang_attr }}' --dir '${{ matrix.dir }}' \
-            > lang-probe.log 2>&1 || rc=$?
-          cat lang-probe.log
-          mkdir -p ../ev
+          RESULTS=""
+          for c in ${{ join(matrix.cases, ' ') }}; do
+            if [ "${PLANT:-false}" = "true" ] && [ "$c" = "clobber" ]; then
+              echo "PLANTED FAULT: $c is run with --plant, so it must come back red"
+              out=$(python3 "$PROBE" --port ${{ matrix.port }} --case "$c" --plant 2>&1); r=$?
+              echo "$out"
+              if [ "$r" = "1" ] && printf '%s' "$out" | grep -q "PLANTED FAULT SEEN"; then
+                echo "PASS: the planted fault was seen, so this case can go red for the right reason"
+                continue
+              fi
+              echo "FAIL: the planted fault was not seen (exit $r) - this case cannot be trusted green"
+              rc=1; continue
+            fi
+            out=$(python3 "$PROBE" --port ${{ matrix.port }} --case "$c" 2>&1); r=$?
+            echo "$out"
+            case "$r" in
+              0) RESULTS="$RESULTS $c:PASS" ;;
+              3) RESULTS="$RESULTS $c:COULD-NOT-RUN"; [ "$rc" = "0" ] && rc=3 ;;
+              *) RESULTS="$RESULTS $c:FAIL"; rc=1 ;;
+            esac
+          done
+          echo "cases:$RESULTS"
+          mkdir -p ev
           case "$rc" in
-            0) echo "PASS: the pack reached the screen and the document named the locale" | tee ../ev/verdict.txt ;;
-            3) echo "COULD-NOT-RUN: the probe could not open a window on this runner, so it measured nothing" | tee ../ev/verdict.txt; exit 3 ;;
-            *) echo "FAIL: the pack did not reach the screen (probe exit $rc) - the interface stayed in English or the direction was wrong" | tee ../ev/verdict.txt; exit 1 ;;
+            0) echo "PASS:$RESULTS - the picked language survived and a hidden page did not put it back" | tee ev/verdict.txt ;;
+            3) echo "COULD-NOT-RUN:$RESULTS - the page could not be asked, so nothing about the language was measured" | tee ev/verdict.txt; exit 3 ;;
+            *) echo "FAIL:$RESULTS - the language did not survive, or a hidden page overwrote it" | tee ev/verdict.txt; exit 1 ;;
           esac
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: lang-probe-${{ matrix.label }}
           path: |
-            work/lang-probe.log
+            /tmp/app.log
             ev/verdict.txt
           retention-days: 3
 

@@ -18,7 +18,10 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONFIG = os.path.join(HERE, 'lang-probe-products.json')
-REQUIRED = ('payload_tag', 'payload_asset', 'payload_sha256', 'app_dir', 'pack', 'storage_key', 'root', 'lang_attr', 'dir')
+# What a pointed entry must name: the artefact the probe loads, and how to ask the running page. The probe
+# itself is a file path, because the probe for this behaviour is the app lane's (tools/probe/lang-persistence.py)
+# and there is deliberately no second one.
+REQUIRED = ('payload_tag', 'payload_asset', 'payload_sha256', 'app_dir', 'probe', 'port', 'cases')
 
 
 def load(path=CONFIG):
@@ -41,8 +44,8 @@ def problems(decl):
         missing = [k for k in REQUIRED if not p.get(k)]
         if missing:
             out.append('%s is marked pointed but names no %s' % (p.get('label', '?'), ', '.join(missing)))
-        if not p.get('storage_value'):
-            out.append('%s is marked pointed but stores no value, so the probe would switch to nothing' % p.get('label'))
+        if p.get('pointed') and not isinstance(p.get('cases'), list):
+            out.append('%s is marked pointed but names no cases, so the probe would run nothing' % p.get('label'))
     labels = [p.get('label') for p in decl['products']]
     if len(labels) != len(set(labels)):
         out.append('two products share a label, so a matrix row could not be told apart')
@@ -63,7 +66,8 @@ def selftest():
             fails.append(msg)
 
     good = {'products': [
-        {'label': 'AAA', 'pointed': True, **{k: 'x' for k in REQUIRED}, 'storage_value': '{"lang":"de-DE"}'},
+        {'label': 'AAA', 'pointed': True, 'payload_tag': 't', 'payload_asset': 'a', 'payload_sha256': 'b',
+         'app_dir': 'work', 'probe': 'tools/probe/x.py', 'port': 9333, 'cases': ['pick', 'clobber']},
         {'label': 'BBB', 'pointed': False, 'needs': 'a payload'},
     ]}
     want(len(pointed(good)) == 1 and pointed(good)[0]['label'] == 'AAA', 'the matrix carries only pointed products')
