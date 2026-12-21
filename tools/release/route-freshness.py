@@ -1469,9 +1469,13 @@ def main():
         if exempt:
             print("  fixed per-platform names, proved by tag identity instead: %s"
                   % ", ".join("%s/%s" % e for e in exempt))
-        for prod, pl, tag, f, token in id_fail:
-            print("  IDENTITY FAIL: %s/%s serves %s from tag %s - the tag's build (%s) is not in the name"
-                  % (prod, pl, f, tag, token or "unreadable"))
+    # THE FAILURE LINES PRINT IN QUIET MODE TOO. A quiet run that exits 1 with no line naming what failed
+    # is the check asking to be trusted: on 2026-12-21 the hourly quiet run exited 1 on the eon/web identity
+    # row and printed nothing about it, so the only way to learn the reason was to re-run without --quiet.
+    # Quiet means "do not tell me it is fine", never "do not tell me what is wrong".
+    for prod, pl, tag, f, token in id_fail:
+        print("  IDENTITY FAIL: %s/%s serves %s from tag %s - the tag's build (%s) is not in the name"
+              % (prod, pl, f, tag, token or "unreadable"))
     # The release lists stay the authority until the file has been compared with a same-day list read and
     # the two agree on the differing names. A file that pages a window of releases would make everything
     # older than the window invisible, which is worse than four requests an hour. RF_FILE_ONLY=1 is the
