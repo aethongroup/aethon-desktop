@@ -5,6 +5,14 @@ Decided 2026-12-12, by the user's agent, because the Android lane could not cut 
 ## The rule
 
  store build versionName = the product's number (sentrix-desk-src/package.json)
+
+**A number that moves changes every page that carries it, so regenerate them all in one command.**
+Measured 2026-12-21: bumping IDENT to 2.2.79 left the desk console page stale, the deploy refused and
+named it, that page was rebuilt, and the deploy refused again naming the APK's phone page - two round
+trips for one bump, because each refusal names only the first copy it finds. `node
+tools/release/generated-copies.mjs --update` regenerates every generated copy whose generator it
+records (five of them, both IDENT pages among them) and prints what it wrote; run it after the bump and
+before the push, then `node tools/release/generated-copies.mjs` to see 0 stale.
  channel build versionName = the product's number + one patch
  versionCode = major*10000 + minor*100 + patch, for each of those names
  the product's number therefore steps by TWO per Android release
