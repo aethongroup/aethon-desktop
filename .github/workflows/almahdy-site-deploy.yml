@@ -83,7 +83,7 @@ jobs:
         shell: bash
         run: bash tools/ci/almahdy-hold-test.sh tools/ci/almahdy-hold-gate.sh
 
-      # A hold is a line in tools/release/store-holds.json naming a version, read here on every run, whatever
+      # A hold is a line in tools/release/almahdy-hold.json naming a version, read here on every run, whatever
       # started it - a push from the vendor lane or a dispatch - because "the lane remembers not to push" is a
       # habit and habits break when someone is in a hurry.
       #
@@ -100,7 +100,7 @@ jobs:
         run: |
           set -e
           bash tools/ci/almahdy-hold-gate.sh \
-            --holds tools/release/store-holds.json \
+            --holds tools/release/almahdy-hold.json \
             --tree almahdy-store-src/version.json \
             --dest "${WANT:-production}"
 

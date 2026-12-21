@@ -1,7 +1,7 @@
 #!/bin/sh
 # Is this deploy allowed to publish, given the hold and the two versions that matter?
 #
-# A hold is a line in tools/release/store-holds.json naming a version. Until 2026-12-21 it was read as a switch:
+# A hold is a line in tools/release/almahdy-hold.json naming a version. Until 2026-12-21 it was read as a switch:
 # any entry meant "publish nothing", and no entry meant "publish". That bought no standstill - the entry had to be
 # cleared for every deploy, so a hold could never be the thing that stops a store moving, and an entry naming a
 # version nobody was cutting against swallowed a deploy in silence (run 50819103718: an entry naming 1.0.42, a tree
