@@ -22,6 +22,38 @@ for (let i = 2; i < process.argv.length; i += 2) args[process.argv[i].replace(/^
    redirects to datum-dl" against a host nobody had named, and cost a morning of tracing a redirect on
    the wrong site. A gate that grades one site refuses to guess which. */
 const BASE = (args.url || '').replace(/\/$/, '');
+/* WHICH ROW THIS GATE IS GRADING, and the feed that states what each row should name. The link follow below
+   proves a visitor's tap lands at a file; this proves the file is the release the feed says is current. They
+   are different questions and a page can pass the first while failing the second - a link that names a tag
+   two releases old still resolves to a real file. One feed read answers it for every link. */
+const FEED_URL = args.feed || 'https://datum-dl.pages.dev/versions.json';
+const PRODUCT = args.product || 'lucid';
+
+/* WHAT A RESOLVED URL SAYS IT IS. Three shapes reach a visitor here: the branded /gh/<owner>/<repo>/<tag>/ path,
+   github's /releases/download/<tag>/, and the signed asset URL github redirects to, which names no tag at all
+   but carries the release in its filename (rscd=attachment; filename=LUCID-1.10.108-release.apk). Read on
+   2026-12-21: all three LUCID links on the live shell end at that third shape, so a reader that only knew tags
+   would have failed every link - a gate that can never pass. The version is what every shape carries. */
+export function versionOfUrl(u) {
+  const raw = String(u || '');
+  /* Decoded first, because github's signed asset URL percent-encodes the separator: the filename arrives as
+     rscd=attachment%3B+filename%3DLUCID-1.10.108-release.apk, where a reader matching the literal "filename="
+     finds nothing and calls every working link unreadable. */
+  let s = raw;
+  try { s = decodeURIComponent(raw); } catch (e) { s = raw; }
+  const tag = /\/gh\/[^/]+\/[^/]+\/([^/]+)\//.exec(s) || /\/releases\/download\/([^/]+)\//.exec(s);
+  if (tag) {
+    const v = /(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)/.exec(tag[1]);
+    if (v) return v[1];
+  }
+  /* An asset filename carries the version and then more of its own name (LUCID-1.10.108-release.apk,
+     LUCID-1.10.108-arm64.dmg), so only the numeric core is the version here - a reader that kept the tail read
+     "1.10.108-release.apk" as a version and called three matching links stale. */
+  const name = /filename=([^&]+)/.exec(s);
+  const from = name ? name[1].replace(/\+/g, ' ').trim() : s.split('?')[0].split('/').pop() || '';
+  const v = /(\d+\.\d+\.\d+)/.exec(from);
+  return v ? v[1] : null;
+}
 
 /* A bare flag, not a --key value pair: the argument loop above pairs every flag with the next word, so
    --selftest arrived as key 'selftest' with the value undefined. And it is dispatched HERE, above the
@@ -74,8 +106,23 @@ async function selfTest() {
   const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'vs-'));
   expect3('a --web tree with no sw.js is a refusal', ['--url', 'http://127.0.0.1:1', '--web', empty, '--expect', 'v0000'], 'has no sw.js');
 
+  // The feed the stub serves: the live one, read once, so the version comparison is exercised against the
+  // same rows the real gate compares. The stale copy exists so the comparison can be shown to fail.
+  let liveFeed = null;
+  const getFeed = async () => {
+    if (liveFeed !== null) return liveFeed;
+    try {
+      const r = await fetch('https://datum-dl.pages.dev/versions.json', { headers: { 'user-agent': 'verify-site-selftest' } });
+      liveFeed = r.ok ? await r.json() : null;
+    } catch (e) { liveFeed = null; }
+    return liveFeed;
+  };
+
+  // Which host the stub's /dl/<os> hands the visitor to: the route host, the document host, or a stranger.
+  let stubTarget = 'route';
+
   // A stub site: everything this script asks for, with an id that is not the one expected.
-  const server = http.createServer((req, res) => {
+  const server = http.createServer(async (req, res) => {
     const url = req.url.split('?')[0];
     if (url === '/api/health') { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: true, build: 'vSTUB1' })); return; }
     if (url === '/api/chat') { res.writeHead(400); res.end('bad json'); return; }
@@ -83,7 +130,22 @@ async function selfTest() {
     if (url === '/viewer.html') { res.writeHead(200); res.end('<div id="m">viewer</div>'); return; }
     // The real route's own host: the checks assert the redirect lands on the download worker, so a stub
     // pointing anywhere else fails them for the wrong reason and the control case proves nothing.
-    if (url.startsWith('/dl/')) { res.writeHead(302, { location: 'https://aethon-dl.aethongroup.workers.dev/latest/lucid/' + url.slice(4) }); res.end(''); return; }
+    if (url.startsWith('/dl/')) {
+      const host = stubTarget === 'datum' ? 'https://datum-dl.pages.dev'
+        : stubTarget === 'foreign' ? 'https://evil.example'
+          : 'https://aethon-dl.aethongroup.workers.dev';
+      res.writeHead(302, { location: `${host}/latest/lucid/` + url.slice(4) }); res.end(''); return;
+    }
+    if (url === '/versions.json' || url === '/versions-stale.json') {
+      const f = await getFeed();
+      if (!f) { res.writeHead(503); res.end('no feed'); return; }
+      const copy = JSON.parse(JSON.stringify(f));
+      if (url === '/versions-stale.json') {
+        const rows = (copy.products && copy.products.lucid && copy.products.lucid.platforms) || {};
+        for (const k of Object.keys(rows)) if (rows[k].version) rows[k].version = '0.0.1';
+      }
+      res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(copy)); return;
+    }
     if (url === '/') { res.writeHead(200); res.end('<a href="/dl/android">a</a><a href="/dl/mac">m</a><a href="/dl/mac-intel">i</a>'); return; }
     res.writeHead(404); res.end('no');
   });
@@ -93,7 +155,7 @@ async function selfTest() {
     // Asynchronous, because the stub server lives in THIS process: spawnSync would block the event loop
     // and the server could never answer the child, which is how the first version of this case hung.
     const r = await new Promise((resolve) => {
-      const cp = spawn(process.execPath, [self, '--url', `http://127.0.0.1:${port}`, '--expect', 'vOTHER'], { encoding: 'utf8' });
+      const cp = spawn(process.execPath, [self, '--url', `http://127.0.0.1:${port}`, '--expect', 'vOTHER', '--feed', `http://127.0.0.1:${port}/versions.json`], { encoding: 'utf8' });
       let out = '';
       cp.stdout.on('data', (d) => { out += d; });
       cp.stderr.on('data', (d) => { out += d; });
@@ -107,7 +169,7 @@ async function selfTest() {
     // The control. A case that fails on everything proves nothing about the comparison; the same stub with
     // the id it actually carries must pass, or the case above is just a wall.
     const ok = await new Promise((resolve) => {
-      const cp = spawn(process.execPath, [self, '--url', `http://127.0.0.1:${port}`, '--expect', 'vSTUB1'], { encoding: 'utf8' });
+      const cp = spawn(process.execPath, [self, '--url', `http://127.0.0.1:${port}`, '--expect', 'vSTUB1', '--feed', `http://127.0.0.1:${port}/versions.json`], { encoding: 'utf8' });
       let out = '';
       cp.stdout.on('data', (d) => { out += d; });
       cp.stderr.on('data', (d) => { out += d; });
@@ -115,9 +177,52 @@ async function selfTest() {
     });
     if (ok.status !== 0) { console.log(`FAIL the same stub with the id it carries must pass: exit ${ok.status}`); console.log(ok.out.split('\n').filter((l) => l.startsWith('FAIL')).join('\n')); failed++; }
     else console.log('PASS the same stub with the id it carries passes: the disagreement case is a comparison, not a wall');
+
+    // The feed comparison: the same site and the same links, with a feed whose lucid versions are older than
+    // the builds the links hand over. The resolve assertion must still pass - a stale link resolves fine,
+    // which is why this assertion exists - and only the feed comparison may fail, naming both values.
+    const stale = await new Promise((resolve) => {
+      const cp = spawn(process.execPath, [self, '--url', `http://127.0.0.1:${port}`, '--expect', 'vSTUB1', '--feed', `http://127.0.0.1:${port}/versions-stale.json`], { encoding: 'utf8' });
+      let out = '';
+      cp.stdout.on('data', (d) => { out += d; });
+      cp.stderr.on('data', (d) => { out += d; });
+      cp.on('close', (status) => resolve({ status, out }));
+    });
+    const staleFail = /FAIL the page's (android|mac|mac-intel) link hands over the build the feed states: it hands over (\d+\.\d+\.\d+) and the feed states 0\.0\.1/.exec(stale.out);
+    const resolveStillPassed = (stale.out.match(/PASS the page's (android|mac|mac-intel) link resolves/g) || []).length === 3;
+    if (stale.status !== 1) { console.log(`FAIL a feed whose versions are older than the links: exit ${stale.status}, expected 1`); failed++; }
+    else if (!staleFail) { console.log(`FAIL the stale feed was not named with both versions: ${stale.out.split('\n').filter((l) => l.startsWith('FAIL')).join(' | ') || stale.out.trim().split('\n')[0]}`); failed++; }
+    else if (!resolveStillPassed) { console.log('FAIL the stale case failed the resolve assertion too, so it does not isolate the feed comparison'); failed++; }
+    else console.log(`PASS a stale feed fails only the build comparison, naming ${staleFail[2]} against 0.0.1 while all three links still resolve`);
+
+    /* The route host: the site moved /dl/<os> from the route host to the document host and this check, pinning
+       the old one, stayed red for six runs while every link worked. Both must be accepted, and a stranger must
+       not be - so the same stub is run twice, once handing over to datum-dl and once to evil.example. */
+    const withTarget = async (target) => {
+      stubTarget = target;
+      const r = await new Promise((resolve) => {
+        const cp = spawn(process.execPath, [self, '--url', `http://127.0.0.1:${port}`, '--expect', 'vSTUB1', '--feed', `http://127.0.0.1:${port}/versions.json`], { encoding: 'utf8' });
+        let out = '';
+        cp.stdout.on('data', (d) => { out += d; });
+        cp.stderr.on('data', (d) => { out += d; });
+        cp.on('close', (status) => resolve({ status, out }));
+      });
+      stubTarget = 'route';
+      return r;
+    };
+    const datum = await withTarget('datum');
+    if (datum.status !== 0) { console.log(`FAIL a redirect to the document host must count as live: exit ${datum.status}`); console.log(datum.out.split('\n').filter((l) => l.startsWith('FAIL')).join('\n')); failed++; }
+    else if (!/PASS \/dl\/mac is live or off as the site says: live on datum-dl\.pages\.dev/.test(datum.out)) { console.log('FAIL the document host passed without being named in the line'); failed++; }
+    else console.log('PASS a redirect to the document host counts as live and the line names the host that answered');
+
+    const foreign = await withTarget('foreign');
+    const foreignFail = /FAIL \/dl\/windows is live or off as the site says: status 302, location https:\/\/evil\.example/.exec(foreign.out);
+    if (foreign.status !== 1) { console.log(`FAIL a redirect to a stranger: exit ${foreign.status}, expected 1`); failed++; }
+    else if (!foreignFail) { console.log(`FAIL the stranger host was not named: ${foreign.out.split('\n').filter((l) => l.startsWith('FAIL')).join(' | ')}`); failed++; }
+    else console.log('PASS a redirect to a host that is not the estate\'s fails, naming it');
   } finally { server.close(); }
 
-  console.log(failed ? `selftest FAILED: ${failed} case(s)` : 'selftest passed: no --expect refuses, a --web tree with no sw.js refuses, a site whose sw.js disagrees with the expected id fails with both values printed, and the same stub passes on the id it carries');
+  console.log(failed ? `selftest FAILED: ${failed} case(s)` : 'selftest passed: no --expect refuses, a --web tree with no sw.js refuses, a site whose sw.js disagrees with the expected id fails with both values printed, the same stub passes on the id it carries, a stale feed fails only the build comparison while every link still resolves, the document host counts as live and is named, and a host that is not the estate's fails');
   process.exit(failed ? 1 : 0);
 }
 
@@ -173,10 +278,20 @@ for (const os of ['windows', 'mac', 'mac-intel', 'linux', 'android']) {
   try {
     const r = await get(`/dl/${os}`);
     const loc = r.headers.get('location') || '';
-    const live = /^30[1278]$/.test(String(r.status)) && new RegExp(`^https://aethon-dl\\.aethongroup\\.workers\\.dev/latest/lucid/${os}$`).test(loc);
+    /* The host the site's route hands the visitor to, and the path it must land on. Read on 2026-12-21: the
+       site's /dl/<os> had moved from the route host (aethon-dl.aethongroup.workers.dev) to the document host
+       (datum-dl.pages.dev) and this check, which pinned the old host, had been red for six runs while every
+       link worked. Both are the estate's own hosts and the path is still pinned, so a redirect to either is
+       live; a redirect anywhere else is not, and the detail line names which host answered. */
+    const ROUTER_HOSTS = ['aethon-dl.aethongroup.workers.dev', 'datum-dl.pages.dev'];
+    const toRouter = (u) => {
+      try { const x = new URL(u); return ROUTER_HOSTS.includes(x.host) && x.pathname === `/latest/lucid/${os}`; }
+      catch (e) { return false; }
+    };
+    const live = /^30[1278]$/.test(String(r.status)) && toRouter(loc);
     const off = r.status === 404 && /unknown platform/i.test(r.body);
     const detail = live
-      ? `live: ${r.status} -> ${loc}`
+      ? `live on ${new URL(loc).host}: ${r.status} -> ${loc}`
       : off
         ? `off, as the site says: 404 "${r.body.trim().slice(0, 40)}"`
         : `status ${r.status}, location ${loc || '(none)'}, body ${r.body.slice(0, 60).replace(/\s+/g, ' ')}`;
@@ -198,6 +313,16 @@ try {
   // matched href="/dl/<os>" then found no links at all: it printed "no /dl/ links found in the shell",
   // which named the page for a fault in the reader, and it skipped every per-link check below it - the
   // checks that exist because an Android visitor once got a 404 from the one button built for them.
+  let feed = null;
+  try {
+    const fr = await fetch(FEED_URL, { headers: { 'user-agent': UA, 'cache-control': 'no-cache' } });
+    feed = fr.ok ? await fr.json() : null;
+  } catch (e) { feed = null; }
+  const feedRow = (id) => {
+    const p = feed && feed.products && feed.products[PRODUCT];
+    const row = p && p.platforms && p.platforms[id];
+    return row ? { tag: row.tag || null, version: row.version || null } : null;
+  };
   const links = [...new Map([...shell.body.matchAll(/href="((?:https:\/\/datum-dl\.pages\.dev)?\/dl\/(?:lucid\/)?([a-z0-9-]+))"/g)]
     .map((m) => [m[2], { href: m[1], id: m[2] }])).values()];
   record(links.length > 0, 'the shell carries download links to check', links.length ? links.map((l) => l.id).join(', ') : 'no /dl/ links found in the shell');
@@ -221,6 +346,19 @@ try {
     } catch (e) { err = e.message; }
     const atRelease = /^https:\/\/github\.com\/[^ ]*\/releases\/download\/[^ ]+$/.test(cur);
     const isFile = last.status === 200 && /octet-stream|android\.package-archive|diskimage|dmg|msdownload|zip/.test(last.ct);
+    /* THE TAG IT LANDS ON, AGAINST THE TAG THE FEED STATES. Added 2026-12-21: the follow above proves a file
+       is there, not that it is the current release - a link naming a tag two releases old resolves fine and
+       hands the visitor the old build. One feed read makes that visible for every link on the page. */
+    const row = feedRow(id);
+    const landedV = versionOfUrl(cur);
+    const ok = Boolean(row && row.version) && Boolean(landedV) && landedV === String(row.version).split('-')[0];
+    record(ok,
+      `the page's ${id} link hands over the build the feed states`,
+      !feed ? `the feed at ${FEED_URL} could not be read, so which build this link should hand over was not measured`
+        : !row || !row.version ? `the feed states no version for ${PRODUCT}/${id}, so this link's build was not compared`
+          : !landedV ? `the link ended at ${cur.slice(0, 160)}, which names no version this reader can read (the feed states ${row.version})`
+            : ok ? `${landedV} (feed tag ${row.tag || 'not stated'})`
+              : `it hands over ${landedV} and the feed states ${row.version} (${row.tag || 'no tag'})`);
     record(!err && (atRelease || isFile),
       `the page's ${id} link resolves`,
       err ? `request failed: ${err}`
