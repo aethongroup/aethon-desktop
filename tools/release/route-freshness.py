@@ -281,12 +281,59 @@ def family(products, tag, fname="", plat=None):
 
 
 def build_id(*names):
-    """The content-addressed build in an asset name or tag, e.g. prism-v6a28d02-web.zip -> v6a28d02."""
+    """The content-addressed build in an asset name or tag, e.g. prism-v6a28d02-web.zip -> v6a28d02.
+
+    A build id is also carried WITHOUT its v when the tag puts a version in front of it: tonight's
+    eon-web tag is eon-web-v1.12.34-d94bfc1b-s2acb5bf, where d94bfc1b is the build and 1.12.34 is the
+    product version. Reading only the v-prefixed form made that tag's build read as the version, which is
+    how the identity row came to demand a number in a file name that carries the id instead. So a bare
+    hex token of seven or more characters also counts, as long as it is not the server token (s2acb5bf is
+    prefixed with s and is not a build).
+    """
     for n in names:
-        m = re.search(r"(?:^|[-_/])(v[0-9a-f]{6,})(?=[-.\/]|$)", (n or "").lower())
+        low = (n or "").lower()
+        m = re.search(r"(?:^|[-_/])(v[0-9a-f]{6,})(?=[-.\/]|$)", low)
         if m:
             return m.group(1)
+        m = re.search(r"(?:^|[-_/])([0-9a-f]{7,12})(?=[-.\/]|$)", low)
+        if m and re.search(r"[0-9]", m.group(1)) and re.search(r"[a-f]", m.group(1)):
+            return m.group(1)
     return None
+
+
+def version_in(name):
+    """The dotted product version a tag or file name carries, or None."""
+    m = re.search(r"(?:^|[-_/])v?(\d+\.\d+(?:\.\d+)?)(?=[-.\/]|$)", (name or "").lower())
+    return m.group(1) if m else None
+
+
+def identity(tag, file):
+    """Does the asset name carry the build the tag names, and any version it states agree with the tag's?
+
+    The rule, set on 2026-12-21: the build in the asset name must equal the build in the tag, and a version
+    segment, WHEN THE NAME CARRIES ONE, must equal the tag's version. A missing version segment is not a
+    failure - releases cut before the publish path started writing one legitimately have none - but a wrong
+    one is: that is a name stating a number the tag does not.
+    """
+    tag_id, name_id = build_id(tag), build_id(file)
+    if not tag_id:
+        # A tag that names a VERSION and no build id is proved by that version, exactly as before: dropping
+        # this fallback would move 81 rows from "proved by name" to "proved by tag identity" and make the
+        # check weaker than it was, which is a worse outcome than the row it was meant to fix.
+        tv = version_in(tag)
+        if tv:
+            return tv, None if tv in (file or "").lower() else "the name does not carry version %s" % tv
+        return None, None  # neither a build nor a version: proved by tag identity, not by name
+    # the same id is written with and without its leading v depending on the name shape (the tag
+    # eon-web-v1.12.34-d94bfc1b-s2acb5bf names d94bfc1b; the asset eon-vd94bfc1b-web.zip carries vd94bfc1b),
+    # so the comparison is on the id itself, not on the spelling of its prefix.
+    norm = lambda t: t[1:] if t.startswith("v") else t
+    if not name_id or norm(name_id) != norm(tag_id):
+        return tag_id, "the name carries %s and the tag names %s" % (name_id or "no build", tag_id)
+    tv, nv = version_in(tag), version_in(file)
+    if nv and tv and nv != tv:
+        return tag_id, "the name states version %s and the tag states %s" % (nv, tv)
+    return tag_id, None
 
 
 def build_token(tag, file):
@@ -294,16 +341,10 @@ def build_token(tag, file):
 
     A count of duplicate names can only grow when a new name appears twice, so a regression back to a
     fixed name reuses a name that is already counted and leaves the count flat. Identity per row is the
-    assertion; the count is a sanity reading beside it.
+    assertion; the count is a sanity reading beside it. See identity() for the rule.
     """
-    t, f = (tag or "").lower(), (file or "").lower()
-    b = build_id(t)
-    if b:
-        return b, b in f
-    m = re.search(r"(?:^|[-_/])v?(\d+\.\d+(?:\.\d+)?)", t)
-    if m:
-        return m.group(1), m.group(1) in f
-    return None, False
+    b, why = identity(tag, file)
+    return b, why is None and b is not None
 
 
 def asset_items(rels):
@@ -1450,12 +1491,13 @@ def main():
                for pl, row in sorted((pd.get("platforms") or {}).items()) if isinstance(row, dict) and row.get("file")]
     id_fail, id_ok, id_exempt = [], 0, 0
     for prod, pl, row in id_rows:
-        token, carries = build_token(row.get("tag"), row.get("file"))
+        token, why = identity(row.get("tag"), row.get("file"))
+        carries = why is None and token is not None
         cls = classify_name(row.get("file") or "", [row.get("tag") or ""])
         if carries:
             id_ok += 1
         elif cls == "payload":
-            id_fail.append((prod, pl, row.get("tag"), row.get("file"), token))
+            id_fail.append((prod, pl, row.get("tag"), row.get("file"), token, why))
         else:
             id_exempt += 1
     if not QUIET:
@@ -1473,9 +1515,9 @@ def main():
     # is the check asking to be trusted: on 2026-12-21 the hourly quiet run exited 1 on the eon/web identity
     # row and printed nothing about it, so the only way to learn the reason was to re-run without --quiet.
     # Quiet means "do not tell me it is fine", never "do not tell me what is wrong".
-    for prod, pl, tag, f, token in id_fail:
-        print("  IDENTITY FAIL: %s/%s serves %s from tag %s - the tag's build (%s) is not in the name"
-              % (prod, pl, f, tag, token or "unreadable"))
+    for prod, pl, tag, f, token, why in id_fail:
+        print("  IDENTITY FAIL: %s/%s serves %s from tag %s - %s"
+              % (prod, pl, f, tag, why or "the tag names no build, so the name cannot be proved against it"))
     # The release lists stay the authority until the file has been compared with a same-day list read and
     # the two agree on the differing names. A file that pages a window of releases would make everything
     # older than the window invisible, which is worse than four requests an hour. RF_FILE_ONLY=1 is the
@@ -1791,22 +1833,45 @@ def main():
 
 
 def self_test_identity():
-    """The identity check must go red on the exact regression it exists for.
+    """The identity rule must go red on a name that states a different build or version, and stay green on
+    a name that carries the build and no version - the shape every release cut before 2026-12-21 has.
 
-    Plant the state a regression produces: a payload-class row whose tag names a build and whose asset
-    name does not. A count of duplicate names stays flat through that, which is why the check is identity.
+    The rule set that night: the build in the asset name must equal the build in the tag, and a version
+    segment, when the name carries one, must equal the tag's version. A missing version segment is not a
+    failure; a wrong one is.
     """
-    row = {"tag": "prism-web-vabc123", "file": "prism-web.zip"}
-    token, carries = build_token(row["tag"], row["file"])
-    cls = classify_name(row["file"], [row["tag"]])
-    caught = (not carries) and cls == "payload"
-    print("SELF-TEST: a payload row tagged %s serving %s is %s (build read as %s)"
-          % (row["tag"], row["file"], "caught as a failure" if caught else "MISSED, the check is blind",
-             token or "unreadable"))
-    good = {"tag": "prism-web-vabc123", "file": "prism-vabc123-web.zip"}
-    ok = build_token(good["tag"], good["file"])[1]
-    print("SELF-TEST: the same row with the build in the name is %s" % ("accepted" if ok else "wrongly failed"))
-    return 0 if (caught and ok) else 2
+    cases = [
+        # (tag, file, expected_ok, what the case is)
+        ("eon-web-v1.12.34-d94bfc1b-s2acb5bf", "eon-vd94bfc1b-web.zip", True,
+         "the eon release of 2026-12-21: build in the name, no version segment - must pass"),
+        ("eon-web-v1.12.34-d94bfc1b-s2acb5bf", "eon-vd94bfc1b-v1.12.34-web.zip", True,
+         "build and a version that agrees with the tag - must pass"),
+        ("eon-web-v1.12.34-d94bfc1b-s2acb5bf", "eon-vd94bfc1b-v1.12.35-web.zip", False,
+         "a version that disagrees with the tag - must fail"),
+        ("eon-web-v1.12.34-d94bfc1b-s2acb5bf", "eon-vdeadbeef-web.zip", False,
+         "a different build in the name - must fail"),
+        ("prism-web-vabc123", "prism-web.zip", False,
+         "the planted regression: a tag naming a build, a name carrying none - must fail"),
+        ("prism-web-vabc123", "prism-vabc123-web.zip", True,
+         "the same row with the build in the name - must pass"),
+    ]
+    bad = 0
+    for tag, f, want, what in cases:
+        token, why = identity(tag, f)
+        got = why is None and token is not None
+        cls = classify_name(f, [tag])
+        if cls == "payload":
+            ok = got == want
+        else:
+            ok = want is True  # a non-payload name is proved by tag identity, not by name
+        if not ok:
+            bad += 1
+            print("SELF-TEST identity: WRONG for %r + %r - expected %s, got %s (%s)"
+                  % (tag, f, "pass" if want else "fail", "pass" if got else "fail", why))
+    print("SELF-TEST identity: %d of %d cases as expected (%s)"
+          % (len(cases) - bad, len(cases),
+             "green on the eon shape, red on a wrong build or version" if not bad else "THE RULE IS WRONG"))
+    return 0 if bad == 0 else 2
 
 
 def self_test():
