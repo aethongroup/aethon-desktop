@@ -878,12 +878,20 @@ jobs:
           # workflow. A single read a few seconds after promotion is a race, not a check: 1.0.117 and
           # 1.0.119 both failed here while /latest/prism/android already answered the new tag when read
           # two minutes later. So wait for the cache rather than downgrading the check.
-          for i in 1 2 3 4 5 6 7 8; do
+          # The bound is the page build's own time, not the redirect's cache. On 2026-12-21 the APK was
+          # published at 14:02 and the door was still behind at 14:15:45, when the eighth attempt ran out -
+          # and it resolved 1.0.151 a few minutes later. Eight minutes was shorter than the thing being
+          # waited for, so the check called a correct publish wrong and its own repair was cancelled when
+          # the job ended. Sixteen attempts, both numbers printed on every one, and the refusal only when
+          # the bound is spent.
+          for i in $(seq 1 16); do
             if node tools/release/door-reconcile.mjs --expect prism/android=${{ inputs.tag }}; then
               echo "door agrees on attempt $i"
               exit 0
             fi
-            echo "  door has not caught up yet (attempt $i of 8) - the redirect is cached for 60s, waiting"
+            NOW=$(curl -sS --max-time 20 https://datum-dl.pages.dev/version/prism/android \
+                   | python3 -c "import json,sys;print(json.load(sys.stdin).get('tag','none'))" 2>/dev/null || echo unreadable)
+            echo "  attempt $i of 16: expected ${{ inputs.tag }}, the router answers $NOW - waiting 60s"
             sleep 60
           done
           # This used to demote the release to a draft here. On 2026-12-11 that path was one attempt away
