@@ -27,6 +27,7 @@ Usage:
   python3 tools/release/apk-identity-schema.py --selftest             # planted fixtures, all verdicts
 """
 import io
+import hashlib
 import json
 import struct
 import sys
@@ -57,23 +58,57 @@ ALIASES = {
 
 
 def _range(url, start, end):
+    """Bytes start..end, and the facts about what actually came back.
+
+    The total in Content-Range is the file's real size, and it is returned because a caller's idea of the
+    size can be stale: on 2026-12-21 the fleet reader used a size from a feed generated at 12:36 against a
+    release asset that had been replaced at 12:40, asked for the last 70000 bytes of a window that no longer
+    existed, found no end-of-central-directory record and reported "this is not a zip" about a valid APK.
+    The size a caller passes is a hint; the server's answer is the fact.
+    """
     req = urllib.request.Request(url, headers={**UA, "Range": f"bytes={start}-{end}"})
     with urllib.request.urlopen(req, timeout=90) as r:
-        return r.read()
+        data = r.read()
+        cr = r.headers.get("Content-Range") or ""
+        total = None
+        if "/" in cr:
+            try:
+                total = int(cr.rsplit("/", 1)[1])
+            except ValueError:
+                total = None
+        return data, r.geturl(), total
 
 
 def doc_from_url(url, size=None):
-    """Read assets/version.json out of a published APK without downloading the whole file."""
+    """Read assets/version.json out of a published APK without downloading the whole file.
+
+    Every refusal names what came back - the URL asked for, the URL that answered, the byte count, the
+    first four bytes in hex and the digest of what was read - because a reader that says "not a zip" about
+    a valid zip has told its reader nothing they can act on.
+    """
     if size is None:
         req = urllib.request.Request(url, headers=UA, method="HEAD")
         with urllib.request.urlopen(req, timeout=60) as r:
             size = int(r.headers["Content-Length"])
-    tail = _range(url, max(0, size - 70000), size - 1)
+    stale = None
+    tail, final_url, total = _range(url, max(0, size - 70000), size - 1)
+    if total is not None and total != size:
+        stale = size
+        size = total
+        tail, final_url, total = _range(url, max(0, size - 70000), size - 1)
     i = tail.rfind(b"PK\x05\x06")
     if i < 0:
-        raise ValueError("no end-of-central-directory record, so this is not a zip")
+        head, _, _ = _range(url, 0, 3)
+        raise ValueError(
+            "no end-of-central-directory record in the last %d bytes, so what was fetched is not a zip: "
+            "asked for %s, answered by %s, size %s%s, read bytes %d-%d (%d bytes), first four bytes %s, "
+            "sha256 of what was read %s"
+            % (len(tail), url, final_url, size,
+               " (the size passed in was %d, which is stale)" % stale if stale is not None else "",
+               max(0, size - 70000), size - 1, len(tail), head.hex() or "(none)",
+               hashlib.sha256(tail).hexdigest()))
     cd_size, cd_off = struct.unpack("<II", tail[i + 12:i + 20])
-    cd = _range(url, cd_off, cd_off + cd_size - 1)
+    cd, _, _ = _range(url, cd_off, cd_off + cd_size - 1)
     p = 0
     while p < len(cd) and cd[p:p + 4] == b"PK\x01\x02":
         nlen, elen, clen = struct.unpack("<HHH", cd[p + 28:p + 34])
@@ -82,10 +117,10 @@ def doc_from_url(url, size=None):
         off, = struct.unpack("<I", cd[p + 42:p + 46])
         name = cd[p + 46:p + 46 + nlen].decode("utf-8", "replace")
         if name in (DOC_NAME,) + ALSO_READ:
-            lh = _range(url, off, off + 30 + nlen + elen - 1)
+            lh, _, _ = _range(url, off, off + 30 + nlen + elen - 1)
             lnlen, lelen = struct.unpack("<HH", lh[26:30])
             data_off = off + 30 + lnlen + lelen
-            raw = _range(url, data_off, data_off + csize - 1)
+            raw, _, _ = _range(url, data_off, data_off + csize - 1)
             if method == 8:
                 raw = zlib.decompress(raw, -15)
             return raw, name
@@ -240,11 +275,75 @@ def _selftest():
         if verdict != want:
             print(f"FAIL selftest: {name} graded {verdict}, expected {want} ({detail})")
             bad += 1
+    # THE READ OVER HTTP, driven against a server that answers ranges. On 2026-12-21 this reader reported
+    # "no end-of-central-directory record, so this is not a zip" about a valid 3102913-byte APK: it had been
+    # handed a size from a feed generated before the asset was replaced, asked for a window that no longer
+    # existed, and called the product broken. Two things are proved here - a stale size is corrected from the
+    # server's own answer, and a body that is not a zip produces a message that names what came back.
+    import io
+    import threading
+    import zipfile
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr(DOC_NAME, json.dumps(good))
+        z.writestr("assets/public/filler.txt", "x" * 5000)
+    apk = buf.getvalue()
+
+    class H(BaseHTTPRequestHandler):
+        body = apk
+        def log_message(self, *a):
+            pass
+        def do_GET(self):
+            rng = self.headers.get("Range")
+            data, code = self.body, 200
+            if rng and rng.startswith("bytes="):
+                a, b = rng[6:].split("-")
+                a, b = int(a), int(b)
+                data, code = self.body[a:b + 1], 206
+            self.send_response(code)
+            if code == 206:
+                self.send_header("Content-Range", "bytes %d-%d/%d" % (a, b, len(self.body)))
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+    srv = HTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    url = "http://127.0.0.1:%d/apk" % srv.server_address[1]
+    try:
+        raw, found = doc_from_url(url, len(apk))
+        if not (found == DOC_NAME and json.loads(raw)["product"] == "x"):
+            print("FAIL selftest: the document was not read from a zip served over http")
+            bad += 1
+        # A stale size, as the feed handed this reader at 12:56 today: smaller than the file it names.
+        raw2, found2 = doc_from_url(url, len(apk) - 5000)
+        if not (found2 == DOC_NAME and json.loads(raw2)["product"] == "x"):
+            print("FAIL selftest: a stale size was trusted instead of corrected from the server's answer")
+            bad += 1
+        H.body = b"<!doctype html><title>Not found</title>"
+        try:
+            doc_from_url(url, len(apk))
+            print("FAIL selftest: an html body was not refused")
+            bad += 1
+        except ValueError as e:
+            msg = str(e)
+            for want in ("no end-of-central-directory", url, "first four bytes", "sha256 of what was read"):
+                if want not in msg:
+                    print(f"FAIL selftest: the refusal does not name {want!r}: {msg}")
+                    bad += 1
+            if "3c21646f" not in msg:
+                print(f"FAIL selftest: the refusal does not show the first four bytes it read: {msg}")
+                bad += 1
+    finally:
+        srv.shutdown()
     if bad:
         return 1
     print("SELFTEST OK: a full document passes, a missing field and a renamed field are told apart, a null "
-          "build needs its reason in words, a document naming another product fails, and no document is its "
-          "own verdict rather than a missing field")
+          "build needs its reason in words, a document naming another product fails, no document is its "
+          "own verdict rather than a missing field, a stale size is corrected from the server's answer, and "
+          "a body that is not a zip is refused with the url, the size, the first four bytes and the digest")
     return 0
 
 
