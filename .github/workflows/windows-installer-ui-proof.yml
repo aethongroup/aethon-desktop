@@ -85,6 +85,13 @@ jobs:
       - name: Launch it with no switches and photograph every page
         shell: pwsh
         run: |
+          # PESSIMISTIC UNTIL PROVEN OTHERWISE. The first sweep run of this proof (50779419967) died inside this
+          # step with an uncaught PowerShell error and left no verdict, so the row read "the proof ended without
+          # writing a verdict" - a blind run - when the truth was that the installer failed to appear. Anything
+          # that ends this step without reaching a PASS or the explicit COULD-NOT-RUN below is a failure of the
+          # claim, so FAIL is written first and overwritten only by something that measured.
+          New-Item -ItemType Directory -Force -Path ev | Out-Null
+          "FAIL: the photograph step ended without reaching its own verdict; the step above says what it saw" | Out-File ev/verdict.txt -Encoding utf8
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $dir = Join-Path $env:RUNNER_TEMP 'ui-frames'
           New-Item -ItemType Directory -Force -Path $dir | Out-Null
@@ -163,7 +170,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: verdict-${{ inputs.label }}-windows
+          name: verdict-${{ inputs.label }}
           path: ev/verdict.txt
           if-no-files-found: warn
           retention-days: 14
