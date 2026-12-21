@@ -578,6 +578,14 @@ jobs:
           [ -n "${_lines}" ] || { echo "FAIL: nothing was compared: wc printed no count for out/SHA256SUMS.txt"; exit 1; }
           test "$_lines" = "$(ls out | grep -vc '^SHA256SUMS.txt$')" || {
             echo "FAIL: SHA256SUMS.txt does not cover every asset"; exit 1; }
+          # ONE SUM BESIDE EACH FILE, because that is what this family's declaration says it ships.
+          # tools/release/products.json requires .exe.sha256 for prism-desktop, and this lane wrote only
+          # SHA256SUMS.txt - so on 2026-12-21 the platform gate refused prism-desktop-v1.0.149 with
+          # "missing: mac windows ... mac dmg.sha256 / windows exe.sha256" while all three platforms were
+          # attached. The manifest is kept as well: it is what a person reads, and the sidecars are what
+          # the gate and the download page read. Written from the same sha256sum pass, so the two cannot
+          # disagree.
+          ( cd out && for f in *; do case "$f" in SHA256SUMS.txt) continue ;; esac; sha256sum "$f" > "$f.sha256"; done; ls *.sha256 | head -20 )
           ls -l out
           # Three states, not two: a 403 reads exactly like "no such release" to a two-state guard.
           RELTAG="${{ (inputs.tag || needs.resolve.outputs.tag) }}"
