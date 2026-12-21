@@ -1,9 +1,9 @@
 {
   "source_repository": "aethongroup/almahdy",
-  "source_commit": "05c123a98c70885357677bbfaa50f57e8b56802b",
-  "source_commit_date": "2026-12-21T21:34:28+02:00",
-  "source_commit_subject": "1.0.46: اللي اتغير - الصنف اللي خانته فاضية بيقراها القارئ لوحده",
-  "copied_at": "2026-12-21T22:03:30+02:00",
+  "source_commit": "c2308fd72c4d122323fae05f36306f08b4e7f1e6",
+  "source_commit_date": "2026-12-21T22:11:40+02:00",
+  "source_commit_subject": "1.0.46 carries its label in the tree, not DEV",
+  "copied_at": "2026-12-21T22:11:35+02:00",
   "copied_by": "Instinct, the APK and wrapper builds lane, at the main agent's instruction and without publishing",
   "excluded": [
     ".git",
