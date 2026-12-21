@@ -39,6 +39,12 @@ case "${1:-} ${2:-}" in
   "release create")
     # mkdir is atomic: exactly one process can create the directory, the other sees it exists.
     if mkdir "$STATE/lock" 2>/dev/null; then
+      # WHERE THE LOCK ACTUALLY LIVES, in the winning leg's own words. The concurrent case failed twice on a
+      # runner with 2 claims and 2 creates, which is either a lock that did not hold or two legs locking two
+      # different directories - and the case could not tell those apart. A runner gives each job its own
+      # temp, so "atomic mkdir" across two of them is two directories, not one lock. Printing the path, the
+      # filesystem it is on and the runner/job identity is what makes that answerable instead of arguable.
+      echo "LOCK-WON path=$STATE/lock fs=$(df -P "$STATE" 2>/dev/null | awk 'NR==2{print $1" "substr($6,1,40)}') runner=${RUNNER_NAME:-local} job=${GITHUB_JOB:-local} pid=$$"
       sleep "${CREATE_DELAY:-0}"
       # The counter is the ground truth of how many creates actually happened, so a failure can say whether
       # the lock raced or the script mis-reported which leg created it. Two legs both claiming to have created
@@ -54,6 +60,7 @@ case "${1:-} ${2:-}" in
     # runner the winner's own sleep plus scheduling can outlast it, so the loser concluded the create had
     # failed while the winner was still working. The winner always writes the file, so the loser waits for it
     # with a bound that is generous rather than tight.
+    echo "LOCK-LOST path=$STATE/lock fs=$(df -P "$STATE" 2>/dev/null | awk 'NR==2{print $1" "substr($6,1,40)}') runner=${RUNNER_NAME:-local} job=${GITHUB_JOB:-local} pid=$$"
     for _ in $(seq 1 100); do [ -f "$STATE/release" ] && break; sleep 0.1; done
     echo "HTTP 422: Validation Failed - already_exists" >&2
     exit 1 ;;
@@ -79,7 +86,15 @@ STUB
   actual=${actual:-0}
   if [ "$created" != "1" ] || [ "$actual" != "1" ]; then
     bad=$((bad+1))
-    echo "SELF-TEST FAIL concurrent: $created leg(s) said they created it and $actual create(s) actually happened, wanted 1 and 1"
+    # THE SUMMARY LINE CARRIES THE EVIDENCE, not only the counts. Hygiene prints one line per failing
+    # self-test, so the two legs' output below was invisible to the person reading the red: on 2026-12-20
+    # this case failed twice on a runner and passed locally, and the only thing anyone could see was
+    # "2 and 2". The last line each leg printed is the part that says which branch it took, so it goes
+    # into the verdict itself.
+    la=$(tail -n 1 "$st/a.out" 2>/dev/null | cut -c1-120)
+    lb=$(tail -n 1 "$st/b.out" 2>/dev/null | cut -c1-120)
+    locks=$(grep -h 'LOCK-' "$st/a.out" "$st/b.out" 2>/dev/null | cut -c1-150 | paste -sd ';' - 2>/dev/null | cut -c1-360)
+    echo "SELF-TEST FAIL concurrent: $created leg(s) said they created it and $actual create(s) actually happened, wanted 1 and 1 (leg a: ${la:-<no output>} | leg b: ${lb:-<no output>} | locks: ${locks:-<none printed>})"
     echo "    (a counter of 1 with two claims is the script mis-reporting; a counter of 2 is a lock that did not hold)"
     sed 's/^/    a: /' "$st/a.out"; sed 's/^/    b: /' "$st/b.out"
   else

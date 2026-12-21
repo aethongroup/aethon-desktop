@@ -85,11 +85,49 @@ for f in .github/workflows/*.yml; do
       fi
     fi
   else
+    # The literal pin in the file comes first: a workflow that writes the 64-hex down is already pinned,
+    # whatever else it also calls.
     line=$(grep -nE "^[^#]*[0-9a-f]{64}" "$f" | grep -viE "sha256sum|Get-FileHash" | head -1 | cut -d: -f1)
     pin=$(sed -n "${line}p" "$f" | grep -oE "[0-9a-f]{64}" | head -1)
-    how="an inline fingerprint comparison"
+    [ -n "${pin:-}" ] && how="an inline fingerprint comparison"
+    # A product may instead hand the whole comparison to tools/release/signer-identity.py, which reads the
+    # shared record with the product's own key. ALHAYAT-ROOM does: its step runs `signer-identity.py --apk
+    # ... --product ALHAYAT-ROOM`, fails closed with exit 3 when the record or the digest is missing, and
+    # refuses a digest that is not the recorded one - and this guard called that "never compares", which
+    # was the guard not knowing the instrument. Same class as 2026-12-14, when it called alhayat unpinned
+    # for keeping its pin in a file beside its source. The same shape covers DATUM Hub, DATUM TV and the
+    # fleet signing probe, which were failing for the same reason.
+    if [ -z "${pin:-}" ]; then
+      ident_key=$(grep -oE 'signer-identity\.py[^|]*--product[[:space:]]+[A-Za-z0-9_-]+' "$f" | head -1 | sed 's/.*--product[[:space:]]*//')
+      if [ -n "$ident_key" ] && [ -f tools/android/published-signers.txt ]; then
+        pin=$(awk -v k="$ident_key" '/^[[:space:]]*#/{next} NF>=2 && $1==k {print tolower($2); exit}' tools/android/published-signers.txt)
+        pin=$(printf '%s' "$pin" | grep -oE '^[0-9a-f]{64}$' || true)
+        if [ -n "$pin" ]; then
+          how="signer-identity.py against tools/android/published-signers.txt ($ident_key)"
+          # The check's own line, so "the build above it" and "the publish below it" are measured from the
+          # step that does the comparing rather than from line 0. Without this the guard found no build
+          # above the check and called a workflow that does the right thing unpinned-in-the-wrong-place.
+          line=$(grep -nE 'signer-identity\.py' "$f" | head -1 | cut -d: -f1)
+        fi
+      fi
+    fi
   fi
-  [ -n "${pin:-}" ] || { bad "$base restores a keystore and never compares what it signs to a recorded certificate"; continue; }
+  if [ -z "${pin:-}" ]; then
+    # AN INSTRUMENT THE GUARD DOES NOT KNOW IS NOT AN ACCUSATION. This guard has now cried wolf three
+    # times on workflows that do compare - alhayat's pin in a file beside its source (2026-12-14),
+    # CORTEX's in the shared record (2026-12-15), ALHAYAT-ROOM's through signer-identity.py (2026-12-20)
+    # - because it concluded "never compares" from the absence of a name it recognised. Absence of a
+    # known name is not absence of a check. So a workflow that carries a signing instrument this guard
+    # cannot classify gets a red that says exactly that, names the instrument, and tells the next person
+    # what to do; only a workflow with no signing step at all is called unpinned.
+    unknown=$(grep -oE 'apksigner|signer-identity\.py|check-signer\.sh|apk-release-audit\.sh|apksig|keytool|jarsigner' "$f" | head -1)
+    if [ -n "$unknown" ]; then
+      bad "$base signs with $unknown, which this guard cannot classify, so it cannot say whether the APK is pinned - teach check-pin-wiring.sh this instrument rather than calling the workflow unpinned"
+    else
+      bad "$base restores a keystore and never compares what it signs to a recorded certificate"
+    fi
+    continue
+  fi
 
   before_fail=$FAIL
   slug=$(printf '%s' "$base" | sed 's/-android.*//; s/-build.*//; s/-src-gate.*//; s/-publish.*//; s/-desktop.*//')

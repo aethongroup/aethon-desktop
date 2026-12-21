@@ -225,7 +225,13 @@ def main(argv):
         print(f"FAIL {rel}: carries its own list of {len(names)} product name(s) - {', '.join(names)}")
         print("     read tools/release/products.json (the vocabulary) or tools/release/unlisted-products.json (the decisions) instead, or record it in tools/ci/product-list-baseline.json with the reason it must name them.")
     for rel, extra in grown:
-        print(f"FAIL {rel}: its recorded list grew by {len(extra)} name(s) - {', '.join(extra)}")
+        # NAME THE PRODUCT. "Its recorded list grew" reads as a broken rule; what actually happened is that
+        # a product started being named somewhere and nobody wrote the decision down. The difference matters
+        # on the night it fires: on 2026-12-20 the launcher column shipped three products at once and this
+        # line was the only thing that noticed, reading like a lint failure rather than like news.
+        print(f"FAIL {rel}: a product list grew by {len(extra)} name(s) nobody recorded - {', '.join(extra)}. "
+              f"That is a shipped product that was not written down, not a broken rule: if {', '.join(extra)} "
+              f"is real, record it in tools/ci/product-list-baseline.json in the same commit that named it.")
     print(f"FAIL: {len(baseline)} recorded copies owed a decision, {len(new)} added, {len(grown)} grown. A copy drifts from the decision it copied, and when it drifts nothing says so.")
     return 1
 

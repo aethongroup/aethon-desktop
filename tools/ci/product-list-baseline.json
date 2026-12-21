@@ -1,354 +1,357 @@
 {
-  "$comment": "Copies of the product vocabulary that existed when the lint was written. The lint fails on a new copy or on a recorded list that grows, so this file can only shrink on purpose. Each entry is a decision still owed: read tools/release/products.json, or keep naming products and keep the entry.",
-  "files": {
-    "tools/brand/make-icons.py": {
-      "names": [
-        "almahdy",
-        "cortex",
-        "forge",
-        "ident"
-      ],
-      "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
-    },
-    "tools/ci/concurrency-audit.py": {
-      "names": [
-        "almahdy",
-        "datumhq",
-        "forge"
-      ],
-      "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
-    },
-    "tools/ci/credential-signing-probe.py": {
-      "names": [
-        "alhayat-room",
-        "forge",
-        "prism"
-      ],
-      "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
-    },
-    "tools/ci/fleet-verdicts.py": {
-      "names": [
-        "cortex",
-        "eon",
-        "forge",
-        "ident",
-        "lucid",
-        "prism"
-      ],
-      "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
-    },
-    "tools/ci/zero-job-runs.py": {
-      "names": [
-        "almahdy",
-        "datumhq",
-        "eon",
-        "forge",
-        "prism"
-      ],
-      "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
-    },
-    "tools/device/arabic_check.py": {
-      "names": [
-        "forge",
-        "lucid",
-        "prism"
-      ],
-      "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
-    },
-    "tools/i18n/near-miss.py": {
-      "names": [
-        "cortex",
-        "eon",
-        "lucid",
-        "prism"
-      ],
-      "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
-    },
-    "tools/i18n/source-gate.py": {
-      "names": [
-        "cortex",
-        "eon",
-        "lucid",
-        "prism"
-      ],
-      "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
-    },
-    "tools/i18n-pack-gate.mjs": {
-      "names": [
-        "cortex",
-        "eon",
-        "forge",
-        "ident",
-        "lucid",
-        "prism"
-      ],
-      "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
-    },
-    "tools/lang-census.mjs": {
-      "names": [
-        "cortex",
-        "eon",
-        "forge",
-        "lucid",
-        "prism"
-      ],
-      "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
-    },
-    "tools/release/derive-downloads.mjs": {
-      "names": [
-        "alhayat-room",
-        "almahdy",
-        "cortex",
-        "eon",
-        "forge",
-        "ident",
-        "lucid",
-        "prism"
-      ],
-      "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
-    },
-    "tools/release/dl-hub-route-check.py": {
-      "names": [
-        "almahdy",
-        "cortex",
-        "eon",
-        "forge",
-        "lucid",
-        "prism"
-      ],
-      "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
-    },
-    "tools/release/i18n-daily-fill.mjs": {
-      "names": [
-        "almahdy",
-        "cortex",
-        "eon",
-        "forge",
-        "ident",
-        "lucid",
-        "prism"
-      ],
-      "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
-    },
-    "tools/release/i18n-name-transliterations.mjs": {
-      "names": [
-        "cortex",
-        "eon",
-        "forge",
-        "ident",
-        "lucid",
-        "prism"
-      ],
-      "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
-    },
-    "tools/release/i18n-product-names.mjs": {
-      "names": [
-        "cortex",
-        "eon",
-        "forge",
-        "ident",
-        "lucid",
-        "prism"
-      ],
-      "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
-    },
-    "tools/release/i18n-two-sided-sweep.mjs": {
-      "names": [
-        "cortex",
-        "eon",
-        "forge",
-        "ident",
-        "lucid",
-        "prism"
-      ],
-      "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
-    },
-    "tools/release/i18n_arabic_shaping.mjs": {
-      "names": [
-        "eon",
-        "lucid",
-        "prism"
-      ],
-      "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
-    },
-    "tools/release/i18n_arabic_tracking.mjs": {
-      "names": [
-        "eon",
-        "lucid",
-        "prism"
-      ],
-      "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
-    },
-    "tools/release/i18n_fragment_lint.mjs": {
-      "names": [
-        "cortex",
-        "eon",
-        "forge",
-        "lucid",
-        "prism"
-      ],
-      "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
-    },
-    "tools/release/i18n_misplaced_sweep.mjs": {
-      "names": [
-        "eon",
-        "lucid",
-        "prism"
-      ],
-      "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
-    },
-    "tools/release/i18n_pack_add_missing.mjs": {
-      "names": [
-        "cortex",
-        "eon",
-        "forge",
-        "lucid",
-        "prism"
-      ],
-      "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
-    },
-    "tools/release/i18n_product_gate.mjs": {
-      "names": [
-        "eon",
-        "lucid",
-        "prism"
-      ],
-      "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
-    },
-    "tools/release/i18n_script_audit.mjs": {
-      "names": [
-        "cortex",
-        "eon",
-        "forge",
-        "lucid",
-        "prism"
-      ],
-      "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
-    },
-    "tools/release/i18n_split_report.mjs": {
-      "names": [
-        "cortex",
-        "eon",
-        "forge",
-        "lucid",
-        "prism"
-      ],
-      "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
-    },
-    "tools/release/i18n_worst_locales.mjs": {
-      "names": [
-        "cortex",
-        "eon",
-        "forge",
-        "lucid",
-        "prism"
-      ],
-      "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
-    },
-    "tools/release/legal-link-check.py": {
-      "names": [
-        "cortex",
-        "eon",
-        "forge",
-        "ident",
-        "lucid",
-        "prism"
-      ],
-      "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
-    },
-    "tools/release/patch-derive-graphql.mjs": {
-      "names": [
-        "alhayat-room",
-        "almahdy",
-        "cortex",
-        "eon",
-        "forge",
-        "ident",
-        "lucid",
-        "prism"
-      ],
-      "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
-    },
-    "tools/release/prism-i18n-value-rules.mjs": {
-      "names": [
-        "cortex",
-        "eon",
-        "forge",
-        "ident",
-        "lucid",
-        "prism"
-      ],
-      "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
-    },
-    "tools/release/sr-transliterate.mjs": {
-      "names": [
-        "cortex",
-        "eon",
-        "forge",
-        "ident",
-        "lucid",
-        "prism"
-      ],
-      "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
-    },
-    "tools/release/version-parity.mjs": {
-      "names": [
-        "almahdy",
-        "cortex",
-        "eon",
-        "forge",
-        "ident",
-        "lucid",
-        "prism"
-      ],
-      "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
-    },
-    "tools/themeboot.py": {
-      "names": [
-        "cortex",
-        "forge",
-        "lucid",
-        "prism"
-      ],
-      "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
-    },
-    "tools/translation-worker/bench/lao-sample.py": {
-      "names": [
-        "cortex",
-        "eon",
-        "forge",
-        "lucid",
-        "prism"
-      ],
-      "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
-    },
-    "tools/translation-worker/client/translate-packs.mjs": {
-      "names": [
-        "cortex",
-        "forge",
-        "prism"
-      ],
-      "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
-    },
-    "tools/translation-worker/memory/build.py": {
-      "names": [
-        "cortex",
-        "eon",
-        "forge",
-        "lucid",
-        "prism"
-      ],
-      "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
-    },
-    ".github/workflows/install-probe-win.yml": {
-      "names": [
-        "cortex",
-        "eon",
-        "forge",
-        "lucid",
-        "prism"
-      ],
-      "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
-    }
+ "$comment": "Copies of the product vocabulary that existed when the lint was written. The lint fails on a new copy or on a recorded list that grows, so this file can only shrink on purpose. Each entry is a decision still owed: read tools/release/products.json, or keep naming products and keep the entry.",
+ "files": {
+  "tools/brand/make-icons.py": {
+   "names": [
+    "alhayat-room",
+    "almahdy",
+    "cortex",
+    "eon",
+    "forge",
+    "ident",
+    "lucid"
+   ],
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; grown 2026-12-20 by the launcher column, which shipped the centre's seal into alhayat-room, eon and lucid in one commit - the record grows with the shipping, deliberately. Converting it to read tools/release/products.json is a separate change"
+  },
+  "tools/ci/concurrency-audit.py": {
+   "names": [
+    "almahdy",
+    "datumhq",
+    "forge"
+   ],
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+  },
+  "tools/ci/credential-signing-probe.py": {
+   "names": [
+    "alhayat-room",
+    "forge",
+    "prism"
+   ],
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+  },
+  "tools/ci/fleet-verdicts.py": {
+   "names": [
+    "cortex",
+    "eon",
+    "forge",
+    "ident",
+    "lucid",
+    "prism"
+   ],
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+  },
+  "tools/ci/zero-job-runs.py": {
+   "names": [
+    "almahdy",
+    "datumhq",
+    "eon",
+    "forge",
+    "prism"
+   ],
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+  },
+  "tools/device/arabic_check.py": {
+   "names": [
+    "forge",
+    "lucid",
+    "prism"
+   ],
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+  },
+  "tools/i18n/near-miss.py": {
+   "names": [
+    "cortex",
+    "eon",
+    "lucid",
+    "prism"
+   ],
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+  },
+  "tools/i18n/source-gate.py": {
+   "names": [
+    "cortex",
+    "eon",
+    "lucid",
+    "prism"
+   ],
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+  },
+  "tools/i18n-pack-gate.mjs": {
+   "names": [
+    "cortex",
+    "eon",
+    "forge",
+    "ident",
+    "lucid",
+    "prism"
+   ],
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+  },
+  "tools/lang-census.mjs": {
+   "names": [
+    "cortex",
+    "eon",
+    "forge",
+    "lucid",
+    "prism"
+   ],
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+  },
+  "tools/release/derive-downloads.mjs": {
+   "names": [
+    "alhayat-room",
+    "almahdy",
+    "cortex",
+    "eon",
+    "forge",
+    "ident",
+    "lucid",
+    "prism"
+   ],
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+  },
+  "tools/release/dl-hub-route-check.py": {
+   "names": [
+    "almahdy",
+    "cortex",
+    "eon",
+    "forge",
+    "lucid",
+    "prism"
+   ],
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+  },
+  "tools/release/i18n-daily-fill.mjs": {
+   "names": [
+    "almahdy",
+    "cortex",
+    "eon",
+    "forge",
+    "ident",
+    "lucid",
+    "prism"
+   ],
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+  },
+  "tools/release/i18n-name-transliterations.mjs": {
+   "names": [
+    "cortex",
+    "eon",
+    "forge",
+    "ident",
+    "lucid",
+    "prism"
+   ],
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+  },
+  "tools/release/i18n-product-names.mjs": {
+   "names": [
+    "cortex",
+    "eon",
+    "forge",
+    "ident",
+    "lucid",
+    "prism"
+   ],
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+  },
+  "tools/release/i18n-two-sided-sweep.mjs": {
+   "names": [
+    "cortex",
+    "eon",
+    "forge",
+    "ident",
+    "lucid",
+    "prism"
+   ],
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+  },
+  "tools/release/i18n_arabic_shaping.mjs": {
+   "names": [
+    "eon",
+    "lucid",
+    "prism"
+   ],
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+  },
+  "tools/release/i18n_arabic_tracking.mjs": {
+   "names": [
+    "eon",
+    "lucid",
+    "prism"
+   ],
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+  },
+  "tools/release/i18n_fragment_lint.mjs": {
+   "names": [
+    "cortex",
+    "eon",
+    "forge",
+    "lucid",
+    "prism"
+   ],
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+  },
+  "tools/release/i18n_misplaced_sweep.mjs": {
+   "names": [
+    "eon",
+    "lucid",
+    "prism"
+   ],
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+  },
+  "tools/release/i18n_pack_add_missing.mjs": {
+   "names": [
+    "cortex",
+    "eon",
+    "forge",
+    "lucid",
+    "prism"
+   ],
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+  },
+  "tools/release/i18n_product_gate.mjs": {
+   "names": [
+    "eon",
+    "lucid",
+    "prism"
+   ],
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+  },
+  "tools/release/i18n_script_audit.mjs": {
+   "names": [
+    "cortex",
+    "eon",
+    "forge",
+    "lucid",
+    "prism"
+   ],
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+  },
+  "tools/release/i18n_split_report.mjs": {
+   "names": [
+    "cortex",
+    "eon",
+    "forge",
+    "lucid",
+    "prism"
+   ],
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+  },
+  "tools/release/i18n_worst_locales.mjs": {
+   "names": [
+    "cortex",
+    "eon",
+    "forge",
+    "lucid",
+    "prism"
+   ],
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+  },
+  "tools/release/legal-link-check.py": {
+   "names": [
+    "cortex",
+    "eon",
+    "forge",
+    "ident",
+    "lucid",
+    "prism"
+   ],
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+  },
+  "tools/release/patch-derive-graphql.mjs": {
+   "names": [
+    "alhayat-room",
+    "almahdy",
+    "cortex",
+    "eon",
+    "forge",
+    "ident",
+    "lucid",
+    "prism"
+   ],
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+  },
+  "tools/release/prism-i18n-value-rules.mjs": {
+   "names": [
+    "cortex",
+    "eon",
+    "forge",
+    "ident",
+    "lucid",
+    "prism"
+   ],
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+  },
+  "tools/release/sr-transliterate.mjs": {
+   "names": [
+    "cortex",
+    "eon",
+    "forge",
+    "ident",
+    "lucid",
+    "prism"
+   ],
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+  },
+  "tools/release/version-parity.mjs": {
+   "names": [
+    "almahdy",
+    "cortex",
+    "eon",
+    "forge",
+    "ident",
+    "lucid",
+    "prism"
+   ],
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+  },
+  "tools/themeboot.py": {
+   "names": [
+    "cortex",
+    "forge",
+    "lucid",
+    "prism"
+   ],
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+  },
+  "tools/translation-worker/bench/lao-sample.py": {
+   "names": [
+    "cortex",
+    "eon",
+    "forge",
+    "lucid",
+    "prism"
+   ],
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+  },
+  "tools/translation-worker/client/translate-packs.mjs": {
+   "names": [
+    "cortex",
+    "forge",
+    "prism"
+   ],
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+  },
+  "tools/translation-worker/memory/build.py": {
+   "names": [
+    "cortex",
+    "eon",
+    "forge",
+    "lucid",
+    "prism"
+   ],
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
+  },
+  ".github/workflows/install-probe-win.yml": {
+   "names": [
+    "cortex",
+    "eon",
+    "forge",
+    "lucid",
+    "prism"
+   ],
+   "reason": "pre-existing copy, recorded 2026-12-20 when this lint was written so it starts as a ratchet; converting it to read tools/release/products.json is a separate change"
   }
+ }
 }

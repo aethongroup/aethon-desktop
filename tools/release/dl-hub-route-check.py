@@ -775,12 +775,25 @@ def self_test():
 
     # 4. The row rule, on the page as it is minus one heading: the Al-Hayat row gone, the Al-Hayat
     #    Room row still standing next to it. A substring match calls that a pass; the rule must not.
-    feed_rows = {"alhayat": {"windows": {}}, "alhayat-room": {"android": {}}, "prism": {"android": {}}}
-    sections = [("Al-Hayat Room", "<p>room</p>"), ("PRISM", "<p>prism</p>")]
+    # The fixture plants a product the page is REQUIRED to list. It used to plant "alhayat", which
+    # became a deliberately-unlisted product on 2026-12-20 (unlisted-products.json, "the Al-Hayat app
+    # is Al-Hayat Room now"): the row rule correctly stopped requiring it, the planted case stopped
+    # being a case, and this self-test went red on a rule that was working. A fixture built on a
+    # product that is allowed to be absent proves the opposite of what it claims, so the fixture is
+    # guarded as well as replaced - if the product it plants is ever unlisted, the case says so
+    # instead of quietly testing nothing.
+    planted = "alhayat-room"
+    if planted in NOT_ON_PAGE:
+        bad.append(f"the row fixture {planted!r} is now deliberately unlisted, so this case proves nothing - "
+                   "plant a product the page must list")
+    feed_rows = {planted: {"android": {}}, "prism": {"android": {}}}
+    sections = [("PRISM", "<p>prism</p>")]
     on_page, _unknown, _ = page_rows(sections, feed_rows)
     missing = missing_rows(feed_rows, on_page)
-    if "alhayat" not in missing:
-        bad.append("a page without the Al-Hayat row was not called missing")
+    if planted not in missing:
+        bad.append(f"a page without the {planted} row was not called missing")
+    if "prism" in missing:
+        bad.append("a product whose row IS on the page was called missing, so the case above proves nothing")
     if any(norm(p) in norm(h) for h in ("Al-Hayat Room",) for p in ("alhayat",)):
         pass  # the trap is real; the rule above is what keeps it out
     with_room = [p for p in ("alhayat",) if any(norm(p) in norm(h) for h in ("Al-Hayat Room",))]
