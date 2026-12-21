@@ -217,9 +217,23 @@ function installUpdater({app, ipcMain, getWindow}) {
       if (!want || want !== got) { try { fs.unlinkSync(dest); } catch (e) {} return {ok: false, reason: 'checksum'}; }
       send(100);
       if (process.platform === 'win32') {
-        spawn(dest, [], {detached: true, stdio: 'ignore'}).unref();
-        setTimeout(() => app.quit(), 1200);
-        return {ok: true, restarting: true};
+        // /S --updated, NOT AN EMPTY ARGUMENT LIST. Until 2026-12-21 this spawned the installer with no
+        // arguments: NSIS opened its own window and waited for a person while this process quit 1.2 seconds
+        // later, and the app was still on the old version when anyone looked. /S makes it silent; --updated
+        // is what tells electron-builder's NSIS that this is an update, so it relaunches the app afterwards.
+        // FORGE and LUCID were measured with the same defect the same day; neither argument is optional.
+        try {
+          if (!fs.existsSync(dest)) throw new Error('the downloaded installer is not at ' + dest);
+          const child = spawn(dest, ['/S', '--updated'], {detached: true, stdio: 'ignore'});
+          try { cortexUpdateLog(app, 'installing ' + dest + ': the installer started as pid ' + (child && child.pid)); } catch (e) {}
+          child.unref();
+          setTimeout(() => app.quit(), 1200);
+          return {ok: true, restarting: true};
+        } catch (e) {
+          const m = String((e && e.message) || e);
+          try { cortexUpdateLog(app, 'FAILED to start the installer: ' + m); } catch (e2) {}
+          return {ok: false, reason: 'could not start the installer: ' + m};
+        }
       }
       if (process.platform === 'linux' && process.env.APPIMAGE) {
         const cur = process.env.APPIMAGE;
