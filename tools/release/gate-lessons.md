@@ -4527,3 +4527,21 @@ The rule: when a probe writes state before reading it, the first assertion must 
 state that is there afterwards, and a mismatch is a harness finding, not a product one. The third dispatch wrote
 the object the app itself writes, read out of the payload and out of what the app wrote back; only then was the
 red a fact about the app.
+
+2026-12-21: three reds accused the product and the product was fine. The language probe was dispatched at LUCID
+three times. The first two were the harness persisting the language in a way the app does not read. The third
+wrote exactly the object the app writes and still came back `en` - and that one was not the app either: v63 is a
+stale payload, whose loader document.wrote positional `l/<code>.js` packs, while the live build writes
+`i18n/<code>.js` keyed by English source. Driven against the live build's own `#setLang` control, the app answers
+`html lang=de-DE` with the picker reading Deutsch. It never discarded a picked language.
+
+The real bug that came out of it is elsewhere and is worth its own case: a hidden page flushes its in-memory
+settings on `pagehide`, so a second tab that is hidden can overwrite a language the first tab stored. Nobody was
+looking for that, and three runs of a probe pointed at the wrong payload would never have found it.
+
+The rule, which is the same sentence as "a check that fails on its own invention" in a fourth costume: a red is a
+claim about the thing being measured, and it is only allowed to be one when the instrument has been checked
+against a known-good thing first. For a probe that loads an artefact, that means the artefact must be the one the
+product serves now - not the one the harness happened to pin - and the probe must be pointed with a payload whose
+own build id says it is current. A pinned payload is a fixture; a fixture that has been superseded measures the
+fixture.
