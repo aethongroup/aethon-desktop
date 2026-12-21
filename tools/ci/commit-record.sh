@@ -14,6 +14,12 @@
 # check went on reporting that deployment as one no successful run accounts for - a red that stays red after the
 # record is correct is the kind that teaches people to ignore the record.
 #
+# THE LINE NO LONGER GOES TO MAIN. Every deploy appending to main made it the fleet's most contested ref: on
+# 2026-12-21 push.sh lost six attempts on three consecutive invocations, each one a rebase of the same one-line
+# append. So this script now pushes its line to refs/records/<surface> - a ref nothing else writes - and
+# tools/ci/fold-records.sh, run by one scheduled workflow, is the only writer of the file on main. A deploy
+# therefore never contends for main, and a fold that is late cannot fail a publish.
+#
 # So the retry asks the remote whether its own line is already there, and treats its own line as done rather than
 # as a conflict. The rebase carries the deploy's dirty tree aside instead of refusing to run. Nothing here can
 # turn a missing line into a pass: if the file is unchanged and the remote does not carry the deployment, that is
@@ -40,7 +46,7 @@ if [ "${1:-}" = '--self-test' ]; then
   echo 'the deploy also left this behind' > "$T/work/built.txt"
   bad=0
   rc=0; out=$( cd "$T/work" && GITHUB_RUN_ID=1 bash tools/ci/commit-record.sh s dep-B 2>&1 ) || rc=$?
-  if [ "$rc" = 0 ] && git --git-dir="$T/remote" show main:tools/ci/surface-deployments.jsonl | grep -qF '"deployment_id":"dep-B"'; then
+  if [ "$rc" = 0 ] && git --git-dir="$T/remote" show refs/records/s:tools/ci/surface-deployments.jsonl | grep -qF '"deployment_id":"dep-B"'; then
     echo 'PASS: a moved remote and a dirty worktree end with the line on the remote and exit 0'
   else
     bad=$((bad+1)); echo "FAIL: the retry did not land the line (exit $rc): $out"
@@ -51,12 +57,14 @@ if [ "${1:-}" = '--self-test' ]; then
   # and the run was green, which is the worst pair this record can produce: it is the state the provenance check
   # then reports as "deployed outside the workflow" while the workflow that deployed it says it succeeded.
   # The record is append-only, so a conflict here means both sides appended and the answer is both.
-  ( cd "$T/other" && git pull -q --rebase origin main >/dev/null 2>&1; printf '%s\n' '{"surface":"s","deployment_id":"dep-C"}' >> tools/ci/surface-deployments.jsonl && git add -A && git -c user.name=t -c user.email=t@t commit -qm 'other line' && git push -q origin HEAD:main ) || exit 1
+  # The other run appends to the SAME records ref, because that is where a record line goes now: two runs of one
+  # surface are the only pair that can still collide, and they must both survive it.
+  ( cd "$T/other" && git fetch -q origin refs/records/s && git checkout -q -B rec FETCH_HEAD >/dev/null 2>&1; printf '%s\n' '{"surface":"s","deployment_id":"dep-C"}' >> tools/ci/surface-deployments.jsonl && git add -A && git -c user.name=t -c user.email=t@t commit -qm 'other line' && git push -q origin HEAD:refs/records/s ) || exit 1
   printf '%s\n' '{"surface":"s","deployment_id":"dep-D"}' >> "$T/work/tools/ci/surface-deployments.jsonl"
   rc=0; out=$( cd "$T/work" && GITHUB_RUN_ID=2 bash tools/ci/commit-record.sh s dep-D 2>&1 ) || rc=$?
   if [ "$rc" = 0 ] \
-     && git --git-dir="$T/remote" show main:tools/ci/surface-deployments.jsonl | grep -qF '"deployment_id":"dep-D"' \
-     && git --git-dir="$T/remote" show main:tools/ci/surface-deployments.jsonl | grep -qF '"deployment_id":"dep-C"'; then
+     && git --git-dir="$T/remote" show refs/records/s:tools/ci/surface-deployments.jsonl | grep -qF '"deployment_id":"dep-D"' \
+     && git --git-dir="$T/remote" show refs/records/s:tools/ci/surface-deployments.jsonl | grep -qF '"deployment_id":"dep-C"'; then
     echo 'PASS: two runs appending at once end with both lines on the remote, not one of them and a green'
   else
     bad=$((bad+1)); echo "FAIL: a concurrent append lost a line or reported success without it (exit $rc): $out"
@@ -132,7 +140,7 @@ on_remote() {
   # 2>/dev/null, which is how a read that could not happen came out looking like a finding. A check that
   # cannot see must say so; it must never borrow the words of a failure.
   local err
-  if ! err=$(git fetch -q origin main 2>&1); then
+  if ! err=$(git fetch -q origin "+refs/records/*:refs/remotes/records/*" main 2>&1); then
     echo "COULD-NOT-RUN: origin/main could not be read, so whether this line is on the remote is unknown: $(printf '%s' "$err" | head -3)"
     return 2
   fi
@@ -143,6 +151,10 @@ on_remote() {
   # on a 4,000-line record: the piped form fails, a shell case pattern cannot close a pipe and passes.
   local body needle
   needle="\"deployment_id\":\"$DEPLOYMENT\""
+  # The ref this surface writes, then main as the fallback: a line folded into main is as done as one on the ref,
+  # and asking both is what stops a fold from making a rerun look like a missing line.
+  body=$(git show "refs/remotes/records/$SURFACE:$FILE" 2>/dev/null) || body=''
+  case "$body" in *"$needle"*) return 0 ;; esac
   body=$(git show "origin/main:$FILE" 2>/dev/null) || body=''
   case "$body" in *"$needle"*) return 0 ;; esac
   # FETCH_HEAD as well, because a fetch that succeeds still leaves origin/main where it was on some git versions.
@@ -173,7 +185,7 @@ if ! git commit -q -m "surface record: $SURFACE deployment from run $RUN"; then
 fi
 
 for i in 1 2 3; do
-  if git push origin HEAD:main; then
+  if git push origin "HEAD:refs/records/$SURFACE"; then
     # "Everything up-to-date" is not proof: after an interrupted rebase HEAD sits on the remote tip, and the push
     # answers success for a tree that does not carry this line. Measured 2026-12-16 on run 49844033952: that is
     # exactly how the line for almahdy-store deployment 3daa8f48 was lost with the run green. Ask the remote.
@@ -189,8 +201,16 @@ for i in 1 2 3; do
   fi
   # The tree this deploy left behind is dirty on purpose (stamps, built assets), so the rebase has to carry
   # those changes aside rather than refuse: that refusal is what failed this step on 2026-12-16.
-  git -c rebase.autoStash=true pull --rebase origin main \
-    || echo 'the rebase after a rejected push did not run cleanly; resolving the record if it is a conflict in that file'
+  # Rebase onto the REF THIS SCRIPT PUSHES TO, not onto main: a rejected push to refs/records/<surface> is a
+  # collision with another run of the same surface, and main has nothing to do with it. Measured 2026-12-21 in
+  # the self-test's concurrent-append case: rebasing onto main left the push rejected three times over.
+  if git fetch -q origin "refs/records/$SURFACE" 2>/dev/null && [ -n "$(git rev-parse FETCH_HEAD 2>/dev/null)" ]; then
+    git -c rebase.autoStash=true rebase -q FETCH_HEAD \
+      || echo 'the rebase onto the record ref did not run cleanly; resolving the record if it is a conflict in that file'
+  else
+    git -c rebase.autoStash=true pull --rebase origin main \
+      || echo 'the rebase after a rejected push did not run cleanly; resolving the record if it is a conflict in that file'
+  fi
   # The record is append-only, so a conflict in it means both sides appended a line and the answer is both. A
   # rebase that stops here leaves HEAD on the remote tip, and without this the loop's next push says
   # "Everything up-to-date" over a line that was never applied.

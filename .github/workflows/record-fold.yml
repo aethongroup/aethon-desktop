@@ -1,0 +1,45 @@
+name: Record fold
+# ONE WRITER FOR THE RECORD FILE. Every deploy used to append its line straight to main, which made main the
+# fleet's most contested ref: on 2026-12-21 push.sh lost six attempts on three consecutive invocations, each one
+# a rebase of the same one-line append, and the pushes that did land did so by luck of timing. The fault was the
+# push rate, and the cure is not a better push strategy - it is one writer.
+#
+# Deploy runs now push their line to refs/records/<surface>, a ref nothing else writes (tools/ci/commit-record.sh).
+# This workflow is the only thing that writes tools/ci/surface-deployments.jsonl on main: it fetches every record
+# ref and folds the lines in, append-only and idempotent.
+#
+# It cannot fail a deploy. The record is a record: a fold that is late leaves lines pending, and the fold says how
+# many are pending and names any ref that has been waiting more than five minutes, so a fold that has stopped
+# working is visible rather than silent.
+#
+# FIVE MINUTES, NOT ONE: GitHub's schedule floor is five minutes. The bound that matters is that a line is folded
+# within minutes of the deploy, and the fold also runs on demand.
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: record-fold
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  fold:
+    name: Fold the record refs into main, and say what is still pending
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Fold
+        run: |
+          set -uo pipefail
+          git config user.name 'aethon-ci-agent'
+          git config user.email 'ci@aethon.group'
+          bash tools/ci/fold-records.sh
