@@ -24,6 +24,26 @@ never checks the repository out, and `workflows-can-run.yml` plants both directi
 Reading the message correctly matters: "No such file or directory" from a repo script in CI is a statement about the
 workspace, not about the file. Check for a checkout before checking whether the path exists.
 
+## Where two files carry the version, one of them is not the source (measured 2026-12-21)
+
+FORGE's page version lives in two places in aethongroup/forge: `VERSION`, a plain file, and `public/version.json`,
+the document the site serves. forge-site-deploy.yml reads `VERSION`, writes it into the staged tree's version
+document, and then refuses when the two disagree. On 2026-12-21 a bump that moved version.json to 1.0.51 and left
+VERSION at 1.0.50 was refused with "version: version.json 1.0.51 vs build.json 1.0.50" - a correct refusal about a
+defect the bump itself created.
+
+The shape, and it is the third time it has appeared in one day: when two files carry one fact, one of them is not
+the source and the other is a copy that will drift. The deploy should DERIVE the served document from the source
+rather than compare two hand-written copies and refuse when they differ. A comparison catches the drift at deploy
+time, which is better than serving it, but it still makes a person update the same number twice.
+
+Two other instances from the same day, for the pattern rather than the specifics:
+- products.json declared forge `content_addressed: false, stamped_in_tree: true` while every other product with a
+  derived id declared the opposite, so the payload pack refused a tree whose id its own bytes already derived.
+- CORTEX's desktop version had two owners - `cortex/desk-src/package.json` and the payload the desktop wraps - and
+  the payload workflow resolved it by pushing an automated bump to 5.162.16. The lesson is the same: name the one
+  source, and let everything else read it.
+
 ## push.sh pushes the local branch, so a commit made on a detached HEAD has nowhere to go (measured 2026-12-21)
 
 Four pushes in a row were refused as non-fast-forward, and the first explanation was wrong. The story that fitted the
