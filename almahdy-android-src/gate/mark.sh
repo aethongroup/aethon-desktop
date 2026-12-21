@@ -156,7 +156,8 @@ for pair in mdpi:1 hdpi:1.5 xhdpi:2 xxhdpi:3 xxxhdpi:4; do
   # 52 dp, not 62. At 62 dp the drawing's bottom corners and its base reached past the 66 dp safe circle a launcher
   # guarantees, and the mask ate them: the preview showed a white bar with both ends cut. The number lived here while
   # the drawing lived in a PNG, so nothing compared them - safe-circle.py does now, and this is the number that fits.
-  fgpx=$(awk -v s="$s" 'BEGIN{printf "%d", 52*s + 0.5}')
+  fgink_dp=52
+  fgpx=$(awk -v s="$s" -v dp="$fgink_dp" 'BEGIN{printf "%d", dp*s + 0.5}')
   adpx=$(awk -v s="$s" 'BEGIN{printf "%d", 108*s + 0.5}')
 
   p="$res/mipmap-$d/ic_launcher_foreground.png"
@@ -164,6 +165,12 @@ for pair in mdpi:1 hdpi:1.5 xhdpi:2 xxhdpi:3 xxxhdpi:4; do
   dims "$p" "ic_launcher_foreground $d" "$adpx" "$adpx"
   corner "$p" "ic_launcher_foreground $d"
   one_colour "$p" "ic_launcher_foreground $d"
+  # The number that places the ink and the drawing that fills it live in different files, so nothing compared them
+  # until 2026-12-21: 62 dp of ink put the drawing's base and corners outside the circle a launcher masks with, and
+  # the preview showed a white bar with both ends cut. This reads the png that was just written, measures its ink in
+  # dp against the 108 dp canvas, and refuses either a drawing outside the 33 dp safe circle or one whose ink size
+  # disagrees with the dp this build asked for.
+  python3 "$(dirname "$0")/safe-circle.py" "$p" "$fgink_dp" 33 108 || exit 1
 
   # The monochrome layer is the same ink with its colour thrown away: the launcher tints
   # this layer with the user's own theme, and an icon with no monochrome layer gets a
@@ -174,6 +181,7 @@ for pair in mdpi:1 hdpi:1.5 xhdpi:2 xxhdpi:3 xxxhdpi:4; do
   dims "$p" "ic_launcher_monochrome $d" "$adpx" "$adpx"
   corner "$p" "ic_launcher_monochrome $d"
   one_colour "$p" "ic_launcher_monochrome $d"
+  python3 "$(dirname "$0")/safe-circle.py" "$p" "$fgink_dp" 33 108 || exit 1
 
   covpx=$(awk -v s="$s" -v dp="$cover_dp" 'BEGIN{printf "%d", dp*s + 0.5}')
   p="$res/drawable-$d/splash_mark.png"
