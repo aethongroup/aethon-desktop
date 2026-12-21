@@ -7,7 +7,8 @@
    after the file has been rendered and read back on a phone. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["ar-SA"] = {
- "New chat": "محادثة جديدة",
+
+ "I can't answer right now. I'll be back at {time}.": "ما أقدر أجاوب الحين. أرجع لك الساعة {time}.", "New chat": "محادثة جديدة",
  "All": "الكل",
  "No chats yet. Start one.": "لا توجد محادثات بعد. ابدأ محادثة.",
  "Offline: you can read your chats, but replies need internet.": "بلا اتصال: يمكنك قراءة محادثاتك، لكن الردود تحتاج إلى إنترنت.",

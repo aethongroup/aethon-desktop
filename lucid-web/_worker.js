@@ -187,7 +187,7 @@ async function groqCall(env, messages, max) {
 /* The badge is the last thing a person sees when nothing answered, so it says when to come back
    rather than showing a spinner with no end. Gemini's daily quota resets at midnight Pacific (10:00
    Cairo), Workers AI's free allocation at midnight UTC (02:00 Cairo); a hop's own Retry-After wins. */
-function chatBadge(ar, retrySeconds, attempted, oursOnly) {
+function chatBadge(ar, retrySeconds, attempted, oursOnly, allocSpent) {
   /* "The assistant is busy" blamed the person's timing for our own timeout. If a provider actually
      reported a quota, the wait is real and it is named; if every hop merely ran out of time, there is
      nothing to wait for and the badge says so.
@@ -197,6 +197,19 @@ function chatBadge(ar, retrySeconds, attempted, oursOnly) {
      told the person to wait for time that was never spent. That case says no model could be reached. */
   const mins = retrySeconds ? Math.max(1, Math.round(retrySeconds / 60)) : 0;
   let en, arT;
+  if (allocSpent) {
+    /* THE DAY'S FREE ALLOWANCE IS SPENT, which is not a bad moment and is not a quota that clears in a
+       minute: Workers AI's free pool resets at midnight UTC. Measured 2026-12-21: the pool ran out at
+       midday, the chain broke out on that refusal correctly, and the person was told to "send that again
+       in a few seconds" - advice that was false for the next fourteen hours, and that reads as a broken
+       app rather than as a spent allowance. So this answers with its own code and the instant it comes
+       back, and the client renders that instant as a clock in the person's own timezone. No provider and
+       no unit is named: "allowance" is what a person needs to know, not which cloud counted it. */
+    const reset = nextUtcMidnight();
+    en = 'I cannot answer right now: the free allowance for today is used up. It comes back at midnight UTC.';
+    arT = 'مش قادر أرد دلوقتي: حصة النهارده المجانية خلصت. بترجع تاني بعد نص الليل بتوقيت UTC.';
+    return jsonReply(ar ? arT : en, 'badge', 'allocation', 0, reset);
+  }
   if (!attempted) {
     en = 'No model could be reached just now. Try again in a moment.';
     arT = 'مفيش موديل ردّ دلوقتي. جرّب تاني بعد لحظة.';
@@ -407,11 +420,20 @@ async function geminiStt(env, b64, mime, lang, errs) {
    already has - because the pack has 105 languages and this file has two. The codes are distinct on purpose:
    "the answer timed out", "the build is busy" and "something went wrong" are three different situations and
    the person's next move differs, so collapsing them into one would be a lie told for tidiness. */
-const jsonReply = (text, src, code, retrySeconds) => new Response(JSON.stringify({
+const jsonReply = (text, src, code, retrySeconds, resetsAt) => new Response(JSON.stringify({
   choices: [{ message: { content: text } }],
   ...(code ? { lucid_code: code } : {}),
   ...(retrySeconds ? { retry_seconds: retrySeconds } : {}),
+  /* When the answer comes back is an instant, not a duration, and the client turns it into the clock the
+     person's own phone shows. A number the worker cannot render in the right timezone is a number only. */
+  ...(resetsAt ? { resets_at: resetsAt } : {}),
 }), { headers: { ...CORS, 'content-type': 'application/json', 'x-lucid-source': src } });
+/* Midnight UTC, as an epoch: when the free Workers AI pool is whole again. Computed rather than typed so a
+   month boundary cannot make it a day wrong. */
+function nextUtcMidnight(now) {
+  const t = new Date(now || Date.now());
+  return Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate() + 1, 0, 0, 0);
+}
 const sseOf = (stream, src) => new Response(stream, { headers: { ...CORS, 'content-type': 'text/event-stream', 'x-lucid-source': src } });
 /* The text of an OpenAI-style SSE stream, joined back into one string. Used where the answer has to be
    read before it is sent (the compute step). A body that is not SSE is taken as text. */
@@ -684,6 +706,9 @@ async function brain(env, body, ctx) {
   }
   if (voice && hard && !reasonAllowed) skipped.push('workersai-reason pool-floor ' + neuronsToday + '/' + NEURON_POOL);
   let retryAfter = 0, attempted = 0, oursFails = 0, providerFails = 0;
+  /* Set when a hop refused because the day's free allowance is spent, which is a fact about tomorrow and
+     not about this minute. Declared here, beside the other counters, so the final badge can tell it apart. */
+  let allocSpent = false;
   for (let n = 0; n < hops.length; n++) {
     const hop = hops[n], hopIndex = n + 1;
     const st = states[n];
@@ -775,6 +800,11 @@ async function brain(env, body, ctx) {
          in our own code was counted as a provider failure, opened the breaker on the hop that had just
          answered, and hid the bug behind an outage for an hour. So the two are counted apart, the
          breaker only ever responds to the provider, and the health row for ours is the loud one. */
+      /* The pool's own words. Workers AI answers "you have used up your daily free allocation of 10,000
+         neurons"; the relay hands the provider's message through, so this is where the chain learns that the
+         refusal it just got is the day's allowance rather than a bad moment. It is matched, not guessed from
+         a status: a 429 can be either. */
+      if (/daily free allocation|free allocation of|used up your daily/i.test(msg)) allocSpent = true;
       const ours = (e instanceof TypeError) || (e instanceof ReferenceError) || (e instanceof SyntaxError) ||
                    /is not a function|is not defined|Cannot read|Cannot set|of undefined|of null/.test(msg);
       const hm = /http(\d+)/.exec(msg);
@@ -800,7 +830,7 @@ async function brain(env, body, ctx) {
     }
   }
   /* Nothing answered. Say so and say when to come back - never a spinner without a deadline. */
-  return chatBadge(/[\u0600-\u06FF]/.test(String(lastU ? lastU.content : '')), retryAfter, attempted, attempted > 0 && providerFails === 0 && oursFails > 0);
+  return chatBadge(/[\u0600-\u06FF]/.test(String(lastU ? lastU.content : '')), retryAfter, attempted, attempted > 0 && providerFails === 0 && oursFails > 0, allocSpent);
 }
 
 

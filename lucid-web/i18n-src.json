@@ -2,6 +2,7 @@
  "note": "The English keys. A translation file maps these strings to another language; a key that is missing falls back to the English text itself, so a partly translated language still works.",
  "keys": [
   "New chat",
+ "I can't answer right now. I'll be back at {time}.",
   "All",
   "No chats yet. Start one.",
   "Offline: you can read your chats, but replies need internet.",

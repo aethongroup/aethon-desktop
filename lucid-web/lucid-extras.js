@@ -248,6 +248,13 @@
    and the label makes no claim about which chip. ---- */
 (function () {
   if (window.LucidNative && window.LucidNative.isNative) return;
+  /* AND NOT INSIDE THE DESKTOP SHELL EITHER. The Electron app sets window.aethonDesktop, not
+     LucidNative, so this panel used to paint inside the app and invite a person to download the app they
+     were already running - naming their own machine and chip under it. A download chooser inside the
+     installed app is a defect, not a design: the shell has an updater behind that same bridge, so the slot
+     is handed to the update row below, and the site keeps its panel untouched because there it is the
+     store. Found by looking at the mac install proof's own screenshot rather than at the code. */
+  if (window.aethonDesktop && window.aethonDesktop.update) return;
   var ua = navigator.userAgent || '', plat = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
   var touch = navigator.maxTouchPoints > 1, os = '';
   if (/Android/i.test(ua)) os = 'android';
@@ -380,4 +387,44 @@
     if (m) mo.observe(m, { childList: true, subtree: false });
   });
   window.__fitWelcome = fitWelcome;
+})();
+
+/* ---- The update row (desktop only): what the sidebar says about updates once the download panel is
+   gone. It exists because silence is a claim too. Three answers and nothing else:
+     the check said this build is the newest  -> the version the app reported, as a fact
+     the check could not be answered          -> the sentence the packs already carry for that
+     anything else (checking, idle, not asked)-> nothing at all, because a check nobody ran is not news
+   "Up to date" is deliberately not a word this row invents: the honest statement is the version the
+   updater was told, and a new sentence would ship in English to ninety-six languages until somebody
+   wrote it by hand. */
+(function () {
+  var U = window.aethonDesktop && window.aethonDesktop.update;
+  if (!U) return;
+  var row = null;
+  function label(s) {
+    var st = (s && s.status) || '';
+    if (st === 'current') return { text: tt('Version') + ' ' + ((s && s.current) || ''), state: 'current' };
+    if (st === 'unknown' || st === 'error') return { text: tt('Could not check for updates.'), state: 'unknown' };
+    return null;   /* available is the update card's job; checking and idle have nothing to say yet */
+  }
+  function build() {
+    var side = document.getElementById('sidebar'); if (!side) return null;
+    var dl = side.querySelector('.dl-btn');
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'dl-btn upd-row'; b.hidden = true;
+    b.addEventListener('click', function () {
+      /* A press on the failure row is the person asking again. */
+      if (b.getAttribute('data-upd') !== 'current') { try { U.check(); } catch (e) {} }
+    });
+    if (dl && dl.parentNode) dl.parentNode.insertBefore(b, dl); else side.appendChild(b);
+    return b;
+  }
+  function paint(s) {
+    if (!row) row = build(); if (!row) return;
+    var l = label(s);
+    if (!l) { row.hidden = true; row.removeAttribute('data-upd'); return; }
+    row.hidden = false; row.setAttribute('data-upd', l.state); row.textContent = l.text;
+  }
+  try { U.onState(function (s) { paint(s); }); } catch (e) {}
+  try { Promise.resolve(U.state()).then(paint).catch(function () { paint({ status: 'unknown' }); }); } catch (e) {}
 })();

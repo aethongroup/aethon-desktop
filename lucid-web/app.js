@@ -1556,6 +1556,16 @@ async function* callProvider(provider, model, messages, signal) {
              as the packs grow the strings for them. */
           const codeTxt = (c) => {
             const secs = Number(c.retry_seconds || 0);
+            /* An instant, not a duration: the day's free allowance comes back at a fixed moment, and that
+               moment is rendered in the clock this device shows rather than in the worker's timezone. The
+               old line here said "Try again" for every code, which on 2026-12-21 told a person to send the
+               message again in a few seconds when the answer was fourteen hours away. */
+            const at = Number(c.resets_at || 0);
+            if (c.lucid_code === 'allocation' && at > 0) {
+              const d = new Date(at);
+              const hh = String(d.getHours()).padStart(2, '0'), mm = String(d.getMinutes()).padStart(2, '0');
+              return t("I can't answer right now. I'll be back at {time}.", { time: hh + ':' + mm });
+            }
             const wait = secs > 0 ? ' · ' + Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0') : '';
             return t('Try again') + wait;
           };

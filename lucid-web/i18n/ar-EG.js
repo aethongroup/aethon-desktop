@@ -3,7 +3,8 @@
    a key that is absent falls back to English, so this file degrades one string at a time. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["ar-EG"] = {
- "New chat": "محادثة جديدة",
+
+ "I can't answer right now. I'll be back at {time}.": "مش قادر أرد دلوقتي. هرجع تاني الساعة {time}.", "New chat": "محادثة جديدة",
  "All": "الكل",
  "No chats yet. Start one.": "لسه مفيش محادثات. ابدأ واحدة.",
  "Offline: you can read your chats, but replies need internet.": "أوفلاين: تقدر تقرا محادثاتك، بس الردود محتاجة إنترنت.",
