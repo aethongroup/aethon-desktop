@@ -25,7 +25,7 @@
 # 20233 is the versionCode read out of the published ident-android-v2.2.33 APK. This line read 33,
 # which is below every IDENT code ever published, so the guard could not fail for this package.
 app.ferry 1018 minor1000
-app.sentrix 20273 minor100
+app.sentrix 20273 minor100   # IDENT ships under this applicationId and its identity document names the product sentrix: one app continuing one series, not two products sharing a line.
 com.aethon.almahdy 10032 minor100
 com.aethon.eon 11233 minor100
 com.aethon.lucid 20030 minor1000

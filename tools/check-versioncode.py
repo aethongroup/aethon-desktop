@@ -222,14 +222,26 @@ def record(path, package, code, scheme=None):
     floors[package] = code
     if scheme is not None:
         schemes[package] = scheme
+    # A note written beside a package's number is part of the record: the line for app.sentrix carries
+    # one saying that IDENT ships under that applicationId, and a rewrite that dropped it would leave the
+    # next reader seeing two products in one line. Comments above the data survive a rewrite; so do the
+    # ones beside it, from here on.
+    notes = {}
     head = []
+    body_started = False
     with open(path, encoding="utf-8") as f:
         for line in f:
-            if line.lstrip().startswith("#") or not line.strip():
+            if not body_started and (line.lstrip().startswith("#") or not line.strip()):
                 head.append(line.rstrip())
-            else:
-                break
-    body = ["%s %d%s" % (pk, c, (" " + schemes[pk]) if pk in schemes else "")
+                continue
+            body_started = True
+            if "#" in line:
+                data_part, note = line.split("#", 1)
+                parts = data_part.split()
+                if parts:
+                    notes[parts[0]] = note.strip()
+    body = ["%s %d%s%s" % (pk, c, (" " + schemes[pk]) if pk in schemes else "",
+                           ("   # " + notes[pk]) if pk in notes else "")
             for pk, c in sorted(floors.items())]
     if general is not None:
         body.append("%d" % general)
@@ -472,6 +484,12 @@ def self_test():
             bad.append("the recorded first line did not keep its derivation")
         if record(r, "com.example.known", 999, "minor100"):
             bad.append("a record lowered a floor")
+        n = os.path.join(d, "noted.txt")
+        with open(n, "w", encoding="utf-8") as fh:
+            fh.write("# planted\ncom.example.noted 10000   # one app, one series\n")
+        record(n, "com.example.second", 500, "minor100")
+        if "one app, one series" not in open(n, encoding="utf-8").read():
+            bad.append("a record dropped the note written beside a package's number")
         if record(r, "com.example.thousand", 20103, "minor100"):
             bad.append("a record silently changed the derivation on an existing line")
         buf = io.StringIO()
@@ -487,9 +505,10 @@ def self_test():
         for b in bad:
             print("  " + b)
         return 1
-    print("self-test: 20 cases, 0 failed (unrecorded package fails closed, a red names the derivation "
+    print("self-test: 22 cases, 0 failed (unrecorded package fails closed, a red names the derivation "
           "that produced the number, the pre-build manifest path fails a hand-written code, a first "
-          "recorded line carries the derivation its own pair proves, and a record never lowers a floor)")
+          "recorded line carries the derivation its own pair proves, a record never lowers a floor, and a "
+          "note beside a number survives a rewrite)")
     return 0
 
 
