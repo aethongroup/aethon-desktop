@@ -163,8 +163,22 @@ jobs:
           # The build names itself: the app info panel shows this, so a person can say which build they run.
           BUILD_ID: ${{ github.sha }}
         run: |
+          # The package names itself, in the two documents the phone package already carries, written into
+          # the tree electron-builder packs and never into the committed one. The build id used to come only
+          # from BUILD_ID in this step's environment, which an installed app does not have: the installed
+          # 1.1.21 logged "build unlabelled" and its App info had no build row. Two commits are named because
+          # they are never the same fact - the hub tree this was built from, and this workflow that published
+          # it. Both documents come from one call, so they cannot disagree about one artifact.
           npm install --no-audit --no-fund
           npm version --no-git-tag-version --allow-same-version "${{ needs.version.outputs.version }}"
+          node desktop-identity.mjs \
+            --version "${{ needs.version.outputs.version }}" \
+            --commit "${{ needs.version.outputs.datum_hub_sha }}" \
+            --publisher-commit "$GITHUB_SHA" \
+            --run-id "$GITHUB_RUN_ID" \
+            --site "https://datum-hub-4o8.pages.dev" \
+            --out-dir ui
+          test -f ui/build-identity.json || { echo "FAIL: the identity document was not written, so the package would ship unable to say what it is." >&2; exit 1; }
           npx electron-builder --linux AppImage deb --publish never
           ls -la dist
       - name: Check the Linux packages are there
@@ -172,6 +186,13 @@ jobs:
         run: |
           test -n "$(ls -1 dist/*.AppImage 2>/dev/null)" || { echo "No AppImage was built." >&2; exit 1; }
           test -n "$(ls -1 dist/*.deb 2>/dev/null)" || { echo "No deb was built." >&2; exit 1; }
+          # The document has to be inside the artifact, not merely in the tree: this is the check the APK leg
+          # already does, and the only one that can see what electron-builder actually packed.
+          test -f dist/linux-unpacked/resources/app.asar || { echo "FAIL: no unpacked tree to read the package from." >&2; exit 1; }
+          npx asar list dist/linux-unpacked/resources/app.asar | grep -qx '/ui/build-identity.json' \
+            || { echo "FAIL: the Linux package carries no ui/build-identity.json, so an installed copy cannot say which build it is." >&2; exit 1; }
+          npx asar list dist/linux-unpacked/resources/app.asar | grep -qx '/ui/version.json' \
+            || { echo "FAIL: the Linux package carries no ui/version.json." >&2; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
           name: linux
@@ -203,8 +224,22 @@ jobs:
         working-directory: datum-hub
         shell: bash
         run: |
+          # The package names itself, in the two documents the phone package already carries, written into
+          # the tree electron-builder packs and never into the committed one. The build id used to come only
+          # from BUILD_ID in this step's environment, which an installed app does not have: the installed
+          # 1.1.21 logged "build unlabelled" and its App info had no build row. Two commits are named because
+          # they are never the same fact - the hub tree this was built from, and this workflow that published
+          # it. Both documents come from one call, so they cannot disagree about one artifact.
           npm install --no-audit --no-fund
           npm version --no-git-tag-version --allow-same-version "${{ needs.version.outputs.version }}"
+          node desktop-identity.mjs \
+            --version "${{ needs.version.outputs.version }}" \
+            --commit "${{ needs.version.outputs.datum_hub_sha }}" \
+            --publisher-commit "$GITHUB_SHA" \
+            --run-id "$GITHUB_RUN_ID" \
+            --site "https://datum-hub-4o8.pages.dev" \
+            --out-dir ui
+          test -f ui/build-identity.json || { echo "FAIL: the identity document was not written, so the package would ship unable to say what it is." >&2; exit 1; }
           npx electron-builder --win nsis --publish never
           ls -la dist
       - name: Check the Windows installer is there
@@ -212,6 +247,12 @@ jobs:
         shell: bash
         run: |
           test -n "$(ls -1 dist/*.exe 2>/dev/null)" || { echo "No Windows installer was built." >&2; exit 1; }
+          # Same check as Linux, against the tree electron-builder packed before it wrapped it in NSIS.
+          test -f dist/win-unpacked/resources/app.asar || { echo "FAIL: no unpacked tree to read the package from." >&2; exit 1; }
+          npx asar list dist/win-unpacked/resources/app.asar | grep -qx '/ui/build-identity.json' \
+            || { echo "FAIL: the Windows package carries no ui/build-identity.json, so an installed copy cannot say which build it is." >&2; exit 1; }
+          npx asar list dist/win-unpacked/resources/app.asar | grep -qx '/ui/version.json' \
+            || { echo "FAIL: the Windows package carries no ui/version.json." >&2; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
           name: windows
