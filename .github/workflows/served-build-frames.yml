@@ -41,6 +41,10 @@ on:
         required: false
         default: '1440,390'
         type: string
+      plant:
+        description: 'Drop a picture with no sidecar into the output, so the delivery check MUST fail. Proves the check can see it.'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -101,6 +105,25 @@ jobs:
             node tools/release/frame-provenance.mjs --check --dir "shots/w$w" --asset-file "artefact/${{ inputs.asset }}"
           done
           find shots -type f | sort
+      - name: A picture with no provenance must not leave this job
+        if: ${{ inputs.plant }}
+        run: |
+          set -uo pipefail
+          # The planted case: a frame that nothing attributed. It is dropped into the same directory the
+          # delivery check reads, and the check must refuse it. If this step passes, the check is furniture.
+          mkdir -p shots/planted
+          printf 'a picture with no provenance\n' > shots/planted/loose.png
+          r=0
+          node tools/release/frame-provenance.mjs --check --dir shots/planted --asset-file "artefact/${{ inputs.asset }}" > /tmp/planted.txt 2>&1 || r=$?
+          cat /tmp/planted.txt
+          if [ "$r" = "1" ] && grep -q "no sidecar" /tmp/planted.txt; then
+            echo "PASS: PLANTED FAULT SEEN - a picture with no provenance was refused, so the delivery check can go red for the right reason"
+            echo "PASS: planted fault seen" > ev/verdict.txt
+            exit 0
+          fi
+          echo "FAIL: the planted picture was not refused (exit $r), so this check cannot be trusted green"
+          echo "FAIL: planted picture not refused" > ev/verdict.txt
+          exit 1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
