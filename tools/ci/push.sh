@@ -68,7 +68,16 @@ fi
 #
 #   - a refusal that is not a non-fast-forward is reported and stops;
 #   - a rebase that conflicts stops, because a conflict is a decision and not a race;
-#   - after three attempts it stops and says so rather than looping.
+#   - THE GATE RUNS AGAIN AFTER EVERY REBASE. The tree this push carries is no longer the tree the gate
+#     judged: a rebase moves this commit onto a different base, and the files that base brings can break a
+#     rule that passed a second earlier. Measured 2026-12-21: a rebase pulled in a workflow file whose YAML
+#     did not parse, and the push that carried it went out under a green gate that had judged the pre-rebase
+#     tree. A gate that runs once and then watches the tree change is a gate over a different tree.
+#   - a small randomised wait between attempts, because three attempts made back to back all land in the
+#     same half-minute of fleet traffic and lose the same way;
+#   - after six attempts it stops and says so rather than looping;
+#   - A PUSH THAT CANNOT BE GATED IS REFUSED. If the gate cannot run after a rebase, this script does not
+#     push and says which command failed - it never falls through to the push because the check was missing.
 #
 # Nothing about the gate above changes: this runs only after it passed or was bypassed with a reason.
 PUSH_ARGS="$*"
@@ -85,8 +94,8 @@ while : ; do
   [ "$rc" -eq 0 ] && break
   case "$OUT" in
     *"non-fast-forward"*|*"fetch first"*|*"Updates were rejected"*)
-      if [ "$attempt" -ge 3 ]; then
-        echo "push.sh: refused three times as non-fast-forward while the tip kept moving. This is a race, not a fault: nothing was forced and this clone is unchanged apart from the rebase it just did. Re-run when the push traffic settles."
+      if [ "$attempt" -ge 6 ]; then
+        echo "push.sh: refused six times as non-fast-forward while the tip kept moving. This is a race, not a fault: nothing was forced and this clone is unchanged apart from the rebases it just did. Re-run when the push traffic settles."
         exit 1
       fi
       # `git push [remote [refspec]]`, so the first word is the remote and the second, when present, is the
@@ -103,6 +112,19 @@ while : ; do
         echo "push.sh: FAIL: rebasing onto $UPSTREAM conflicted, so this is a decision and not a race. The rebase was aborted; this clone is as it was before it. Resolve it by hand."
         exit 1
       fi
+      # THE TREE JUST CHANGED, SO THE GATE RUNS AGAIN - unless the caller bypassed it on purpose, in which
+      # case the bypass and its receipt are what this push is carrying and re-running the gate would only
+      # repeat the receipt it already recorded. A gate that cannot run is a refusal, never a pass.
+      if [ -z "$BYPASS_WHY" ]; then
+        echo "push.sh: re-running the gate on the rebased tree before trying again"
+        if ! bash tools/ci/pre-push-consistency.sh --changed; then
+          echo "push.sh: refused - the gate failed on the tree this rebase produced, so nothing was pushed. The commit is still on this clone's HEAD and the remote does not carry it."
+          exit 1
+        fi
+      fi
+      # A wait that is not the same every time: three attempts a second apart all land inside the same burst
+      # of fleet traffic and lose the same way.
+      sleep $(( (RANDOM % 7) + 3 ))
       continue
       ;;
     *)

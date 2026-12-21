@@ -165,6 +165,12 @@ workflow-shell: every shell block a workflow runs parses|python3 tools/ci/lint-w
 # this one asks the question underneath all of them, of every file, and it is the cheapest: 392 files in
 # about eight seconds, no network, node's own parser.
 parses: every .mjs and .js under tools/ is a module node can load|bash tools/ci/node-check-all.sh|tools/
+# A SHELL SCRIPT THAT DOES NOT PARSE IS NOT A CHECK EITHER, and `node --check` cannot see one. On 2026-12-21
+# push.sh itself was edited to re-run the gate after a rebase, and the only thing that proved the edit was a
+# person remembering to type `bash -n`. That is the same defect as the apostrophe that broke verify-site.mjs,
+# one language over: the file every push goes through is the last file that should rely on somebody's memory.
+# Scoped to tools/ and to .sh, so it costs a syntax pass over the scripts, not the tree.
+shell-parses: every .sh under tools/ parses|bash tools/ci/shell-check-all.sh|tools/
 # A DERIVED TREE IS REGENERATED IN THE BUILD OR THE BUILD FAILS. On 2026-12-21 the ident commit changed the
 # console and did not regenerate the page that ships inside the APK, and the whole tree was red until a
 # person read "Run node tools/release/build-phone-page.mjs" out of a deploy failure. The same class as the
