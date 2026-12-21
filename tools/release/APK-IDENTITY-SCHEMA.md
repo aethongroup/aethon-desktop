@@ -32,6 +32,37 @@ A product that packages no web page (STASH today) writes `build: null` plus a `n
 a stated absence and it passes this schema; a null with no reason does not, because the next reader cannot
 tell a shrug from a fact.
 
+## `version` and `product_version` are not meant to be equal
+
+A package may carry a second number beside `version`, and IDENT's does:
+
+```json
+{ "version": "2.2.76", "product_version": "2.2.75", ... }
+```
+
+`version` is the number the package ships under. `product_version` is the product's own number, which is
+also the number the site's version.json carries. On a **store** build the two are equal. On a **channel**
+build - the one with the in-app updater - `version` is the product's number plus one patch, so the two
+differ by exactly one patch, every time, by construction.
+
+That difference is the field's whole purpose. On 2026-12-17 IDENT's channel build shipped as 2.2.62 while
+the product was 2.2.61, and four hours later the web tree was bumped to 2.2.62 with a different page. Both
+documents said 2.2.62 and neither was wrong on its own terms, so nothing downstream could tell which number
+it was holding. `product_version` makes that visible.
+
+So a reader compares:
+
+| read this | against | and expects |
+| --- | --- | --- |
+| `product_version` | the site's `version` | equal - the same product number |
+| `version` | the package's own versionName | equal - the number Android enforces |
+| `build` | the site's `build` | equal - the same web build |
+
+Never `version` against `product_version`, and never one formula for every product: on 2026-12-21 two
+correct fields were each reported as defects because a checker assumed one rule for the whole fleet - this
+one, and LUCID's versionCode derivation, which is major*10000 + minor*1000 + patch rather than the fleet's
+major*10000 + minor*100 + patch, recorded in tools/published-versioncode.txt.
+
 ## What is not the schema
 
 `assets/build-identity.json`, `assets/build-stamp.json`, `assets/www/version.json` and
