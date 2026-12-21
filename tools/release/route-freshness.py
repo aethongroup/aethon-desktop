@@ -1417,7 +1417,8 @@ def main():
               f"decision and not a missing row")
         for prod, pl, tag, pub in declared:
             print(f"  {prod}/{pl}: release {tag} published {pub} is withheld by declaration - "
-                  f"products.{prod}.unavailable.{pl} carries the reason, and the page shows it instead of a button")
+                  f"products.{prod}.unavailable.{pl} carries the reason, so no reader of versions.json is "
+                  f"offered this build")
 
     if missing_rows:
         print(f"MISSING ROW: {len(missing_rows)} published release(s) have no row in the feed's product map"
