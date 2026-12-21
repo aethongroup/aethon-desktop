@@ -15,11 +15,12 @@ the derivation (a packs release name is a real change to products.json), and a c
 manufactures a fault gets switched off. So two content questions decide it, per consumer:
 
   a product the current table has and the pin's table does not   -> FAIL, naming the product
-  the consumer's own product entry differs between the two        -> FAIL, naming the fields
+  a product's rule at the pin falls behind main's                 -> FAIL, naming it (lower id_def,
+                                                                     or a missing fingerprint block)
 
 Three states, never two:
 
-  ok             the pin's table carries every product and the consumer's own entry is unchanged
+  ok             the pin's table carries every product and declares no older rule
   STALE          one of the two questions above came back different - a failure
   COULD-NOT-RUN  the pin, or a table, could not be read - exit 3, never a pass
 
@@ -117,19 +118,26 @@ def products_in(table):
     return set(k for k in table if not k.startswith("_"))
 
 
-# THE FIELDS THAT DECIDE THE DERIVATION, and only those. products.json also carries facts
-# that do not touch an id - a packs release name, a destination, a note - and redding a
-# consumer for one of those would be a check that manufactures a fault, which is the kind
-# that gets switched off. id_def is the rule's number; web.build is how the id is read.
-DECIDING_FIELDS = ("id_def", "web")
+# THE RULE, as tools/release/pin-def-guard.mjs reads it, and only that. A pin is older when
+# its table declares a LOWER id_def for a product, or lacks the fingerprint block that
+# product's rule now needs - the two facts that decide how an id is derived. Everything else
+# in products.json (a packs release name, a destination, a note) is a real change to the file
+# and not a reason to red a consumer; a check that manufactures a fault gets switched off.
+# This is deliberately the same rule as pin-def-guard, so the central sweep and the guard
+# inside each deploy cannot disagree about what "older" means.
+def rule_of(entry):
+    build = ((entry or {}).get("web") or {}).get("build") or {}
+    return {"id_def": build.get("id_def"), "fingerprint": bool(build.get("fingerprint"))}
 
 
-def entry_diff(cur, pin):
-    """The deciding fields that differ between two copies of one product's entry."""
+def rule_regressions(cur_table, pin_table, product):
+    """How the pin's rule for one product falls behind main's. Empty means it does not."""
+    cur, pin = rule_of(cur_table.get(product)), rule_of(pin_table.get(product))
     out = []
-    for k in DECIDING_FIELDS:
-        if cur.get(k) != pin.get(k):
-            out.append(k)
+    if cur["id_def"] is not None and pin["id_def"] is not None and pin["id_def"] < cur["id_def"]:
+        out.append("%s id_def %s at the pin, %s on main" % (product, pin["id_def"], cur["id_def"]))
+    if cur["fingerprint"] and not pin["fingerprint"]:
+        out.append("%s has no fingerprint block at the pin, main's rule carries one" % product)
     return out
 
 
@@ -183,27 +191,28 @@ def main():
         missing = sorted(current - products_in(pin_table))
         own = entry.get("product")
         changed = []
-        if own:
-            if own not in pin_table:
-                missing = sorted(set(missing) | {own})
-            else:
-                changed = entry_diff(table.get(own, {}), pin_table.get(own, {}))
+        if own and own not in pin_table:
+            missing = sorted(set(missing) | {own})
+        # every product present in both, because one pinned table serves every derivation the
+        # consumer runs - that is the hub case: eon's own entry was current and hub's was not
+        for prod in sorted(current & products_in(pin_table)):
+            changed.extend(rule_regressions(table, pin_table, prod))
         fresh = not missing and not changed
         rows.append({"consumer": name, "pin": pin, "product": own,
-                     "products_added_since": missing, "own_entry_changed": changed,
+                     "products_added_since": missing, "rule_regressions": changed,
                      "fresh": fresh})
         if not fresh:
             stale.append(name)
 
     for r in rows:
         if r["fresh"]:
-            print("ok    %-10s pin %s carries every product and its own entry" % (r["consumer"], r["pin"][:9]))
+            print("ok    %-10s pin %s carries every product and declares no older rule" % (r["consumer"], r["pin"][:9]))
         else:
             why = []
             if r["products_added_since"]:
                 why.append("the pin's table has never heard of: " + ", ".join(r["products_added_since"]))
-            if r["own_entry_changed"]:
-                why.append("%s's own entry differs in: %s" % (r["product"], ", ".join(r["own_entry_changed"])))
+            if r["rule_regressions"]:
+                why.append("the rule falls behind main: " + "; ".join(r["rule_regressions"]))
             print("STALE %-10s pin %s - %s" % (r["consumer"], r["pin"][:9], "; ".join(why)))
 
     for name, why in could_not:

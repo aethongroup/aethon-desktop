@@ -22,7 +22,7 @@ git -C "$T/repo" config user.email ci@aethongroup.local
 git -C "$T/repo" config user.name "AETHON CI"
 
 # the table main publishes: eon + hub, and eon's entry carries the current id rule
-printf '%s' '{"_why":"x","eon":{"web":{"build":{"rule":"v2"}}},"hub":{"web":{"build":{"rule":"v2"}}}}' \
+printf '%s' '{"_why":"x","eon":{"web":{"build":{"id_def":4,"fingerprint":true}}},"hub":{"web":{"build":{"id_def":4,"fingerprint":true}}}}' \
   > "$T/repo/tools/release/products.json"
 git -C "$T/repo" add -A
 git -C "$T/repo" -c commit.gpgsign=false commit -q -m "the table main publishes"
@@ -53,7 +53,7 @@ pin $A40
 run "a pin carrying the current table passes" 0 pins.json "ok: all 1 consumer pin(s) carry the table"
 
 # the hub case: the pin's table predates a product
-printf '%s' '{"_why":"x","eon":{"web":{"build":{"rule":"v2"}}}}' \
+printf '%s' '{"_why":"x","eon":{"web":{"build":{"id_def":4,"fingerprint":true}}}}' \
   > "$T/local/_aethon-desktop-$A40/tools/release/products.json"
 run "a product added since the pin fails, naming it" 1 pins.json "never heard of: hub"
 
@@ -62,10 +62,10 @@ cp "$T/repo/tools/release/products.json" "$T/local/_aethon-desktop-$A40/tools/re
 python3 - "$T/local/_aethon-desktop-$A40/tools/release/products.json" <<'PY'
 import json,sys
 p=sys.argv[1]; d=json.load(open(p))
-d["eon"]["web"]["build"]["rule"]="v1"
+d["eon"]["web"]["build"]["id_def"]=2
 json.dump(d,open(p,"w"))
 PY
-run "an own entry that moved fails, naming the field" 1 pins.json "own entry differs in: web"
+run "a rule that fell behind fails, naming the product and both numbers" 1 pins.json "eon id_def 2 at the pin, 4 on main"
 
 # no pin at all
 printf 'jobs:\n  d:\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          ref: main\n' \
