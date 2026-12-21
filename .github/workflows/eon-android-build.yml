@@ -46,7 +46,6 @@ on:
         description: The aethongroup/eon commit or tag the payload must come from. Defaults to main, which is the commit the site deploys from - a SHA typed from memory here is how a build ends up pointed at the wrong commit. The tree's own version.json must equal version, and the live site must be serving that same version, so the ref and the number are checked against each other either way.
         required: false
         default: 'main'
-        required: true
         type: string
 
 jobs:
