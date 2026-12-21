@@ -68,6 +68,11 @@ jobs:
       SITE: https://ident-web.pages.dev
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The generator takes the web's version from the newest published desk release, read from tags.
+          # A depth-1 clone has no tags, so without this the build would fall back to the package's
+          # next-cut number and the tree would read stale on a commit that did not touch it.
+          fetch-tags: true
 
       - name: The token this job needs, read before it is used
         # This job reads the secret and refuses when it is empty; the guard is the same refusal in one

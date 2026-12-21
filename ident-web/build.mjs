@@ -115,8 +115,42 @@ const icons = declarationFrom(src('063-console_default.mjs'), 'var ICONS', '063-
 /* --- the product's number, and this tree's stamp ---------------------------- */
 
 const versionAuthority = join(repo, 'sentrix-desk-src', 'package.json');
-const productVersion = JSON.parse(readFileSync(versionAuthority, 'utf8')).version;
-if (typeof productVersion !== 'string' || !productVersion) throw new Error('sentrix-desk-src/package.json carries no version, so version.json has nothing true to say');
+const treeVersion = JSON.parse(readFileSync(versionAuthority, 'utf8')).version;
+if (typeof treeVersion !== 'string' || !treeVersion) throw new Error('sentrix-desk-src/package.json carries no version, so version.json has nothing true to say');
+
+/* The page says the version that SHIPPED, not the number the next cut will take.
+ *
+ * Until 2026-12-21 this read sentrix-desk-src/package.json and nothing else. A pre-bump for the next cut
+ * (e04173a02, "2.2.77: the number the next cut takes") therefore made this tree stale against its own
+ * generator, and ident-web-deploy went red at 12:50 on a page nobody had touched - the site stayed on the
+ * build from before the bump. A number reserved for a future cut is not a property of the bytes being
+ * deployed, and the person who pre-bumps has no reason to suspect they just blocked a deploy.
+ *
+ * So the version comes from the newest published release of the line this tree belongs to: the desk, which
+ * ships as ident-v<version> and ident-mac-v<version>. Android tags are the same product but a different
+ * line, and the web is built from the desk console. When no tag is visible (a shallow clone, an export) it
+ * says what the tree already has rather than guessing forward, and prints which source it used. */
+function newestPublishedDeskVersion() {
+  let tags;
+  try {
+    tags = execFileSync('git', ['tag', '--list', 'ident-v*', 'ident-mac-v*'], { cwd: repo, encoding: 'utf8' });
+  } catch {
+    return null;
+  }
+  const seen = [];
+  for (const tag of tags.split('\n').map(t => t.trim()).filter(Boolean)) {
+    const m = /^ident-(?:mac-)?v(\d+)\.(\d+)\.(\d+)$/.exec(tag);
+    if (m) seen.push({ tag, parts: [Number(m[1]), Number(m[2]), Number(m[3])] });
+  }
+  if (!seen.length) return null;
+  seen.sort((a, b) => a.parts[0] - b.parts[0] || a.parts[1] - b.parts[1] || a.parts[2] - b.parts[2]);
+  return { version: seen[seen.length - 1].tag.replace(/^ident-(?:mac-)?v/, ''), tag: seen[seen.length - 1].tag };
+}
+const published = newestPublishedDeskVersion();
+const productVersion = published ? published.version : treeVersion;
+const versionSource = published
+  ? `${published.tag} (the newest published desk release)`
+  : `sentrix-desk-src/package.json (no ident-v/ident-mac-v tag is visible here, so the tree says what it has)`;
 const scratchId = 'v0000000';
 
 /* --- the page, with its two edits ------------------------------------------- */
@@ -260,7 +294,10 @@ try {
   const stage = join(temp, 'ident-web');
   const packageCopy = join(temp, 'sentrix-desk-src', 'package.json');
   mkdirSync(dirname(packageCopy), { recursive: true });
-  copyFileSync(versionAuthority, packageCopy);
+  /* build-id.py reads the version for the id from this file, so the copy carries the version this tree is
+   * stamped with. Left as a straight copy it would hash the next-cut number into the id while version.json
+   * said the published one, and the stamp would disagree with itself. */
+  writeFileSync(packageCopy, JSON.stringify({ ...JSON.parse(readFileSync(versionAuthority, 'utf8')), version: productVersion }, null, 2) + '\n');
   const writeStage = (name, data) => {
     const dest = join(stage, name);
     mkdirSync(dirname(dest), { recursive: true });
@@ -321,7 +358,9 @@ if (check) {
     process.exit(1);
   }
   console.log(`[ident-web] the tree matches the console at HEAD: ${files.size} generated files, build ${build}, version ${productVersion}`);
+  console.log(`[ident-web] version ${productVersion} from ${versionSource}`);
 } else {
   console.log(`[ident-web] wrote ${files.size} generated files into ${here} (build ${build}, version ${productVersion})`);
+  console.log(`[ident-web] version ${productVersion} from ${versionSource}`);
   console.log('[ident-web] hand-written and left alone: config.js, _worker.js, _headers, README.md');
 }

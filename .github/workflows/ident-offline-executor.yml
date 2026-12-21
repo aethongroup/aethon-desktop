@@ -60,6 +60,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-tags: true
 
       - name: The tag and the asset were named, and the defaults did not answer for them
         # A default of ident-android-v2.2.25 sat in the open-proof's inputs while the repository shipped
