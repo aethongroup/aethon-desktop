@@ -1,127 +1,111 @@
 {
-  "why": "The full run's known reds, as declared debt. Before this record the hourly run wrote a red status on main's head for every red it found, and there were ten of them that had been red for a day with nobody reading: an alarm that is always red is an alarm nobody reads, which is the state this whole lane exists to end. So the measured red set is compared against this record on every run. Measured equal to the record: green with the count in the description, so green never reads as all clear. Something measured that is not here: red, naming it. Something here the run no longer shows: red, because a fix has to move the number rather than be absorbed by it. The identity is the job name as the caller run names it, with the calling job's prefix dropped - the same job keeps the same identity whether it runs inside the sweep or inside the full run.",
-  "measured_at": "2026-12-19",
-  "measured_from": "run 50462704211 on 540a3f00, a completed full run: 28 jobs red, and this record names the same 28. defaulted-inputs and tool-absence are absent because they are base-relative - they compare against the head of the previous full run - and they passed on this one; declaring a red the run did not measure would make the next run red for nothing. shell-declarations is absent because that gate was fixed in 540a3f00c, not waived.",
-  "not_counted": {
-    "Publish a red receipt (files an issue)": "The reporter, not a gate. It fails when the run is red because that is its job, so counting it would make the record self-referential: every red run would add a red that the next run has to match. A broken reporter shows up as a missing receipt instead.",
-    "Publish a cancelled receipt (files an issue)": "Same job by another name, same reason."
+ "measured_at": "2026-12-21",
+ "measured_from": "run 50742009440, a completed full run, read job by job on 2026-12-21: every entry left here failed in that run, and four that had been recorded now pass - 'A gate row that can be wrong about what it checks is named, not counted as green', 'The download Worker's host is written once, and an empty variable stops the run', lost-reason and pipe-status - so they left the record rather than being kept as debt nobody owes. Two reds that run measured are NOT recorded here because they have no owner yet: 'The lints nothing ran' and release-atomicity.",
+ "not_counted": {
+  "Publish a cancelled receipt (files an issue)": "Same job by another name, same reason.",
+  "Publish a red receipt (files an issue)": "The reporter, not a gate. It fails when the run is red because that is its job, so counting it would make the record self-referential: every red run would add a red that the next run has to match. A broken reporter shows up as a missing receipt instead."
+ },
+ "reds": {
+  "A Windows leg names the Windows it runs on": {
+   "owner": "the lane whose Windows job runs on a crashing image family, and this lane for the stale line",
+   "reason": "One Windows job runs on an image family the installer crashes on with 0xC0000005; windows-2022 is the one measured clean. One baseline line matches no job any more and is an entry to delete, because that list may only shrink."
   },
-  "reds": {
-    "commit-lands": {
-      "owner": "AlMahdy lane",
-      "reason": "One step in 515 workflows read can go green without the commit landing: alhayat-android-publish.yml:499 stages evidence and never asserts it exists."
-    },
-    "pipefail-pipes": {
-      "owner": "console, downloads/router, IDENT, Nour and PRISM lanes",
-      "reason": "Pipes into grep -q or head that fail on success under pipefail, in console-preserve-live.yml:60, dl-pages-functions-probe.yml:98, ident-android.yml:351/353/355/357, nur-publish-from-build.yml:80, nur-verse-continuity.yml:44 and prism-build-mac.yml:113."
-    },
-    "pipefail-empty": {
-      "owner": "this lane, to name the file and route it",
-      "reason": "The gate reports one piped assignment that would kill the run on the empty case plus two introduced since the base, and its finding lines still name no file, so the first job is to make it name one - a finding a reader cannot attribute is a red that stays red."
-    },
-    "lost-reason": {
-      "owner": "every lane whose workflow gained a command whose failure is reported without its reason",
-      "reason": "74 files carry a command whose failure is reported without its reason, 21 of them introduced since base f7426737c. The count is the tree's, not the instrument's: this entry stays until each file either keeps the stderr in a file and prints it on failure or writes why it does not matter."
-    },
-    "A release guard can tell absent from unreadable": {
-      "owner": "every lane that creates a release, and this lane for the self-test",
-      "reason": "About a hundred create sites still write a release with a token that cannot tell absent from unreadable. Named examples: almahdy-android.yml job publish (github.token), android-icons-1.yml and the cortex-apk-*.yml family (secrets.GITHUB_TOKEN), majlis-rooms-sign.yml:173 and release-payload.yml:574 (a gh release view guard). Call tools/release/release-exists.sh instead - exit 0 exists, 4 absent, 3 could-not-read - and create only on 4."
-    },
-    "A job that only looks cannot change things": {
-      "owner": "LUCID, REDLINE, downloads/router, CORTEX and IDENT lanes",
-      "reason": "Jobs holding write scopes under names that do not say they write: lucid-build-linux.yml linux-feed, lucid-build-mac.yml mac-feed, lucid-build-win.yml win-feed, redline-desktop-release.yml:mac, router-deploy-resent.yml:resent, windows-updater-sweep.yml:sweep, dl-route-watch.yml:gate, fleet-credential-probe.yml:probe, fleet-signing-credential-probe.yml:sign-probe and stash-android-emu.yml:arm64-probe."
-    },
-    "Every scheduled alarm nobody reads has run lately, and passed": {
-      "owner": "CORTEX, console, DATUM and downloads/router lanes",
-      "reason": "Five scheduled workflows whose newest verdict is a failure inside their own cadence: apk-behind-site.yml (2.8h ago, 4h cadence), console-drift.yml (1.5h, 24h), datum-dl-check.yml (1.6h, 24h), dl-route-watch.yml (0.4h, 24h) and door-reconcile.yml (6.1h, 6h). A red alarm nobody reads is the state this declaration exists to end."
-    },
-    "A build pins the tree it builds": {
-      "owner": "DATUM, FORGE, AlMahdy, CORTEX and Nour lanes",
-      "reason": "Same-repo checkouts with no ref in workflows that build or ship: datum-hub.yml:145/185/232/577, forge-web-release.yml:51, workflow-hygiene.yml:331, alhayat-android-publish.yml:257, nsis-include-compiles.yml:40 and nur-apk-behind.yml:55. Pin with ref: ${{ github.sha }}, or write # builds-main: <reason> on the checkout if building the newest tree is the point."
-    },
-    "The desktop shell's copy of the site is the site build": {
-      "owner": "CORTEX desktop lane",
-      "reason": "desktop version.json, index.html and sw.js must carry derived build vca7b152 for version 5.87.7 and do not. Fix with: node tools/release/desk-copy.mjs . --sync, which preserves desktop-only files and additive translations."
-    },
-    "pin-wiring": {
-      "owner": "Al-Hayat Room, DATUM hub, fleet-signing, majlis and IDENT lanes",
-      "reason": "Five workflows restore a keystore and never compare what they sign to a recorded certificate: alhayat-room-android-publish, datum-hub, fleet-signing-credential-probe, majlis-rooms-release and majlis-rooms-sign (the last has no build step above it, so there is nothing for it to read)."
-    },
-    "The files this push changed, through the lints that read them": {
-      "owner": "LIFT lane",
-      "reason": "One job needs attention by name: lift-press-tests.yml::lift, which lift-press-tests.yml's own lints flag."
-    },
-    "gate-exit-adapter": {
-      "owner": "CORTEX desktop lane and this lane",
-      "reason": "cortex-desk-publish.yml's step \"Publish the tag only when every required platform is on it\" re-exits a gate's code without gate-exit.sh and without a COULD-NOT-RUN sentence, so a 3 arrives as a red that says only a number. Two unadopted-list entries no longer match a step and must come out: cortex-desk-mac.yml \"Everything the packaged app loads is in the app bundle\" and desktop-release.yml \"The updater manifest does not name a version the feed cannot serve\"."
-    },
-    "id-def-record": {
-      "owner": "this lane, to make the lint name a file, and the product that declares an unrecorded definition",
-      "reason": "One product declares a definition tools/release/id-def-baseline.json does not record, and lint-id-def-record.py failed without naming a file, so the failure cannot be attributed to the base. A finding a reader cannot attribute is a red that stays red: naming the file is this lane's first job."
-    },
-    "The gate rules live in one file, and a lane that keeps its own copy says so": {
-      "owner": "this lane",
-      "reason": "Six problems measured: a lane keeps its own copy of a gate rule instead of calling the shared one."
-    },
-    "pipe-status": {
-      "owner": "this lane",
-      "reason": "Frozen findings that are no longer in the tree: styled-eon-1100.yml:54, sentrix-228.yml:57, sentrix-220.yml:51, eon-android-build.yml:396, prism-desk-1045.yml:58, sentrix-226.yml:57 and more. The baseline may only shrink, so each GONE line is an entry to delete rather than a red to absorb."
-    },
-    "Every workflow file GitHub has to load parses, and every context it names is allowed there": {
-      "owner": "LUCID lane and the i18n lane",
-      "reason": "Four gating findings: i18n-route-fill.yml:153 names a property \"branch\" that is not in its input object type, and lucid-desktop-release.yml:78, :90 and :102 pass a bool to an \"announce\" input that lucid-build-win/linux/mac declare as string. A file GitHub will not load can land today. Fix the file or add a line to tools/ci/actionlint-baseline.json with the reason."
-    },
-    "A baseline entry names the defect, not the line it currently sits on": {
-      "owner": "this lane",
-      "reason": "Four baselines are not classified: tools/ci/gate-exit-unadopted.json, readback-baseline.json, release-atomicity.json and step-phases-unadopted.json. Each needs the question answered - does its key name the thing, or where the thing currently sits?"
-    },
-    "A gate row that can be wrong about what it checks is named, not counted as green": {
-      "owner": "this lane",
-      "reason": "9 new findings and 3 stale frozen entries. The frozen list may only shrink; a new row that can be wrong about what it checks fails the build, and 2 of the 9 were introduced since base f7426737c."
-    },
-    "Every workflow declares the token permissions it needs": {
-      "owner": "LIFT lane",
-      "reason": "lift-press-tests.yml declares no permissions, so it runs with whatever the repository default grants. Say what it needs: permissions: contents: read for a workflow that only reads."
-    },
-    "The download Worker's host is written once, and an empty variable stops the run": {
-      "owner": "DATUM lane",
-      "reason": "datum-hub.yml and page-vs-feed.yml read a shimmed datum-dl path but never reference vars.DL_WORKER_HOST, so a deploy from them can read the host from a literal or from nothing."
-    },
-    "A writing step uses a token the job may write with": {
-      "owner": "i18n lane and the pins lane",
-      "reason": "Three steps git push with the default token while the job declares no scope for it: i18n-route-fill.yml job fill step \"The filled packs go back to the repository that holds them\", and pins-follow-releases.yml job pins steps \"Commit what moved, and say what did not\" and its site-datum sibling."
-    },
-    "A Windows leg names the Windows it runs on": {
-      "owner": "the lane whose Windows job runs on a crashing image family, and this lane for the stale line",
-      "reason": "One Windows job runs on an image family the installer crashes on with 0xC0000005; windows-2022 is the one measured clean. One baseline line matches no job any more and is an entry to delete, because that list may only shrink."
-    },
-    "No job needs a job that does not exist, and the web deploy asks in the right order": {
-      "owner": "this lane",
-      "reason": "The gate's own harness fails: case ok - the feed was never dispatched, and the router was dispatched before it; case slow - expected 12 bounded reads and got 0, and a router that never caught up was not reported as COULD-NOT-MEASURE. 7 checks failed. A harness that cannot demonstrate the rule is not measuring the tree."
-    },
-    "Every dispatch asks whether a run is already waiting": {
-      "owner": "downloads/router lane",
-      "reason": "tools/release/router-deploy-resent.sh:104 dispatches a workflow without tools/release/dispatch.sh, so nothing asked whether a run was already waiting. Route it through dispatch.sh, or name the file in tools/ci/dispatch-baseline.json with a reason."
-    },
-    "No caller throws away a script's could-not-measure": {
-      "owner": "DATUM lane and the i18n lane",
-      "reason": "datum-hub.yml:672 flattens tools/release/publish-platforms.sh's exit 3 with `|| echo`, and i18n-source-gate.yml:117 flattens i18n-fallback-scan.mjs's exit 3 with `|| true`, so a run that measured nothing reads as a failure. Carry the code through (`|| rc=$?`) and branch on it."
-    },
-    "A step that reads the host after an upload waits for it": {
-      "owner": "Al-Hayat lane",
-      "reason": "alhayat-site-deploy.yml:146 job deploy step \"The live pointer is the one this run published\" waits but names no window, so the wait has no bound a reader can see."
-    },
-    "A workflow that exists is one every reader has heard of": {
-      "owner": "this lane",
-      "reason": "tools/ci/provenance-check.mjs names dw.yml and w.yml, which do not exist, and 3 readers cover a workflow family incompletely. Name the sibling too, name the family by glob, or record the omission in tools/ci/workflow-reader-exceptions.json with a reason."
-    },
-    "Every self-test in the tree runs, or the record says why it cannot": {
-      "owner": "this lane",
-      "reason": "18 scripts are unread and not named in the record: tools/android/gate-home.sh, tools/ci/fleet-verdicts.py, tools/ci/lint-asset-names-from-tags.py, tools/ci/lint-dispatch-through-guard.py and 14 more. Each needs a case or a recorded reason."
-    },
-    "A workflow that publishes a release calls the provenance guard": {
-      "owner": "every lane that publishes a release, and this lane for the gate",
-      "reason": "179 workflows can create or upload a release and never call tools/release/provenance-step.sh, so nothing says which commit built the bytes they publish. Measured on 2026-12-19: nur-android-v1.0.14 went public with no provenance line in its body, and the guard was not missing from the repository - it lived inside a publish job that had failed earlier, so the one release whose provenance mattered never reached it. The gate names each workflow and the line that publishes, and the number may only shrink."
-    }
+  "A baseline entry names the defect, not the line it currently sits on": {
+   "owner": "this lane",
+   "reason": "Four baselines are not classified: tools/ci/gate-exit-unadopted.json, readback-baseline.json, release-atomicity.json and step-phases-unadopted.json. Each needs the question answered - does its key name the thing, or where the thing currently sits?"
+  },
+  "A build pins the tree it builds": {
+   "owner": "DATUM, FORGE, AlMahdy, CORTEX and Nour lanes",
+   "reason": "Same-repo checkouts with no ref in workflows that build or ship: datum-hub.yml:145/185/232/577, forge-web-release.yml:51, workflow-hygiene.yml:331, alhayat-android-publish.yml:257, nsis-include-compiles.yml:40 and nur-apk-behind.yml:55. Pin with ref: ${{ github.sha }}, or write # builds-main: <reason> on the checkout if building the newest tree is the point."
+  },
+  "A job that only looks cannot change things": {
+   "owner": "LUCID, REDLINE, downloads/router, CORTEX and IDENT lanes",
+   "reason": "Jobs holding write scopes under names that do not say they write: lucid-build-linux.yml linux-feed, lucid-build-mac.yml mac-feed, lucid-build-win.yml win-feed, redline-desktop-release.yml:mac, router-deploy-resent.yml:resent, windows-updater-sweep.yml:sweep, dl-route-watch.yml:gate, fleet-credential-probe.yml:probe, fleet-signing-credential-probe.yml:sign-probe and stash-android-emu.yml:arm64-probe."
+  },
+  "A release guard can tell absent from unreadable": {
+   "owner": "every lane that creates a release, and this lane for the self-test",
+   "reason": "About a hundred create sites still write a release with a token that cannot tell absent from unreadable. Named examples: almahdy-android.yml job publish (github.token), android-icons-1.yml and the cortex-apk-*.yml family (secrets.GITHUB_TOKEN), majlis-rooms-sign.yml:173 and release-payload.yml:574 (a gh release view guard). Call tools/release/release-exists.sh instead - exit 0 exists, 4 absent, 3 could-not-read - and create only on 4."
+  },
+  "A step that reads the host after an upload waits for it": {
+   "owner": "Al-Hayat lane",
+   "reason": "alhayat-site-deploy.yml:146 job deploy step \"The live pointer is the one this run published\" waits but names no window, so the wait has no bound a reader can see."
+  },
+  "A workflow that exists is one every reader has heard of": {
+   "owner": "this lane",
+   "reason": "tools/ci/provenance-check.mjs names dw.yml and w.yml, which do not exist, and 3 readers cover a workflow family incompletely. Name the sibling too, name the family by glob, or record the omission in tools/ci/workflow-reader-exceptions.json with a reason."
+  },
+  "A workflow that publishes a release calls the provenance guard": {
+   "owner": "every lane that publishes a release, and this lane for the gate",
+   "reason": "179 workflows can create or upload a release and never call tools/release/provenance-step.sh, so nothing says which commit built the bytes they publish. Measured on 2026-12-19: nur-android-v1.0.14 went public with no provenance line in its body, and the guard was not missing from the repository - it lived inside a publish job that had failed earlier, so the one release whose provenance mattered never reached it. The gate names each workflow and the line that publishes, and the number may only shrink."
+  },
+  "A writing step uses a token the job may write with": {
+   "owner": "i18n lane and the pins lane",
+   "reason": "Three steps git push with the default token while the job declares no scope for it: i18n-route-fill.yml job fill step \"The filled packs go back to the repository that holds them\", and pins-follow-releases.yml job pins steps \"Commit what moved, and say what did not\" and its site-datum sibling."
+  },
+  "Every dispatch asks whether a run is already waiting": {
+   "owner": "downloads/router lane",
+   "reason": "tools/release/router-deploy-resent.sh:104 dispatches a workflow without tools/release/dispatch.sh, so nothing asked whether a run was already waiting. Route it through dispatch.sh, or name the file in tools/ci/dispatch-baseline.json with a reason."
+  },
+  "Every scheduled alarm nobody reads has run lately, and passed": {
+   "owner": "CORTEX, console, DATUM and downloads/router lanes",
+   "reason": "Five scheduled workflows whose newest verdict is a failure inside their own cadence: apk-behind-site.yml (2.8h ago, 4h cadence), console-drift.yml (1.5h, 24h), datum-dl-check.yml (1.6h, 24h), dl-route-watch.yml (0.4h, 24h) and door-reconcile.yml (6.1h, 6h). A red alarm nobody reads is the state this declaration exists to end."
+  },
+  "Every self-test in the tree runs, or the record says why it cannot": {
+   "owner": "this lane",
+   "reason": "18 scripts are unread and not named in the record: tools/android/gate-home.sh, tools/ci/fleet-verdicts.py, tools/ci/lint-asset-names-from-tags.py, tools/ci/lint-dispatch-through-guard.py and 14 more. Each needs a case or a recorded reason."
+  },
+  "Every workflow declares the token permissions it needs": {
+   "owner": "LIFT lane",
+   "reason": "lift-press-tests.yml declares no permissions, so it runs with whatever the repository default grants. Say what it needs: permissions: contents: read for a workflow that only reads."
+  },
+  "Every workflow file GitHub has to load parses, and every context it names is allowed there": {
+   "owner": "LUCID lane and the i18n lane",
+   "reason": "Four gating findings: i18n-route-fill.yml:153 names a property \"branch\" that is not in its input object type, and lucid-desktop-release.yml:78, :90 and :102 pass a bool to an \"announce\" input that lucid-build-win/linux/mac declare as string. A file GitHub will not load can land today. Fix the file or add a line to tools/ci/actionlint-baseline.json with the reason."
+  },
+  "No caller throws away a script's could-not-measure": {
+   "owner": "DATUM lane and the i18n lane",
+   "reason": "datum-hub.yml:672 flattens tools/release/publish-platforms.sh's exit 3 with `|| echo`, and i18n-source-gate.yml:117 flattens i18n-fallback-scan.mjs's exit 3 with `|| true`, so a run that measured nothing reads as a failure. Carry the code through (`|| rc=$?`) and branch on it."
+  },
+  "No job needs a job that does not exist, and the web deploy asks in the right order": {
+   "owner": "this lane",
+   "reason": "The gate's own harness fails: case ok - the feed was never dispatched, and the router was dispatched before it; case slow - expected 12 bounded reads and got 0, and a router that never caught up was not reported as COULD-NOT-MEASURE. 7 checks failed. A harness that cannot demonstrate the rule is not measuring the tree."
+  },
+  "The desktop shell's copy of the site is the site build": {
+   "owner": "CORTEX desktop lane",
+   "reason": "desktop version.json, index.html and sw.js must carry derived build vca7b152 for version 5.87.7 and do not. Fix with: node tools/release/desk-copy.mjs . --sync, which preserves desktop-only files and additive translations."
+  },
+  "The files this push changed, through the lints that read them": {
+   "owner": "LIFT lane",
+   "reason": "One job needs attention by name: lift-press-tests.yml::lift, which lift-press-tests.yml's own lints flag."
+  },
+  "The gate rules live in one file, and a lane that keeps its own copy says so": {
+   "owner": "this lane",
+   "reason": "Six problems measured: a lane keeps its own copy of a gate rule instead of calling the shared one."
+  },
+  "commit-lands": {
+   "owner": "AlMahdy lane",
+   "reason": "One step in 515 workflows read can go green without the commit landing: alhayat-android-publish.yml:499 stages evidence and never asserts it exists."
+  },
+  "gate-exit-adapter": {
+   "owner": "CORTEX desktop lane and this lane",
+   "reason": "cortex-desk-publish.yml's step \"Publish the tag only when every required platform is on it\" re-exits a gate's code without gate-exit.sh and without a COULD-NOT-RUN sentence, so a 3 arrives as a red that says only a number. Two unadopted-list entries no longer match a step and must come out: cortex-desk-mac.yml \"Everything the packaged app loads is in the app bundle\" and desktop-release.yml \"The updater manifest does not name a version the feed cannot serve\"."
+  },
+  "id-def-record": {
+   "owner": "this lane, to make the lint name a file, and the product that declares an unrecorded definition",
+   "reason": "One product declares a definition tools/release/id-def-baseline.json does not record, and lint-id-def-record.py failed without naming a file, so the failure cannot be attributed to the base. A finding a reader cannot attribute is a red that stays red: naming the file is this lane's first job."
+  },
+  "pin-wiring": {
+   "owner": "Al-Hayat Room, DATUM hub, fleet-signing, majlis and IDENT lanes",
+   "reason": "Five workflows restore a keystore and never compare what they sign to a recorded certificate: alhayat-room-android-publish, datum-hub, fleet-signing-credential-probe, majlis-rooms-release and majlis-rooms-sign (the last has no build step above it, so there is nothing for it to read)."
+  },
+  "pipefail-empty": {
+   "owner": "this lane, to name the file and route it",
+   "reason": "The gate reports one piped assignment that would kill the run on the empty case plus two introduced since the base, and its finding lines still name no file, so the first job is to make it name one - a finding a reader cannot attribute is a red that stays red."
+  },
+  "pipefail-pipes": {
+   "owner": "console, downloads/router, IDENT, Nour and PRISM lanes",
+   "reason": "Pipes into grep -q or head that fail on success under pipefail, in console-preserve-live.yml:60, dl-pages-functions-probe.yml:98, ident-android.yml:351/353/355/357, nur-publish-from-build.yml:80, nur-verse-continuity.yml:44 and prism-build-mac.yml:113."
   }
+ },
+ "why": "The full run's known reds, as declared debt. Before this record the hourly run wrote a red status on main's head for every red it found, and there were ten of them that had been red for a day with nobody reading: an alarm that is always red is an alarm nobody reads, which is the state this whole lane exists to end. So the measured red set is compared against this record on every run. Measured equal to the record: green with the count in the description, so green never reads as all clear. Something measured that is not here: red, naming it. Something here the run no longer shows: red, because a fix has to move the number rather than be absorbed by it. The identity is the job name as the caller run names it, with the calling job's prefix dropped - the same job keeps the same identity whether it runs inside the sweep or inside the full run."
 }
