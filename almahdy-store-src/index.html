@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<meta name="build" content="almahdy-1.0.31"><meta name="theme-color" content="#7a4a1c"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48"><link rel="icon" type="image/png" href="/favicon-32.png?v=almahdy-1.0.31" sizes="32x32"><link rel="icon" type="image/png" href="/favicon-16.png?v=almahdy-1.0.31" sizes="16x16"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=almahdy-1.0.31"><link rel="stylesheet" href="/fonts/fonts.css"><title>المهدي</title><meta name="application-name" content="المهدي"><meta name="apple-mobile-web-app-title" content="المهدي"><meta property="og:title" content="المهدي"><meta property="og:site_name" content="المهدي"><meta property="og:description" content="حسابات تشوينة المهدي"><meta name="description" content="حسابات تشوينة المهدي">
+<meta name="build" content="almahdy-1.0.38"><meta name="theme-color" content="#7a4a1c"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48"><link rel="icon" type="image/png" href="/favicon-32.png?v=almahdy-1.0.38" sizes="32x32"><link rel="icon" type="image/png" href="/favicon-16.png?v=almahdy-1.0.38" sizes="16x16"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=almahdy-1.0.38"><link rel="stylesheet" href="/fonts/fonts.css"><title>المهدي</title><meta name="application-name" content="المهدي"><meta name="apple-mobile-web-app-title" content="المهدي"><meta property="og:title" content="المهدي"><meta property="og:site_name" content="المهدي"><meta property="og:description" content="حسابات تشوينة المهدي"><meta name="description" content="حسابات تشوينة المهدي">
 <style>
 :root{--sa-t:env(safe-area-inset-top,0px);--sa-r:env(safe-area-inset-right,0px);--sa-b:env(safe-area-inset-bottom,0px);--sa-l:env(safe-area-inset-left,0px);--h:#7a4a1c;--hf:#fff;--bg:#f4efe8;--c:#fff;--t:#2b2118;--m:#85745f;--bd:#e5d9c8;--ac:#7a4a1c;--s:#f0e3cf;--g:#1f7a30;--r:#b33a2e;--r2:12px}
 body.t3{--h:#2e6b3f;--bg:#eef3ea;--ac:#2e6b3f;--s:#dce9d6;--bd:#cfdfc8;--m:#6a7f63;--t:#1c2b1d}
@@ -369,7 +369,7 @@ body.dk nav button.on{background-image:linear-gradient(135deg,var(--p0),color-mi
   }
 }catch(_){}})();
 </script>
-<header><span class="lg"><i id="lgi"><img src="/logo-hdr.png?v=almahdy-1.0.31" alt="" style="width:100%;height:100%;display:block;object-fit:contain"></i>المهدي</span><span id="st"></span></header>
+<header><span class="lg"><i id="lgi"><img src="/logo-hdr.png?v=almahdy-1.0.38" alt="" style="width:100%;height:100%;display:block;object-fit:contain"></i>المهدي</span><span id="st"></span></header>
 <div id="qb" role="alert"></div>
 <main id="m"></main><nav id="nav"></nav><div id="md"></div><div id="tst"></div><div id="pr" style="display:none"></div>
 <input id="pf" type="file" accept="image/*" multiple style="display:none" onchange="sendPhoto(this);this.value=''">
@@ -731,6 +731,13 @@ function shellReady(then){if(then)__shlThen.push(then);if(__shlDone)return;__shl
    try{asked=!!(window.AlmahdyProbe&&typeof window.AlmahdyProbe.cardPainted==='function')}catch(_){asked=false}
    if(asked){try{window.AlmahdyProbe.cardPainted()}catch(_){asked=false}}
    if(asked)setTimeout(function(){dropMark('ack-timeout')},400);else dropMark('page-frame-no-wrapper');
+   /* The wrapper is told the page has content HERE, on the paint, and not after the shell ack. The ack rides
+      the WebView's postVisualStateCallback, which on a loaded emulator answers ~290 ms after this line (run
+      50497351608: card painted at 803, wrapper's visual state at 1094), and the platform splash's exit was
+      still running when the gate looked 170 ms after the reveal it had been asked for at 1094. The mark
+      still drops on the wrapper's visual-state answer, so the order a person meets is unchanged - only the
+      moment the wrapper is told the page has content moves. */
+   signalReady();
    try{window.AlmahdyProbe.shell()}catch(_){}
    __shlFire();
    return}
@@ -751,7 +758,7 @@ function hideSpl(){netrep('data landed');if(window.__APPMODE){
  var done=false,go=function(){if(done)return;done=true;signalReady()};
  shellReady(go);setTimeout(go,1200);return}dropMark('browser-hideSpl');signalReady()}
 setTimeout(hideSpl,6000);
-function maybeWelcome(){try{if(!WEL_ON||!S||!S.me||DEMO)return;const k='mh_wel_'+S.me.id;if(localStorage.getItem(k)&&!QS.has('welcome'))return;if(!QS.has('welcome')&&!/مدير/.test(S.me.name||''))return;if(document.getElementById('wel'))return;const m=$('#m');m.insertAdjacentHTML('afterbegin',`<div class="wel" id="wel"><img class="wm" src="/icon-512.png?v=almahdy-1.0.31" width="64" height="64" alt="" draggable="false"><h2>أهلًا يا ${esc((S.wel&&S.wel.to)||S.me.name||'')}</h2><p>البرنامج ده اتعمل مخصوص عشانك، علشان حسابات التشوينة تبقى أسهل وأوضح.</p><p>أتمنى يعجبك ويفيدك.</p>${(S.wel&&S.wel.from)?`<div class="sg">${esc(S.wel.from)}</div>`:''}<button onclick="closeWel()">تمام</button></div>`)}catch(e){}}
+function maybeWelcome(){try{if(!WEL_ON||!S||!S.me||DEMO)return;const k='mh_wel_'+S.me.id;if(localStorage.getItem(k)&&!QS.has('welcome'))return;if(!QS.has('welcome')&&!/مدير/.test(S.me.name||''))return;if(document.getElementById('wel'))return;const m=$('#m');m.insertAdjacentHTML('afterbegin',`<div class="wel" id="wel"><img class="wm" src="/icon-512.png?v=almahdy-1.0.38" width="64" height="64" alt="" draggable="false"><h2>أهلًا يا ${esc((S.wel&&S.wel.to)||S.me.name||'')}</h2><p>البرنامج ده اتعمل مخصوص عشانك، علشان حسابات التشوينة تبقى أسهل وأوضح.</p><p>أتمنى يعجبك ويفيدك.</p>${(S.wel&&S.wel.from)?`<div class="sg">${esc(S.wel.from)}</div>`:''}<button onclick="closeWel()">تمام</button></div>`)}catch(e){}}
 function closeWel(){try{localStorage.setItem('mh_wel_'+S.me.id,'1')}catch(e){}const e=document.getElementById('wel');if(e)e.remove()}
 let IP=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();IP=e;if(S&&tab=='more')render()});
 const isApp=()=>!!window.__APPMODE||!!(window.AlmahdyProbe)||/Almahdy-Android\//.test(navigator.userAgent||'')||((window.matchMedia&&(matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches))||navigator.standalone);
@@ -832,7 +839,7 @@ const can=k=>S&&S.me.role=='admin'&&!!(S.me.perm&&S.me.perm[k]);
 const custN=id=>((S&&S.custs.find(x=>x.id==id))||{}).n||'نقدي';
 const adminTabsAll=[['home','home','الرئيسية',''],['sell','sell','بيع','sellinv'],['stock','stock','المخزن','stock'],['work','work','العمال','work'],['cust','cust','العملاء','cust'],['more','more','المزيد','']];
 const adminTabs=()=>adminTabsAll.filter(t=>!t[3]||(t[3]=='sellinv'?(can('sell')||can('daily')||can('tot')):can(t[3])));
-function nav(){const L=document.getElementById('lgi');if(L&&!L.innerHTML)L.innerHTML='<img src="/logo-hdr.png?v=almahdy-1.0.31" alt="" style="width:100%;height:100%;display:block;object-fit:contain">';const hh=document.querySelector('header').offsetHeight;document.body.style.setProperty('--hh',hh+'px');const T=S.me.role=='admin'?adminTabs():wTabs();$('#nav').innerHTML=T.map(t=>`<button class="${tab==t[0]?'on':''}" onclick="go('${t[0]}')"><b>${ic(t[1])}</b>${t[2]}</button>`).join('')}
+function nav(){const L=document.getElementById('lgi');if(L&&!L.innerHTML)L.innerHTML='<img src="/logo-hdr.png?v=almahdy-1.0.38" alt="" style="width:100%;height:100%;display:block;object-fit:contain">';const hh=document.querySelector('header').offsetHeight;document.body.style.setProperty('--hh',hh+'px');const T=S.me.role=='admin'?adminTabs():wTabs();$('#nav').innerHTML=T.map(t=>`<button class="${tab==t[0]?'on':''}" onclick="go('${t[0]}')"><b>${ic(t[1])}</b>${t[2]}</button>`).join('')}
 function go(t){tab=t;sel=null;invSel='';if(t=='sell')seg='new';if(t=='inv')seg='list';render();try{poll(0)}catch(e){}}
 function render(){if(!S)return;updSt();setTimeout(fitNav,0);applyTheme();if(tab=='inv'){tab='sell';seg='list'}if(S.me.role!='admin'&&!wTabs().some(t=>t[0]==tab))tab='mine';if(S.me.role=='admin'&&!adminTabs().some(t=>t[0]==tab)&&!((tab=='opn'||tab=='wher'||tab=='daily'||tab=='cashin'||tab=='cashout'||tab=='exps'||tab=='page'||tab=='count')&&(can('daily')||can('tot')||can('cust')||can('stock')||can('sell')))&&tab!='page'&&tab!='count')tab='home';nav();({home,inv,sell,stock,work,cust,more,mine,days,adv,stmt,note,daily,cashin,cashout,exps,opn,wher,page,count})[tab]();post()}
 (function(){function fit(){var h=(window.visualViewport&&visualViewport.height)||window.innerHeight;document.documentElement.style.setProperty('--vh',Math.round(h)+'px')}fit();addEventListener('resize',fit);addEventListener('orientationchange',fit);if(window.visualViewport){visualViewport.addEventListener('resize',fit)}})();
@@ -1037,12 +1044,25 @@ function bindName(raw,kind){try{
   if(n===q)eq.push(x);else if(n.indexOf(q)===0)pre.push(x)});
  if(eq.length===1)return {id:eq[0].id};
  if(eq.length>1)return {ids:eq.map(function(x){return x.id})};
- if(pre.length===1)return {id:pre[0].id};
+ if(pre.length===1)return {id:pre[0].id,pre:1};
  if(pre.length>1)return {ids:pre.map(function(x){return x.id})};
  return {}}catch(e){return {}}}
-function pickName(L){if(!L||!L.length)return {id:null,chips:null};const top=L[0],sec=L[1];
- if(top.s>=0.86)return {id:top.id,chips:null};
- if(top.s>=0.72&&(!sec||sec.s<=top.s*0.5))return {id:top.id,chips:null};
+/* الاسم مش نص حر: هو واحد من عملاء الدفتر، فالقراية اقتراح بيتقابل مع القايمة. أفضل مطابقة فوق
+   الحد بتتحط في الخانة (والباقي جنبها كأزرار، يغيّرها بدوسة واحدة لو غلطت)، وتحت الحد الخانة
+   بتفضل فاضية والقايمة بتتعرض. مفيش عميل بيتألّف، ومفيش اسم غريب بيعدّي من غير ما يتعرض.
+   الحد 0.80: على ورقة مطبوعة قرا «حسين عبد الله» بدل «حسن عبدالله» (0.87) و«محمد صالح» بدل
+   «أحمد صالح» (0.72 - تحت الحد، فبيتعرض مايتحطش). */
+const NAME_BIND=0.80;
+/* اسم متقطع: الخانة الضيقة بتقص الاسم، والمقصوص بادئة نظيفة لاسم واحد في الدفتر - «حسين عبد» بادئة
+   لـ«حسين عبدالله» ومش بادئة لحد تاني. البادئة اللي بتطابق أكتر من عميل مش مطابقة (دي الحالة اللي
+   بتسيب القايمة معروضة)، والبادئة اللي بتطابق عميل واحد بتتحط مع علامة إن الاسم متقطع في الورقة. */
+function prefixPick(t){try{const t2=nrmAr(t);if(t2.length<3)return null;
+ const hits=((S&&S.custs)||[]).filter(function(c){const c2=nrmAr(c.n);return c2&&c2!=t2&&c2.indexOf(t2)===0});
+ return hits.length==1?hits[0]:null}catch(e){return null}}
+function pickName(L){if(!L||!L.length)return {id:null,chips:null};
+ const top=L[0];const rest=L.slice(1);
+ if(top.s>=NAME_BIND)return {id:top.id,chips:rest.length?rest:null};
+ if(top.s>=0.60){const pf=prefixPick(top.n);if(pf)return {id:pf.id,chips:null,pre:1}}
  if(L.length>1)return {id:null,chips:L};
  return {id:null,chips:null}}
 function nameCands(nm,kind){const out=[];if(!nrmAr(nm))return out;
@@ -1221,12 +1241,39 @@ let pvn='';const NR=rows.map(r=>{let nm=nameFixG(arOk(r.name));if(!nm)nm=pvn;pvn
   const tk=qq.split(/\s+/).filter(Boolean);
   if(!g&&tk.length<2&&nrmAr(qq)!==nrmAr(itx?itx.n:''))return {id:'',g:0};
   return {id:id,g:g}})();
- return ({t:{sale:'sale',payment:'payment',stock_in:'in',adv:'adv',pay:'pay'}[r.type]||'sale',nm,item:String(r.item||''),it:IR.id,gi:IR.g,ci,wi,cc,wc,q:'',p:0,a:0,amD:0,ln:Math.max(0,Math.min(500,parseInt(r.line,10)||0)),note:String(r.note||'')})});
+ /* الكمية: قارئ الموبايل بقى بيقرا خانتها من الصورة (قصّ الخانة على سطرها، والبصمة بترفض لما
+    تكون مش واثقة)، فالرقم اللي جه منه بيتحط في السطر - ده رقم اتقرا، مش رقم اتخمّن. قارئ السحابة
+    سايبه زي ما هو: خانته فاضية، لأنه بيتألّف في الأرقام (قرا ٥٠٠ كـ٥٠٠٠ و٣٥٠ كـ٣٥٠٠). السعر عمره
+    ما بيتحط من القارئ في الحالتين. */
+ const qRead=(READSRC=='local'&&r.qty>0)?r.qty:'';
+ const PKN=(function(){try{return pickName(nameCands(nm,'c'))}catch(e){return {}}})();
+ /* الخانة اللي جنبها «دفع» مش بيع. الورقة بتكتب دفع/دفعة/سداد في خانة الملاحظة، والقارئ كان بياخد كل
+    سطر على إنه صادر للعميل — يعني اللي دفع كان بيتحسب عليه ٥ شكاير زيادة، ودفعته ماتتسجلش خالص. الحساب
+    ده هو اللي بيتنظر فيه الأول، فالسطر اللي ملاحظته كلمة دفع بيتحوّل لنوع «دفعة من عميل» اللي التطبيق
+    عنده أصلاً، والرقم اللي في خانة الكمية مابيتحولش لفلوس: الخانة بتفضل فاضية وهو بيكتب المبلغ.
+    مفيش رقم بيتخمّن، ومفيش سطر بيتحسب على حسابه من غير ما يعدّي على عينه. «نقل» و«شكارة» كلام على
+    السطر ومابيغيّروش نوعه — شكارة وحدة قياس، ونقل ملاحظة. */
+ const noteTxt=String(r.note||'').trim();
+ const isPay=READSRC=='local'&&/(^|\s)(دفع|دفعة|دفعه|سداد|سدد)($|\s)/.test(noteTxt);
+ return ({t:isPay?'payment':({sale:'sale',payment:'payment',stock_in:'in',adv:'adv',pay:'pay'}[r.type]||'sale'),nm,item:String(r.item||''),it:IR.id,gi:IR.g,ci,wi,cc,wc,pre:(PKN&&PKN.pre)?1:0,q:isPay?'':qRead,p:0,a:0,amD:0,qh:(isPay&&r.qty>0)?r.qty:'',ln:Math.max(0,Math.min(500,parseInt(r.line,10)||0)),note:noteTxt})});
 try{if(LASTRT&&NR.some(function(r){return !r.nm||!r.ci||!r.wi})){const NX=namesFromText(LASTRT);NR.forEach(function(r,i){const g=NX[i]||{};
   if(!r.nm&&g.nm){r.nm=nameFixG(g.nm);const PK=pickName(nameCands(g.nm,'c'));if(PK.id)r.ci=PK.id;else if(PK.chips)r.cc=PK.chips}
   if(!r.wi&&g.wk){const PK2=pickName(nameCands(g.wk,'w'));if(PK2.id)r.wi=PK2.id;else if(PK2.chips)r.wc=PK2.chips}})}}catch(e){}
-const placed=[],lost=[],seen={};
- NR.forEach(function(r){if(r.ln>0&&!seen[r.ln]){seen[r.ln]=1;placed.push(r)}else lost.push(r)});
+/* السطر اللي القارئ مالقاش له رقم سطر كان بيتحط في الكارت اللي تحت («مش عارف مكانها») ومش بيتحسب
+   ومش بيتسجل. قارئ الموبايل (tesseract على الجهاز) عمره ما بيرجّع رقم سطر: هو بيمشي على الورقة من
+   فوق لتحت، فترتيبه هو ترتيب الورقة. فكل سطر من قارئ الموبايل كان بيتحوّل لكارت تحت - قِسْ على ورقة
+   مطبوعة نظيفة فيها 6 سطور: 0 سطور على الشيت و6 أسماء في الكارت. القاعدة اللي بتمنع تكرار السطر
+   موجودة عشان القارئ السحابي بيكرر السطر نفسه مرتين؛ القارئ اللي بيرقّم سطوره بيفضل تحت نفس القاعدة،
+   واللي مابيرقّمهاش بيتحط بترتيب الورقة. */
+ const localOrder=(READSRC=='local')&&!NR.some(function(r){return r.ln>0});
+ const placed=[],lost=[],seen={};
+ NR.forEach(function(r){
+  if(localOrder&&(r.nm||r.it||String(r.note||'').trim())){
+   /* سطر التوقيع مش سطر شغل: القارئ بيقرا «توقيع المسؤول» و«توقيع المستلم» كاسم وعامل. بيفضل في
+      الكارت اللي تحت (مش بيتمسح) عشان مايتحوّلش لسطر بيع. */
+   if(/^\s*توقيع/.test(String(r.nm||''))){lost.push(r);return}
+   placed.push(r);return}
+  if(r.ln>0&&!seen[r.ln]){seen[r.ln]=1;placed.push(r)}else lost.push(r)});
  SR=(append&&SR.length)?SR.concat(placed):placed;
  if(!append)SRX=[];SRX=SRX.concat(lost);
  if(!append)SRF=0;SRF+=placed.length;
@@ -1353,7 +1400,7 @@ function balStrip(){try{const ids=[];(SR||[]).forEach(function(r){if(r&&r.ci&&r.
  return h}catch(e){return ''}}
 let PW='';/* العامل اللي مكتوب على الورقة كلها، بيتوزع على السطور وبيتغيّر في سطر واحد لو لزم */
 function pageWorker(v){PW=v||'';SR.forEach(function(r){r.wi=PW});showScan()}
-function showScan(){applyNames();setTimeout(function(){for(var i=0;i<SR.length;i++)try{srName(i)}catch(e){}},0);modal(`<h3>${ic('doc',18)} راجع الأسماء والأصناف</h3><div class="mut">ده تقدير  وممكن يغلط. راجع وعدّل كل سطر، ومافيش حاجة بتتحفظ غير لما تدوس "اعتمد" على السطر نفسه. الاسم اللي مش موجود عندك بيبقى لونه أحمر، لازم تختار له عميل أو تعمله جديد.</div>${balStrip()}<div class="row" style="margin-top:8px;align-items:center;gap:8px"><span class="mut" style="flex:0 0 auto;font-size:12.5px">العامل على الورقة</span><select class="pw" onchange="pageWorker(this.value)" style="flex:1;min-width:0"><option value="">مفيش عامل مكتوب</option>${(S.workers||[]).map(w=>`<option value="${w.id}" ${PW==w.id?'selected':''}>${esc(w.n)}</option>`).join('')}</select></div><div class="mut" style="margin-top:6px;color:#b26a00;font-weight:700;line-height:1.8">القارئ بيساعدك في الأسماء والأصناف بس. الورقة فيها الكمية، وإحنا مش بنقراها — اكتبها بإيدك في كل سطر. السعر من قايمة الأسعار، مش من الورقة.</div>${mmBanner(SR)}<div class="row" style="margin-top:8px"><input id="shtot" type="number" inputmode="decimal" placeholder="إجمالي الورقة (اللي مكتوب في آخرها)" oninput="sheetDiff()"></div><div id="shdf" style="display:none;margin-top:6px;font-size:15px;line-height:1.7;display:none"></div><div class="mut" style="margin-top:6px">الترتيب زي الورقة: <b>الشغل</b> ← <b>العميل</b> ← <b>العامل</b> (اللي وصّل الشغل للعميل).</div><div class="mut" style="margin-top:8px">لقيت <b>${arC(Math.max(SRF,SR.length),'سطر','سطرين','سطور')}</b>. ${Math.max(SRF,SR.length)-SR.length>0?`واعتمدت <b>${Math.max(SRF,SR.length)-SR.length}</b> منهم، وفاضل <b>${SR.length}</b>`:'ومفيش سطر منهم اتعتمد لسه — كل سطر بيتحفظ لما تدوس «اعتمد» عليه.'}</div>${(function(){if(!(PSUM>0))return "";const s=mmSum(SR);if(!(s>0))return "";return '<div class="mut" style="margin-top:4px">إجمالي الورقة <b>'+f(PSUM)+'</b> · مجموع السطور <b>'+f(s)+'</b></div>'})()}<div style="margin-top:10px">${SR.map((r,i)=>scanRow(r,i)).join('')||'<div class="mut">خلصت كل السطور</div>'}</div>${SR.length?'<button class="btn g" style="margin-top:10px" onclick="scanAllAsk()">اعتماد السطور الجاهزة</button>':""}${(SRX&&SRX.length)?`<div class="card" style="margin-top:10px;border-color:var(--r)"><b style="color:var(--r)">سطور القارئ جابها ومش عارف مكانها (${SRX.length})</b><div class="mut" style="line-height:1.9;margin-top:4px">مش هتتحسب ومش هتتسجل. بص عليها: لو فيها سطر من الورقة، حطّه سطر بإيدك.</div>${SRX.map(function(x,i){return '<div class="item"><div>'+esc(String(x.nm||'—'))+' · '+esc(String(x.item||''))+'</div><div class="mut">'+esc(String(x.note||''))+'</div><div class="row" style="margin-top:4px"><button class="btn s o" style="flex:0 0 auto;width:auto;padding:4px 10px" onclick="srTakeLost('+i+')">حطّه سطر</button><button class="btn s o" style="flex:0 0 auto;width:auto;padding:4px 10px" onclick="SRX.splice('+i+',1);showScan()">امسحه</button></div></div>'}).join('')}</div>`:''}${(function(){const U=unreadLines();return U.length?`<div class="card" style="margin-top:10px"><b>سطور في الورقة مش متحسبة (${U.length})</b><div class="mut" style="margin-top:4px">اتقريت بس مش دخلت في أي خانة. راجعها وضيف اللي فيها بإيدك.</div>${U.map(function(u){return `<div style="margin-top:6px;padding:9px 11px;border-radius:10px;background:var(--s);font-size:14px">${esc(u)}</div>`}).join('')}</div>`:''})()}<div class="row" style="margin-top:8px"><button class="btn g" style="flex:1" onclick="moreShots('paper')">＋ صورة كمان</button><button class="btn o" style="flex:0 0 96px" onclick="modal()">قفل</button></div>`);srAll()}
+function showScan(){applyNames();setTimeout(function(){for(var i=0;i<SR.length;i++)try{srName(i)}catch(e){}},0);modal(`<h3>${ic('doc',18)} راجع الأسماء والأصناف</h3><div class="mut">ده تقدير  وممكن يغلط. راجع وعدّل كل سطر، ومافيش حاجة بتتحفظ غير لما تدوس "اعتمد" على السطر نفسه. الاسم اللي مش موجود عندك بيبقى لونه أحمر، لازم تختار له عميل أو تعمله جديد.</div>${balStrip()}<div class="row" style="margin-top:8px;align-items:center;gap:8px"><span class="mut" style="flex:0 0 auto;font-size:12.5px">العامل على الورقة</span><select class="pw" onchange="pageWorker(this.value)" style="flex:1;min-width:0"><option value="">مفيش عامل مكتوب</option>${(S.workers||[]).map(w=>`<option value="${w.id}" ${PW==w.id?'selected':''}>${esc(w.n)}</option>`).join('')}</select></div><div class="mut" style="margin-top:6px;color:#b26a00;font-weight:700;line-height:1.8">${(function(){const nQ=SR.filter(function(r){return +r.q>0}).length;if(!nQ)return 'القارئ بيساعدك في الأسماء والأصناف بس. الورقة فيها الكمية، وإحنا مش بنقراها — اكتبها بإيدك في كل سطر. السعر من قايمة الأسعار، مش من الورقة.';return 'القارئ قرا الكمية في '+nQ+' سطر من '+SR.length+' — راجعها قبل ما تعتمد، ولو خانة فاضية اكتبها بإيدك. السعر من قايمة الأسعار، مش من الورقة.'})()}</div>${mmBanner(SR)}<div class="row" style="margin-top:8px"><input id="shtot" type="number" inputmode="decimal" placeholder="إجمالي الورقة (اللي مكتوب في آخرها)" oninput="sheetDiff()"></div><div id="shdf" style="display:none;margin-top:6px;font-size:15px;line-height:1.7;display:none"></div><div class="mut" style="margin-top:6px">الترتيب زي الورقة: <b>الشغل</b> ← <b>العميل</b> ← <b>العامل</b> (اللي وصّل الشغل للعميل).</div><div class="mut" style="margin-top:8px">لقيت <b>${arC(Math.max(SRF,SR.length),'سطر','سطرين','سطور')}</b>. ${Math.max(SRF,SR.length)-SR.length>0?`واعتمدت <b>${Math.max(SRF,SR.length)-SR.length}</b> منهم، وفاضل <b>${SR.length}</b>`:'ومفيش سطر منهم اتعتمد لسه — كل سطر بيتحفظ لما تدوس «اعتمد» عليه.'}</div>${(function(){if(!(PSUM>0))return "";const s=mmSum(SR);if(!(s>0))return "";return '<div class="mut" style="margin-top:4px">إجمالي الورقة <b>'+f(PSUM)+'</b> · مجموع السطور <b>'+f(s)+'</b></div>'})()}<div style="margin-top:10px">${SR.map((r,i)=>scanRow(r,i)).join('')||'<div class="mut">خلصت كل السطور</div>'}</div>${SR.length?'<button class="btn g" style="margin-top:10px" onclick="scanAllAsk()">اعتماد السطور الجاهزة</button>':""}${(SRX&&SRX.length)?`<div class="card" style="margin-top:10px;border-color:var(--r)"><b style="color:var(--r)">سطور القارئ جابها ومش عارف مكانها (${SRX.length})</b><div class="mut" style="line-height:1.9;margin-top:4px">مش هتتحسب ومش هتتسجل. بص عليها: لو فيها سطر من الورقة، حطّه سطر بإيدك.</div>${SRX.map(function(x,i){return '<div class="item"><div>'+esc(String(x.nm||'—'))+' · '+esc(String(x.item||''))+'</div><div class="mut">'+esc(String(x.note||''))+'</div><div class="row" style="margin-top:4px"><button class="btn s o" style="flex:0 0 auto;width:auto;padding:4px 10px" onclick="srTakeLost('+i+')">حطّه سطر</button><button class="btn s o" style="flex:0 0 auto;width:auto;padding:4px 10px" onclick="SRX.splice('+i+',1);showScan()">امسحه</button></div></div>'}).join('')}</div>`:''}${(function(){const U=unreadLines();return U.length?`<div class="card" style="margin-top:10px"><b>سطور في الورقة مش متحسبة (${U.length})</b><div class="mut" style="margin-top:4px">اتقريت بس مش دخلت في أي خانة. راجعها وضيف اللي فيها بإيدك.</div>${U.map(function(u){return `<div style="margin-top:6px;padding:9px 11px;border-radius:10px;background:var(--s);font-size:14px">${esc(u)}</div>`}).join('')}</div>`:''})()}<div class="row" style="margin-top:8px"><button class="btn g" style="flex:1" onclick="moreShots('paper')">＋ صورة كمان</button><button class="btn o" style="flex:0 0 96px" onclick="modal()">قفل</button></div>`);srAll()}
 /* الاسم زي ما هو، والوحدة بعديه. dN بيقلب الترتيب (طن أسود) وده بيتقري غلط. */
 const dN2=(n,u)=>{n=String(n||'');const hasS=/شكارة|شيكارة/.test(n),hasT=/\(طن\)/.test(n);
  const un=u||(hasS?'شكارة':hasT?'طن':'');
@@ -1416,7 +1463,7 @@ function srName(i){const el=$('#sr'+i),box=$('#nsg'+i);if(!el||!box)return;
  const inp=el.querySelector('.snm'),q=inp.value.trim(),b=bindName(q,'c');
  if(b.ids){box.innerHTML=b.ids.map(function(id){const x=(S.custs||[]).find(function(c){return c.id==id})||{};return '<button class="btn s o" style="flex:0 0 auto" onclick="srPick('+i+',\'c\',\''+id+'\')">'+esc(x.n||'')+'</button>'}).join('');inp.style.color='';return}
  if(b.id){const x=(S.custs||[]).find(function(c){return c.id==b.id})||{};
-  box.innerHTML=(SRC=='photo'?'<div class="mut" style="font-size:12px;opacity:.85">الاسم مقترح من القراية — راجع إنه صح</div>':'')+'<div class="mut" style="color:var(--g);font-weight:700;font-size:12.5px;line-height:1.7">مطابق لعميل في الدفتر: '+esc(x.n||'')+'</div>';inp.style.color='';return}
+  box.innerHTML=(SRC=='photo'?'<div class="mut" style="font-size:12px;opacity:.85">الاسم مقترح من القراية — راجع إنه صح</div>':'')+(b.pre?'<div class="mut" style="color:#b26a00;font-weight:700;font-size:12.5px;line-height:1.7">الاسم متقطع في الورقة — كمّله واتطابق مع عميل واحد في الدفتر</div>':'')+'<div class="mut" style="color:var(--g);font-weight:700;font-size:12.5px;line-height:1.7">مطابق لعميل في الدفتر: '+esc(x.n||'')+'</div>';inp.style.color='';return}
  box.innerHTML=q?'<div class="mut" style="color:var(--r);font-weight:700;font-size:12.5px;line-height:1.7">الاسم ده مش في الدفتر — اختار عميل من القايمة أو اعمله جديد</div>':'';
  inp.style.color=q?'var(--r)':''}
 function srItem(i){const el=$('#sr'+i);if(!el)return;const si=el.querySelector('.si'),sp=el.querySelector('.sp');
@@ -1452,7 +1499,7 @@ ${r.gi?'<div class="mut gs" style="color:#b26a00;font-weight:700;font-size:12.5p
 <div class="mut lb" data-f="sale">حالة السطر</div>
 <div class="row" data-f="sale"><select class="ss" onchange="srT(${i})">${ST.map(x=>`<option value="${x[0]}" ${ss0==x[0]?'selected':''}>${x[1]}</option>`).join('')}</select><div class="mut" style="align-self:center;font-size:12px">مقفول = لما تعتمده هيتحسب ويتخصم من المخزن</div></div>
 <div class="mut lb" data-f="sale">المدفوع مع البيع (لو دفع حاجة وقتها — اختياري)</div><div class="mut lb" data-f="payment,adv,pay">المبلغ</div>
-<div class="row" data-f="sale,payment,adv,pay"><input class="sa" type="number" inputmode="decimal" placeholder="المبلغ" oninput="srT(${i})" value="${r.a||''}"></div>
+<div class="row" data-f="sale,payment,adv,pay"><input class="sa" type="number" inputmode="decimal" placeholder="المبلغ" oninput="srT(${i})" value="${r.a||''}"></div>${(r.t=='payment'&&r.qh>0)?`<div class="mut" style="margin-top:2px">الرقم اللي في الورقة: <b>${esc(f(r.qh))}</b> — ده اللي مكتوب جنب الاسم، اكتب المبلغ اللي اتدفع فعلاً</div>`:''}
 <div class="mut aml" data-f="sale" style="margin:2px 0;font-size:12.5px;line-height:1.7"></div><div class="mut sk" data-f="sale" style="margin:4px 0"></div>
 ${r.note?`<div class="mut lb">ملاحظة</div><div class="row"><input class="snt" placeholder="الملاحظة اللي على السطر" value="${esc(r.note)}" oninput="srT(${i})"></div>`:''}
 <div class="row"><button class="btn s g" onclick="scanOk(${i})">اعتمد</button><button class="btn s o srx" data-i="${i}" style="${((+r.q>0)||(+r.p>0)||(+r.a>0))?'':'display:none'}" onclick="SR.splice(${i},1);showScan()">×</button></div></div>`}
@@ -1903,13 +1950,14 @@ function inkRowBand(im,cy){
    العميل الصح من نفسه. مفيش تخمين: لو أقرب عميل بعيد، الاسم بيفضل زي ما اتقرا. */
 function custNorm(t){return String(t||'').replace(/[\u064B-\u0652\u0640]/g,'').replace(/\s+/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/^ال/,'')}
 function custLev(a,b){const m=a.length,n=b.length;if(!m||!n)return Math.max(m,n);let p=new Array(n+1);for(let j=0;j<=n;j++)p[j]=j;for(let i=1;i<=m;i++){let cur=[i];for(let j=1;j<=n;j++){cur[j]=Math.min(p[j]+1,cur[j-1]+1,p[j-1]+(a[i-1]==b[j-1]?0:1))}p=cur}return p[n]}
-function nameFixG(t){try{const m=custMatchG(t);if(m&&m.n)return m.n}catch(e){}return t}
+function nameFixG(t){try{const L=nameCands(t,'c');const pk=pickName(L);
+ if(pk.id){const c=(S.custs||[]).filter(function(x){return x.id==pk.id})[0];if(c&&c.n)return c.n}}catch(e){}return t}
 function custMatchG(t){try{const t2=custNorm(t);if(t2.length<4)return null;let best=null,bs=0,b2=0;((S&&S.custs)||[]).forEach(function(c){const c2=custNorm(c.n);if(!c2)return;const d=custLev(t2,c2);const sc=1-d/Math.max(t2.length,c2.length);if(sc>bs){b2=bs;bs=sc;best=c}else if(sc>b2){b2=sc}});if(best&&bs>=0.8&&bs-b2>=0.1)return best}catch(e){}return null}
 /* ===== تجميع الورقة المطبوعة: صفوف وخطوط وأعمدة، والأدوار من عنوان كل عمود =====
    الحبر على الورقة بيتقري كلمات، والكلمات بتتجمع في صفوف (بالارتفاع) وفي أعمدة (بالعرض)،
    وبعدين خانة كل صف بتتاخد من العمود اللي فوقها. مفيش هنا أي قص بالارتفاع: مرة اتقصت كلمة
    "محمد" من آخر صف لأن ارتفاعها في القراية كان 8 والوسيط 18، والكلمة كانت مقروءة صح. */
-function ocrGeo(tsv,W,H){
+async function ocrGeo(tsv,W,H,im){
  const ALL=tsvWords(tsv); if(!ALL.length)return null;
  const ws=ALL.filter(function(p){return p.h>0&&(p.w/p.h)<8});
  if(ws.length<6)return null;
@@ -1929,20 +1977,95 @@ function ocrGeo(tsv,W,H){
   if(inC.some(function(p){return /الاسم/.test(p.t)}))return 'name';
   if(inC.some(function(p){return /الصنف/.test(p.t)}))return 'item';
   if(inC.some(function(p){return /العامل/.test(p.t)}))return 'worker';
+  /* خانة الملاحظة كانت بتتقرا كلام وبتترمي: الدور مكانش معرّف أصلاً، فالسطر اللي مكتوب جنبه «دفع»
+     كان بيوصل من غير ملاحظته، وبيتحسب بيع. الدور بقى معروف والملاحظة بتوصل مع السطر. */
+  if(inC.some(function(p){return /ملاحظ|ملحوظ|البيان/.test(p.t)}))return 'note';
   if(inC.some(function(p){return /الكمية/.test(p.t)}))return 'qty';
   if(inC.some(function(p){return /السعر/.test(p.t)}))return 'price';
   return ''});
+ /* أدوار الأعمدة من كلمات العنوان نفسها: كل كلمة عنوان بتحدد عمودها بحدودها على الورقة. العناقيد
+    (تجميع كل الكلمات بالعرض) بتتلخبط أول ما الورقة يزيد فيها عمود - على ورقة بخمسة أعمدة اسم العميل
+    ابتلع نص الصنف والأرقام رجعت صفر. الكلمة اللي فوق العمود مكانها ثابت، فبتدي الحدود الصح.
+    الأعمدة اللي مالهاش عنوان بتاخد الحد اللي بين عمودين معروفين، والكلمة بتتحسب على أقرب مركز. */
+ if(hi>=0){
+  /* كلمات العنوان من الصف اللي فيه العنوان ومن الصفين اللي حواليه: على ورقة ضيقة عنوان عمود زي
+     «العامل» بيقع في شريط سطر تاني، والعمود كان بيتشال من الحساب كله. وبعد التجميع، دور واحد =
+     عمود واحد، وبنتجاهل التكرار. */
+  const Hraw=[].concat(rows[Math.max(0,hi-1)]?rows[Math.max(0,hi-1)].words:[],rows[hi].words,
+    rows[hi+1]?rows[hi+1].words:[]);
+  const H=(function(){const seen={},o=[];Hraw.forEach(function(w){
+    const k=(function(t){if(/اسم/.test(t))return 'name';if(/صنف/.test(t))return 'item';
+     if(/عامل/.test(t))return 'worker';if(/كمي/.test(t))return 'qty';if(/سعر/.test(t))return 'price';
+     if(/ملاحظ|ملحوظ|بيان/.test(t))return 'note';return ''})(w.t);
+    if(!k)return;if(seen[k]){if(w.w>(seen[k].w||0)){o[o.indexOf(seen[k])]=w;seen[k]=w}return}
+    seen[k]=w;o.push(w)});
+   return o.sort(function(a,b){return a.cx-b.cx})})();
+  /* «ال» التعريف مش شرط: على ورقة ضيقة القارئ بيرجّع «عامل» و«كمية» من غيرها، والعمود كان بيتشال
+     خالص - وعمود العامل اللي اختفى ده اللي خلّى عمود الملاحظة يبتلع نصه («شكارة عامل 1»). */
+  const rl=function(t){if(/اسم/.test(t))return 'name';if(/صنف/.test(t))return 'item';
+   if(/عامل/.test(t))return 'worker';if(/كمي/.test(t))return 'qty';if(/سعر/.test(t))return 'price';
+   if(/ملاحظ|ملحوظ|بيان/.test(t))return 'note';return ''};
+  const hc=H.filter(function(w){return rl(w.t)});
+  if(hc.length>=2){
+   const W2=W||1200;
+   const built=hc.map(function(w,i){
+    const prev=hc[i-1],next=hc[i+1];
+    const l=prev?Math.round((prev.x0+prev.w+w.x0)/2):0;
+    const r=next?Math.round((w.x0+w.w+next.x0)/2):W2;
+    return {k:rl(w.t),l:l,r:r,cx:Math.round(w.x0+w.w/2),minx:w.x0,maxx:w.x0+w.w};
+   });
+   /* عمود الاسم هو آخر عمود على اليمين، فحدّه اليمين هو حرف الورقة: الحد اللي بينه وبين العمود
+      اللي جنبه كان بيقص الاسم («حسن عبدالله» رجع «حسين عبد»). */
+   for(let i=0;i<built.length;i++){
+    if(built[i].k=='name'){built[i].r=W2}
+    role[i]=built[i].k;cols[i]={cx:built[i].cx,minx:built[i].minx,maxx:built[i].maxx,l:built[i].l,r:built[i].r}}
+   cols.length=built.length;role.length=built.length;
+  }
+ }
  const data=hi>=0?rows.slice(hi+1):rows;
- const cell=function(r,c){const sel=r.words.filter(function(p){return p.cx>=c.minx-25&&p.cx<=c.maxx+25});
+ /* الخانة بتتاخد من حدود العمود (l..r) اللي جاية من كلمة عنوانه ومنتصف المسافة للعمود اللي جنبه،
+    مش من عرض كلمة العنوان نفسها: «الاسم» كلمة قصيرة، والفلتر كان بياخد الكلمات اللي مركزها جوّه
+    عرض الكلمة ±25 بكسل بس - فاسم طويل زي «حسن عبدالله» كان بيتقص لـ«حسين عبد» والكارت كان يقول
+    إن الاسم مش في الدفتر وهو في الدفتر ومكتوب صح. */
+ const cell=function(r,c){const l=(c.l!=null?c.l:c.minx-25),rr=(c.r!=null?c.r:c.maxx+25);
+  const sel=r.words.filter(function(p){return p.cx>=l&&p.cx<=rr});
   return sel.sort(function(a,b){return b.cx-a.cx}).map(function(p){return p.t}).join(' ').trim()};
+ /* عمود الكمية: الكلمات اللي في السطر مابتجيبش الأرقام العربية خالص (العمود كله غايب من نص
+    القراءة)، لكن الخانة لوحدها بتتقرا صح: قصّ الخانة على قد سطرها وقراءتها لوحدها رجّعت ٢→2 و١٠→10
+    و٢٠→20 و٥→5 و١٢→12 على ورقة مطبوعة. فبنقرا الخانة من الصورة، وبناخد الرقم بس لو البصمة قالت
+    إنها واثقة (tmCell بيرجّع v>0 أو لا شيء) — خانة مش متأكد منها تفضل فاضية والعلامة بتاعتها ظاهرة،
+    ومفيش رقم بيتخمّن. */
+ /* نطاق خانة الكمية من كلمة عنوانها نفسها، مش من عنقود الكلمات: العنقود بيتغيّر لما الأعمدة تزيد
+    (لما ضفنا قراية عمود الملاحظة، الأرقام رجعت صفر لأن العنقود اللي اتسمّى qty بقى عمود تاني).
+    كلمة «الكمية» مكانها ثابت على الورقة، فحدودها هي حدود الخانة. */
+ let qb=null;
+ if(hi>=0){
+  const hw=rows[hi].words.filter(function(p){return /الكمية/.test(p.t)})[0];
+  if(hw)qb={x0:Math.max(0,hw.x0-34),x1:hw.x0+hw.w+34};
+ }
+ if(!qb)cols.forEach(function(c,i){if(role[i]=='qty')qb={x0:Math.max(0,c.minx-28),x1:c.maxx+28}});
  const out=[];
- data.forEach(function(r){const o={};
+ for(const r of data){const o={};
   cols.forEach(function(c,i){const k=role[i];if(k&&k!='qty'&&k!='price')o[k]=cell(r,c)});
   const nm=String(o.name||'').trim(),it=String(o.item||'').trim(),wk=String(o.worker||'').trim();
-  if(!nm&&!it)return;
-  out.push({type:'sale',name:nm,worker:wk,item:it,qty:null,price:null,note:''})});
- if(out.length<2)return null;
- return JSON.stringify({kind:'paper',rows:out});
+  /* سطر التوقيع آخر الورقة مش سطر شغل: «توقيع المسؤول / توقيع المستلم» بياخد أعمدة الاسم والصنف
+     والملاحظة، وكان بيوصل كسطر بيع على عمود حقيقي. بيتشال هنا. */
+  if(/توقيع|طبع بتاريخ|طُبع|المهدي/.test(nm+it+String(o.note||'')+wk))continue;
+  if(!nm&&!it)continue;
+  let q=null;
+  if(qb&&im){
+   const y0=Math.min.apply(null,r.words.map(function(p){return p.y0}))-8;
+   const y1=Math.max.apply(null,r.words.map(function(p){return p.y0+p.h}))+8;
+   try{const tv=await tmCell(im,{x0:qb.x0,x1:qb.x1,y0:y0,y1:y1});if(tv&&tv.v>0)q=tv.v}catch(e){}
+  }
+  /* ملاحظة من غير حرف عربي مش ملاحظة: خانة الملاحظة بترجّع أحياناً بقايا زي «"١» من خط الجدول.
+     دي بتتحط في السطر كضجيج، فبتتسيب فاضية. الكلمة اللي فيها حروف عربية بتوصل زي ما هي. */
+  let nt=String(o.note||'').trim();if(!/[\u0621-\u064A]/.test(nt))nt='';
+  out.push({type:'sale',name:nm,worker:wk,item:it,qty:q,price:null,note:nt})}
+ try{window.COLDBG=cols.map(function(c,i){return (role[i]||'?')+'['+Math.round(c.l)+'..'+Math.round(c.r)+']'})}catch(e){}
+ const out2=out;
+ if(out2.length<2)return null;
+ return JSON.stringify({kind:'paper',rows:out2});
 }
 async function ocrParseG(tsv,im,mode,blocks){let INKT=0;let curName='',curWorker='',wFrom=0;
  try{tr('قارئ: G بدأ')}catch(x){}
@@ -2167,7 +2290,7 @@ async function localRead(du,mode){if(mode=='stock')return null;
   let IM=null;try{IM=await imgOf(du)}catch(e){}
   try{tr('قارئ: حدود tsv='+String(d.tsv).length+' نص='+String(d.text).length)}catch(x){}
   let t=null;
-  if(mode!='stock'){try{t=ocrGeo(d.tsv||'',(IM&&IM.w)||0,(IM&&IM.h)||0)}catch(e){try{tr('geo خطأ — '+(e&&e.message?e.message:String(e)))}catch(x){}}}
+  if(mode!='stock'){try{t=await ocrGeo(d.tsv||'',(IM&&IM.naturalWidth)||(IM&&IM.w)||0,(IM&&IM.naturalHeight)||(IM&&IM.h)||0,IM)}catch(e){try{tr('geo خطأ — '+(e&&e.message?e.message:String(e)))}catch(x){}}}
   if(t)try{tr('geo: '+(JSON.parse(t).rows||[]).length+' صف')}catch(x){}
   t=t||await ocrParseG(d.tsv||'',IM,mode,d.blocks)||ocrRows(d.text,mode)||'';
   if(!t){try{const p=await prepImg(du);r=await w.recognize(p,{},{tsv:true,text:true,blocks:true});d=r.data||{};
@@ -2289,7 +2412,7 @@ function invTxt(s){return 'فاتورة المهدي رقم '+invNo(s)+'\nالع
 async function shareInv(s){const t=invTxt(s);try{if(navigator.share){await navigator.share({text:t});return}}catch(e){if(e&&e.name=='AbortError')return}try{await navigator.clipboard.writeText(t);toast('اتنسخت، ابعتها في أي مكان')}catch(e){toast('المشاركة مش متاحة على الجهاز ده')}}
 const pn=v=>`<td class="n">${v}</td>`;
 const invNo=s=>s&&s.no?String(s.no):'—';
-function pdoc(title,sub,body){const d=new Date().toLocaleDateString('ar-EG-u-nu-latn',{timeZone:'Africa/Cairo',day:'numeric',month:'long',year:'numeric'});return `<div class="ph"><div class="pl"><img src="/icon-192.png?v=almahdy-1.0.31" width="34" height="34" alt="" style="display:block;border-radius:8px"></div><div><div class="pn">المهدي</div><div class="ps">حسابات التشوينة</div></div><div class="pm"><b>${title}</b><div>${sub}</div></div></div>${body}<div class="sg"><div><span></span>توقيع المسؤول</div><div><span></span>توقيع المستلم</div></div><div class="pf">المهدي · طُبع بتاريخ ${d}</div>`}
+function pdoc(title,sub,body){const d=new Date().toLocaleDateString('ar-EG-u-nu-latn',{timeZone:'Africa/Cairo',day:'numeric',month:'long',year:'numeric'});return `<div class="ph"><div class="pl"><img src="/icon-192.png?v=almahdy-1.0.38" width="34" height="34" alt="" style="display:block;border-radius:8px"></div><div><div class="pn">المهدي</div><div class="ps">حسابات التشوينة</div></div><div class="pm"><b>${title}</b><div>${sub}</div></div></div>${body}<div class="sg"><div><span></span>توقيع المسؤول</div><div><span></span>توقيع المستلم</div></div><div class="pf">المهدي · طُبع بتاريخ ${d}</div>`}
 const dAr=d=>{try{return new Date(d+'T12:00:00Z').toLocaleDateString('ar-EG-u-nu-latn',{timeZone:'UTC',weekday:'long',day:'numeric',month:'long',year:'numeric'})}catch(e){return d}};
 function invPrint(s){prn(pdoc((s.no?'فاتورة بيع رقم '+esc(invNo(s)):'فاتورة بيع (من غير رقم لحد ما تتسجل)'),esc(dAr(s.d))+(s.tm?' · '+esc(s.tm):''),`<div style="margin:0 0 6px">العميل: <b>${esc(custN(s.c))}</b>${s.by?' · سجّلها: '+esc(s.by):''}</div><table><tr><th>الصنف</th><th class="n">الكمية</th><th class="n">السعر</th><th class="n">الإجمالي</th></tr>${s.lines.map(l=>`<tr><td>${esc(lnName(l))}</td>${pn(f(l.q))}${pn(f(l.p))}${pn(f(amtOf(l)))}</tr>`).join('')}<tr class="tt"><td colspan="3">الإجمالي</td>${pn(f(s.total))}</tr><tr><td colspan="3">المدفوع</td>${pn(f(s.paid))}</tr><tr class="tt"><td colspan="3">الباقي</td>${pn(s.total>s.paid?f(s.total-s.paid):'خالص')}</tr></table>`))}
 function custPrint(c){const S2=S.sales.filter(s=>s.c==c.id),P=S.log.filter(l=>l.c==c.id),b=cBal(c);
@@ -2465,7 +2588,7 @@ const d=new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Cairo'});
 return {v:1,theme:1,me:{id:'u1',name:'المدير',role:'admin'},users:[],workers:[{id:'w1',n:'عامل 1',r:'عزّائة'},{id:'w2',n:'عامل 2',r:'تريسكل'}],items:it,custs:[{id:'c1',n:'عميل تجريبي'},{id:'c2',n:'عميل 2'}],
 sales:[{id:'s1',d,c:'c1',lines:[{item:'i0',n:'أسمنت أسود (طن)',q:2,p:4200}],total:8400,paid:5000},{id:'s2',d,c:'',lines:[{item:'i1',n:'أسمنت أسود (شكارة)',q:10,p:220}],total:2200,paid:2200},{id:'s3',d,c:'c2',lines:[{item:'i4',n:'طوب مخصوص',q:1,p:4200}],total:4200,paid:1000}],
 log:[{id:'l1',w:'w1',t:'earn',a:300,d},{id:'l2',w:'w1',t:'adv',a:100,d},{id:'l3',w:'w2',t:'earn',a:250,d}],act:[{t:d+' 10:12',by:'المدير',x:'بيع أسمنت أسود (طن)×2 = 8400'},{t:d+' 10:40',by:'صاحب التشوينة',x:'وارد 6 زلط - حمولة عزائة'}]}}
-const BUILD='almahdy-1.0.31';
+const BUILD='almahdy-1.0.38';
 /* الهوية حقيقتين، مش رقم واحد: المحتوى اللي على السيرفر، والمحتوى اللي الـAPK اتبني عليه،
    ونسخة الباينري جنبهم. رقم نسخة الـAPK لوحده مايقولش أي محتوى جواه، فمابنعرضه كنسخة المنتج. */
 let CID='';

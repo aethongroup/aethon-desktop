@@ -35,6 +35,11 @@ ACCT=958e5017e0e74e6858938ea978382ae9
 # never needs a human's production session and can never damage the day-job data. The default is the
 # production pair, so an ordinary run is unchanged.
 PROJECT=${PROJECT:-almahdy-store}
+# The branch this publish lands on. Production is main; any other name makes Pages build a preview
+# deployment and its own alias, which is how this app is proved before it goes to production:
+#   BRANCH=preview BASE=https://preview.almahdy-store.pages.dev sh deploy.sh --publish
+# then the same command with no BRANCH. The alias only exists after the first preview publish.
+BRANCH=${BRANCH:-main}
 BASE=${BASE:-https://${PROJECT}.pages.dev}
 need="index.html _worker.js version.json sw.js manifest.webmanifest icon-192.png icon-512.png apple-touch-icon.png mark-512.png _routes.json"
 for f in $need; do [ -s "$D/$f" ] || { echo "STOP: $f missing or empty in $D"; exit 1; }; done
@@ -81,7 +86,7 @@ if [ "$PUBLISH" != "1" ]; then
 fi
 OUT=$(mktemp)
 if ! CLOUDFLARE_API_TOKEN="$(tr -d '\n' < "$TOK")" CLOUDFLARE_ACCOUNT_ID=$ACCT \
-  npx -y wrangler@3 pages deploy "$D" --project-name "$PROJECT" --branch main \
+  npx -y wrangler@3 pages deploy "$D" --project-name "$PROJECT" --branch "$BRANCH" \
     --commit-hash "$(git rev-parse HEAD)" \
     --commit-dirty=$([ -z "$(git status --porcelain)" ] && echo false || echo true) > "$OUT" 2>&1; then
   echo "STOP: wrangler failed, so nothing was uploaded:"; tail -20 "$OUT"; rm -f "$OUT"; exit 10

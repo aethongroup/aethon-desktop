@@ -1,9 +1,9 @@
 {
   "source_repository": "aethongroup/almahdy",
-  "source_commit": "5a9f14f12f61d76f7a7cc01e3fdb1ef87d2cabb0",
-  "source_commit_date": "2026-12-20T16:02:19+02:00",
-  "source_commit_subject": "The served page names its own build",
-  "copied_at": "2026-12-20T16:59:00+02:00",
+  "source_commit": "fb8b7414755d55bd0ee608b43dd023ac5a95ab62",
+  "source_commit_date": "2026-12-21T11:32:13+02:00",
+  "source_commit_subject": "Harness: dump SR the moment sendPaper resolves, and the item-normalisation probe",
+  "copied_at": "2026-12-21T12:03:37+02:00",
   "copied_by": "Instinct, the Al-Mahdy lane",
   "excluded": [
     ".git",

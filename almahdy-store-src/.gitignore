@@ -11,3 +11,6 @@ fixtures/*.png
 __pycache__/
 *.pyc
 .vault/
+
+# the harness writes the sheets it prints here; they are regenerated, never sources
+harness/fixtures/
