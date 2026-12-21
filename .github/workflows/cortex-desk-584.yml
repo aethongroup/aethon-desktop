@@ -844,7 +844,13 @@ jobs:
             echo "no tag $TAG to delete"
           fi
       - name: Every secret this run needed was read through the guard
-        if: always()
+        # SAME CONDITION AS THE READ IT ASSERTS ON. This was `always()`, so a publish=false run - which
+        # skips the guarded read AND the checkout the script lives in - ran the assertion against a file
+        # that was not on disk and died with exit 127 ("tools/ci/require-secret.sh: No such file or
+        # directory") on a build that had already passed every check. Measured 2026-12-21, run 50766778806:
+        # the run went red for a step that had nothing to assert. A guard that runs when nothing was read
+        # reports a failure that is not one, the same class as a pass that checked nothing.
+        if: always() && inputs.publish == 'true'
         # The half that survives the next workflow: a run that never called the guard cannot report
         # success, because this step asks for the marker the guard leaves and exits 3 without it.
         run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN

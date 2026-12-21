@@ -1099,7 +1099,9 @@ jobs:
           # correct. A red that outlives the record teaches people to ignore the record.
           bash tools/ci/commit-record.sh lucid-aethon
       - name: Every secret this run needed was read through the guard
-        if: always()
+        # Same condition as the two guarded reads above: on a run where the deploy was already covered the
+        # reads are skipped, and an `always()` assertion then asks for a marker nothing could have left.
+        if: always() && env.ALREADY_COVERED != '1'
         # The half that survives the next workflow: a run that never called the guard cannot report
         # success, because this step asks for the marker the guard leaves and exits 3 without it.
         run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
