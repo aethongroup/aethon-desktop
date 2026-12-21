@@ -292,7 +292,7 @@ jobs:
           # is that a build id lives in the built tree, never the committed one
           # (tools/release/BUILD-IDENTITY.md). The versionCode is read back out of the gradle file
           # android-apply just wrote, so the document and the manifest cannot disagree about the package.
-          node build-identity.mjs --version "${{ needs.version.outputs.version }}" --commit "${{ needs.version.outputs.datum_hub_sha }}" --run-id "$GITHUB_RUN_ID"
+          node build-identity.mjs --version "${{ needs.version.outputs.version }}" --commit "${{ needs.version.outputs.datum_hub_sha }}" --publisher-commit "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID"
           # assets/version.json, the fleet's one path and one set of names (tools/release/APK-IDENTITY-SCHEMA.md).
           # This package carried only build-identity.json, which the audit reads as "this lane wrote the facts
           # somewhere else", so it could state nothing about the package. The versionCode is read back out of the
@@ -360,13 +360,23 @@ jobs:
           const fail = m => { console.error('FAIL: ' + m + ' (document: ' + JSON.stringify(doc) + ')'); process.exit(1); };
           if (doc.product !== 'hub') fail('product is not hub');
           if (doc.version !== process.env.VERSION) fail('version is not the release version');
-          if (doc.commit !== process.env.COMMIT) fail('commit is not the commit this run built');
+          // TWO COMMITS, AND NEITHER STANDS IN FOR THE OTHER. `commit` is the hub source the package
+          // was built from; `publisher_commit` is the workflow commit that ran the build. This compared
+          // the one field against the other commit until 2026-12-21, when it refused a good 1.1.20
+          // package: the two are different facts about the same file, so the check could never pass.
+          // Each failure now names which fact is wrong, because "commit is not the commit this run
+          // built" sent its first reader to the wrong place.
+          if (doc.commit !== process.env.SOURCE_COMMIT)
+            fail('commit is not the hub source this package was built from (' + process.env.SOURCE_COMMIT + ')');
+          if (doc.publisher_commit !== process.env.COMMIT)
+            fail('publisher_commit is not the workflow commit that published this package (' + process.env.COMMIT + ')');
           if (String(doc.versionCode) !== code) fail('versionCode disagrees with the manifest (' + code + ')');
           console.log('identity: ' + JSON.stringify(doc));
           JS
         env:
           VERSION: ${{ needs.version.outputs.version }}
           COMMIT: ${{ github.sha }}
+          SOURCE_COMMIT: ${{ needs.version.outputs.datum_hub_sha }}
       - uses: actions/upload-artifact@v4
         with:
           name: android
