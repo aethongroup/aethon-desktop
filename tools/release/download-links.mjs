@@ -23,7 +23,7 @@
  */
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join, extname, relative } from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { stripComments, kindOf } from './strip-comments.mjs';
 
 const ROOT = process.cwd();
 const argv = process.argv.slice(2);
@@ -88,6 +88,10 @@ function walk(dir, out = []) {
 function linksIn(file) {
   let text;
   try { text = readFileSync(file, 'utf8'); } catch { return []; }
+  /* CODE, NOT PROSE. On 2026-12-21 this check reported six dead PRISM links that were all inside a block comment
+   * recording why the route was abandoned; the live sheet was already fixed. A link in a comment is not a link a
+   * person can click, and a check whose sentence is not what it measures gets argued with until it is disabled. */
+  text = stripComments(text, kindOf(file));
   const found = new Set();
   const re = /https?:\/\/[^\s"'`<>\\)]{4,300}/g;
   let m;
