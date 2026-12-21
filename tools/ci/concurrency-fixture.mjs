@@ -80,10 +80,15 @@ function evaluate(expr, ctx) {
       if (next() !== '(') throw new Error('format( expected');
       const lit = next();
       if (!lit || !lit.startsWith("'")) throw new Error("format's first argument must be a string literal");
-      if (next() !== ',') throw new Error('format( needs a comma');
-      const arg = atom();
+      /* AS MANY ARGUMENTS AS THE CALL GIVES, and {0} {1} {2} in the template. This read exactly one argument
+         until 2026-12-21, when downloads-page.yml's key grew a second one -
+         format('{0}-{1}', event-or-manual, github.sha) - and every run of this fixture died on
+         "unbalanced format(" before it measured anything. A fixture that cannot parse the file it grades is
+         a green that cannot fail, and this one had been counted as a check. */
+      const args = [];
+      while (peek() === ',') { next(); args.push(or()); }
       if (next() !== ')') throw new Error('unbalanced format(');
-      return lit.slice(1, -1).replace(/\{0\}/g, String(arg));
+      return lit.slice(1, -1).replace(/\{(\d+)\}/g, (m, n) => String(args[Number(n)]));
     }
     if (t && t.startsWith("'")) return t.slice(1, -1);
     return path(t);
