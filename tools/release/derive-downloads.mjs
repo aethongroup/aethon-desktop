@@ -3786,6 +3786,13 @@ const droppedHeld = [];
 const droppedCheckOwed = [];
 // Split markers this generation re-derives rather than carries (see the `split` exemption below).
 const droppedSplit = [];
+/* REGRESSIONS THIS GENERATION RESOLVED. A regression block records that the row could not move backwards
+   while a newer release existed; it is supposed to disappear the moment the row moves past the version it
+   names. Measured 2026-12-21: forge/windows, forge/linux and forge/linux-deb carried the block for 1.0.55
+   while that row could not move, 1.0.56 published, and this guard refused the generation that resolved all
+   three - the run that fixes a regression was blocked by the marker reporting it. Listed here so the drop is
+   named with both numbers instead of being allowed quietly, and allowed only when the row really moved. */
+const droppedRegression = [];
 /* The allowance's rule, as a function so a case can hold it: a check debt may be dropped only by a generation
    that wrote a check in its place. checkedAt alone is not a payment - a row that says "checked" while naming no
    bytes is the shape that refused four runs on 2026-12-13. */
@@ -3975,6 +3982,24 @@ if (previousFeed && previousFeed.products) {
         // very next generation was refused for dropping all six - not because anything had closed, but because
         // the naming is computed after this guard runs. A field this run computes cannot be a field this run
         // dropped, and a split that genuinely closes must be allowed to lose its marker.
+        if (field === 'regression') {
+          /* The row's own version, this generation's, against the version the block recorded. Dotted numeric
+             only: a pair nobody can compare is not a resolution, and stays a drop. */
+          const above = (a, b) => {
+            const pa = /^(\d+)\.(\d+)\.(\d+)/.exec(String(a || ''));
+            const pb = /^(\d+)\.(\d+)\.(\d+)/.exec(String(b || ''));
+            if (!pa || !pb) return false;
+            for (let i = 1; i <= 3; i++) {
+              if (Number(pa[i]) !== Number(pb[i])) return Number(pa[i]) > Number(pb[i]);
+            }
+            return false;
+          };
+          const recorded = prevRow && prevRow.regression && prevRow.regression.version;
+          if (recorded && nextRow && nextRow.version && above(nextRow.version, recorded)) {
+            droppedRegression.push(`${product}/${os}.regression (cleared: the row is now ${nextRow.version}, above the ${recorded} it recorded)`);
+            continue;
+          }
+        }
         if (field === 'split') {
           droppedSplit.push(`${product}/${os}.split (re-derived from this generation's parity measurement)`);
           continue;
@@ -4006,6 +4031,10 @@ if (droppedCheckOwed.length) {
 if (droppedSplit.length) {
   console.log(`split markers re-derived by this generation: ${droppedSplit.length} (the naming is computed from this run's parity, so a marker the live feed carries is not a field this run lost)`);
   for (const d of droppedSplit) console.log('  ' + d);
+}
+if (droppedRegression.length) {
+  console.log(`regressions resolved by this generation (the row moved above the version the block recorded): ${droppedRegression.length}`);
+  for (const d of droppedRegression) console.log('  ' + d);
 }
 if (droppedHeld.length) {
   console.log(`held markers dropped because the release now carries the platform: ${droppedHeld.length}`);
