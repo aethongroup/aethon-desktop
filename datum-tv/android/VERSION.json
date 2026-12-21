@@ -1,6 +1,6 @@
 {
   "product": "datum-tv",
-  "version": "1.0.5",
-  "versionCode": 10005,
-  "note": "One number for the package. versionName is the number a person sees; versionCode must be above the 10004 that 1.0.4 carries, because 1.0.5 is a fresh install of the same applicationId (com.datum.tv) under a new signing key - Android refuses an update signed by a different key, so 1.0.4 is uninstalled first. Written here and read by app/build.gradle, so the package cannot carry a number this file does not say."
+  "version": "1.0.7",
+  "versionCode": 10007,
+  "note": "One number for the package. 1.0.7 is the first build signed with the key this lane now records (SHA-256 87:86:9B:2E:37:7C:05:2E:45:8B:A6:7B:63:1A:61:C7:24:FA:03:8A:FE:B2:34:8A:45:66:71:C6:EB:48:D5:D6). It is ABOVE 1.0.6 on purpose: 1.0.6 is published and signed with the certificate LANE.md declares lost (A2:3D:21...), so the feed - which serves the release published last and refuses to move a row backwards - would keep 1.0.6 if a lower number were published tonight. The forward move past it is what makes the signed build the one a person gets. versionCode 10007 stays above the 10006 that 1.0.6 carries, and the applicationId is unchanged, so this is a fresh install after one uninstall, as decision 1 in LANE.md says."
 }
