@@ -352,10 +352,31 @@ jobs:
           } catch {
             "the exe is LOCKED: $($_.Exception.Message)"
           }
+          # The installer's own requested execution level, read from its bytes. A byte scan is a coarse
+          # instrument and it is labelled as one: it says which of these strings the file contains, not
+          # which resource section they sit in. It is enough to separate "asks for administrator" from
+          # "does not", which is the question a UAC wait raises.
+          $setupFile = Get-ChildItem $env:TEMP -Filter '*Setup*.exe' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          if ($setupFile) {
+            "installer file under TEMP: $($setupFile.FullName) ($($setupFile.Length) bytes)"
+            $bytes = [IO.File]::ReadAllBytes($setupFile.FullName)
+            $text = [Text.Encoding]::UTF8.GetString($bytes)
+            foreach ($needle in 'requireAdministrator', 'highestAvailable', 'asInvoker', 'requestedExecutionLevel') {
+              "  contains '$needle': $($text.Contains($needle))"
+            }
+          } else { "no installer file was found under $env:TEMP to read a manifest from" }
+          $consent = @(Get-Process -Name consent -ErrorAction SilentlyContinue)
+          "a UAC consent prompt is running: $([bool]$consent) (a prompt that no one answers is a wait, not a failure)"
           $setup = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -like '*Setup*' -or $_.ProcessName -like '*setup*' })
           "installer processes alive now: $($setup.Count)"
           foreach ($s in $setup) {
             "  pid $($s.Id) $($s.ProcessName) started $($s.StartTime)"
+            $cmd = (Get-CimInstance Win32_Process -Filter "ProcessId = $($s.Id)" -ErrorAction SilentlyContinue).CommandLine
+            "  command line: $cmd"
+            "  main window title: '$($s.MainWindowTitle)'"
+            $kids = @(Get-CimInstance Win32_Process -Filter "ParentProcessId = $($s.Id)" -ErrorAction SilentlyContinue)
+            "  child processes: $($kids.Count)"
+            $kids | ForEach-Object { "    pid $($_.ProcessId) $($_.Name)" }
             if ($s.WaitForExit(120000)) { "  installer exit code: $($s.ExitCode)" }
             else { "  the installer was still running 120 s later - it waits, it does not fail" }
           }
