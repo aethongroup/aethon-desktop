@@ -2331,44 +2331,9 @@ jobs:
         env:
           # The same token the other release-writing steps read, so the delete has the authority the create had.
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
-        run: |
-          set -uo pipefail
-          MARKER="$RUNNER_TEMP/tag-created-by-this-run"
-          if [ ! -f "$MARKER" ]; then
-            echo "this run created no tag ref, so it has nothing of its own to remove; a failure before the ref exists leaves nothing behind"
-            exit 0
-          fi
-          OWN_TAG=$(sed -n 1p "$MARKER")
-          OWN_SHA=$(sed -n 2p "$MARKER")
-          echo "this run created $OWN_TAG on $OWN_SHA, and the cut failed after that"
-          DRAFT=$(gh release view "$OWN_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft' 2>/dev/null || echo "absent")
-          case "$DRAFT" in
-            true)
-              echo "deleting the draft release $OWN_TAG, which this run created and never published"
-              gh release delete "$OWN_TAG" --repo "$GITHUB_REPOSITORY" --yes 2>&1 | tail -2 || echo "COULD-NOT-RUN: the draft could not be deleted, so it is still there" ;;
-            absent)
-              echo "no release is recorded under $OWN_TAG, so there is no draft to delete" ;;
-            false)
-              echo "REFUSING TO TOUCH $OWN_TAG: its release is PUBLISHED. A published release and the tag that names it are not removed to retry a cut; this run's failure is reported instead."
-              exit 0 ;;
-            *)
-              echo "COULD-NOT-RUN: whether $OWN_TAG's release is a draft could not be read (got '$DRAFT'), so nothing is deleted"
-              exit 0 ;;
-          esac
-          NOW_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${OWN_TAG}" --jq '.object.sha' 2>/dev/null || echo "")
-          if [ -z "$NOW_SHA" ]; then
-            echo "the ref $OWN_TAG is already gone, so there is nothing to delete"
-            exit 0
-          fi
-          if [ "$NOW_SHA" != "$OWN_SHA" ]; then
-            echo "REFUSING TO DELETE $OWN_TAG: it now names $NOW_SHA and this run built $OWN_SHA. A ref another run created or moved is not this run's to remove."
-            exit 0
-          fi
-          echo "deleting $OWN_TAG at $NOW_SHA, the ref this run created and never published"
-          gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/tags/${OWN_TAG}" 2>&1 | tail -2 || echo "COULD-NOT-RUN: the ref could not be deleted, so the next cut for this version will be refused by it"
-          LEFT=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${OWN_TAG}" --jq '.object.sha' 2>/dev/null || echo "gone")
-          echo "read back: $OWN_TAG is $LEFT"
-          [ "$LEFT" = "gone" ] || { echo "::warning::the ref $OWN_TAG is still on the remote after the delete; the next cut for this version will be refused by it"; }
+        # The body is a script, not an inline block, so the rule can be planted: tools/release/failed-cut-cleanup.sh
+        # takes the repository and the marker this job wrote and removes only what this run created.
+        run: bash tools/release/failed-cut-cleanup.sh "$GITHUB_REPOSITORY" "$RUNNER_TEMP/tag-created-by-this-run"
 
   platforms-note:
     # It edits the release: annotate-platforms.sh writes which platforms the release carries.
