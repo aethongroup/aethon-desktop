@@ -2216,9 +2216,24 @@ if grep -q "isn't responding" /tmp/almahdy-launch-window.xml; then
   grep -o 'text="[^"]*"' /tmp/almahdy-launch-window.xml | sort -u | head -10 || true
   COLD_ANR_OK=0
   box_probe "at the ANR"
+  # WHOSE dialog it is, before anything is concluded from it. Run 50857905822 read the words "isn't responding" and
+  # stopped: the dialog said "Pixel Launcher isn't responding" and the event buffer named
+  # com.google.android.apps.nexuslauncher, while the row printed "this is the app hanging" - and blocked a release
+  # twice in one evening. A red that names the wrong process is the same fault as a green that measured nothing.
+  ANR_OWN=$(python3 almahdy-android-src/gate/anr-owner.py /tmp/almahdy-launch-window.xml \
+              --app-label "المهدي" --app-label "Almahdy" --app-label "almahdy" 2>&1 || true)
+  echo "ANR owner: $ANR_OWN"
+  case "$ANR_OWN" in
+    other\ *)
+      row COULD-NOT-MEASURE "$(inp "box probe:read", "window dump:read")" "an ANR dialog is on screen at launch and it belongs to another process on this device (${ANR_OWN#other }), not to the app, so whether the app hangs on a cold start was not measured here. The device's own launcher or system UI stopping is not the app's red. Box before the launch: $BOX_PRE_LINE" ;;
+  esac
   case "$BOX_PRE_SLOW" in
     1) row COULD-NOT-MEASURE "$(inp "box probe:read", "window dump:read")" "an ANR dialog is on screen at launch, and the box was already unresponsive before the app was launched ($BOX_PRE_LINE), so whether the app hangs on a cold start was not measured here - a starved device is not the app" ;;
-    0) fail "an ANR dialog is on screen at launch, and the box was answering before the launch ($BOX_PRE_LINE), so this is the app hanging and not a starved device" ;;
+    0) case "$ANR_OWN" in
+         app\ *) fail "an ANR dialog is on screen at launch and it is the app's (${ANR_OWN#app }), and the box was answering before the launch ($BOX_PRE_LINE), so this is the app hanging and not a starved device" ;;
+         other\ *) : ;;   # already reported as could-not-measure above
+         *) row COULD-NOT-MEASURE "$(inp "box probe:refused", "window dump:read")" "an ANR dialog is on screen at launch and the dump does not say whose it is (${ANR_OWN}), so whether it is the app's is unknown - it is not counted as a red against the app. Box before the launch: $BOX_PRE_LINE" ;;
+       esac ;;
     *) row COULD-NOT-MEASURE "$(inp "box probe:refused", "window dump:read")" "an ANR dialog is on screen at launch, and the box could not be measured before the launch ($BOX_PRE_LINE), so whether this ANR is the app or the device is unknown - it is not counted as a red against the app" ;;
   esac
 fi
