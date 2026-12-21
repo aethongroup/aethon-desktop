@@ -631,6 +631,7 @@ def main():
 
     if a.record:
         if a.baseline:
+            before_keys = set(baseline.keys())
             keys = []
             for r in rows:
                 if r['box_median'] is not None:
@@ -672,6 +673,19 @@ def main():
                 baseline['_guest'] = guest
             if image:
                 baseline['_image'] = image
+            # A RECORDING MUST NOT MEASURE LESS THAN THE FILE IT REPLACES. On 2026-12-21 run 50776133055
+            # recorded a baseline that had lost the six 800x336-dark-en-android|box| rows the committed file
+            # carried, and nothing in the file said so: a smaller baseline passes more and looks like a
+            # repair. A key that was measured before and is not measured now is a COULD-NOT-MEASURE, not a
+            # deletion, so the file is left untouched and this exits 3 with the keys named. If a key really
+            # should go, it goes in a commit that says which and why - not as a side effect of a record run.
+            removed = sorted(k for k in before_keys if k not in baseline)
+            if removed:
+                print('COULD-NOT-RUN: this recording measured %d key(s) the committed baseline carries and '
+                      'this run did not: %s' % (len(removed), ', '.join(removed)))
+                print('              The baseline file is unchanged. A smaller baseline guards less and '
+                      'passes more, so a key may only leave it in a commit that names it and says why.')
+                return 3
             json.dump(baseline, open(a.baseline, 'w'), indent=1, sort_keys=True)
             print('recorded %d label(s) into %s, under %s:' % (len(keys), a.baseline, key_prefix))
             for k in keys:
