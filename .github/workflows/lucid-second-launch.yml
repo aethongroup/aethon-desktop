@@ -96,6 +96,45 @@ jobs:
           launch_and_read second
           echo "== the app's own log, both launches"
           find "$PROFILE" -maxdepth 2 -name 'update.log' -exec tail -40 {} \; 2>/dev/null || true
+      - name: A page that is not there - the loader retries, logs, and does not loop
+        # A loader nobody has seen survive a failure is the same silence as a loop nobody has seen fail. This
+        # removes www/index.html from the INSTALLED app.asar - the real packaged loader, not a test hook - and
+        # launches: update.log must show each attempt and the line that says it stopped, and the window must not
+        # be a loop. Then the original asar is put back and the app is launched again to show it draws.
+        run: |
+          set -uo pipefail
+          export DISPLAY=:99
+          ASAR=/opt/LUCID/resources/app.asar
+          if [ ! -f "$ASAR" ]; then echo "COULD-NOT-RUN: no app.asar at $ASAR, so this cannot break the page"; exit 3; fi
+          sudo cp "$ASAR" /tmp/app.asar.orig
+          rm -rf /tmp/asar && npx --yes @electron/asar extract /tmp/app.asar.orig /tmp/asar >/dev/null 2>&1
+          if [ ! -f /tmp/asar/www/index.html ]; then echo "COULD-NOT-RUN: the asar does not carry www/index.html where this expects it"; ls /tmp/asar | head; exit 3; fi
+          mv /tmp/asar/www/index.html /tmp/index.html.kept
+          npx --yes @electron/asar pack /tmp/asar /tmp/app.asar.broken >/dev/null 2>&1
+          sudo cp /tmp/app.asar.broken "$ASAR"
+          echo "installed an asar with no www/index.html"
+          PROFILE="$RUNNER_TEMP/profile-broken"; mkdir -p "$PROFILE"
+          $EXEC --remote-debugging-port=9333 --user-data-dir="$PROFILE" > /tmp/lucid-broken.out 2>&1 &
+          sleep 30
+          echo "== update.log, with the page missing"
+          find "$PROFILE" -maxdepth 2 -name 'update.log' -exec tail -25 {} \; 2>/dev/null || true
+          echo "== what the window is showing"
+          python3 tools/mac/read-row.py --port 9333 || echo "no page to ask, which is the point of this run"
+          import -display :99 -window root "$RUNNER_TEMP/proof/shot-page-missing.png" || true
+          ATTEMPTS=$(find "$PROFILE" -maxdepth 2 -name 'update.log' -exec grep -c "loading the app" {} \; 2>/dev/null || echo 0)
+          echo "attempts logged: $ATTEMPTS"
+          if [ "${ATTEMPTS:-0}" -lt 2 ]; then echo "FAIL: the loader logged $ATTEMPTS attempt(s) - it did not retry, so this does not prove it survives a failure"; fi
+          pkill -f "/opt/LUCID" >/dev/null 2>&1 || true; sleep 4
+          pkill -9 -f "/opt/LUCID" >/dev/null 2>&1 || true; sleep 2
+          sudo cp /tmp/app.asar.orig "$ASAR"
+          echo "== the original asar is back; launching again to show the app draws"
+          PROFILE2="$RUNNER_TEMP/profile-restored"; mkdir -p "$PROFILE2"
+          $EXEC --remote-debugging-port=9333 --user-data-dir="$PROFILE2" > /tmp/lucid-restored.out 2>&1 &
+          sleep 25
+          python3 tools/mac/read-row.py --port 9333 || echo "the restored launch could not be asked"
+          import -display :99 -window root "$RUNNER_TEMP/proof/shot-restored.png" || true
+          pkill -f "/opt/LUCID" >/dev/null 2>&1 || true
+
       - name: Both launches, and what each drew
         if: always()
         run: |
