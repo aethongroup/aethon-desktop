@@ -21,6 +21,14 @@ concurrency:
 on:
   workflow_dispatch:
     inputs:
+      product:
+        description: 'Which product this cut is for. It names the payload app (electron-builder productName), the setup exe, the installed exe and the process, so one source can cut IDENT and Sentrix without either wearing the other name. Default IDENT: an existing cut behaves exactly as it did.'
+        required: true
+        type: choice
+        options:
+          - IDENT
+          - Sentrix
+        default: IDENT
       version:
         description: 'Version to cut, for example 2.2.25. sentrix-desk-src/package.json must already say it; this run refuses otherwise.'
         required: true
@@ -87,7 +95,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - p: IDENT
+          - p: ${{ inputs.product }}
             ver: ${{ inputs.version }}
     runs-on: windows-latest
     env:
@@ -298,7 +306,7 @@ jobs:
             # DEBUG=electron-builder prints the generated NSIS script into this log. The script is piped
             # to makensis on stdin and never exists as a file on disk, so the build log is the only place
             # it can be kept from - and the System:: call sites that fault are in it.
-            (cd work && DEBUG=electron-builder npx --no-install electron-builder --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe $NSISCFG) > "payload-build-$a.log" 2>&1
+            (cd work && DEBUG=electron-builder npx --no-install electron-builder --win --publish never -c.productName=${{ matrix.p }} -c.nsis.artifactName=${{ matrix.p }}-Payload.exe $NSISCFG) > "payload-build-$a.log" 2>&1
             rc=$?
             set -e
             if [ "$rc" = "0" ]; then ok=1; break; fi
@@ -533,7 +541,7 @@ jobs:
           # exactly C:\Users\<arabic> <arabic>\... , which is what the installer meets on that
           # machine.
           foreach ($c in @(@{ n = "space"; d = "$env:RUNNER_TEMP\odd path\inst" }, @{ n = "arabic-no-space"; d = "$env:RUNNER_TEMP\مجلد\inst" }, @{ n = "arabic-and-space"; d = "$env:RUNNER_TEMP\مجلد الاختبار\inst" }, @{ n = "cafe-and-space"; d = "$env:RUNNER_TEMP\café dir\inst" })) {
-            Get-Process IDENT -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+            Get-Process ${{ matrix.p }} -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
             Start-Sleep -Seconds 2
             Remove-Item $c.d -Recurse -Force -ErrorAction SilentlyContinue
             New-Item -ItemType Directory -Force $c.d | Out-Null
@@ -596,14 +604,14 @@ jobs:
           Write-Host "plain path:  $plain"
 
           function Clear-Install([string]$d) {
-            Get-Process IDENT -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+            Get-Process ${{ matrix.p }} -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
             Start-Sleep -Seconds 2
             Remove-Item $d -Recurse -Force -ErrorAction SilentlyContinue
             New-Item -ItemType Directory -Force $d | Out-Null
             Remove-Item "$env:TEMP\aethon-setup-log.txt" -Force -ErrorAction SilentlyContinue
           }
           function Uninstall-IfAny([string]$d) {
-            $un = Join-Path $d "Uninstall IDENT.exe"
+            $un = Join-Path $d "Uninstall ${{ matrix.p }}.exe"
             if (Test-Path $un) { $u = Start-Process -FilePath $un -ArgumentList "/S" -PassThru; $null = $u.WaitForExit(120000) }
             Start-Sleep -Seconds 2
           }
@@ -613,7 +621,7 @@ jobs:
             $env:AETHON_SETUP_NOLAUNCH = "1"
             $env:AETHON_SETUP_AUTOCLOSE = "1"
             $env:AETHON_SETUP_AUTO = "ar"
-            $p = Start-Process -FilePath "$PWD\IDENT-Setup.exe" -PassThru
+            $p = Start-Process -FilePath "$PWD\${{ matrix.p }}-Setup.exe" -PassThru
             if (-not $p.WaitForExit(180000)) { $p.Kill(); Write-Host "$name #$i TIMED OUT"; return "timeout" }
             $ok = Test-Path (Join-Path $d "IDENT.exe")
             Write-Host "$name #$i exit=$($p.ExitCode) exe=$ok"
@@ -625,7 +633,7 @@ jobs:
             Clear-Install $d
             $dirArg = if ($quoteDir) { '/D="' + $d + '"' } else { '/D=' + $d }
             $pargs = @("/S", $dirArg) + $extra
-            $p = Start-Process -FilePath "$PWD\work\dist\IDENT-Payload.exe" -ArgumentList $pargs -PassThru
+            $p = Start-Process -FilePath "$PWD\work\dist\${{ matrix.p }}-Payload.exe" -ArgumentList $pargs -PassThru
             if (-not $p.WaitForExit(180000)) { $p.Kill(); Write-Host "$name #$i TIMED OUT"; return "timeout" }
             $ok = Test-Path (Join-Path $d "IDENT.exe")
             Write-Host "$name #$i exit=$($p.ExitCode) exe=$ok args=$($pargs -join ' ')"
@@ -700,7 +708,7 @@ jobs:
           $fails = 0
           $codes = @()
           for ($i = 1; $i -le $n; $i++) {
-            Get-Process IDENT -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+            Get-Process ${{ matrix.p }} -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
             Start-Sleep -Seconds 2
             Remove-Item $d -Recurse -Force -ErrorAction SilentlyContinue
             New-Item -ItemType Directory -Force $d | Out-Null
@@ -709,7 +717,7 @@ jobs:
             $env:AETHON_SETUP_NOLAUNCH = "1"
             $env:AETHON_SETUP_AUTOCLOSE = "1"
             $env:AETHON_SETUP_AUTO = "ar"
-            $p = Start-Process -FilePath "$PWD\IDENT-Setup.exe" -PassThru
+            $p = Start-Process -FilePath "$PWD\${{ matrix.p }}-Setup.exe" -PassThru
             if (-not $p.WaitForExit(180000)) {
               $p.Kill(); $fails++; $codes += "timeout"; Write-Host "attempt $i TIMED OUT"
               continue
@@ -718,7 +726,7 @@ jobs:
             $codes += "$($p.ExitCode)"
             if (-not $ok) { $fails++ }
             Write-Host "attempt $i exit=$($p.ExitCode) exe=$ok"
-            $un = Join-Path $d "Uninstall IDENT.exe"
+            $un = Join-Path $d "Uninstall ${{ matrix.p }}.exe"
             if (Test-Path $un) { $u = Start-Process -FilePath $un -ArgumentList "/S" -PassThru; $null = $u.WaitForExit(120000) }
             Start-Sleep -Seconds 2
           }
@@ -752,11 +760,11 @@ jobs:
           # Two possibilities look identical from the host: a payload that refuses to install, and a
           # payload that is never asked to. This runs the payload itself and prints what it did.
           $d = "$env:RUNNER_TEMP\direct"
-          $p = Start-Process -FilePath "$PWD\work\dist\IDENT-Payload.exe" -ArgumentList "/S","/D=`"$d`"" -PassThru
+          $p = Start-Process -FilePath "$PWD\work\dist\${{ matrix.p }}-Payload.exe" -ArgumentList "/S","/D=`"$d`"" -PassThru
           if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "direct payload timed out" }
           Start-Sleep 3
           Write-Host "direct payload exit: $($p.ExitCode)"
-          Write-Host "direct payload installed IDENT.exe: $(Test-Path "$d\IDENT.exe")"
+          Write-Host "direct payload installed the app exe: $(Test-Path "$d\${{ matrix.p }}.exe")"
           Get-ChildItem $d -ErrorAction SilentlyContinue | Select-Object -First 6 | ForEach-Object { Write-Host "  " $_.Name }
           if (Test-Path "$env:TEMP\ident-hook.log") { Write-Host "--- hook log"; Get-Content "$env:TEMP\ident-hook.log" -Raw | Write-Host }
           if (Test-Path "$env:TEMP\ident-ps.log") { Write-Host "--- ps log"; Get-Content "$env:TEMP\ident-ps.log" -Raw | Write-Host }
@@ -764,7 +772,7 @@ jobs:
           $e = @(Get-ChildItem $uk -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.DisplayName -like "IDENT*" })
           Write-Host "entries after direct payload: $($e.Count) $(($e | ForEach-Object { $_.DisplayName }) -join ',')"
           # leave no state behind for the later steps
-          if (Test-Path "$d\Uninstall IDENT.exe") { $u = Start-Process -FilePath "$d\Uninstall IDENT.exe" -ArgumentList "/S" -PassThru; $u.WaitForExit(120000) | Out-Null }
+          if (Test-Path "$d\Uninstall ${{ matrix.p }}.exe") { $u = Start-Process -FilePath "$d\Uninstall ${{ matrix.p }}.exe" -ArgumentList "/S" -PassThru; $u.WaitForExit(120000) | Out-Null }
           Start-Sleep 3
           $e2 = @(Get-ChildItem $uk -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.DisplayName -like "IDENT*" })
           Write-Host "entries after cleanup: $($e2.Count)"
@@ -783,7 +791,7 @@ jobs:
         run: |
           $n = [int]'${{ inputs.direct_probe_attempts }}'
           if ($n -lt 1) { throw "direct_probe_attempts must be at least 1, got '${{ inputs.direct_probe_attempts }}'" }
-          $payload = "$PWD\work\dist\IDENT-Payload.exe"
+          $payload = "$PWD\work\dist\${{ matrix.p }}-Payload.exe"
           if (-not (Test-Path $payload)) { throw "no payload at $payload, so this step measured nothing" }
           # The criterion, printed before the first attempt, so the reading cannot be chosen afterwards:
           #   the payload alone accounts for the fault  IF it faults at least once in $n attempts with
@@ -801,7 +809,7 @@ jobs:
           $fails = 0
           $codes = @()
           for ($i = 1; $i -le $n; $i++) {
-            Get-Process IDENT -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+            Get-Process ${{ matrix.p }} -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
             Start-Sleep -Seconds 2
             Remove-Item $d -Recurse -Force -ErrorAction SilentlyContinue
             New-Item -ItemType Directory -Force $d | Out-Null
@@ -811,7 +819,7 @@ jobs:
             $codes += "$($p.ExitCode)"
             if (-not $ok) { $fails++ }
             Write-Host "attempt $i exit=$($p.ExitCode) exe=$ok"
-            $un = Join-Path $d "Uninstall IDENT.exe"
+            $un = Join-Path $d "Uninstall ${{ matrix.p }}.exe"
             if (Test-Path $un) { $u = Start-Process -FilePath $un -ArgumentList "/S" -PassThru; $null = $u.WaitForExit(120000) }
             Start-Sleep -Seconds 2
           }
@@ -939,7 +947,7 @@ jobs:
         run: |
           $ev = @(Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error'} -MaxEvents 200 -ErrorAction SilentlyContinue)
           $uniq = @($ev | Sort-Object RecordId -Unique)
-          $baseApp = @('payload.exe','IDENT-Payload.exe')
+          $baseApp = @('payload.exe','${{ matrix.p }}-Payload.exe')
           $baseMod = 'System.dll'; $baseOff = '0x00001581'; $baseCode = '0xc0000005'
           $known = @(); $other = @()
           foreach ($e in $uniq) {
@@ -960,10 +968,10 @@ jobs:
             "- distinct faults: $($uniq.Count) of $($ev.Count) read",
             "- inside the baseline signature: $($known.Count)",
             "- outside it: $($other.Count)",
-            "- baseline: payload.exe or IDENT-Payload.exe, System.dll, 0x00001581, 0xc0000005") | Add-Content $env:GITHUB_STEP_SUMMARY
+            "- baseline: payload.exe or ${{ matrix.p }}-Payload.exe, System.dll, 0x00001581, 0xc0000005") | Add-Content $env:GITHUB_STEP_SUMMARY
           if ($other.Count -gt 0) {
             $names = (($other | Sort-Object -Unique) -join '; ')
-            throw "a fault outside the baseline signature was recorded: $names. The baseline is payload.exe or IDENT-Payload.exe in System.dll at 0x00001581 with 0xc0000005; anything else is a different bug, and this run may not be read as the known one."
+            throw "a fault outside the baseline signature was recorded: $names. The baseline is payload.exe or ${{ matrix.p }}-Payload.exe in System.dll at 0x00001581 with 0xc0000005; anything else is a different bug, and this run may not be read as the known one."
           }
       - name: What Windows says about a fault
         if: always()
@@ -1140,7 +1148,7 @@ jobs:
           # A silent flag is never passed, so a wizard nobody can see is a live possibility here and the
           # evidence has to be able to tell it apart from a migration that stalled.
           New-Item -ItemType Directory -Force evidence\ident-rename | Out-Null
-          ("new setup command line: `"$PWD\IDENT-Setup.exe`" (no arguments)`nAETHON_SETUP_DIR=$dir`nAETHON_SETUP_AUTO=$($env:AETHON_SETUP_AUTO)`nAETHON_SETUP_NOLAUNCH=$($env:AETHON_SETUP_NOLAUNCH)`nAETHON_SETUP_AUTOCLOSE=$($env:AETHON_SETUP_AUTOCLOSE)") | Set-Content evidence\ident-rename\command-line.txt
+          ("new setup command line: `"$PWD\${{ matrix.p }}-Setup.exe`" (no arguments)`nAETHON_SETUP_DIR=$dir`nAETHON_SETUP_AUTO=$($env:AETHON_SETUP_AUTO)`nAETHON_SETUP_NOLAUNCH=$($env:AETHON_SETUP_NOLAUNCH)`nAETHON_SETUP_AUTOCLOSE=$($env:AETHON_SETUP_AUTOCLOSE)") | Set-Content evidence\ident-rename\command-line.txt
           # The rename hook in installer.nsh runs before the payload extracts, so a plain timeout cannot say
           # whether the installer is slow or the payload is. Poll the hook log and print every stage with the
           # second it appeared, so the minutes land on a named step instead of on "the setup".
@@ -1152,7 +1160,7 @@ jobs:
           }
           "rename run started $((Get-Date).ToString('o')) by the gate step, not by the three-run step above" | Set-Content evidence\ident-rename\run-start.txt
           $t0 = Get-Date
-          $p = Start-Process -FilePath "$PWD\IDENT-Setup.exe" -PassThru
+          $p = Start-Process -FilePath "$PWD\${{ matrix.p }}-Setup.exe" -PassThru
           $n = 0; $m = 0
           # Whether the setup ever put a window on screen is the one field that separates a stalled
           # auto-driver from a wizard nobody can see, so it is sampled while the process is alive.
@@ -1622,7 +1630,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force evidence\offline | Out-Null
-          $exe = "$env:RUNNER_TEMP\proof\IDENT.exe"
+          $exe = "$env:RUNNER_TEMP\proof\${{ matrix.p }}.exe"
           if (-not (Test-Path $exe)) { throw "installed exe missing" }
           Add-Type -AssemblyName System.Windows.Forms,System.Drawing
           $env:AETHON_NOGPU = "1"
@@ -1647,7 +1655,7 @@ jobs:
         if: always() && steps.hostcheck.outcome == 'success'
         shell: pwsh
         run: |
-          $exe = "$env:RUNNER_TEMP\proof\IDENT.exe"
+          $exe = "$env:RUNNER_TEMP\proof\${{ matrix.p }}.exe"
           $env:AETHON_NOGPU = "1"
           $p = Start-Process -FilePath $exe -ArgumentList '--remote-debugging-port=9333' -PassThru
           node sxtest.js online 2>&1 | Tee-Object -FilePath evidence\app\apptest-online.log
@@ -1662,7 +1670,7 @@ jobs:
         if: always() && steps.hostcheck.outcome == 'success'
         shell: pwsh
         run: |
-          $exe = "$env:RUNNER_TEMP\proof\IDENT.exe"
+          $exe = "$env:RUNNER_TEMP\proof\${{ matrix.p }}.exe"
           $env:AETHON_NOGPU = "1"
           $p = Start-Process -FilePath $exe -ArgumentList '--remote-debugging-port=9337' -PassThru
           $up = $false
@@ -1751,8 +1759,8 @@ jobs:
           # The check spawns $env:RUNNER_TEMP\proof\IDENT.exe. On 12 December it spawned it when the file was
           # not there and the whole thing read as "language check failed" - a harness fault wearing a product
           # verdict. Line 733's same-folder check asserts first; this is the same rule in the second place.
-          if (-not (Test-Path "$env:RUNNER_TEMP\proof\IDENT.exe")) {
-            Write-Host "COULD-NOT-MEASURE: the language check needs the installed app, and $env:RUNNER_TEMP\proof\IDENT.exe is not there"
+          if (-not (Test-Path "$env:RUNNER_TEMP\proof\${{ matrix.p }}.exe")) {
+            Write-Host "COULD-NOT-MEASURE: the language check needs the installed app, and $env:RUNNER_TEMP\proof\${{ matrix.p }}.exe is not there"
             exit 3
           }
           New-Item -ItemType Directory -Force evidence\lang | Out-Null
@@ -1761,7 +1769,7 @@ jobs:
           const {spawn,execSync}=require('child_process');
           const get=u=>new Promise((r,j)=>http.get(u,s=>{let d='';s.on('data',c=>d+=c);s.on('end',()=>r(d));}).on('error',j));
           const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-          const EXE=process.env.RUNNER_TEMP+'\\proof\\IDENT.exe';
+          const EXE=process.env.RUNNER_TEMP+'\\proof\\${{ matrix.p }}.exe';
           const LANGFILE=process.env.RUNNER_TEMP+'\\proof\\setup-language.txt';
           const kill=()=>{try{execSync('taskkill /F /T /IM IDENT.exe 1>nul 2>nul')}catch(e){}};
           let ws=null,id=0;const pend={};
@@ -2115,7 +2123,7 @@ jobs:
           # caught up. A single ask cannot tell that race from an absent file, and a red that means "wait a
           # moment" is a red nobody can act on. Six asks over a minute, and the release's own asset list on the
           # last one so the reader can see whether the file is missing or merely late.
-          for f in "IDENT-Setup-$WANT.exe" "IDENT-Linux-x64-$WANT.AppImage" "IDENT-Linux-x64-$WANT.deb"; do
+          for f in "${{ matrix.p }}-Setup-$WANT.exe" "IDENT-Linux-x64-$WANT.AppImage" "IDENT-Linux-x64-$WANT.deb"; do
             URL="https://github.com/${{ github.repository }}/releases/download/$t/$f"
             # THE API IS ASKED FIRST, because it is the authority on whether the file exists and the download
             # route is only the authority on whether it serves yet. On 2026-12-18 run 50264765580 asked the route

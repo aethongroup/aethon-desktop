@@ -12,7 +12,11 @@ const UPDATE_BASE = 'https://datum-dl.aethongroup.workers.dev';
    update.log zero times. Press route for this product: in-app card, so the proof must drive the renderer
    and click the control by its label - there is no native dialog to press ENTER on. */
 const { createUpdateLog } = require('./updatelog.cjs');
-const identLog = createUpdateLog({ app, product: 'IDENT' });
+// THE PRODUCT NAME COMES FROM THE APP, not from a literal. This tree builds both IDENT and Sentrix from one
+// source (see ident-desktop-release.yml's `product` input), so a literal here would write 'IDENT' into a
+// Sentrix install's update log and into the card a person reads - the same defect as the installer that says
+// Sentrix Setup and installs an app called IDENT.
+const identLog = createUpdateLog({ app, product: (app && typeof app.getName === 'function' && app.getName()) || 'DATUM' });
 function identUpdateLog(m) { identLog.write(m); }
 
 function updateOs() {
@@ -224,7 +228,7 @@ async function updateCheck() {
 }
 
 function logStartup(version, platform) {
-  identUpdateLog('start IDENT ' + version + ' build ' + (process.env.BUILD_ID || 'unlabelled') + ' on ' + platform);
+  identUpdateLog('start ' + ((app && typeof app.getName === 'function' && app.getName()) || 'DATUM') + ' ' + version + ' build ' + (process.env.BUILD_ID || 'unlabelled') + ' on ' + platform);
 }
 
 module.exports = { install, updateOs, cmpVer, logStartup };
