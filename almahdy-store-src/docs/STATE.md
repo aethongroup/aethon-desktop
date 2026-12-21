@@ -323,3 +323,15 @@ The review screen had no total of its own: the line under each row (`الإجم�
 - **`countInkLines` is in the page and off.** It counts written lines from the pre-processed canvas (ink bands against each pixel's own local background, no model, no network). On his page it says 8; on a clean synthetic page with 8 drawn lines it says 4. A threshold tuned on one page under one light is not a measurement, so nothing on the screen uses it until it has seen more pages than one.
 - `harness/pricegate.mjs`: 39 assertions, exit 0, no FAIL.
 - Screens: `/downloads/cr/noscangate_paper_390.png`, `noscangate_invoice_390.png`, `namerule_390.png`, `realpage_top_390.png`, `rp2_top.png` (his page through the app: seven rows, red name, empty customer).
+
+## The one-publisher rule (21 Dec)
+
+- **1.0.40 was published twice.** A local `dist` and the workflow's own tree stamped the same label, so two different sets of bytes both called themselves 1.0.40 and the store page and the APK could disagree while each looked right. The rule from it: **the workflow is the only publisher of the store.** A local build is for measuring, never for publishing; nothing is uploaded from this box by hand, and the version label is stamped in the tree the workflow builds, once.
+- A version that names the app is a claim about a surface. When saying a version is live, say which surface it was read from: the page's `/version.json`, the download route's feed, or the APK inside the artifact. Only the last one is the app.
+
+## The balance harness (21 Dec)
+
+- `harness/bal.mjs` with `harness/d1.mjs`: the app's own worker in node, on 127.0.0.1, against an in-memory D1 and KV that answer the statements the worker issues (including the version predicate and `meta.changes` that `save()` depends on). The page it reads is the shipped page.
+- Two entries and a payment: server 10,600 − 5,000 − 2,000 = 3,600, the page 3,600, and the screen shows the working («واصل 7,000 من 10,600 · عليه 3,600»).
+- **A payment posted twice is refused, not counted.** The first version counted it twice (two log rows, balance 1,600). It now keys on the client's own id: a `custPay` carrying an id already recorded is refused with `dup`, the row stores `cid`, and the page's error map says «الدفعة دي متسجلة خلاص، مامسجّلتهاش تاني». The harness posts the same payment twice and gets one 200 and one 400 `dup`, one payment, balance 3,600, and the page reads 3,600. Note `gid()` only honours an id of 6-24 letters or digits, so the dedupe keys on the raw client id, not the stored row id. Whether the pay button can double-submit on a slow line is still not measured.
+- `harness/navcheck.mjs`: the selected nav pill at 390×844 and 360×640 sits inside its track (pill 764–827 inside nav 759–832) and its label sits inside the pill (796–816); nothing clips. The header's top edge is at 0 in the harness because the harness frame has no status bar; the page's own top padding is 26px and the Android wrapper pads the window by the cutout top and the bottom inset, so the page is never under system UI.
