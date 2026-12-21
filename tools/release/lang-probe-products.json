@@ -84,30 +84,37 @@
       "payload_asset": "cortex-payload-v5.162.21-v3f52d30-desktop.tar.gz",
       "payload_sha256": "78c346f9933cb741bc900cf124db5d62c17d1d841d7dfc2dfb2b13fd58c3c06b",
       "app_dir": "work",
-      "probe": "tools/qa/lang-probe.js",
+      "probe": "tools/probe/lang-persistence.py",
       "port": 9334,
-      "interpreter": "node",
+      "interpreter": "python3",
       "args": [
-        "--cdp",
+        "--port",
         "{port}",
-        "--key",
-        "omni.lang",
-        "--value",
-        "de",
-        "--pack",
-        "work/app/i18n/de.json",
-        "--lang-attr",
-        "de",
-        "--dir",
-        "ltr",
         "--case",
-        "{case}"
+        "{case}",
+        "--store",
+        "omni.lang",
+        "--store-shape",
+        "string",
+        "--pack",
+        "__I18NPACK",
+        "--pack-kind",
+        "flat",
+        "--picker-kind",
+        "click",
+        "--picker-click",
+        "button[data-lang=\"de\"]",
+        "--lang",
+        "de",
+        "--mark",
+        "Anmelden"
       ],
       "cases": [
-        "pick"
+        "clobber"
       ],
       "_why_pointed": "The first CORTEX payload built after the packer gate (f8f972018): every relative require in it resolves, where cortex-payload-vddb9633 missed ./auth-main and ./updater.cjs and could not start. Measured on this tarball 2026-12-21 19:35 EET in a real window under xvfb, digest checked against the release's own before it was started: the language is stored as omni.lang=de, html lang becomes de, the direction stays ltr, 6 of 6 translated strings from de.json are on the first screen (Anmelden, Datei, Dateien), the page keeps its content (bodyText 314, htmlLength 48582), the stored language survives the reload, and the served sw.js answers no code asset from the cache before the network. 8 of 8 checks passed.",
-      "_cases_not_measured": "clobber, and its planted run, are not measured here and no probe can measure them for CORTEX today: they exist only in tools/probe/lang-persistence.py, which reads LUCID's lucide.v1, window.LUCIDTR, #setLang and the German mark 'von DATUM' as constants. tools/qa/lang-probe.js implements one flow - store the language, reload, assert the pack reached the screen - and takes no --case; the --case in this row's args is inert, passed only because the runner substitutes it, and the row names one case because one flow exists. A CORTEX clobber row needs the app lane to parameterise that probe the way the runner now carries config."
+      "_cases_not_measured": "pick: measured on this tarball with tools/qa/lang-probe.js (8 of 8 checks, the lane's own evidence above) and NOT re-run through tools/probe/lang-persistence.py. This row runs clobber and clobber --plant only, because a probe that is pointed at a case it has not measured is the same defect as a row that names a case it cannot run.",
+      "_facts_read_from": "Read out of cortex-payload-v5.162.21-v3f52d30's desktop tarball, not guessed: omni.lang is the store (main.js writes localStorage.setItem(\"omni.lang\", JSON.stringify(c)) and app/index.html reads it back with localStorage.getItem(\"omni.lang\"), so it is a JSON string, hence --store-shape string); the pack is window.__I18NPACK (the first line of app/i18n/de.js is window.__I18NPACK={...}, a flat source-to-translation map with no language key, hence --pack-kind flat); the picker is the language menu's buttons (app/app.js renders <button data-lang=\"${m}\" class=\"lm-item\">, so the control for German is button[data-lang=\"de\"], hence --picker-kind click); the language is spelled \"de\" rather than de-DE (the same data-lang values), hence --lang de; and the mark \"Anmelden\" is one of the six German strings the lane measured on the first screen."
     },
     {
       "label": "EON",

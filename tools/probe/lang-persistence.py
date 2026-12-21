@@ -60,6 +60,8 @@ DEFAULTS = {
     'shape': 'object',          # how the language is stored: an object with .lang/.langAuto, or a bare string
     'picker_kind': 'select',    # how the language is changed: a native select, or a control that is clicked
     'picker_click': '',         # for picker_kind=click, the selector of the control that picks the language
+    'lang': 'de-DE',            # the language the pick case chooses; products name it in their own spelling
+    'pack_kind': 'global',      # global: window.<pack>[<lang>] is the pack. flat: window.<pack> IS the pack
 }
 
 _READ = r"""
@@ -74,7 +76,11 @@ _READ = r"""
   } else {
     try { s = JSON.parse(raw || '{}') || {}; } catch (e) { s = {}; }
   }
-  const packs = Object.keys(window.__PACK__ || {});
+  // THE PACK IS NOT ALWAYS KEYED BY LANGUAGE. LUCID's global holds one object per language; CORTEX's
+  // window.__I18NPACK is the translation map itself, so a lookup by language returns nothing and the
+  // probe would report an empty pack for a page that is fully translated. --pack-kind names which it is.
+  const pk = window.__PACK__ || {};
+  const packs = ('__PACK_KIND__' === 'flat') ? ['(flat)'] : Object.keys(pk);
   const txt = (document.body && document.body.innerText) || '';
   return JSON.stringify({
     htmlLang: document.documentElement.lang,
@@ -82,7 +88,9 @@ _READ = r"""
     storedLang: s.lang === undefined ? null : s.lang,
     storedAuto: s.langAuto === undefined ? null : s.langAuto,
     packs: packs,
-    packEntries: (window.__PACK__ && window.__PACK__['__LANG__'] ? Object.keys(window.__PACK__['__LANG__']).length : 0),
+    packEntries: ('__PACK_KIND__' === 'flat'
+      ? Object.keys(pk).length
+      : (pk['__LANG__'] ? Object.keys(pk['__LANG__']).length : 0)),
     mark: txt.indexOf('__MARK__') >= 0,
     ready: document.readyState,
     hasSelect: ('__PICKER_KIND__' === 'click'
@@ -163,13 +171,15 @@ _PICK_CLICK = r"""
 """
 
 
-def build(store, pack, picker, mark, shape='object', picker_kind='select', picker_click=''):
+def build(store, pack, picker, mark, shape='object', picker_kind='select', picker_click='',
+          lang=LANG, pack_kind='global'):
     """The expressions, for one product. Nothing here reads a default: the caller names them."""
     def fill(t):
         return (t.replace('__STORE__', store).replace('__PACK__', pack)
-                 .replace('__PICKER__', picker).replace('__MARK__', mark).replace('__LANG__', LANG)
+                 .replace('__PICKER__', picker).replace('__MARK__', mark)
                  .replace('__SHAPE__', shape).replace('__PICKER_KIND__', picker_kind)
-                 .replace('__PICKER_CLICK__', picker_click))
+                 .replace('__PICKER_CLICK__', picker_click)
+                 .replace('__LANG__', lang).replace('__PACK_KIND__', pack_kind))
     pick = fill(_PICK_CLICK) if picker_kind == 'click' else fill(_PICK)
     return {'read': fill(_READ), 'pick_any': fill(_PICK_ANY), 'pick': pick, 'clobber': fill(_CLOBBER)}
 
@@ -322,6 +332,10 @@ def main():
                     help="select: a native <select> whose options and onchange the probe drives. click: a control it clicks (default: %(default)s)")
     ap.add_argument('--picker-click', default=DEFAULTS['picker_click'],
                     help="with --picker-kind click, the selector of the control that picks the language")
+    ap.add_argument('--lang', default=DEFAULTS['lang'],
+                    help="the language the pick case chooses, in the product's own spelling (default: %(default)s)")
+    ap.add_argument('--pack-kind', choices=['global', 'flat'], default=DEFAULTS['pack_kind'],
+                    help="global: window.<pack>[<lang>] is the pack. flat: window.<pack> IS the translation map (default: %(default)s)")
     a = ap.parse_args()
     if a.picker_kind == 'click' and not a.picker_click:
         print('COULD-NOT-RUN: --picker-kind click needs --picker-click, the selector of the control that '
@@ -329,7 +343,8 @@ def main():
               'nothing while reporting a language that never changed.')
         return 3
     global READ, PICK_ANY, PICK, CLOBBER
-    built = build(a.store, a.pack, a.picker, a.mark, a.store_shape, a.picker_kind, a.picker_click)
+    built = build(a.store, a.pack, a.picker, a.mark, a.store_shape, a.picker_kind, a.picker_click,
+                  a.lang, a.pack_kind)
     READ, PICK_ANY, PICK, CLOBBER = built['read'], built['pick_any'], built['pick'], built['clobber']
     if not a.store or not a.pack or not a.picker or not a.mark:
         print('COULD-NOT-RUN: a product storage key, pack global, picker and mark are what this probe '
