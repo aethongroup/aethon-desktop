@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-21T09:27:02Z
+commit: 255f1814ef95110ece862a33590c9a594cf7f132
+branch: HEAD
+reason: record-only commit; no code changed
+rules the gate reported: pipe-status: a pipeline used as a verdict reads the command it means to read
