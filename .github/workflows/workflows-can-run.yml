@@ -71,10 +71,9 @@ jobs:
           set -e
           tmp=$(mktemp -d)
           printf 'name: planted\non: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo hi      - name: joined\n' > "$tmp/planted.yml"
-          if python3 tools/ci/check-workflows.py "$tmp/planted.yml" >/dev/null 2>&1; then
-            echo "FAIL: the checker accepted a joined '- name:' that GitHub would refuse"; exit 1
-          fi
-          echo "PASS: the checker refuses the shape that produced a zero-job run"
+          bash tools/ci/expect-refusal.sh parse \
+            "a joined '- name:' that GitHub would refuse" \
+            -- python3 tools/ci/check-workflows.py "$tmp/planted.yml"
       - name: Every context a job-level if may not read can go red
         # The rule that would have caught the 2026-12-21 sweep, and its neighbours. A job-level if that reads
         # matrix is valid YAML and refused by GitHub, so the shape check passed it and every push produced a
@@ -86,10 +85,9 @@ jobs:
           tmp=$(mktemp -d)
           plant() {
             printf 'name: planted\non: push\njobs:\n  a:\n    if: %s\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo hi\n' "$1" > "$tmp/$2.yml"
-            if python3 tools/ci/check-workflows.py "$tmp/$2.yml" >/dev/null 2>&1; then
-              echo "FAIL: the checker accepted a job-level if that reads the $2 context"; exit 1
-            fi
-            echo "PASS: the checker refuses a job-level if that reads the $2 context"
+            bash tools/ci/expect-refusal.sh job-if-context \
+              "a job-level if that reads the $2 context" \
+              -- python3 tools/ci/check-workflows.py "$tmp/$2.yml"
           }
           plant 'matrix.label == A' matrix
           plant 'secrets.TOKEN != 0' secrets
@@ -105,7 +103,8 @@ jobs:
         # the fixtures were written before the checkout rule and called tools/ci/require-secret.sh with no
         # repository, so the good case was refused for a missing checkout rather than for its condition. The
         # bad case was passing for that same wrong reason - a rule that can be satisfied by an unrelated
-        # refusal is not being tested - so the refusal now has to name the guard rule.
+        # refusal is not being tested - so the refusal now has to name the guard rule, which expect-refusal.sh
+        # checks by slug. Every plant in this file goes through it for that reason.
         run: |
           set -e
           tmp=$(mktemp -d)
@@ -125,13 +124,9 @@ jobs:
                   run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
           YAML
           sed -i 's/^          //' "$tmp/guard.yml"
-          if out=$(python3 tools/ci/check-workflows.py "$tmp/guard.yml" 2>&1); then
-            echo "FAIL: the checker accepted an always() secret-guard assertion over a conditional read"; exit 1
-          fi
-          case "$out" in
-            *"asserts a secret was read through the guard"*) ;;
-            *) echo "FAIL: the checker refused the planted case for some other reason, so it proves nothing about the guard rule: $out"; exit 1 ;;
-          esac
+          bash tools/ci/expect-refusal.sh secret-guard-broader-than-read \
+            "an always() secret-guard assertion over a conditional read" \
+            -- python3 tools/ci/check-workflows.py "$tmp/guard.yml"
           cat > "$tmp/guard-ok.yml" <<'YAML'
           name: planted-guard-ok
           on: push
@@ -170,9 +165,9 @@ jobs:
                   run: bash tools/release/publish-platforms.sh v1
           YAML
           sed -i 's/^          //' "$tmp/nocheckout.yml"
-          if python3 tools/ci/check-workflows.py "$tmp/nocheckout.yml" >/dev/null 2>&1; then
-            echo "FAIL: the checker accepted a job that runs a repo script without checking the repo out"; exit 1
-          fi
+          bash tools/ci/expect-refusal.sh repo-script-without-checkout \
+            "a job that runs a repo script without checking the repo out" \
+            -- python3 tools/ci/check-workflows.py "$tmp/nocheckout.yml"
           cat > "$tmp/checkout.yml" <<'YAML'
           name: planted-checkout-ok
           on: push
@@ -189,6 +184,23 @@ jobs:
             echo "FAIL: the checker refused a job that checks the repo out before running its script"; exit 1
           fi
           echo "PASS: the checker refuses a repo script with no checkout and accepts the checkout-first shape"
+      - name: The rule-naming helper can go red both ways
+        # expect-refusal.sh is the thing that stops every other plant from passing for the wrong reason, so it
+        # gets the same treatment: a wrong slug and an accepted case must both fail it. Without this, a helper
+        # that always printed PASS would make every plant below it meaningless and every step above it green.
+        run: |
+          set -e
+          tmp=$(mktemp -d)
+          printf 'name: planted\non: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: bash tools/release/publish-platforms.sh v1\n' > "$tmp/nochk.yml"
+          printf 'name: planted-ok\non: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo hi\n' > "$tmp/ok.yml"
+          if bash tools/ci/expect-refusal.sh secret-guard-broader-than-read "a repo script with no checkout" -- python3 tools/ci/check-workflows.py "$tmp/nochk.yml" >/dev/null 2>&1; then
+            echo "FAIL: the helper passed a case refused by a different rule than the one it was asked for"; exit 1
+          fi
+          if bash tools/ci/expect-refusal.sh parse "a workflow the checker accepts" -- python3 tools/ci/check-workflows.py "$tmp/ok.yml" >/dev/null 2>&1; then
+            echo "FAIL: the helper passed a case the checker never refused"; exit 1
+          fi
+          bash tools/ci/expect-refusal.sh repo-script-without-checkout "a repo script with no checkout" -- python3 tools/ci/check-workflows.py "$tmp/nochk.yml"
+          echo "PASS: the helper fails a wrong rule and an accepted case, and passes the rule it was asked for"
       - name: The tree-wipe rule can go red
         # The rule that stops a step from following `git rm -rf .`. It has to refuse the planted case, or it is a
         # rule nobody has seen work - and the case it protects against cost a twelve-minute Windows build on
@@ -197,9 +209,9 @@ jobs:
           set -e
           tmp=$(mktemp -d)
           printf 'name: planted\non: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - name: wipe\n        run: |\n          git checkout --orphan ev\n          git rm -rf .\n      - name: after\n        run: echo hi\n' > "$tmp/wipe.yml"
-          if python3 tools/ci/check-workflows.py "$tmp/wipe.yml" >/dev/null 2>&1; then
-            echo "FAIL: the checker accepted a step that follows a tree wipe"; exit 1
-          fi
+          bash tools/ci/expect-refusal.sh steps-after-tree-wipe \
+            "a step that follows a tree wipe" \
+            -- python3 tools/ci/check-workflows.py "$tmp/wipe.yml"
           printf 'name: planted-ok\non: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - name: before\n        run: echo hi\n      - name: wipe\n        run: |\n          git checkout --orphan ev\n          git rm -rf .\n' > "$tmp/wipe-ok.yml"
           if ! python3 tools/ci/check-workflows.py "$tmp/wipe-ok.yml" >/dev/null 2>&1; then
             echo "FAIL: the checker refused a wipe that is the last step, so it would refuse the fixed shape too"; exit 1

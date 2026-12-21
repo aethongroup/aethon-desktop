@@ -8,6 +8,12 @@ block; the other class this catches is a duplicate key, which PyYAML accepts sil
   check-workflows.py [file ...]      no arguments: every .github/workflows/*.yml in this repository
 Exit 0 every file parses, 1 a file GitHub would refuse, 3 nothing to check.
 
+Every refusal opens with `FAIL [<rule>] <file>: `, and the rule slug is stable. That slug is the whole
+point: a planted case that only asks "did it refuse" is satisfied by any rule that happens to fire first,
+so on 2026-12-21 the fixture proving the secret-guard rule was being refused by the checkout rule and the
+step could not have caught a guard regression at all. tools/ci/expect-refusal.sh takes a slug and fails
+the step unless that rule is the one that refused.
+
 It also refuses a job-level `if:` that reads `matrix`. That file parses as YAML and GitHub still refuses it:
 the matrix context is not offered to jobs.<job_id>.if, so on 2026-12-21 a sweep carrying
 `if: ${{ inputs.only == '' || inputs.only == matrix.label }}` went red on every push as
@@ -204,18 +210,18 @@ for f in files:
     except Exception as e:
         bad += 1
         msg = str(e).replace("\n", " ")
-        print("FAIL %s: %s" % (f, msg[:400]))
+        print("FAIL [parse] %s: %s" % (f, msg[:400]))
         continue
     # A workflow with no jobs is refused by GitHub too, and it is the shape that produced the silent run.
     if not isinstance(doc, dict) or not doc.get("jobs"):
         bad += 1
-        print("FAIL %s: no jobs block, so GitHub would accept the file and never run a job" % f)
+        print("FAIL [no-jobs] %s: no jobs block, so GitHub would accept the file and never run a job" % f)
         continue
     misused = context_outside_its_place(doc)
     if misused:
         bad += 1
         for job_name, ctx, expr in misused:
-            print("FAIL %s: job %s has a job-level if that reads the %s context (%s). GitHub does not offer %s to "
+            print("FAIL [job-if-context] %s: job %s has a job-level if that reads the %s context (%s). GitHub does not offer %s to "
                   "jobs.<job_id>.if, so the file is refused when GitHub compiles it and every push produces a run "
                   "named after the path with no job in it - the 2026-12-21 sweep did exactly that five times. %s."
                   % (f, job_name, ctx, expr[:120], ctx, JOB_IF_FORBIDDEN.get(ctx, "move the test onto the step")))
@@ -224,7 +230,7 @@ for f in files:
     if mismatched:
         bad += 1
         for job_name, step_name, cond, read_cond in mismatched:
-            print("FAIL %s: job %s asserts a secret was read through the guard (\"%s\") with `if: %s`, while "
+            print("FAIL [secret-guard-broader-than-read] %s: job %s asserts a secret was read through the guard (\"%s\") with `if: %s`, while "
                   "the read it asserts on runs %s. A run where that read is skipped - the proving run every "
                   "workflow is expected to offer - then executes the assertion with nothing to assert and no "
                   "checkout to run the script from, which is exit 127 on a build that passed everything. "
@@ -235,7 +241,7 @@ for f in files:
     if scriptless:
         bad += 1
         for job_name, call in scriptless:
-            print("FAIL %s: job %s runs `%s` but never checks the repository out, so the script is not in the "
+            print("FAIL [repo-script-without-checkout] %s: job %s runs `%s` but never checks the repository out, so the script is not in the "
                   "workspace and the step dies at exit 127 with a message that reads like a missing file. "
                   "The FORGE publish job did exactly that on 2026-12-21 and left forge-desktop-v1.0.50 a draft. "
                   "Add actions/checkout@v4 as the FIRST step - before any artifact download, because the "
@@ -245,7 +251,7 @@ for f in files:
     if wipes:
         bad += 1
         for job_name, step_name, following in wipes:
-            print("FAIL %s: job %s runs \"%s\", which empties the working tree, and %d step(s) follow it (%s). "
+            print("FAIL [steps-after-tree-wipe] %s: job %s runs \"%s\", which empties the working tree, and %d step(s) follow it (%s). "
                   "Anything after that step runs in a tree that is not there any more - the CORTEX 5.87.7 "
                   "Windows job died at exit 127 that way with a finished installer. Move the wiping step to "
                   "the end of its job, or give it its own job."
