@@ -1819,6 +1819,24 @@ async function cellNum(im,x0in,x1in,y0,y1,masks){
   return {v:naa(mm[0]),conf:(r.data&&r.data.confidence)||0,raw:raw.trim().slice(0,20)}
  }catch(e){return null}
 }
+/* خانة واحدة بتتقري كلمة، وبترجّع ثقتها معاها. الخانة اللي القارئ مش واثق فيها بترجع فاضية،
+   عشان مفيش صنف ولا ملاحظة بيتخمّنوا: الفراغ بيفضل فراغ والعلامة بتاعته ظاهرة. */
+async function cellWord(im,x0in,x1in,y0,y1){
+ try{const w=await tessLoad();
+  const x0=Math.max(0,Math.round(x0in)),x1=Math.min(im.naturalWidth||im.width,Math.round(x1in));
+  const yy0=Math.max(0,Math.round(y0)),yy1=Math.min(im.naturalHeight||im.height,Math.round(y1));
+  if(x1-x0<6||yy1-yy0<6)return null;
+  const k=(x1-x0<=220?4:3),c=document.createElement('canvas');
+  c.width=Math.max(12,(x1-x0)*k);c.height=Math.max(12,(yy1-yy0)*k);
+  const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);
+  g.drawImage(im,x0,yy0,x1-x0,yy1-yy0,0,0,c.width,c.height);
+  await w.setParameters({tessedit_pageseg_mode:'7'});
+  const r=await w.recognize(c.toDataURL('image/png'));
+  await w.setParameters({tessedit_pageseg_mode:'11'});
+  const t=String((r.data&&r.data.text)||'').replace(/\s+/g,' ').trim();
+  return {t:t,conf:(r.data&&r.data.confidence)||0};
+ }catch(e){return null}
+}
 async function cellRaw(im,x0in,x1in,y0,y1){
  try{const w=await tessLoad();
   const x0=Math.max(0,Math.round(x0in)),x1=Math.min(im.naturalWidth||im.width,Math.round(x1in));
@@ -1988,7 +2006,9 @@ async function ocrGeo(tsv,W,H,im){
  const out=[];
  for(const r of data){const o={};
   cols.forEach(function(c,i){const k=role[i];if(k&&k!='qty'&&k!='price')o[k]=cell(r,c)});
-  const nm=String(o.name||'').trim(),it=String(o.item||'').trim(),wk=String(o.worker||'').trim();
+  const nm=String(o.name||'').trim(),wk=String(o.worker||'').trim();let it=String(o.item||'').trim();
+  /* ملاحظة من غير حرف عربي مش ملاحظة: خانة الملاحظة بترجّع أحياناً بقايا زي «"١» من خط الجدول. */
+  let nt=String(o.note||'').trim();if(!/[\u0621-\u064A]/.test(nt))nt='';
   /* سطر التوقيع آخر الورقة مش سطر شغل: «توقيع المسؤول / توقيع المستلم» بياخد أعمدة الاسم والصنف
      والملاحظة، وكان بيوصل كسطر بيع على عمود حقيقي. بيتشال هنا. */
   if(/توقيع|طبع بتاريخ|طُبع|المهدي/.test(nm+it+String(o.note||'')+wk))continue;
@@ -2001,7 +2021,29 @@ async function ocrGeo(tsv,W,H,im){
   }
   /* ملاحظة من غير حرف عربي مش ملاحظة: خانة الملاحظة بترجّع أحياناً بقايا زي «"١» من خط الجدول.
      دي بتتحط في السطر كضجيج، فبتتسيب فاضية. الكلمة اللي فيها حروف عربية بتوصل زي ما هي. */
-  let nt=String(o.note||'').trim();if(!/[\u0621-\u064A]/.test(nt))nt='';
+  /* الكلمة القصيرة (جبس، نقل) ساعات مابتطلعش خالص في قراية الورقة كلها: على ورقة مطبوعة نضيفة،
+     سطر «محمد سوية / جبس / ١ / نقل / عامل ١» وصل من غير الصنف ومن غير الملاحظة، والكلمتين مكانوش
+     موجودين في قائمة كلمات القارئ أصلاً (65 كلمة، ولا واحدة منهم في خانة الصنف ولا في خانة الملاحظة
+     على السطر ده). الهندسة لقت الستة سطور، فالسطر كان على الورقة والقارئ هو اللي ضيّعه.
+     فبنقصّ الخانة من الصورة ونقراها لوحدها، بنفس الطريقة اللي بنقرا بيها خانة الكمية. اللي الخانة
+     بترجعه بثقة أقل من 60 بيفضل فاضي: السطر بيروح لكارت تحت بإشارته، ومفيش صنف بيتخمّن. */
+  if(im&&(!it||!nt)){
+   try{
+    const ry0=Math.max(0,Math.min.apply(null,r.words.map(function(p){return p.y0}))-8);
+    const ry1=Math.min((im.naturalHeight||im.height),Math.max.apply(null,r.words.map(function(p){return p.y0+p.h}))+8);
+    const band=function(k){const i2=role.indexOf(k);if(i2<0||!cols[i2])return null;const c=cols[i2];
+     return {x0:Math.max(0,(c.l!=null?c.l:c.minx-25)),x1:Math.min((im.naturalWidth||im.width),(c.r!=null?c.r:c.maxx+25))}};
+    const word=async function(k){const b=band(k);if(!b)return '';
+     const v=await cellWord(im,b.x0,b.x1,ry0,ry1);
+     if(!v||v.conf<60)return '';
+     const t=String(v.t||'').replace(/[^\u0621-\u064A\s]/g,' ').replace(/\s+/g,' ').trim();
+     if(!t||t.length<2||t.length>24)return '';
+     if(/توقيع|المهدي|بتاريخ|الكمية|الصنف|الاسم/.test(t))return '';
+     return t};
+    if(!it){const t=await word('item');if(t){it=t;o.item=t}}
+    if(!nt){const t=await word('note');if(t){nt=t;o.note=t}}
+   }catch(e){}
+  }
   out.push({type:'sale',name:nm,worker:wk,item:it,qty:q,price:null,note:nt})}
  try{window.COLDBG=cols.map(function(c,i){return (role[i]||'?')+'['+Math.round(c.l)+'..'+Math.round(c.r)+']'})}catch(e){}
  const out2=out;
