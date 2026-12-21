@@ -3,6 +3,25 @@
 Product defects that are not release blockers. Each one names what was observed, how, and what is
 still unknown, so a later cut can pick it up without re-deriving it.
 
+## push.sh pushes the local branch, so a commit made on a detached HEAD has nowhere to go (measured 2026-12-21)
+
+Four pushes in a row were refused as non-fast-forward, and the first explanation was wrong. The story that fitted the
+symptom was "another lane is writing main every few seconds" - surface-record and lucid commits really were landing
+minutes apart. It was not that. The clone was on a detached HEAD (a `git reset --hard refs/remotes/<remote>/main` keeps
+it detached when it starts detached), so each commit landed on a detached commit while `tools/ci/push.sh` pushed the
+local branch `main`, which still pointed at the commit from before the reset. Every push was a non-fast-forward against
+the branch, and the remote tip had been stable the whole time - two `git ls-remote` reads six seconds apart returned the
+same sha.
+
+What made the wrong story convincing: the refusals were real, they were reproducible, and another lane genuinely was
+writing main - just not between the fetch and the push.
+
+Rule: after any `git reset --hard refs/remotes/<remote>/main`, run `git checkout -B main HEAD` before pushing, or check
+that `git branch --show-current` prints `main` (empty output means detached). The bypass receipt push.sh writes says
+`branch: HEAD` in exactly this case, which is the tell that the receipt and the push ref are two different things. A
+non-fast-forward refusal is not evidence of a race: compare `git log --oneline -1 main` with `git log --oneline -1 HEAD`
+before believing one.
+
 ## FERRY's update dialog belongs to the running instance, not the process you launch (measured 2026-12-21)
 
 FERRY is the one product whose update offer is a native dialog rather than a card in its own page, and the
