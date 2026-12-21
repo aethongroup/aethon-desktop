@@ -3773,6 +3773,8 @@ const droppedHeld = [];
 /* Debts this generation paid. Same idea as droppedHeld: an absence that is a state the generator reached on
    purpose, listed so the guard can tell it from a field the generator lost. */
 const droppedCheckOwed = [];
+// Split markers this generation re-derives rather than carries (see the `split` exemption below).
+const droppedSplit = [];
 /* The allowance's rule, as a function so a case can hold it: a check debt may be dropped only by a generation
    that wrote a check in its place. checkedAt alone is not a payment - a row that says "checked" while naming no
    bytes is the shape that refused four runs on 2026-12-13. */
@@ -3956,6 +3958,16 @@ if (previousFeed && previousFeed.products) {
         // lucid/mac, mac-intel and web, a generation that had just hashed all 78 rows dropped it, and the run was
         // refused - the run that paid the debt was the run that could not publish. A checkOwed that vanishes with
         // no check behind it is still a drop, which is what this asks before allowing it.
+        // `split` is not carried state either: it is re-derived on every generation from that generation's own
+        // parity measurement, so its presence is decided here rather than remembered from the feed it replaces.
+        // Measured 2026-12-21: the first generation to write the naming carried it on six android rows, and the
+        // very next generation was refused for dropping all six - not because anything had closed, but because
+        // the naming is computed after this guard runs. A field this run computes cannot be a field this run
+        // dropped, and a split that genuinely closes must be allowed to lose its marker.
+        if (field === 'split') {
+          droppedSplit.push(`${product}/${os}.split (re-derived from this generation's parity measurement)`);
+          continue;
+        }
         if (field === 'checkOwed' && checkOwedPaid(nextRow)) {
           droppedCheckOwed.push(`${product}/${os}.checkOwed (this run read these bytes: ${String(nextRow.checkedSha256).slice(0, 12)})`);
           continue;
@@ -3979,6 +3991,10 @@ if (droppedFields.length) {
 if (droppedCheckOwed.length) {
   console.log(`check debts paid by this generation's own link check: ${droppedCheckOwed.length}`);
   for (const d of droppedCheckOwed) console.log('  ' + d);
+}
+if (droppedSplit.length) {
+  console.log(`split markers re-derived by this generation: ${droppedSplit.length} (the naming is computed from this run's parity, so a marker the live feed carries is not a field this run lost)`);
+  for (const d of droppedSplit) console.log('  ' + d);
 }
 if (droppedHeld.length) {
   console.log(`held markers dropped because the release now carries the platform: ${droppedHeld.length}`);
