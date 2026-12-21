@@ -102,6 +102,30 @@ console.log(`route: ${R.label}${opt('route') ? '' : ' (the default; pass --route
 const localesArg = opt('locales');
 const list = (localesArg || '').split(',').filter(Boolean);
 if (!localesArg) console.log('no --locales: running the eighteen route-only codes');
+
+/* M2M100 DECLARES 100 LANGUAGES AND NONE OF THE EIGHTEEN IS ONE OF THEM. Measured 2026-12-21 from the model
+   card's own frontmatter: the eighteen route-only codes are absent from its list. So a dispatch that leaves both
+   defaults alone asks m2m100 for eighteen languages it has never had - on 2026-12-21 that spent 149.7 neurons on
+   sixteen calls, every one answered "unsupported_language", and wrote no cell. The route cannot do these, so this
+   refuses before the first call instead of after the last, and a mixed list is narrowed rather than paid for. */
+const M2M_LANGS = JSON.parse(fs.readFileSync('tools/release/m2m100-languages.json', 'utf8')).languages;
+const requested = list.length ? list : codes;
+const bare = (c) => (/^zh-TW$/i.test(c) ? c : (c.includes('-') ? c.split('-')[0] : c));
+const m2mCanDo = requested.filter((c) => M2M_LANGS.includes(bare(c)));
+if (route === 'translate' && m2mCanDo.length === 0) {
+  console.error('COULD-NOT-RUN: route m2m (m2m100) has no vocabulary for any of the ' + requested.length +
+    ' locale(s) asked for: ' + requested.join(' '));
+  console.error('  m2m100 declares 100 languages and none of these is among them (tools/release/m2m100-languages.json). ' +
+    'The instruct route carries them: pass --route instruct.');
+  console.error('  Nothing was sent and nothing was spent.');
+  process.exit(3);
+}
+if (route === 'translate' && m2mCanDo.length < requested.length) {
+  const dropped = requested.filter((c) => !m2mCanDo.includes(c));
+  console.error('route m2m cannot do ' + dropped.length + ' of ' + requested.length + ' locale(s), so they are not asked: ' +
+    dropped.join(' ') + ' - they need --route instruct');
+}
+const targets = route === 'translate' ? m2mCanDo : requested;
 const onlyKey = opt('key');
 /* A fill is only worth a cell the gate counts. --sources-file is the slot list the gate dumped, so the
    two cannot disagree about what a slot is: a locale's targets are the intersection of "still English"
@@ -189,7 +213,8 @@ function splitFillable(keys, allSources, code) {
    because it is a 4x cut that keeps a single request well inside a client timeout; --batch=N raises it
    for a fast route. */
 const BATCH = Math.min(200, Math.max(1, Number((process.argv.find((a) => a.startsWith('--batch=')) || '').split('=')[1]) || 40));
-for (const code of (list.length ? list : codes)) {
+let askedTotal = 0;   /* batches actually sent: an empty backlog and a silent route are different answers */
+for (const code of targets) {
   if (only.length && !only.includes(code)) continue;
   const p = `${dir}/${code}.${kind}`;
   const pack = load(p);
@@ -233,6 +258,7 @@ for (const code of (list.length ? list : codes)) {
     const payload = route === 'translate'
       ? { strings: batch, source: 'en', target }
       : { strings: batch, source: 'en', target, model: 'llama', max_tokens: 320, concurrency: 4 };
+    askedTotal += 1;
     const r = await fetch('https://datum-tr.aethongroup.workers.dev' + endpoint, {
       method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)', 'x-aethon-product': 'aethon-desktop' },
       body: JSON.stringify(payload),
@@ -349,6 +375,26 @@ process.stdout.write((guard.stdout || '').split('\n').slice(-1)[0] + '\n');
   console.log(`${code}: filled ${filled}, short-label ${slp.length}, kept English ${kept.length}`);
 }
 fs.writeFileSync(`/tmp/filllog-${name.replace(/\W/g, '')}.json`, JSON.stringify(log, null, 1));
+/* A FILL THAT WRITES NOTHING IS A FAILURE, NOT A QUIET NIGHT. On 2026-12-21 a run spent 149.7 neurons, was told
+   "unsupported_language" on every call, wrote no cell, and reported success - the same shape as a check that
+   cannot fail. It would burn the ration nightly and look green. This exits non-zero and says how many locales it
+   could not do, so the next dispatch knows before it reads the log. */
+const wroteTotal = Object.values(log.filled).reduce((a, b) => a + (b || 0), 0);
+const emptyLocales = Object.entries(log.filled).filter(([, n]) => !n).map(([c]) => c);
+if (askedTotal === 0) {
+  /* Nothing to ask is not a failure and not a success: the locales were already filled, so this run cost nothing
+     and says so. Counting it as a failure would make a no-op look like a route defect. */
+  console.log('nothing to fill: 0 cell(s) across ' + targets.length + ' locale(s) still match their English key, so no call was made and nothing was spent.');
+} else if (wroteTotal === 0) {
+  console.error('FAIL: this fill asked ' + askedTotal + ' batch(es) and wrote 0 cell(s) across ' + targets.length +
+    ' locale(s), so it did not translate anything.');
+  console.error('  ' + emptyLocales.length + ' locale(s) reported filled 0: ' + emptyLocales.join(' '));
+  console.error('  Read the route\'s answer above for each locale. A route that cannot do a language is a route choice, ' +
+    'not an empty backlog, and this run is not a success.');
+  process.exit(1);
+}
+if (emptyLocales.length) console.log(emptyLocales.length + ' of ' + targets.length + ' locale(s) wrote nothing: ' + emptyLocales.join(' '));
+
 // A fill changes the bytes a content-addressed build id derives from, so the tree must be restamped
 // and the invariant must pass before anything is committed. This runs, it is not a note.
 const guard = spawnSync('node', ['tools/release/i18n_write_guard.mjs', '--only', dir], { encoding: 'utf8' });
