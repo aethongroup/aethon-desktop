@@ -1,0 +1,19 @@
+{
+  "i18n-half-strings": "language lane (prism/lucid packs)",
+  "generated-copies": "build lane (generated trees)",
+  "build-id": "build lane (tree stamps)",
+  "generated-tree": "build lane (cortex, prism, ident-web generators)",
+  "ident-changelog": "build lane (ident desktop releases)",
+  "derived-copies": "build lane (derived copies)",
+  "version-owes-its-build": "release lane",
+  "vendored-copies": "build lane (vendored two-press.js)",
+  "name-transliterations": "language lane",
+  "i18n-plural-card": "language lane",
+  "i18n-source": "language lane",
+  "workflow-yaml": "ci lane (workflows)",
+  "workflow-shell": "ci lane (workflows)",
+  "parses": "ci lane (tools/)",
+  "shell-parses": "ci lane (tools/)",
+  "pipe-status": "ci lane (pipelines as verdicts)",
+  "generator-loads": "release lane (feed generator)"
+}

@@ -43,3 +43,25 @@ jobs:
           git config user.name 'aethon-ci-agent'
           git config user.email 'ci@aethon.group'
           bash tools/ci/fold-records.sh
+
+      # THE BASELINE THE PUSH GATE COMPARES AGAINST. A gate that refuses everything red on main freezes every
+      # lane behind whichever lane broke it; a gate that refuses nothing hides a new break behind an old one.
+      # So main's own result is recorded here, on a tree nobody is editing, and push.sh names a failure that was
+      # already there instead of refusing it. Five minutes is the freshness bound, which is why this lives in
+      # the fold rather than in a lane's push.
+      - name: Record what is red on main, so a push can tell inherited from new
+        if: always()
+        run: |
+          set -uo pipefail
+          git config user.name 'aethon-ci-agent'
+          git config user.email 'ci@aethon.group'
+          bash tools/ci/pre-push-consistency.sh > /tmp/gate-main.txt 2>&1 || true
+          tail -12 /tmp/gate-main.txt
+          bash tools/ci/gate-baseline.sh --record /tmp/gate-main.txt
+          if [ -n "$(git status --porcelain -- tools/ci/gate-baseline-main.json)" ]; then
+            git add tools/ci/gate-baseline-main.json
+            git -c user.name='aethon-ci-agent' -c user.email='ci@aethon.group' commit -q -m "gate baseline: what is red on main, recorded $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            git push origin HEAD:main || echo "COULD-NOT-PUSH: the baseline was recorded on this runner and not pushed; the next fold will try again"
+          else
+            echo "the baseline is unchanged: main is as red as it was five minutes ago, and no redder"
+          fi

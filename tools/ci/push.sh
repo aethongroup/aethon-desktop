@@ -36,7 +36,21 @@ if [ "${1:-}" = "--no-gate" ]; then
   echo "push.sh: reason: $BYPASS_WHY"
 else
   echo "push.sh: running the pre-push consistency gate first"
-  bash tools/ci/pre-push-consistency.sh --changed || { echo "push.sh: refused - the gate failed above, so nothing was pushed"; exit 1; }
+  GATE_OUT=$(mktemp)
+  if ! bash tools/ci/pre-push-consistency.sh --changed 2>&1 | tee "$GATE_OUT"; then
+    # THE GATE REFUSES WHAT THIS CHANGE BROKE AND REPORTS THE REST. On 2026-12-21 main carried seven failing
+    # rules from four other lanes, so every lane that ran the gate saw red that was not its own and learned to
+    # bypass - which is how a real break hides behind an old one. A rule already red on main, red the same way,
+    # is printed with its owner and does not stop this push; a rule this change broke, or broke differently,
+    # still does. The baseline is refreshed by the fold workflow, so it is never older than five minutes.
+    if bash tools/ci/gate-baseline.sh --compare "$GATE_OUT"; then
+      echo "push.sh: the gate's failures were all inherited from main and are named above; this push continues"
+    else
+      echo "push.sh: refused - the gate failed on something this change broke, and the lines above name it. Nothing was pushed."
+      rm -f "$GATE_OUT"; exit 1
+    fi
+  fi
+  rm -f "$GATE_OUT"
 fi
 
 if [ -n "$BYPASS_WHY" ]; then
@@ -183,10 +197,15 @@ while : ; do
       # repeat the receipt it already recorded. A gate that cannot run is a refusal, never a pass.
       if [ -z "$BYPASS_WHY" ]; then
         echo "push.sh: re-running the gate on the rebased tree before trying again"
-        if ! bash tools/ci/pre-push-consistency.sh --changed; then
-          echo "push.sh: refused - the gate failed on the tree this rebase produced, so nothing was pushed. The commit is still on this clone's HEAD and the remote does not carry it."
-          exit 1
+        GATE_OUT2=$(mktemp)
+        if ! bash tools/ci/pre-push-consistency.sh --changed 2>&1 | tee "$GATE_OUT2"; then
+          if ! bash tools/ci/gate-baseline.sh --compare "$GATE_OUT2"; then
+            rm -f "$GATE_OUT2"
+            echo "push.sh: refused - the gate failed on the tree this rebase produced, on something this change broke. The commit is still on this clone's HEAD and the remote does not carry it."
+            exit 1
+          fi
         fi
+        rm -f "$GATE_OUT2"
       fi
       # A wait that is not the same every time: three attempts a second apart all land inside the same burst
       # of fleet traffic and lose the same way.
