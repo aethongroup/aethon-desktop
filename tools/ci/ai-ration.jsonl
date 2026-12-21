@@ -20,3 +20,7 @@
 {"kind":"grant","ts":"2026-12-21T04:13:16.030Z","day":"2026-12-21","product":"nur-fill","route":"instruct","cells_asked":80,"granted_cells":80,"probe":false,"account_day_neurons":6576.4,"ceiling_neurons":40000}
 {"kind":"ok","ts":"2026-12-21T04:13:19.144Z","day":"2026-12-21","product":"nur-fill","route":"instruct","note":"a cell answered on es after the cool-off"}
 {"kind":"refused","ts":"2026-12-21T04:14:03.688Z","day":"2026-12-21","product":"nur-fill","route":"instruct","until":"2026-12-21T04:29:03.688Z","why":"cloudflare 4006 on es/\"Remove download\""}
+{"kind":"grant","ts":"2026-12-21T04:29:25.623Z","day":"2026-12-21","product":"nur-fill","route":"instruct","cells_asked":60,"granted_cells":10,"probe":true,"account_day_neurons":7304.6,"ceiling_neurons":40000}
+{"kind":"refused","ts":"2026-12-21T04:29:26.289Z","day":"2026-12-21","product":"nur-fill","route":"instruct","until":"2026-12-21T04:44:26.289Z","why":"cloudflare 4006 on es/\"Remove download\""}
+{"kind":"grant","ts":"2026-12-21T04:50:51.107Z","day":"2026-12-21","product":"nur-fill","route":"instruct","cells_asked":1,"granted_cells":1,"probe":true,"account_day_neurons":7304.6,"ceiling_neurons":40000}
+{"kind":"refused","ts":"2026-12-21T04:50:51.834Z","day":"2026-12-21","product":"nur-fill","route":"instruct","until":"2026-12-21T05:05:51.834Z","why":"cloudflare 4006 on es/\"Remove download\""}
