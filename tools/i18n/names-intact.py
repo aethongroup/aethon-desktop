@@ -26,6 +26,14 @@ import sys
 
 # The names that must come back untouched. Adding to this list is the only way to widen the rule, and
 # every entry is a name the user reads as a name rather than as a word.
+#
+# "Code Canvas" was put here on 2026-12-21 after someone read the Arabic drawer and reported it as a
+# missing translation. It is not: 104 of the 105 packs carry the English value, the Bangla drawer says
+# "Code Canvas" too, and the Arabic prose keeps the name where it mentions the feature ("افتح Code
+# Canvas واكتب شيئاً أولاً"). That consistency is the condition, not a happy accident: the label and the
+# prose have to agree. A pack that localises one and not the other gives a half-translated screen,
+# which reads worse than an English name, so if the name is ever changed it moves in both places at
+# once - and this list moves with it.
 BRANDS = ["LUCID", "Code Canvas", "DATUM"]
 
 PAIR = re.compile(r'"((?:[^"\\]|\\.)*)"\s*:\s*"((?:[^"\\]|\\.)*)"')
