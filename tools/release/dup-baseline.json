@@ -1,16 +1,17 @@
 {
-  "payload": 31,
+  "payload": 32,
   "other": 78,
-  "total": 109,
-  "accepted_at": "2026-12-16T04:49:34Z",
+  "total": 110,
+  "accepted_at": "2026-12-21T19:16:54Z",
   "accepted_by": "agent-01M98C133VY9781Y6785DG3MC1",
-  "reason": "Re-baselined again on the family basis: a content-addressed web build is one family entry per product, not one name per release, so payload 68 -> 31 and installer/other stays 78 (total 146 -> 109). Thirty-nine web names folded into two families: lucid-web with 11 build ids and prism-web with 17. The family is what is stable and the ids are kept inside it, so the question this class asks is now 'does the family still have one id per release, and is its newest member's digest the one the release states' rather than 'a name I have not seen before appeared'. A red that did not exist before: a family carrying two different build ids in the SAME release - one product, one release, two builds claiming to be it - which is invisible when each id is counted separately. Proven before this commit: a fixture with lucid-vabcdef-web.zip and lucid-v123456-web.zip both in release lucid-web-vabcdef-s111 returns one family entry and the red 'lucid-web carries 2 different build ids in release lucid-web-vabcdef-s111', while the same two ids in two different releases fold to one entry with no red. No family carries two ids today, which is why the run is green. What still grows on its own after both folds: a NEW product's fixed installer names and its payload manifest - both are new surfaces and should stop a reader - and nothing else on an ordinary release, because a new web id joins its family instead of adding a name. Known gap unchanged and still named: the sidecar's contents are not read here, so 'the sidecar states its manifest's digest' is not measured by this check; that belongs in the daily cross-check where the reads are affordable. Identity at the same moment: 0 payload-class name failures, no BEHIND row, 70 of 78 feed rows proved by name and 8 by tag identity. Measured from duplicate-names.json generated 2026-12-16T04:16:23.572Z, a full read of 1,271 releases over both repos.",
+  "reason": "eon-web is its own payload family and will keep its own ids: EON's web payload is built from the site rather than from a desktop tree, so its names are content-addressed per site build and have nothing to fold under. A family of one today is the right shape. Accepted by main 2026-12-21 21:16, after the versioned eon-web tag eon-web-v1.12.34-d94bfc1b-s2acb5bf (published 16:45:26Z) created the family.",
   "basis": "duplicate-names.json payload/installer, sidecars and web families folded",
-  "measured_from_feed": "2026-12-16T04:16:23.572Z",
-  "source": "duplicate-names.json (generated 2026-12-16T04:16:23.572Z)",
+  "measured_from_feed": "2026-12-21T18:26:15.620Z",
+  "source": "duplicate-names.json (generated 2026-12-21T18:26:15.620Z)",
   "payload_names": [
     "SHA256SUMS",
     "cortex-payload-manifest.json",
+    "eon-web",
     "forge-payload-manifest.json",
     "lucid-android-v73f.tar.gz",
     "lucid-android-v73i.tar.gz",
@@ -229,6 +230,15 @@
       "accepted_by": "agent-01M98C133VY9781Y6785DG3MC1",
       "reason": "Re-baselined on a new basis: a manifest and its .sha256 sidecar now count as one name, folded before the count, so payload 74 -> 68 and installer/other 102 -> 78 (total 176 -> 146). Thirty pairs folded (6 in payload: payload.json, payload.stamp.txt, cortex/forge/lucid/prism-payload-manifest.json; 24 in installer/other). This is not a loosening: the entry keeps the sidecar's name and releases with it, so the pair has to arrive as a pair, and a .sha256 whose base is not in the same class stays its own entry - five do, and they are named: EON-macOS.sha256, FORGE-macOS.sha256, LUCID-macOS.sha256, PRISM-macOS.sha256, deb.sha256, each a sums file covering more than one dmg or installer rather than a sidecar of one file. The basis label moved with the count, and reviewed_baseline() refuses a baseline measured on another basis, which is why this is a re-baseline rather than a quiet drop of thirty names. What the fold stops: a payload release writing payload.json, payload.stamp.txt, <product>-payload-manifest.json and a .sha256 beside each no longer adds a name every time it publishes - payload can now only grow when a NEW product publishes a payload. What still grows on its own, and cannot be folded: 41 of the 146 names are content-addressed web builds (lucid-v<id>-web.zip, prism-v<id>-web.zip and their .tar.gz siblings), one new name per web release by construction, plus a new product's fixed installer names. Known gap, named rather than assumed: this check does not read the sidecar's contents, so 'the sidecar states its manifest's digest' is not measured here; that needs a GitHub read per pair and belongs in the daily cross-check. Identity at the same moment: 0 payload-class name failures, no BEHIND row, 70 of 78 feed rows proved by name and 8 by tag identity. Measured from duplicate-names.json generated 2026-12-16T04:16:23.572Z, a full read of 1,271 releases over both repos.",
       "basis": "duplicate-names.json payload/installer, sidecars folded"
+    },
+    {
+      "payload": 31,
+      "other": 78,
+      "total": 109,
+      "accepted_at": "2026-12-16T04:49:34Z",
+      "accepted_by": "agent-01M98C133VY9781Y6785DG3MC1",
+      "reason": "Re-baselined again on the family basis: a content-addressed web build is one family entry per product, not one name per release, so payload 68 -> 31 and installer/other stays 78 (total 146 -> 109). Thirty-nine web names folded into two families: lucid-web with 11 build ids and prism-web with 17. The family is what is stable and the ids are kept inside it, so the question this class asks is now 'does the family still have one id per release, and is its newest member's digest the one the release states' rather than 'a name I have not seen before appeared'. A red that did not exist before: a family carrying two different build ids in the SAME release - one product, one release, two builds claiming to be it - which is invisible when each id is counted separately. Proven before this commit: a fixture with lucid-vabcdef-web.zip and lucid-v123456-web.zip both in release lucid-web-vabcdef-s111 returns one family entry and the red 'lucid-web carries 2 different build ids in release lucid-web-vabcdef-s111', while the same two ids in two different releases fold to one entry with no red. No family carries two ids today, which is why the run is green. What still grows on its own after both folds: a NEW product's fixed installer names and its payload manifest - both are new surfaces and should stop a reader - and nothing else on an ordinary release, because a new web id joins its family instead of adding a name. Known gap unchanged and still named: the sidecar's contents are not read here, so 'the sidecar states its manifest's digest' is not measured by this check; that belongs in the daily cross-check where the reads are affordable. Identity at the same moment: 0 payload-class name failures, no BEHIND row, 70 of 78 feed rows proved by name and 8 by tag identity. Measured from duplicate-names.json generated 2026-12-16T04:16:23.572Z, a full read of 1,271 releases over both repos.",
+      "basis": "duplicate-names.json payload/installer, sidecars and web families folded"
     }
   ]
 }
