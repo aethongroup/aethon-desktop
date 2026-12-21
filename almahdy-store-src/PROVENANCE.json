@@ -1,9 +1,9 @@
 {
   "source_repository": "aethongroup/almahdy",
-  "source_commit": "4efa3a2ff9b54421078b844b50a06c0b7b82e39f",
-  "source_commit_date": "2026-12-21T15:18:03+02:00",
-  "source_commit_subject": "1.0.40: an item is matched after normalising, and an ambiguous one names its units",
-  "copied_at": "2026-12-21T15:18:46+02:00",
+  "source_commit": "0fb84f47c5156c751d890faa89749a6a0cf2a2fc",
+  "source_commit_date": "2026-12-21T15:20:22+02:00",
+  "source_commit_subject": "1.0.41: the same content, published by the workflow so the id comes from one tree",
+  "copied_at": "2026-12-21T15:20:24+02:00",
   "copied_by": "Instinct, the Al-Mahdi lane",
   "excluded": [
     ".git",
