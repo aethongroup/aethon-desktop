@@ -38,7 +38,9 @@ An app that cannot update itself from inside fails the one rule every product he
 4. **The updater reads the route that already exists**: https://aethon-dl.aethongroup.workers.dev/version/datum-tv/android
    (the feed already routes datum-tv-android-v tags). No new route is invented.
 5. **The lane is not done until a phone with 1.0.4 on it finds 1.0.5 and replaces itself.** Everything before
-   that frame is preparation, however green it looks.
+   that frame is preparation, however green it looks. (Amended 2026-12-21 - see the update proof below: with one
+   key on both sides of the proof, "1.0.4 finds 1.0.5" can never happen, and the proof that matters is the one
+   that does not cross a key change.)
 
 ## What the site half already does (done 2026-12-19)
 
@@ -53,4 +55,31 @@ is given one rather than blocked).
 1. The shell project with the site bundled and the identity document written from the tree.
 2. The updater pointed at the route above.
 3. The lane: build, gate on the emulator, sign with the new vault key, publish, feed row.
-4. The update proof: install 1.0.4, let it find 1.0.5, watch it replace itself.
+4. The update proof, as amended 2026-12-21: install the first build under the new key, let it find the next
+   build under that same key, and watch it replace itself. The original proof - install 1.0.4, let it find 1.0.5
+   - cannot pass and never could: 1.0.4 is signed with A2:3D:21 and every build from 1.0.5 on is signed with
+   87:86:9B, so Android refuses the update as a signature mismatch before any updater code runs. A proof that
+   needs an uninstall in the middle is not a proof that the updater works.
+
+## 2026-12-21: 1.0.6 is withdrawn from the route, and why
+
+Measured that day, out of the artifacts themselves: every DATUM TV APK ever published - 1.0.0, 1.0.1, 1.0.2,
+1.0.4 and 1.0.6 - carries the same signing certificate, SHA-256
+A2:3D:21:03:0A:D9:F7:69:E0:1A:8F:4E:55:E5:08:2E:1A:91:F6:9E:2F:39:F1:22:73:D8:06:94:E4:52:D3:5E, subject
+C=EG, L=Cairo, O=DATUM, OU=DATUM TV, CN=DATUM. That is the key decision 1 above declares lost. Nothing published
+carries the new key's certificate, 87:86:9B:2E:37:7C:05:2E:45:8B:A6:7B:63:1A:61:C7:24:FA:03:8A:FE:B2:34:8A:45:66:71:C6:EB:48:D5:D6,
+because no build has run under it.
+
+So 1.0.6, published 2026-12-20T13:30:54Z, was signed with a key the record calls lost, a day after it was
+declared lost. Either it was recovered and nobody wrote it down, or a copy outside the vault signed it. A build
+on a public route signed by a key nobody can account for is a provenance hole of the same kind as an APK that
+cannot name its build, so the cell is withheld rather than served: tools/release/availability-reasons.json now
+carries products.datum-tv.unavailable.android with the reason, the override that names 1.0.6 and a review date,
+and the tag is recorded under _withdrawn so it is never re-published. Nothing was deleted or unpublished - the
+release stays where it is, it is simply not offered.
+
+The line starts again at the first build under the new key. That build needs the four repository secrets set
+(DATUMTV_KEYSTORE_B64, DATUMTV_KEYSTORE_PASSWORD, DATUMTV_KEY_ALIAS, DATUMTV_KEY_PASSWORD) from the vault entry
+named for the 87:86:9B certificate, and no token this lane holds can write repository secrets - the CI token gets
+403 on the secrets API. Setting them needs a fine-grained token scoped to aethongroup/aethon-desktop with
+Repository permissions Secrets: read and write, and Actions: read and write to dispatch and follow the build.
