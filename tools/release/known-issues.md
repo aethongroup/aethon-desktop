@@ -3,6 +3,27 @@
 Product defects that are not release blockers. Each one names what was observed, how, and what is
 still unknown, so a later cut can pick it up without re-deriving it.
 
+## A job with no checkout fails at 127 with a message that reads like a missing file (measured 2026-12-21)
+
+The FORGE publish job called `bash tools/release/publish-platforms.sh` from a job that never checked the repository
+out. The runner answered `bash: tools/release/publish-platforms.sh: No such file or directory`, exit 127, and
+publish-platforms refused - so `forge-desktop-v1.0.50` stayed a draft while its build had passed every check. The
+file exists in the repository, mode 755; the workspace it was looked for in was empty.
+
+The same shape had already been seen in that job and been worked around rather than fixed: its token guard carried the
+whole rule of `tools/ci/require-secret.sh` written out inline, with a comment saying the job has no checkout so the
+script is not there. That workaround is why the missing workspace survived to the step that publishes - the symptom was
+patched one step at a time instead of the cause. Ten prism publish jobs (prism8-11 and 13-18) carried the identical
+shape, calling `tools/release/refuse-existing-release.sh` from a job with no checkout.
+
+Rule, and it is the one gate-lessons.md already states: in a job that stages artifacts the checkout goes FIRST and the
+downloads go after it, because `actions/checkout` cleans the workspace by default and a checkout placed after a
+download deletes what was downloaded. `check-workflows.py` now refuses a job whose run calls a repo script and which
+never checks the repository out, and `workflows-can-run.yml` plants both directions.
+
+Reading the message correctly matters: "No such file or directory" from a repo script in CI is a statement about the
+workspace, not about the file. Check for a checkout before checking whether the path exists.
+
 ## push.sh pushes the local branch, so a commit made on a detached HEAD has nowhere to go (measured 2026-12-21)
 
 Four pushes in a row were refused as non-fast-forward, and the first explanation was wrong. The story that fitted the
