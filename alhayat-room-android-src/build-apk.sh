@@ -87,7 +87,12 @@ os.environ['AH_VERSION_NAME'] = version_name
 os.environ['AH_VERSION_CODE'] = str(version_code)
 
 ident = {
-    'product': 'alhayat',
+    # THE ROOM IS ITS OWN PRODUCT. This line was copied from alhayat-android-src/build-apk.sh and kept the
+    # other product's key, so every room APK since 1.6.0 has said "product": "alhayat" inside its own build
+    # document - two products claiming to be one, and a download page that could offer either (audit
+    # 2026-12-21, the one PRODUCT-DISAGREES row in the fleet). Checked the fleet for the same copy: the only
+    # other build-apk.sh with this constant is alhayat's own, where 'alhayat' is right.
+    'product': 'alhayat-room',
     'commit': env('AH_COMMIT', commit),
     'versionName': version_name,
     'versionCode': version_code,
