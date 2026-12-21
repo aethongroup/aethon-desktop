@@ -173,6 +173,9 @@ async function readSheet(pngPath, name) {
 
 const a = await readSheet(png, 'reportread_daily_390');
 const b2 = await readSheet(OUT + '/ledger-sheet.png', 'reportread_ledger_390');
+// What the reader actually saw in each item cell, and what it did with it: the difference between a cell that
+// never arrived and a cell that arrived and was dropped is the whole question about a short word like جبس.
+console.log('IRDBG', JSON.stringify(await q('(function(){return (window.IRDBG||[]).slice(-14)})()')));
 console.log('SUMMARY', JSON.stringify({daily:{rows:a&&a.rows&&a.rows.length,scraps:!!(a&&a.scraps)},ledger:{rows:b2&&b2.rows&&b2.rows.length}}));
 try { chrome.kill(); } catch (e) {}
 process.exit(0);
