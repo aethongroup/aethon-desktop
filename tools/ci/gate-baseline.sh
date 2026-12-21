@@ -54,6 +54,11 @@ if [ "$MODE" = '--record' ]; then
   CNR_EXT=$(grep -c '^COULD-NOT-RUN-external' "$FILE" 2>/dev/null || true)
   if [ "${CNR_ALL:-0}" -gt 0 ] && [ "${CNR_ALL:-0}" != "${CNR_EXT:-0}" ] && [ "${ALLOW_PARTIAL:-0}" != "1" ]; then
     echo "COULD-NOT-RUN: this run measured nothing for at least one rule, so it is not a picture of main and must not become the baseline. Run it where the rules can see what they need (record-fold.yml does), or set ALLOW_PARTIAL=1 to record a partial baseline deliberately - it will say so in the file."
+    # A REFUSAL THAT NAMES NOTHING SENDS THE NEXT READER TO THE LOG TO GUESS. record-fold.yml prints only the
+    # last twelve lines of the gate output, so on 2026-12-21 the fold was red every five minutes and the reason
+    # sat above the cut. Every line that made this a refusal is printed here, by name.
+    echo "  the line(s) that made this a refusal:"
+    grep -E '^COULD-NOT-RUN' "$FILE" 2>/dev/null | grep -v '^COULD-NOT-RUN-external' | sed 's/^/    /' | head -10
     exit 3
   fi
   # ONE KEY PER RULE, ONE HASH PER FAILING INSTANCE. A rule can fire more than once - i18n-half-strings fires
