@@ -57,11 +57,23 @@ DEFAULTS = {
     'pack': 'LUCIDTR',          # the global its translation packs hang off
     'picker': 'setLang',        # the id of the element that changes the language
     'mark': 'von DATUM',        # a string the German pack carries and the English interface does not
+    'shape': 'object',          # how the language is stored: an object with .lang/.langAuto, or a bare string
+    'picker_kind': 'select',    # how the language is changed: a native select, or a control that is clicked
+    'picker_click': '',         # for picker_kind=click, the selector of the control that picks the language
 }
 
 _READ = r"""
 (() => {
-  const s = (() => { try { return JSON.parse(localStorage.getItem('__STORE__') || '{}') || {}; } catch (e) { return {}; } })();
+  // THE STORE IS NOT ALWAYS AN OBJECT. CORTEX writes a bare string and PRISM a JSON string, so a
+  // JSON.parse that throws was caught as {} and the probe then reported a lost language about a store it
+  // could not read. --store-shape names which it is; the reading below follows the name rather than guessing.
+  const raw = localStorage.getItem('__STORE__');
+  let s = {};
+  if ('__SHAPE__' === 'string') {
+    s = { lang: (raw === null || raw === '' ? undefined : (() => { try { const p = JSON.parse(raw); return typeof p === 'string' ? p : raw; } catch (e) { return raw; } })()) };
+  } else {
+    try { s = JSON.parse(raw || '{}') || {}; } catch (e) { s = {}; }
+  }
   const packs = Object.keys(window.__PACK__ || {});
   const txt = (document.body && document.body.innerText) || '';
   return JSON.stringify({
@@ -73,7 +85,9 @@ _READ = r"""
     packEntries: (window.__PACK__ && window.__PACK__['__LANG__'] ? Object.keys(window.__PACK__['__LANG__']).length : 0),
     mark: txt.indexOf('__MARK__') >= 0,
     ready: document.readyState,
-    hasSelect: !!document.getElementById('__PICKER__'),
+    hasSelect: ('__PICKER_KIND__' === 'click'
+      ? !!document.querySelector('__PICKER_CLICK__')
+      : !!document.getElementById('__PICKER__')),
     canFlush: typeof flush === 'function'
   });
 })()
@@ -107,17 +121,29 @@ _PICK = r"""
 # What the other page does to the store, and then what this page does to it on the way out.
 _CLOBBER = r"""
 (() => {
-  const read = () => { try { return JSON.parse(localStorage.getItem('__STORE__') || '{}') || {}; } catch (e) { return {}; } };
+  const rawOf = () => localStorage.getItem('__STORE__');
+  const read = () => {
+    const raw = rawOf();
+    if ('__SHAPE__' === 'string') {
+      if (raw === null || raw === '') return {};
+      try { const p = JSON.parse(raw); return { lang: typeof p === 'string' ? p : raw }; } catch (e) { return { lang: raw }; }
+    }
+    try { return JSON.parse(raw || '{}') || {}; } catch (e) { return {}; }
+  };
+  const write = (o) => {
+    if ('__SHAPE__' === 'string') { localStorage.setItem('__STORE__', JSON.stringify(o.lang)); }
+    else { localStorage.setItem('__STORE__', JSON.stringify(o)); }
+  };
   const before = read();
   const other = Object.assign({}, before, { lang: '__LANG__', langAuto: false });
-  localStorage.setItem('__STORE__', JSON.stringify(other));
+  write(other);
   const wrote = read().lang;
   window.dispatchEvent(new PageTransitionEvent('pagehide'));
   const after = read();
   let forced = null;
   if (__PLANT__) {
     // The fault, put back on purpose: the older page's own language lands last.
-    localStorage.setItem('__STORE__', JSON.stringify(Object.assign({}, after, { lang: before.lang === undefined ? 'en' : before.lang, langAuto: false })));
+    write(Object.assign({}, after, { lang: before.lang === undefined ? 'en' : before.lang, langAuto: false }));
     forced = read().lang;
   }
   return JSON.stringify({ beforeLang: before.lang === undefined ? null : before.lang, wrote: wrote,
@@ -127,12 +153,25 @@ _CLOBBER = r"""
 """
 
 
-def build(store, pack, picker, mark):
-    """The four expressions, for one product. Nothing here reads a default: the caller names them."""
+_PICK_CLICK = r"""
+(() => {
+  const el = document.querySelector('__PICKER_CLICK__');
+  if (!el) return JSON.stringify({ error: 'no __PICKER_CLICK__ in the document' });
+  el.click();
+  return JSON.stringify({ clicked: '__PICKER_CLICK__' });
+})()
+"""
+
+
+def build(store, pack, picker, mark, shape='object', picker_kind='select', picker_click=''):
+    """The expressions, for one product. Nothing here reads a default: the caller names them."""
     def fill(t):
         return (t.replace('__STORE__', store).replace('__PACK__', pack)
-                 .replace('__PICKER__', picker).replace('__MARK__', mark).replace('__LANG__', LANG))
-    return {'read': fill(_READ), 'pick_any': fill(_PICK_ANY), 'pick': fill(_PICK), 'clobber': fill(_CLOBBER)}
+                 .replace('__PICKER__', picker).replace('__MARK__', mark).replace('__LANG__', LANG)
+                 .replace('__SHAPE__', shape).replace('__PICKER_KIND__', picker_kind)
+                 .replace('__PICKER_CLICK__', picker_click))
+    pick = fill(_PICK_CLICK) if picker_kind == 'click' else fill(_PICK)
+    return {'read': fill(_READ), 'pick_any': fill(_PICK_ANY), 'pick': pick, 'clobber': fill(_CLOBBER)}
 
 
 # Filled by main() before any case runs, from the arguments and the product's own declarations.
@@ -274,9 +313,23 @@ def main():
                     help="the id of the element that changes the language (default: %(default)s)")
     ap.add_argument('--mark', default=DEFAULTS['mark'],
                     help="a string the German pack carries and the English interface does not (default: %(default)s)")
+    # HOW THE LANGUAGE IS STORED, AND HOW IT IS CHANGED. CORTEX keeps a bare string under omni.lang and
+    # changes language from a settings panel rather than a native select; PRISM keeps a JSON string. A
+    # probe that assumes one shape reports a lost language about a store it cannot read.
+    ap.add_argument('--store-shape', choices=['object', 'string'], default=DEFAULTS['shape'],
+                    help="object: a JSON record with .lang and .langAuto. string: the language itself, bare or JSON-quoted (default: %(default)s)")
+    ap.add_argument('--picker-kind', choices=['select', 'click'], default=DEFAULTS['picker_kind'],
+                    help="select: a native <select> whose options and onchange the probe drives. click: a control it clicks (default: %(default)s)")
+    ap.add_argument('--picker-click', default=DEFAULTS['picker_click'],
+                    help="with --picker-kind click, the selector of the control that picks the language")
     a = ap.parse_args()
+    if a.picker_kind == 'click' and not a.picker_click:
+        print('COULD-NOT-RUN: --picker-kind click needs --picker-click, the selector of the control that '
+              'picks the language. Without it there is nothing to click and the pick case would measure '
+              'nothing while reporting a language that never changed.')
+        return 3
     global READ, PICK_ANY, PICK, CLOBBER
-    built = build(a.store, a.pack, a.picker, a.mark)
+    built = build(a.store, a.pack, a.picker, a.mark, a.store_shape, a.picker_kind, a.picker_click)
     READ, PICK_ANY, PICK, CLOBBER = built['read'], built['pick_any'], built['pick'], built['clobber']
     if not a.store or not a.pack or not a.picker or not a.mark:
         print('COULD-NOT-RUN: a product storage key, pack global, picker and mark are what this probe '
