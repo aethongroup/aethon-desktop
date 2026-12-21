@@ -1737,24 +1737,6 @@ jobs:
           # behind the position rule is not known - a synthetic 130-rule table applied its last rule - so it
           # is stated as a measurement and nothing more.
 
-      - name: Every pair the feed names has a rule the tree can answer
-        # ONE DEPLOYED TREE, TWO ARTIFACTS, and on 2026-12-21 they disagreed in public. The generation that
-        # went live at 21:29:15Z (deployment 4bfdaecc) carried a versions.json naming 90 product/platform
-        # pairs and a _redirects answering 86 of them: ferry/mac, ferry/mac-intel, ferry/android and
-        # ferry/linux-deb were on the install page as builds and answered 404 on datum-dl.pages.dev. The four
-        # ferry assets were uploaded to ferry-v0.1.18 in stages, so one generation read the release list
-        # between two of them - the feed rows came from a later read than the rules did - and nothing
-        # compared the two before the upload. The tree promised four downloads it could not serve, and it
-        # stayed that way for two and a half hours because no step asked.
-        #
-        # The question is asked of the tree in hand, whatever produced it (the page job's artifact, a
-        # regeneration above, a restore), and it is asked before the upload. The comparator's own fixture
-        # runs first: it is the 2026-12-21 shape, six pairs named and two answered, and it must refuse.
-        run: |
-          set -euo pipefail
-          node tools/release/check-dl-rules.mjs --self-test
-          node tools/release/check-dl-rules.mjs --tree downloads
-
       - name: Converge the feed on the newest published release, inside this job
         # A BURST LEAVES THE FEED BEHIND, and waiting does not fix it.
         #
@@ -1812,6 +1794,31 @@ jobs:
             echo "::error title=the feed gate refused this tree::$ESC"
             exit "$RC"
           fi
+        # THIS STEP SITS IMMEDIATELY BEFORE THE UPLOAD, AFTER EVERY STEP THAT REWRITES THE TREE.
+        # It was first placed above "Converge the feed on the newest published release", which re-runs
+        # derive-downloads.mjs and mirror-version-redirects.mjs into the same downloads/ directory - so it
+        # validated the artifact, the converge step then rewrote the tree, and the deploy published bytes
+        # nothing had checked. Measured on run 50911024593: the check printed "90 named, 90 rules, OK", the
+        # upload carried 106 applied rules, and the host answered 404 for entries 101 through 104. A check
+        # upstream of a rewrite is a check of a different tree.
+      - name: Every pair the feed names has a rule the tree can answer (the bytes about to be uploaded)
+        # ONE DEPLOYED TREE, TWO ARTIFACTS, and on 2026-12-21 they disagreed in public. The generation that
+        # went live at 21:29:15Z (deployment 4bfdaecc) carried a versions.json naming 90 product/platform
+        # pairs and a _redirects answering 86 of them: ferry/mac, ferry/mac-intel, ferry/android and
+        # ferry/linux-deb were on the install page as builds and answered 404 on datum-dl.pages.dev. The four
+        # ferry assets were uploaded to ferry-v0.1.18 in stages, so one generation read the release list
+        # between two of them - the feed rows came from a later read than the rules did - and nothing
+        # compared the two before the upload. The tree promised four downloads it could not serve, and it
+        # stayed that way for two and a half hours because no step asked.
+        #
+        # The question is asked of the tree in hand, whatever produced it (the page job's artifact, a
+        # regeneration above, a restore), and it is asked before the upload. The comparator's own fixture
+        # runs first: it is the 2026-12-21 shape, six pairs named and two answered, and it must refuse.
+        run: |
+          set -euo pipefail
+          node tools/release/check-dl-rules.mjs --self-test
+          node tools/release/check-dl-rules.mjs --tree downloads
+
       - name: Deploy to the datum-dl Pages project
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
