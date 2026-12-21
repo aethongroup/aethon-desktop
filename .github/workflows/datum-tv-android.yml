@@ -290,8 +290,21 @@ jobs:
           "$APKSIGNER" verify --print-certs datum-tv-release.apk | head -20
           # 87:86:9B:2E:...:D5:D6 is the certificate this lane created on 2026-12-19; a package signed by
           # anything else cannot update the one already on a phone, so it is refused here rather than published.
-          "$APKSIGNER" verify --print-certs datum-tv-release.apk | grep -qi '87:86:9B:2E:37:7C:05:2E:45:8B:A6:7B:63:1A:61:C7:24:FA:03:8A:FE:B2:34:8A:45:66:71:C6:EB:48:D5:D6' \
-            || { echo "FAIL: the release is not signed by DATUM TV's recorded key"; exit 1; }
+          #
+          # COMPARED AS A DIGEST, NOT AS A SPELLING. This step used to grep for the colon-separated form, and
+          # apksigner prints the same value as a plain lowercase hex string - so on 2026-12-21 run 50893399588
+          # the package WAS signed by the recorded key (V2 Signer: certificate SHA-256 digest
+          # 87869b2e377c052e458ba67b631a61c724fa038afeb2348a456671c6eb48d5d6, the same 32 bytes as
+          # 87:86:9B:2E:...:D5:D6) and the step failed anyway. A guard that cannot recognise its own subject
+          # fails every release it is meant to protect. Strip the colons from both sides, and print both.
+          WANT=$(printf '%s' '87:86:9B:2E:37:7C:05:2E:45:8B:A6:7B:63:1A:61:C7:24:FA:03:8A:FE:B2:34:8A:45:66:71:C6:EB:48:D5:D6' | tr -d ':' | tr 'A-F' 'a-f')
+          GOT=$("$APKSIGNER" verify --print-certs datum-tv-release.apk \
+                  | grep -oE 'certificate SHA-256 digest: [0-9a-fA-F:]+' \
+                  | head -1 | sed 's/.*digest: //' | tr -d ':' | tr 'A-F' 'a-f')
+          [ -n "$GOT" ] || { echo "COULD-NOT-RUN: the package prints no SHA-256 certificate digest, so the key it carries is unmeasured"; exit 1; }
+          echo "signed by: $GOT"
+          echo "recorded:  $WANT"
+          [ "$GOT" = "$WANT" ] || { echo "FAIL: the release is signed by $GOT, and this lane records $WANT"; exit 1; }
 
       - name: Publish the signed package
         if: steps.key.outputs.present == 'true' && inputs.publish
