@@ -609,6 +609,21 @@ jobs:
             export ACCENTS_FROM="$GITHUB_WORKSPACE/work/renderer/app.css"
             echo "accents read from $ACCENTS_FROM"
           fi
+          # A product that ROTATES its accent declares the hues in a palette, not in the stylesheet.
+          # Al-Hayat Room's app.js walks six curated hues and resumes where it stopped, so two launches of
+          # one version draw two accents; the hue list is what makes its frame check a measurement rather
+          # than a coin flip. Nothing is exported for a product whose accent is a literal hex.
+          for palette in "$GITHUB_WORKSPACE/work/renderer/app.js" "$GITHUB_WORKSPACE/work/app/app.js"; do
+            # BOTH tests, because `h: <n>` alone matches any config object: a product whose accent is a
+            # literal hex must not be handed a hue list it never declared, which would loosen its check
+            # rather than describe it. A palette plus the runtime hue setter is a computed accent.
+            if [ -f "$palette" ] && grep -qE '\bh\s*:\s*[0-9]+' "$palette" \
+               && grep -q 'setProperty("--h"' "$palette"; then
+              export HUES_FROM="$palette"
+              echo "hues read from $HUES_FROM"
+              break
+            fi
+          done
           bash "$GITHUB_WORKSPACE/tools/release/deb-sandbox-proof.sh" \
             --deb "$DEB" --ev "$GITHUB_WORKSPACE/ev/sandbox" --product "$PRODUCT"
       - name: Keep the sandbox proof's frame
@@ -644,6 +659,18 @@ jobs:
           # The check does not decide for itself that a product has no engine - a product that names one can
           # never skip the engine and api rows, and a product that names none gets them stated as not
           # applicable in its own terms instead of a red about a port it was never going to open.
+          # The same hue list the sandbox proof uses, so the two legs judge one page one way.
+          for palette in "$GITHUB_WORKSPACE/work/renderer/app.js" "$GITHUB_WORKSPACE/work/app/app.js"; do
+            # BOTH tests, because `h: <n>` alone matches any config object: a product whose accent is a
+            # literal hex must not be handed a hue list it never declared, which would loosen its check
+            # rather than describe it. A palette plus the runtime hue setter is a computed accent.
+            if [ -f "$palette" ] && grep -qE '\bh\s*:\s*[0-9]+' "$palette" \
+               && grep -q 'setProperty("--h"' "$palette"; then
+              export HUES_FROM="$palette"
+              echo "hues read from $HUES_FROM"
+              break
+            fi
+          done
           KIND=deb FILE="$DEB" EV="$GITHUB_WORKSPACE/ev/deb" SHOT="$GITHUB_WORKSPACE/ev/deb/frame.png" PRODUCT="$PRODUCT" ENGINE_DECLARED="${ENGINE:+yes}" \
             bash "$GITHUB_WORKSPACE/tools/release/ferry-desktop-open-check.sh"
           KIND=appimage FILE="$APPIMAGE" EV="$GITHUB_WORKSPACE/ev/appimage" SHOT="$GITHUB_WORKSPACE/ev/appimage/frame.png" PRODUCT="$PRODUCT" ENGINE_DECLARED="${ENGINE:+yes}" \

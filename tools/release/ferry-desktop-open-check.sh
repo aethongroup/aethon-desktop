@@ -382,6 +382,12 @@ if [ "$INSTALLED" = yes ]; then
       # the splash and 16x below the page.
       ACCENT_ARGS=(--profile ferry)
     fi
+    # A product that COMPUTES or ROTATES its accent declares hues, not hex, so the caller names the file
+    # that declares them and the frame is judged in hue space. Al-Hayat Room rotates six curated hues and
+    # resumes where it stopped, so two launches of one version draw two accents: on 2026-12-21 its deb
+    # frame drew mint (165) and its AppImage frame purple (285), and a checker holding one hex list called
+    # the second one "a surface". HUES_FROM is empty for every product that does not name one.
+    if [ -n "${HUES_FROM:-}" ]; then ACCENT_ARGS+=(--hues-from "$HUES_FROM"); fi
     if python3 tools/release/frame-content.py --frame "$SHOT" ${ACCENT_ARGS[@]+"${ACCENT_ARGS[@]}"} > "$EV/frame-content.txt" 2>&1; then CONTENT=yes; fi
     tail -2 "$EV/frame-content.txt"
   fi
