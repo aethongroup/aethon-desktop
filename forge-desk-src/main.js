@@ -327,7 +327,13 @@ ipcMain.handle('update:apply', async () => {
         if (!fs.existsSync(dest)) throw new Error('the downloaded installer is not at ' + dest);
         const st = fs.statSync(dest);
         forgeUpdateLog('installing ' + dest + ' (' + st.size + ' bytes): spawning it detached');
-        const child = spawn(dest, [], {detached: true, stdio: 'ignore'});
+        // /S --updated, NOT AN EMPTY ARG LIST. Until now this spawned the installer with no arguments at all:
+        // NSIS would open its window and wait for a person, while this process quit 1.2 seconds later. The
+        // same defect was measured on LUCID today - "/S alone installs the new build and then leaves nothing
+        // running", because electron-builder's NSIS relaunches the app after a silent update only when it is
+        // told the update is one. --updated is that flag. One shell, one fix: a product that still spawns its
+        // installer bare has this bug.
+        const child = spawn(dest, ['/S', '--updated'], {detached: true, stdio: 'ignore'});
         if (child && child.pid) forgeUpdateLog('the installer started as pid ' + child.pid + '; quitting so it can replace this build');
         else forgeUpdateLog('spawn returned no pid for ' + dest + ', so nothing was started');
         child.unref();
