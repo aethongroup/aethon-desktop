@@ -36,6 +36,9 @@
 //   run wrote (read from the file), or the deadline passes, which is exit 3 with both stamps named.
 // --settle-seconds: after the alias reports this run's generation, wait one cache lifetime before reading
 //   the link, because a redirect cached from the previous generation can answer for that long.
+// --cache <path>: carry forward the pairs an earlier green run proved, keyed on the feed's own generation
+//   stamp. A hit still measures one control pair for real, and a control that is not green throws the cache
+//   away for the run. A miss walks everything. See the note above loadCache().
 //
 // exit: 0 every product's two URLs name the same tag and size / 1 one disagrees, named with both stamps and
 // both sizes / 3 a URL could not be measured or the alias had not caught up by the deadline, so nothing is
@@ -44,7 +47,7 @@
 import crypto from 'node:crypto';
 import http from 'node:http';
 import { pathToFileURL } from 'node:url';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 
 const DEFAULT_SITE = 'https://datum-dl.pages.dev';
 /* WHO IS ASKING: a fetch with no User-Agent arrives at the worker as "node", so an hour of /latest
@@ -82,6 +85,28 @@ async function shaOf(url) {
   if (!r.ok) throw new Error(`${url} answered ${r.status}`);
   const buf = Buffer.from(await r.arrayBuffer());
   return crypto.createHash('sha256').update(buf).digest('hex');
+}
+
+/* THE CACHE, AND WHY IT IS NOT A MEMORY THE CHECK CAN HIDE BEHIND.
+   The walk costs two requests per pair and runs on a schedule, which is why this exists: the feed states its
+   own generation stamp (versions.json's "generated"), and a run whose feed carries the same stamp is looking
+   at the same rows an earlier green run looked at. So a run may carry those rows forward instead of re-reading
+   every one of them - but a cache that survives across runs is a memory the check did not have, and a hit that
+   reads its own notes is not a check. Two rules keep it honest:
+     1. A hit never stands alone. One pair is always measured again, in full, through the same code path as
+        every other pair; if that control pair is not green the cache is discarded and every pair is walked.
+     2. A held row is never printed as if this run measured it. Its line says which stamp it was green at and
+        which run proved it, and the summary counts it apart from the pairs this run measured.
+   A miss (a feed stamp the cache does not carry, or no cache at all) walks everything, which is the behaviour
+   this gate had before the cache existed. Nothing is cached for a pair that failed, warned, or could not be
+   measured - the next run measures those. */
+export function loadCache(path) {
+  try { const j = JSON.parse(readFileSync(path, 'utf8')); return j && typeof j === 'object' ? j : null; }
+  catch (e) { return null; }
+}
+export function saveCache(path, obj) {
+  try { writeFileSync(path, JSON.stringify(obj, null, 1)); return true; }
+  catch (e) { return false; }
 }
 
 // Where /latest/<product>/<os> finally lands, following the chain the host serves.
@@ -228,8 +253,9 @@ export async function waitForGeneration({ site, deployment = null, want, waitSec
   }
 }
 
-export async function check({ site = DEFAULT_SITE, deployment = null, products = null, waitFor = null, waitSeconds = 180, settleSeconds = 0, aliasOwner = null, expectCommit = null, expectDeployment = null, apiFetch = null, fetchJson = getJson, size = sizeOf, finalUrl = finalUrlOf, out = say, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+export async function check({ site = DEFAULT_SITE, deployment = null, products = null, waitFor = null, waitSeconds = 180, settleSeconds = 0, aliasOwner = null, expectCommit = null, expectDeployment = null, apiFetch = null, fetchJson = getJson, size = sizeOf, finalUrl = finalUrlOf, out = say, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), cachePath = null, controlKey = null, cacheSeed = null, stampLabel = null } = {}) {
   const feed = await fetchJson(`${site}/versions.json`);
+  const feedStamp = feed && feed.generated ? String(feed.generated) : null;
   const prods = feed.products || {};
   const names = products && products.length ? products : Object.keys(prods).sort();
   // Ask the alias's owner first: it answers which deployment the alias names, and that is the fact this gate is
@@ -264,86 +290,144 @@ export async function check({ site = DEFAULT_SITE, deployment = null, products =
     await sleep(settleSeconds * 1000);
   }
   out(`reading: the bytes ${versionBase}/version/<product>/<os> serves and the address ${site}/latest/<product>/<os> lands on, for ${names.length} product(s). A record of what should be served is not read as an answer.`);
-  let disagree = 0, unmeasured = 0, agreed = 0, warned = 0;
+  /* ONE PAIR, MEASURED. It prints nothing and returns the verdict with the sentence for it: whether that
+     sentence is printed as this run's measurement, or the row is held from the cache, is the caller's decision. */
+  async function checkRow(name, os, want) {
+    let ver, latest;
+    try {
+      ver = await fetchJson(`${versionBase}/version/${name}/${os}`);
+    } catch (e) {
+      return { verdict: 'unmeasured', text: `  COULD-NOT-RUN ${name}/${os}: /version could not be read (${e.message}), so its two addresses were not compared` };
+    }
+    try {
+      latest = await finalUrl(`${site}/latest/${name}/${os}`);
+    } catch (e) {
+      return { verdict: 'unmeasured', text: `  COULD-NOT-RUN ${name}/${os}: /latest could not be followed (${e.message})` };
+    }
+    const versionTag = ver.tag || ver.version || null;
+    const latestTag = tagIn(latest.url);
+    if (!latestTag) {
+      const servedFile = fileIn(latest.url);
+      if (servedFile && want.file && servedFile === want.file) {
+        return { verdict: 'ok', tag: servedFile, size: null, text: `  ok   ${name}/${os}: /latest landed on a signed address that names no tag, and its filename is ${servedFile}, which is the file the feed's row names - a weaker match than a tag, and the strongest that address allows` };
+      }
+      if (servedFile && want.file) {
+        return { verdict: 'fail', tag: servedFile, size: null, text: `  FAIL ${name}/${os}: /latest landed on a signed address naming ${servedFile} while the feed's row names ${want.file}, so the link a person taps hands them another file` };
+      }
+      return { verdict: 'unmeasured', text: `  COULD-NOT-RUN ${name}/${os}: /latest landed on ${latest.url}, which carries no tag and no filename this can read, so what it serves was not named` };
+    }
+    let servedSize = null;
+    try { servedSize = await size(latest.url); } catch { servedSize = null; }
+    const wantSize = Number(want.size) || null;
+    // A size that disagrees with the feed row is not the same defect as a link that hands out another build,
+    // and the difference matters to whoever has to fix it: eon/web on 2026-12-13 served 2,195,390 bytes under
+    // the tag the feed named, hashing to the sha256 the feed named, while the feed's row said 2,195,367. Same
+    // build, wrong row. So the bytes are only hashed when the sizes disagree, and the sentence says which of
+    // the two it is.
+    let sizeNote = null;
+    if (latestTag === versionTag && wantSize && servedSize && wantSize !== servedSize) {
+      let served = null;
+      try { served = want.sha256 ? await shaOf(latest.url) : null; } catch { served = null; }
+      if (served && want.sha256 && served === want.sha256) {
+        sizeNote = `the same build - the served bytes hash to the sha256 the feed names - but the feed states ${wantSize} bytes and the host serves ${servedSize}, so the feed's row is wrong by ${servedSize - wantSize}`;
+      } else if (served && want.sha256) {
+        sizeNote = `the same tag serving different bytes: the feed names sha256 ${want.sha256.slice(0, 12)} and the host serves ${served.slice(0, 12)} (${wantSize} vs ${servedSize} bytes)`;
+      } else {
+        sizeNote = `the same tag with ${wantSize} bytes in the feed and ${servedSize} served, and the sha256 could not be read to say which it is`;
+      }
+    }
+    if (latestTag === versionTag && !sizeNote && (!wantSize || !servedSize || wantSize === servedSize)) {
+      return { verdict: 'ok', tag: latestTag, size: servedSize, text: `  ok   ${name}/${os}: /version says ${versionTag} and /latest serves ${latestTag} (${servedSize ?? 'size unread'} bytes, feed row says ${wantSize ?? 'no size'})` };
+    }
+    if (sizeNote && /different bytes/.test(sizeNote)) {
+      // The same tag serving different bytes is a finding, and it is not the one this gate is for. It blocked
+      // the publisher on 2026-12-13 over a 3-byte difference in one web zip whose tag was identical on both
+      // addresses - and a publisher that cannot publish cannot fix the feed it was about to write. So it is
+      // named on every run, loudly, and it does not stop the deploy. A tag that names another build still does.
+      return { verdict: 'warn', tag: latestTag, size: servedSize, text: `  WARN ${name}/${os}: /version says ${versionTag} and /latest serves ${latestTag}: ${sizeNote}` };
+    }
+    if (sizeNote) {
+      return { verdict: 'fail', tag: latestTag, size: servedSize, text: `  FAIL ${name}/${os}: /version says ${versionTag} and /latest serves ${latestTag}: ${sizeNote}` };
+    }
+    // The size beside /version used to be the feed row's size printed as if it were the size of the build
+    // /version names, and on 2026-12-13 those were two different builds: /version said ident-v2.2.33 while
+    // the feed row, and therefore the number, was 2.2.32's. Whoever fixes the link would have read the old
+    // build's size as the new build's. So each size says which object it belongs to.
+    return { verdict: 'fail', tag: latestTag, size: servedSize, text: `  FAIL ${name}/${os}: /version says ${versionTag} and /latest serves ${latestTag} (${servedSize ?? 'size unread'} bytes, and the feed's row for it says ${wantSize ?? 'no size'}) - the link a person taps gives them ${latestTag}` };
+  }
+
+  let disagree = 0, unmeasured = 0, agreed = 0, warned = 0, heldCount = 0;
+  const green = new Map();   // pair -> what this run would put in the cache
+
+  /* A HIT NEVER STANDS ALONE. One pair is measured in full through the same code path as every other pair
+     before any held row is trusted, and a control that is not green throws the cache away for this run. */
+  const cacheOn = Boolean(cachePath);
+  const cache = cacheOn ? loadCache(cachePath) : null;
+  let cacheUsable = Boolean(cacheOn && cache && cache.feedStamp && feedStamp && String(cache.feedStamp) === feedStamp);
+  const heldKeys = cacheUsable ? Object.keys(cache.rows || {}).filter((k) => cache.rows[k] && cache.rows[k].verdict === 'ok') : [];
+  if (cacheOn && !cacheUsable) {
+    out(`  cache: a miss - ${cache ? `it holds feed stamp ${cache.feedStamp || '(none)'}` : 'there is no cache file'} and the feed states ${feedStamp || '(no generated stamp)'}, so every pair is measured`);
+  }
+  let control = null;
+  if (cacheUsable && heldKeys.length) {
+    const sorted = heldKeys.slice().sort();
+    const seed = cacheSeed === null ? Math.floor(Date.now() / 3600000) : Number(cacheSeed);
+    control = controlKey && sorted.includes(controlKey) ? controlKey : sorted[Math.abs(seed) % sorted.length];
+    out(`  cache: a hit at feed stamp ${feedStamp} for ${sorted.length} green pair(s); the control pair ${control} is measured again for real before any of them is trusted`);
+    const cut = control.indexOf('/');
+    const cname = control.slice(0, cut), cos = control.slice(cut + 1);
+    const cwant = prods[cname] && prods[cname].platforms && prods[cname].platforms[cos];
+    const r = cwant && cwant.tag
+      ? await checkRow(cname, cos, cwant)
+      : { verdict: 'unmeasured', text: `the feed no longer carries a row for ${control}` };
+    if (r.verdict === 'ok') {
+      out(r.text);
+      agreed += 1;
+      green.set(control, { verdict: 'ok', tag: r.tag, size: r.size, provedBy: cache.rows[control].provedBy || null, at: cache.rows[control].at || null });
+    } else {
+      out(`  the control pair ${control} came back ${String(r.verdict).toUpperCase()} (${String(r.text).trim()}), so this cache is not trusted for this run and every pair is measured`);
+      cacheUsable = false;
+      control = null;
+    }
+  }
+  const heldSkip = new Set(cacheUsable ? heldKeys.filter((k) => k !== control) : []);
+
   for (const name of names) {
     const row = prods[name];
     if (!row || !row.platforms) { out(`  COULD-NOT-RUN ${name}: the feed names no platforms for it`); unmeasured += 1; continue; }
     for (const os of Object.keys(row.platforms).sort()) {
       const want = row.platforms[os];
       if (!want || !want.tag) continue;
-      let ver, latest;
-      try {
-        ver = await fetchJson(`${versionBase}/version/${name}/${os}`);
-      } catch (e) {
-        out(`  COULD-NOT-RUN ${name}/${os}: /version could not be read (${e.message}), so its two addresses were not compared`);
-        unmeasured += 1; continue;
-      }
-      try {
-        latest = await finalUrl(`${site}/latest/${name}/${os}`);
-      } catch (e) {
-        out(`  COULD-NOT-RUN ${name}/${os}: /latest could not be followed (${e.message})`);
-        unmeasured += 1; continue;
-      }
-      const versionTag = ver.tag || ver.version || null;
-      const latestTag = tagIn(latest.url);
-      if (!latestTag) {
-        const servedFile = fileIn(latest.url);
-        if (servedFile && want.file && servedFile === want.file) {
-          out(`  ok   ${name}/${os}: /latest landed on a signed address that names no tag, and its filename is ${servedFile}, which is the file the feed's row names - a weaker match than a tag, and the strongest that address allows`);
-          agreed += 1; continue;
-        }
-        if (servedFile && want.file) {
-          out(`  FAIL ${name}/${os}: /latest landed on a signed address naming ${servedFile} while the feed's row names ${want.file}, so the link a person taps hands them another file`);
-          disagree += 1; continue;
-        }
-        out(`  COULD-NOT-RUN ${name}/${os}: /latest landed on ${latest.url}, which carries no tag and no filename this can read, so what it serves was not named`);
-        unmeasured += 1; continue;
-      }
-      let servedSize = null;
-      try { servedSize = await size(latest.url); } catch { servedSize = null; }
-      const wantSize = Number(want.size) || null;
-      // A size that disagrees with the feed row is not the same defect as a link that hands out another build,
-      // and the difference matters to whoever has to fix it: eon/web on 2026-12-13 served 2,195,390 bytes under
-      // the tag the feed named, hashing to the sha256 the feed named, while the feed's row said 2,195,367. Same
-      // build, wrong row. So the bytes are only hashed when the sizes disagree, and the sentence says which of
-      // the two it is.
-      let sizeNote = null;
-      if (latestTag === versionTag && wantSize && servedSize && wantSize !== servedSize) {
-        let served = null;
-        try { served = want.sha256 ? await shaOf(latest.url) : null; } catch { served = null; }
-        if (served && want.sha256 && served === want.sha256) {
-          sizeNote = `the same build - the served bytes hash to the sha256 the feed names - but the feed states ${wantSize} bytes and the host serves ${servedSize}, so the feed's row is wrong by ${servedSize - wantSize}`;
-        } else if (served && want.sha256) {
-          sizeNote = `the same tag serving different bytes: the feed names sha256 ${want.sha256.slice(0, 12)} and the host serves ${served.slice(0, 12)} (${wantSize} vs ${servedSize} bytes)`;
-        } else {
-          sizeNote = `the same tag with ${wantSize} bytes in the feed and ${servedSize} served, and the sha256 could not be read to say which it is`;
-        }
-      }
-      if (latestTag === versionTag && !sizeNote && (!wantSize || !servedSize || wantSize === servedSize)) {
-        out(`  ok   ${name}/${os}: /version says ${versionTag} and /latest serves ${latestTag} (${servedSize ?? 'size unread'} bytes, feed row says ${wantSize ?? 'no size'})`);
+      const key = `${name}/${os}`;
+      if (control === key) continue;   // measured above, and counted there
+      if (heldSkip.has(key)) {
+        const h = cache.rows[key];
+        out(`  held ${key}: green at feed stamp ${cache.feedStamp}, proved by ${h.provedBy || 'an earlier run'}${h.at ? ` at ${h.at}` : ''} - not measured this run`);
+        heldCount += 1;
         agreed += 1;
-      } else if (sizeNote && /different bytes/.test(sizeNote)) {
-        // The same tag serving different bytes is a finding, and it is not the one this gate is for. It blocked
-        // the publisher on 2026-12-13 over a 3-byte difference in one web zip whose tag was identical on both
-        // addresses - and a publisher that cannot publish cannot fix the feed it was about to write. So it is
-        // named on every run, loudly, and it does not stop the deploy. A tag that names another build still does.
-        out(`  WARN ${name}/${os}: /version says ${versionTag} and /latest serves ${latestTag}: ${sizeNote}`);
-        warned += 1;
-      } else if (sizeNote) {
-        out(`  FAIL ${name}/${os}: /version says ${versionTag} and /latest serves ${latestTag}: ${sizeNote}`);
-        disagree += 1;
-      } else {
-        // The size beside /version used to be the feed row's size printed as if it were the size of the build
-        // /version names, and on 2026-12-13 those were two different builds: /version said ident-v2.2.33 while
-        // the feed row, and therefore the number, was 2.2.32's. Whoever fixes the link would have read the old
-        // build's size as the new build's. So each size says which object it belongs to.
-        out(`  FAIL ${name}/${os}: /version says ${versionTag} and /latest serves ${latestTag} (${servedSize ?? 'size unread'} bytes, and the feed's row for it says ${wantSize ?? 'no size'}) - the link a person taps gives them ${latestTag}`);
-        disagree += 1;
+        green.set(key, { verdict: 'ok', tag: h.tag || null, size: h.size ?? null, provedBy: h.provedBy || null, at: h.at || null });
+        continue;
       }
+      const r = await checkRow(name, os, want);
+      out(r.text);
+      if (r.verdict === 'ok') { agreed += 1; green.set(key, { verdict: 'ok', tag: r.tag || null, size: r.size ?? null, provedBy: stampLabel, at: new Date().toISOString() }); }
+      else if (r.verdict === 'fail') disagree += 1;
+      else if (r.verdict === 'warn') warned += 1;
+      else unmeasured += 1;
     }
   }
+
+  if (cacheOn && feedStamp) {
+    const rows = {};
+    for (const [k, v] of green) rows[k] = v;
+    const wrote = saveCache(cachePath, { feedStamp, writtenAt: new Date().toISOString(), rows });
+    out(`  cache: ${wrote ? 'wrote' : 'COULD NOT WRITE'} ${Object.keys(rows).length} green pair(s) at feed stamp ${feedStamp}${wrote ? '' : ` to ${cachePath}`}`);
+  } else if (cacheOn) {
+    out('  cache: nothing written - the feed states no generation stamp, so there is no key that would make a later run a hit rather than a guess');
+  }
+
   out('');
-  out(`latest-vs-version: ${agreed} product/os pair(s) agree, ${disagree} disagree, ${warned} name the same build with different bytes, ${unmeasured} could not be measured`);
+  out(`latest-vs-version: ${agreed} product/os pair(s) agree (${heldCount} of them held from the cache at feed stamp ${feedStamp || '(none)'} rather than measured this run), ${disagree} disagree, ${warned} name the same build with different bytes, ${unmeasured} could not be measured`);
   if (unmeasured) { out('COULD-NOT-RUN: at least one pair was not measured, so nothing is claimed about it'); return 3; }
   /* The alias's owner and the route disagreeing is its own verdict, not a failure of either. The Pages API says the
      alias names this run's deployment; the route a person taps serves something else. That is a real finding about
@@ -443,6 +527,59 @@ async function selfTest() {
   try {
     let rc = await check({ site, ...quiet });
     if (rc === 0) pass('two URLs naming the same build pass'); else fail('two URLs naming the same build pass', `exit ${rc}, wanted 0`);
+
+    /* THE CACHE. Four cases, because a cache that is never wrong in the test is a cache nobody has tested: a
+       miss measures everything and writes its rows; a hit measures exactly one control pair for real and holds
+       the rest, naming the run that proved them; a new feed stamp is a miss again; and a control pair that
+       disagrees throws the cache away, so the run is red instead of quietly holding a broken row. */
+    const fs = await import('node:fs');
+    const osMod = await import('node:os');
+    const pathMod = await import('node:path');
+    const dir = fs.mkdtempSync(pathMod.join(osMod.tmpdir(), 'lvv-'));
+    const cacheFile = pathMod.join(dir, 'cache.json');
+    const readCache = () => { try { return JSON.parse(fs.readFileSync(cacheFile, 'utf8')); } catch { return null; } };
+
+    const missLines = [];
+    rc = await check({ site, cachePath: cacheFile, stampLabel: 'run 1', cacheSeed: 0, out: (x) => missLines.push(x) });
+    const written = readCache();
+    if (rc !== 0) fail('a cache miss measures every pair and writes its green rows', `exit ${rc}, wanted 0`);
+    else if (!missLines.some((l) => l.includes('cache: a miss'))) fail('a cache miss measures every pair and writes its green rows', 'it did not say the cache was a miss');
+    else if (!written || written.feedStamp !== 'G1' || !written.rows['nur/android'] || written.rows['nur/android'].provedBy !== 'run 1')
+      fail('a cache miss measures every pair and writes its green rows', `the file written was ${JSON.stringify(written)}`);
+    else pass('a cache miss measures every pair and writes its green rows keyed on the feed stamp, with the run that proved them');
+
+    const hitLines = [];
+    rc = await check({ site, cachePath: cacheFile, stampLabel: 'run 2', cacheSeed: 0, out: (x) => hitLines.push(x) });
+    const measuredOnHit = hitLines.filter((l) => /^  ok   /.test(l));
+    const heldOnHit = hitLines.filter((l) => l.includes('  held '));
+    if (rc !== 0) fail('a cache hit measures one control pair for real and holds the rest', `exit ${rc}, wanted 0`);
+    else if (!hitLines.some((l) => l.includes('cache: a hit') && l.includes('G1'))) fail('a cache hit measures one control pair for real and holds the rest', 'it did not say the cache was a hit at the feed stamp');
+    else if (measuredOnHit.length !== 1) fail('a cache hit measures one control pair for real and holds the rest', `${measuredOnHit.length} pair(s) measured, wanted 1`);
+    else if (heldOnHit.length !== 1) fail('a cache hit measures one control pair for real and holds the rest', `${heldOnHit.length} pair(s) held, wanted 1`);
+    else if (!heldOnHit[0].includes('run 1')) fail('a cache hit measures one control pair for real and holds the rest', `the held line did not name the run that proved it: ${heldOnHit[0]}`);
+    else if (!hitLines.some((l) => /1 of them held from the cache/.test(l))) fail('a cache hit measures one control pair for real and holds the rest', 'the summary did not count the held pair apart from the measured ones');
+    else pass('a cache hit measures one control pair for real, holds the rest, and names the run that proved each held pair');
+
+    state.gen = 'G2';
+    const regenLines = [];
+    rc = await check({ site, cachePath: cacheFile, stampLabel: 'run 3', cacheSeed: 0, out: (x) => regenLines.push(x) });
+    if (rc !== 0) fail('a new feed stamp is a miss, not a hit', `exit ${rc}, wanted 0`);
+    else if (!regenLines.some((l) => l.includes('cache: a miss') && l.includes('G2'))) fail('a new feed stamp is a miss, not a hit', 'it did not name the new stamp as a miss');
+    else if (regenLines.some((l) => l.includes('  held '))) fail('a new feed stamp is a miss, not a hit', 'it held a row from the old stamp');
+    else pass('a new feed stamp is a miss: every pair is measured again and nothing is held');
+
+    // The cache file now holds G2's green rows, so this run is a hit at G2 and the control pair is the one the
+    // site has moved behind: the probe is what turns a held row into a measured red.
+    state.lag = { nur: 'nur-android-v1.0.6' };
+    const badControlLines = [];
+    rc = await check({ site, cachePath: cacheFile, stampLabel: 'run 4', cacheSeed: 0, out: (x) => badControlLines.push(x) });
+    state.lag = {};
+    state.gen = 'G1';
+    if (rc !== 1) fail('a control pair that disagrees throws the cache away and the run is red', `exit ${rc}, wanted 1`);
+    else if (!badControlLines.some((l) => l.includes('cache is not trusted for this run'))) fail('a control pair that disagrees throws the cache away and the run is red', 'it did not say the cache was dropped');
+    else if (!badControlLines.some((l) => l.includes('FAIL nur/android'))) fail('a control pair that disagrees throws the cache away and the run is red', 'it did not report the failing pair');
+    else if (badControlLines.some((l) => l.includes('  held '))) fail('a control pair that disagrees throws the cache away and the run is red', 'it still held rows after the control failed');
+    else pass('a control pair that disagrees throws the cache away: every pair is measured and the failing one is red');
 
     // The case this was built for: the feed names 1.0.7, /latest still lands on 1.0.6.
     state.lag = { nur: 'nur-android-v1.0.6' };
@@ -639,6 +776,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       // The deployment-specific address this run wrote, when the caller has it: the Pages API returns the one it is
       // serving, and two addresses that are the same string is not a judgement call.
       expectDeployment: arg('--expect-deployment', '') || null,
+      /* The cache is a file the caller owns (the workflow keeps it in actions/cache, never in the tree: a
+         committed cache would be a commit per run, and a commit is for a change, not for a heartbeat). With no
+         --cache every pair is measured, which is the behaviour this gate had before the cache existed. */
+      cachePath: arg('--cache', '') || null,
+      controlKey: arg('--control', '') || null,
+      cacheSeed: arg('--cache-seed', '') ? Number(arg('--cache-seed', '')) : null,
+      stampLabel: arg('--cache-stamp', '') || (process.env.GITHUB_RUN_ID ? `run ${process.env.GITHUB_RUN_ID}` : null),
     }).then((rc) => process.exit(rc)).catch((e) => {
       err(`COULD-NOT-RUN: ${e.message}`);
       process.exit(3);
