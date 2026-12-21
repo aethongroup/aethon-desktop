@@ -35,6 +35,11 @@ concurrency:
 
 jobs:
   sweep:
+    # A product this run did not ask for is SKIPPED, not green. With only=FERRY, dispatching on
+    # 2026-12-21 produced five jobs that ran no step and concluded success - the same shape as the
+    # "a skipped job is not a success" rule this repository wrote for the publish lanes, and the
+    # reason a filtered sweep could not be told from a full green one.
+    if: ${{ inputs.only == '' || inputs.only == matrix.label }}
     runs-on: ubuntu-latest
     timeout-minutes: 240
     strategy:
