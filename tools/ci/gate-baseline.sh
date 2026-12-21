@@ -37,7 +37,22 @@ if [ "$MODE" = '--record' ]; then
   # red on main, and once that is a JSON file nobody can tell the difference. record-fold.yml runs it on a full
   # checkout, which is why the baseline lives there; --allow-partial exists for a deliberate local experiment and
   # says so in the file it writes.
-  if grep -q '^COULD-NOT-RUN' "$FILE" 2>/dev/null && [ "${ALLOW_PARTIAL:-0}" != "1" ]; then
+  # ...AND THE RULES THAT CAN NEVER BE MEASURED HERE ARE NOT THE SAME THING AS A CHECKOUT THAT CANNOT SEE.
+  #
+  # The refusal above exists for a partial clone: it lists rules that could not run as if they were red on main,
+  # and once that is a JSON file nobody can tell the difference. A rule in the COULD-NOT-RUN-external bucket is
+  # not that. It needs a tree from another repository, so it cannot be measured in this checkout by
+  # construction, on any day, however complete the clone - and refusing to record because of it means the
+  # baseline can never be recorded at all. Measured 2026-12-21 on run 50918918592: record-fold.yml checks out
+  # with fetch-depth: 0, the three external rules were named, and gate-baseline.sh --record exited 3, so the
+  # fold's baseline step was red every five minutes and the file it protects could never be written. A gate
+  # nobody can pass is one everybody learns to skip.
+  #
+  # So: an external unmeasured rule is recorded as unmeasured-here, by name, with its count, in the file
+  # itself. It is never counted as passing, never counted as red, and the file says which of the three it is.
+  CNR_ALL=$(grep -c '^COULD-NOT-RUN' "$FILE" 2>/dev/null || true)
+  CNR_EXT=$(grep -c '^COULD-NOT-RUN-external' "$FILE" 2>/dev/null || true)
+  if [ "${CNR_ALL:-0}" -gt 0 ] && [ "${CNR_ALL:-0}" != "${CNR_EXT:-0}" ] && [ "${ALLOW_PARTIAL:-0}" != "1" ]; then
     echo "COULD-NOT-RUN: this run measured nothing for at least one rule, so it is not a picture of main and must not become the baseline. Run it where the rules can see what they need (record-fold.yml does), or set ALLOW_PARTIAL=1 to record a partial baseline deliberately - it will say so in the file."
     exit 3
   fi
@@ -50,6 +65,11 @@ if [ "$MODE" = '--record' ]; then
   # difference once it is a JSON file. So the file carries its own provenance: the commit, and whether any rule
   # reported that it measured nothing.
   SHA=$(git rev-parse HEAD 2>/dev/null || echo unknown)
+  # A FULL CHECKOUT WITH EXTERNAL RULES IS STILL A FULL CHECKOUT. The flag says which kind of checkout this
+  # recording came from, so it must not read "partial" merely because a rule that needs another repository's
+  # tree could not be measured here - that is true of every full checkout on every day. It reads partial only
+  # when a rule that should have run here did not.
+  if [ "${CNR_ALL:-0}" -gt 0 ] && [ "${CNR_ALL:-0}" != "${CNR_EXT:-0}" ]; then CHECKOUT=partial; else CHECKOUT=full; fi
   extract "$FILE" | python3 -c '
 import sys, hashlib, json, collections
 d = collections.defaultdict(set)
@@ -57,8 +77,12 @@ for line in sys.stdin:
     name, _, msg = line.rstrip("\n").partition("\t")
     if not name: continue
     d[name].add(hashlib.sha256(msg.encode()).hexdigest()[:12])
-doc = {"_commit": sys.argv[1], "_checkout": sys.argv[2], "rules": {k: sorted(v) for k, v in sorted(d.items())}}
-print(json.dumps(doc, indent=2))' "$SHA" "$(grep -q '^COULD-NOT-RUN' "$FILE" 2>/dev/null && echo partial || echo full)" > "$tmp"
+unmeasured = [l for l in (sys.argv[3] or "").split("\n") if l.strip()]
+doc = {"_commit": sys.argv[1], "_checkout": sys.argv[2],
+       "_unmeasured_here": {"count": len(unmeasured), "rules": unmeasured,
+                            "why": "these need a tree from another repository, so this checkout cannot measure them; they are not red and they are not passing"},
+       "rules": {k: sorted(v) for k, v in sorted(d.items())}}
+print(json.dumps(doc, indent=2))' "$SHA" "$CHECKOUT" "$(awk '/^COULD-NOT-RUN-external/{f=1;next} /^[A-Z]/{f=0} f && /^  - /{sub(/^  - /,"");print}' "$FILE" 2>/dev/null)" > "$tmp"
   if [ -r "$BASE" ] && cmp -s "$tmp" "$BASE"; then
     echo "gate baseline: unchanged ($(grep -c '":' "$BASE" 2>/dev/null || echo 0) red rule(s) on main)"
     rm -f "$tmp"; exit 0

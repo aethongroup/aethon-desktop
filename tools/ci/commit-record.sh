@@ -186,9 +186,9 @@ fi
 
 for i in 1 2 3; do
   if git push origin "HEAD:refs/records/$SURFACE"; then
-    # "Everything up-to-date" is not proof: after an interrupted rebase HEAD sits on the remote tip, and the push
-    # answers success for a tree that does not carry this line. Measured 2026-12-16 on run 49844033952: that is
-    # exactly how the line for almahdy-store deployment 3daa8f48 was lost with the run green. Ask the remote.
+    # "Everything up-to-date" is not proof: a push can answer success for a tree that does not carry this line.
+    # Measured 2026-12-16 on run 49844033952: that is exactly how the line for almahdy-store deployment
+    # 3daa8f48 was lost with the run green. Ask the remote.
     on_remote; ORC=$?
     if [ "$ORC" = 0 ]; then
       echo "pushed the record line for $SURFACE deployment $DEPLOYMENT"
@@ -197,47 +197,73 @@ for i in 1 2 3; do
     if [ "$ORC" = 2 ]; then
       exit 3
     fi
-    echo "the push reported success but origin/main does not carry $SURFACE deployment $DEPLOYMENT, so nothing was proved - retrying with a rebase"
+    echo "the push reported success but the record does not carry $SURFACE deployment $DEPLOYMENT, so nothing was proved - appending onto the record ref and trying again"
   fi
-  # The tree this deploy left behind is dirty on purpose (stamps, built assets), so the rebase has to carry
-  # those changes aside rather than refuse: that refusal is what failed this step on 2026-12-16.
-  # Rebase onto the REF THIS SCRIPT PUSHES TO, not onto main: a rejected push to refs/records/<surface> is a
-  # collision with another run of the same surface, and main has nothing to do with it. Measured 2026-12-21 in
-  # the self-test's concurrent-append case: rebasing onto main left the push rejected three times over.
-  if git fetch -q origin "refs/records/$SURFACE" 2>/dev/null && [ -n "$(git rev-parse FETCH_HEAD 2>/dev/null)" ]; then
-    git -c rebase.autoStash=true rebase -q FETCH_HEAD \
-      || echo 'the rebase onto the record ref did not run cleanly; resolving the record if it is a conflict in that file'
-  else
-    git -c rebase.autoStash=true pull --rebase origin main \
-      || echo 'the rebase after a rejected push did not run cleanly; resolving the record if it is a conflict in that file'
+  # APPEND ONTO THE RECORD REF'S OWN TIP. NOTHING IS REPLAYED ONTO IT, BECAUSE NOTHING BELONGS THERE.
+  #
+  # This loop used to rebase HEAD onto refs/records/<surface> when the push was rejected. HEAD carries every
+  # commit of main, and the record ref carries only record commits, so the rebase tried to replay main's
+  # history onto a branch that has none of it. Measured 2026-12-21 on run 50911024593: "Could not apply
+  # 8a4ad3f9d ... release: write the /dl rule from the row the feed serves", then three failed pushes, then
+  # "DEPLOY LANDED, RECORD NOT ON THE REMOTE" - and every datum-dl deployment after that landed unrecorded,
+  # which is what the provenance check then reported as a surface serving a deployment no run recorded.
+  #
+  # A record line is an append to one file on an append-only ref. So the line is appended to that ref's own
+  # copy of the file, the commit is built with the ref's tip as its only parent, and that commit is pushed.
+  # Nothing from this working tree comes along, so there is nothing to conflict with, and a rejected push is
+  # resolved by reading the tip again rather than by rewriting a history.
+  if ! git fetch -q origin "refs/records/$SURFACE" 2>/dev/null; then
+    echo "the record ref could not be fetched, so this attempt has no tip to append onto"
+    continue
   fi
-  # The record is append-only, so a conflict in it means both sides appended a line and the answer is both. A
-  # rebase that stops here leaves HEAD on the remote tip, and without this the loop's next push says
-  # "Everything up-to-date" over a line that was never applied.
-  if [ -d "$(git rev-parse --git-path rebase-merge)" ] || [ -d "$(git rev-parse --git-path rebase-apply)" ]; then
-    if git show ":2:$FILE" >/dev/null 2>&1 || git show ":3:$FILE" >/dev/null 2>&1; then
-      { git show ":2:$FILE" 2>/dev/null; git show ":3:$FILE" 2>/dev/null; } \
-        | grep -vE '^(<<<<<<<|=======|>>>>>>>)' | awk 'NF && !seen[$0]++' > "$FILE.union"
-      cp "$FILE.union" "$FILE" && rm -f "$FILE.union"
-      git add -- "$FILE"
-      if GIT_EDITOR=true git rebase --continue >/dev/null 2>&1; then
-        # A RESOLVED APPEND IS NOT A CONFLICT, AND IT MUST NOT READ LIKE ONE. The lines above this used to print
-        # the rebase's own "could not apply ... Resolve all conflicts manually", then a resolution, and a reader
-        # skimming the log took the first line for the outcome: on 2026-12-21 that turned a recorded deployment
-        # (aethonforge 0ab98670, on origin/main) into "the record was lost" in a report to the owner. The word
-        # conflict belongs to the case where both sides could not be kept - which is the branch below.
-        echo "record: appended, resolved a two-sided append, $(grep -c . "$FILE") lines in this tree"
-      else
-        echo 'record: the rebase did not continue after the record was resolved; the push below is what decides'
-      fi
-    else
-      git rebase --abort >/dev/null 2>&1 || true
-      echo 'the rebase stopped on something other than the record, and this script only resolves the record'
+  REC_TIP=$(git rev-parse FETCH_HEAD 2>/dev/null || true)
+  if [ -z "$REC_TIP" ]; then
+    echo "the record ref answered no tip, so this attempt has nothing to append onto"
+    continue
+  fi
+  git show "$REC_TIP:$FILE" > "$FILE.rec-base" 2>/dev/null || : > "$FILE.rec-base"
+  # The line this run wrote is the line the working file has and the record tip does not.
+  awk 'NR==FNR{seen[$0]=1;next} !($0 in seen)' "$FILE.rec-base" "$FILE" > "$FILE.rec-new" 2>/dev/null || : > "$FILE.rec-new"
+  if [ ! -s "$FILE.rec-new" ]; then
+    rm -f "$FILE.rec-base" "$FILE.rec-new"
+    on_remote; ORC=$?
+    if [ "$ORC" = 0 ]; then
+      echo "the record ref already carries $SURFACE deployment $DEPLOYMENT, so this run has nothing to append"
+      exit 0
     fi
+    if [ "$ORC" = 2 ]; then
+      exit 3
+    fi
+    echo "the working file carries no line the record ref does not already have, and the record still does not name $SURFACE deployment $DEPLOYMENT"
+    continue
   fi
-  if on_remote; then
-    echo "the record on origin/main carries $SURFACE deployment $DEPLOYMENT after a rejected push, so this run is done"
-    exit 0
+  REC_ADDED=$(grep -c . "$FILE.rec-new" 2>/dev/null || echo 0)
+  cat "$FILE.rec-base" "$FILE.rec-new" > "$FILE.rec-merged"
+  REC_BLOB=$(git hash-object -w "$FILE.rec-merged")
+  REC_IDX=$(mktemp -u)
+  if GIT_INDEX_FILE="$REC_IDX" git read-tree "$REC_TIP" \
+     && GIT_INDEX_FILE="$REC_IDX" git update-index --add --cacheinfo "100644,$REC_BLOB,$FILE" \
+     && REC_TREE=$(GIT_INDEX_FILE="$REC_IDX" git write-tree); then
+    REC_COMMIT=$(git commit-tree "$REC_TREE" -p "$REC_TIP" -m "surface record: $SURFACE deployment from run $RUN")
+  else
+    REC_COMMIT=""
+  fi
+  rm -f "$REC_IDX" "$FILE.rec-base" "$FILE.rec-new" "$FILE.rec-merged"
+  if [ -z "${REC_COMMIT:-}" ]; then
+    echo "the record commit could not be built on $REC_TIP, so this attempt appended nothing"
+    continue
+  fi
+  echo "record: appending $REC_ADDED line(s) onto the record ref's tip $REC_TIP as $REC_COMMIT"
+  if git push origin "$REC_COMMIT:refs/records/$SURFACE"; then
+    on_remote; ORC=$?
+    if [ "$ORC" = 0 ]; then
+      echo "pushed the record line for $SURFACE deployment $DEPLOYMENT (appended onto the record ref; nothing was replayed)"
+      exit 0
+    fi
+    if [ "$ORC" = 2 ]; then
+      exit 3
+    fi
+    echo "the append pushed and the record still does not carry $SURFACE deployment $DEPLOYMENT - reading the tip again"
   fi
 done
 
