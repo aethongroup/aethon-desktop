@@ -242,6 +242,8 @@ jobs:
           bash almahdy-android-src/gate/tests/opening-refused-test.sh
           bash almahdy-android-src/gate/tests/anr-owner-test.sh
           bash almahdy-android-src/gate/tests/sf-layer-verdict-test.sh
+          node almahdy-android-src/gate/lint-raw-verdicts.mjs --self-test
+          node almahdy-android-src/gate/lint-raw-verdicts.mjs
           bash almahdy-android-src/gate/tests/coldstart-verdict-test.sh
           bash almahdy-android-src/gate/tests/strip-env-test.sh
 
