@@ -30,9 +30,13 @@ if [ "${1:-}" = "--self-test" ]; then
   rc=$?
   [ "$rc" = 3 ] && [ ! -f "$T/id2.json" ] && ok "an artefact with no version.json is COULD-NOT-RUN, and no identity is written" || no "no-version.json gave exit $rc and file $([ -f "$T/id2.json" ] && echo written || echo absent)"
   printf '{"product":"prism","version":"1.0.61","build":"prism-v1111111"}' > "$T/good/app/version.json"
-  bash "$0" --container win --version 1.0.62 --source-sha 0123456789abcdef0123456789abcdef01234567 --from "$T/good" --out "$T/id3.json" >/dev/null 2>&1
+  # Exit 1 alone would also be satisfied by the next rule that fires first, so the case names the rule it
+  # expects: a refusal that cannot say which rule it is cannot be proved to be the refusal that was meant.
+  out=$(bash "$0" --container win --version 1.0.62 --source-sha 0123456789abcdef0123456789abcdef01234567 --from "$T/good" --out "$T/id3.json" 2>&1)
   rc=$?
-  [ "$rc" = 1 ] && ok "a packaged 1.0.61 offered as 1.0.62 is refused" || no "version mismatch gave exit $rc"
+  if [ "$rc" != 1 ]; then no "version mismatch gave exit $rc, not 1"
+  elif ! printf '%s' "$out" | grep -qF 'FAIL [packaged-version-differs]'; then no "version mismatch was refused, but not by [packaged-version-differs], so this case proves nothing about that rule: $out"
+  else ok "a packaged 1.0.61 offered as 1.0.62 is refused by [packaged-version-differs]"; fi
   [ "$bad" = 0 ] && { echo "write-build-identity self-test: 3 passed"; exit 0; }
   echo "write-build-identity self-test: FAILED ($bad)"; exit 1
 fi
@@ -72,7 +76,7 @@ GOT_V=$(printf '%s\n' "$PV" | sed -n 1p)
 GOT_B=$(printf '%s\n' "$PV" | sed -n 2p)
 GOT_P=$(printf '%s\n' "$PV" | sed -n 3p)
 [ -n "$GOT_B" ] || { echo "COULD-NOT-RUN: the version.json inside $FROM names no build, so there is no build id to record"; exit 3; }
-[ "$GOT_V" = "$VERSION" ] || { echo "FAIL: the packaged web says version $GOT_V and this release publishes $VERSION, so these bytes are not the release"; exit 1; }
+[ "$GOT_V" = "$VERSION" ] || { echo "FAIL [packaged-version-differs]: the packaged web says version $GOT_V and this release publishes $VERSION, so these bytes are not the release"; exit 1; }
 
 python3 - "$OUT" "$GOT_P" "$CONTAINER" "$GOT_B" "$VERSION" "${SHA:-unknown}" <<'PY'
 import json, sys
