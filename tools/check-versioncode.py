@@ -201,12 +201,27 @@ def read_manifest(path):
     return a.get("package"), as_version_code(a.get(ns + "versionCode"), path), a.get(ns + "versionName")
 
 
-def record(path, package, code):
-    """Raise this package's floor. Never lowers it."""
+def record(path, package, code, scheme=None):
+    """Raise this package's floor. Never lowers it.
+
+    scheme names the derivation this package numbers with, for a product whose line does not use the
+    default. It is written on the line, because a first line that cannot carry one leaves the next reader
+    measuring the package with a formula it never used - which is how LUCID's 20103 and FERRY's 1018 were
+    read as divergences when both are exactly what their own derivation produces.
+    """
+    if scheme is not None and scheme not in SCHEMES:
+        raise ValueError("unknown derivation %r: known ones are %s" % (scheme, ", ".join(sorted(SCHEMES))))
     floors, schemes, general = read_floors(path)
-    if floors.get(package, 0) >= code:
+    prev = floors.get(package)
+    if prev is not None and prev > code:
+        return False          # never lowers: lowering re-opens the install trap
+    if prev == code and (scheme is None or schemes.get(package) == scheme):
         return False
+    if prev == code and schemes.get(package) is not None:
+        return False          # never swaps the derivation on a line that already carries one
     floors[package] = code
+    if scheme is not None:
+        schemes[package] = scheme
     head = []
     with open(path, encoding="utf-8") as f:
         for line in f:
@@ -221,6 +236,30 @@ def record(path, package, code):
     with open(path, "w", encoding="utf-8") as f:
         f.write("\n".join(head + body) + "\n")
     return True
+
+
+def detect_scheme(version, code, existing=None):
+    """Which derivation this package's own pair proves, and the evidence as a line a person can read.
+
+    The derivation is a property of the package, not a fleet default: LUCID reads 20103 from 1.10.103 and
+    FERRY 1018 from 0.1.18, which only major*10000 + minor*1000 + patch produces. A product that already
+    has a line keeps the derivation recorded there. Returns (scheme, why).
+    """
+    if existing:
+        return existing, "%s, already recorded on this package's line" % existing
+    matches = []
+    for name in sorted(SCHEMES):
+        try:
+            if derive(version, name) == code:
+                matches.append(name)
+        except ValueError:
+            pass
+    if len(matches) == 1:
+        return matches[0], "%s is the only derivation that produces %d from %s" % (matches[0], code, version)
+    if len(matches) > 1:
+        return "minor100", "%s all produce %d from %s, so the default is recorded" % (
+            " and ".join(matches), code, version)
+    return "minor100", "no derivation produces %d from %s, so this line records the floor only" % (code, version)
 
 
 def require_path(path, what):
@@ -250,6 +289,9 @@ def main(argv=None):
                     help="file holding the last published versionCode, per package")
     ap.add_argument("--record", action="store_true",
                     help="after a pass, raise this package's floor to the code just verified")
+    ap.add_argument("--scheme", choices=sorted(SCHEMES),
+                    help="the derivation this package numbers with; written on its line when recording. "
+                         "Omitted, it is read from the package's existing line, or from the pair itself")
     args = ap.parse_args(argv)
     for given, what in ((args.apk, "the APK to read"), (args.manifest, "the AndroidManifest.xml to read"),
                         (args.gradle, "the build.gradle to read")):
@@ -330,9 +372,16 @@ def main(argv=None):
         return 1
     print("PASS: %s -> versionCode %d, above %s (%d)" % (version, code, why, floor))
     if args.record and args.apk:
-        moved = record(args.floor, package, code)
-        print(("floor raised to %d for %s in %s" % (code, package, args.floor)) if moved
-              else ("floor for %s already at or above %d" % (package, code)))
+        if args.scheme:
+            scheme, why = args.scheme, "named on the command line"
+        else:
+            scheme, why = detect_scheme(version, code, schemes.get(package))
+        moved = record(args.floor, package, code, scheme)
+        if moved:
+            print("recorded %s %d %s in %s (derivation: %s)" % (package, code, scheme, args.floor, why))
+        else:
+            print("floor for %s is already at or above %d; nothing recorded (derivation: %s)"
+                  % (package, code, why))
     return 0
 
 
@@ -405,13 +454,42 @@ def self_test():
                            % (code, rc, want_rc))
             if want_rc == 1 and "10027" not in out:
                 bad.append("the red on a hand-written code does not name the number the name derives to")
+        # A product's first recorded line has to be able to name its derivation, and the derivation has
+        # to come from the package's own pair rather than from an assumption about who uses which formula.
+        r = os.path.join(d, "recorded.txt")
+        with open(r, "w", encoding="utf-8") as fh:
+            fh.write("# planted\ncom.example.known 10000\n")
+        if detect_scheme("1.10.103", 20103)[0] != "minor1000":
+            bad.append("a minor1000 pair was not detected from its own numbers")
+        if detect_scheme("1.0.27", 10027)[0] != "minor100":
+            bad.append("a default pair was not detected from its own numbers")
+        if "floor only" not in detect_scheme("0.8.57", 69)[1]:
+            bad.append("a code no derivation produces did not say the line records the floor only")
+        if not record(r, "com.example.thousand", 20103, "minor1000"):
+            bad.append("a first line could not be recorded with its derivation")
+        rf, rs, _rg = read_floors(r)
+        if rs.get("com.example.thousand") != "minor1000" or rf.get("com.example.thousand") != 20103:
+            bad.append("the recorded first line did not keep its derivation")
+        if record(r, "com.example.known", 999, "minor100"):
+            bad.append("a record lowered a floor")
+        if record(r, "com.example.thousand", 20103, "minor100"):
+            bad.append("a record silently changed the derivation on an existing line")
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = main(["--version", "1.10.104", "--package", "com.example.thousand", "--floor", r])
+        # 1.10.104 is 20104 under minor1000 and 10104 under the default, so only the recorded
+        # derivation lets this release pass above the 20103 floor.
+        if rc != 0:
+            bad.append("a package recorded with a derivation was not measured with it afterwards")
+
     if bad:
         print("SELF-TEST FAILED")
         for b in bad:
             print("  " + b)
         return 1
-    print("self-test: 13 cases, 0 failed (unrecorded package fails closed, a red names the derivation "
-          "that produced the number, and the pre-build manifest path fails a hand-written code)")
+    print("self-test: 20 cases, 0 failed (unrecorded package fails closed, a red names the derivation "
+          "that produced the number, the pre-build manifest path fails a hand-written code, a first "
+          "recorded line carries the derivation its own pair proves, and a record never lowers a floor)")
     return 0
 
 

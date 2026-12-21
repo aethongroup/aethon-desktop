@@ -206,9 +206,12 @@ def code_floor_verdict(package, version, code):
     floor, why, recorded = cv.floor_for(floors, general, package)
     if not recorded:
         rc = 1
-        lines.append(f"FLOOR: {package} has no line in tools/published-versioncode.txt ({why}). A package "
-                     f"nobody wrote down is a package nobody checked: record it with "
-                     f"tools/check-versioncode.py --apk <apk> --record in the commit that ships it.")
+        lines.append(f"UNRECORDED: {package} has no line in tools/published-versioncode.txt ({why}), so "
+                     f"neither its floor nor the derivation it numbers with is known. That is a gap in the "
+                     f"record and it is reported on its own; the two lines below are worked out with the "
+                     f"fleet formula because no other is recorded for this package, and neither is a "
+                     f"statement about what the package's own numbering does.")
+        scheme = "minor100"
     elif code < floor:
         rc = 1
         lines.append(f"FLOOR: versionCode {code} is BELOW the recorded floor {floor} ({why}) - a phone "
@@ -218,10 +221,21 @@ def code_floor_verdict(package, version, code):
                      f"this package and should be raised with --record in the same commit that ships it.")
     else:
         lines.append(f"FLOOR: versionCode {code} is the recorded floor for {package}.")
-    if code != want:
-        rc = 1
-        lines.append(f"DERIVATION: {version} derives {want} under {cv.formula(scheme)}, and the package "
-                     f"carries {code}.")
+    if code != want and code < want and recorded:
+        # Below what its own name derives is not a fault by itself: the next release rises past it and
+        # nothing is refused - the floor check above is what catches a release that went backwards.
+        lines.append(f"NOTE: {version} derives {want} under {cv.formula(scheme)} and the package carries "
+                     f"{code}, below it. Nothing is refused while the next release's code rises above "
+                     f"{floor}; the floor line is what would catch a release that went backwards.")
+    elif code != want:
+        if not recorded:
+            lines.append(f"DERIVATION (fallback): {version} derives {want} under {cv.formula(scheme)}, and "
+                         f"the package carries {code}. Unproven for this package until its derivation is "
+                         f"recorded: a product that numbers another way is not a product that diverged.")
+        else:
+            rc = 1
+            lines.append(f"DERIVATION: {version} derives {want} under {cv.formula(scheme)}, and the package "
+                         f"carries {code}.")
     nxt = next_patch(version)
     if nxt:
         try:
@@ -230,11 +244,17 @@ def code_floor_verdict(package, version, code):
             next_code = None
         if next_code is not None:
             if next_code <= code:
-                rc = 1
-                lines.append(f"MONOTONIC: the next release {nxt} derives {next_code} under "
-                             f"{cv.formula(scheme)}, which is not above the {code} this package carries - "
-                             f"Android refuses it as a downgrade, so that release would install for nobody "
-                             f"who already has this one.")
+                if not recorded:
+                    lines.append(f"MONOTONIC (fallback): under the fleet formula the next release {nxt} "
+                                 f"derives {next_code}, not above the {code} this package carries. Whether "
+                                 f"that is true of this package depends on its unrecorded derivation, so it "
+                                 f"is not a verdict: record the line and the check can be made.")
+                else:
+                    rc = 1
+                    lines.append(f"MONOTONIC: the next release {nxt} derives {next_code} under "
+                                 f"{cv.formula(scheme)}, which is not above the {code} this package carries - "
+                                 f"Android refuses it as a downgrade, so that release would install for nobody "
+                                 f"who already has this one.")
             else:
                 lines.append(f"MONOTONIC: the next release {nxt} derives {next_code}, above {code}.")
     return rc, lines
@@ -253,7 +273,7 @@ def main(argv):
     elif "--file" in argv:
         data = open(argv[argv.index("--file") + 1], "rb").read()
     else:
-        print("usage: apk-identity.py --url URL | --file PATH | --selftest")
+        print("usage: apk-identity.py --url URL | --file PATH | --selftest [--record]")
         return 2
     try:
         ident, vname, vcode, package = identity_from_apk(data)
@@ -274,6 +294,18 @@ def main(argv):
               "was not measured")
         return 3
     print(f"manifest       package={package}")
+    if "--record" in argv:
+        cv = checker()
+        floors, schemes, general = cv.read_floors(FLOORS)
+        prev = floors.get(str(package))
+        scheme, why = cv.detect_scheme(str(vname), int(vcode), schemes.get(str(package)))
+        if prev is not None and prev > int(vcode):
+            print(f"RECORDED       nothing: {package} already has the floor {prev}, and a floor is never "
+                  f"lowered. The package served here carries {vcode}, which is BELOW it.")
+        elif cv.record(FLOORS, str(package), int(vcode), scheme):
+            print(f"RECORDED       {package} {vcode} {scheme} in {FLOORS} (derivation: {why})")
+        else:
+            print(f"RECORDED       nothing: {package} is already recorded at {prev} with {scheme}")
     if ident is None:
         # The series rule is applied to the manifest's pair: a versionCode that cannot increase is a worse
         # fault than a missing identity document, and a package with no identity is exactly the one nobody

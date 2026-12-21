@@ -24,14 +24,20 @@
 # default, and the first 1.1.x build would have been checked against 10100 while shipping 11000.
 # 20233 is the versionCode read out of the published ident-android-v2.2.33 APK. This line read 33,
 # which is below every IDENT code ever published, so the guard could not fail for this package.
-app.sentrix 20233
-com.aethon.almahdy 10018
-com.aethon.eon 11233
+app.ferry 1018 minor1000
+app.sentrix 20273 minor100
+com.aethon.almahdy 10032 minor100
+com.aethon.eon 11233 minor100
 com.aethon.lucid 20030 minor1000
-com.aethon.nur 10008
-com.aethon.omniverse 51624
-com.aethon.omniverse.full 54
-com.aethon.orion 501
-com.alhayat.room 10512
-dev.aethongroup.forge 10039
+com.aethon.nur 10015 minor100
+com.aethon.omniverse 58709 minor100
+com.aethon.omniverse.full 58708 minor100
+com.aethon.orion 605 minor100
+com.aethon.stash 10105 minor100
+com.alhayat.room 10558 minor100
+com.datum.alhayat 20714 minor100
+com.datum.tv 10006 minor100
+dev.aethongroup.forge 10049 minor100
 dev.aethongroup.prism 10124 minor1000
+group.aethon.overdrive 69 minor100
+group.datum.hub 10120 minor100

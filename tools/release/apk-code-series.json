@@ -1,0 +1,22 @@
+{
+  "_why": "A versionCode may only ever increase: Android refuses to install an update whose versionCode is not higher than the one already installed. That rule is right and it is still enforced - by tools/release/apk-identity.py, against the floor each package actually shipped, which lives in tools/published-versioncode.txt. This file is not a second record of any floor and must never become one.",
+  "_read_by": "nothing. It is kept as the record of a corrected mistake: the two entries below were withdrawn because the formula behind them was wrong, not because the numbers were.",
+  "_withdrawn": {
+    "lucid": {
+      "claimed_version": "1.10.103",
+      "claimed_code": 20103,
+      "withdrawn_at": "2026-12-21T11:44:00+02:00",
+      "withdrawn_because": "The formula was wrong, not the number. This entry called LUCID divergent because 1.10.103 derives 11103 under major*10000 + minor*100 + patch and the package carries 20103. LUCID has never used that formula: its line in tools/published-versioncode.txt reads 'com.aethon.lucid 20030 minor1000', and under major*10000 + minor*1000 + patch 1.10.103 derives 20103 exactly. Nothing diverged, so there was nothing to record. The number 20103 was right and is still what the route serves.",
+      "corrected_by": "the LUCID lane, which read the record out of the tree, 2026-12-21 11:43"
+    },
+    "ferry": {
+      "claimed_version": "0.1.18",
+      "claimed_code": 1018,
+      "withdrawn_at": "2026-12-21T11:44:00+02:00",
+      "withdrawn_because": "The formula was wrong, not the number. This entry called FERRY divergent because 0.1.18 derives 118 under the fleet formula and the package carries 1018. FERRY numbers minor*1000 as LUCID does, so 0.1.18 derives 1018 exactly and 0.1.19 derives 1019. Nothing diverged. What FERRY actually lacks is a line in tools/published-versioncode.txt at all - that gap is reported on its own, as an unrecorded package, and is not this file's business to fill.",
+      "corrected_by": "the LUCID lane, which read the record out of the tree, 2026-12-21 11:43"
+    }
+  },
+  "recorded": "2026-12-21",
+  "series": {}
+}
