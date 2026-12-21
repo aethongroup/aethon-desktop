@@ -72,6 +72,24 @@ jobs:
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
       - name: The pair's decision table, each row with its fault planted in the stub
+      # The stamp is made by a person running a tool in a directory, and on 2026-12-21 it went wrong in
+      # three lanes for the same reason: the directory was not the tree that got committed, so the
+      # carriers named an id the bytes did not derive. This makes that impossible to land rather than
+      # something to remember. Stamping a correct tree changes nothing, so a green here costs seconds;
+      # a tree whose carriers are wrong comes back with the files that moved.
+      - name: Stamping this tree again changes nothing
+        run: |
+          set -e
+          B=$(python3 tools/release/build-id.py lucid --from-tree lucid-web)
+          echo "lucid-web derives $B"
+          node tools/release/lucid-stamp.mjs --dir lucid-web --build "$B" >/tmp/stamp-again.log 2>&1 || { cat /tmp/stamp-again.log; exit 1; }
+          if [ -n "$(git status --porcelain lucid-web)" ]; then
+            echo "FAIL: stamping lucid-web at $B changed files, so the committed tree does not carry the id its own bytes derive:"
+            git status --short lucid-web
+            git --no-pager diff --stat lucid-web
+            exit 1
+          fi
+          echo "PASS: restamping lucid-web at $B changed nothing"
       - name: A chat's title is a label or a name, never a renamed name
         run: node tests/lucid-chat-title-rule.mjs
         run: bash tests/lucid-control-gate-pair.sh
