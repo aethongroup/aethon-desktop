@@ -80,6 +80,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: The payload this row was pointed at, and nothing else
+        if: matrix.url == ''
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -93,6 +94,7 @@ jobs:
           tar xzf "/tmp/pl/${{ matrix.payload_asset }}" -C work
           echo "payload verified: ${{ matrix.payload_asset }} sha256 $got"
       - name: Install the app's own dependencies, and the electron the probe drives if the payload has none
+        if: matrix.url == ''
         shell: bash
         run: |
           set -uo pipefail
@@ -106,7 +108,29 @@ jobs:
             npm install --no-save electron@37 > /tmp/electron.log 2>&1 || { echo "COULD-NOT-RUN: electron did not install, so no window could be driven"; tail -5 /tmp/electron.log; exit 3; }
           fi
           test -x node_modules/.bin/electron -o -f node_modules/.bin/electron || { echo "COULD-NOT-RUN: there is no electron to drive"; exit 3; }
+      - name: Open the served page, when the row measures a site instead of an artefact
+        # A url row asks the same question - does the page keep the language a person picked - and needs no
+        # Electron: the site is the page a person meets, and driving it removes the runner dependency that kept
+        # PRISM unmeasurable. Headless Chrome with the debugging port is the whole rig.
+        if: matrix.url != ''
+        shell: bash
+        run: |
+          set -uo pipefail
+          google-chrome --headless=new --disable-gpu --no-sandbox \
+            --remote-debugging-port=${{ matrix.port }} --user-data-dir=/tmp/chrome-profile \
+            "${{ matrix.url }}" > /tmp/app.log 2>&1 &
+          echo "chrome pid $!"
+          for i in $(seq 1 60); do
+            if curl -sf "http://127.0.0.1:${{ matrix.port }}/json/version" > /dev/null 2>&1; then
+              echo "the debugging port answered after ${i}s"; exit 0
+            fi
+            sleep 1
+          done
+          echo "COULD-NOT-RUN: the served page never opened its debugging port, so no page could be asked anything"
+          tail -20 /tmp/app.log
+          exit 3
       - name: Start the app the way a person does, with its debugging port open
+        if: matrix.url == ''
         shell: bash
         run: |
           set -uo pipefail

@@ -58,7 +58,7 @@
     },
     {
       "label": "PRISM",
-      "pointed": false,
+      "pointed": true,
       "needs": "a desktop payload that starts: this one throws on ./drive-auth before it opens a window. Once one does, the row is interpreter node, probe tools/qa/lang-probe.js, args --cdp {port} --key prism-lang --value \"de\" --pack work/app/i18n/de.json --lang-attr de --dir ltr, no cases.",
       "payload_found": {
         "tag": "prism-payload-v2714",
@@ -75,7 +75,41 @@
         "lang_attr": "de",
         "dir": "ltr",
         "pack_reads": "644 strings; 592 of 644 translated, 52 equal the English key"
-      }
+      },
+      "probe": "tools/probe/lang-persistence.py",
+      "port": 9335,
+      "interpreter": "python3",
+      "args": [
+        "--port",
+        "{port}",
+        "--url",
+        "https://prism-axd.pages.dev",
+        "--case",
+        "{case}",
+        "--store",
+        "prism-lang",
+        "--store-shape",
+        "bare",
+        "--pack",
+        "__I18NPACK",
+        "--pack-kind",
+        "flat",
+        "--picker",
+        "lsel",
+        "--picker-kind",
+        "select",
+        "--lang",
+        "de",
+        "--mark",
+        "Projekte"
+      ],
+      "cases": [
+        "clobber"
+      ],
+      "_why_pointed": "Measured on the SERVED page, not on a payload: 2026-12-22 01:48 EET, headless Chrome with the debugging port open on https://prism-axd.pages.dev, the probe's own clobber case - PASS, exit 0 (the page starts at html lang=en with no store, the other page stores de, and after this page leaves the store still holds de) and clobber --plant FAIL with PLANTED FAULT SEEN, exit 1 (the fault put back leaves the store at en). The served page is where a person meets this behaviour, and driving it needs no Electron: prism-payload-v2716's main.js throws 'Cannot find module electron' under a node interpreter, so the payload recipe produced a red about the recipe rather than a measurement.",
+      "_cases_not_measured": "pick: NOT measurable on this product with this probe. The app fetches its pack at runtime (index.html loadPack: fetch('i18n/'+code+'.json')), so there is no window global to count and --pack __I18NPACK reads 0 entries by construction; the pick run also showed html lang going to de while the store stayed empty and the German string never reached the page. Two of the three cases are measured honestly; the third is named here rather than pointed at.",
+      "_facts_read_from": "Read out of the app the site serves, not guessed: the store is localStorage 'prism-lang' and it holds the BARE code (setLang: localStorage.setItem('prism-lang',LANG); the select handler stores the code and reloads), hence --store-shape bare - the JSON-string shape would write \"de\" into a store the app normalises as a raw string and would report a language the page never read. The picker is the native select id 'lsel' (the probe prefixes the id, so --picker lsel). The language is 'de'. The mark 'Projekte' is de.json's Projects.",
+      "url": "https://prism-axd.pages.dev"
     },
     {
       "label": "CORTEX",

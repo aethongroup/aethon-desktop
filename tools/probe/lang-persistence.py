@@ -68,9 +68,13 @@ DEFAULTS = {
 
 _READ = r"""
 (() => {
-  // THE STORE IS NOT ALWAYS AN OBJECT. CORTEX writes a bare string and PRISM a JSON string, so a
+  // THE STORE IS NOT ALWAYS AN OBJECT. CORTEX writes a JSON-quoted string (main.js stores
+  // JSON.stringify(lang) under omni.lang and reads it back with JSON.parse) and PRISM writes a bare one
+  // (index.html stores the code itself under prism-lang and normalises the raw string on read), so a
   // JSON.parse that throws was caught as {} and the probe then reported a lost language about a store it
-  // could not read. --store-shape names which it is; the reading below follows the name rather than guessing.
+  // could not read. The two were named the wrong way round here until 2026-12-22, which is the shape of
+  // mistake that makes the next person pass --store-shape string for PRISM and get a green out of a store
+  // the app never reads. --store-shape names which it is; the reading below follows the name.
   const raw = localStorage.getItem('__STORE__');
   let s = {};
   if ('__SHAPE__' === 'string') {
@@ -138,10 +142,17 @@ _CLOBBER = r"""
       if (raw === null || raw === '') return {};
       try { const p = JSON.parse(raw); return { lang: typeof p === 'string' ? p : raw }; } catch (e) { return { lang: raw }; }
     }
+    /* A bare value: the page wrote the code itself, not a JSON encoding of it. PRISM stores
+       localStorage.setItem('prism-lang', LANG) and reads it back through a normaliser that trims the raw
+       string and matches it exactly, so a JSON-quoted "de" is not a language to that app - it falls back to
+       the device default. Reading it through the string shape would have reported de out of a store the app
+       was not reading: a green about a value the page never used. */
+    if ('__SHAPE__' === 'bare') { return raw === null ? {} : { lang: raw }; }
     try { return JSON.parse(raw || '{}') || {}; } catch (e) { return {}; }
   };
   const write = (o) => {
     if ('__SHAPE__' === 'string') { localStorage.setItem('__STORE__', JSON.stringify(o.lang)); }
+    else if ('__SHAPE__' === 'bare') { localStorage.setItem('__STORE__', o.lang); }
     else { localStorage.setItem('__STORE__', JSON.stringify(o)); }
   };
   const before = read();
@@ -332,7 +343,7 @@ def main():
     # HOW THE LANGUAGE IS STORED, AND HOW IT IS CHANGED. CORTEX keeps a bare string under omni.lang and
     # changes language from a settings panel rather than a native select; PRISM keeps a JSON string. A
     # probe that assumes one shape reports a lost language about a store it cannot read.
-    ap.add_argument('--store-shape', choices=['object', 'string'], default=DEFAULTS['shape'],
+    ap.add_argument('--store-shape', choices=['object', 'string', 'bare'], default=DEFAULTS['shape'],
                     help="object: a JSON record with .lang and .langAuto. string: the language itself, bare or JSON-quoted (default: %(default)s)")
     ap.add_argument('--picker-kind', choices=['select', 'click'], default=DEFAULTS['picker_kind'],
                     help="select: a native <select> whose options and onchange the probe drives. click: a control it clicks (default: %(default)s)")
@@ -353,8 +364,12 @@ def main():
     # it against the module's hardcoded 'de-DE', so a store that had kept the language exactly as the page wrote it
     # was reported as having lost it. The harness's own constant was taking the blame onto the product, which is
     # the same defect as the missing afterAuto key. --lang is now the expected value everywhere LANG is read.
-    global READ, PICK_ANY, PICK, CLOBBER, LANG
+    # MARK had the same defect LANG had: it was read in the pick path and never bound, so the pick case died
+    # with "name 'MARK' is not defined" and reported COULD-NOT-RUN after it had already measured the page.
+    # The harness's own constant was taking the blame onto the product again.
+    global READ, PICK_ANY, PICK, CLOBBER, LANG, MARK
     LANG = a.lang
+    MARK = a.mark
     built = build(a.store, a.pack, a.picker, a.mark, a.store_shape, a.picker_kind, a.picker_click,
                   a.lang, a.pack_kind)
     READ, PICK_ANY, PICK, CLOBBER = built['read'], built['pick_any'], built['pick'], built['clobber']

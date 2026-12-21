@@ -21,7 +21,13 @@ CONFIG = os.path.join(HERE, 'lang-probe-products.json')
 # What a pointed entry must name: the artefact the probe loads, and how to ask the running page. The probe
 # itself is a file path, because the probe for this behaviour is the app lane's (tools/probe/lang-persistence.py)
 # and there is deliberately no second one.
-REQUIRED = ('payload_tag', 'payload_asset', 'payload_sha256', 'app_dir', 'probe', 'port')
+# A row is one of two shapes. A PAYLOAD row names the shipped artefact the probe drives. A URL row names the
+# served page instead, and needs no artefact at all: the language a person picked is the same question on the
+# site as in the desktop build, and the site answers it without an Electron runner. PRISM is the case that made
+# this necessary - its payload is an Electron main process, so the payload recipe throws on 'electron' before
+# any page exists, while the served page answers the same question directly.
+REQUIRED = ('probe', 'port')
+REQUIRED_PAYLOAD = ('payload_tag', 'payload_asset', 'payload_sha256', 'app_dir')
 # A row says what to run and with what: the interpreter, and the arguments with {port} and {case} substituted.
 # Without this the runner could only invoke one probe by name, which is a matrix with one row.
 DEFAULT_ARGS = ['--port', '{port}', '--case', '{case}']
@@ -45,8 +51,12 @@ def problems(decl):
     out = []
     for p in pointed(decl):
         missing = [k for k in REQUIRED if not p.get(k)]
+        if not p.get('url'):
+            missing += [k for k in REQUIRED_PAYLOAD if not p.get(k)]
         if missing:
             out.append('%s is marked pointed but names no %s' % (p.get('label', '?'), ', '.join(missing)))
+        if p.get('url') and p.get('payload_tag'):
+            out.append('%s names both a url and a payload, so it is not clear which one the probe drives' % p.get('label', '?'))
         if p.get('pointed'):
             if not p.get('interpreter'):
                 out.append('%s is marked pointed but names no interpreter, so the runner would have to guess what to run' % p.get('label'))
@@ -104,6 +114,19 @@ def selftest():
     if fails:
         print('SELF-TEST FAIL: %d case(s)' % len(fails))
         return 1
+    # A url row needs no artefact: the served page answers the same question, and requiring a payload for it is
+    # how PRISM stayed unmeasurable while its site was measurable all along.
+    urlrow = {'products': [{'label': 'BBB', 'pointed': True, 'url': 'https://example.invalid/',
+                            'probe': 'p', 'port': 1, 'interpreter': 'python3', 'args': ['--case', '{case}'],
+                            'cases': ['clobber']}]}
+    want(not problems(urlrow), 'a pointed row that names a served url instead of a payload is accepted: ' + '; '.join(problems(urlrow)))
+    both = {'products': [{'label': 'CCC', 'pointed': True, 'url': 'https://example.invalid/', 'payload_tag': 't',
+                          'payload_asset': 'a', 'payload_sha256': 'b', 'app_dir': 'work', 'probe': 'p', 'port': 1,
+                          'interpreter': 'python3', 'args': ['--case', '{case}'], 'cases': ['clobber']}]}
+    want(any('both a url and a payload' in g for g in problems(both)), 'a row naming both a url and a payload is refused, because which one it drives is a guess')
+    neither = {'products': [{'label': 'DDD', 'pointed': True, 'probe': 'p', 'port': 1, 'interpreter': 'python3',
+                             'args': ['--case', '{case}'], 'cases': ['clobber']}]}
+    want(any('payload_tag' in g for g in problems(neither)), 'a row naming neither a url nor a payload is refused by name')
     print('selftest passed: %d cases, none of them needing the network' % n[0])
     return 0
 
