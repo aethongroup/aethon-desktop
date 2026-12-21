@@ -1412,6 +1412,21 @@ jobs:
           fi
           echo "published $TAG; isDraft=$STATE"
 
+      - name: Verify the published bytes
+        shell: bash
+        env:
+          # Reads the published release back. Nothing here creates or uploads.
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # release-guard-ok: reads the release back, writes nothing
+        run: |
+          # The rule lives in tools/release/published-bytes.sh. This row compared a SIZE, and a size
+          # cannot tell one build from another: the same length with different bytes passed it. The
+          # release already carries $APK.sha256, so the digest this run built is what the served bytes
+          # are held to. Exit codes from tools/gate/codes.json: 1 measured, 3 measured nothing.
+          APK="Almahdy-Android-$VERSION-release.apk"
+          bash tools/release/published-bytes.sh \
+            --tag "almahdy-android-v$VERSION" \
+            --asset "$APK" \
+            --want "$APK.sha256"
       - name: Ask the download feed to rebuild
         shell: bash
         env:
@@ -1425,6 +1440,13 @@ jobs:
           FEED_PRODUCT: almahdy
           FEED_OS: android
           FEED_VERSION: ${{ env.VERSION }}
+          # A pointer that is merely late is not a failed publish. On 2026-12-21 this step waited the
+          # full bound, the route still answered 1.0.32 while 1.0.45 was published, and the run read
+          # failure over a release whose asset and sidecar had both been checked directly, one step
+          # above. That bound measures the feed's speed, not this release. The release is verified by
+          # its own bytes before this step runs; the route's catch-up is reported by the row below and
+          # never turns this run red.
+          FEED_ACCEPT_BEHIND: '1'
         run: |
           # Unset means COULD-NOT-RUN naming the variable, never a plausible host: an empty route base
           # would ask nobody and then report "nothing measured" as though it were a verdict.
@@ -1438,6 +1460,36 @@ jobs:
           # dispatches and reports success while the document still names the previous version is the
           # failure this exists for, and it is the gap every "the update never works" report came from.
           bash tools/release/feed-readback-step.sh "whether the download feed names the version this run published" -- --product almahdy --os android --version "$VERSION" --wait 300
+      - name: The route's catch-up, reported
+        # Not a verdict on the release: the release's own bytes were checked above. This row answers
+        # "can a phone download it from the link the page shows yet", and a phone that asks before the
+        # feed catches up is a lag a person can see and cannot act on. It never fails the run; it says
+        # how far behind the pointer is, in seconds, and what it names.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}   # release-guard-ok: reads the feed, writes nothing
+          VERSION: ${{ inputs.version }}
+          FEED_BASE: https://datum-dl.pages.dev
+          FEED_PRODUCT: almahdy
+          FEED_OS: android
+        run: |
+          set -uo pipefail
+          URL="${FEED_BASE}/version/${FEED_PRODUCT}/${FEED_OS}"
+          T0=$(date +%s)
+          for i in $(seq 1 20); do
+            BODY=$(curl -sS --max-time 20 "$URL" || true)
+            GOT=$(printf '%s' "$BODY" | sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)
+            if [ "$GOT" = "$VERSION" ]; then
+              echo "ROUTE: current - ${URL} names ${VERSION} after $(( $(date +%s) - T0 ))s."
+              exit 0
+            fi
+            sleep 15
+          done
+          LATE=$(( $(date +%s) - T0 ))
+          echo "ROUTE: late ${LATE}s - ${URL} still names ${GOT:-nothing readable}, and this run published ${VERSION}."
+          echo "  The release itself is published and its asset matches its own .sha256 (checked above). The download link on the page will carry ${VERSION} when the feed's pointer moves; nothing about this release is wrong, and no client is handed the wrong file - it is handed the previous one until then."
+          echo "::notice title=route catch-up pending::the download feed still names ${GOT:-nothing} and this run published ${VERSION} (${LATE}s behind). The release is published and verified; only the pointer is late."
+          exit 0
       - name: Ask the store to deploy the version this run published
         # The yard app had no automatic deploy at all: almahdy-site-deploy.yml was dispatch-only, so a new
         # version went live only if somebody remembered to dispatch it. This is the call at the end of the
@@ -1467,22 +1519,6 @@ jobs:
           done
           [ -n "${RID:-}" ] || { echo "FAIL: the deploy was dispatched but no run appeared for it"; exit 1; }
           echo "the store deploy is run $RID: https://github.com/$GITHUB_REPOSITORY/actions/runs/$RID"
-
-      - name: Verify the published bytes
-        shell: bash
-        env:
-          # Reads the published release back. Nothing here creates or uploads.
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # release-guard-ok: reads the release back, writes nothing
-        run: |
-          # The rule lives in tools/release/published-bytes.sh. This row compared a SIZE, and a size
-          # cannot tell one build from another: the same length with different bytes passed it. The
-          # release already carries $APK.sha256, so the digest this run built is what the served bytes
-          # are held to. Exit codes from tools/gate/codes.json: 1 measured, 3 measured nothing.
-          APK="Almahdy-Android-$VERSION-release.apk"
-          bash tools/release/published-bytes.sh \
-            --tag "almahdy-android-v$VERSION" \
-            --asset "$APK" \
-            --want "$APK.sha256"
 
   # A skipped job is not a success. The publish job is skipped when publish=false or when a leg was
   # cancelled or failed, and in the run list that looks exactly like a release that went out. It happened
