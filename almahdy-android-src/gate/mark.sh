@@ -176,8 +176,23 @@ for f in ic_launcher ic_launcher_round; do
   p="$res/mipmap-anydpi-v26/$f.xml"
   test -f "$p" || { echo "FAIL: no $p - Android 8 and later would fall back to the bare tile"; exit 1; }
   grep -q '<adaptive-icon' "$p" || { echo "FAIL: $p is not an adaptive-icon"; exit 1; }
-  grep -q 'android:drawable="@color/splash_bg"' "$p" \
-    || { echo "FAIL: $p does not put the app's own fill behind the mark"; exit 1; }
+  # THE GROUND, IN THE FORM THE APP ACTUALLY USES. Until 2026-12-21 this demanded @color/splash_bg,
+  # which is #12161b - the near-black plate the adaptive icon was drawn on while the legacy
+  # ic_launcher.png was white blocks on a blue plate. So the gate was holding the defect in place: a
+  # build that moved the ground to the legacy drawing failed a check whose stated purpose is that "a
+  # background that is not the app's own fill cannot reach a phone". Both forms are the app's own fill
+  # now, and anything else - a dangling reference, a bare tile, a colour nobody chose - still refuses.
+  bg=$(sed -n 's/.*<background android:drawable="@\([a-z]*\)\/\([a-z0-9_]*\)".*/\1 \2/p' "$p" | head -1)
+  test -n "$bg" || { echo "FAIL: $p has no background layer behind the mark"; exit 1; }
+  case "$bg" in
+    "color splash_bg")
+      echo "  $f: ground is the splash fill @color/splash_bg (a build that has not moved to the legacy plate)" ;;
+    "drawable ic_launcher_background")
+      test -f "$res/drawable/ic_launcher_background.xml" \
+        || { echo "FAIL: $p names @drawable/ic_launcher_background and $res/drawable/ic_launcher_background.xml does not exist"; exit 1; }
+      echo "  $f: ground is the legacy plate's gradient, @drawable/ic_launcher_background" ;;
+    *) echo "FAIL: $p puts '$bg' behind the mark, which is neither the splash fill nor the legacy plate's gradient - a ground nobody chose"; exit 1 ;;
+  esac
   grep -q '@mipmap/ic_launcher_foreground' "$p" || { echo "FAIL: $p has no foreground cut from the mark"; exit 1; }
   grep -q '@mipmap/ic_launcher_monochrome' "$p" || { echo "FAIL: $p has no monochrome layer"; exit 1; }
 done
