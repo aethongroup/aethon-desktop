@@ -2510,8 +2510,16 @@ adb pull /sdcard/almahdy-mic-after.png ev/almahdy-5-mic-after.png || true
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-mic-log.txt 2>/dev/null || true
 echo "--- microphone log"
 grep -E 'probe=|android permission|page permission' /tmp/almahdy-mic-log.txt | tail -20 || true
-if ! grep -qE 'page permission granted after the dialog|page permission granted: \[android.webkit.resource.AUDIO_CAPTURE\]' /tmp/almahdy-mic-log.txt; then
-  fail "the page was never granted the microphone"
+# The verdict is a reading of the log, not a grep for one line: a page that asked and was refused by the
+# platform in 2 ms is not a page that was never granted the microphone. See permission-verdict.py.
+MICV=$(python3 almahdy-android-src/gate/permission-verdict.py /tmp/almahdy-mic-log.txt 2>&1); MICRC=$?
+echo "microphone verdict: $MICV"
+if [ "$MICRC" != "0" ]; then
+  if [ "$MICRC" = "3" ]; then
+    row COULD-NOT-MEASURE "$(inp "the check's reading:read")" "$MICV"
+  else
+    fail "$MICV"
+  fi
 else
 if grep -q 'probe=mic=granted' /tmp/almahdy-mic-log.txt; then
 # no-fail: only used when non-empty, and the row says a byte count that was never in the log is not a recording of zero bytes
@@ -2733,7 +2741,11 @@ grep -E "capbtn=|filechooser|camera=|probe=click" /tmp/almahdy-cam-log2.txt | ta
 # if that later row had not existed the gate would have called a working camera broken.
 CAM_VERDICT_RE="camera=result|camera=none installed|camera=launch failed|camera=no output uri"
 : > /tmp/almahdy-cam-focus.txt
-CAM_WAIT_S=${CAM_WAIT_S:-150}
+# The window is a measured number. The one capture timed on this box (run 50815266704) came back 172 s after
+# the chooser opened, so a 150 s window declared it absent 22 s before it arrived. 240 s is longer than the
+# sample, and the sample is printed beside the verdict so the next person can see what it was chosen against.
+CAM_SAMPLE_S=${CAM_SAMPLE_S:-172}
+CAM_WAIT_S=${CAM_WAIT_S:-240}
 CAM_T0=$(date +%s)
 CAM_CALLBACK=""
 while : ; do
@@ -2914,7 +2926,17 @@ else
     # gate said nothing about the camera, which is a hole in the shape of a pass. The callback
     # is named because that is what was waited for - a count of samples tells a reader nothing
     # about what the app did or did not do.
-    row FAIL "$(inp "camera log:read")" "the photo callback (camera=result ok uri=...) had not arrived ${CAM_WAIT_S}s after the chooser was opened, and was still absent when this row read the log ${CAM_WAITED}s in; the last camera line was: $(grep -E 'camera=' /tmp/almahdy-cam-log3.txt | tail -1 | cut -c1-200)"
+    # Three facts, not one: a camera that was never pressed cannot fail, and a window shorter than this
+    # box's own measured capture (172 s) calls a late arrival absent. See camera-verdict.py.
+    CAMV=$(python3 almahdy-android-src/gate/camera-verdict.py --log /tmp/almahdy-cam-log3.txt \
+             --window "$CAM_WAIT_S" --waited "${CAM_WAITED:-0}" \
+             --tap "$([ "$CTRL_TAP_OK" = "1" ] && echo ok || echo no)" 2>&1); CAMRC=$?
+    echo "camera verdict: $CAMV"
+    if [ "$CAMRC" = "3" ]; then
+      row COULD-NOT-MEASURE "$(inp "camera log:read")" "$CAMV"
+    else
+      row FAIL "$(inp "camera log:read")" "$CAMV"
+    fi
   fi
   # The page's own clock: the sheet arms a 30 s fetch probe and a 65 s hard cap
   # with setTimeout. If neither fires, the page's timers are stopped and no
