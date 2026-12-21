@@ -64,6 +64,34 @@ console.log(out.split('\n').filter((l) => /STOPPED|pool|refus/i.test(l)).slice(0
    to catch - would have printed "requests made: 3" and still passed. A test that cannot fail is worse
    than no test, because it reads as coverage. Measured 2026-12-20 while naming the scripts the sweep does
    not run: this one ran, exited 0, and had never graded anything. */
+/* THE SCHEDULED PATH IS A DIFFERENT SCRIPT, and it was the one with no stop at all. i18n_route_fill.mjs is what
+ * the nightly run calls, and a 200 whose every result says account_quota walked straight past it: one batch after
+ * another, each refused call restarting the door's fifteen-minute window for every lane. This runs that script
+ * against a stub with three fillable cells at --batch=1, so a fill that keeps asking asks three times and one
+ * that stops asks once. It also asserts that a stub call books nothing: a fixture run that wrote rows into a
+ * ledger would put spend nobody made in front of whoever reads the day's total. */
+let rfHits = 0, rfOut = '', rfCode = null;
+{
+  const srv2 = http.createServer((req, res) => {
+    rfHits += 1;
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ model: 'fixture', results: [{ rejected: 'account_quota', message: 'the Workers AI allocation is spent' }] }));
+  });
+  await new Promise((r) => srv2.listen(0, '127.0.0.1', r));
+  const port2 = srv2.address().port;
+  const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), 'routefix-'));
+  fs.writeFileSync(path.join(dir2, 'sn.json'), JSON.stringify({ 'Hello there': 'Hello there', 'Second key': 'Second key', 'Third key': 'Third key' }, null, 1));
+  const ledger2 = path.join(dir2, 'spend.jsonl');
+  const child2 = spawn('node', ['tools/release/i18n_route_fill.mjs', 'prism', dir2, 'json', '2', '--route', 'instruct', '--locales', 'sn', '--batch=1', '--no-prove', '--no-spend-check', '--endpoint', 'http://127.0.0.1:' + port2], { cwd: process.cwd(), env: { ...process.env, AI_SPEND_LEDGER: ledger2 } });
+  child2.stdout.on('data', (d) => { rfOut += d; });
+  child2.stderr.on('data', (d) => { rfOut += d; });
+  rfCode = await new Promise((r) => { const t = setTimeout(() => { child2.kill(); r('timeout'); }, 60000); child2.on('exit', (c) => { clearTimeout(t); r(c); }); });
+  srv2.close();
+  rfOut += fs.existsSync(ledger2) ? '\n' + fs.readFileSync(ledger2, 'utf8') : '';
+}
+console.log('route fill requests:', rfHits, 'exit:', rfCode);
+console.log('route fill STOPPED line:', /STOPPED after one attempt/.test(rfOut));
+
 const bad = [];
 if (code === 'timeout') {
   console.log('COULD-NOT-RUN: the fill did not exit within 30s, so nothing about the refusal was measured');
@@ -72,6 +100,11 @@ if (code === 'timeout') {
 if (hits !== 1) bad.push(`the door was asked ${hits} time(s); a refusal must stop the fill after one`);
 if (!/STOPPED:/.test(out)) bad.push('no STOPPED line was printed, so the refusal did not stop the fill');
 if (code !== 0) bad.push(`the fill exited ${code}; a refusal is a clean stop, not a crash`);
+if (rfCode === 'timeout') bad.push('the scheduled fill did not exit within 60s, so its refusal path was not measured');
+if (rfHits !== 1) bad.push(`the scheduled fill asked the door ${rfHits} time(s); a refusal must stop it after one`);
+if (!/STOPPED after one attempt/.test(rfOut)) bad.push('the scheduled fill printed no STOPPED line, so the refusal did not stop it');
+if (rfCode === 0) bad.push('the scheduled fill exited 0 after a refusal; a stopped run is not a quiet night');
+if (/"ok":true/.test(rfOut)) bad.push('a stub call was booked to the spend ledger as a real one');
 for (const b of bad) console.log('FAIL: ' + b);
-console.log(bad.length ? `FAIL: ${bad.length} of 3 assertion(s) broke` : 'PASS: one request, a STOPPED line, and a clean exit');
+console.log(bad.length ? `FAIL: ${bad.length} of 8 assertion(s) broke` : 'PASS: one request and a STOPPED line from both fills, a clean exit from the retrying one, a non-zero exit from the stopped one, and no stub spend booked');
 process.exit(bad.length ? 1 : 0);
