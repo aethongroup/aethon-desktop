@@ -1590,6 +1590,15 @@ jobs:
         # this token; a step that re-reads the list to prove the deploy is not behind cannot do it without one.
         env:
           GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          # THE REGENERATION IS THE SAME READ AS THE GENERATION, OR IT IS NOT A REGENERATION. This step
+          # re-runs the generator when a release lands between the page job and the deploy, and until
+          # 2026-12-21 it ran it WITHOUT the full-read flag the page job had. Measured that morning: a
+          # dispatch with full_release_list=true generated a full read at 05:35Z, two lucid releases
+          # landed, this step regenerated at 05:43Z as a WINDOWED read, and the tree it deployed carried
+          # duplicate-names.json frozen at 04:51Z - the previous full read, carried forward - beside a
+          # build.json stamped 05:42:59. Every log line was true and the file a person would read was a
+          # day's read published under a fresh generation. So the flag goes here too.
+          DATUM_FULL_RELEASE_LIST: ${{ (github.event.schedule == '37 3 * * *' || inputs.full_release_list == 'true') && '1' || '' }}
         run: |
           set -uo pipefail
           gen=$(jq -r '.generated // empty' downloads/versions.json 2>/dev/null || true)
@@ -1617,6 +1626,20 @@ jobs:
               echo "regenerating through the same generator, so the tree that deploys carries its receipt"
               node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --allow-dropped-fields --no-check-links | tail -5
               echo "regenerated; generated is now $(jq -r '.generated' downloads/versions.json)"
+              # A FULL READ'S TWO FILES CARRY ONE STAMP. A windowed generation carries the last full read
+              # forward, so its duplicate report is legitimately older than the feed; a full read has
+              # nothing to carry, so a stamp that differs means the flag never reached the generator.
+              # That is precisely how, on 2026-12-21, a dispatch with full_release_list=true deployed a
+              # duplicate-names.json from the previous day beside a fresh build.json.
+              if [ "${DATUM_FULL_RELEASE_LIST:-}" = "1" ]; then
+                v=$(jq -r '.generated // empty' downloads/versions.json 2>/dev/null || true)
+                d=$(jq -r '.generated // empty' downloads/duplicate-names.json 2>/dev/null || true)
+                if [ -z "$d" ] || [ "$d" != "$v" ]; then
+                  echo "FAIL: this is a full read and its two files disagree - versions.json is ${v:-unreadable} and duplicate-names.json is ${d:-missing}. A full read carries nothing forward, so this tree would publish an older duplicate report under a fresh generation."
+                  exit 1
+                fi
+                echo "PASS: full read - versions.json and duplicate-names.json carry the same stamp $v"
+              fi
               # The generator writes no /latest rule at all - every one of them is the mirror's splat onto /dl
               # (derive-downloads.mjs says so where it decides not to write them). So a regeneration here
               # replaces the table the page job built and mirrored with a fresh one that answers no /latest
