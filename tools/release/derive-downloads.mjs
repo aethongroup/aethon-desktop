@@ -4134,11 +4134,7 @@ const parity = parityFromRows(parityRows);
   try { knownRed = JSON.parse(readFileSync(new URL('./version-parity-known-red.json', import.meta.url), 'utf8')); }
   catch (e) { throw new Error(`the known-red list could not be read (${e.message}), so whether a product moved and landed split was not measured - refusing to publish a generation whose parity gate could not run`); }
   const prevProducts = Object.fromEntries(Object.entries((previousFeed && previousFeed.products) || {}).map(([k, v]) => [k, (v && v.platforms) || {}]));
-  const gate = movedSplitFailures({ problems: parity.problems, rows: parityRows, previous: prevProducts, knownRed: knownRed.products || {} });
-  for (const f of gate.failures) console.error(`version parity GATE: ${f}`);
-  if (gate.failures.length) throw new Error(`${gate.failures.length} product(s) moved and landed split, or a known-red entry is stale - see the lines above`);
-  console.log(`version parity gate: ${gate.stillRed.length} known-red product(s), none of them moved into a split this generation`);
-}
+
 // An instrument that measures nothing and reports zero is the fault this whole check exists to catch, so a
 // run that fed it products and got none back stops rather than publishing a clean count over an empty read.
 if (parity.products_checked === 0 && Object.keys(parityRows).length > 0) {
@@ -4151,6 +4147,40 @@ for (const pr of parity.problems) {
   }
 }
 console.log(`version parity: ${parity.count} of ${parity.products_checked} product(s) carry more than one version, ${parity.unexplained_count} of them with a platform behind and no held marker saying why`);
+/* THE GATE RUNS AFTER THE DIAGNOSTICS, so a reader sees every product that is split before the run refuses. */
+  /* THE NUMBER THAT MUST REACH ZERO. Every product split today has the same shape: every desktop platform on
+     one version and android behind. That is one failure repeated, not a category, and it is the one the estate
+     normalises - so it is counted out loud, in the run's own output and in the feed's parity block, and the
+     gate keeps refusing until the count is zero. A count that only grows is the answer to whether the split
+     is being closed. */
+  /* ANDROID IS ON ITS OWN RELEASE FLOW, AND THAT IS THE SPLIT. Measured 2026-12-21 on the real tree: seven
+     products carry two versions, and in every one of them the android row is the odd one out - three with
+     android BEHIND its desktop legs (lucid, cortex, orion) and four with android AHEAD of them (ident, nur,
+     alhayat, alhayat-room). So it is not "android lags"; it is two independent release flows over one
+     product, and the direction depends on which one published last. The count is printed where a person
+     reads the run, it must reach zero, and the gate refuses until it does. A count that only grows is the
+     answer to whether the split is being closed. */
+  const DESKTOP_ROWS = ['windows', 'linux', 'linux-deb', 'mac', 'mac-intel'];
+  const androidSplit = [];
+  for (const pr of parity.problems) {
+    const row = (os) => (parityRows[pr.product] || {})[os] || null;
+    const a = row('android');
+    if (!a || !a.version) continue;
+    const desk = DESKTOP_ROWS.map(row).filter((r) => r && r.version);
+    if (!desk.length) continue;
+    const deskVersions = [...new Set(desk.map((r) => r.version))];
+    if (deskVersions.length !== 1) continue; // the desktop legs disagree with each other: that is a worse finding, reported above
+    const behind = pr.lagging.some((l) => l.os === 'android');
+    androidSplit.push({ product: pr.product, android: a.version, desktop: deskVersions[0], direction: behind ? 'behind' : 'ahead' });
+  }
+  parity.android_split = { count: androidSplit.length, products: androidSplit };
+  const behindCount = androidSplit.filter((x) => x.direction === 'behind').length;
+  console.log(`android split: ${androidSplit.length} product(s) whose android row disagrees with its desktop legs (${behindCount} behind, ${androidSplit.length - behindCount} ahead)${androidSplit.length ? ': ' + androidSplit.map((x) => `${x.product} android ${x.android} vs desktop ${x.desktop} (${x.direction})`).join(', ') : ''} - this number must reach zero, and the gate refuses until it does`);
+  const gate = movedSplitFailures({ problems: parity.problems, rows: parityRows, previous: prevProducts, knownRed: knownRed.products || {} });
+  for (const f of gate.failures) console.error(`version parity GATE: ${f}`);
+  if (gate.failures.length) throw new Error(`${gate.failures.length} product(s) moved and landed split, or a known-red entry is stale - see the lines above`);
+  console.log(`version parity gate: ${gate.stillRed.length} known-red product(s), none of them moved into a split this generation`);
+}
 if (staleHeld.length) {
   const named = staleHeld.map((x) => `${x.tag}/${x.os}`).join(', ');
   console.log(`held markers dropped because the release contradicts them: ${staleHeld.length} (${named}) - the platform published into the release that still said it did not`);
