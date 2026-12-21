@@ -200,9 +200,16 @@ for i in 1 2 3; do
         | grep -vE '^(<<<<<<<|=======|>>>>>>>)' | awk 'NF && !seen[$0]++' > "$FILE.union"
       cp "$FILE.union" "$FILE" && rm -f "$FILE.union"
       git add -- "$FILE"
-      GIT_EDITOR=true git rebase --continue >/dev/null 2>&1 \
-        || echo 'the rebase did not continue after the record was resolved; the push below is what decides'
-      echo "resolved the record conflict by keeping both sides ($(grep -c . "$FILE") line(s) in this tree)"
+      if GIT_EDITOR=true git rebase --continue >/dev/null 2>&1; then
+        # A RESOLVED APPEND IS NOT A CONFLICT, AND IT MUST NOT READ LIKE ONE. The lines above this used to print
+        # the rebase's own "could not apply ... Resolve all conflicts manually", then a resolution, and a reader
+        # skimming the log took the first line for the outcome: on 2026-12-21 that turned a recorded deployment
+        # (aethonforge 0ab98670, on origin/main) into "the record was lost" in a report to the owner. The word
+        # conflict belongs to the case where both sides could not be kept - which is the branch below.
+        echo "record: appended, resolved a two-sided append, $(grep -c . "$FILE") lines in this tree"
+      else
+        echo 'record: the rebase did not continue after the record was resolved; the push below is what decides'
+      fi
     else
       git rebase --abort >/dev/null 2>&1 || true
       echo 'the rebase stopped on something other than the record, and this script only resolves the record'

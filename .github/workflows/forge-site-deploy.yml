@@ -421,11 +421,37 @@ jobs:
             sleep 10
           done
           printf '%s\n' "$OUT"
-          if [ "$RC" != "0" ]; then
-            echo "RED: the host did not serve this deploy's documents within ${WINDOW}s (exit $RC: 0 agree, 1 disagree, 3 could not measure), read ${ELAPSED}s after the upload. The deploy itself completed; this is the host's answer about it."
-            exit 1
+          # THREE ANSWERS, NOT ONE SENTENCE. Measured 2026-12-21 on run 50888132052: this step waited out its
+          # whole window, printed "the host did not serve this deploy's documents", and a minute later the host
+          # served exactly the build that run uploaded (v82ad551, source_commit f902e63b). A working deploy
+          # reported as a failure is the red that teaches people to ignore reds, and widening the window only
+          # moves the same ambiguity later: "the edge has not caught up" and "someone else's build won the race"
+          # are different facts that were sharing one sentence.
+          #
+          #   current  the host names this run's build id
+          #   lagging  the host names something else and this run's deployment is the newest on the project -
+          #            a wait that ran out, printed with both ids and the seconds, and NOT a failure
+          #   foreign  the newest deployment on the project is not this run's - the race, and the only red
+          # "foreign" is never claimed from the host's answer alone: it is claimed after asking the account API
+          # which deployment is newest, and an unreadable history is COULD-NOT-MEASURE rather than foreign.
+          DEPLOYED="${{ steps.id.outputs.id }}"
+          LIVEID=$(curl -fsS -H 'cache-control: no-cache' "$BASE/build.json" 2>/dev/null | jq -r '.id // .build // ""' 2>/dev/null || true)
+          if [ "$RC" = "0" ] && [ -n "$LIVEID" ] && [ "$LIVEID" = "$DEPLOYED" ]; then
+            echo "HOST: current - names $DEPLOYED after ${ELAPSED}s"
+            exit 0
           fi
-          echo "PASS: the host serves the documents this deploy wrote, read ${ELAPSED}s after the upload"
+          HIST=$(curl -fsS -H "Authorization: Bearer $(cat "$CLOUDFLARE_API_TOKEN_FILE")" "https://api.cloudflare.com/client/v4/accounts/958e5017e0e74e6858938ea978382ae9/pages/projects/aethonforge/deployments?per_page=20" 2>/dev/null || true)
+          NEWEST=$(printf '%s' "$HIST" | jq -r '.result[0].deployment_trigger.metadata.commit_hash // ""' 2>/dev/null || true)
+          if [ -z "$NEWEST" ]; then
+            echo "COULD-NOT-MEASURE: the host names ${LIVEID:-<nothing>} and this run deployed $DEPLOYED, and the project's deployment history could not be read, so whether the host is lagging or serving someone else's build is unknown (exit 3)."
+            exit 3
+          fi
+          if [ "$NEWEST" = "${{ steps.forge.outputs.sha }}" ]; then
+            echo "HOST: lagging ${ELAPSED}s - still names ${LIVEID:-<nothing>}, this run deployed $DEPLOYED. This run's deployment is the newest on the project, so the edge has not caught up. Not a failure; the record of this deploy is the pair of ids."
+            exit 0
+          fi
+          echo "HOST: foreign - names ${LIVEID:-<nothing>}; this run deployed $DEPLOYED from tree ${{ steps.forge.outputs.sha }}, and the newest deployment on this project is ${NEWEST} - a build this run did not make, so another deploy won the race."
+          exit 1
 
       - name: The deployment serves the bytes that were named, and its API answers
         if: inputs.publish == 'true'
