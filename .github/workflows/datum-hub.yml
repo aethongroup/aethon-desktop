@@ -299,15 +299,27 @@ jobs:
           # gradle file android-apply just wrote, so the document and the manifest cannot disagree.
           VCODE=$(grep -oE 'versionCode [0-9]+' android/app/build.gradle | head -1 | awk '{print $2}')
           test -n "$VCODE" || { echo "FAIL: android/app/build.gradle states no versionCode, so the identity cannot state one either" >&2; exit 1; }
-          mkdir -p public
-          python3 "$GITHUB_WORKSPACE/tools/release/apk-version-doc.py" --product hub \
-            --version "${{ needs.version.outputs.version }}" --build "" \
-            --note "the hub packages a Capacitor web tree whose build id is derived where that tree is deployed, not in this build. payload names the bytes this package carries." \
-            --commit "${{ needs.version.outputs.datum_hub_sha }}" --version-code "$VCODE" \
-            --out public/version.json
-          cat public/version.json
+          # THE BUILD ID IS DERIVED BY THE FLEET'S OWN TOOL, through the hub's products.json entry, from
+          # the tree this package carries. It is not a second derivation living in this leg: two ways of
+          # computing one id is the defect that entry exists to remove.
+          HUB_BUILD=$(python3 "$GITHUB_WORKSPACE/tools/release/build-id.py" hub --from-tree ui)
+          test -n "$HUB_BUILD" || { echo "FAIL: the hub's web tree derived no build id, so the package cannot name one" >&2; exit 1; }
+          echo "the tree this package carries derives $HUB_BUILD"
           printf '%s' "$KEYSTORE_B64" | base64 -d > android/app/datum-hub.jks
           npx cap sync android
+          # THE DOCUMENT GOES WHERE THE SCHEMA SAYS, AND IT NAMES THE BUILD THE PACKAGE CARRIES. public/ is
+          # the web dir cap sync copies to assets/public/, so a document written there sits one directory too
+          # deep and the package states nothing - the audit on 2026-12-21 found the hub to be the fleet's one
+          # NO-DOCUMENT row for exactly this. Written after the sync, which is the last writer of that tree.
+          python3 "$GITHUB_WORKSPACE/tools/release/apk-version-doc.py" --product hub \
+            --version "${{ needs.version.outputs.version }}" --build "$HUB_BUILD" --payload "$HUB_BUILD" \
+            --commit "${{ needs.version.outputs.datum_hub_sha }}" --version-code "$VCODE" \
+            --out android/app/src/main/assets/version.json
+          test -f android/app/src/main/assets/version.json \
+            || { echo "FAIL: assets/version.json is not where the schema says, so the package names nothing" >&2; exit 1; }
+          grep -q "\"build\": \"$HUB_BUILD\"" android/app/src/main/assets/version.json \
+            || { echo "FAIL: the document does not state the id the packaged tree derives ($HUB_BUILD)" >&2; cat android/app/src/main/assets/version.json >&2; exit 1; }
+          cat android/app/src/main/assets/version.json
           cd android
           # Maven Central rate-limits the runner. On 2026-12-17 two runs in a row died with
           # "Could not GET ... Received status code 429 from server: Too Many Requests" on every dependency

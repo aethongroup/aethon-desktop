@@ -1235,5 +1235,21 @@
     },
     "_note": "The Android edition of DATUM TV, tag datum-tv-android-v<version>. Declared 2026-12-19: 1.0.0, 1.0.1, 1.0.2 and 1.0.4 were built by hand on 16 Dec with no workflow, so this family had no declaration, no identity document in the schema's path and no updater. The version comes from datum-tv-android-src/app/build.gradle (versionName) and the versionCode from the same file, checked against the recorded floor by tools/check-versioncode.py; the workflow refuses a dispatch whose version disagrees with the tree. 1.0.3 was never made and stays absent."
   },
+  "hub": {
+    "owner": "aethongroup/datum-hub",
+    "site": "https://datum-hub-4o8.pages.dev",
+    "_note": "The hub's web tree is built in aethongroup/datum-hub and packaged into its APK, so its id is derived from that repository's ui/ directory by this same tool and rule rather than by a second derivation inside the android leg. Added 2026-12-21 because the package could state no build at all: assets/version.json was missing, and the note standing in for the build was not a stated absence - the hub does package a web payload.",
+    "web": {
+      "build": {
+        "served": [
+          "ui"
+        ],
+        "content_addressed": true,
+        "id_def": 4,
+        "stamped_in_tree": false,
+        "owner": "aethon-desktop"
+      }
+    }
+  },
   "_note_fields": "How a number is written down. `bump.fields` lists every field in `version_from` that names the same payload; the first is the number itself and the rest are labels derived from it (a string such as alhayat-room's webVersion, or an integer such as datum-tv's versionCode). Fields not listed here are left alone on purpose - an APK's versionName and sha256 describe a published binary, not the payload being cut. Swept 2026-12-20 across every product with a version_from: alhayat-room and datum-tv name the payload twice; ident, cortex and prism carry only `version` in their source file and derive the rest through their build; lucid and forge could not be checked because their version files are not in the sparse checkout this sweep ran in, and are therefore unverified rather than clean."
 }
