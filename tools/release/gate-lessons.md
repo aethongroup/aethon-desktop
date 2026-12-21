@@ -4481,3 +4481,18 @@ The rule: a guard that remembers "we already did this" must not key on a field t
 Count the unfinished run itself, whatever it is called, and say in the message which state it was in. Fixtures
 prove three cases: a queued unnamed run blocks a dispatch, all-completed-nobody-named allows one, and a named
 completed run still blocks.
+
+2026-12-21: an exemption that cannot say its own name is how the tenth one arrives. The Arabic register gate
+flagged three hard-coded Egyptian literals in app.js. Two of them were UI text and went to fusha. The third,
+VOICE_LINE, is Lucid speaking, and the owner's instruction on 2026-12-10 was that the voice talks to him the
+way a person talks to him - so fusha would have been correct Arabic and the wrong product. The first shape
+offered was an allowlist: a list of strings the gate ignores. That is a decision nobody sees at the place it
+applies, and the second and third and tenth entry arrive without anyone deciding them.
+
+The shape used instead, and the one to copy wherever a known violation has to be permitted: the exemption names
+itself in code, carries the reason and the date in the same place, and the gate PRINTS it on every run - "allowed
+by name: 1 literal where Lucid speaks in his dialect". A green run then says both that nothing else is violating
+the rule and exactly which violation was permitted, so a reader never has to know the allowlist exists.
+
+The rule: a permitted violation is part of the output, not part of the configuration. If the exemption cannot be
+named in a sentence that includes why, it is not an exemption, it is a hole.
