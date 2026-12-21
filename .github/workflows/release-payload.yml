@@ -1,4 +1,8 @@
 name: Release chain - a payload from the repo's web tree
+# The run's name is the record of the dispatch. A payload that fails to pack leaves no release behind,
+# so without this the only trace of the attempt is a run nobody can find by version - and the drift job
+# that dispatches it cannot tell "never tried" from "tried and failed".
+run-name: payload ${{ inputs.product }} ${{ inputs.version }}
 # Step one of three, for every product that has an entry in tools/release/products.json:
 #   a web tree that is the deployed site  ->  a payload release  ->  the APK built from it.
 #

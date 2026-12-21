@@ -335,6 +335,23 @@ jobs:
             if [ -n "$PAYLOAD" ]; then
               echo "payload $PAYLOAD already carries the live build $LIVE; nothing to pack"
             else
+              # ONE DISPATCH PER PRODUCT AND VERSION, RECORDED. A pack that fails for a real reason leaves no
+              # release behind, so without a memory the next run of this job packs again - every three hours,
+              # forever - and a repeated dispatch reads as progress in a run list while nothing is fixed.
+              # The record is the dispatch itself: release-payload names its runs "payload <product>
+              # <version>", so an earlier run for this version is the memory. This run says so and stops;
+              # a person reads that run and decides. Measured 2026-12-21: LUCID's site reached 1.10.100 with
+              # no payload at all, and nothing in this job could tell that from a pack that had failed.
+              PRIOR=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow release-payload.yml --limit 100 \
+                --json displayTitle,createdAt,conclusion \
+                --jq --arg t "payload $PRODUCT $LIVEV" '[.[] | select(.displayTitle==$t)] | sort_by(.createdAt) | last // empty' 2>/dev/null || true)
+              if [ -n "$PRIOR" ]; then
+                PT=$(echo "$PRIOR" | jq -r '.createdAt // "?"')
+                PC=$(echo "$PRIOR" | jq -r '.conclusion // "not finished"')
+                echo "ALREADY DISPATCHED: a payload pack for $PRODUCT $LIVEV was dispatched at $PT and ended '$PC', and no payload carries the live build $LIVE. Nothing was dispatched again; read that run before cutting another."
+                echo "action=nothing was dispatched: a payload pack for $LIVEV was already dispatched at $PT and ended '$PC', so a person needs to read it" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
               LASTN=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName \
                 --jq '[.[] | .tagName | select(test("^luci(de)?-payload-v[0-9]+$")) | sub("^luci(de)?-payload-v";"") | tonumber] | max // 0')
               PTAG="lucide-payload-v$(( ${LASTN:-0} + 1 ))"
