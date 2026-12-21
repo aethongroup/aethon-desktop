@@ -292,19 +292,20 @@ jobs:
           # is that a build id lives in the built tree, never the committed one
           # (tools/release/BUILD-IDENTITY.md). The versionCode is read back out of the gradle file
           # android-apply just wrote, so the document and the manifest cannot disagree about the package.
-          node build-identity.mjs --version "${{ needs.version.outputs.version }}" --commit "${{ needs.version.outputs.datum_hub_sha }}" --publisher-commit "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID"
+          # THE BUILD ID IS DERIVED FIRST, because two documents in this package must agree about it. The
+          # derived id is what assets/version.json states; build-identity.json states the same id here
+          # rather than 'v' + the commit, which was the commit wearing a build id's clothes. Measured
+          # 2026-12-21: the 1.1.20 package said v88b52e4 in one document and ve701ba3 in the other.
+          HUB_BUILD=$(python3 "$GITHUB_WORKSPACE/tools/release/build-id.py" hub --from-tree ui)
+          test -n "$HUB_BUILD" || { echo "FAIL: the hub's web tree derived no build id, so the package cannot name one" >&2; exit 1; }
+          echo "the tree this package carries derives $HUB_BUILD"
+          node build-identity.mjs --version "${{ needs.version.outputs.version }}" --build "$HUB_BUILD" --commit "${{ needs.version.outputs.datum_hub_sha }}" --publisher-commit "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID"
           # assets/version.json, the fleet's one path and one set of names (tools/release/APK-IDENTITY-SCHEMA.md).
           # This package carried only build-identity.json, which the audit reads as "this lane wrote the facts
           # somewhere else", so it could state nothing about the package. The versionCode is read back out of the
           # gradle file android-apply just wrote, so the document and the manifest cannot disagree.
           VCODE=$(grep -oE 'versionCode [0-9]+' android/app/build.gradle | head -1 | awk '{print $2}')
           test -n "$VCODE" || { echo "FAIL: android/app/build.gradle states no versionCode, so the identity cannot state one either" >&2; exit 1; }
-          # THE BUILD ID IS DERIVED BY THE FLEET'S OWN TOOL, through the hub's products.json entry, from
-          # the tree this package carries. It is not a second derivation living in this leg: two ways of
-          # computing one id is the defect that entry exists to remove.
-          HUB_BUILD=$(python3 "$GITHUB_WORKSPACE/tools/release/build-id.py" hub --from-tree ui)
-          test -n "$HUB_BUILD" || { echo "FAIL: the hub's web tree derived no build id, so the package cannot name one" >&2; exit 1; }
-          echo "the tree this package carries derives $HUB_BUILD"
           printf '%s' "$KEYSTORE_B64" | base64 -d > android/app/datum-hub.jks
           npx cap sync android
           # THE DOCUMENT GOES WHERE THE SCHEMA SAYS, AND IT NAMES THE BUILD THE PACKAGE CARRIES. public/ is
