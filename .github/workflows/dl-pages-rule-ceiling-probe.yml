@@ -80,6 +80,11 @@ jobs:
           # question left is whether a rule that names another host counts as dynamic and the table then
           # stops at 100 - which is exactly where the production table's tail falls.
           EXTERNAL = 'https://github.com/aethongroup/aethon-desktop/releases/download/probe-v1/f.txt'
+          # table D is the EXACT file the datum-dl deploy uploaded on run 50915252807 - 106 entries, the four
+          # ferry pair rules at 101-104, /index.html at 105 and the /dl/* splat at 106 - committed as a fixture
+          # from that run's artifact. It is the only way to tell "the file" from "the project": tables A, B and
+          # C all apply in full here, so if D loses its tail on this project too, the difference is in the
+          # table; if D applies in full, datum-dl itself is what drops the tail and the file was never at fault.
           for name, n, splat in (('a', 106, False), ('b', 105, True), ('c', 106, False)):
               d = 'probe-%s' % name
               os.makedirs(d, exist_ok=True)
@@ -90,6 +95,10 @@ jobs:
               print('table %s: %d applied rule(s)%s' % (name, len(rules), ' (one of them a splat)' if splat else ' (no splat)'))
           PY
           for d in probe-a probe-b probe-c; do echo "--- $d/_redirects"; grep -c . "$d/_redirects"; done
+          mkdir -p probe-d && cp tools/release/fixtures/dl-redirects-106.txt probe-d/_redirects
+          printf '<!doctype html><title>probe root</title>ok\n' > probe-d/index.html
+          printf '<!doctype html><title>probe target</title>ok\n' > probe-d/target.html
+          echo "--- probe-d/_redirects (the real file)"; grep -c . probe-d/_redirects
 
       - name: Publish both tables to preview branches, then read the entries back by index
         env:
@@ -100,7 +109,7 @@ jobs:
           set -uo pipefail
           rc=0
           declare -A URL
-          for name in a b c; do
+          for name in a b c d; do
             d="probe-$name"
             out=$(npx --yes wrangler@4 pages deploy "$d" --project-name "$PROJECT" --branch "probe-$name" --commit-dirty=true 2>&1)
             echo "$out" | tail -6
@@ -120,7 +129,7 @@ jobs:
           # READ BACK BY INDEX, not by a count: the question is where the boundary falls, and a count of
           # 302s cannot say whether the missing ones are the tail or scattered.
           fail=0
-          for name in a b c; do
+          for name in a b c d; do
             base="${URL[$name]}"
             echo "=== table $name ($base)"
             echo "entry  path    status"
@@ -128,6 +137,12 @@ jobs:
               code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$base/r$i")
               printf '%5s  /r%-5s %s\n' "$i" "$i" "$code"
             done
+            if [ "$name" = "d" ]; then
+              echo "        the four ferry paths the live host 404s, and the two entries after them:"
+              for path in /dl/ferry/windows /dl/ferry/linux /dl/ferry/linux-deb /dl/ferry/mac /dl/ferry/mac-intel /dl/ferry/android /index.html /dl/zzz/none; do
+                printf '        %-28s %s\n' "$path" "$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$base$path")"
+              done
+            fi
             splat=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$base/p/x")
             echo "        /p/x    $splat   (the splat rule, table b only)"
             echo "$base" >> /tmp/probe-urls.txt
