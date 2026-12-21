@@ -156,7 +156,17 @@ jobs:
             if [ "${PLANT:-false}" = "true" ] && [ "$c" = "clobber" ]; then
               echo "PLANTED FAULT: $c is run with --plant, so it must come back red"
               r=0
-              out=$("$INTERP" "$PROBE" $(for a in ${{ join(matrix.args, ' ') }}; do printf '%s ' "${a//\{port\}/${{ matrix.port }}}"; done) --plant 2>&1) || r=$?
+              # {case} IS SUBSTITUTED HERE TOO. Measured 2026-12-21 (run 50879604766): this line replaced
+              # {port} and left {case} literal, so the probe was handed "--case {case}", argparse rejected it
+              # with exit 2, and the step reported "the planted fault was not seen" - a red that named the
+              # probe's own broken invocation as a fault the case failed to catch. The plant never ran.
+              PARGS=""
+              for a in ${{ join(matrix.args, ' ') }}; do
+                a="${a//\{port\}/${{ matrix.port }}}"
+                a="${a//\{case\}/$c}"
+                PARGS="$PARGS $a"
+              done
+              out=$("$INTERP" "$PROBE" $PARGS --plant 2>&1) || r=$?
               echo "$out" | tee -a ev/lang-probe.log
               if [ "$r" = "1" ] && printf '%s' "$out" | grep -q "PLANTED FAULT SEEN"; then
                 echo "PASS: the planted fault was seen, so this case can go red for the right reason"
