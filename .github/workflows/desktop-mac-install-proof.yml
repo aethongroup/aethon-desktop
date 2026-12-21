@@ -96,6 +96,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
+          # ONE PLACE THAT RECORDS HOW THIS STEP ENDED, so an inline `exit 1`, a `|| { ...; exit 1; }` or a
+          # command that fails under set -e cannot leave the proof with no verdict at all. The last step to end
+          # wins; a step that ends 0 says nothing, and only the verdict step turns an absence into a word.
+          trap 'rc=$?; case $rc in 0) ;; *) mkdir -p ev; if [ "$rc" = "3" ]; then echo "COULD-NOT-RUN: a step ended 3 without saying why" > ev/verdict.txt; else echo "FAIL: a step ended $rc; the step above says what it saw" > ev/verdict.txt; fi ;; esac' EXIT
           mkdir -p "$RUNNER_TEMP/proof"
           gh release download "${{ inputs.tag }}" --repo "${{ github.repository }}" \
             --pattern "${{ inputs.asset }}" --dir "$RUNNER_TEMP/proof" --clobber
@@ -118,6 +122,10 @@ jobs:
         if: inputs.check == 'launch'
         run: |
           set -euo pipefail
+          # ONE PLACE THAT RECORDS HOW THIS STEP ENDED, so an inline `exit 1`, a `|| { ...; exit 1; }` or a
+          # command that fails under set -e cannot leave the proof with no verdict at all. The last step to end
+          # wins; a step that ends 0 says nothing, and only the verdict step turns an absence into a word.
+          trap 'rc=$?; case $rc in 0) ;; *) mkdir -p ev; if [ "$rc" = "3" ]; then echo "COULD-NOT-RUN: a step ended 3 without saying why" > ev/verdict.txt; else echo "FAIL: a step ended $rc; the step above says what it saw" > ev/verdict.txt; fi ;; esac' EXIT
           MNT=$(mktemp -d)
           hdiutil attach "$DMG" -nobrowse -readonly -mountpoint "$MNT" >/dev/null
           echo "MOUNT=$MNT" >> "$GITHUB_ENV"
@@ -159,6 +167,10 @@ jobs:
         if: inputs.check == 'launch'
         run: |
           set -euo pipefail
+          # ONE PLACE THAT RECORDS HOW THIS STEP ENDED, so an inline `exit 1`, a `|| { ...; exit 1; }` or a
+          # command that fails under set -e cannot leave the proof with no verdict at all. The last step to end
+          # wins; a step that ends 0 says nothing, and only the verdict step turns an absence into a word.
+          trap 'rc=$?; case $rc in 0) ;; *) mkdir -p ev; if [ "$rc" = "3" ]; then echo "COULD-NOT-RUN: a step ended 3 without saying why" > ev/verdict.txt; else echo "FAIL: a step ended $rc; the step above says what it saw" > ev/verdict.txt; fi ;; esac' EXIT
           PLIST="/Applications/${APP}/Contents/Info.plist"
           test -f "$PLIST" || { echo "FAIL: the installed app has no Info.plist, so it is not a bundle a person can open"; exit 1; }
           GOT=$(defaults read "$PLIST" CFBundleShortVersionString)
@@ -174,6 +186,10 @@ jobs:
         if: inputs.check == 'launch'
         run: |
           set -euo pipefail
+          # ONE PLACE THAT RECORDS HOW THIS STEP ENDED, so an inline `exit 1`, a `|| { ...; exit 1; }` or a
+          # command that fails under set -e cannot leave the proof with no verdict at all. The last step to end
+          # wins; a step that ends 0 says nothing, and only the verdict step turns an absence into a word.
+          trap 'rc=$?; case $rc in 0) ;; *) mkdir -p ev; if [ "$rc" = "3" ]; then echo "COULD-NOT-RUN: a step ended 3 without saying why" > ev/verdict.txt; else echo "FAIL: a step ended $rc; the step above says what it saw" > ev/verdict.txt; fi ;; esac' EXIT
           open -a "/Applications/${APP}" || { echo "FAIL: open refused to launch the installed app"; exit 1; }
           sleep 25
           # A process that starts and dies is a failure, so this is checked after the wait, not before it.
@@ -190,6 +206,10 @@ jobs:
         if: inputs.check == 'launch'
         run: |
           set -euo pipefail
+          # ONE PLACE THAT RECORDS HOW THIS STEP ENDED, so an inline `exit 1`, a `|| { ...; exit 1; }` or a
+          # command that fails under set -e cannot leave the proof with no verdict at all. The last step to end
+          # wins; a step that ends 0 says nothing, and only the verdict step turns an absence into a word.
+          trap 'rc=$?; case $rc in 0) ;; *) mkdir -p ev; if [ "$rc" = "3" ]; then echo "COULD-NOT-RUN: a step ended 3 without saying why" > ev/verdict.txt; else echo "FAIL: a step ended $rc; the step above says what it saw" > ev/verdict.txt; fi ;; esac' EXIT
           OUT="$RUNNER_TEMP/proof/${{ inputs.product }}-macos-running.png"
           if ! screencapture -x "$OUT" 2>/tmp/screencapture.err; then
             echo "COULD-NOT-RUN: screencapture failed on this runner ($(cat /tmp/screencapture.err 2>/dev/null | sed -n '1,2p')) - there is no window server session to photograph, so this run cannot say the app drew"
@@ -245,6 +265,10 @@ jobs:
         if: inputs.check == 'wellformed'
         run: |
           set -euo pipefail
+          # ONE PLACE THAT RECORDS HOW THIS STEP ENDED, so an inline `exit 1`, a `|| { ...; exit 1; }` or a
+          # command that fails under set -e cannot leave the proof with no verdict at all. The last step to end
+          # wins; a step that ends 0 says nothing, and only the verdict step turns an absence into a word.
+          trap 'rc=$?; case $rc in 0) ;; *) mkdir -p ev; if [ "$rc" = "3" ]; then echo "COULD-NOT-RUN: a step ended 3 without saying why" > ev/verdict.txt; else echo "FAIL: a step ended $rc; the step above says what it saw" > ev/verdict.txt; fi ;; esac' EXIT
           MNT=$(mktemp -d)
           hdiutil attach "$DMG" -nobrowse -readonly -mountpoint "$MNT" >/dev/null
           trap 'hdiutil detach "$MNT" >/dev/null 2>&1 || true' EXIT

@@ -85,6 +85,13 @@ jobs:
           FROM_SHA: ${{ inputs.from_sha256 }}
         run: |
           set -euo pipefail
+          # ONE PLACE THAT RECORDS HOW THIS STEP ENDED. The explicit verdict writes below cover the exits that
+          # are on their own line; this covers every other way a bash step ends - an inline `exit 1`, a command
+          # that fails under set -e, a `|| { ...; exit 1; }` - because the first planted red of this leg
+          # (run 50777821333) failed at the digest check and left no verdict at all, so a measured red was
+          # recorded as "the proof ended without writing a verdict". The last step to end wins, and a step that
+          # ends 0 says nothing: only the verdict step below turns an absence into a verdict.
+          trap 'rc=$?; case $rc in 0) ;; 1|2|*) mkdir -p ev; if [ "$rc" = "3" ]; then echo "COULD-NOT-RUN: a step ended 3 without saying why" > ev/verdict.txt; else echo "FAIL: a step ended $rc; the step above says what it saw" > ev/verdict.txt; fi ;; esac' EXIT
           curl -fsSL --retry 3 -o older.deb "$FROM_URL"
           got=$(sha256sum older.deb | cut -d' ' -f1)
           echo "older package $(stat -c%s older.deb) bytes sha256 $got"
@@ -94,6 +101,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # ONE PLACE THAT RECORDS HOW THIS STEP ENDED. The explicit verdict writes below cover the exits that
+          # are on their own line; this covers every other way a bash step ends - an inline `exit 1`, a command
+          # that fails under set -e, a `|| { ...; exit 1; }` - because the first planted red of this leg
+          # (run 50777821333) failed at the digest check and left no verdict at all, so a measured red was
+          # recorded as "the proof ended without writing a verdict". The last step to end wins, and a step that
+          # ends 0 says nothing: only the verdict step below turns an absence into a verdict.
+          trap 'rc=$?; case $rc in 0) ;; 1|2|*) mkdir -p ev; if [ "$rc" = "3" ]; then echo "COULD-NOT-RUN: a step ended 3 without saying why" > ev/verdict.txt; else echo "FAIL: a step ended $rc; the step above says what it saw" > ev/verdict.txt; fi ;; esac' EXIT
           sudo apt-get update -qq
           sudo apt-get install -y -qq xvfb x11-utils xdotool
           echo "xvfb, xwininfo and xdotool installed"
@@ -105,6 +119,13 @@ jobs:
           WANT: ${{ inputs.from_version }}
         run: |
           set -uo pipefail
+          # ONE PLACE THAT RECORDS HOW THIS STEP ENDED. The explicit verdict writes below cover the exits that
+          # are on their own line; this covers every other way a bash step ends - an inline `exit 1`, a command
+          # that fails under set -e, a `|| { ...; exit 1; }` - because the first planted red of this leg
+          # (run 50777821333) failed at the digest check and left no verdict at all, so a measured red was
+          # recorded as "the proof ended without writing a verdict". The last step to end wins, and a step that
+          # ends 0 says nothing: only the verdict step below turns an absence into a verdict.
+          trap 'rc=$?; case $rc in 0) ;; 1|2|*) mkdir -p ev; if [ "$rc" = "3" ]; then echo "COULD-NOT-RUN: a step ended 3 without saying why" > ev/verdict.txt; else echo "FAIL: a step ended $rc; the step above says what it saw" > ev/verdict.txt; fi ;; esac' EXIT
           # A .deb's uninstaller is dpkg itself, so the first fact is the package being registered as installed
           # and its own postinst having left a launcher on PATH. Both are read, not assumed.
           # WHICH PACKAGE THIS IS, ASKED OF DPKG. When the caller could not read the control file it passes no
@@ -175,6 +196,13 @@ jobs:
           BIN: ${{ inputs.binary }}
         run: |
           set -uo pipefail
+          # ONE PLACE THAT RECORDS HOW THIS STEP ENDED. The explicit verdict writes below cover the exits that
+          # are on their own line; this covers every other way a bash step ends - an inline `exit 1`, a command
+          # that fails under set -e, a `|| { ...; exit 1; }` - because the first planted red of this leg
+          # (run 50777821333) failed at the digest check and left no verdict at all, so a measured red was
+          # recorded as "the proof ended without writing a verdict". The last step to end wins, and a step that
+          # ends 0 says nothing: only the verdict step below turns an absence into a verdict.
+          trap 'rc=$?; case $rc in 0) ;; 1|2|*) mkdir -p ev; if [ "$rc" = "3" ]; then echo "COULD-NOT-RUN: a step ended 3 without saying why" > ev/verdict.txt; else echo "FAIL: a step ended $rc; the step above says what it saw" > ev/verdict.txt; fi ;; esac' EXIT
           Xvfb :99 -screen 0 1280x800x24 >/tmp/xvfb.log 2>&1 &
           sleep 3
           export DISPLAY=:99
@@ -200,6 +228,13 @@ jobs:
           FROM_URL: ${{ inputs.from_url }}
         run: |
           set -uo pipefail
+          # ONE PLACE THAT RECORDS HOW THIS STEP ENDED. The explicit verdict writes below cover the exits that
+          # are on their own line; this covers every other way a bash step ends - an inline `exit 1`, a command
+          # that fails under set -e, a `|| { ...; exit 1; }` - because the first planted red of this leg
+          # (run 50777821333) failed at the digest check and left no verdict at all, so a measured red was
+          # recorded as "the proof ended without writing a verdict". The last step to end wins, and a step that
+          # ends 0 says nothing: only the verdict step below turns an absence into a verdict.
+          trap 'rc=$?; case $rc in 0) ;; 1|2|*) mkdir -p ev; if [ "$rc" = "3" ]; then echo "COULD-NOT-RUN: a step ended 3 without saying why" > ev/verdict.txt; else echo "FAIL: a step ended $rc; the step above says what it saw" > ev/verdict.txt; fi ;; esac' EXIT
           echo "waiting ${WAIT}s for the app to check its feed and act"
           sleep "$WAIT"
           LOG=$(find "$HOME" -name 'update.log' -type f 2>/dev/null | head -1 || true)
