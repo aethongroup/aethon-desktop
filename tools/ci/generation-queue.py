@@ -63,9 +63,23 @@ def decide(self_id, event, runs):
     #    two generations may overlap in the CPU and only one publishes at a time. The 2026-12-17 pile-up this
     #    gate was written for was three generations AND three publishes at once, which those groups now
     #    prevent independently.
+    #    AND A RUN PARKED IN THIS GATE IS NOT A GENERATION. This is the same defect the docstring above
+    #    describes, one layer down: the file fixed "waiters waiting on waiters" only for a push that has a
+    #    newer push behind it (rule 1). Two DISPATCHES and a later push are not covered by rule 1 at all, so
+    #    they still wait on one another until the deadline. Measured 2026-12-21 15:56Z: 50836926746
+    #    (dispatch, 15:41) and 50837192334 (dispatch, 15:43) parked in this step, and 50839574032 (push on
+    #    9cb450fbc, 15:55) - the tree everyone was waiting for - parked behind both, while the feed served a
+    #    generation from 15:25:54Z and FORGE's mac leg waited 23 minutes in its own step for the rebuild this
+    #    gate was preventing. Three runners held, nothing generating, and each with a twenty-minute deadline
+    #    to drain by.
+    #
+    #    So the only thing anything waits for now is a RELEASE, and a release waits only for another
+    #    release. A tag is a deliberate act whose generation must not be raced; a push, a dispatch and a
+    #    clock are all work on a tree that already exists, and a later generation reads the release list as
+    #    it stands when it runs, so it cannot publish a feed older than a release that finished before it.
+    #    Publishing is serialised independently by the deploy jobs' own groups (edge-deploy, deploy-datumhq).
     older = [r for r in rows if r["id"] < self_id and r["status"] in IN_FLIGHT]
-    if event == "release":
-        older = [r for r in older if r["event"] == "release"]
+    older = [r for r in older if r["event"] == "release"]
     if older:
         return "wait", older
     return "go", []
@@ -141,9 +155,21 @@ def self_test():
     # A release with a NEWER push present: still waits or goes, never superseded.
     verdict, _ = decide(10, "release", [{"databaseId": 11, "status": "in_progress", "event": "push"}])
     ok(verdict != "superseded", f"a newer push does not supersede a release ({verdict})")
-    # A push with only an older run in flight: waits, does not supersede.
+    # A push with only an older PUSH in flight: it goes. It used to wait, and that wait is what made a
+    # parked run indistinguishable from a generating one - see the measured deadlock below.
     verdict, _ = decide(10, "push", [{"databaseId": 9, "status": "in_progress", "event": "push"}])
-    ok(verdict == "wait", f"a push behind an older generation waits for it ({verdict})")
+    ok(verdict == "go", f"a push behind an older push does not queue behind it ({verdict})")
+    # A push behind an older RELEASE still waits: a tag is a deliberate act and its generation must not be raced.
+    verdict, _ = decide(10, "push", [{"databaseId": 9, "status": "in_progress", "event": "release"}])
+    ok(verdict == "wait", f"a push still waits for a release in flight ({verdict})")
+    # THE DEADLOCK MEASURED ON 2026-12-21 15:56Z, planted as it was: two dispatches parked in the gate, then
+    # the push whose tree everyone was waiting for arrives and parks behind them.
+    dead = [(50836926746, "workflow_dispatch"), (50837192334, "workflow_dispatch"), (50839574032, "push")]
+    dnew = simulate(dead, "new")
+    ok(len(dnew["waited"]) == 0,
+       f"three arrivals in the gate at once leave nobody waiting on a waiter: {len(dnew['waited'])} wait ({dnew['waited']})")
+    ok(50839574032 in dnew["generating"],
+       f"the push that arrived last generates at once instead of waiting out the deadline ({dnew['generating']})")
     # A push with a newer push that has already finished: not superseded, it goes.
     verdict, _ = decide(10, "push", [{"databaseId": 11, "status": "completed", "event": "push"}])
     ok(verdict == "go", f"a finished newer push supersedes nothing ({verdict})")
