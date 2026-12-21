@@ -228,6 +228,11 @@ jobs:
         run: node tests/dl-rebuild-suffix.mjs
       - name: /version reads the document, and costs one subrequest
         run: node tests/dl-version-from-document.mjs
+      - name: A withdrawal is honoured by the door, not only by the documents
+        # Measured 2026-12-21: every document said DATUM TV Android was withheld and /dl still answered
+        # 302 to the withdrawn APK. This case asks for a withheld cell and for an ordinary one, so it
+        # fails if the door hands out a withdrawn file and also if the rule becomes "refuse everything".
+        run: node tests/dl-withheld-door.mjs
       - name: The /latest-against-/version table can say SAME before it is allowed to say DIFFER
         run: python3 tools/release/dl-latest-parity.py --self-test
       - name: The correction rewrites the rule and nothing else, and refuses what it cannot read

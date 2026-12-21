@@ -1724,7 +1724,28 @@ async function withheldFromDocument(env, key, os, repo) {
   } catch (e) { return null; }
 }
 
-function describe(product, os, env, origin, refresh, memo, light) {
+/* A CELL THE GENERATION WITHHELD IS NOT OFFERED, WHATEVER RELEASES SIT BEHIND IT.
+
+   Measured 2026-12-21, the hour after DATUM TV Android was withdrawn: versions.json carried the withheld
+   reason, the page carried it and the static /version/<p>/<os> document carried it - and
+   /dl/datum-tv/android still answered 302 to DATUM-TV-1.0.6.apk, because this route only asked the
+   document when the product had no tag family at all. A tag family is what the releases walk needs; the
+   document is what says whether the thing is offered. A withdrawal that exists only in a document is not
+   a withdrawal, and the person it fails to protect is the one who already has the link.
+
+   So the document is asked first, for every cell, and a withheld answer is returned as it stands. A cell
+   the document carries a build for falls through to the releases walk unchanged, so nothing else moves.
+   The document read is the same edge-cached copy the other routes use, not an extra request per call. */
+async function describe(product, os, env, origin, refresh, memo, light) {
+  var key = canonical(product);
+  if (PRODUCTS[key] && !retiredFor(key, os)) {
+    var withheld = await withheldFromDocument(env, key, os, repoFor(key));
+    if (withheld) return jsonOut(withheld, 404);
+  }
+  return describeFromReleases(product, os, env, origin, refresh, memo, light);
+}
+
+function describeFromReleases(product, os, env, origin, refresh, memo, light) {
   var key = canonical(product);
   var p = PRODUCTS[key];
   if (!p) return Promise.resolve(jsonOut({ error: "unknown_product", product: product, products: productNames() }, 404));
