@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-21T07:59:50Z
+commit: 894e611d4bd74000958a98e497f4e9ec48ea7d12
+branch: HEAD
+reason: build-id for lucid-web: the source commit must reach the remote before the tree can be stamped (stamp-build.mjs refuses a HEAD the remote does not hold). The stamp follows in the next commit. Also carried: i18n-half-strings, lucid pack chat-title-seeds.js "not a keyed object literal" - pre-existing red in the i18n lane, not this change.
+rules the gate reported: i18n-half-strings: lucid packs hold no English sentence;build-id: a tree that must carry its id carries the id its own bytes derive;build-id: no tree a lane edited describes bytes it no longer has
