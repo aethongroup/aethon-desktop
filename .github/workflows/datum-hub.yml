@@ -483,11 +483,11 @@ jobs:
             if [ "$BEHIND" = no ]; then
               NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)
               jq -n --arg commit "$GITHUB_SHA" --arg hub "${{ needs.version.outputs.datum_hub_sha }}" \
-                --arg generated "$NOW" \
+                --arg generated "$NOW" --arg repo "$GITHUB_REPOSITORY" \
                 --slurpfile windows "$TMP/windows.json" --slurpfile linux "$TMP/linux.json" \
                 --slurpfile deb "$TMP/linux-deb.json" --slurpfile android "$TMP/android.json" \
                 '($windows[0]) as $w | ($linux[0]) as $l | ($deb[0]) as $d | ($android[0]) as $a
-                 | {source: "route", commit: $commit, hubCommit: $hub, generated: $generated,
+                 | {source: "route", repository: $repo, commit: $commit, hubCommit: $hub, generated: $generated,
                     offered: {windows: ($w.version // null), linux: ($l.version // null),
                               "linux-deb": ($d.version // null), android: ($a.version // null)},
                     tag: ($l.tag // null),
