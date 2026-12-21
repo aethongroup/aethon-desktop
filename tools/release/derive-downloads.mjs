@@ -62,6 +62,7 @@ import { createHash } from 'node:crypto';
 const FETCH_MS = Number(process.env.FETCH_MS || 30000);
 import { duplicateNames, summaryLine, writeFeedPair, carryForwardDuplicates } from './duplicate-names.mjs';
 import { HELD_DL_PATHS as HELD_DL_LIST } from './held-dl-paths.mjs';
+import { depthFromTreeDir, effectiveFullRead } from './depth-from-tree.mjs';
 import { ISO_PARTS, partUrl } from './iso-parts.mjs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
