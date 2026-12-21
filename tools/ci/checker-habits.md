@@ -53,3 +53,19 @@ The check that settles all three is the same and takes one call: walk `document.
 whose `selectorText` matches the element and whose style sets the property in question, and read them in
 order. If the rule you wrote is not in that list, it is not in the document; if it is in the list but not in
 the computed style, something after it wins. Neither is a matter of opinion.
+
+## Present and not running looks exactly like not working
+
+2026-12-21, three times in one night, all while wiring one query parameter into seven products:
+
+- a `<style>` block inserted before a later stylesheet was parsed, matched, and overridden - the rule was
+  there and had no effect;
+- a `<script>` at the end of CORTEX's page was in the DOM, parsed, syntactically valid, and never ran,
+  because the page's CSP names every inline script by sha256 and this one had no hash. Every input measured
+  the app's default and it read as "the parameter does nothing";
+- a last-word script that did run was still overwritten, because the app re-applied its own theme after it.
+
+The check that separates them is the same shape every time: ask the runtime what it actually has. The CSSOM
+for a rule (`document.styleSheets`, in order), the built page for a script (does the CSP name its hash), and
+the settled state for a value (read it seconds after load, not on the first paint). "Measured on the tree"
+has to mean the state the user ends up in, not the state the first frame shows.
