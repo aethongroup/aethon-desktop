@@ -63,20 +63,30 @@ jobs:
           echo "after:  $AFTER"
           echo "actor:  ${ACTOR:-unknown} (pusher ${PUSHER:-unknown})"
 
-          # The objects are fetched by SHA, not by branch: after a rewrite the before-commit is not on any
-          # branch, and a branch fetch would not bring it.
-          git init -q .
-          git remote add origin "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          rc=0
-          git fetch -q --depth 1 origin "$BEFORE" || rc=$?
-          [ "$rc" = 0 ] || { echo "COULD-NOT-RUN: the before-commit $BEFORE could not be fetched, so no ancestor question was answered"; exit 3; }
-          rc=0
-          git fetch -q --depth 1 origin "$AFTER" || rc=$?
-          [ "$rc" = 0 ] || { echo "COULD-NOT-RUN: the after-commit $AFTER could not be fetched, so no ancestor question was answered"; exit 3; }
-
-          if git merge-base --is-ancestor "$BEFORE" "$AFTER"; then
-            echo "PASS: main only grew - $BEFORE is an ancestor of $AFTER"
-            exit 0
+          # THE ANCESTOR QUESTION IS ASKED OF THE API, NOT OF A LOCAL CLONE. The first version of this
+          # step fetched both commits with --depth 1 and ran merge-base --is-ancestor: with no shared
+          # history in the object store, a perfectly ordinary fast-forward answered "not an ancestor" and
+          # the guard accused a clean push of rewriting main - the same false accusation it exists to
+          # avoid. A shallow clone cannot answer an ancestry question, and the API can: compare says
+          # "ahead" or "identical" when before is an ancestor of after, and "diverged" when it is not.
+          CODE=$(curl -s -o /tmp/compare.json -w '%{http_code}' \
+            -H "Authorization: Bearer ${TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/compare/${BEFORE}...${AFTER}" || echo 000)
+          if [ "$CODE" != "200" ]; then
+            echo "COULD-NOT-RUN: the compare API answered $CODE, so no ancestor question was answered. Nothing here says main was or was not rewritten."
+            exit 3
           fi
-          echo "FAIL: main was rewritten - the push before this one ($BEFORE) is not an ancestor of the push this one made ($AFTER). Commits that were on main are no longer on it. Actor: ${ACTOR:-unknown}, pusher: ${PUSHER:-unknown}. Nothing about this push is wrong; the history under it is. Restore the missing commits rather than pushing again over them."
-          exit 1
+          STATUS=$(python3 -c 'import json;print(json.load(open("/tmp/compare.json")).get("status",""))')
+          echo "compare: $STATUS"
+          case "$STATUS" in
+            ahead|identical)
+              echo "PASS: main only grew - $BEFORE is an ancestor of $AFTER ($STATUS)"
+              exit 0 ;;
+            diverged)
+              echo "FAIL: main was rewritten - the push before this one ($BEFORE) is not an ancestor of the push this one made ($AFTER). Commits that were on main are no longer on it. Actor: ${ACTOR:-unknown}, pusher: ${PUSHER:-unknown}. Nothing about this push is wrong; the history under it is. Restore the missing commits rather than pushing again over them."
+              exit 1 ;;
+            *)
+              echo "COULD-NOT-RUN: the compare API answered status '$STATUS', which this guard does not classify, so nothing is concluded."
+              exit 3 ;;
+          esac
