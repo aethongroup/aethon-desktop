@@ -8,10 +8,14 @@ name: i18n route fill - one slice on a runner, with its spend recorded
 # So a fill runs here, where the ledger is a file in the run: the path is set below, the report prints by
 # product and route at the end whether the fill succeeded or not, and the rows are uploaded as an artifact.
 #
-# It does not schedule itself, and it does not commit. Dispatch is a person's decision because the pool is
-# shared and this workflow cannot yet read how much of it is left - datum-tr has no GET on /spend, only a POST
-# that books a row. And the packs it writes are uploaded as an artifact for a person to commit, because a run
-# that both spends the account and pushes the result is two promises in one step.
+# It does not merge anything. Dispatch is still a person's decision because the pool is shared and this workflow
+# cannot yet read how much of it is left - datum-tr has no GET on /spend, only a POST that books a row - but the
+# clock below starts one tranche a night against a whole allocation.
+#
+# WHERE THE FILLED PACKS GO. A product whose packs live in another repository (NUR's in aethongroup/nur-web) is
+# checked out there and pushed to that repository's branch. A product whose packs live in THIS repository gets
+# REPO_IN = this repository and comes back on i18n-fill/<run id> with a pull request, so the bytes survive and a
+# person still decides what lands. Both paths also upload the packs as an artifact.
 #
 # A refused call books 0 neurons on purpose, so these rows record cost and not pressure. That is why the run
 # fails when it booked nothing at all: a fill that spent nothing and booked nothing is indistinguishable from a
@@ -92,13 +96,18 @@ jobs:
       # Dispatch inputs win; a scheduled run falls back to what the resolver below chooses. A scheduled run
       # carries no inputs at all - GitHub fills `inputs` only for a dispatch - so an unguarded `${{ inputs.x }}`
       # would be an empty string at 00:20Z and the fill would refuse every night, quietly.
-      PRODUCT_IN: $PRODUCT
-      DIR_IN: $DIR
-      REPO_IN: $REPO_IN
-      KIND_IN: $KIND
-      LOCALES_IN: $LOCALES
-      ROUTE_IN: $ROUTE
-      BUDGET_IN: $BUDGET
+      # THE INPUTS HAVE TO REACH THE SHELL. These were written as `$PRODUCT` and friends, which GitHub does not
+      # expand: they arrive as the literal strings "$PRODUCT", "$DIR", so PRODUCT_IN was never empty, the
+      # resolver always took the dispatch branch, and a scheduled run died at the directory check with
+      # "has no $DIR in this checkout" before it could spend anything. Empty is the correct value for a
+      # scheduled run, and the shell below is what tells the two apart.
+      PRODUCT_IN: ${{ inputs.product }}
+      DIR_IN: ${{ inputs.dir }}
+      REPO_IN: ${{ inputs.repo }}
+      KIND_IN: ${{ inputs.kind }}
+      LOCALES_IN: ${{ inputs.locales }}
+      ROUTE_IN: ${{ inputs.route }}
+      BUDGET_IN: ${{ inputs.budget }}
       BRANCH_IN: ${{ inputs.branch }}
     steps:
       - name: Which product tonight, when nobody named one
@@ -128,7 +137,20 @@ jobs:
           echo "ROUTE=${ROUTE_IN:-auto}" >> "$GITHUB_ENV"
           echo "BUDGET=${BUDGET_IN:-8}" >> "$GITHUB_ENV"
           echo "LOCALES=${LOCALES_IN:-}" >> "$GITHUB_ENV"
-          echo "BRANCH=${BRANCH_IN:-main}" >> "$GITHUB_ENV"
+          # THE PACKS ARE NOT ALWAYS IN ANOTHER REPOSITORY. This workflow was built for NUR, whose packs live in
+          # aethongroup/nur-web, and it commits only when a repository was named. For a product whose packs live
+          # in THIS repository that question has the answer "this repo": without it a run fills the runner's
+          # checkout, spends the shared pool and leaves an artifact nobody applies - the worst of both. So
+          # REPO_IN falls back to this repository, and the result comes back on a branch named for the run, for
+          # a pull request, rather than as a commit on main from a machine.
+          if [ -z "${REPO_IN}" ]; then
+            echo "REPO_IN=$GITHUB_REPOSITORY" >> "$GITHUB_ENV"
+            echo "SELF_FILL=1" >> "$GITHUB_ENV"
+            echo "BRANCH=i18n-fill/${GITHUB_RUN_ID}" >> "$GITHUB_ENV"
+            echo "these packs live in this repository ($GITHUB_REPOSITORY), so the fill comes back on i18n-fill/${GITHUB_RUN_ID} for a pull request"
+          else
+            echo "BRANCH=${BRANCH_IN:-main}" >> "$GITHUB_ENV"
+          fi
       - uses: actions/checkout@v4
 
       # THE PACKS ARE NOT ALWAYS IN THIS REPOSITORY. NUR's live in aethongroup/nur-web, and a dispatch that
@@ -215,8 +237,9 @@ jobs:
         # The fleet's bar for a fill is the product's own check-tree, not a count this workflow makes up. NUR's
         # is tools/i18n-chrome.mjs check: a pack may only claim "complete" when every chrome key is filled, none
         # is left as bare English, and every string deliberately left untranslated is named with its reason.
-        # A repository that has no such check says so by name rather than passing quietly.
-        if: env.REPO_IN != ''
+        # A repository that has no such check says so by name rather than passing quietly. A self fill is this
+        # repository's own tree and skips this: its checks are the ones already run on every push.
+        if: env.REPO_IN != '' && env.SELF_FILL != '1'
         run: |
           set -uo pipefail
           if [ -f site-repo/tools/i18n-chrome.mjs ]; then
@@ -327,6 +350,22 @@ jobs:
           git commit -q -F /tmp/fill-msg.txt
           git push origin "HEAD:$BRANCH" 2>&1 | tail -3
           echo "committed $N path(s) to $FILL_REPO"
+
+      - name: The fill comes back as a pull request, when the packs live here
+        # A branch nobody can find is the same as no branch. This opens the pull request for a self fill, so the
+        # filled packs arrive where a person reviews them; it does not merge anything, and it does not touch main.
+        if: env.SELF_FILL == '1'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -uo pipefail
+          if ! git -C site-repo ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
+            echo "no branch $BRANCH was pushed: the fill changed nothing, so there is no pull request to open"
+            exit 0
+          fi
+          gh pr create --repo "$REPO_IN" --base main --head "$BRANCH" \
+            --title "i18n: $PRODUCT packs filled by the route $ROUTE" \
+            --body "Filled by .github/workflows/i18n-route-fill.yml run ${{ github.run_id }}, route $ROUTE, budget ${BUDGET}m. A cell whose back-translation disagreed with its key keeps the English and is named in the run's record. Nothing here was committed to main by the run; the number this should move is printed by node tools/release/i18n-caption-count.mjs for PRISM."
 
       - name: What this run spent, by product and route
         if: always()
