@@ -179,8 +179,8 @@ jobs:
           # because its gate refuses a version with no installable build behind it: a closed loop, and a
           # check that compared one output against another output instead of against the source both came
           # from. The source is the payload, which is built from this tree. The served page is still read,
-          # and printed with both ids, so a package that really is behind is a line in the log rather than
-          # a red that stops the release.
+          # and printed with both ids. It stops the release in exactly one case: the site already serves
+          # THIS version with other bytes, which is a spent label rather than a lag (prism-payload-page.sh).
           curl -fsS --retry 4 --retry-all-errors "$SITE/" -o /tmp/served-index.html \
             || echo "WARNING: $SITE/ could not be read, so whether the site is behind this payload is unknown (not a verdict on the package)"
           STAMP=$(sed -n 's/.*<meta name="build" content="\([^"]*\)".*/\1/p' "$WEB/index.html" | head -1)
@@ -189,11 +189,12 @@ jobs:
           if [ -s /tmp/served-index.html ]; then
             SERVED_STAMP=$(sed -n 's/.*<meta name="build" content="\([^"]*\)".*/\1/p' /tmp/served-index.html | head -1)
           fi
-          if [ -n "$SERVED_STAMP" ] && [ "$SERVED_STAMP" != "$STAMP" ]; then
-            echo "WARNING: the site serves $SERVED_STAMP and this payload's page is $STAMP - the site is one deploy behind this package, which is the normal state until its own deploy runs. The package carries the payload's page."
-          else
-            echo "the site serves $STAMP, the same build this payload carries"
-          fi
+          # The versions, because the two halves are only comparable as a pair. A site on an older version is a
+          # release being named; a site on THIS version serving another build means the number is already spent
+          # on bytes this package does not carry, and that is the one case the payload check must refuse.
+          SITE_VERSION=$(curl -fsS --retry 4 --retry-all-errors "$SITE/version.json" 2>/dev/null | jq -r '.version // empty' 2>/dev/null || true)
+          PAYLOAD_VERSION=$(jq -r '.version // empty' /tmp/manifest.json)
+          echo "versions: payload $PAYLOAD_VERSION, site ${SITE_VERSION:-<unread>}"
           PAGE_SHA=$(sha256sum "$WEB/index.html" | cut -d' ' -f1)
           PAGE_BYTES=$(stat -c%s "$WEB/index.html")
           echo "fetch: $SITE -> $PAGE_BYTES byte index.html, shell stamp $STAMP, sha256 $PAGE_SHA"
@@ -215,7 +216,8 @@ jobs:
           # exists for: a payload whose page is one commit and whose assets are another. Its selftest runs five
           # cases - a matching payload passes, a two-commit payload refuses, a site serving the same build
           # prints nothing, a site one deploy behind warns, and a page with no id is COULD-NOT-RUN.
-          bash tools/release/prism-payload-page.sh --payload "$WEB" --served /tmp/served-index.html || exit $?
+          bash tools/release/prism-payload-page.sh --payload "$WEB" --served /tmp/served-index.html \
+            --payload-version "$PAYLOAD_VERSION" --site-version "$SITE_VERSION" || exit $?
           PAGE_ID=$(node tools/release/stamp-id.mjs --page "$WEB/index.html") \
             || { echo "FAIL: the payload's page stamp '$STAMP' is not a build id"; exit 1; }
           echo "payload ok: $NAME, web build $PAGE_ID (the payload's page and its own assets agree), $(find "$WEB" -type f | wc -l) files"

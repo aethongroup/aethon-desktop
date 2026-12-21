@@ -281,10 +281,16 @@ jobs:
           AGAIN=$(sha256sum /tmp/payload-again.tar.gz | cut -d' ' -f1)
           test "$AGAIN" = "$SHA" || { echo "FAIL: the payload at its immutable address hashes to $AGAIN, not the manifest's $SHA"; exit 1; }
           echo "payload $BUNDLED is retrievable at $BASE/$NAME, sha256 $AGAIN"
-          # Recorded, not gated: what the site happened to be serving when this was cut. A site deploy
-          # afterwards is a deploy, not a defect in this APK.
-          LIVE=$(curl -fsSL "$SITE/" 2>/dev/null | grep -oE 'name="build" content="v[0-9a-z]+"' | head -1 | grep -oE 'v[0-9a-z]+' || true)
-          echo "note: the site was serving ${LIVE:-unreadable} at cut time; the APK is pinned to $BUNDLED at its own address"
+          # Recorded, and gated in the one case that is not a deploy: a site already serving THIS version
+          # with other bytes means the number is spent and this APK would carry it while running different
+          # code. A site on an older version is the normal state and still only recorded.
+          curl -fsSL --retry 4 --retry-all-errors "$SITE/" -o /tmp/served-index.html \
+            || echo "WARNING: $SITE/ could not be read, so whether the site already serves this version is unknown"
+          SITE_VERSION=$(curl -fsSL --retry 4 --retry-all-errors "$SITE/version.json" 2>/dev/null | jq -r '.version // empty' 2>/dev/null || true)
+          PAYLOAD_VERSION=$(jq -r '.version // empty' /tmp/manifest.json)
+          bash tools/release/prism-payload-page.sh --payload prism-android-src/app/src/main/assets \
+            --served /tmp/served-index.html \
+            --payload-version "$PAYLOAD_VERSION" --site-version "$SITE_VERSION" || exit $?
 
       - name: The versionCode must be higher than anything already published
         shell: bash
