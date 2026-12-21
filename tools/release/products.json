@@ -986,7 +986,8 @@
         "package.json",
         "updatelog.cjs",
         "barpreload.js",
-        "ota-card.js"
+        "ota-card.js",
+        "icon.png"
       ],
       "web_dir": "app",
       "must_contain": {
