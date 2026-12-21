@@ -4545,3 +4545,16 @@ against a known-good thing first. For a probe that loads an artefact, that means
 product serves now - not the one the harness happened to pin - and the probe must be pointed with a payload whose
 own build id says it is current. A pinned payload is a fixture; a fixture that has been superseded measures the
 fixture.
+
+2026-12-21: three could-not-runs the harness produced itself, each of which read as a fact about the product. The
+language probe's wiring was fixed three times in an hour: the step began with `cd ..` and walked out of the
+checkout, so it reported "the probe is not in the checkout"; the runner invokes bash with `-e`, so the first case
+that exited non-zero aborted the step before the second case ran, and a run that had passed every assertion of
+the pick case ended 3 without ever asking the clobber case; and clobber ran second, after pick had left the store
+at de-DE, so it honestly reported "the page starts in de-DE, so the two languages cannot differ".
+
+None of the three was about the app, and all three arrived as words the audit treats as facts about the thing:
+COULD-NOT-RUN, and a FAIL about a language that had not been lost. The rule that catches them: a case must start
+from a state it can name, and the wiring must not be able to convert its own accident into a verdict. Concretely -
+repository-relative paths with no `cd`, every command substitution capturing its own exit code under `-e`, and an
+ordering where each case begins from the state the previous one left behind only when that state is the point.
