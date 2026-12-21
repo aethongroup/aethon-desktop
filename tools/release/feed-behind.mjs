@@ -150,6 +150,68 @@ const uncheckedRows = (doc) => {
   return n;
 };
 
+/* A REGRESSION BLOCK IS SUPPOSED TO DISAPPEAR, and only in one direction: when the row has moved forward
+   past the version the block recorded, the regression it names is resolved and the field correctly goes.
+   Rule A never moves a row backwards, so a withdrawn release keeps its row and records a regression; the
+   next release above it restores the row and the block has nothing left to say. Measured 2026-12-21:
+   forge/windows, forge/linux and forge/linux-deb carried `regression` for 1.0.55 while the row could not
+   move; 1.0.56 published, the row moved forward, the block went - and a comparison that treats a lost
+   field as a difference would refuse the generation that fixes it, which is the opposite of what the
+   field is for.
+
+   So a block is cleared from BOTH sides, and only when the new row's version is above the version the
+   block records, and the clearing is printed with the row and both numbers. A block that disappears while
+   the row is still at or below the recorded version stays a difference: that is a loss, not a resolution,
+   and the strict comparison keeps it. An unreadable version pair is not cleared either - a comparison
+   nobody can make is not a resolution. */
+const versionParts = (v) => {
+  const m = /^(\d+)\.(\d+)\.(\d+)/.exec(String(v || ''));
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+};
+const versionAbove = (a, b) => {
+  const x = versionParts(a);
+  const y = versionParts(b);
+  if (!x || !y) return false;
+  for (let i = 0; i < 3; i++) {
+    if (x[i] !== y[i]) return x[i] > y[i];
+  }
+  return false;
+};
+export function clearResolvedRegressions(want, live) {
+  const notes = [];
+  const cleared = new Set();
+  const walk = (w, l, path) => {
+    if (!w || typeof w !== 'object' || Array.isArray(w)) return;
+    const wantBlock = w.regression;
+    const liveBlock = l && typeof l === 'object' && !Array.isArray(l) ? l.regression : undefined;
+    const block = wantBlock || liveBlock;
+    /* Only a DISAPPEARANCE is a resolution. Two generations that both carry a block are both still reporting
+       a regression, and their disagreement is real however high the row has moved - the field is only
+       supposed to go, not to change its mind. */
+    const disappeared = Boolean(block) && Boolean(wantBlock) !== Boolean(liveBlock);
+    if (disappeared && typeof block === 'object' && w.version && versionAbove(w.version, block.version)) {
+      delete w.regression;
+      if (l && typeof l === 'object') delete l.regression;
+      cleared.add(path);
+      notes.push(`regression cleared on ${path}: the row is now ${w.version}, above the ${block.version} it recorded`);
+    }
+    for (const k of Object.keys(w)) {
+      if (l && typeof l === 'object' && l[k] && typeof l[k] === 'object') walk(w[k], l[k], path ? `${path}.${k}` : k);
+    }
+  };
+  const products = (want && want.products) || {};
+  const liveProducts = (live && live.products) || {};
+  for (const p of Object.keys(products)) {
+    const wp = products[p] && products[p].platforms;
+    const lp = (liveProducts[p] && liveProducts[p].platforms) || {};
+    if (!wp || typeof wp !== 'object') continue;
+    for (const os of Object.keys(wp)) {
+      walk(wp[os], lp[os], `${p}/${os}`);
+    }
+  }
+  return { notes, cleared };
+}
+
 /* The verdict, as a function, so the self-test drives the same code the job runs. */
 export function behind(liveText, wantText) {
   let live = null;
@@ -162,12 +224,15 @@ export function behind(liveText, wantText) {
   if (lost !== 0) {
     return { behind: true, why: `the live feed has ${lost} row(s) that state a sha256 and carry no checkedAt: their link check is missing` };
   }
+  /* A resolved regression is a field that is supposed to go, and the clearing is named when it happens. */
+  const regressions = clearResolvedRegressions(want, live);
+  const cleared = regressions.notes.length ? ` (${regressions.notes.join('; ')})` : '';
   if (stable(strip(want)) === stable(strip(live))) {
-    return { behind: false, why: 'the live feed already names every published build' };
+    return { behind: false, why: `the live feed already names every published build${cleared}`, cleared: regressions.notes };
   }
   const d = firstDifference(strip(want), strip(live));
   const where = d ? `: ${d.path} names ${JSON.stringify(d.live)}, and the release feed names ${JSON.stringify(d.want)}` : '';
-  return { behind: true, why: `the live feed does not match the release feed${where}` };
+  return { behind: true, why: `the live feed does not match the release feed${where}${cleared}`, cleared: regressions.notes };
 }
 
 /* IS THE LIVE FEED BEHIND A RELEASE, not merely behind a generation?
@@ -262,6 +327,24 @@ function selfTest() {
   r = behind(reg({ detected: 'x', tag: 'r1' }), reg({ detected: 'y', tag: 'r0' }));
   ok(r.behind === true, 'but a regression block that names a different tag is behind');
   ok(/regression\.tag names "r1"/.test(r.why), 'and it names the regression row that differs');
+  /* THE RESOLUTION, and the line it prints. A row that has moved above the version its regression block
+     recorded has resolved that regression, so the block going is correct and the comparison says so. */
+  const resolvedLive = JSON.stringify({ products: { forge: { platforms: { windows: { version: '1.0.56', tag: 'forge-desktop-v1.0.56', published: '2026-12-21T20:42:49Z', regression: { version: '1.0.55', tag: 'forge-desktop-v1.0.55', published: '2026-12-21T19:11:02Z', detected: '2026-12-21T20:18:35.135Z' } } } } } });
+  const resolvedWant = JSON.stringify({ products: { forge: { platforms: { windows: { version: '1.0.56', tag: 'forge-desktop-v1.0.56', published: '2026-12-21T20:42:49Z' } } } } });
+  r = behind(resolvedLive, resolvedWant);
+  ok(r.behind === false, 'a regression block that goes because the row moved above it is a resolution, not a difference');
+  ok(/regression cleared on forge\/windows: the row is now 1\.0\.56, above the 1\.0\.55 it recorded/.test(r.why), 'and the line names the row and both numbers');
+  /* The strictness that must survive: the same field going while the row has NOT moved is still a loss. */
+  const stuckWant = JSON.stringify({ products: { forge: { platforms: { windows: { version: '1.0.56', tag: 'forge-desktop-v1.0.56', published: '2026-12-21T20:42:49Z' } } } } });
+  const stuckLive = JSON.stringify({ products: { forge: { platforms: { windows: { version: '1.0.56', tag: 'forge-desktop-v1.0.56', published: '2026-12-21T20:42:49Z', regression: { version: '1.0.56', tag: 'forge-desktop-v1.0.56', detected: '2026-12-21T20:18:35.135Z' } } } } } });
+  r = behind(stuckLive, stuckWant);
+  ok(r.behind === true, 'a regression block that disappears while the row is still at the recorded version is still behind');
+  ok(/regression/.test(r.why), 'and it names the field that went');
+  /* And a version pair nobody can compare is not a resolution. */
+  const oddLive = JSON.stringify({ products: { forge: { platforms: { windows: { version: 'nightly', regression: { version: 'yesterday' } } } } } });
+  const oddWant = JSON.stringify({ products: { forge: { platforms: { windows: { version: 'nightly' } } } } });
+  r = behind(oddLive, oddWant);
+  ok(r.behind === true, 'an unreadable version pair is not cleared');
 
   // A real difference in a build row must be caught, in each direction.
   r = behind(doc({ version: '1.10.18' }), doc());
@@ -342,6 +425,9 @@ if (r.behind === null) {
   process.exit(3);
 }
 console.log(r.why);
+/* A field that is supposed to go is named on its own line: a resolution that only shows up inside a sentence
+   somebody has to read is the same as a field that vanished quietly. */
+for (const note of r.cleared || []) console.log(`cleared: ${note}`);
 console.log(`behind=${r.behind}`);
 if (ghOut) appendFileSync(ghOut, `behind=${r.behind}\n`);
 /* The release-side answer, printed beside the content answer and never folded into it: a feed can match the
