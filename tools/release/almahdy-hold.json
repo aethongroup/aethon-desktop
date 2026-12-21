@@ -6,10 +6,10 @@
   "_not_a_version": "A hold names the version the store is standing on. It is not a version to cut against anything else, and it is not a promise about the product's next version.",
   "holds": {
     "almahdy": {
-      "version": "1.0.44",
-      "since": "2026-12-21T16:42:08+02:00",
-      "reason": "1.0.44 carries the install card, which offers the real APK and names the version the route actually hands over (1.0.32 today) instead of the page's own number. The store stands here while the APK for 1.0.44 is cut and verified against this exact page.",
-      "release_when": "the 1.0.44 APK is published and verified against this page, from a route that can start a runner - not aethongroup/almahdy's Actions, which start no runner at all because private-repo minutes are refused account-wide"
+      "version": "1.0.45",
+      "since": "2026-12-21T19:00:42+02:00",
+      "reason": "1.0.45 carries the refused blank-item sale: a row whose item cell never arrived no longer renders as a sale with a blank item, and a row whose item arrived but is ambiguous stays on the sheet with its units written. The store stands here while the 1.0.45 APK is cut and verified against this page.",
+      "release_when": "the 1.0.45 APK is published and verified against this page, from a route that can start a runner"
     }
   }
 }
