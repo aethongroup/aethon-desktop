@@ -285,6 +285,47 @@ export function parityFromRows(products, rows = PRODUCT_ROWS) {
   return { products_checked: checked, count: problems.length, unexplained_count, problems };
 }
 
+/* A PRODUCT THAT MOVED MUST NOT LAND SPLIT.
+ *
+ * The count above is a fact, not a gate, and it has to stay that way: on 2026-12-12 eight of thirteen
+ * products carried more than one version, and a rule that refused every generation until all of them
+ * aligned would have refused every generation forever. What is not acceptable is the narrower case - a
+ * release moves a product's version and the generation publishes it while one of that product's own
+ * platforms stays behind. That is the Al-Hayat shape: 1.5.58 published, a platform still serving 1.5.38,
+ * and the feed saying so in a log line nobody reads.
+ *
+ * So: a product whose version moved in this generation, and is still split, is a failure. A product that
+ * did not move is not this generation's problem, however split it already was. The products that were
+ * already split when the rule landed are named in a known-red file with the reason, and that list may
+ * only shrink - a named product that is no longer split is a failure too, because a list nobody prunes is
+ * a list that quietly becomes the rule.
+ */
+export function movedSplitFailures({ problems, rows = {}, previous = {}, knownRed = {} }) {
+  const failures = [];
+  const stillRed = new Set();
+  const movedIn = (product) => {
+    const now = rows[product] || {};
+    const prev = previous[product] || null;
+    if (!prev) return true; // a product the previous feed did not carry is new, and new counts as moved
+    for (const [os, row] of Object.entries(now)) {
+      const before = (prev[os] && prev[os].version) || null;
+      const after = (row && row.version) || null;
+      if (before !== after) return true;
+    }
+    return false;
+  };
+  for (const pr of problems || []) {
+    stillRed.add(pr.product);
+    if (!movedIn(pr.product)) continue;
+    if (knownRed[pr.product]) continue;
+    failures.push(`${pr.product} moved and is still split: ${pr.platforms}`);
+  }
+  for (const product of Object.keys(knownRed)) {
+    if (!stillRed.has(product)) failures.push(`${product} is on the known-red list but no longer carries more than one version: remove it from tools/release/version-parity-known-red.json`);
+  }
+  return { failures, stillRed: [...stillRed] };
+}
+
 const isMain = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
 if (!isMain) {
   // imported by the feed generator: nothing else runs
@@ -293,6 +334,23 @@ if (!isMain) {
   // image is served from the desktop tag, so a table that only reads eon-mac-v measures a family that
   // stopped carrying the product.
   const failures = [];
+  // movedSplitFailures: four cases, both directions, because a gate nobody can pass is a gate everyone routes around.
+  {
+    const rowsMoved = { alhayat: { windows: { version: '1.5.58' }, android: { version: '1.5.38' } } };
+    const rowsStill = { alhayat: { windows: { version: '1.5.38' }, android: { version: '1.5.38' } } };
+    const problemsMoved = [{ product: 'alhayat', platforms: 'windows 1.5.58, android 1.5.38', lagging: [{ os: 'android', version: '1.5.38', held: null }], unexplained: [{ os: 'android', version: '1.5.38', held: null }] }];
+    const prev = { alhayat: { windows: { version: '1.5.38' }, android: { version: '1.5.38' } } };
+    const a = movedSplitFailures({ problems: problemsMoved, rows: rowsMoved, previous: prev, knownRed: {} });
+    if (a.failures.length !== 1) failures.push('a product that moved and landed split was not refused: ' + JSON.stringify(a.failures));
+    const b = movedSplitFailures({ problems: problemsMoved, rows: rowsStill, previous: prev, knownRed: {} });
+    if (b.failures.length !== 0) failures.push('a product that did not move was refused for being split: ' + JSON.stringify(b.failures));
+    const c = movedSplitFailures({ problems: problemsMoved, rows: rowsMoved, previous: prev, knownRed: { alhayat: '1.5.38 on android since 2026-12-19' } });
+    if (c.failures.length !== 0) failures.push('a known-red product was refused for a split it was named for: ' + JSON.stringify(c.failures));
+    const d = movedSplitFailures({ problems: [], rows: {}, previous: {}, knownRed: { alhayat: 'x' } });
+    if (d.failures.length !== 1 || !/remove it from/.test(d.failures[0])) failures.push('a known-red entry that is no longer split was not named for removal: ' + JSON.stringify(d.failures));
+    const e = movedSplitFailures({ problems: problemsMoved, rows: rowsMoved, previous: {}, knownRed: {} });
+    if (e.failures.length !== 1) failures.push('a product the previous feed did not carry was not treated as moved: ' + JSON.stringify(e.failures));
+  }
   const rel = (tag, names, at) => ({ tag_name: tag, published_at: at, assets: names.map((name) => ({ name })) });
   const eonReleases = [
     rel('eon-desktop-v1.12.14', ['EON-1.12.14-arm64.dmg', 'EON-1.12.14-x64.dmg', 'EON-1.12.14-x64.exe'], '2026-12-10T09:00:00Z'),

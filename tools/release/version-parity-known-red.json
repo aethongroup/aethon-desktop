@@ -1,0 +1,13 @@
+{
+  "_why": "Products that already carried more than one version when the moved-must-not-land-split rule landed, with the reason. This list may only SHRINK: a product here that is no longer split is a failure that names it for removal, and a product that moves and stays split is a failure whatever this file says. Seeded 2026-12-21 from the live feed's own version_parity block (checked 17, problems 6, unexplained 6).",
+  "since": "2026-12-21",
+  "owner": "the product lanes named below; the language/release lanes do not fix these by editing this file",
+  "products": {
+    "ident": "six platforms on one version and android on another; the android build lags its desktop release, no held marker",
+    "cortex": "same shape as ident - the desktop platforms agree and android lags, no held marker",
+    "nur": "same shape, android behind",
+    "alhayat": "same shape, android behind",
+    "alhayat-room": "the product that was 41 hours behind on 2026-12-20; android still behind the desktop version, no held marker",
+    "orion": "same shape, android behind"
+  }
+}

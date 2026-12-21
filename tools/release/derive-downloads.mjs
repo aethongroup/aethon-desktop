@@ -4124,6 +4124,21 @@ newest.sort((a, b) => a.product.localeCompare(b.product) || a.platform.localeCom
 // the desk tag), and a number that contradicts the page is the fault this check exists to catch.
 const parityRows = Object.fromEntries(Object.entries(all).map(([k, v]) => [k, (v && v.platforms) || {}]));
 const parity = parityFromRows(parityRows);
+/* A PRODUCT THAT MOVED MUST NOT LAND SPLIT. The count above stays a fact; this is the narrower gate, and
+   the rule and its reasons live in version-parity.mjs and version-parity-known-red.json. A product that
+   did not move is not this generation's problem, and the products that were already split are named so
+   the rule could land on a feed that is honest about its own state. */
+{
+  const { movedSplitFailures } = await import('./version-parity.mjs');
+  let knownRed = { products: {} };
+  try { knownRed = JSON.parse(readFileSync(new URL('./version-parity-known-red.json', import.meta.url), 'utf8')); }
+  catch (e) { throw new Error(`the known-red list could not be read (${e.message}), so whether a product moved and landed split was not measured - refusing to publish a generation whose parity gate could not run`); }
+  const prevProducts = Object.fromEntries(Object.entries((previousFeed && previousFeed.products) || {}).map(([k, v]) => [k, (v && v.platforms) || {}]));
+  const gate = movedSplitFailures({ problems: parity.problems, rows: parityRows, previous: prevProducts, knownRed: knownRed.products || {} });
+  for (const f of gate.failures) console.error(`version parity GATE: ${f}`);
+  if (gate.failures.length) throw new Error(`${gate.failures.length} product(s) moved and landed split, or a known-red entry is stale - see the lines above`);
+  console.log(`version parity gate: ${gate.stillRed.length} known-red product(s), none of them moved into a split this generation`);
+}
 // An instrument that measures nothing and reports zero is the fault this whole check exists to catch, so a
 // run that fed it products and got none back stops rather than publishing a clean count over an empty read.
 if (parity.products_checked === 0 && Object.keys(parityRows).length > 0) {
