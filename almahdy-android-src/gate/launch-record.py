@@ -37,6 +37,14 @@ FILLS = os.environ.get('FRAME_FILL', '#f4efe8,#12161b').split(',')
 FILL = tuple(int(FILLS[0].lstrip('#')[i:i + 2], 16) for i in (0, 2, 4))
 TOP = float(os.environ.get('RECORD_TOP_FRACTION', '0.12'))
 FLAT_STD = float(os.environ.get('RECORD_FLAT_STD', '3.0'))
+# The property that says the cover is drawn, independent of where the cover's mark sits or how tall the
+# header is: the frame is dominated by one fill colour. The top-strip test above encodes one layout at one
+# size - it was written against what the author saw - and on 2026-12-21 it reported COULD-NOT-RUN on a launch
+# where the app had reported its own first frame and the screen had changed, because the strip it reads was
+# not the strip that frame had. A frame is the launch surface when one declared fill covers it: its own
+# deviation is small, and its mean is within tolerance of that fill.
+COVER_STD = float(os.environ.get('RECORD_COVER_STD', '14.0'))
+COVER_TOL = float(os.environ.get('RECORD_COVER_TOL', '26.0'))
 PAINT_CEILING = float(os.environ.get('RECORD_PAINT_CEILING', '2000'))
 FADE_LO = float(os.environ.get('RECORD_FADE_LO', '120'))
 FADE_HI = float(os.environ.get('RECORD_FADE_HI', '400'))
@@ -47,7 +55,7 @@ def lum(rgb):
 
 
 def frame_stats(path):
-    """The top strip's mean colour and deviation, from one magick call."""
+    """The top strip's mean colour and deviation, and the whole frame's, from one magick call."""
     h = int(subprocess.run(['magick', 'identify', '-format', '%h', path],
                            capture_output=True, text=True).stdout.strip() or 0)
     crop_h = max(8, int(h * TOP))
@@ -58,7 +66,17 @@ def frame_stats(path):
     if r.returncode != 0 or not r.stdout.strip():
         return None
     a, b, c, s = (float(v) for v in r.stdout.strip().split(','))
-    return (a * 255.0, b * 255.0, c * 255.0, s * 255.0)
+    # The whole frame, for the property below: a cover is one fill outside a small centred mark, so the
+    # frame's own deviation stays low however the header is laid out.
+    f = subprocess.run(
+        ['magick', path, '-format',
+         '%[fx:mean.r],%[fx:mean.g],%[fx:mean.b],%[fx:standard_deviation]', 'info:'],
+        capture_output=True, text=True)
+    if f.returncode != 0 or not f.stdout.strip():
+        return None
+    fa, fb, fc, fs = (float(v) for v in f.stdout.strip().split(','))
+    return (a * 255.0, b * 255.0, c * 255.0, s * 255.0,
+            fa * 255.0, fb * 255.0, fc * 255.0, fs * 255.0)
 
 
 def log_has_first_frame(log_file):
@@ -95,8 +113,9 @@ def classify(stats, flat, log_has_ff):
     changed = len({tuple(round(v, 1) for v in s[:3]) for s in stats}) > 2
     if log_has_ff and changed:
         return ('COULD-NOT-RUN - the app reported its own first frame in the log and the screen changed, '
-                'but no frame shows the flat top strip this criterion reads as the cover. The cover is not '
-                'being drawn on this device; the launch itself did happen')
+                'but no frame is either a flat top strip or one declared fill across the whole frame, which '
+                'are the two ways this reads a cover. The cover is not being drawn on this device; the '
+                'launch itself did happen')
     if same_ends or not changed:
         return ('COULD-NOT-RUN - the first and last frames carry the same top strip, so the screen never '
                 'settled anywhere else: the app never came to the front and nothing about a launch was '
@@ -133,7 +152,18 @@ def main(frames_dir, pts_file, log_file, evidence=None):
     print('record: %d frames over %.0f ms, median %.0f ms/frame (%.1f fps) from the device\'s own '
           'recorder' % (n, times[-1] - times[0], step, 1000.0 / step if step else 0.0))
 
-    flat = [s[3] < FLAT_STD for s in stats]
+    fill_lums = [lum(tuple(int(f.lstrip('#')[i:i + 2], 16) for i in (0, 2, 4))) for f in FILLS]
+
+    def is_surface(st):
+        """A frame shows the cover when the strip is flat, or when the whole frame is one declared fill."""
+        if st[3] < FLAT_STD:
+            return True
+        if len(st) < 8:
+            return False
+        frame_l = lum(st[4:7])
+        return st[7] < COVER_STD and min(abs(frame_l - f) for f in fill_lums) < COVER_TOL
+
+    flat = [is_surface(s) for s in stats]
     # The app's first frame: the first flat top strip that is followed by another one. The launcher
     # and its transition are not flat there, and a single flat frame between them is not a surface.
     why = classify(stats, flat, log_has_first_frame(log_file))
