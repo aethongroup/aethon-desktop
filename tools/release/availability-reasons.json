@@ -414,34 +414,6 @@
           "route_error": "not_available"
         }
       }
-    },
-    "forge": {
-      "unavailable": {
-        "windows": {
-          "status": "withheld",
-          "code": "install_removes_the_app",
-          "kind": "decision",
-          "reason": "1.0.55's installer removes the installed app and installs nothing in its place: its updater spawned the installer and quit on a 1.2 s timer, so the installer tried to replace an exe that was still held. Withheld until 1.0.56, which hands the install to the shared apply-update that waits for the process to exit - the forward move restores the row without a rollback declaration.",
-          "reason_source": "https://github.com/aethongroup/aethon-desktop/actions/runs/50880675854",
-          "route_error": "withheld"
-        },
-        "linux": {
-          "status": "withheld",
-          "code": "install_removes_the_app",
-          "kind": "decision",
-          "reason": "1.0.55's installer removes the installed app and installs nothing in its place: its updater spawned the installer and quit on a 1.2 s timer, so the installer tried to replace an exe that was still held. Withheld until 1.0.56, which hands the install to the shared apply-update that waits for the process to exit - the forward move restores the row without a rollback declaration.",
-          "reason_source": "https://github.com/aethongroup/aethon-desktop/actions/runs/50880675854",
-          "route_error": "withheld"
-        },
-        "linux-deb": {
-          "status": "withheld",
-          "code": "install_removes_the_app",
-          "kind": "decision",
-          "reason": "1.0.55's installer removes the installed app and installs nothing in its place: its updater spawned the installer and quit on a 1.2 s timer, so the installer tried to replace an exe that was still held. Withheld until 1.0.56, which hands the install to the shared apply-update that waits for the process to exit - the forward move restores the row without a rollback declaration.",
-          "reason_source": "https://github.com/aethongroup/aethon-desktop/actions/runs/50880675854",
-          "route_error": "withheld"
-        }
-      }
     }
   },
   "_note_ident_web": "IDENT web said not_published until 2026-12-14, measured 2026-12-11 against that day's feed snapshot - and it was true then: ident-web-v* had never been published and GET /version/ident/web answered no_release. The tree was built (ident-web/, generated from the console the Worker serves) and published as ident-web-v0275d27-s756d5a4, so the reason stopped being true and the declaration is removed rather than left to win over a build that exists. A declaration still wins when it is present; that is what makes it a declaration.",

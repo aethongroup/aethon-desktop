@@ -1407,9 +1407,29 @@ jobs:
           done
           echo "extensionless documents in the tree: $DOCS"
           test "$DOCS" -ge 80 || { echo "FAIL: only $DOCS extensionless document(s), so an app checking for an update would find nothing at its own path"; exit 1; }
-          for probe in downloads/version/forge/windows downloads/sha256/forge/windows; do
-            test -s "$probe" || { echo "FAIL: $probe is missing or empty, so that path answers the HTML 404 for a row the feed carries"; exit 1; }
-          done
+          # WHICH PAIRS ARE ASKED FOR, read from the feed in the tree instead of named here. This probed
+          # forge/windows by name until 2026-12-21, when forge's windows row was withheld by declaration for
+          # the 1.0.55 installer defect: the generation correctly wrote no document for a row the feed had
+          # stopped carrying, and the gate then refused a correct withdrawal as a missing file. What must be
+          # true is that every row the feed carries AS A BUILD has both documents, so the pairs come from
+          # those rows; a row the feed marks unavailable owes neither. No build row at all is not a pass.
+          pairlist=$(jq -r '[.products // {} | to_entries[] | .key as $p | (.value.platforms // {}) | to_entries[] | select((.value.state // "") == "build") | "\($p)/\(.key)"] | .[]' downloads/versions.json)
+          checked=0; missing=0
+          while IFS= read -r pair; do
+            [ -n "$pair" ] || continue
+            checked=$((checked + 1))
+            for doc in version sha256; do
+              if [ ! -s "downloads/$doc/$pair" ]; then
+                echo "  missing: downloads/$doc/$pair - the feed carries this row as a build"
+                missing=$((missing + 1))
+              fi
+            done
+          done <<PAIRS
+          $pairlist
+          PAIRS
+          echo "document pairs checked: $checked row(s) the feed carries as builds, $missing missing document(s)"
+          test "$checked" -ge 1 || { echo "CANNOT MEASURE: the feed in the tree carries no row in state build, so there is no document to ask for and this gate measured nothing"; exit 3; }
+          test "$missing" -eq 0 || { echo "FAIL: $missing document(s) are missing for rows the feed carries as builds, so those paths answer the HTML 404 for a row the feed carries"; exit 1; }
           if grep -qE '^/version/\* |^/sha256/\* ' downloads/_redirects; then
             echo "FAIL: a splat sends /version or /sha256 to the Worker, so every update check is a Function invocation and dies with the allowance"; exit 1
           fi
