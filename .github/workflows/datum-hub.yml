@@ -655,14 +655,23 @@ jobs:
             exit 3
           fi
 
+          # BOTH SIDES GET THE SAME BOUND. The feed was retried six times ten seconds apart and the page was
+          # read exactly once, which is the asymmetry that failed run 50818477631: the page had reached 1.1.22
+          # (build.json: version 1.1.22, generated 14:19:44Z) while the feed regenerated at 14:20:23Z, and a
+          # single read of a Pages document that is served max-age=60 caught it before the edge did. A check
+          # that can fail on a page which is about to be right teaches people to read past it.
+          read_version() {  # $1 url, $2 attempt tag
+            curl -sS --max-time 20 "$1" | python3 -c "import json,sys;print(json.load(sys.stdin).get('version',''))" 2>/dev/null || true
+          }
           NOW=$(date +%s)
-          PAGE=$(curl -sS --max-time 20 "$HUB_LIVE?x=$NOW" | python3 -c "import json,sys;print(json.load(sys.stdin).get('version',''))" 2>/dev/null || true)
+          PAGE=""
           FEED=""
           for i in 1 2 3 4 5 6; do
-            FEED=$(curl -sS --max-time 20 "$HUB_ROUTE/windows?x=$NOW$i" | python3 -c "import json,sys;print(json.load(sys.stdin).get('version',''))" 2>/dev/null || true)
-            [ -n "$FEED" ] && break
-            echo "  attempt $i: the feed route answered no version yet; waiting 10s"
-            sleep 10
+            PAGE=$(read_version "$HUB_LIVE?x=$NOW$i" "$i")
+            FEED=$(read_version "$HUB_ROUTE/windows?x=$NOW$i" "$i")
+            echo "  attempt $i: page '${PAGE:-none}', feed '${FEED:-none}'"
+            if [ -n "$PAGE" ] && [ "$PAGE" = "$FEED" ]; then break; fi
+            [ "$i" = 6 ] || sleep 10
           done
           [ -n "$FEED" ] || { echo "COULD-NOT-RUN: the feed route answered no version, so the page was not compared with it"; exit 3; }
           echo "page $PAGE, feed $FEED"
