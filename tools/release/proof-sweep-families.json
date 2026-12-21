@@ -6,7 +6,13 @@
     "rather than letting a new product's installs be silently unproven.",
     "tag_prefix matches the release tags that product's desktop builds publish under, which is not always the",
     "label: IDENT publishes ident-v<version> and ident-mac-v<version>, Al-Hayat Room publishes",
-    "alhayat-room-desktop-v<version>."
+    "alhayat-room-desktop-v<version>.",
+    "A product whose desktop builds publish from another repository carries `repo`, and the plan reads each",
+    "family against its OWN release list. A repo it cannot read is unparsable (could-not-run), never missing",
+    "(a claim that is false). A family with no `repo` is aethongroup/aethon-desktop.",
+    "STASH and KELMO are deliberately absent: STASH publishes Android only and KELMO is a web page, so neither",
+    "makes an install claim this sweep could prove. Their absence is the stated boundary, not an omission - do",
+    "not add them to make the list look complete."
   ],
   "products": [
     {
@@ -100,21 +106,34 @@
       ]
     },
     {
-      "label": "SENTRIX",
-      "tag_prefix": "sentrix-",
-      "platforms": [
-        "mac",
-        "linux",
-        "windows"
-      ]
-    },
-    {
       "label": "DATUM hub",
       "tag_prefix": "hub-",
       "platforms": [
         "linux",
         "windows"
       ]
+    },
+    {
+      "label": "REDLINE",
+      "repo": "aethongroup/redline-downloads",
+      "tag_prefix": "redline-desktop-v",
+      "platforms": [
+        "mac",
+        "linux",
+        "windows"
+      ],
+      "_prefix_note": "Confirmed 2026-12-21 from that repo's own releases: the desktop builds publish under redline-desktop-v<version> (0.8.45-0.8.57, each with dmg/deb/AppImage/exe), while redline-android-v<version> carries only an APK and the bare v0.8.38-v0.8.44 tags are older desktop builds. The prefix is redline-desktop-v and not redline- so an APK-only release can never become the newest release for mac, linux or windows."
+    },
+    {
+      "label": "MAJLIS",
+      "repo": "aethongroup/majlis-desktop",
+      "tag_prefix": "v",
+      "platforms": [
+        "mac",
+        "linux",
+        "windows"
+      ],
+      "_prefix_note": "Confirmed 2026-12-21: v1.1.0 and v1.0.1 each publish Majlis-Setup-*.exe, Majlis-*.dmg, majlis_*_amd64.deb and Majlis-*.AppImage, so all three platforms are declared. v1.0.0 carries only a tar.gz and a zip and declares nothing. tag_prefix is the bare v only because the plan reads this repository's own release list, which holds nothing but MAJLIS releases."
     }
   ],
   "android": [
@@ -132,11 +151,12 @@
       "_note": "The only product with a committed pair of real signed APKs and a feed document (tools/android/self-update/alhayat/README.md). The other Android products have no committed pair, so they are named in the summary as unmeasured rather than dispatched against fixtures that do not exist."
     }
   ],
-  "_ignore_note": "Tag prefixes that publish installers and are not products we prove here: ci-build-* are per-run build artifacts, omniverse-* is CORTEX's retired name, aethon-* was the company's old prefix, and bare v<version> tags carry no product. A prefix listed here is excluded from the undeclared-product row and named, rather than silently skipped.",
+  "_ignore_note": "Tag prefixes that publish installers and are not products we prove here: ci-build-* are per-run build artifacts, omniverse-* is CORTEX's retired name, aethon-* was the company's old prefix, and bare v<version> tags carry no product. sentrix-* is IDENT's retired name: those releases predate the 2026-12-07 rename, IDENT's own tags cover the product now, and a family row for a retired name is coverage of something that no longer exists. A prefix listed here is excluded from the undeclared-product row and named, rather than silently skipped.",
   "ignore_tag_prefixes": [
     "ci-build-",
     "omniverse-",
     "aethon-",
-    "v"
+    "v",
+    "sentrix-"
   ]
 }

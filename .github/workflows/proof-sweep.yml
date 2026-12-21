@@ -74,19 +74,45 @@ jobs:
           python3 tools/release/proof-sweep-summary.py --self-test 2>&1 | tee /tmp/summary-selftest.txt || rc=$?
           bash tools/release/gate-exit.sh "the summary's own planted cases" "$rc" /tmp/summary-selftest.txt
 
+      - name: Every repository this fleet publishes installers from
+        # One release list per repository, because two products do not publish from this one: REDLINE's desktop
+        # builds come from aethongroup/redline-downloads and MAJLIS's from aethongroup/majlis-desktop. Resolving
+        # them against this checkout's list made every one of their rows a permanent `missing`, which is this
+        # sweep's word for FAIL - a red on a product nobody measured.
+        #
+        # A repository that cannot be read is written as null, never as an empty list: an empty list reads as
+        # "this product publishes nothing", and the plan turns null into an unparsable row (could-not-run).
+        # Reading a PUBLIC repository needs no scope beyond this run's own token.
+        run: |
+          set -uo pipefail
+          mkdir -p /tmp/rels
+          echo '{' > /tmp/rels-map.json
+          first=1
+          for repo in aethongroup/aethon-desktop aethongroup/redline-downloads aethongroup/majlis-desktop; do
+            f="/tmp/rels/${repo//\//_}.json"
+            # --slurp so the file is one JSON document (an array of pages); without it gh concatenates arrays
+            # and the reader gets "extra data" rather than a release list.
+            if gh api --paginate --slurp "repos/$repo/releases?per_page=100" > "$f" 2>/tmp/rels.err; then
+              [ $first -eq 1 ] || echo ',' >> /tmp/rels-map.json; first=0
+              printf '"%s": %s' "$repo" "$(cat "$f")" >> /tmp/rels-map.json
+              echo "$repo: $(stat -c%s "$f") bytes"
+            else
+              echo "::warning::the release list for $repo could not be read: $(cat /tmp/rels.err)"
+              [ $first -eq 1 ] || echo ',' >> /tmp/rels-map.json; first=0
+              printf '"%s": null' "$repo" >> /tmp/rels-map.json
+            fi
+          done
+          echo '}' >> /tmp/rels-map.json
+          python3 -c "import json;m=json.load(open('/tmp/rels-map.json'));print('repos read:', ', '.join(k for k,v in m.items() if v is not None) or 'none');print('repos unreadable:', ', '.join(k for k,v in m.items() if v is None) or 'none')"
+
       - name: Resolve every declared product's newest published installer
         id: plan
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ONLY: ${{ inputs.only }}
           PLATFORM: ${{ inputs.platform }}
         run: |
           set -euo pipefail
-          # --slurp so the file is one JSON document (an array of pages); without it gh concatenates arrays and
-          # the reader gets "extra data" rather than a release list.
-          gh api --paginate --slurp "repos/${{ github.repository }}/releases?per_page=100" > /tmp/rels.json
-          echo "release list: $(stat -c%s /tmp/rels.json) bytes"
-          python3 tools/release/proof-sweep-plan.py --releases /tmp/rels.json \
+          python3 tools/release/proof-sweep-plan.py --releases-map /tmp/rels-map.json \
             --only "${ONLY:-}" --platform "${PLATFORM:-}" --out "$GITHUB_OUTPUT"
 
       - name: Say what this run will measure, before it measures it
@@ -95,7 +121,7 @@ jobs:
         run: |
           set -euo pipefail
           printf '%s' "$ROWS" > /tmp/rows.json
-          python3 tools/release/proof-sweep-plan.py --releases /tmp/rels.json --render /tmp/rows.json --markdown /tmp/plan-table.md > /dev/null
+          python3 tools/release/proof-sweep-plan.py --releases-map /tmp/rels-map.json --render /tmp/rows.json --markdown /tmp/plan-table.md > /dev/null
           cat /tmp/plan-table.md >> "$GITHUB_STEP_SUMMARY"
 
   mac:

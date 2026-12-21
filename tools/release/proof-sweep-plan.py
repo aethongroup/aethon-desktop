@@ -14,8 +14,14 @@ Three statuses per row, and they are not the same:
                 no digest) - nobody could look, so it is a could-not-measure and never a pass
 
 Usage:
-  gh api --paginate "repos/OWNER/REPO/releases?per_page=100" > /tmp/rels.json
-  python3 tools/release/proof-sweep-plan.py --releases /tmp/rels.json --out "$GITHUB_OUTPUT" [--only LUCID] [--platform mac]
+  gh api --paginate "repos/OWNER/REPO/releases?per_page=100" > /tmp/rels.json     # one repo (back-compat)
+  python3 tools/release/proof-sweep-plan.py --releases /tmp/rels.json --out "$GITHUB_OUTPUT"
+  python3 tools/release/proof-sweep-plan.py --releases-map /tmp/rels-map.json --out "$GITHUB_OUTPUT"
+
+  --releases-map takes one file holding {"owner/repo": <release list, or null if it could not be read>} for
+  every repository the fleet publishes from, because REDLINE publishes from aethongroup/redline-downloads and
+  MAJLIS from aethongroup/majlis-desktop: resolving them against this checkout's list would make every one of
+  their rows a permanent `missing`, which is the sweep's word for FAIL.
   python3 tools/release/proof-sweep-plan.py --self-test
 """
 import json
@@ -25,6 +31,9 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FAMILIES = os.path.join(HERE, 'proof-sweep-families.json')
+# A family with no `repo` publishes from this checkout's repository. Everything else names its own, and the
+# plan reads it against that repository's release list alone.
+DEFAULT_REPO = 'aethongroup/aethon-desktop'
 VERSION = re.compile(r'(\d+\.\d+\.\d+)')
 # Debian package names are lowercase and may carry dots and pluses; the version between underscores is not part
 # of it. Anything that does not look like that (PRISM-Linux-amd64-1.0.147.deb) gets no name, and the Linux leg
@@ -60,22 +69,35 @@ def pick_asset(release, ext, prefer=None):
     return assets[0] if assets else None
 
 
+def repo_of(product):
+    return product.get('repo') or DEFAULT_REPO
+
+
 def row(key, product, platform, status, why='', **facts):
     r = {'key': key, 'product': product, 'platform': platform, 'status': status, 'why': why}
     r.update({k: str(v) for k, v in facts.items()})
     return r
 
 
-def plan(releases, decl, only='', platform=''):
+def plan(rels_by_repo, decl, only='', platform=''):
     rows = []
     products = [p for p in decl['products'] if not only or p['label'].lower() == only.lower()]
     known_prefixes = [p['tag_prefix'] for p in decl['products']]
     ignored = decl.get('ignore_tag_prefixes', [])
     for p in products:
+        repo = repo_of(p)
+        releases = rels_by_repo.get(repo)
+        # None, not []: a repo whose list could not be read is a could-not-run. An empty list would read as
+        # "this product publishes nothing", which is a FAIL row on a product nobody measured.
+        unreadable = releases is None
         for plat in p['platforms']:
             if platform and plat != platform:
                 continue
             key = '%s-%s' % (p['label'].replace(' ', '-'), plat)
+            if unreadable:
+                rows.append(row(key, p['label'], plat, 'unparsable',
+                                'the release list for %s could not be read, so this product was not measured' % repo))
+                continue
             if plat == 'mac':
                 c = newest_with(releases, p['tag_prefix'], '.dmg')
                 if not c:
@@ -139,18 +161,24 @@ def plan(releases, decl, only='', platform=''):
                                 asset_sha256=digest(a)))
     # An installer nobody declares is the hole this list exists to close: a new product's desktop builds would
     # otherwise publish unproven, and no row would ever say so.
+    # An installer nobody declares is still the hole this list closes, and it has to be looked for in every
+    # repo the sweep reads, not only in the checkout's own. A repo that could not be read contributes nothing
+    # here: its rows already say unparsable, and inventing an undeclared finding from no list is worse.
     undeclared = {}
-    for r in releases:
-        for ext, plat in (('.dmg', 'mac'), ('.deb', 'linux'), ('.exe', 'windows')):
-            if any(a['name'].endswith(ext) for a in r['assets']) \
-                    and not any(r['tag_name'].startswith(p) for p in known_prefixes) \
-                    and not any(r['tag_name'].startswith(i) for i in ignored):
-                fam = re.split(r'-v[0-9]', r['tag_name'])[0]
-                u = undeclared.setdefault((fam, plat), {'newest': r['tag_name'], 'ext': ext, 'count': 0})
-                u['count'] += 1
-                if r['created_at'] > u.get('at', ''):
-                    u.update(newest=r['tag_name'], at=r['created_at'], ext=ext)
-                break
+    for repo, releases in rels_by_repo.items():
+        if releases is None:
+            continue
+        for r in releases:
+            for ext, plat in (('.dmg', 'mac'), ('.deb', 'linux'), ('.exe', 'windows')):
+                if any(a['name'].endswith(ext) for a in r['assets']) \
+                        and not any(r['tag_name'].startswith(p) for p in known_prefixes) \
+                        and not any(r['tag_name'].startswith(i) for i in ignored):
+                    fam = re.split(r'-v[0-9]', r['tag_name'])[0]
+                    u = undeclared.setdefault((fam, plat), {'newest': r['tag_name'], 'ext': ext, 'count': 0})
+                    u['count'] += 1
+                    if r['created_at'] > u.get('at', ''):
+                        u.update(newest=r['tag_name'], at=r['created_at'], ext=ext)
+                    break
     for (fam, plat), u in sorted(undeclared.items()):
         rows.append(row('undeclared-%s-%s' % (fam, plat), fam, plat, 'missing',
                         'this product publishes %d %s release(s), newest %s, and no product in tools/release/proof-sweep-families.json declares that tag prefix - so nobody proves its install' % (u['count'], u['ext'], u['newest'])))
@@ -183,8 +211,14 @@ def main():
             fh.write('\n%d row(s) resolved\n' % len(rows))
         return 0
     decl = json.load(open(FAMILIES))
-    rels = published(json.load(open(opt('--releases'))))
-    rows = plan(rels, decl, opt('--only'), opt('--platform'))
+    # Two accepted shapes, so the workflow can pass one file per repo: a map {"owner/repo": <release list or
+    # null>} with --releases-map, or the single list the sweep used before, with --releases (back-compat).
+    if opt('--releases-map'):
+        raw = json.load(open(opt('--releases-map')))
+        rels_by_repo = {k: (published(v) if v is not None else None) for k, v in raw.items()}
+    else:
+        rels_by_repo = {DEFAULT_REPO: published(json.load(open(opt('--releases'))))}
+    rows = plan(rels_by_repo, decl, opt('--only'), opt('--platform'))
     out = opt('--out')
     if out:
         with open(out, 'a') as fh:
@@ -220,7 +254,7 @@ def selftest():
         rel('aaa-desktop-v1.2.4', '2026-12-02T00:00:00Z', ['AAA-1.2.4-x64.dmg', 'AAA-1.2.4-arm64.dmg', 'aaa_1.2.4_amd64.deb', 'AAA-Setup-1.2.4.exe']),
         rel('bbb-v9.9.9', '2026-12-03T00:00:00Z', ['BBB-unversioned.dmg']),
     ]
-    rows = plan(rels, decl)
+    rows = plan({DEFAULT_REPO: rels}, decl)
     by = {r['key']: r for r in rows}
     fails = []
     CASES = [0]
@@ -237,20 +271,42 @@ def selftest():
     want(by['AAA-windows']['asset_url'].endswith('AAA-Setup-1.2.4.exe'), 'the Windows row points at the newest installer')
     want(by['BBB-mac']['status'] == 'unparsable', 'an asset with no version in its name is could-not-measure, never a pass')
     want('no version' in by['BBB-mac']['why'], 'and it says why')
-    rows2 = plan(rels + [rel('ccc-v1.0.0', '2026-12-04T00:00:00Z', ['CCC-1.0.0-x64.dmg'])], decl)
+    rows2 = plan({DEFAULT_REPO: rels + [rel('ccc-v1.0.0', '2026-12-04T00:00:00Z', ['CCC-1.0.0-x64.dmg'])]}, decl)
     undeclared = [r for r in rows2 if r['key'].startswith('undeclared-')]
     want(len(undeclared) == 1 and 'nobody proves it' in undeclared[0]['why'], 'an installer for a product nobody declared is a row, not a silence')
-    rows3 = plan([r for r in rels if '1.2.4' not in r['tag_name']], decl)
+    rows3 = plan({DEFAULT_REPO: [r for r in rels if '1.2.4' not in r['tag_name']]}, decl)
     b3 = {r['key']: r for r in rows3}
     want(b3['AAA-linux']['status'] == 'unparsable' and 'no older build' in b3['AAA-linux']['why'], 'one published package is not a pair')
-    rows4 = plan([rel('aaa-desktop-v1.2.4', '2026-12-02T00:00:00Z', ['AAA-1.2.4-x64.dmg'])], decl)
+    rows4 = plan({DEFAULT_REPO: [rel('aaa-desktop-v1.2.4', '2026-12-02T00:00:00Z', ['AAA-1.2.4-x64.dmg'])]}, decl)
     b4 = {r['key']: r for r in rows4}
     want(b4['AAA-linux']['status'] == 'missing' and 'declares a Linux build' in b4['AAA-linux']['why'], 'a declared platform with no asset is a failure with a reason')
     noDigest = [rel('aaa-desktop-v1.2.4', '2026-12-02T00:00:00Z', ['AAA-1.2.4-x64.dmg', 'aaa_1.2.4_amd64.deb', 'aaa_1.2.3_amd64.deb', 'AAA-Setup-1.2.4.exe'])]
     for r in noDigest[0]['assets']:
         r['digest'] = None
-    b5 = {r['key']: r for r in plan(noDigest, decl)}
+    b5 = {r['key']: r for r in plan({DEFAULT_REPO: noDigest}, decl)}
     want(b5['AAA-mac']['status'] == 'unparsable' and 'no sha256' in b5['AAA-mac']['why'], 'a release with no digest is could-not-measure, because the proof refuses unverified bytes')
+    # A repo the sweep could not read is not a product that failed. Both halves are asserted here, because
+    # the whole value of the distinction is that the two are told apart by the caller's exit code.
+    unread = {r['key']: r for r in plan({}, decl)}
+    want(all(r['status'] == 'unparsable' for r in unread.values()),
+         'a repo missing from the map makes every platform of every family unparsable, not missing')
+    want('could not be read' in unread['AAA-mac']['why'] and DEFAULT_REPO in unread['AAA-mac']['why'],
+         'and the row names the repository whose list was not read')
+    present = {r['key']: r for r in plan({DEFAULT_REPO: [rel('aaa-desktop-v1.2.4', '2026-12-02T00:00:00Z', ['aaa_1.2.4_amd64.deb', 'aaa_1.2.3_amd64.deb', 'AAA-Setup-1.2.4.exe'])]}, decl)}
+    want(present['AAA-mac']['status'] == 'missing' and unread['AAA-mac']['status'] == 'unparsable',
+         'a list that WAS read and carries no dmg is a real failure, which is a different word from could-not-read')
+    # Each family resolves against its own repository's list, so a tag that exists only in the other repo
+    # cannot satisfy it. This is the bug that would have made MAJLIS's bare "v" prefix match every product.
+    two = {'aethongroup/aaa-repo': [rel('aaa-desktop-v1.2.4', '2026-12-02T00:00:00Z', ['AAA-1.2.4-x64.dmg', 'aaa_1.2.4_amd64.deb', 'aaa_1.2.3_amd64.deb', 'AAA-Setup-1.2.4.exe'])],
+           'aethongroup/bbb-repo': [rel('v9.9.9', '2026-12-03T00:00:00Z', ['BBB-9.9.9-x64.dmg'])]}
+    two_decl = {'products': [{'label': 'AAA', 'repo': 'aethongroup/aaa-repo', 'tag_prefix': 'aaa-', 'platforms': ['mac']},
+                             {'label': 'BBB', 'repo': 'aethongroup/bbb-repo', 'tag_prefix': 'v', 'platforms': ['mac']}],
+                'android': []}
+    b6 = {r['key']: r for r in plan(two, two_decl)}
+    want(b6['AAA-mac']['status'] == 'dispatch' and b6['AAA-mac']['asset'] == 'AAA-1.2.4-x64.dmg',
+         'a family is resolved against its own repository, and the other repo\'s releases are not candidates')
+    want(b6['BBB-mac']['status'] == 'dispatch' and b6['BBB-mac']['asset'] == 'BBB-9.9.9-x64.dmg',
+         'a bare "v" prefix is safe when the list it reads holds only that repository\'s releases')
     if fails:
         print('SELF-TEST FAIL: %d case(s)' % len(fails))
         return 1
