@@ -1,9 +1,9 @@
 {
   "source_repository": "aethongroup/almahdy",
-  "source_commit": "24e2bdfaa7bf2a4e6c8081d02c6741cefce672a4",
-  "source_commit_date": "2026-12-21T18:59:43+02:00",
-  "source_commit_subject": "1.0.45: اللي اتغير - السطر اللي الصنف بتاعه مش مقروء مابقاش ينزل بيع فاضي",
-  "copied_at": "2026-12-21T18:59:54+02:00",
+  "source_commit": "1245a47dc106abc60fb5c2f4cf6327965b171557",
+  "source_commit_date": "2026-12-21T19:00:05+02:00",
+  "source_commit_subject": "harness/opening-timing.mjs: the page's own opening timeline, in a browser with the CPU throttled",
+  "copied_at": "2026-12-21T19:00:07+02:00",
   "copied_by": "Instinct, the APK and wrapper builds lane, at the main agent's instruction and without publishing",
   "excluded": [
     ".git",
