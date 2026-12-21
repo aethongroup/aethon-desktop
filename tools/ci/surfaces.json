@@ -110,8 +110,10 @@
       "vendored": true,
       "source_repo": "aethongroup/almahdy",
       "not_on_this_account": true,
-      "note": "the product is vendored into aethon-desktop at almahdy-store-src and deployed by almahdy-site-deploy.yml here, which writes the record line into this repository (changed 2026-12-16, was aethongroup/almahdy with no workflow). The host is still not one of the ten projects on the account CF_API_TOKEN reads - measured 2026-12-15 - so this check cannot see its deployments until that account has a token here",
-      "doc": "https://almahdy-store.pages.dev/version.json"
+      "note": "the product is vendored into aethon-desktop at almahdy-store-src and deployed by almahdy-site-deploy.yml here, which writes the record line into this repository (changed 2026-12-16, was aethongroup/almahdy with no workflow). The host is still not one of the ten projects on the account CF_API_TOKEN reads - measured 2026-12-15 - so this check cannot see its deployments until that account has a token here Its deploys are published by hand from almahly main (the release lane runs wrangler itself and writes the record line after the fact), so the line names a local deploy rather than a run - a state that is owned here and dated, not a pass: 2026-12-21.",
+      "doc": "https://almahdy-store.pages.dev/version.json",
+      "cnr_owner": "Instinct task agent (Al-Mahdi lane)",
+      "cnr_until": "2027-01-07"
     },
     {
       "surface": "orion-2t5",
