@@ -3318,8 +3318,23 @@ if [ -n "${MARK_AT:-}" ] && [ -n "${SPLASH_REL_AT:-}" ]; then
     row FAIL "$(inp "opening:read")" "the platform splash was released ${OPEN_GAP} ms after the app drew its own opening mark, past the ${OPEN_CEILING_MS} ms ceiling (${OPEN_CEILING_READINGS} reading(s): ${OPEN_CEILING_WHERE}). The fault this row exists for is the splash OUTLIVING the app's paint, and this is it: the app's own opening was on screen and the platform's was still over it. Device ${DEVICE_MODEL:-unread}, API $(device_sdk), page ${PAGE_BUILD:-unread}, app-mode ${MARK_MODE:-unread}"
   fi
 else
-  echo "opening: not measured from inside this launch (mark at=${MARK_AT:-none}, release at=${SPLASH_REL_AT:-none})"
-  row COULD-NOT-MEASURE "$(inp "opening:refused")" "the app wrote no opening mark line on this launch (mark at=${MARK_AT:-none}, release at=${SPLASH_REL_AT:-none}), so the opening was not measured from inside. The marker ships in 1.0.31 and a build without it cannot answer this row; this is not a pass and not a finding about the app. Device ${DEVICE_MODEL:-unread}, API $(device_sdk), page ${PAGE_BUILD:-unread}, app-mode ${MARK_MODE:-unread}"
+  # Two different states wore one sentence here. Run 50838216243 printed "a build without the marker cannot answer
+  # this row" while the log carried "probe=openmark dropped at=1131 reason=wrapper-visual-state": the page had
+  # deliberately not drawn its own mark because the wrapper was already visual, so the bridge's markPainted was
+  # never called and no "mark:" line could exist. The marker is in the build; the launch did not need it.
+  OPR=$(python3 almahdy-android-src/gate/opening-refused.py /tmp/almahdy-cold-log.txt 2>&1 || true)
+  case "$OPR" in
+    dropped*)
+      OP_AT=$(printf '%s' "$OPR" | cut -d' ' -f2)
+      OP_WHY=$(printf '%s' "$OPR" | cut -d' ' -f3)
+      echo "opening: the page dropped its own opening mark at ${OP_AT} (reason ${OP_WHY}), so this launch has no app mark to compare the reveal against"
+      row COULD-NOT-MEASURE "$(inp "opening:refused")" "the page dropped its own opening mark at ${OP_AT} ms with reason ${OP_WHY} instead of painting it, so this launch has no app mark for the reveal to be compared against. That is what a launch looks like when the wrapper is already visual and the page does not draw a second cover over it - not a build without the marker. Nothing about the opening is judged here. Device ${DEVICE_MODEL:-unread}, API $(device_sdk), page ${PAGE_BUILD:-unread}, app-mode ${MARK_MODE:-unread}"
+      ;;
+    *)
+      echo "opening: not measured from inside this launch (mark at=${MARK_AT:-none}, release at=${SPLASH_REL_AT:-none}, page marker: ${OPR})"
+      row COULD-NOT-MEASURE "$(inp "opening:refused")" "the app wrote no opening mark line on this launch (mark at=${MARK_AT:-none}, release at=${SPLASH_REL_AT:-none}, and the page's own marker read ${OPR}), so the opening was not measured from inside. This is not a pass and not a finding about the app. Device ${DEVICE_MODEL:-unread}, API $(device_sdk), page ${PAGE_BUILD:-unread}, app-mode ${MARK_MODE:-unread}"
+      ;;
+  esac
 fi
 
 if grep -q "com.aethon.almahdy" /tmp/almahdy-crash.txt 2>/dev/null; then
