@@ -201,10 +201,15 @@ async function updateCheck() {
         identUpdateLog('the feed row carries no sha256, so the bytes were not checked');
       }
       if (process.platform === 'win32') {
-        /* /S, not an empty argument list. Without it the NSIS installer opens its own window and waits
-           for a person: on run 50755988683 IDENT downloaded 2.2.70, matched its sha256, handed it over -
-           and was still 2.2.69 ten minutes later, because nothing ever pressed the installer. */
-        spawn(dest, ['/S'], { detached: true, stdio: 'ignore' }).unref();
+        /* /S --updated, not /S alone and not an empty argument list. /S is what stops the NSIS installer
+           opening its own window and waiting for a person: on run 50755988683 IDENT downloaded 2.2.70,
+           matched its sha256, handed it over - and was still 2.2.69 ten minutes later, because nothing ever
+           pressed the installer. --updated is the other half: it is the flag electron-builder's installer
+           passes to the build it just installed so the app knows it was updated rather than started fresh,
+           and a shell that omits it installs a build that cannot tell. FORGE carried the same omission and
+           was fixed in forge-desk-src/main.js on 2026-12-21; this is the same one-line change in the other
+           shell that had it, not a second idea. */
+        spawn(dest, ['/S', '--updated'], { detached: true, stdio: 'ignore' }).unref();
         identUpdateLog('verified; handing the install to a detached command with /S and quitting');
         setTimeout(() => app.quit(), 1200);
         return { ok: true, restarting: true };
