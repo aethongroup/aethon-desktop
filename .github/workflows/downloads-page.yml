@@ -1060,8 +1060,20 @@ jobs:
           # a repository that is not public, and there should be a reason for each one.
           RULES=$(grep -cE '^/(dl|latest)/[a-z0-9-]+/[a-z-]+ https://github\.com/aethongroup/[^ ]*/releases/download/' downloads/_redirects || true)
           DOORS=$(grep -cE '^/(dl|latest)/[a-z0-9-]+/[a-z-]+ https://datum-dl\.pages\.dev/gh/' downloads/_redirects || true)
-          echo "redirect rules naming a release asset: $RULES; through the /gh/ door: $DOORS"
-          test "$RULES" -ge 40 || { echo "FAIL: only $RULES redirect rule(s) name a release asset, so the download paths a person uses would depend on the router again"; exit 1; }
+          echo "redirect rules naming a release asset: $RULES; through the /gh/ door: $DOORS (printed for the record)"
+          # THE COUNT WAS A PROXY AND THE PROXY EXPIRED. "At least 40 rules name a release asset" stood for
+          # "the links a person clicks land on files". Since 2026-12-22 the table carries no per-pair rule at
+          # all: the pairs resolve through one /dl/* catch-all onto the Worker, which answers 90 of 90 (measured
+          # 00:23 that night, final URL recorded for each), because a table that grows one entry per product
+          # reached 106 entries and stopped applying everything past the 100th. So the count would now be 0 and
+          # this step would fail on a table that is right.
+          #
+          # The thing the count stood for is asserted instead, and it is stronger: every pair the feed names
+          # must RESOLVE - by an explicit rule naming its own release asset, or through the catch-all with the
+          # path preserved - and anything that resolves to the site's own page or its 404 is the red. The
+          # resolution is printed per pair, so a reader sees which mechanism answers each one.
+          node tools/release/check-dl-rules.mjs --self-test
+          node tools/release/check-dl-rules.mjs --tree downloads
           # Counted on its own, because the line above cannot see this family at all: a /latest rule names
           # the release asset on github.com, not the Worker's /gh/ route, so it never matches that pattern.
           # On 2026-12-11 the family went to zero and this step printed "94 redirect rules" and passed:

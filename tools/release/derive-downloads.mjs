@@ -214,6 +214,26 @@ const EMIT_ROLLUPS = false;
    probe caught /dl/orion/android answering 404. A per-product /latest line would beat the splat,
    which is why dl-route-watch refuses to see one. */
 const EMIT_PER_PRODUCT_LATEST = false;
+/* THE TABLE IS SMALL ON PURPOSE, AND THE PAIRS GO THROUGH THE CATCH-ALL.
+ *
+ * A per-pair /dl rule was written for every pair the feed serves, on the reasoning that a click should not
+ * reach a Function. On 2026-12-21 that cost four downloads: the table reached 106 entries and every entry
+ * past the 100th stopped being applied. Measured that night by publishing the exact uploaded file to a
+ * scratch project - entries 99 and 100 answered 302 and 101 through 104 did not, on a different project with
+ * the same file, while uniform tables of 106 rules (internal targets, external targets, with and without a
+ * splat) applied in full. So the boundary follows the table's shape, not the host, and it is not a count this
+ * file can reason about: the smallest table that lost anything was 106 and nothing smaller ever has.
+ *
+ * The Worker answers all 90 pairs - measured 2026-12-22 00:23, 90 of 90 answered 302 with the final URL
+ * recorded for each - so the per-pair rules duplicated a table that already works, and the duplication is
+ * what grew past the boundary. With no pair rules the table is about sixteen entries and the boundary cannot
+ * be reached by adding a product.
+ *
+ * What this trades: one Function invocation per download click, for links only. What it keeps: the ORION ISO
+ * parts, which still get their own rules above the catch-all, because an ISO is the largest thing we ship and
+ * a download that reaches a Function is a download that can be throttled.
+ */
+const EMIT_PAIR_RULES = false;
 
 /* The rule budget is enforced where the deployed table is written - tools/release/mirror-version-redirects.mjs
    drops the per-product /latest lines and adds the splat, so that file is the one that knows the final
@@ -4692,7 +4712,7 @@ for (const product of Object.keys(PRODUCTS)) {
        Function in the path of a click and took the download down with the daily allowance. The budget was
        miscounted (2,000 static redirects, 100 dynamic; the hundred was the dynamic family), so there is no
        reason to leave a person's download to the router. */
-    lines.push(`/dl/${product}/${os} ${directHref(PRODUCTS[product].repo || REPO_DEFAULT, r.tag, r.file, r) || r.url} 302`);
+    if (EMIT_PAIR_RULES) lines.push(`/dl/${product}/${os} ${directHref(PRODUCTS[product].repo || REPO_DEFAULT, r.tag, r.file, r) || r.url} 302`);
     const lt = latestRuleTarget(PRODUCTS[product].repo || REPO_DEFAULT, r);
     if (lt && !boundTarget(lt)) throw new Error('refusing to write a /latest rule for ' + product + '/' + os + ': ' + lt + ' does not name the release that carries the file');
     if (EMIT_PER_PRODUCT_LATEST && lt) lines.push(`/latest/${product}/${os} ${lt} 302`);
@@ -5536,7 +5556,7 @@ const doorLine = (line) => line;
  * still refuses an address that does not name the release carrying the file - the same refusal the loop
  * above makes, so a carried row cannot put a path to nowhere in the table.
  */
-{
+if (EMIT_PAIR_RULES) {
   const haveRule = new Set();
   for (const l of lines) {
     const m = /^\/dl\/([^/*]+)\/([^/*]+)\s/.exec(l);
