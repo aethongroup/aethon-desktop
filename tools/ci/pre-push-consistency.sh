@@ -160,6 +160,14 @@ workflow-shell: every shell block a workflow runs parses|python3 tools/ci/lint-w
 # this one asks the question underneath all of them, of every file, and it is the cheapest: 392 files in
 # about eight seconds, no network, node's own parser.
 parses: every .mjs and .js under tools/ is a module node can load|bash tools/ci/node-check-all.sh|tools/
+# A DERIVED TREE IS REGENERATED IN THE BUILD OR THE BUILD FAILS. On 2026-12-21 the ident commit changed the
+# console and did not regenerate the page that ships inside the APK, and the whole tree was red until a
+# person read "Run node tools/release/build-phone-page.mjs" out of a deploy failure. The same class as the
+# vendored ORION copies: a copy that can drift from its source without anyone noticing. The check exists in
+# the build; this puts it in front of the push, where the fix is a command rather than a failed deploy.
+# The console is built first because the desk page is derived from ident-console/dist - without that the
+# check false-reds on a clone that has never built it, and a rule that cries wolf gets bypassed.
+derived-copies: every generated copy is the one its own source builds now|(cd ident-console && node build.mjs >/dev/null && cd .. && node tools/release/generated-copies.mjs)|ident-web/ ident-console/ android/sentrix/ sentrix-desk-src/ tools/release/
 RULES
 }
 
