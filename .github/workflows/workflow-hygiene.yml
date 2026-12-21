@@ -165,6 +165,10 @@ jobs:
         # The cases come first: a guard whose refusals have never been seen to fire is a guard nobody knows.
         if: always()
         run: node tests/check-pin-wiring-cases.mjs
+      - name: The refusal reader is not fooled by a script echo
+        # A passing step whose script mentions a refusal must name nothing, and a real refusal must survive the
+        # strip. The gate that consumes this puts a person's name on each file, so both directions are planted.
+        run: node tests/log-refusals-cases.mjs
       - name: Every keystore-restoring workflow pins its certificate after its build
         run: bash tools/release/check-pin-wiring.sh
 

@@ -216,9 +216,11 @@ jobs:
             # and the ones other lanes left red, and a receipt for a file that is not refused is a false red with a
             # person's name on it. Only a line a check refused on names a defect, so the refusal word has to be in
             # front of the path, and the first segment has to be a directory this repo's checks read.
-            grep -aoE '(FAIL|COULD-NOT-RUN|CANNOT MEASURE|COULD NOT LOOK)[: ]+(tools|tests|gate-common|\.github)/[A-Za-z0-9_./-]+\.(sh|yml|mjs|js|py)' /tmp/failed.log \
-              | sed -E 's/^(FAIL|COULD-NOT-RUN|CANNOT MEASURE|COULD NOT LOOK)[: ]+//' \
-              | sort -u > /tmp/files.txt || true
+            # Read through tools/ci/log-refusals.sh, which drops the platform's script-echo blocks first. This
+            # log carries every step's script (##[group]Run ... ##[endgroup]), so a script line that mentions a
+            # refusal - an echo, a comment, a grep pattern - reads exactly like a refusal, and this gate puts a
+            # person's name on every file it names. The reader states how many echo blocks it dropped.
+            bash tools/ci/log-refusals.sh /tmp/failed.log > /tmp/files.txt || true
           else
             echo "note: no failed job's log could be read for run $RUN, so the receipt falls back to one issue per check"
             : > /tmp/files.txt
