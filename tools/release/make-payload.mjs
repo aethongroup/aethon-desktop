@@ -494,7 +494,17 @@ const manifest = {
   // Which page this payload packed, answerable from the artifact alone: the commit the tree came from and
   // the digest of that tree. A payload that cannot say which page it carries is a payload nobody can
   // compare against a served site.
-  source_tree: (CFG.web && CFG.web.from) ? { repo: CFG.web.from.repo, ref: CFG.web.from.ref || 'main', path: CFG.web.from.path } : null,
+  /* A PRODUCT WHOSE PAGE LIVES IN ITS OWN DESKTOP SOURCE STILL HAS A SOURCE TREE. This was null for every
+     such product, so prism-payload-v2714's manifest could not say which commit its bytes came from - the
+     provenance rule this repository has been paying for all night, missing from the document that exists to
+     answer it. When the page is packed from this repository, the commit is the one the pack ran on, and it
+     is read from the job's own environment rather than typed. A local pack with no job behind it stays null:
+     a commit nobody can name is not one to invent. */
+  source_tree: (CFG.web && CFG.web.from)
+    ? { repo: CFG.web.from.repo, ref: CFG.web.from.ref || 'main', path: CFG.web.from.path }
+    : (process.env.GITHUB_SHA
+        ? { repo: process.env.GITHUB_REPOSITORY || 'aethongroup/aethon-desktop', ref: process.env.GITHUB_SHA, path: (CFG.web && CFG.web.dir) || null }
+        : null),
   page_commit: pageCommit,
   page_digest: pageDigest,
   assets,
