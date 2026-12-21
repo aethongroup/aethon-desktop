@@ -635,6 +635,21 @@ jobs:
           if [ "$ANDROID_RESULT" = "success" ]; then
             test -n "$(ls -1 artifacts/*.apk 2>/dev/null)" || { echo "The android leg ran and left no phone package; not publishing." >&2; exit 1; }
             echo "android leg ran: the release carries the APK"
+            # AND THE PACKAGE MUST BE ABLE TO NAME ITS OWN BUILD. The published hub APK (1.1.20) carries no
+            # assets/version.json - the lane writes one into public/, and it never reached the package - so
+            # nothing could prove what it was built from (audit 2026-12-21, the only NO-DOCUMENT row in the
+            # fleet). A package that cannot name its build is not published again: this refuses here, in the
+            # job that publishes, rather than in a report somebody reads the next morning.
+            for a in artifacts/*.apk; do
+              rc=0
+              python3 tools/release/apk-identity-schema.py --apk "$a" > /tmp/hub-identity.txt 2>&1 || rc=$?
+              cat /tmp/hub-identity.txt
+              if [ "$rc" != "0" ]; then
+                echo "FAIL: $a cannot name its own build, so this release is not published. The schema is tools/release/APK-IDENTITY-SCHEMA.md: assets/version.json with product, version, build, commit, payload." >&2
+                exit 1
+              fi
+            done
+            echo "the phone package names its own build"
           else
             echo "android leg did not run in this workflow ($ANDROID_RESULT): the release carries the three desktop files and its body says the phone package comes from a dispatch on main"
           fi
