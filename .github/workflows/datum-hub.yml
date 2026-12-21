@@ -249,9 +249,13 @@ jobs:
           test -n "$(ls -1 dist/*.exe 2>/dev/null)" || { echo "No Windows installer was built." >&2; exit 1; }
           # Same check as Linux, against the tree electron-builder packed before it wrapped it in NSIS.
           test -f dist/win-unpacked/resources/app.asar || { echo "FAIL: no unpacked tree to read the package from." >&2; exit 1; }
-          npx asar list dist/win-unpacked/resources/app.asar | grep -qx '/ui/build-identity.json' \
+          # asar list prints the separator of the platform it runs on, so on Windows the same entry reads
+          # \ui\build-identity.json and a grep for the POSIX form finds nothing. Normalising the separator
+          # cannot pass a package that lacks the file - it only stops the check from calling a correct
+          # package wrong, which it did on run 50816814210 while the Linux leg, same files config, passed.
+          npx asar list dist/win-unpacked/resources/app.asar | tr '\\' '/' | grep -qx '/ui/build-identity.json' \
             || { echo "FAIL: the Windows package carries no ui/build-identity.json, so an installed copy cannot say which build it is." >&2; exit 1; }
-          npx asar list dist/win-unpacked/resources/app.asar | grep -qx '/ui/version.json' \
+          npx asar list dist/win-unpacked/resources/app.asar | tr '\\' '/' | grep -qx '/ui/version.json' \
             || { echo "FAIL: the Windows package carries no ui/version.json." >&2; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
