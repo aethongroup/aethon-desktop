@@ -1,0 +1,41 @@
+{
+  "_note": "Replacements that have already happened, recorded so the gate prints them instead of staying red about a finished event. An entry covers one event on one date: it matches only the exact bytes it records as 'now', so a second change under the same tag is a new replacement with no exemption and stays red. Read by tools/release/replaced-exemptions.mjs, which derive-downloads.mjs uses when --strict-replaced is passed.",
+  "events": [
+    {
+      "product": "hub",
+      "os": "windows",
+      "tag": "hub-v1.1.20",
+      "date": "2026-12-21",
+      "why": "the hub release job attached with gh release upload --clobber when the tag already existed, and a republish at 1.1.20 rebuilt the artifact. The upload refuses an existing tag since aethon-desktop 18610fe85, so this cannot recur; the first file is gone and nothing can restore it",
+      "was": { "size": 87569589, "sha256": "0f72942907bfedb772052f1911e6d19b14d457814faa9793cf46cab0f7bf2efd" },
+      "now": { "size": 87569785, "sha256": "7494a061eb06ea68b7a6d14a86bcf08ac389fdaf9df53d83b6600ecc9bbd59ad" }
+    },
+    {
+      "product": "hub",
+      "os": "linux",
+      "tag": "hub-v1.1.20",
+      "date": "2026-12-21",
+      "why": "same republish as hub/windows: the clobbering upload replaced the AppImage under an existing tag. The upload refuses an existing tag since aethon-desktop 18610fe85",
+      "was": { "size": 108331029, "sha256": "3b74377840efec5272203d3fc9b7d5689a43059cd1e9724b9da7b05b900d56f7" },
+      "now": { "size": 108335130, "sha256": "78e2cdba64777da3dfdb4dcf50ba83097327cd4481590b90a72c28e96e085322" }
+    },
+    {
+      "product": "hub",
+      "os": "linux-deb",
+      "tag": "hub-v1.1.20",
+      "date": "2026-12-21",
+      "why": "same republish as hub/windows: the clobbering upload replaced the deb under an existing tag. The upload refuses an existing tag since aethon-desktop 18610fe85",
+      "was": { "size": 106361944, "sha256": "1bbb1fe1d055da5479131cb5b86bf9cfa7d78ad9c4456d2b607d948e3f85df1c" },
+      "now": { "size": 106361086, "sha256": "36e4da77a224a60562a22b2645f1b63baea827a8cafe4ff04b2cf947ea5b46d6" }
+    },
+    {
+      "product": "hub",
+      "os": "android",
+      "tag": "hub-v1.1.20",
+      "date": "2026-12-21",
+      "why": "same republish as hub/windows: the clobbering upload replaced the APK under an existing tag. The upload refuses an existing tag since aethon-desktop 18610fe85, and 1.1.21 carries this APK under a name of its own",
+      "was": { "size": 3102328, "sha256": "a605b9b9bd90146f4b1860775b3d1c74b339e4f9d2b3beb66d9419a24a642652" },
+      "now": { "size": 3102913, "sha256": "0a9acd9cbcc0dcb3e1a6e5da03cfddaf9e0148d978b61c91f98e01e0f903cac7" }
+    }
+  ]
+}

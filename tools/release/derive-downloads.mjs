@@ -63,6 +63,7 @@ const FETCH_MS = Number(process.env.FETCH_MS || 30000);
 import { duplicateNames, summaryLine, writeFeedPair, carryForwardDuplicates } from './duplicate-names.mjs';
 import { HELD_DL_PATHS as HELD_DL_LIST } from './held-dl-paths.mjs';
 import { depthFromTreeDir, effectiveFullRead } from './depth-from-tree.mjs';
+import { loadEvents as loadReplacedEvents, classify as classifyReplaced, describeEvent as describeReplacedEvent } from './replaced-exemptions.mjs';
 import { ISO_PARTS, partUrl } from './iso-parts.mjs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
@@ -2441,6 +2442,14 @@ if (orderReport && orderReport.kept) {
     }
   }
 }
+/* EVERY RECORDED REPLACEMENT PRINTS ON EVERY RUN, raised by this comparison or not. A replacement that
+   has already happened is a historical fact nobody can undo, and a gate that stays red about a finished
+   event is how people learn to read past red - while a gate that goes quiet about it is how the fact gets
+   lost. So it is printed, and it does not colour the run. The rule, and what an entry must say, is in
+   tools/release/replaced-exemptions.mjs; the events themselves are in replaced-asset-events.json. */
+const replacedEvents = loadReplacedEvents();
+for (const e of replacedEvents) console.log('recorded replacement: ' + describeReplacedEvent(e));
+
 if (orderReport && orderReport.replaced.length) {
   /* Rule B used to exit here with no output, and that is what froze the whole download feed on 9 Dec:
      one asset whose bytes changed under its tag (lucid-web-vf1764be, 3260152 bytes became 3260295)
@@ -2449,15 +2458,22 @@ if (orderReport && orderReport.replaced.length) {
      every route kept answering with the build before them. A guard that fails closed on a shared input
      makes one bad tag an outage for eight products. So it names the change and lets the rest publish;
      --strict-replaced keeps the old whole-feed refusal for a publish that should stop on it. */
-  if (process.argv.includes('--strict-replaced')) {
-    console.error('FAIL: an asset changed under a tag that already exists, so every recorded hash pointing at it is now wrong:');
-    for (const x of orderReport.replaced) {
-      console.error(`  ${x.product}/${x.os} ${x.tag}: was ${x.was.size} bytes / ${x.was.sha256}, now ${x.now.size} bytes / ${x.now.sha256}`);
-    }
-    console.error('  a new name needs a new tag; publish it under one rather than replacing the bytes underneath the old one. (--strict-replaced was passed)');
-    process.exit(1);
+  const { exempt, unexplained } = classifyReplaced(orderReport.replaced, replacedEvents);
+  for (const x of exempt) {
+    console.log(`EXEMPT: ${x.product}/${x.os} ${x.tag} is now ${x.now.size} bytes / ${x.now.sha256}, which is the replacement recorded on ${x.event.date} - not a defect, and a second change under this tag would be.`);
   }
-  for (const x of orderReport.replaced) {
+  if (process.argv.includes('--strict-replaced')) {
+    if (unexplained.length) {
+      console.error('FAIL: an asset changed under a tag that already exists, so every recorded hash pointing at it is now wrong:');
+      for (const x of unexplained) {
+        console.error(`  ${x.product}/${x.os} ${x.tag}: was ${x.was.size} bytes / ${x.was.sha256}, now ${x.now.size} bytes / ${x.now.sha256}`);
+      }
+      console.error('  a new name needs a new tag; publish it under one rather than replacing the bytes underneath the old one. (--strict-replaced was passed)');
+      process.exit(1);
+    }
+    console.log(`no unexplained replacement: ${exempt.length} change(s) match a recorded event and ${replacedEvents.length} event(s) are recorded in replaced-asset-events.json`);
+  }
+  for (const x of unexplained) {
     console.error(`WARN: the bytes under ${x.product}/${x.os} ${x.tag} changed since the previous feed (was ${x.was.size} bytes / ${x.was.sha256}, now ${x.now.size} bytes / ${x.now.sha256}); the row publishes the file that is there with the hash that is there, and records the change as assetChanged`);
   }
 }
