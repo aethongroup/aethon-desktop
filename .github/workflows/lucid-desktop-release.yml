@@ -59,6 +59,25 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # A workflow input that takes a commit refuses anything that is not one, before it reaches checkout.
+      # Measured 2026-12-21: source_sha was dispatched as 376a39bb (8 characters), all three legs died in the
+      # shared checkout with "A branch or tag with the name '376a39bb' could not be found", and that message
+      # sends a reader looking for a missing ref when the fault is a truncated string. An instrument should
+      # say what it could not do in terms of the thing it was given.
+      - name: The source commit is a full 40-character sha
+        env:
+          SRC: ${{ inputs.source_sha }}
+        run: |
+          set -e
+          case "$SRC" in
+            *[!0-9a-f]*) echo "FAIL: source_sha must be a full 40-character lowercase hex commit, got '$SRC' (contains characters that are not hex)"; exit 1;;
+          esac
+          if [ "${#SRC}" != "40" ]; then
+            echo "FAIL: source_sha must be a full 40-character commit, got ${#SRC} characters ('$SRC'). A short sha reaches actions/checkout as a ref name and fails there with 'a branch or tag with the name ... could not be found', which names the symptom instead of the fault."
+            exit 1
+          fi
+          echo "source_sha is a full commit: $SRC"
+
       - name: The tag this dispatch is about to cut is empty
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}

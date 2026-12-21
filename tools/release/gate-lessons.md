@@ -4432,3 +4432,18 @@ says nothing about which build it is. A page that disagrees with its own record 
 to contradict it. ORBIT and IDENT both put the build in a meta tag on the served document; ALMAHDY should too, in
 its own source repository - never in the vendored copy, because the vendor check asserts that copy is the source's
 tree and a local edit there makes the gate measure our divergence instead of the product.
+
+## A short sha is not a commit, and checkout says the wrong thing about it
+
+2026-12-21: LUCID's desktop cut was dispatched with `source_sha: 376a39bb`, eight characters. All three legs
+died in the shared `actions/checkout`, which was handed the string as a ref:
+
+    ##[error]A branch or tag with the name '376a39bb' could not be found
+
+That message names a missing ref. The fault was a truncated commit, and the reader it sends looking for a branch
+is looking in the wrong place - three legs failing together should have been the clue that the break was in the
+step they share, not in any build.
+
+The rule: a workflow input that takes a commit validates it before it reaches anything else - forty lowercase hex
+characters, or a refusal that names what it was given ("got 8 characters"). An instrument should say what it could
+not do in terms of the thing it was handed, not in terms of what it did next.
