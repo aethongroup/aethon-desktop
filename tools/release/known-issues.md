@@ -3,6 +3,37 @@
 Product defects that are not release blockers. Each one names what was observed, how, and what is
 still unknown, so a later cut can pick it up without re-deriving it.
 
+## EON's web zip is published under two tags, and the bytes differ (measured 2026-12-21)
+
+`eon-vd94bfc1b-web.zip` exists under two tags from today:
+
+  eon-web-v1.12.34-d94bfc1b-s2acb5bf   2251885 bytes   sha256 cec8c63d...   published 16:45:26Z
+  eon-web-vd94bfc1b-s2acb5bf           2251883 bytes   sha256 c518a634...   published 09:02:06Z
+
+It is a duplicate by the rule duplicate-names.mjs carries verbatim from the store lane's spec: the
+same NAME published more than once with DIFFERENT contents. It is not the "same name, same bytes, two
+tags" case the rule leaves out, and it should not be described as one - the two-byte difference is the
+version inside the zip's own version.json moving from 1.12.33 to 1.12.34 while the build (d94bfc1b)
+and the server (s2acb5bf) stayed the same. That is exactly the pair a version-only release has.
+
+Why both exist: the tag identity gained the version today (the payload tag now carries it), so the
+cut made at 09:02 under the old rule and the cut made at 16:45 under the new one name the same
+build-and-server pair differently. Neither is wrong; the second could not match the first, and the
+sibling guard refused three deploys before the pinned tool code carried the version on both of its
+wantPair constructions.
+
+NOT DELETED, and the reason is the rule rather than caution: the versioned tag is the one the feed
+resolves and the one the identity rule will read. Withdrawing it reopens the version-only split that
+was closed an hour before this was noticed - one version naming one artifact is what the versioned
+tag now proves. The unversioned tag is the release 1.12.33 was served from, and it stays until a
+deliberate clean-up has a reason that is not "there are two of them".
+
+Clean-up, in daylight, when it is done: delete the unversioned tag's release only after the feed has
+resolved the versioned one for a full day, and record the deletion here with the sha it carried, so a
+later reader can tell a withdrawn duplicate from a release that never existed. The next full
+generation's duplicate-names.json will name both tags with their digests; that is the record, and it
+is generated from the releases rather than typed here.
+
 ## A desktop leg takes its payload by name, so a bare dispatch builds main instead (measured 2026-12-21)
 
 The CORTEX legs (mac, linux) do not look up the newest payload: `cortex-desk-mac.yml` and
