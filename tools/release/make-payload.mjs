@@ -398,7 +398,13 @@ const stampVersion = (dir, version) => {
     doc.source_path = CFG.web.from.path;
   }
   if (args['page-commit']) doc.source_commit = args['page-commit'];
-  if (args['packer-commit']) doc.packed_by_commit = args['packer-commit'];
+  /* THE COMMIT THAT PACKED THIS IS NOT PART OF THE PAGE. It was written here until 2026-12-22, and it made
+   * one tree pack to a different digest on every run: prism-payload-v2715 and the re-pack of the same served
+   * tree at the same version differed in this file alone (297 of 298 files identical, measured), so the
+   * provenance guard refused a payload whose content had not moved, and would have refused every re-cut
+   * forever. The fact is real and it is kept - in the manifest, next to the other facts about the packing,
+   * where a reader looking for "who packed this" goes and where nothing hashes it as page content. */
+  if (doc.packed_by_commit) delete doc.packed_by_commit;
   /* A payload packed without being measured against the live site says so in the artifact, not only in the
      run log. The release body carries the same sentence; a manifest that read like a measured one would be
      the quiet version of a check that did not look. */
@@ -449,15 +455,31 @@ if (notStaged.length || notExpected.length) {
 console.log(EMIT_PACKS
   ? `web tree: ${stagedWeb.length} file(s) staged, ${webFiles.length} from the tree and ${packsWeb.packs.length} pack .js generated from it`
   : `web tree: ${stagedWeb.length} file(s) staged, ${webFiles.length} from the tree and no pack .js generated: this product declares its page loads the .json packs`);
-execFileSync('zip', ['-qr', path.join(OUT, `${nm('web')}.zip`), '.'], { cwd: webStage });
-execFileSync('tar', ['czf', path.join(OUT, `${nm('web')}.tar.gz`), '.'], { cwd: webStage });
+/* THE ARCHIVES ARE REPRODUCIBLE, SO THE DIGEST MEANS CONTENT. This header has said since v73d that a tar
+ * is not reproducible because it carries mtimes, and drew the right conclusion for one run and the wrong one
+ * across two: prism-payload-v2715 and a re-pack of the same served tree at the same version came out with
+ * different asset hashes and therefore different payload digests, with every file inside identical. The
+ * provenance guard compares that digest, so its input could never repeat and no re-cut of an unchanged
+ * version could ever pass it - a gate that cannot be satisfied is not a gate. The staging trees are stamped
+ * with one mtime, and tar and gzip are told to carry no clock, no owner and a sorted order, so the same tree
+ * packs to the same bytes on any runner. */
+const FIXED_MTIME = '2020-01-01T00:00:00Z';
+const fixTimes = (dir) => { execFileSync('find', [dir, '-exec', 'touch', '-h', '-d', FIXED_MTIME, '{}', '+']); };
+const tarReproducible = (out, cwd, entries) => execFileSync('tar', [
+  '--sort=name', '--mtime=@0', '--owner=0', '--group=0', '--numeric-owner',
+  '--use-compress-program=gzip -n', '-cf', out, ...entries,
+], { cwd });
+fixTimes(webStage);
+execFileSync('zip', ['-qrX', path.join(OUT, `${nm('web')}.zip`), '.'], { cwd: webStage });
+tarReproducible(path.join(OUT, `${nm('web')}.tar.gz`), webStage, ['.']);
 // What is tarred is what was staged, not a list written here. The list was package.json, preload.js,
 // main.js and www by name, so when LUCID's shell grew agent-client.js the file was staged, recorded in the
 // manifest with its hash, and left out of the tarball - every LUCID desktop payload from 383fd703 shipped
 // a shell that requires a file it does not carry and died before drawing a window. Staging is driven by
 // products.json, so a file a product declares is a file that ships.
 const deskEntries = fs.readdirSync(stageDesk).sort().map((n) => `./${n}`);
-execFileSync('tar', ['czf', path.join(OUT, `${nm('desktop')}.tar.gz`), ...deskEntries], { cwd: stageDesk });
+fixTimes(stageDesk);
+tarReproducible(path.join(OUT, `${nm('desktop')}.tar.gz`), stageDesk, deskEntries);
 
 const assets = {
   web: { name: `${nm('web')}.tar.gz`, sha256: sha(path.join(OUT, `${nm('web')}.tar.gz`)) },
@@ -474,7 +496,13 @@ if (stageAnd) {
    carried. Neither value is a guess here. The commit is the one the packed tree's own version.json
    names - the page's commit, not the packer's - and the digest is the md5 of the packed page, the same
    md5 tools/release/apk-vs-site.py computes for the site's root, so the two can be paired. */
-const pageCommit = args['page-commit'] || (/^[0-9a-f]{40}$/.test(String(vWeb.source_commit || '')) ? vWeb.source_commit : null);
+/* WHICH COMMIT'S TREE THIS IS. The page's own claim comes first; when it carries none, the commit the tree
+ * was actually packed from (PACKED_COMMIT, set by the chain when it checks the served commit out) is the
+ * honest answer, and the run's own GITHUB_SHA is the wrong one: it names the commit that ran the packer, not
+ * the tree that was packed. prism-payload-v2715's manifest named 02bb29f3 while carrying a2f6f8fa's bytes. */
+const pageCommit = args['page-commit']
+  || (/^[0-9a-f]{40}$/.test(String(vWeb.source_commit || '')) ? vWeb.source_commit : null)
+  || (/^[0-9a-f]{40}$/.test(String(process.env.PACKED_COMMIT || '')) ? process.env.PACKED_COMMIT : null);
 const pageDigest = args['page-digest'] || (() => {
   const page = path.join(webStage, 'index.html');
   return fs.existsSync(page) ? createHash('md5').update(fs.readFileSync(page)).digest('hex') : null;
@@ -502,9 +530,12 @@ const manifest = {
      a commit nobody can name is not one to invent. */
   source_tree: (CFG.web && CFG.web.from)
     ? { repo: CFG.web.from.repo, ref: CFG.web.from.ref || 'main', path: CFG.web.from.path }
-    : (process.env.GITHUB_SHA
-        ? { repo: process.env.GITHUB_REPOSITORY || 'aethongroup/aethon-desktop', ref: process.env.GITHUB_SHA, path: (CFG.web && CFG.web.dir) || null }
+    : ((process.env.PACKED_COMMIT || process.env.GITHUB_SHA)
+        ? { repo: process.env.GITHUB_REPOSITORY || 'aethongroup/aethon-desktop', ref: process.env.PACKED_COMMIT || process.env.GITHUB_SHA, path: (CFG.web && CFG.web.dir) || null }
         : null),
+  /* WHO PACKED IT. Moved here from the page's version.json on 2026-12-22: a fact about the packing belongs
+   * in the manifest, not in a file the digest covers, or the same tree never packs twice to the same bytes. */
+  packed_by_commit: args['packer-commit'] || null,
   page_commit: pageCommit,
   page_digest: pageDigest,
   assets,
