@@ -134,6 +134,29 @@ Still unknown: how long the catch-up is. It was under 20 minutes on 2026-12-21 (
 18:13) and the window here is 600 s by default. A deploy that is slower than that is a COULD-NOT-RUN that says so,
 not a press.
 
+## Withdrawing a build does not withdraw it from the feed (measured 2026-12-21)
+
+FORGE 1.0.55 was held at 22:05 by turning forge-desktop-v1.0.55 into a prerelease with the reason in its body.
+At 22:33 the feed still answered 1.0.55. The release side was done and the feed side had not noticed.
+
+feed-freshness.yml ran at 22:13 and concluded SUCCESS without regenerating anything:
+
+  live feed generated 2026-12-21T20:01:33.707Z; releases published since: 0
+  nothing downloadable was published after the live feed was generated - no generation, no comparison, no dispatch
+
+The cron regenerates when a NEW downloadable release appears, and un-publishing an existing one is not a new release.
+derive-downloads.mjs does drop drafts and prereleases, but only when it runs, so the flag has no effect until
+something asks for a generation. A green feed-freshness run reads like the withdrawal landed and it did not.
+
+What does move it: a new release (feed-freshness then regenerates and the held build disappears), or an explicit
+`gh workflow run downloads-page.yml --ref main`, which is the workflow feed-freshness dispatches when it decides to
+regenerate. What does not: the prerelease flag alone, on any schedule.
+
+Not fixed here, because it is the release lane's surface rather than the proof lane's: the durable fix is a
+feed-freshness path that regenerates when a published release becomes a prerelease, so a withdrawal cannot sit
+behind a skipped cron. Until then, anyone withdrawing a build has to force the generation and check the feed
+answers what they think it answers.
+
 ## FORGE's Update now removed the app and installed nothing (measured 2026-12-21)
 
 Two pairs, two from-builds, one outcome. 50868080860 (1.0.53 -> 1.0.54) and 50885265809 (1.0.54 -> 1.0.55): the
