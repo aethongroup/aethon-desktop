@@ -216,7 +216,9 @@ jobs:
         # have failed. Wrapper products keep web-parity.sh's site modes; this is the app mode.
         run: |
           set -euo pipefail
-          sh tools/release/gate/web-parity.sh --own-page android/sentrix/assets
+          # --write-build-line because this payload ships assets/build.txt inside the APK and ident-verify
+          # reads it back out of the zip; every other caller gets a temporary file instead.
+          sh tools/release/gate/web-parity.sh --own-page android/sentrix/assets --write-build-line
           # And the gate can refuse. It had twelve refusals and no case that made any of them happen,
           # which is how its sibling passed on Chrome's first-run screen: the wrong input is a real
           # payload against a real page, differing in one thing, served from loopback so the case

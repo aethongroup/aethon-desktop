@@ -126,10 +126,21 @@ if [ "$MODE" = "own-page" ]; then
   [ "$refs" -gt 0 ] || { echo "FAIL [no-refs]: the page at $PAGE references no local file at all, which is not an app payload"; exit 1; }
   OWN_SHA=$(sha256sum "$PAGE" | cut -d' ' -f1)
   OWN_BYTES=$(stat -c%s "$PAGE")
+  # WHERE THE BUILD LINE GOES, and why it is not simply the payload directory.
+  #
+  # The APK needs assets/build.txt inside its payload - ident-verify.sh reads it out of the zip and compares
+  # it with the page's own sha256 - so the ident build passes --write-build-line and the file lands where the
+  # package needs it. Everything else gets a temporary file, because a check that writes into the tree it
+  # measures has a second run that measures something different from its first, and on 2026-12-21 running
+  # this gate on this repository left an untracked build.txt behind.
+  OUTDIR=$DIR
+  if [ "${3:-}" != "--write-build-line" ] && [ "${2:-}" != "--write-build-line" ]; then
+    OUTDIR=$(mktemp -d)
+  fi
   printf 'site=app\nbuild=own-page/%s\nsha256=%s\nbytes=%s\nfetched=%s\n' \
-    "$(printf '%s' "$OWN_SHA" | cut -c1-7)" "$OWN_SHA" "$OWN_BYTES" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$DIR/build.txt"
+    "$(printf '%s' "$OWN_SHA" | cut -c1-7)" "$OWN_SHA" "$OWN_BYTES" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$OUTDIR/build.txt"
   echo "PASS: the payload carries its own page - $refs local file(s) referenced, all present; page sha256 $OWN_SHA ($OWN_BYTES bytes)"
-  echo "      build line written to $DIR/build.txt: build=own-page/$(printf '%s' "$OWN_SHA" | cut -c1-7)"
+  echo "      build line written to $OUTDIR/build.txt: build=own-page/$(printf '%s' "$OWN_SHA" | cut -c1-7)"
   exit 0
 fi
 TMP=$(mktemp -d)
