@@ -21,6 +21,15 @@ for (let i = 2; i < process.argv.length; i += 2) args[process.argv[i].replace(/^
    caller had in mind. On 2026-12-15 that produced "the live site is not the whole site: /dl/<os>
    redirects to datum-dl" against a host nobody had named, and cost a morning of tracing a redirect on
    the wrong site. A gate that grades one site refuses to guess which. */
+/* THE HOST RULE, learned the expensive way on 2026-12-21.
+   This check pinned one host by name - aethon-dl.aethongroup.workers.dev - for where /dl/<os> must land.
+   The estate legitimately has two: the route host answers live, and the document host (datum-dl.pages.dev)
+   serves the same paths from the last generation. When the site's links moved to the document host, every
+   link worked and this check called all five dead, for four hours and six runs, on main.
+   A check may pin a path and the set of hosts that may answer it. It may not pin one host by name, because
+   the day the estate uses the other one, the check starts lying about working links - and a check that lies
+   about a working link is worse than no check, since the first thing anyone does is learn to ignore it.
+   So: pin the path, name the set, and print which host answered. A host outside the set still fails. */
 const BASE = (args.url || '').replace(/\/$/, '');
 /* WHICH ROW THIS GATE IS GRADING, and the feed that states what each row should name. The link follow below
    proves a visitor's tap lands at a file; this proves the file is the release the feed says is current. They
@@ -222,7 +231,7 @@ async function selfTest() {
     else console.log('PASS a redirect to a host that is not the estate\'s fails, naming it');
   } finally { server.close(); }
 
-  console.log(failed ? `selftest FAILED: ${failed} case(s)` : 'selftest passed: no --expect refuses, a --web tree with no sw.js refuses, a site whose sw.js disagrees with the expected id fails with both values printed, the same stub passes on the id it carries, a stale feed fails only the build comparison while every link still resolves, the document host counts as live and is named, and a host that is not the estate's fails');
+  console.log(failed ? `selftest FAILED: ${failed} case(s)` : 'selftest passed: no --expect refuses, a --web tree with no sw.js refuses, a site whose sw.js disagrees with the expected id fails with both values printed, the same stub passes on the id it carries, a stale feed fails only the build comparison while every link still resolves, the document host counts as live and is named, and a host outside that set fails');
   process.exit(failed ? 1 : 0);
 }
 
