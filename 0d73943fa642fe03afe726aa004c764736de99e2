@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-21T11:55:21Z
+commit: 0d73943fa642fe03afe726aa004c764736de99e2
+branch: main
+reason: hygiene full run and the download-page/router reds are the download lane on 0c6abcf through 459aa3f (already named); this change is one workflow file validated by actionlint and the duplicate-key lint
+rules the gate reported: nothing: the gate reported no failing rule when it was bypassed
