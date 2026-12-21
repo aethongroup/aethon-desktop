@@ -69,7 +69,7 @@ fi
 # push is now confirmed against the API, by SHA, before anything downstream is told it landed.
 PUSHED_SHA=$(git rev-parse HEAD 2>/dev/null || true)
 REMOTE_URL=$(git remote get-url "${1:-origin}" 2>/dev/null || true)
-SLUG=$(printf '%s' "$REMOTE_URL" | sed -E 's#.*github\.com[:/]([^/]+/[^/]+?)(\.git)?$#\1#')
+SLUG=$(printf '%s' "$REMOTE_URL" | sed -E 's#.*github\.com[:/]##; s#\.git$##')
 if [ -z "${GH_TOKEN:-}" ] || [ -z "$SLUG" ] || [ -z "$PUSHED_SHA" ]; then
   echo "push.sh: COULD-NOT-RUN: the push was not confirmed against the API (token ${GH_TOKEN:+set}${GH_TOKEN:-unset}, remote '${SLUG:-unknown}', sha '${PUSHED_SHA:-unknown}'). The push command itself exited 0; whether the remote carries it is unproved."
 else
