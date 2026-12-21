@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-21T12:00:44Z
+commit: 2d40d68b9f32907727ebacd744f220efbe676356
+branch: main
+reason: the download-page/router and site-datum reds are the download lane on 0c6abcf through 459aa3f, already named; this change is one workflow file (actionlint exit 0, duplicate-key lint clean) and one pin file
+rules the gate reported: nothing: the gate reported no failing rule when it was bypassed
