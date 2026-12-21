@@ -78,9 +78,19 @@ jobs:
             fi
             echo "-- the profile's service worker directory"
             find "$PROFILE/Service Worker" -maxdepth 2 -type f 2>/dev/null | wc -l || true
-            pkill -f "$EXEC" >/dev/null 2>&1 || true
-            sleep 4
-            pgrep -f "$EXEC" >/dev/null && { echo "FAIL: still running after the kill, so launch 2 would not be a second launch"; exit 1; } || true
+            # THE APP MUST BE GONE BEFORE THE NEXT LAUNCH, or launch 2 is a second window in the same process
+            # and measures nothing. The first run of this rig killed by the desktop entry's command string and
+            # the process survived it, so this waits for the exit, then escalates, then says so.
+            pkill -f "/opt/LUCID" >/dev/null 2>&1 || true
+            for i in $(seq 1 10); do pgrep -f "/opt/LUCID" >/dev/null || break; sleep 1; done
+            if pgrep -f "/opt/LUCID" >/dev/null; then
+              echo "the app did not exit on SIGTERM after 10s; escalating"
+              pkill -9 -f "/opt/LUCID" >/dev/null 2>&1 || true
+              sleep 3
+            fi
+            if pgrep -f "/opt/LUCID" >/dev/null; then echo "FAIL: still running after SIGKILL, so launch 2 would not be a second launch"; exit 1; fi
+            echo "the app exited; launch 2 will be a new process on the same profile"
+            sleep 2
           }
           launch_and_read first
           launch_and_read second
