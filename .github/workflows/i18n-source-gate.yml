@@ -31,6 +31,12 @@ on:
       - 'cortex/desk-src/app/i18n/**'
       - 'prism/desk-src/app/i18n/**'
       - 'eon-android-src/www/i18n/**'
+      - 'eon-web/i18n/**'
+      - 'cortex/site-src/public/i18n/**'
+      - 'ident-web/i18n/**'
+      - 'android/sentrix/assets/i18n/**'
+      - 'sentrix-desk-src/public/i18n/**'
+      - 'tools/release/i18n-pack-honesty.mjs'
       - 'tools/i18n/source-gate.py'
       - 'tools/i18n/known-gaps.json'
       - 'tools/release/i18n-script-gate.mjs'
@@ -53,6 +59,12 @@ on:
       - 'cortex/desk-src/app/i18n/**'
       - 'prism/desk-src/app/i18n/**'
       - 'eon-android-src/www/i18n/**'
+      - 'eon-web/i18n/**'
+      - 'cortex/site-src/public/i18n/**'
+      - 'ident-web/i18n/**'
+      - 'android/sentrix/assets/i18n/**'
+      - 'sentrix-desk-src/public/i18n/**'
+      - 'tools/release/i18n-pack-honesty.mjs'
       - 'tools/i18n/source-gate.py'
       - 'tools/i18n/known-gaps.json'
       - 'tools/release/i18n-placeholders.mjs'
@@ -172,6 +184,44 @@ jobs:
         # restored. FORGE's packs live in aethongroup/forge, so its gate runs there; a surface that is named and
         # not found exits 3 rather than passing, which is why this step names the seven and not "all".
         run: node tools/release/i18n-placeholders.mjs --surface lucid-web,cortex-site,cortex-desk,prism,eon-web,eon-android,sentrix-console
+
+      - name: A pack that answers every key in English is named as answering, not as translating
+        # The census counted a pack's answers, so on 2026-12-21 NUR's site read as 93 covered languages. Measured
+        # that day on build 3d79c1079d1e2946: 87 of the 93 pack files were byte-identical, 15,938 bytes each, and
+        # 329 of their 329 answers were the English key itself. Five more translated between 12% and 33%. One
+        # pack, fr, translated 86.9%. An answer and a translation are different claims and the count that merged
+        # them said the work was done.
+        #
+        # This step blocks. LUCID's sn-ZW, haw-US, sm-WS and ny-MW are red under it today - about a quarter of
+        # each pack is translated - and that red is the finding: each of the four has an action, which is
+        # translate it or delete it. A red nobody can act on is noise; this one names the pack, the count and
+        # the first four English cells.
+        #
+        # Measured 2026-12-21 at a392975 over the nine pack trees named below: 9 read, 0 could not run. STASH's
+        # packs are .properties and this tool does not read them; it is not in the list rather than in it and
+        # quietly green, and a directory added to the list that holds no readable pack exits 3 instead of passing.
+        run: |
+          set -uo pipefail
+          rc=0
+          for d in \
+            lucid-web/i18n \
+            prism/desk-src/app/i18n \
+            cortex/desk-src/app/i18n \
+            cortex/site-src/public/i18n \
+            eon-web/i18n \
+            eon-android-src/www/i18n \
+            ident-web/i18n \
+            android/sentrix/assets/i18n \
+            sentrix-desk-src/public/i18n; do
+            echo "== $d"
+            node tools/release/i18n-pack-honesty.mjs --dir "$d" || {
+              s=$?
+              # 3 is could-not-run and outranks a finding: a tree nobody read must not arrive as either a pass
+              # or an ordinary red.
+              if [ "$s" = 3 ]; then rc=3; elif [ "$rc" = 0 ]; then rc=$s; fi
+            }
+          done
+          exit "$rc"
 
       # A product name is not a translation decision. Nine values had translated one into a different
       # meaning on 2026-12-14: PRISM's Arabic said "حساب التاريخ" (date/history) for "DATUM account", and a

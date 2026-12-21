@@ -1,0 +1,335 @@
+english,arabic,class,ids,where,files,t_calls,has_arabic
+count in the report: ,,edge-space,,tasbih-ui.js:render x1,1,0,NO
+ days,,edge-space|joined-in-code,,app.js:surahLabel x17; activity-ui.js:summary x6; ramadan-ui.js:daysUntilNextRamadan x6,5,0,NO
+"Every reciter by name, with the folder it comes from",,joined-by-position,,app.js:seg x1,1,0,NO
+Expected first day: ,,edge-space,,ramadan-ui.js:render x1,1,0,NO
+Go to the verse you stopped at,,joined-by-position,,app.js:renderFavs x1,1,0,NO
+Goal: ,,edge-space,,tasbih-ui.js:render x1,1,0,NO
+Grading: ,الحكم: ,edge-space,grading,app.js:$$ x1,1,1,yes
+in ,,edge-space|joined-in-code,,app.js:(top level) x104; offline.js:(top level) x17; prayer-ui.js:nearest x13,15,0,NO
+Juz ,الجزء ,edge-space,juz2,app.js:$$ x1; mushaf-ui.js:draw x1,2,1,yes
+last story: ,,edge-space,,activity-ui.js:render x1,1,0,NO
+Licence: ,,edge-space,,app.js:out x1,1,0,NO
+ min,,edge-space,,app.js:$$ x14; prayer-ui.js:tzOffsetMin x10; story-meta.js:s x3,6,0,NO
+Next: ,,edge-space,,more-ui.js:stripHtml x2,1,0,NO
+no. ,رقم ,edge-space,no,app.js:$$ x1,1,1,yes
+ of , من ,edge-space|joined-in-code,of,app.js:(top level) x75; census_lang.js:(top level) x11; offline.js:one x9,13,2,yes
+of ,,edge-space,,app.js:(top level) x85; offline.js:one x12; census_lang.js:(top level) x11,14,0,NO
+ of surah ,,edge-space,,activity-ui.js:render x1,1,0,NO
+On · ,,edge-space,,prayer-ui.js:render x1,1,0,NO
+ pages,,edge-space|joined-in-code,,app.js:khCard x9; more-ui.js:(top level) x4; mushaf-ui.js:(top level) x2,4,0,NO
+pages ,,edge-space,,app.js:khCard x6; more-ui.js:renderMushafs x1; mushaf-ui.js:homeCard x1,4,0,NO
+ pages today,,edge-space,,app.js:renderKhatma x1,1,0,NO
+position accuracy ± ,,edge-space,,qibla-ui.js:body x1,1,0,NO
+Position: ,,edge-space,,qibla-ui.js:body x1,1,0,NO
+Quran: verse ,,edge-space,,activity-ui.js:render x1,1,0,NO
+Ramadan begins in,,joined-by-position,,ramadan-ui.js:render x1,1,0,NO
+Recitation by ,,edge-space,,offline.js:mb x1,1,0,NO
+Recitations: ,,edge-space,,app.js:out x1,1,0,NO
+Recording: ,,edge-space,,prayer-ui.js:render x1,1,0,NO
+Report: ,,edge-space,,app.js:srcLine x1,1,0,NO
+s,ث,joined-in-code,sec,app.js:(top level) x7241; offline.js:(top level) x873; prayer-ui.js:(top level) x826,19,0,yes
+ selected, مختارة,edge-space,selected,app.js:$$ x3; prayer-ui.js:render x3,2,1,yes
+Source: ,,edge-space,,app.js:renderHadith x1; tasbih-ui.js:render x1,2,0,NO
+Story: ,,edge-space,,app.js:$$ x8,1,0,NO
+ surahs, سورة,edge-space,surahs,app.js:$$ x20; more-ui.js:render x3; offline.js:l x2,4,1,yes
+ surahs · , سورة · ,edge-space,surahs2,app.js:$$ x1,1,1,yes
+taraweeh ,,edge-space,,ramadan-ui.js:render x2,1,0,NO
+Text: ,الحجم: ,edge-space,textSizeLabel,sw.js:partial x4; story-meta.js:durLabel x2; app.js:$$ x1,3,1,yes
+Times for ,,edge-space,,ramadan-ui.js:render x1,1,0,NO
+Turn on,,joined-by-position,,prayer-ui.js:render x1,1,0,NO
+verse ,آية ,edge-space,verse,app.js:$$ x65; offline.js:(top level) x8; hifz.js:reviewHTML x3,4,4,yes
+ verses, آية,edge-space|joined-in-code,verses,app.js:$$ x24; offline.js:one x5; hifz.js:homeCard x2,7,1,yes
+ verses · , آية · ,edge-space,verses2,app.js:$$ x2,1,2,yes
+Version ,,edge-space,,app.js:seg x1,1,0,NO
+version ,,edge-space,,app.js:$$ x4,1,0,NO
+ · At your pace: nothing read in the last seven days,,edge-space,,app.js:renderKhatma x1,1,0,NO
+ ✓ done today,,edge-space,,app.js:khCard x1,1,0,NO
+". What was saved is kept, and you can carry on.",,label,,offline.js:mb x1,1,0,NO
+"114 surahs, search, index, audio for every verse",١١٤ سورة، بحث، فهرس، وصوت لكل آية,label,n114SurahsSearchIndexAudioForEveryVerse,app.js:$$ x1; census_lang.js:chromeKeys x1,2,1,yes
+2-digit,,label,,prayer-ui.js:tzOffsetMin x9,1,0,NO
+"604 pages as printed, with tajweed colours, offline",,label,,mushaf-ui.js:homeCard x1,1,0,NO
+"A counter that works offline, with a goal for each dhikr",,label,,tasbih-ui.js:render x1,1,0,NO
+A new version of the app is ready.,نسخة جديدة من التطبيق جاهزة.,label,updReady,app.js:$$ x1,1,0,yes
+A recitation downloads once and stays on your device.,التلاوة تُحمَّل مرة واحدة وتبقى على جهازك.,label,reciterNote,app.js:$$ x1,1,1,yes
+Act,,label,,app.js:lab x1; more-ui.js:render x1,2,0,NO
+Adhan at prayer time,,label,,prayer-ui.js:render x1,1,0,NO
+Adhkar,,label,,adhkar-ui.js:render x3; more-ui.js:startTick x3,2,0,NO
+adhkar today,,label,,activity-ui.js:render x1,1,0,NO
+Adhkar — Nur,,label,,adhkar-ui.js:render x1,1,0,NO
+AH,,label,,app.js:list x6; prayer-ui.js:(top level) x4; hadith-all.js:utf8 x2,5,0,NO
+Al-Muyassar (Arabic),التفسير الميسر,label,tafsirLbl,app.js:$$ x1,1,3,yes
+All,الكل,label,all,app.js:$$ x25; offline.js:one x6; tasbih-ui.js:dayKey x6,8,1,yes
+"All hadith · 36,390",كل الأحاديث · ٣٦٬٣٩٠,label,allHadith36390,app.js:$$ x1,1,1,yes
+all time,,label,,activity-ui.js:render x1; tasbih-ui.js:render x1,2,0,NO
+Android app,,label,,app.js:installCard x2,1,0,NO
+Appearance,,label,,app.js:seg x1,1,0,NO
+ar,en,label,ar,app.js:(top level) x1461; prayer-ui.js:(top level) x222; hadith-all.js:(top level) x141,19,0,yes
+Asr,,label,,more-ui.js:ic x1; prayer-ui.js:cityOf x1,2,0,NO
+Auto,,label,,app.js:$$ x5; prayer-ui.js:render x3,2,0,NO
+"Automatic, city from the device timezone",,label,,prayer-ui.js:render x1,1,0,NO
+Back,رجوع,label,back,app.js:$$ x1,1,6,yes
+bar: prayers marked · dot: a day with tasbih,,label,,activity-ui.js:render x1,1,0,NO
+Cairo,,label,,prayer-ui.js:(top level) x7; qibla-ui.js:place x1,2,0,NO
+cairo,,label,,prayer-ui.js:(top level) x5,1,0,NO
+Calculation,,label,,prayer-ui.js:render x1,1,0,NO
+Cancel,,label,,app.js:releasePrime x1; offline.js:mb x1,2,0,NO
+change city in the Prayer section,,label,,ramadan-ui.js:render x1,1,0,NO
+Change language,تغيير اللغة,label,changeLang,app.js:$$ x1,1,0,yes
+Choose,,label,,app.js:$$ x3; offline.js:mb x1; prayer-ui.js:render x1,3,0,NO
+Choose a reciter,اختر القارئ,label,chooseReciter,app.js:$$ x1,1,1,yes
+Choose another reciter,,label,,app.js:select x1; offline.js:mb x1,2,0,NO
+City,,label,,prayer-ui.js:(top level) x11,1,0,NO
+Close,إغلاق,label,close,app.js:$$ x5,1,2,yes
+Colour,,label,,app.js:seg x5; mushaf-ui.js:draw x1,2,0,NO
+Colour and shape,,label,,app.js:seg x3,1,0,NO
+"Colours come from the published tajweed edition, not from judgement. 63 verses carry no rule and stay plain.",,label,,mushaf-ui.js:draw x1,1,0,NO
+Compass live — turn the top of the phone until the arrow points up,,label,,qibla-ui.js:body x1,1,0,NO
+Continue reading,متابعة القراءة,label,continueReading,app.js:$$ x1,1,1,yes
+Continue where you stopped,كمّل من حيث وقفت,label,continueLbl,app.js:$$ x1,1,1,yes
+Could not load the content. Try reloading.,تعذّر تحميل المحتوى. جرّب تحديث الصفحة.,label,couldNotLoadTheContentTryReloading,app.js:$$ x1,1,1,yes
+Could not load the hadith.,تعذّر تحميل الأحاديث.,label,couldNotLoadTheHadith,app.js:$$ x1,1,1,yes
+Could not load the mushaf.,تعذّر تحميل المصحف.,label,couldNotLoadTheMushaf,app.js:$$ x1,1,1,yes
+Could not load this page.,,label,,mushaf-ui.js:frameHTML x3,1,0,NO
+Could not load this story.,تعذّر تحميل هذه القصة.,label,couldNotLoadThisStory,app.js:$$ x1,1,1,yes
+Could not load this surah's data.,,label,,,0,0,NO
+Could not load this surah.,تعذّر تحميل السورة.,label,couldNotLoadThisSurah,app.js:$$ x1,1,1,yes
+Count,,label,,fill-ui.js:run x9; hadith-all.js:setCount x9; app.js:favCount x5,7,0,NO
+count,,label,,tasbih-ui.js:(top level) x23; app.js:$$ x17; hadith-all.js:Tree x13,10,0,NO
+Count complete — may Allah accept it,,label,,tasbih-ui.js:dialHtml x2,1,0,NO
+"Counts are kept on this device only, and each day starts again.",,label,,tasbih-ui.js:render x1,1,0,NO
+Dark,,label,,app.js:$$ x11,1,0,NO
+Dark mode,الوضع الداكن,label,themeDark,app.js:$$ x1,1,1,yes
+day streak,,label,,activity-ui.js:render x1,1,0,NO
+Days,,label,,app.js:khState x34; activity-ui.js:addDays x6; hifz.js:addDays x4,4,0,NO
+days,,label,,app.js:surahLabel x21; ramadan-ui.js:daysUntilNextRamadan x16; activity-ui.js:summary x7,5,0,NO
+Delete,,label,,app.js:renderKhatma x3,1,0,NO
+Dhikr,,label,,tasbih-ui.js:render x1,1,0,NO
+Dhuhr,,label,,more-ui.js:ic x1; prayer-ui.js:cityOf x1,2,0,NO
+Done today,,label,,app.js:renderKhatma x1,1,0,NO
+done today,,label,,adhkar-ui.js:render x1; app.js:khCard x1,2,0,NO
+Download,,label,,offline.js:mb x5,1,0,NO
+Download stopped at verse,,label,,offline.js:mb x1,1,0,NO
+Download the audio to this device,,label,,offline.js:mb x1,1,0,NO
+Download the rest,,label,,offline.js:mb x1,1,0,NO
+"Downloaded audio is saved on this device. Playback with the network off is not yet confirmed in the installed app, so this line does not promise it.",,label,,offline.js:mb x1,1,0,NO
+empty,,label,,app.js:runUnified x9; offline.js:attempt x2; hifz.js:reviewHTML x1,4,0,NO
+en,,label,,app.js:(top level) x1169; prayer-ui.js:(top level) x157; offline.js:(top level) x151,18,0,NO
+English,English,label,trans,app.js:$$ x20; census_lang.js:(top level) x9; tasbih-ui.js:homeCard x1,3,1,yes
+English translation,الترجمة الإنجليزية,label,transl,app.js:$$ x1,1,1,yes
+English until translated,الإنجليزية حتى تُترجم,label,englishUntilFilled,app.js:$$ x1,1,1,yes
+"Every book on this shelf has its source inside the app: the Quran text, Al-Muyassar tafsir, the two Sahih collections and the Sunan, and Hisn al-Muslim.",,label,,more-ui.js:renderLibrary x1,1,0,NO
+"Every door in the app, in three groups",,label,,more-ui.js:render x1,1,0,NO
+"Every number here was written by another screen in the app, and none of it leaves this device. Nothing is estimated or scored.",,label,,activity-ui.js:render x1,1,0,NO
+"Every story is built on Quranic verses with their text and reference, with their tafsir and a recitation of each verse. Arabic and English, no ads, no sign-up.",كل قصة مبنية على آيات القرآن بنصها ومرجعها، ومعها تفسيرها، وتلاوة لكل آية. عربية وإنجليزية، بدون إعلانات وبدون تسجيل.,label,heroBlurb,app.js:$$ x1; census_lang.js:chromeKeys x1,2,1,yes
+"Every verse with its text, reference and tafsir. No ads, no sign-up.",كل آية بنصها ومرجعها وتفسيرها. لا إعلانات، ولا تسجيل.,label,footNote,app.js:$$ x1,1,1,yes
+"Everything in Nur, on one shelf",,label,,more-ui.js:renderLibrary x1,1,0,NO
+Explore Nur,,label,,more-ui.js:gridHtml x1,1,0,NO
+Fajr,,label,,more-ui.js:ic x1; prayer-ui.js:cityOf x1; ramadan-ui.js:render x1,4,0,NO
+false,,label,,app.js:HTML_BUILD x60; prayer-ui.js:load x15; offline.js:saveBlob x12,12,0,NO
+Favourite,المفضلة,label,favourite,app.js:$$ x5; more-ui.js:render x1,2,1,yes
+Favourites,المفضلة,label,favourites,app.js:$$ x4; more-ui.js:render x1,2,1,yes
+Follow the browser steps above,اتبع خطوات المتصفح أعلاه,label,followTheBrowserStepsAbove,app.js:$$ x1,1,1,yes
+from,من قصة,label,ofStory,app.js:(top level) x67; more-ui.js:(top level) x11; hadith-all.js:Out x7,16,0,yes
+from north,,label,,qibla-ui.js:roseHtml x2,1,0,NO
+from the adhkar screen,,label,,activity-ui.js:render x1,1,0,NO
+"From the Sahih collections and the Sunan, with each grading",من الصحيحين والسنن، بحكم كل حديث,label,fromTheSahihCollectionsAndTheSunanWithEachGradin,app.js:$$ x1; census_lang.js:chromeKeys x1,2,1,yes
+Go,اذهب,label,go,app.js:$$ x5; tasbih-ui.js:render x5; mushaf-ui.js:draw x1,3,1,yes
+Go to a verse,,label,,app.js:renderFavs x1,1,0,NO
+Go to page,,label,,mushaf-ui.js:draw x1,1,0,NO
+Hadith,الحديث الشريف,label,hadith,app.js:$$ x15; more-ui.js:startTick x3; census_lang.js:chromeKeys x1,3,2,yes
+"Hadith from the two Sahih collections and the Sunan, each with its text, reference, number and grading as given by the source.",أحاديث من الصحيحين والسنن، كل حديث بنصه ومرجعه ورقمه وحكمه كما ورد في المصدر.,label,hadithBlurb,app.js:$$ x1; census_lang.js:chromeKeys x1,2,1,yes
+Hadith — Nur,الحديث الشريف — نور,label,hadithNur,app.js:$$ x1,1,1,yes
+Hide memorising,إخفاء الحفظ,label,hideMemorising,app.js:$$ x1,1,2,yes
+Hide tafsir,إخفاء التفسير,label,hideTafsir,app.js:$$ x1,1,0,yes
+Hide translation,إخفاء الترجمة,label,hideTranslation,app.js:$$ x1,1,1,yes
+Hisn al-Muslim · text and reference as published,,label,,adhkar-ui.js:render x1,1,0,NO
+Iftar,,label,,ramadan-ui.js:render x2,1,0,NO
+Image,صورة,label,image,app.js:$$ x6,1,1,yes
+"In Safari: Share, then Add to Home Screen",,label,,app.js:installCard x1,1,0,NO
+"In the browser menu: Install app, or Add to Home screen",,label,,app.js:installCard x1,1,0,NO
+Isha,,label,,ramadan-ui.js:render x2; more-ui.js:ic x1; prayer-ui.js:cityOf x1,3,0,NO
+Juz,الأجزاء,label,juz,app.js:$$ x2; mushaf-ui.js:draw x1,2,1,yes
+Khatma,,label,,app.js:khCard x18; more-ui.js:startTick x3,2,0,NO
+Khatma paused,,label,,app.js:renderKhatma x1,1,0,NO
+Khatma · paused,,label,,app.js:khCard x1,1,0,NO
+km to the Kaaba,,label,,qibla-ui.js:body x1,1,0,NO
+Last 14 days,,label,,activity-ui.js:render x1,1,0,NO
+Last 30 days,,label,,,0,0,NO
+Last position,,label,,activity-ui.js:render x1,1,0,NO
+Library,,label,,more-ui.js:render x6; app.js:route x1,2,0,NO
+Library — Nur,,label,,more-ui.js:renderLibrary x1,1,0,NO
+Light,,label,,app.js:$$ x7,1,0,NO
+Light mode,الوضع الفاتح,label,themeLight,app.js:$$ x1,1,1,yes
+Link copied,تم نسخ الرابط,label,linkCopied,app.js:$$ x1,1,1,yes
+Listen,استمع,label,listen,app.js:$$ x37; mushaf-ui.js:draw x7; prayer-ui.js:retry x6,11,1,yes
+Listen to the story,استمع للقصة,label,playAll,app.js:$$ x1,1,1,yes
+"Location unavailable, times are for Cairo",,label,,prayer-ui.js:render x1,1,0,NO
+Log,,label,,app.js:renderKhatma x3,1,0,NO
+Lower the goal,,label,,tasbih-ui.js:render x1,1,0,NO
+m,د,label,minute,app.js:(top level) x2028; prayer-ui.js:(top level) x371; offline.js:(top level) x243,19,0,yes
+Maghrib,,label,,more-ui.js:ic x1; prayer-ui.js:cityOf x1; ramadan-ui.js:render x1,3,0,NO
+Meccan,مكية,label,meccan,app.js:$$ x1,1,2,yes
+Medinan,مدنية,label,medinan,app.js:$$ x1,1,2,yes
+Memorisation,,label,,hifz.js:homeCard x2; app.js:route x1,2,0,NO
+Memorise,حفظ,label,memorise,app.js:$$ x1,1,2,yes
+min,,label,,app.js:$$ x73; prayer-ui.js:tzOffsetMin x34; more-ui.js:leftText x9,12,0,NO
+min of audio,دقيقة صوت,label,minOfAudio,app.js:$$ x1,1,1,yes
+More,,label,,more-ui.js:gridHtml x4,1,0,NO
+More — Nur,,label,,more-ui.js:render x1,1,0,NO
+"Morning, evening, after prayer, sleep",,label,,adhkar-ui.js:homeCard x1,1,0,NO
+Mushaf,,label,,more-ui.js:startTick x7; app.js:$$ x4; mushaf-ui.js:draw x2,3,0,NO
+Mushafs,,label,,more-ui.js:render x6; app.js:route x1,2,0,NO
+Mushafs — Nur,,label,,more-ui.js:renderMushafs x1,1,0,NO
+My fasts,,label,,ramadan-ui.js:render x1,1,0,NO
+Next,التالية,label,next,app.js:$$ x7; more-ui.js:stripHtml x4; ramadan-ui.js:daysUntilNextRamadan x2,5,0,yes
+Next act,,label,,app.js:b x1,1,0,NO
+Next prayer,,label,,prayer-ui.js:render x1,1,0,NO
+Next surah,السورة التالية,label,nextSurah,app.js:$$ x1,1,1,yes
+Next verse,الآية التالية,label,nextAyah,app.js:$$ x1,1,1,yes
+no reading recorded yet,,label,,activity-ui.js:render x1,1,0,NO
+No results.,لا نتائج.,label,noResults,app.js:$$ x2,1,1,yes
+Not saved on this device,,label,,offline.js:mb x1,1,0,NO
+Nothing yet,,label,,app.js:renderFavs x3,1,0,NO
+Nothing yet. Tap the star on any verse to keep it here.,,label,,app.js:renderFavs x1,1,0,NO
+numeric,,label,,ramadan-ui.js:hijri x3; mushaf-ui.js:draw x2; prayer-ui.js:tzOffsetMin x2,4,0,NO
+Nur,نور,label,brand,app.js:$$ x21; prayer-ui.js:render x10; more-ui.js:gridHtml x7,9,1,yes
+Nur — Mushaf,,label,,mushaf-ui.js:draw x1,1,0,NO
+of,,label,,app.js:(top level) x136; offline.js:(top level) x85; sw.js:(top level) x18,18,0,NO
+of 35 this week,,label,,,0,0,NO
+Off,,label,,prayer-ui.js:tzOffsetMin x6; app.js:khState x2; sw.js:(top level) x2,4,0,NO
+once,,label,,app.js:$$ x22; prayer-ui.js:(top level) x4; sw.js:(top level) x4,6,0,NO
+"One file, no store: download it and install it",,label,,app.js:androidCard x1,1,0,NO
+Opening the mushaf…,,label,,mushaf-ui.js:render x1,1,0,NO
+Page,,label,,app.js:khPages x7; mushaf-ui.js:draw x3,2,0,NO
+Page number,,label,,mushaf-ui.js:draw x1,1,0,NO
+pages,,label,,app.js:installCard x12; more-ui.js:(top level) x4; mushaf-ui.js:(top level) x2,4,0,NO
+Partly saved,,label,,offline.js:mb x1,1,0,NO
+Pause,إيقاف,label,pause,app.js:$$ x4,1,1,yes
+Personal activity,,label,,activity-ui.js:render x3; more-ui.js:render x1,2,0,NO
+Personal activity — Nur,,label,,activity-ui.js:render x1,1,0,NO
+Play,تشغيل,label,play,app.js:$$ x76; offline.js:mb x1,2,1,yes
+Playback position,موضع التشغيل,label,position,app.js:$$ x1,1,1,yes
+Playback stopped by the sleep timer,,label,,app.js:sleepSet x1,1,0,NO
+playing,,label,,app.js:HTML_BUILD x32; hifz.js:say2 x12; prayer-ui.js:render x10,4,0,NO
+Prayer,,label,,prayer-ui.js:nextPrayer x16; more-ui.js:stripHtml x4; ramadan-ui.js:render x1,3,0,NO
+Prayer times,,label,,more-ui.js:stripHtml x1,1,0,NO
+Prayer tracking,,label,,more-ui.js:render x1,1,0,NO
+Prayer tracking — Nur,,label,,,0,0,NO
+Prayer — Nur,,label,,prayer-ui.js:render x1,1,0,NO
+prayers this week,,label,,activity-ui.js:render x1,1,0,NO
+Preview,,label,,prayer-ui.js:render x8; app.js:go x2,2,0,NO
+Previous,السابقة,label,prev,app.js:$$ x4; mushaf-ui.js:draw x1,2,0,yes
+Previous act,,label,,app.js:b x1,1,0,NO
+Previous surah,السورة السابقة,label,previousSurah,app.js:$$ x1,1,1,yes
+Previous verse,الآية السابقة,label,prevAyah,app.js:$$ x1,1,1,yes
+Prophet references: none outstanding,,label,,app.js:d x1,1,0,NO
+Prophets of the Quran,قصص الأنبياء,label,prophetsOfTheQuran,app.js:$$ x1; census_lang.js:chromeKeys x1,2,1,yes
+Put Nur on your home screen,,label,,app.js:installCard x1,1,0,NO
+Qibla,,label,,qibla-ui.js:render x3; more-ui.js:startTick x2,2,0,NO
+Qibla — Nur,,label,,qibla-ui.js:render x1,1,0,NO
+Quran and knowledge,,label,,more-ui.js:render x1,1,0,NO
+Quranic text,النص القرآني,label,text,app.js:$$ x1,1,1,yes
+Raise the goal,,label,,tasbih-ui.js:render x1,1,0,NO
+Ramadan,,label,,ramadan-ui.js:(top level) x13; more-ui.js:render x2,2,0,NO
+Ramadan — Nur,,label,,ramadan-ui.js:render x2,1,0,NO
+Read,,label,,app.js:$$ x12; hadith-all.js:canDecompress x3; offline.js:bodyLen x2,5,0,NO
+Recitation,التلاوة,label,reciter,app.js:$$ x2; offline.js:mb x1,2,1,yes
+Reciter,القارئ,label,reciterLbl,app.js:$$ x12,1,0,yes
+Reciters and sources,,label,,app.js:renderCredits x3,1,0,NO
+Remove all,,label,,app.js:seg x1,1,0,NO
+Remove download,,label,,offline.js:mb x1,1,0,NO
+Reset,,label,,tasbih-ui.js:render x3,1,0,NO
+Resume,,label,,app.js:renderKhatma x3,1,0,NO
+Rotate,,label,,app.js:renderLook x1,1,0,NO
+Saheeh International,Saheeh International,label,transLbl,app.js:$$ x5,1,1,yes
+Saved audio,,label,,app.js:seg x2,1,0,NO
+Saved audio removed,,label,,app.js:seg x1,1,0,NO
+Saved on this device,,label,,offline.js:mb x1,1,0,NO
+scene,مشهد,label,scene,app.js:$$ x36; story-meta.js:s x2; more-ui.js:stories x1,3,1,yes
+Search,بحث,label,search,app.js:$$ x24,1,1,yes
+Search by name,ابحث بالاسم,label,searchPh,app.js:$$ x1,1,2,yes
+Search languages,ابحث عن لغة,label,searchLanguages,app.js:$$ x1,1,2,yes
+Search the Quran,ابحث في القرآن,label,searchTheQuran,app.js:$$ x3,1,2,yes
+Search the Quran and the stories,ابحث في القرآن والقصص,label,searchTheQuranAndTheStories,app.js:$$ x2,1,1,yes
+Selected,,label,,prayer-ui.js:render x1,1,0,NO
+Settings,الإعدادات,label,settings,app.js:$$ x12,1,0,yes
+Shape,,label,,app.js:st0 x5,1,0,NO
+Share this story,مشاركة القصة,label,shareThisStory,app.js:$$ x1,1,1,yes
+Share this surah,مشاركة السورة,label,shareThisSurah,app.js:$$ x1,1,1,yes
+Skip to content,تخطَّ إلى المحتوى,label,skip,app.js:$$ x1,1,0,yes
+Sleep,,label,,app.js:lab x3; adhkar-ui.js:(top level) x1,2,0,NO
+Sleep timer,,label,,app.js:lab x1,1,0,NO
+Something went wrong during the download. Try again.,,label,,offline.js:mb x1,1,0,NO
+source,,label,,app.js:(top level) x45; more-ui.js:gridHtml x4; prayer-ui.js:render x4,9,0,NO
+Sources,المصادر,label,sources,app.js:$$ x1,1,1,yes
+Start,,label,,app.js:renderKhatma x5; hifz.js:reviewHTML x4,2,0,NO
+Start date,,label,,app.js:renderKhatma x1,1,0,NO
+Start over,,label,,app.js:renderKhatma x1,1,0,NO
+Stop the preview,,label,,prayer-ui.js:render x2,1,0,NO
+Stories,القصص,label,stories,app.js:$$ x11; more-ui.js:render x1,2,1,yes
+Story,,label,,app.js:$$ x24; more-ui.js:stories x2; mushaf-ui.js:draw x1,3,0,NO
+stream,بثّ,label,stream,app.js:$$ x24; hadith-all.js:bits x5; census_lang.js:chromeKeys x1,5,1,yes
+Suhoor ends,,label,,ramadan-ui.js:render x2,1,0,NO
+"Suhoor, iftar, taraweeh",,label,,ramadan-ui.js:homeCard x1,1,0,NO
+Sunrise,,label,,prayer-ui.js:cityOf x2,1,0,NO
+Surah,,label,,app.js:$$ x31; offline.js:itemsOfSurah x2,2,0,NO
+Surahs,السور,label,surahs3,app.js:$$ x5,1,2,yes
+Tafsir,التفسير,label,tafsir,app.js:$$ x6,1,1,yes
+Tafsir shown,التفسير ظاهر,label,showTafsir,app.js:$$ x1,1,0,yes
+Tajweed key,,label,,mushaf-ui.js:draw x1,1,0,NO
+Tap a day to mark it fasted. Long-press a day to log taraweeh.,,label,,ramadan-ui.js:render x1,1,0,NO
+Tap the star on any verse to keep it here,اضغط النجمة عند أي آية لتحفظها هنا,label,tapTheStarOnAnyVerseToKeepItHere,app.js:$$ x2,1,1,yes
+Tap to count,,label,,tasbih-ui.js:dialHtml x2,1,0,NO
+Tap to put Nur on your home screen,,label,,app.js:installCard x1,1,0,NO
+Taraweeh after Isha,,label,,ramadan-ui.js:render x1,1,0,NO
+Tasbih,,label,,tasbih-ui.js:render x3; more-ui.js:startTick x2,2,0,NO
+tasbih,,label,,activity-ui.js:(top level) x15; more-ui.js:startTick x3; tasbih-ui.js:(top level) x3,4,0,NO
+tasbih today,,label,,activity-ui.js:render x1,1,0,NO
+Tasbih — Nur,,label,,tasbih-ui.js:render x1,1,0,NO
+Text size,,label,,app.js:seg x1,1,0,NO
+The adhan,,label,,prayer-ui.js:render x3; app.js:renderCredits x2; sw.js:(top level) x1,3,0,NO
+The adhan did not play: the file is missing or unreadable.,,label,,prayer-ui.js:render x1,1,0,NO
+"The adhan plays while the app is open. If you close the app, nothing will wake you.",,label,,prayer-ui.js:render x1,1,0,NO
+"The bearing is a geometric calculation between your position and the Kaaba at 21.4225, 39.8262, the same position the app’s own city list carries. It does not approximate or guess.",,label,,qibla-ui.js:body x1,1,0,NO
+The browser blocked sound until you tap. Tap anywhere so the adhan can start.,,label,,prayer-ui.js:render x1,1,0,NO
+"the count is your own goal, not a number in the report",,label,,tasbih-ui.js:render x1,1,0,NO
+The download failed,,label,,offline.js:mb x1,1,0,NO
+"The Kaaba’s direction from where you are, computed on the device",,label,,qibla-ui.js:render x1,1,0,NO
+The log is yours and never leaves this device. It does not judge a prayer or count one as missed.,,label,,,0,0,NO
+the passage,المقطع,label,passageLbl,app.js:$$ x2,1,1,yes
+The plan,,label,,app.js:renderKhatma x1,1,0,NO
+The Quran,القرآن الكريم,label,theQuran,app.js:$$ x2; more-ui.js:renderLibrary x1,2,2,yes
+The Quran — Nur,القرآن الكريم — نور,label,theQuranNur,app.js:$$ x1,1,1,yes
+The Ramadan section appears in Ramadan only.,,label,,ramadan-ui.js:render x1,1,0,NO
+"The two ways to read in Nur, each with its source",,label,,more-ui.js:renderMushafs x1,1,0,NO
+Theme,المظهر,label,themeBtn,app.js:$$ x7,1,0,yes
+Theme follows the device,المظهر حسب الجهاز,label,themeAuto,app.js:$$ x1,1,1,yes
+This browser cannot keep audio on the device.,,label,,offline.js:mb x1,1,0,NO
+This browser cannot store audio on the device.,,label,,offline.js:mb x1,1,0,NO
+"This recitation streams, so it needs a connection. The text and tafsir read without one.",هذه التلاوة تُبثّ من الإنترنت، فتحتاج اتصالاً. النص والتفسير يُقرآن بدونه.,label,streamNote,app.js:$$ x1; census_lang.js:chromeKeys x1,2,1,yes
+this reciter,,label,,offline.js:mb x1,1,0,NO
+Times and adhan,,label,,more-ui.js:render x1; prayer-ui.js:homeCard x1,2,0,NO
+"Times are computed on the device, no connection needed. They are rounded in the safe direction, so they may differ by a minute from printed tables.",,label,,prayer-ui.js:render x1,1,0,NO
+Today,,label,,activity-ui.js:adhkarToday x9; app.js:khState x2,2,0,NO
+today,,label,,app.js:word x25; tasbih-ui.js:blank x22; hifz.js:today x13,8,0,NO
+tomorrow,,label,,prayer-ui.js:nextPrayer x8; hifz.js:reviewHTML x1,2,0,NO
+Translation,الترجمة,label,translation,app.js:$$ x5,1,1,yes
+Try again,,label,,offline.js:mb x2,1,0,NO
+Turn off,,label,,prayer-ui.js:render x1,1,0,NO
+untranslated,,label,,,0,0,NO
+Update,تحديث,label,updBtn,app.js:$$ x1,1,0,yes
+Use my position,,label,,qibla-ui.js:body x1,1,0,NO
+Verse,الآية,label,verseOne,app.js:$$ x16; mushaf-ui.js:frameHTML x3; offline.js:mb x1,3,1,yes
+verse,آية,label,verse2,app.js:$$ x136; offline.js:(top level) x17; hifz.js:giveUp x8,9,1,yes
+Verse image,صورة الآية,label,verseImage,app.js:$$ x1,1,1,yes
+Verses,الآيات,label,versesMany,app.js:$$ x2,1,1,yes
+verses,آية,label,"ayahs,ayahsWord",app.js:$$ x30; offline.js:IDB x8; hifz.js:homeCard x2,7,3,yes
+Waiting for the compass…,,label,,qibla-ui.js:body x1,1,0,NO
+"What you actually did on this device, added up in one screen",,label,,activity-ui.js:render x1,1,0,NO
+Worship,,label,,more-ui.js:render x2,1,0,NO
+"Worship, Quran, knowledge, activity",,label,,more-ui.js:homeCard x1,1,0,NO
+"Your own marks, kept on your device",,label,,,0,0,NO
+your position,,label,,qibla-ui.js:place x2,1,0,NO
+ع,EN,label,langBtn,app.js:$$ x82; more-ui.js:(top level) x30; prayer-ui.js:(top level) x24,15,0,yes
+✓ read,,label,,app.js:renderKhatma x1,1,0,NO
