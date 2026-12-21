@@ -162,6 +162,41 @@ V="{\"b\": \"$GOT\"}"
 echo "api/users=$U api/state=$S version=$V"
 [ "$U" = "401" ] || { echo "FAIL: /api/users is $U (must refuse without a session - it lists people)"; exit 2; }
 [ "$S" = "401" ] || { echo "FAIL: /api/state is $S (worker missing or broken)"; exit 2; }
+# A STATUS CODE IS NOT AN ANSWER. The two checks above read %{http_code} and nothing else, so a site that
+# answers 401 carrying its own index.html passes both of them: the page is alive, the refusal is not real,
+# and every API call a person makes lands on the shell. That is the exact shape this product has shipped
+# before (2026-12-08/09, twice, in two products). The shared assert reads the body and the content-type as
+# well, and it is the only thing in the fleet that can tell a refusal from the shell page standing in for
+# one. Measured 2026-12-21 on the promote test: with only the status check, the case "an API that answers
+# 401 carrying the shell page" passed and the deploy reported itself verified.
+ASSERT="${GITHUB_WORKSPACE:-.}/tools/release/assert-pages-api.sh"
+[ -s "$ASSERT" ] || ASSERT="tools/release/assert-pages-api.sh"
+if [ ! -s "$ASSERT" ]; then
+  echo "COULD-NOT-RUN: no tools/release/assert-pages-api.sh in ${GITHUB_WORKSPACE:-.}, so whether $BASE/api/state answers as data was not measured and nothing here is a verdict about the deployment"
+  exit 6
+fi
+# The control route: an independent path on the same account, so a Functions outage cannot be read as this
+# deployment's failure. The workflow passes it in; a local run reads the same route out of surfaces.json.
+CTL=${ASSERT_PAGES_API_CONTROL:-}
+if [ -z "$CTL" ] && [ -s tools/ci/surfaces.json ]; then
+  CTL=$(python3 -c 'import json,sys
+try:
+    d=json.load(open("tools/ci/surfaces.json"))
+except Exception:
+    sys.exit(0)
+def walk(o):
+    if isinstance(o,dict):
+        for k,v in o.items():
+            if k=="control" and isinstance(v,dict) and v.get("route"): print(v["route"]); raise SystemExit
+            walk(v)
+    elif isinstance(o,list):
+        for v in o: walk(v)
+walk(d)' 2>/dev/null || true)
+fi
+rc=0
+ASSERT_PAGES_API_CONTROL="$CTL" bash "$ASSERT" "$BASE" /api/state || rc=$?
+if [ "$rc" = 3 ]; then echo "COULD-NOT-RUN: the API assert could not measure $BASE/api/state, so nothing here is a verdict about the deployment and it must not be called verified"; exit 6; fi
+[ "$rc" = 0 ] || { echo "FAIL: $BASE/api/state does not answer as data (the deploy carries the shell page where the API should be)"; exit 1; }
 echo "deploy verified"
 
 # Record the deployment so provenance can see it. This is a local deploy - its Actions path is billing-blocked -

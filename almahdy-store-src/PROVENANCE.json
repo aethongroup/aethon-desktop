@@ -1,9 +1,9 @@
 {
   "source_repository": "aethongroup/almahdy",
-  "source_commit": "fb8b7414755d55bd0ee608b43dd023ac5a95ab62",
-  "source_commit_date": "2026-12-21T11:32:13+02:00",
-  "source_commit_subject": "Harness: dump SR the moment sendPaper resolves, and the item-normalisation probe",
-  "copied_at": "2026-12-21T12:03:37+02:00",
+  "source_commit": "07acd33e97a48fd4c909a40a2275d06f9cdd1468",
+  "source_commit_date": "2026-12-21T15:06:56+02:00",
+  "source_commit_subject": "The deploy reads the API's body, not only its status code",
+  "copied_at": "2026-12-21T15:07:15+02:00",
   "copied_by": "Instinct, the Al-Mahdy lane",
   "excluded": [
     ".git",
