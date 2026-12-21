@@ -392,8 +392,18 @@ jobs:
           # becomes a path that resolves to something plausible: require it, and say what to set when
           # the step is run outside CI.
           : "${GITHUB_WORKSPACE:?GITHUB_WORKSPACE is required - Actions sets it; outside CI export it to the repo root (git rev-parse --show-toplevel)}"
+          # A SIDECAR FOR EVERY DMG, named after the file it describes. This lane wrote one combined
+          # CORTEX-<version>-mac.sha256 and nothing else, and the Windows publish job's check - "every
+          # published artifact carries its own checksum, or its download route serves null" - refused the
+          # whole family on 2026-12-21 because CORTEX-macOS-5.162.16-arm64.dmg had no .sha256 beside it.
+          # Every other family publishes <file>.sha256; the combined manifest stays because it is what a
+          # person reads, but the route reads the per-file one.
+          for d in dist/*.dmg; do
+            shasum -a 256 "$d" | awk '{print $1}' > "$d.sha256"
+            echo "sidecar: $d.sha256 $(cat "$d.sha256")"
+          done
           bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" \
-            "$TAG" dist/*.dmg "CORTEX-$VERSION-mac.sha256"
+            "$TAG" dist/*.dmg dist/*.dmg.sha256 "CORTEX-$VERSION-mac.sha256"
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'
           # What is inside this dmg, on the page rather than left to whoever rebuilds it.
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > body.md || : > body.md
