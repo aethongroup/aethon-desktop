@@ -1303,14 +1303,16 @@ jobs:
                 echo "Declared gaps - a property of the device or the platform, not counted as a pass and not counted as a failure, with the reason and the figure each got:"
                 sed -n 's/^declared_row=/  /p' verdict/verdict.txt | cut -c1-240
               fi
-              # The one gap a reader will get wrong if it is only listed below the counts. "35 rows passed" reads
-              # as a verdict on everything, and on API 33 the app's own cover does not exist: the row that would
-              # judge it declares itself out. Said here, beside the counts, because that is where the misreading
-              # happens.
-              if grep -q '^declared_row=\[SurfaceFlinger check' verdict/verdict.txt; then
-                echo ""
-                echo "The cover path is not among the rows passed. On this API level the app holds no cover of its own - the platform draws the splash and the window manager's transition is the reveal - so that row declared itself out instead of passing. What was measured for the opening is the page's own mark and the platform's release of the splash, further up."
-              fi
+              # The one gap a reader will get wrong if it is only listed below the counts: "rows passed" reads as
+              # a verdict on everything, and from Android 12 the app's own cover does not exist, so the row that
+              # would judge it declares itself out. Said unconditionally, beside the counts, because it is a fact
+              # about the platform rather than about which verdict file this note was built from: the first cut
+              # of this line keyed on the SurfaceFlinger row being present, the note was built from the publishing
+              # run's own verdict (which is the live-store leg, and carries other declared rows), and the sentence
+              # silently did not print. A note that is only honest when the right file happens to be on disk is
+              # not honest.
+              echo ""
+              echo "The cover path is not among the rows passed. From Android 12 the app holds no cover of its own - the platform draws the splash and the window manager's transition is the reveal - so that row declared itself out instead of passing. What was measured for the opening is the page's own mark and the platform's release of the splash, further up." 
               if grep -q '^unmeasured_row=' verdict/verdict.txt; then
                 echo ""
                 echo "What this run did not measure, named - these are not passes and not failures:"
