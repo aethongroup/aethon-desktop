@@ -143,6 +143,20 @@ jobs:
             echo "AH_VERSION_NAME=$VERSION"
             echo "AH_VERSION_CODE=$VCODE"
           } >> "$GITHUB_ENV"
+      - name: Write the identity document the fleet reader reads
+        shell: bash
+        run: |
+          set -e
+          # assets/version.json, the fleet's one path (tools/release/APK-IDENTITY-SCHEMA.md). This product
+          # wraps a single page and the page carries no build id of its own - the site publishes an APK
+          # pointer, not a page build - so the document states the absence in words, which is the only form
+          # of null the schema accepts, and names the page bytes it carries as the payload.
+          PAGE_SHA=$(sha256sum /tmp/page.html | cut -d' ' -f1)
+          python3 tools/release/apk-version-doc.py --product alhayat --version "$VERSION" --build "" \
+            --note "AL-HAYAT packages one page, app.html, and that page carries no build id: the site publishes an APK pointer rather than a page build. payload names the page bytes this package carries." \
+            --commit "$GITHUB_SHA" --payload "vp${PAGE_SHA:0:7}" --version-code "$VCODE" \
+            --out alhayat-android-src/app/src/main/assets/version.json
+          cat alhayat-android-src/app/src/main/assets/version.json
 
       - name: The signing key, and JDK 17 with Gradle 8.7
         shell: bash

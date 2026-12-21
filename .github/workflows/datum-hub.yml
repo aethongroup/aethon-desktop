@@ -293,6 +293,19 @@ jobs:
           # (tools/release/BUILD-IDENTITY.md). The versionCode is read back out of the gradle file
           # android-apply just wrote, so the document and the manifest cannot disagree about the package.
           node build-identity.mjs --version "${{ needs.version.outputs.version }}" --commit "${{ needs.version.outputs.datum_hub_sha }}" --run-id "$GITHUB_RUN_ID"
+          # assets/version.json, the fleet's one path and one set of names (tools/release/APK-IDENTITY-SCHEMA.md).
+          # This package carried only build-identity.json, which the audit reads as "this lane wrote the facts
+          # somewhere else", so it could state nothing about the package. The versionCode is read back out of the
+          # gradle file android-apply just wrote, so the document and the manifest cannot disagree.
+          VCODE=$(grep -oE 'versionCode [0-9]+' android/app/build.gradle | head -1 | awk '{print $2}')
+          test -n "$VCODE" || { echo "FAIL: android/app/build.gradle states no versionCode, so the identity cannot state one either" >&2; exit 1; }
+          mkdir -p public
+          python3 "$GITHUB_WORKSPACE/tools/release/apk-version-doc.py" --product hub \
+            --version "${{ needs.version.outputs.version }}" --build "" \
+            --note "the hub packages a Capacitor web tree whose build id is derived where that tree is deployed, not in this build. payload names the bytes this package carries." \
+            --commit "${{ needs.version.outputs.datum_hub_sha }}" --version-code "$VCODE" \
+            --out public/version.json
+          cat public/version.json
           printf '%s' "$KEYSTORE_B64" | base64 -d > android/app/datum-hub.jks
           npx cap sync android
           cd android

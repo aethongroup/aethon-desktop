@@ -412,6 +412,22 @@ jobs:
           printf '{"commit":"%s","version":"%s","versionCode":%s,"run":"%s"}\n' \
             "$GITHUB_SHA" "$VERSION" "$VCODE" "$GITHUB_RUN_ID" > "$ID"
           cat "$ID"
+      - name: Write the identity document the fleet reader reads
+        shell: bash
+        run: |
+          set -e
+          # assets/version.json, the fleet's one path and one set of names (tools/release/APK-IDENTITY-SCHEMA.md).
+          # This package carried only build-identity.json, which the schema reads as "this lane wrote the facts
+          # somewhere else", so the audit could state nothing about it. The build id is not typed here: it is the
+          # stamp the packaged page carries, the same one the step above held to the pinned manifest, so the
+          # document cannot name a build the package does not hold.
+          WWW=nur-android-src/app/src/main/assets/www
+          STAMP=$(grep -oE '<meta name="build" content="[^"]*"' "$WWW/index.html" | sed -E 's/.*content="([^"]*)".*/\1/' | head -1)
+          test -n "$STAMP" || { echo "COULD-NOT-RUN: the packaged page carries no build stamp, so the identity cannot name a build"; exit 3; }
+          python3 tools/release/apk-version-doc.py --product nur --version "$VERSION" --build "$STAMP" \
+            --commit "$GITHUB_SHA" --version-code "$VCODE" \
+            --out nur-android-src/app/src/main/assets/version.json
+          cat nur-android-src/app/src/main/assets/version.json
       - name: The permission file and the manifest agree, before anything is built
         # NUR's permission block is generated from nur-android-src/permissions.json, and the APK gate at the end of
         # this run reads .github/android-permissions/nur.txt, which is the post-merge list. The file is where a
