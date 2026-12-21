@@ -155,7 +155,11 @@ _CLOBBER = r"""
     forced = read().lang;
   }
   return JSON.stringify({ beforeLang: before.lang === undefined ? null : before.lang, wrote: wrote,
-    afterLang: after.lang === undefined ? null : after.lang, afterAuto: after.langAuto,
+    afterLang: after.lang === undefined ? null : after.lang,
+    // A shape whose read() carries only { lang: raw } has no langAuto at all, and an undefined value is dropped
+    // by JSON.stringify - so the key arrived missing and the Python side reported a KeyError as "the page did not
+    // answer". Null says the expression read nothing; the missing key said nothing at all.
+    afterAuto: after.langAuto === undefined ? null : after.langAuto,
     forced: forced });
 })()
 """
@@ -362,8 +366,15 @@ def main():
         if a.case == 'pick':
             return case_pick(page, a.plant)
         return case_clobber(page, a.plant)
+    except KeyError as e:
+        # A key the probe's own expression failed to return is not the page failing to answer. Measured
+        # 2026-12-21: the string shape's read() carries only { lang: raw }, so after.langAuto was undefined,
+        # JSON.stringify dropped the key, and every string-store row reported "the page did not answer" while
+        # the page had answered perfectly - the probe blamed the product for its own missing field.
+        print("COULD-NOT-RUN: the probe's own expression returned no %s, so nothing was measured about the page" % e)
+        return 3
     except Exception as e:
-        print('COULD-NOT-RUN: the page did not answer (%s)' % e)
+        print("COULD-NOT-RUN: the probe's own expression failed before it could read the page (%s)" % e)
         return 3
 
 
