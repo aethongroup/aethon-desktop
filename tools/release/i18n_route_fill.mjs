@@ -15,14 +15,6 @@ const [,, name, dir, kind, budgetMin] = process.argv;
 // keep writing packs with no record if it is killed without being waited for.
 /* Read before anything uses it: the route label in the record below asks for --route. */
 const opt = (k) => { const i = process.argv.indexOf('--' + k); return i >= 0 ? process.argv[i + 1] : undefined; };
-/* THE DOOR CAN BE POINTED AT A LOCAL STUB, so a refusal path can be proved without spending a neuron.
-   Unset means the real door; only a test passes it. */
-const ENDPOINT = opt('endpoint') || 'https://datum-tr.aethongroup.workers.dev';
-/* A STUB IS NOT THE DOOR, AND A STUB CALL IS NOT A CALL. A refusal path is proved against a local server, and
-   a fixture run that booked its fake calls into a ledger would put rows nobody spent in front of whoever reads
-   the day's total. So a non-door endpoint books nothing and says so once. */
-const STUB = !!opt('endpoint') && !/^https:\/\/datum-tr\.aethongroup\.workers\.dev/.test(String(opt('endpoint')));
-if (STUB) console.error('endpoint: ' + opt('endpoint') + ' is not the door, so nothing is booked to the spend ledger');
 const deadline = Date.now() + (Number(budgetMin || 8) * 60000);
 const log = { product: name, date: '2026-12-10', proven: process.argv.includes('--no-prove') ? 'OFF: every written cell is unproven (--no-prove)' : 'back-translation per batch', route: resolveRoute(opt('route')).label + ', guard v6', short_label_path: {}, english_kept: {}, filled: {} };
 const load = (p) => {
@@ -48,21 +40,6 @@ function admit(source, out, back, rejected) {
   if (v.state === 'skipped') return { state: 'short-label', out: v.out };
   if (v.state === 'refused') return { state: 'refused' };
   return { state: 'proven', out: v.out, back: v.back };
-}
-
-/* IS THIS ANSWER THE DOOR SAYING NO, RATHER THAN A VERDICT ON A STRING? Two shapes, and only one of them was
-   ever handled: a 429 (or 403) is the door refusing, and a 200 whose every result says account_quota is the
-   model route saying the allocation is spent. The second shape is the one that cost 305 retried requests on
-   2026-12-18. One refused cell among answered ones is a cell, not a closed door, so the whole batch has to be
-   refused before the run stops. Pure, so the self-test can prove each shape offline. */
-function poolRefusalFrom(status, j) {
-  if (status === 429 || status === 403) return 'http ' + status + (j && j.error ? ' ' + String(j.error).slice(0, 80) : '');
-  const res = (j && j.results) || [];
-  if (res.length && res.every((x) => x && x.rejected === 'account_quota')) {
-    return 'account_quota: ' + String((res[0] && res[0].message) || 'the Workers AI allocation is spent').slice(0, 160);
-  }
-  if (j && /account_quota|pool_cooling/.test(String(j.error || ''))) return String(j.error).slice(0, 80) + (j.message ? ': ' + String(j.message).slice(0, 160) : '');
-  return null;
 }
 /* Prove the door offline, before any run can lean on it. Each case names the branch it is meant to hit,
    because a case that hits the wrong branch passes while proving nothing: "Amount due" was written as a
@@ -102,15 +79,8 @@ if (process.argv.includes('--selftest')) {
   ok(ru.refused.some((r) => r.why === 'form-set'), 'a form set member must be refused');
   const de = splitFillable(srcList, srcList, 'de');
   ok(de.fillable.includes('{n} chats'), 'German has two categories and may take one form');
-  /* A REFUSAL STOPS THE RUN. A 200 whose every result says account_quota is the door saying no, exactly as a
-     429 is; one refused cell among answered ones is a cell and must not stop anything. */
-  ok(poolRefusalFrom(429, { error: 'pool_cooling' }) !== null, 'a 429 must be read as the door refusing');
-  ok(poolRefusalFrom(200, { results: [{ rejected: 'account_quota' }, { rejected: 'account_quota' }] }) !== null, 'a 200 whose every result is account_quota must be read as the door refusing');
-  ok(poolRefusalFrom(200, { results: [{ out: 'Hola' }, { rejected: 'account_quota' }] }) === null, 'one refused cell among answered ones must not stop the run');
-  ok(poolRefusalFrom(200, { results: [{ out: 'Hola' }] }) === null, 'an answered batch must not stop the run');
   if (bad.length) { bad.forEach((b) => console.error('self-test FAILED: ' + b)); process.exit(1); }
-  console.log('self-test passed: a door refusal stops the run after one attempt and a single refused cell does not; '
-    + 'drift, a quota refusal, a model error and a missing back-translation all keep the English; '
+  console.log('self-test passed: drift, a quota refusal, a model error and a missing back-translation all keep the English; '
     + 'a proven cell is the only one written as proven; a short label is written and never claimed as proven; '
     + 'a count cell that cannot be right on its own never reaches a batch');
   process.exit(0);
@@ -273,14 +243,7 @@ function splitFillable(keys, allSources, code) {
    for a fast route. */
 const BATCH = Math.min(200, Math.max(1, Number((process.argv.find((a) => a.startsWith('--batch=')) || '').split('=')[1]) || 40));
 let askedTotal = 0;   /* batches actually sent: an empty backlog and a silent route are different answers */
-/* ONE ATTEMPT, THEN NOTHING FOR FIFTEEN MINUTES. The door's cooldown runs from the last attempt: measured
- * 2026-12-21 by another lane with three probes fifteen minutes apart (12:23Z, 12:50Z and 13:16Z came back with
- * until-times of 12:38, 13:05 and 13:31), so a retry does not wait the window out - it restarts it, for every
- * other lane sharing the account. A refusal therefore stops the run, names the locales that were not asked, and
- * exits non-zero, because the night was refused rather than empty. */
-let poolRefusal = null; const notAsked = [];
 for (const code of targets) {
-  if (poolRefusal) { notAsked.push(code); continue; }
   route = routeFor(code);
   if (only.length && !only.includes(code)) continue;
   const p = `${dir}/${code}.${kind}`;
@@ -328,7 +291,7 @@ for (const code of targets) {
       ? { strings: batch, source: 'en', target }
       : { strings: batch, source: 'en', target, model: 'llama', max_tokens: 320, concurrency: 4 };
     askedTotal += 1;
-    const r = await fetch(ENDPOINT + endpoint, {
+    const r = await fetch('https://datum-tr.aethongroup.workers.dev' + endpoint, {
       method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)', 'x-aethon-product': 'aethon-desktop' },
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(60000)
@@ -340,17 +303,8 @@ for (const code of targets) {
     try {
       const inTok = Math.round(batch.join(' ').length / 4);
       const outTok = Math.round(((j.results || []).map((x) => String(x.out || '')).join(' ').length) / 4);
-      if (!STUB) spend({ product: name.toLowerCase(), route: 'i18n-fill-' + (route === 'translate' ? 'm2m' : 'instruct'), model: route === 'translate' ? '@cf/meta/m2m100-1.2b' : '@cf/meta/llama-3.1-8b-instruct', inTokens: inTok, outTokens: outTok, estimated: true, strings: batch.length, ok: !!(j.results || []).length, refused: !(j.results || []).length, note: j.error || (j.results || [])[0] && (j.results || [])[0].rejected || '' });
+      spend({ product: name.toLowerCase(), route: 'i18n-fill-' + (route === 'translate' ? 'm2m' : 'instruct'), model: route === 'translate' ? '@cf/meta/m2m100-1.2b' : '@cf/meta/llama-3.1-8b-instruct', inTokens: inTok, outTokens: outTok, estimated: true, strings: batch.length, ok: !!(j.results || []).length, refused: !(j.results || []).length, note: j.error || (j.results || [])[0] && (j.results || [])[0].rejected || '' });
     } catch (e) { /* accounting never breaks the fill */ }
-    /* THE DOOR SAID NO, SO THE RUN STOPS HERE. The refused call is booked above as the refused call it was;
-       what it must not do is lead to the next batch. */
-    const pool = poolRefusalFrom(r.status, j);
-    if (pool) {
-      poolRefusal = pool;
-      console.error(`STOPPED after one attempt in ${code}: the door refused (${pool}).`);
-      console.error('  Nothing further is asked this run: a retry restarts the door\'s fifteen-minute window for every lane. Wait it out and dispatch again.');
-      break;
-    }
     /* An empty answer is not a clean run. The worker returns no results at all for a target code it has no
        vocabulary for (zh-TW against m2m100 is one), and that used to print "filled 0" and read as "nothing
        to do here". It is a route gap and it says so. */
@@ -368,14 +322,14 @@ for (const code of targets) {
         return !(pre.state === 'skipped' && pre.why === 'short-label');
       });
       if (asked.length) {
-        const br = await fetch(ENDPOINT + '/translate', {
+        const br = await fetch('https://datum-tr.aethongroup.workers.dev/translate', {
           method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)' },
           body: JSON.stringify({ strings: asked.map((x) => String(x.out)), source: target, target: 'en' }),
           signal: AbortSignal.timeout(60000)
         });
         const bj = await br.json().catch(() => ({}));
         try {
-          if (!STUB) spend({ product: name.toLowerCase(), route: 'i18n-proof-' + (route === 'translate' ? 'm2m' : 'instruct'), model: route === 'translate' ? '@cf/meta/m2m100-1.2b' : '@cf/meta/llama-3.1-8b-instruct', inTokens: Math.round(asked.map((x) => String(x.out)).join(' ').length / 4), outTokens: Math.round(((bj.results || []).map((x) => String(x.out || '')).join(' ').length) / 4), estimated: true, strings: asked.length, ok: (bj.results || []).length === asked.length });
+          spend({ product: name.toLowerCase(), route: 'i18n-proof-' + (route === 'translate' ? 'm2m' : 'instruct'), model: route === 'translate' ? '@cf/meta/m2m100-1.2b' : '@cf/meta/llama-3.1-8b-instruct', inTokens: Math.round(asked.map((x) => String(x.out)).join(' ').length / 4), outTokens: Math.round(((bj.results || []).map((x) => String(x.out || '')).join(' ').length) / 4), estimated: true, strings: asked.length, ok: (bj.results || []).length === asked.length });
         } catch (e) { /* same */ }
         backs = (bj.results || []).length === asked.length ? bj.results : [];
         if (backs.length) asked.forEach((x, i) => backByIn.set(x.in, backs[i]));
@@ -457,14 +411,6 @@ fs.writeFileSync(`/tmp/filllog-${name.replace(/\W/g, '')}.json`, JSON.stringify(
    "unsupported_language" on every call, wrote no cell, and reported success - the same shape as a check that
    cannot fail. It would burn the ration nightly and look green. This exits non-zero and says how many locales it
    could not do, so the next dispatch knows before it reads the log. */
-/* A STOPPED RUN IS NOT A QUIET NIGHT. The refusal belongs to the door, not to the strings, and the exit says
-   so: nothing was retried, and the locales that were never asked are named, so the next dispatch does not read
-   their unchanged packs as "nothing to do here". */
-if (poolRefusal) {
-  console.error('FAIL: the fill stopped after one refusal (' + poolRefusal + '); ' + notAsked.length + ' locale(s) were not asked: ' + (notAsked.join(' ') || 'none'));
-  console.error('  Nothing was retried. Wait for the door\'s window (fifteen minutes) before dispatching again.');
-  process.exit(1);
-}
 const wroteTotal = Object.values(log.filled).reduce((a, b) => a + (b || 0), 0);
 const emptyLocales = Object.entries(log.filled).filter(([, n]) => !n).map(([c]) => c);
 if (askedTotal === 0) {
