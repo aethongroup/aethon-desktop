@@ -712,3 +712,4 @@
 {"surface":"lucid-aethon","deployment_id":"09f32fd6-d0fc-44ed-8b76-baacb596b646","commit":"efee45af6aae186f97db956e7a4b623dbfdac79f","run_id":50803152206,"workflow":"lucid-web-deploy.yml","at":"2026-12-21T12:53:59.019Z"}
 {"surface":"datum-dl","deployment_id":"cc36991a-3712-4cdc-9178-f2f2208dcd4a","commit":"6238a6404f5c0378a2837b4e47f6181d0a5f0495","run_id":50804107290,"workflow":"downloads-page.yml","at":"2026-12-21T12:58:11.369Z"}
 {"surface":"datum-dl","deployment_id":"d51c85de-2c18-4fe0-9743-905564257f33","commit":"6238a6404f5c0378a2837b4e47f6181d0a5f0495","run_id":50804112778,"workflow":"downloads-page.yml","at":"2026-12-21T13:11:15.356Z"}
+{"surface":"prism-axd","deployment_id":"cdb9d825-d53b-4b71-828a-6235539412b2","commit":"03c3b508a42dd4238135887a297ba0f0274a5c21","run_id":50807842163,"workflow":"prism-web-deploy.yml","at":"2026-12-21T13:12:45.718Z"}
