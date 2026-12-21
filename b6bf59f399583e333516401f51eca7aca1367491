@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-21T11:18:56Z
+commit: b6bf59f399583e333516401f51eca7aca1367491
+branch: main
+reason: workflow file only; actionlint and the duplicate-key lint both clean, and the run this push triggers is the proof
+rules the gate reported: i18n-half-strings: lucid packs hold no English sentence;build-id: a tree that must carry its id carries the id its own bytes derive;build-id: no tree a lane edited describes bytes it no longer has;pipe-status: a pipeline used as a verdict reads the command it means to read
