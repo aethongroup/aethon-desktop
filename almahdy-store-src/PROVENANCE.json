@@ -1,9 +1,9 @@
 {
   "source_repository": "aethongroup/almahdy",
-  "source_commit": "05b02fac936beb8132648f25cc7ba8e221464f66",
-  "source_commit_date": "2026-12-21T16:40:00+02:00",
-  "source_commit_subject": "1.0.44: the install card offers the real APK, in the source tree this time",
-  "copied_at": "2026-12-21T16:40:14+02:00",
+  "source_commit": "0fe5700d578724f91de2f3cbcc99af4f6adc1158",
+  "source_commit_date": "2026-12-21T17:06:40+02:00",
+  "source_commit_subject": "buildstamp: blank the label itself, so the id stops moving with it",
+  "copied_at": "2026-12-21T17:06:55+02:00",
   "copied_by": "Instinct, the Al-Mahdi lane",
   "excluded": [
     ".git",
@@ -12,5 +12,5 @@
     "node_modules"
   ],
   "why": "aethongroup/almahdy is private and its Actions are billing-blocked, so nothing here can check it out without a repository secret. A credential that cannot be granted is a design problem, not a permissions problem: the copy removes the need for one, and the workflows deploy from it with GITHUB_TOKEN.",
-  "how_to_update": "copy the tree at a chosen commit over this directory, keep the excluded list above, update this file in the same commit, and run `node tools/ci/almahdy-vendor-check.mjs` with a credential that can read the source repository to confirm the copy is the commit this file names."
+  "how_to_update": "copy the tree at a chosen commit over this directory, keep the excluded list above, and do not copy with --delete: this directory carries PROVENANCE.json, which the source tree does not have, so a deleting copy removes the record of which commit the copy is. Update this file in the same commit and run `node tools/ci/almahdy-vendor-check.mjs` with a credential that can read the source repository to confirm the copy is the commit this file names."
 }

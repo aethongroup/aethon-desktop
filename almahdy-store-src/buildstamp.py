@@ -17,10 +17,10 @@ It writes version.json with the tag it found, the derived id, the id's definitio
 the tool's sha256, then derives again over the stamped tree and refuses if the id moved. That second
 derivation is the whole point: an id that hashed itself would be a number nobody could reproduce.
 
-build-id.py leaves version.json out of the hash and normalises the id-bearing fields in sw.js and
-index.html for the products that write them, so writing the id into version.json cannot move it. The
-index.html and sw.js of this product carry the TAG, not the id - which is why this works without
-touching the shared tool.
+build-id.py leaves version.json out of the hash and blanks the id-bearing fields it knows about. This tree
+needs more than that: index.html and sw.js carry the TAG in a dozen places, and the derivation strips that
+exact tag from every file before hashing, so the id is a function of the content and not of the label it
+exists to identify.
 
 This is not content_addressed in the sense products.json means until the id is what the page and the
 service worker carry; it is derived from their bytes and recorded beside them. That distinction is
@@ -80,20 +80,33 @@ def _tracked(webdir):
     return sorted(out)
 
 
-def _blank(rel, data):
-    """The id-bearing fields, blanked exactly as the fleet's derivation blanks them, so the value written
-    into the tree cannot be part of the hash of the tree."""
-    if rel == "sw.js":
-        data = re.sub(rb'const C\s*=\s*"[^"]*"', b'const C = "vID"', data)
-        data = re.sub(rb"const CACHE = 'cortex-v[0-9a-z]*'", b"const CACHE = 'cortex-vID'", data)
-        data = re.sub(rb'const CACHE="prism-static-v[0-9a-z]*"', b'const CACHE="prism-static-vID"', data)
-    if rel == "index.html":
-        data = re.sub(rb'(<meta name="(?:build|lucid-build)" content=")[^"]*(")', rb"\1vID\2", data)
-        data = re.sub(rb'((?:src|href)="(?!https?:)[^"?]+\.(?:js|css))\?v=[0-9a-z]+', rb"\1?v=vID", data)
-    return data
+def _blank(data, tag):
+    """Every occurrence of the build label, blanked by its exact bytes, so the value written into the tree
+    cannot be part of the hash of the tree.
+
+    This used to blank three known places by attribute: the meta build tag, ?v= cache-busters on js and css,
+    and three cache-name constants. The payload writes the label in more places than that. Measured on the
+    live 1.0.44 payload on 2026-12-21: index.html carried the label nine times and sw.js twice, and after
+    those rules ran eight and two of them survived - the image cache-busters had no rule, and the service
+    worker's constant was single-quoted while the rule expected double quotes.
+
+    The cost of that was not cosmetic. The label is stamped into the files the id is derived from, so an
+    incomplete blank made the id a function of the label it exists to identify: one payload of 1.0.44
+    stamped almahdy-1.0.44 derived v7db4c46 and the same payload stamped almahdy-05b02fac936b derived
+    vf89fb3d. Enumerating forms is always one release behind the next place a label is put, and the failure
+    is silent. The derivation is handed the label, so it strips that exact string wherever it occurs, and
+    which attribute it sits in stops being a question.
+    """
+    return data.replace(tag, b"vID")
 
 
-def _id_files(webdir, definition=2):
+# The definition the derivation is on. The stamped document records this number; it does not choose it,
+# because a tree that could pick its own definition could keep deriving an id nobody else reproduces. 3 is
+# the change from blanking known fields to blanking the label itself.
+ID_DEF = 3
+
+
+def _id_files(webdir, definition=ID_DEF):
     """The files the build id is derived from: the payload's own list, minus what the stamp writes."""
     out = []
     for rel, path in _tracked(webdir):
@@ -110,11 +123,11 @@ def _id_files(webdir, definition=2):
     return sorted(out)
 
 
-def derive_build(webdir, definition=2):
+def derive_build(webdir, tag, definition=ID_DEF):
     """The id of the bytes the site SERVES, over the payload's own file list."""
     h = hashlib.sha256()
     for rel, path in _id_files(webdir, definition):
-        h.update(rel.encode("utf-8") + b"\0" + hashlib.sha256(_blank(rel, open(path, "rb").read())).hexdigest().encode("ascii") + b"\0")
+        h.update(rel.encode("utf-8") + b"\0" + hashlib.sha256(_blank(open(path, "rb").read(), tag)).hexdigest().encode("ascii") + b"\0")
     return "v" + h.hexdigest()[:7]
 
 
@@ -149,30 +162,32 @@ def main():
     if not tag:
         sys.exit("FAIL: version.json names no build tag, so the id would have no label to sit beside")
 
-    build_id = derive_build(a.dir, int(ver.get("id_def") or 2))
+    label = tag.encode("utf-8")
+    build_id = derive_build(a.dir, label)
     server_id = derive_server(a.dir)
 
     ver.setdefault("product", "almahdy")
     ver["build"] = build_id
     ver["id"] = build_id
-    ver["id_def"] = 2
+    ver["id_def"] = ID_DEF
     ver["id_server"] = server_id
-    ver["id_source"] = "buildstamp.py: the assembled payload's own file list + the fleet's blanking rules, definition 2"
+    ver["id_source"] = ("buildstamp.py: the assembled payload's own file list, with every occurrence of the build "
+                        "label blanked before hashing, definition %d" % ID_DEF)
     # The record of the build: exactly which files the id was derived from, each with the hash of the bytes
     # that were hashed. A commit that carries this can be re-assembled and checked against it, which is a
     # stronger claim than "the repository's own walk agrees with itself".
-    ver["id_files"] = [{"path": rel, "sha256": hashlib.sha256(_blank(rel, open(path, "rb").read())).hexdigest()}
+    ver["id_files"] = [{"path": rel, "sha256": hashlib.sha256(_blank(open(path, "rb").read(), label)).hexdigest()}
                        for rel, path in _id_files(a.dir)]
     with open(vj, "w", encoding="utf8") as f:
         json.dump(ver, f)
         f.write("\n")
 
-    again = derive_build(a.dir, int(ver.get("id_def") or 2))
+    again = derive_build(a.dir, label)
     if again != build_id:
         sys.exit("FAIL: the id moved when it was written into version.json (%s -> %s), so it is hashing "
                  "itself and nothing downstream could reproduce it" % (build_id, again))
 
-    print("build id: %s (derived, definition 2) server id: %s" % (build_id, server_id))
+    print("build id: %s (derived, definition %d) server id: %s" % (build_id, ID_DEF, server_id))
     print("derived in buildstamp.py from this tree's tracked files (no pinned tool, no .git)")
     print("tag beside it: %s" % tag)
 
