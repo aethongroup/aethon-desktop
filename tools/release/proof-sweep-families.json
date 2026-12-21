@@ -12,7 +12,8 @@
     "(a claim that is false). A family with no `repo` is aethongroup/aethon-desktop.",
     "STASH and KELMO are deliberately absent: STASH publishes Android only and KELMO is a web page, so neither",
     "makes an install claim this sweep could prove. Their absence is the stated boundary, not an omission - do",
-    "not add them to make the list look complete."
+    "not add them to make the list look complete.",
+    "An unparsable Linux row usually means the reader could not find a version in the package NAME, not that the build is malformed: three of the five desktop families put the architecture where the version would be (FORGE-Linux-amd64.deb, CORTEX-Linux-<version>-amd64.deb, PRISM-Linux-amd64-<version>.deb), and FORGE's older packages carry no version-shaped token at all. The rule is deliberately loose - the first version-shaped token anywhere in the name, the same VERSION pattern the rest of the release tooling uses - so the row names what it could not read rather than judging the build. The build lane is moving future cuts to version-first; nothing already published gets renamed."
   ],
   "products": [
     {
