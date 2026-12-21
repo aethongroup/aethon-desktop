@@ -413,8 +413,14 @@ var PRODUCTS = {
   // FERRY publishes an Android APK and a Linux AppImage on the same ferry-v<content hash> tag - read
   // from the tags themselves, not from a release list: ferry-v3ef9d64 and ferry-va456465 each carry
   // FERRY-<hash>-linux-x86_64.AppImage beside their APK. The desk route is therefore real, and the
-  // table used to say it was not. Nothing else is published: no Windows, no .deb, no macOS, no web.
-  ferry: { desk: ["ferry-v"], mac: null, android: ["ferry-android-v", "ferry-v"], web: null, hidden: true }
+  // table used to say it was not.
+  // macOS IS PUBLISHED TOO, and this said it was not. Measured 2026-12-21 on ferry-v0.1.18, whose asset
+  // list carries FERRY-0.1.18-arm64.dmg and FERRY-0.1.18-x64.dmg beside the APK, the AppImage and the
+  // .exe: with mac: null, /dl/ferry/mac and /dl/ferry/mac-intel answered 404 while /version/ferry/mac
+  // answered 200 from the feed - two surfaces disagreeing about whether a published, listed build is
+  // downloadable. The rule is every product on every system, and a published file with no route
+  // contradicts it, so mac is the same family as the desk tag.
+  ferry: { desk: ["ferry-v"], mac: ["ferry-v"], android: ["ferry-android-v", "ferry-v"], web: null, hidden: true }
 };
 
 
