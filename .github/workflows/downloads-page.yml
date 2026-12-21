@@ -318,6 +318,11 @@ jobs:
     timeout-minutes: 35
     outputs:
       run: ${{ steps.cmp.outputs.run }}
+      # A run that stood down for a newer push answers nothing, and that is a different fact from "the feed is up
+      # to date". Both reached the verdict as page=skipped and the verdict called both "nothing changed", so on
+      # 2026-12-21 run 50834381777 stood down for a newer push and the record says it found the feed up to date -
+      # which is how a stale feed read as an honest skip for an hour.
+      superseded: ${{ steps.queue.outputs.superseded }}
     steps:
       - name: The Worker host is configured
         shell: bash
@@ -3422,7 +3427,15 @@ jobs:
             exit 1
           fi
           if [ "${{ needs.page.result }}" = "skipped" ]; then
-            echo "COULD-NOT-RUN: nothing the workflow watches changed, so the decide job found the feed up to date and the page job was skipped - deploy=${{ needs.deploy.result }} site=${{ needs.site.result }}. Nothing about the page or the site was measured in this run, and that is not a pass and not a failure."
+            # TWO SKIPS, TWO ANSWERS. A run that stood down for a newer push generated nothing and answered
+            # nothing: the newer run answers for that tree. A run that generated and found the live feed equal to
+            # its own generation is a real "nothing changed". They shared one string until 2026-12-21, and the
+            # first wore the words of the second, so a stale feed read as an honest skip.
+            if [ "${{ needs.decide.outputs.superseded }}" = "true" ]; then
+              echo "SUPERSEDED: this arrival stood down for a newer push already in flight, so it generated nothing and the newer run answers for this tree. This run is not evidence about the feed - neither that it is current nor that it is behind."
+              exit 0
+            fi
+            echo "NOTHING TO PUBLISH: the decide job generated this tree's feed and found the live feed equal to it on every compared field, so the page job was skipped and nothing was deployed. The comparison is in the decide job's log, field by field."
             exit 0
           fi
           if [ "${{ needs.page.result }}" != "success" ]; then
