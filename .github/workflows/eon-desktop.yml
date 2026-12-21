@@ -117,6 +117,13 @@ jobs:
       tag: eon-desktop-v${{ inputs.version }}
       version: ${{ inputs.version }}
       icon: eon-android-src/www/icon-512.png
+      # The Windows installer's own icon. Without this the installer is built from the 512 PNG and
+      # electron-builder downsamples it, which is how 1.12.33 shipped a 16px entry with no pixel at or
+      # above half opacity - a ghost in a taskbar. make-ico.py takes 16 and 24 from
+      # brand/icons/eon/source-mark-small.png and everything else from the mark, then reads the finished
+      # file back and refuses an empty entry. Regenerate with:
+      #   python3 tools/brand/make-ico.py --product eon --out brand/icons/eon/eon-desktop.ico
+      icon_win: brand/icons/eon/eon-desktop.ico
       fetcher: eon-android-src/gate/fetch-live.py
       background: '#030c1b'
       publish: ${{ inputs.publish }}
