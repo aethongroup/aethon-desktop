@@ -49,10 +49,29 @@ def build(rows, root):
 
 def main():
     args = sys.argv[1:]
-    if '--self-test' in args:
-        return selftest()
     def opt(n, d=''):
         return args[args.index(n) + 1] if n in args else d
+    if '--self-test' in args:
+        return selftest()
+    if '--languages' in args:
+        # The honest half of audit row 21: name every product whose language claim has no harness, in the same
+        # run as the install rows, so a green table cannot be read as if those were measured too.
+        decl = json.load(open(opt('--families', 'tools/release/proof-sweep-families.json')))
+        probed = 'LUCID'
+        print('### Languages - what is measured and what is not\n')
+        print('%s is probed by tools/qa/lang-probe.js in its own window harness '
+              '(.github/workflows/lucid-window-controls-e2e.yml).\n' % probed)
+        print('These products make the same "N languages, every one works" claim and have no window harness in CI, '
+              'so the claim is UNMEASURED for them - not green, and not failed either:\n')
+        for p in decl['products']:
+            if p['label'] == probed:
+                continue
+            print('- **%s** - no harness exists for this product; the only measurement is the 2026-12-06 hand run in '
+                  'tools/release/lang-fleet.md' % p['label'])
+        print('\nThis section deliberately does not fail: a permanent red for a harness nobody has built is a red '
+              'everyone learns to ignore. It is printed so the table above cannot be read as if every claim in it '
+              'were measured.')
+        return 0
     rows = json.load(open(opt('--rows')))
     root = opt('--dir', 'verdicts')
     res = build(rows, root)

@@ -210,8 +210,24 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           bash tools/release/gate-exit.sh "every published APK's identity document" "$rc" /tmp/apk-identity.txt
 
+  languages:
+    # Audit row 21, and the honest half of it. tools/qa/lang-probe.js needs a real window; the only CI harness that
+    # has one is LUCID's electron e2e, where the probe now runs. The other products have no harness at all, so this
+    # job names every one of them in the run summary instead of letting a green install table imply the language
+    # claim was checked. A named gap is worth more than a quiet omission.
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Name the products whose language claim has no harness
+        run: |
+          set -o pipefail
+          python3 tools/release/proof-sweep-summary.py --languages >> "$GITHUB_STEP_SUMMARY"
+          python3 tools/release/proof-sweep-summary.py --languages | sed -n '1,8p'
+
   summary:
-    needs: [plan, mac, linux, windows, android, identity]
+    needs: [plan, mac, linux, windows, android, identity, languages]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 15
