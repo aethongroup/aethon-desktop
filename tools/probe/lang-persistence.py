@@ -43,14 +43,26 @@ _spec.loader.exec_module(_mod)
 WS = _mod.WS
 
 LANG = 'de-DE'
-# A string the German pack carries and the English interface does not. Read from the pack, not the
-# picker: the picker's own label is written by the app, not by the pack.
-MARK = 'von DATUM'
 
-READ = r"""
+# WHAT THIS PROBE NEEDS TO KNOW ABOUT A PRODUCT, AND WHY NONE OF IT IS ITS OWN TO ASSUME.
+#
+# Until now the four facts below were LUCID's, hardcoded: its storage key, its pack global, its picker's
+# id and a string only its German pack carries. So `clobber` and `clobber --plant` could only ever run
+# against LUCID, and every other product's row said the case was not measured. A product that keeps a
+# picked language and still loses it to a hidden page's write is the failure that matters, and only one
+# product could be tested for it. The four are arguments now, with LUCID's own values as defaults so
+# nothing that calls this today has to change.
+DEFAULTS = {
+    'store': 'lucid.v1',        # the key the app keeps its own record under
+    'pack': 'LUCIDTR',          # the global its translation packs hang off
+    'picker': 'setLang',        # the id of the element that changes the language
+    'mark': 'von DATUM',        # a string the German pack carries and the English interface does not
+}
+
+_READ = r"""
 (() => {
-  const s = (() => { try { return JSON.parse(localStorage.getItem('lucid.v1') || '{}') || {}; } catch (e) { return {}; } })();
-  const packs = Object.keys(window.LUCIDTR || {});
+  const s = (() => { try { return JSON.parse(localStorage.getItem('__STORE__') || '{}') || {}; } catch (e) { return {}; } })();
+  const packs = Object.keys(window.__PACK__ || {});
   const txt = (document.body && document.body.innerText) || '';
   return JSON.stringify({
     htmlLang: document.documentElement.lang,
@@ -58,19 +70,19 @@ READ = r"""
     storedLang: s.lang === undefined ? null : s.lang,
     storedAuto: s.langAuto === undefined ? null : s.langAuto,
     packs: packs,
-    packEntries: (window.LUCIDTR && window.LUCIDTR['%s'] ? Object.keys(window.LUCIDTR['%s']).length : 0),
-    mark: txt.indexOf('%s') >= 0,
+    packEntries: (window.__PACK__ && window.__PACK__['__LANG__'] ? Object.keys(window.__PACK__['__LANG__']).length : 0),
+    mark: txt.indexOf('__MARK__') >= 0,
     ready: document.readyState,
-    hasSelect: !!document.getElementById('setLang'),
+    hasSelect: !!document.getElementById('__PICKER__'),
     canFlush: typeof flush === 'function'
   });
 })()
-""" % (LANG, LANG, MARK)
+"""
 
-PICK_ANY = r"""
+_PICK_ANY = r"""
 (() => {
-  const sel = document.getElementById('setLang');
-  if (!sel) return JSON.stringify({ error: 'no #setLang in the document' });
+  const sel = document.getElementById('__PICKER__');
+  if (!sel) return JSON.stringify({ error: 'no #__PICKER__ in the document' });
   const want = 'fr-FR';
   const offered = Array.prototype.some.call(sel.options, o => o.value === want);
   if (!offered) return JSON.stringify({ error: 'the picker does not offer ' + want });
@@ -80,32 +92,32 @@ PICK_ANY = r"""
 })()
 """
 
-PICK = r"""
+_PICK = r"""
 (() => {
-  const sel = document.getElementById('setLang');
-  if (!sel) return JSON.stringify({ error: 'no #setLang in the document' });
-  const offered = Array.prototype.some.call(sel.options, o => o.value === '%s');
-  if (!offered) return JSON.stringify({ error: 'the picker does not offer %s' });
-  sel.value = '%s';
+  const sel = document.getElementById('__PICKER__');
+  if (!sel) return JSON.stringify({ error: 'no #__PICKER__ in the document' });
+  const offered = Array.prototype.some.call(sel.options, o => o.value === '__LANG__');
+  if (!offered) return JSON.stringify({ error: 'the picker does not offer __LANG__' });
+  sel.value = '__LANG__';
   sel.onchange({ target: sel });
   return JSON.stringify({ picked: sel.value });
 })()
-""" % (LANG, LANG, LANG)
+"""
 
 # What the other page does to the store, and then what this page does to it on the way out.
-CLOBBER = r"""
+_CLOBBER = r"""
 (() => {
-  const read = () => { try { return JSON.parse(localStorage.getItem('lucid.v1') || '{}') || {}; } catch (e) { return {}; } };
+  const read = () => { try { return JSON.parse(localStorage.getItem('__STORE__') || '{}') || {}; } catch (e) { return {}; } };
   const before = read();
   const other = Object.assign({}, before, { lang: '__LANG__', langAuto: false });
-  localStorage.setItem('lucid.v1', JSON.stringify(other));
+  localStorage.setItem('__STORE__', JSON.stringify(other));
   const wrote = read().lang;
   window.dispatchEvent(new PageTransitionEvent('pagehide'));
   const after = read();
   let forced = null;
   if (__PLANT__) {
     // The fault, put back on purpose: the older page's own language lands last.
-    localStorage.setItem('lucid.v1', JSON.stringify(Object.assign({}, after, { lang: before.lang === undefined ? 'en' : before.lang, langAuto: false })));
+    localStorage.setItem('__STORE__', JSON.stringify(Object.assign({}, after, { lang: before.lang === undefined ? 'en' : before.lang, langAuto: false })));
     forced = read().lang;
   }
   return JSON.stringify({ beforeLang: before.lang === undefined ? null : before.lang, wrote: wrote,
@@ -113,6 +125,21 @@ CLOBBER = r"""
     forced: forced });
 })()
 """
+
+
+def build(store, pack, picker, mark):
+    """The four expressions, for one product. Nothing here reads a default: the caller names them."""
+    def fill(t):
+        return (t.replace('__STORE__', store).replace('__PACK__', pack)
+                 .replace('__PICKER__', picker).replace('__MARK__', mark).replace('__LANG__', LANG))
+    return {'read': fill(_READ), 'pick_any': fill(_PICK_ANY), 'pick': fill(_PICK), 'clobber': fill(_CLOBBER)}
+
+
+# Filled by main() before any case runs, from the arguments and the product's own declarations.
+READ = _READ
+PICK_ANY = _PICK_ANY
+PICK = _PICK
+CLOBBER = _CLOBBER
 
 
 def page_target(port):
@@ -237,7 +264,24 @@ def main():
     ap.add_argument('--case', choices=['pick', 'clobber'], default='pick')
     ap.add_argument('--plant', action='store_true')
     ap.add_argument('--timeout', type=float, default=25)
+    # THE PRODUCT'S FOUR FACTS. Defaults are LUCID's, so a caller that names nothing measures LUCID as
+    # it always did; a row for another product names its own and the same three cases run against it.
+    ap.add_argument('--store', default=DEFAULTS['store'],
+                    help="the localStorage key the app keeps its record under (default: %(default)s)")
+    ap.add_argument('--pack', default=DEFAULTS['pack'],
+                    help="the global the app's translation packs hang off (default: %(default)s)")
+    ap.add_argument('--picker', default=DEFAULTS['picker'],
+                    help="the id of the element that changes the language (default: %(default)s)")
+    ap.add_argument('--mark', default=DEFAULTS['mark'],
+                    help="a string the German pack carries and the English interface does not (default: %(default)s)")
     a = ap.parse_args()
+    global READ, PICK_ANY, PICK, CLOBBER
+    built = build(a.store, a.pack, a.picker, a.mark)
+    READ, PICK_ANY, PICK, CLOBBER = built['read'], built['pick_any'], built['pick'], built['clobber']
+    if not a.store or not a.pack or not a.picker or not a.mark:
+        print('COULD-NOT-RUN: a product storage key, pack global, picker and mark are what this probe '
+              + 'measures, and one of them is empty, so nothing would be read from the page.')
+        return 3
     try:
         page = Page(a.port, a.timeout)
     except Exception as e:
