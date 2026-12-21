@@ -57,7 +57,7 @@ function countsText(c) {
 }
 
 async function getJson(url) {
-  const res = await fetch(url, { headers: { 'cache-control': 'no-cache' } });
+  const res = await fetch(url, { headers: { 'cache-control': 'no-cache', 'user-agent': 'aethon-datum-tv-parity/1.0' } });
   if (!res.ok) throw new Error(`${url} answered HTTP ${res.status}`);
   const text = await res.text();
   try { return JSON.parse(text); } catch { throw new Error(`${url} answered with something that is not JSON`); }

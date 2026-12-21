@@ -25,6 +25,12 @@ import { pathToFileURL } from 'node:url';
 const PLATFORMS = ['windows', 'linux', 'linux-deb', 'mac', 'mac-intel', 'android', 'web'];
 const DEFAULT_FEED = 'https://datum-dl.pages.dev/versions.json';
 const DEFAULT_ROUTER = 'https://aethon-dl.aethongroup.workers.dev';
+/* WHO IS ASKING. A fetch with no User-Agent arrives at the worker as "node", so an hour of /latest traffic
+   cannot be attributed to any script - measured 2026-12-21, 20,605 of 27,323 requests in one hour carried
+   exactly that across 300 distinct /latest paths. This script asks the router one HEAD per product and
+   platform, so it is one of the walkers and it has to say so. */
+const UA = 'aethon-latest-rules-agree/1.0';
+
 
 /* The tag a /latest answer names, from its Location. A rule at the edge answers a bare 302, and the
    redirect target has two shapes in service:
@@ -203,7 +209,7 @@ const FEED = opt('feed', DEFAULT_FEED);
 const ROUTER = opt('router', DEFAULT_ROUTER).replace(/\/+$/, '');
 
 async function readFeed() {
-  const res = await fetch(FEED, { headers: { 'cache-control': 'no-cache' } });
+  const res = await fetch(FEED, { headers: { 'cache-control': 'no-cache', 'user-agent': UA } });
   if (!res.ok) throw new Error('the feed answered ' + res.status);
   return res.json();
 }
@@ -215,7 +221,7 @@ async function askEdge(product, os) {
   const key = product + '/' + os;
   if (answers[key]) return answers[key];
   try {
-    const res = await fetch(ROUTER + '/latest/' + product + '/' + os, { method: 'HEAD', redirect: 'manual' });
+    const res = await fetch(ROUTER + '/latest/' + product + '/' + os, { method: 'HEAD', redirect: 'manual', headers: { 'user-agent': UA } });
     const loc = res.headers.get('location');
     if (res.status >= 300 && res.status < 400 && loc) return (answers[key] = { status: res.status, tag: tagOfLocation(loc), location: loc, shape: locationShape(loc) });
     return (answers[key] = { couldNotMeasure: true, reason: 'the edge answered ' + res.status + ' with no location' });

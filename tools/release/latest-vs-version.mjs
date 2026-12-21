@@ -47,12 +47,16 @@ import { pathToFileURL } from 'node:url';
 import { readFileSync } from 'node:fs';
 
 const DEFAULT_SITE = 'https://datum-dl.pages.dev';
+/* WHO IS ASKING: a fetch with no User-Agent arrives at the worker as "node", so an hour of /latest
+   traffic cannot be attributed to any script. Measured 2026-12-21: 20,605 of 27,323 requests in one hour
+   carried exactly that, across 300 distinct /latest paths. */
+const UA = 'aethon-latest-vs-version/1.0';
 
 function say(s) { process.stdout.write(s + '\n'); }
 function err(s) { process.stderr.write(s + '\n'); }
 
 async function getJson(url) {
-  const r = await fetch(url, { signal: AbortSignal.timeout(20000), redirect: 'follow', headers: { 'cache-control': 'no-cache' } });
+  const r = await fetch(url, { signal: AbortSignal.timeout(20000), redirect: 'follow', headers: { 'cache-control': 'no-cache', 'user-agent': UA } });
   if (!r.ok) throw new Error(`${url} answered ${r.status}`);
   return r.json();
 }
@@ -60,13 +64,13 @@ async function getJson(url) {
 // The size the host reports for a URL, without downloading it. A ranged read is used first because the /gh
 // door answers it and states the whole length; a HEAD is the fallback.
 async function sizeOf(url) {
-  const r = await fetch(url, { signal: AbortSignal.timeout(20000), redirect: 'follow', headers: { range: 'bytes=0-0', 'cache-control': 'no-cache' } });
+  const r = await fetch(url, { signal: AbortSignal.timeout(20000), redirect: 'follow', headers: { range: 'bytes=0-0', 'cache-control': 'no-cache', 'user-agent': UA } });
   const cr = r.headers.get('content-range');
   if (cr && /\/(\d+)\s*$/.test(cr)) { try { r.body?.cancel(); } catch { /* nothing to cancel */ } return Number(cr.match(/\/(\d+)\s*$/)[1]); }
   const cl = r.headers.get('content-length');
   try { r.body?.cancel(); } catch { /* nothing to cancel */ }
   if (cl && Number(cl) > 1) return Number(cl);
-  const h = await fetch(url, { signal: AbortSignal.timeout(20000), method: 'HEAD', redirect: 'follow', headers: { 'cache-control': 'no-cache' } });
+  const h = await fetch(url, { signal: AbortSignal.timeout(20000), method: 'HEAD', redirect: 'follow', headers: { 'cache-control': 'no-cache', 'user-agent': UA } });
   const hl = h.headers.get('content-length');
   return hl ? Number(hl) : null;
 }

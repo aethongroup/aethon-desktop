@@ -79,7 +79,7 @@ export function compare(app, live) {
 }
 
 async function get(url) {
-  const res = await fetch(url, { headers: { 'cache-control': 'no-cache' } });
+  const res = await fetch(url, { headers: { 'cache-control': 'no-cache', 'user-agent': 'aethon-room-parity/1.0' } });
   if (!res.ok) throw new Error(`${url} answered HTTP ${res.status}`);
   return await res.text();
 }

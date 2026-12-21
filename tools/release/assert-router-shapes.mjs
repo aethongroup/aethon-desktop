@@ -28,6 +28,11 @@ const BASE = (opt('base', '') || '').replace(/\/$/, '');
 const FEED = opt('feed', 'https://datum-dl.pages.dev/versions.json');
 const ONLY = opt('product', '');
 const SHAPES = ['latest', 'dl', 'version'];
+/* WHO IS ASKING. A fetch with no User-Agent arrives at the worker as "node", so an hour of /latest traffic
+   cannot be attributed to any script - measured 2026-12-21: 20,605 of 27,323 requests in one hour carried
+   exactly that, across 300 distinct /latest paths. This script walks the alias shapes for every row. */
+const UA = 'aethon-assert-router-shapes/1.0';
+
 
 /* A DIGEST ROUTE IS SLOWER THAN A ROW, AND A STOPWATCH IS NOT AN OUTAGE. Measured 2026-12-20: the router answers
    /version/ident/android in 0.67 s and /sha256/orion/windows in 16.5 s, because the digest is computed from the
@@ -47,7 +52,7 @@ async function head(url, deadlineMs = DEADLINE_MS) {
   const t = setTimeout(() => ctl.abort(), deadlineMs);
   const started = Date.now();
   try {
-    const r = await fetch(url, { method: 'GET', redirect: 'manual', signal: ctl.signal });
+    const r = await fetch(url, { method: 'GET', redirect: 'manual', signal: ctl.signal, headers: { 'user-agent': UA } });
     return { code: r.status, location: r.headers.get('location') || '', ms: Date.now() - started, deadlineMs };
   } catch (e) {
     return { code: 0, location: '', ms: Date.now() - started, deadlineMs, err: String(e && e.message ? e.message : e) };
@@ -86,7 +91,7 @@ function verdict(shape, r) {
 }
 
 async function rows() {
-  const r = await fetch(FEED, { headers: { 'cache-control': 'no-cache' } }).catch((e) => ({ ok: false, status: 0, err: String(e) }));
+  const r = await fetch(FEED, { headers: { 'cache-control': 'no-cache', 'user-agent': UA } }).catch((e) => ({ ok: false, status: 0, err: String(e) }));
   if (!r.ok) return { err: `the feed did not answer (${r.status || r.err})` };
   const d = await r.json().catch(() => null);
   if (!d || !d.products) return { err: 'the feed carried no products' };

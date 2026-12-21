@@ -40,6 +40,10 @@ import { tagFromUrl, doorOf, selfTest as tagSelfTest } from './tag-from-url.mjs'
  * one ever seen, which measures noise rather than regression. The number in the verdict is what makes a
  * regression visible, so the bound does not have to be tight to be useful. */
 const BOUND_S = 360;
+/* WHO IS ASKING: a fetch with no User-Agent arrives at the worker as "node", so an hour of /latest
+   traffic cannot be attributed to any script. Measured 2026-12-21: 20,605 of 27,323 requests in one hour
+   carried exactly that, across 300 distinct /latest paths. */
+const UA = 'aethon-latest-version-window/1.0';
 const DEFAULT_STEPS = '0,60,120,300,360';
 
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
@@ -60,7 +64,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
    with the error kept so the row says why rather than looking like a route that answered nothing. */
 async function readRoute(url, init) {
   try {
-    return { r: await fetch(url, init), error: '' };
+    return { r: await fetch(url, { ...init, headers: { 'user-agent': UA, ...((init && init.headers) || {}) } }), error: '' };
   } catch (e) {
     const msg = String((e && (e.cause && e.cause.code ? e.cause.code + ': ' : '') + (e.message || e)) || e);
     return { r: null, error: msg };
@@ -95,7 +99,7 @@ async function latestRedirect() {
 async function servedFrom(url) {
   if (!url) return { tag: '', length: null };
   try {
-    const r = await fetch(url, { method: 'HEAD', redirect: 'follow', signal: AbortSignal.timeout(20000) });
+    const r = await fetch(url, { method: 'HEAD', redirect: 'follow', signal: AbortSignal.timeout(20000), headers: { 'user-agent': UA } });
     const final = r.url || url;
     const len = r.headers.get('content-length');
     return { tag: tagFromUrl(url), length: len ? Number(len) : null, finalHost: (() => { try { return new URL(final).host; } catch { return ''; } })(), status: r.status };
@@ -111,7 +115,7 @@ async function servedFrom(url) {
 async function prefixHash(url) {
   if (!url) return { sha: '', bytes: 0, status: 0 };
   try {
-    const r = await fetch(url, { headers: { range: `bytes=0-${PREFIX - 1}` }, redirect: 'follow', signal: AbortSignal.timeout(45000) });
+    const r = await fetch(url, { headers: { range: `bytes=0-${PREFIX - 1}`, 'user-agent': UA }, redirect: 'follow', signal: AbortSignal.timeout(45000) });
     const buf = Buffer.from(await r.arrayBuffer());
     return { sha: createHash('sha256').update(buf).digest('hex').slice(0, 16), bytes: buf.length, status: r.status };
   } catch (e) {

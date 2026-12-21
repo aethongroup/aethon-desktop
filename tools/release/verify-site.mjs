@@ -123,10 +123,14 @@ async function selfTest() {
 
 
 const results = [];
+/* WHO IS ASKING: a fetch with no User-Agent arrives at the worker as "node", so an hour of /latest
+   traffic cannot be attributed to any script. Measured 2026-12-21: 20,605 of 27,323 requests in one hour
+   carried exactly that, across 300 distinct /latest paths. */
+const UA = 'aethon-verify-site/1.0';
 const record = (ok, name, detail) => { results.push({ ok, name }); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}: ${detail}`); };
 
 async function get(p, opts = {}) {
-  const r = await fetch(BASE + p, { redirect: 'manual', ...opts });
+  const r = await fetch(BASE + p, { redirect: 'manual', ...opts, headers: { 'user-agent': UA, ...((opts && opts.headers) || {}) } });
   const body = await r.text();
   return { status: r.status, headers: r.headers, body };
 }
@@ -207,7 +211,7 @@ try {
     let hops = 0, last = { status: 0, ct: '' }, err = '';
     try {
       for (; hops < 5; hops++) {
-        const r = await fetch(cur, { redirect: 'manual' });
+        const r = await fetch(cur, { redirect: 'manual', headers: { 'user-agent': UA } });
         const loc = r.headers.get('location') || '';
         last = { status: r.status, ct: r.headers.get('content-type') || '' };
         if (/^30[1278]$/.test(String(r.status)) && loc) { cur = new URL(loc, cur).toString(); continue; }
@@ -228,7 +232,7 @@ try {
 // 4. viewer.html must be the viewer, not the app shell Pages falls back to for a missing file.
 //    Pages answers /viewer.html with a 308 to the clean /viewer, so follow it and judge the body.
 try {
-  const r = await fetch(BASE + '/viewer.html', { redirect: 'follow' });
+  const r = await fetch(BASE + '/viewer.html', { redirect: 'follow', headers: { 'user-agent': UA } });
   const body = await r.text();
   const isViewer = /id="m"/.test(body) && !/name="lucid-build"/.test(body);
   record(r.status === 200 && isViewer, '/viewer.html is the real viewer file', `status ${r.status} at ${r.url}, ${body.length} bytes, ${isViewer ? 'the viewer' : 'the app shell (file missing from the deployment)'}`);
