@@ -23,6 +23,7 @@
  * Exit: 0 when the answers were applied, 3 when it read nothing or was asked to do neither thing.
  */
 import fs from 'node:fs';
+const norm = (x) => String(x == null ? '' : x).normalize('NFC').replace(/\s+/g, ' ').trim();
 import path from 'node:path';
 
 const argv = process.argv.slice(2);
@@ -99,7 +100,10 @@ if (answersFrom) {
     const a = byId.get(q.id);
     if (!a) { unanswered.push(q.id); continue; }
     if (!['agree', 'differ'].includes(a.verdict)) { contradictions.push([q.id, `verdict "${a.verdict}" is neither agree nor differ`]); continue; }
-    if (a.verdict === 'agree' && a.word && a.word !== q.string) { contradictions.push([q.id, `said agree and proposed ${JSON.stringify(a.word)} where the pin is ${JSON.stringify(q.string)}`]); disagreed.push([q.id, q.string, a.word, 'agree with a different word']); continue; }
+    /* "The same word" means the same word, not the same bytes: a reviewer that answers "Oferta" where the
+     * pin is "OFERTA" has agreed, and treating case as a disagreement would have made four agreements
+     * look like contradictions on the first real run. */
+    if (a.verdict === 'agree' && a.word && norm(a.word).toLowerCase() !== norm(q.string).toLowerCase()) { contradictions.push([q.id, `said agree and proposed ${JSON.stringify(a.word)} where the pin is ${JSON.stringify(q.string)}`]); disagreed.push([q.id, q.string, a.word, 'agree with a different word']); continue; }
     if (a.verdict === 'agree') agreed.push(q.id);
     else disagreed.push([q.id, q.string, a.word || '', a.note || '']);
   }

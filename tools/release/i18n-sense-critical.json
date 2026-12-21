@@ -34,23 +34,24 @@
         "gl": "OFERTA"
       },
       "verified_native": [],
-      "verified_second_read": [],
-      "verified_desk": [
+      "verified_second_read": [
         "es",
-        "fr",
-        "de",
-        "pt",
         "it",
-        "ru",
-        "tr",
-        "hi",
         "id",
         "ja",
         "ko",
-        "zh-CN",
         "gl"
       ],
-      "carried": []
+      "verified_desk": [],
+      "carried": [
+        "fr",
+        "de",
+        "pt",
+        "ru",
+        "tr",
+        "hi",
+        "zh-CN"
+      ]
     },
     "Settings": {
       "sense": "The screen where the app's own options live; the noun a menu entry names.",
@@ -70,8 +71,7 @@
         "gl": "Configuración"
       },
       "verified_native": [],
-      "verified_second_read": [],
-      "verified_desk": [
+      "verified_second_read": [
         "es",
         "fr",
         "de",
@@ -83,10 +83,12 @@
         "id",
         "ja",
         "ko",
-        "zh-CN",
-        "gl"
+        "zh-CN"
       ],
-      "carried": []
+      "verified_desk": [],
+      "carried": [
+        "gl"
+      ]
     },
     "Mute": {
       "sense": "Silence this track's audio, and the state of being silenced.",
@@ -106,23 +108,24 @@
         "gl": "Silenciar"
       },
       "verified_native": [],
-      "verified_second_read": [],
-      "verified_desk": [
+      "verified_second_read": [
         "es",
         "fr",
-        "de",
-        "pt",
-        "it",
         "ru",
-        "tr",
-        "hi",
         "ja",
         "ko",
         "zh-CN",
-        "gl",
-        "id"
+        "gl"
       ],
-      "carried": []
+      "verified_desk": [],
+      "carried": [
+        "de",
+        "pt",
+        "it",
+        "tr",
+        "hi",
+        "id"
+      ]
     },
     "Crop": {
       "sense": "Cut the picture to a smaller frame. Not the same act as trimming time.",
@@ -142,23 +145,24 @@
         "gl": "Recortar"
       },
       "verified_native": [],
-      "verified_second_read": [],
-      "verified_desk": [
+      "verified_second_read": [
         "es",
+        "tr"
+      ],
+      "verified_desk": [],
+      "carried": [
         "fr",
         "de",
         "pt",
         "it",
         "ru",
-        "tr",
         "hi",
         "id",
         "ja",
         "ko",
         "zh-CN",
         "gl"
-      ],
-      "carried": []
+      ]
     },
     "Export": {
       "sense": "Write a finished file out of the app.",
@@ -178,23 +182,25 @@
         "gl": "Exportar"
       },
       "verified_native": [],
-      "verified_second_read": [],
-      "verified_desk": [
+      "verified_second_read": [
         "es",
         "fr",
         "de",
         "pt",
         "it",
         "ru",
-        "tr",
-        "hi",
         "id",
         "ja",
-        "ko",
         "zh-CN",
         "gl"
       ],
-      "carried": []
+      "verified_desk": [
+        "hi"
+      ],
+      "carried": [
+        "tr",
+        "ko"
+      ]
     },
     "Delete": {
       "sense": "Remove this item for good.",
@@ -214,23 +220,24 @@
         "gl": "Eliminar"
       },
       "verified_native": [],
-      "verified_second_read": [],
-      "verified_desk": [
+      "verified_second_read": [
         "es",
         "fr",
         "de",
-        "pt",
         "it",
         "ru",
         "tr",
-        "hi",
         "id",
         "ja",
         "ko",
         "zh-CN",
         "gl"
       ],
-      "carried": []
+      "verified_desk": [],
+      "carried": [
+        "pt",
+        "hi"
+      ]
     },
     "Duplicate": {
       "sense": "Make a copy of this item: an imperative on a button, not a past participle.",
@@ -250,23 +257,25 @@
         "gl": "Duplicar"
       },
       "verified_native": [],
-      "verified_second_read": [],
+      "verified_second_read": [
+        "ru",
+        "ko"
+      ],
       "verified_desk": [
         "es",
         "fr",
         "de",
         "pt",
         "it",
-        "ru",
         "tr",
         "hi",
-        "id",
         "ja",
-        "ko",
         "gl",
         "zh-CN"
       ],
-      "carried": []
+      "carried": [
+        "id"
+      ]
     },
     "Undo": {
       "sense": "Reverse the last action.",
@@ -286,23 +295,24 @@
         "gl": "Desfacer"
       },
       "verified_native": [],
-      "verified_second_read": [],
-      "verified_desk": [
+      "verified_second_read": [
         "es",
         "fr",
         "de",
         "pt",
         "it",
         "ru",
+        "ja",
+        "gl"
+      ],
+      "verified_desk": [],
+      "carried": [
         "tr",
         "hi",
         "id",
-        "ja",
         "ko",
-        "zh-CN",
-        "gl"
-      ],
-      "carried": []
+        "zh-CN"
+      ]
     },
     "Redo": {
       "sense": "Reapply the action that was undone.",
@@ -324,6 +334,10 @@
       "verified_native": [],
       "verified_second_read": [],
       "verified_desk": [
+        "ja",
+        "ko"
+      ],
+      "carried": [
         "es",
         "fr",
         "de",
@@ -333,12 +347,9 @@
         "tr",
         "hi",
         "id",
-        "ja",
-        "ko",
         "zh-CN",
         "gl"
-      ],
-      "carried": []
+      ]
     },
     "Split": {
       "sense": "Cut one clip into two at the playhead.",
@@ -358,23 +369,25 @@
         "gl": "Dividir"
       },
       "verified_native": [],
-      "verified_second_read": [],
-      "verified_desk": [
-        "es",
+      "verified_second_read": [
         "fr",
-        "de",
         "pt",
         "it",
-        "ru",
-        "tr",
-        "hi",
-        "id",
-        "ja",
         "ko",
-        "zh-CN",
         "gl"
       ],
-      "carried": []
+      "verified_desk": [
+        "es",
+        "de",
+        "tr",
+        "id",
+        "ja",
+        "zh-CN"
+      ],
+      "carried": [
+        "ru",
+        "hi"
+      ]
     },
     "Record": {
       "sense": "Capture from the microphone or the screen.",
@@ -394,23 +407,25 @@
         "gl": "Gravar"
       },
       "verified_native": [],
-      "verified_second_read": [],
-      "verified_desk": [
+      "verified_second_read": [
         "es",
+        "ru",
+        "zh-CN"
+      ],
+      "verified_desk": [
         "fr",
-        "de",
         "pt",
         "it",
-        "ru",
+        "tr"
+      ],
+      "carried": [
+        "de",
         "hi",
         "id",
         "ja",
         "ko",
-        "zh-CN",
-        "gl",
-        "tr"
-      ],
-      "carried": []
+        "gl"
+      ]
     },
     "Play / Pause": {
       "sense": "Start and stop playback of the timeline: two verbs, in that order.",
@@ -432,21 +447,22 @@
       "verified_native": [],
       "verified_second_read": [],
       "verified_desk": [
-        "es",
         "fr",
-        "de",
-        "pt",
         "it",
-        "ru",
         "tr",
-        "hi",
         "id",
-        "ja",
-        "ko",
-        "zh-CN",
         "gl"
       ],
-      "carried": []
+      "carried": [
+        "es",
+        "de",
+        "pt",
+        "ru",
+        "hi",
+        "ja",
+        "ko",
+        "zh-CN"
+      ]
     },
     "Undo / Redo": {
       "sense": "The pair, in that order.",
@@ -466,23 +482,25 @@
         "gl": "Desfacer / Refacer"
       },
       "verified_native": [],
-      "verified_second_read": [],
-      "verified_desk": [
+      "verified_second_read": [
         "es",
         "fr",
-        "de",
         "pt",
-        "it",
-        "ru",
-        "tr",
-        "hi",
-        "id",
-        "ja",
-        "ko",
         "zh-CN",
         "gl"
       ],
-      "carried": []
+      "verified_desk": [
+        "de",
+        "ru",
+        "hi",
+        "id",
+        "ja",
+        "ko"
+      ],
+      "carried": [
+        "it",
+        "tr"
+      ]
     }
   },
   "composites": {

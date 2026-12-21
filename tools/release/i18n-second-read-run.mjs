@@ -72,10 +72,24 @@ async function ask(strings, code) {
 if (SALE_CSV) {
   if (!fs.existsSync(SALE_CSV)) { console.error(`COULD-NOT-RUN: the worklist ${SALE_CSV} was not read`); process.exit(3); }
   const PHRASINGS = ['Sale', 'Discount', 'Offers', 'Reductions'];
-  const rows = fs.readFileSync(SALE_CSV, 'utf8').split('\n').filter((l) => l.trim());
-  const header = rows.shift().split(',');
+  /* A quoted field can hold a comma - "a hall, a living room" is one of them - so the worklist is split
+   * by a reader that honours quotes. Splitting on commas put every column after the first comma of a
+   * reason in the wrong place, and the filter then found no SALE row at all. */
+  const splitCsv = (line) => {
+    const out = []; let cur = '', q = false;
+    for (let i = 0; i < line.length; i++) {
+      const c = line[i];
+      if (q) { if (c === '"' && line[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c; }
+      else if (c === '"') q = true; else if (c === ',') { out.push(cur); cur = ''; } else cur += c;
+    }
+    out.push(cur); return out;
+  };
+  /* The worklist is written on Windows as often as not, so a carriage return rides on the last column
+   * and "question\r" is not "question". Strip it, or every row looks like it is not a question. */
+  const rows = fs.readFileSync(SALE_CSV, 'utf8').split('\n').map((l) => l.replace(/\r$/, '')).filter((l) => l.trim());
+  const header = splitCsv(rows.shift());
   const ix = (name) => header.indexOf(name);
-  const todo = rows.map((l) => l.split(',')).filter((c) => c[ix('key')] === 'SALE' && c[ix('status')] === 'question');
+  const todo = rows.map(splitCsv).filter((c) => c[ix('key')] === 'SALE' && c[ix('status')] === 'question');
   if (!todo.length) { console.error('COULD-NOT-RUN: the worklist holds no SALE row still marked question'); process.exit(3); }
   const out = [];
   for (const cells of todo) {
