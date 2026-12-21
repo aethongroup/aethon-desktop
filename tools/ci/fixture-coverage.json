@@ -5289,7 +5289,15 @@
   ],
   "reread": 278
  },
- "proved_red": {},
+ "proved_red": {
+  "tools/release/page-integrity.mjs": {
+   "content-before-doctype": {
+    "case": "content before the doctype is refused",
+    "how": "the rule's condition (`if (!/^<!doctype html>/i.test(head))`) was replaced with `if (false)` in a copy of the file; the named case then failed and printed what did refuse; with the rule restored the case passed again. A first attempt mutated the neighbouring whitespace rule and the case did not move, which is the point of naming the rule: a mutation that does not target it proves nothing.",
+    "proved_at": "2026-12-21"
+   }
+  }
+ },
  "proved_red_definition": "a rule is proved red when removing it from the gate made a named case fail, and restoring it made the case pass. Per rule, not per file: a file with twelve cases can have one proved rule and eleven unproved ones.",
  "recorded_at": "2026-12-11",
  "recorded_commit": "cc92d2be2"
