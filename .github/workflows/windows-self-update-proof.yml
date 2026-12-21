@@ -436,6 +436,25 @@ jobs:
             $r2 = Resolve-Install -Product "${{ inputs.label }}"
             $v = $r2.FileVersion
             Write-Host ("check {0}: installed exe now '{1}' (layout {2}, package '{3}')" -f $i, $v, $r2.Layout, $r2.PackagedVersion)
+            # An install that DISAPPEARS is a different failure from an install that stayed where it was, and
+            # the version alone cannot tell them apart: '' reads the same whether the update never ran or the
+            # installer removed the old build and put nothing back. On 2026-12-21 both FORGE pairs ended that
+            # way - 50868080860 and 50880675854 each showed the installer start, the app quit, and then forty
+            # checks over ten minutes reading '' - so this prints where it looked, once, while it is still true.
+            if ($i -eq 4 -and -not $v) {
+              Write-Host "--- nothing is installed where the resolver looks; here is what is there instead"
+              foreach ($root in @("$env:LOCALAPPDATA\Programs", "$env:ProgramFiles", "${env:ProgramFiles(x86)}")) {
+                if ($root -and (Test-Path -LiteralPath $root)) {
+                  $dirs = @(Get-ChildItem -LiteralPath $root -Directory -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name)
+                  Write-Host ("  {0}: {1}" -f $root, ($dirs -join ', '))
+                } else { Write-Host ("  {0}: does not exist" -f $root) }
+              }
+              $procs = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match 'FORGE|Uninstall|Setup|nsis|elevat' } | ForEach-Object { "$($_.ProcessName)(pid $($_.Id))" })
+              Write-Host ("  processes that look like an installer or the app: " + ($procs -join ', '))
+              foreach ($t in @(Get-ChildItem $env:TEMP -Filter '*Setup*.exe' -ErrorAction SilentlyContinue | Select-Object -First 3)) {
+                Write-Host ("  temp installer still present: {0} ({1} bytes, written {2})" -f $t.Name, $t.Length, $t.LastWriteTime)
+              }
+            }
             if (Test-VersionSame $v "${{ inputs.to_version }}") { $ok = $true; break }
           }
           # The log this run learned about, or the newest one on the machine. An empty $env:UPDATELOG is
