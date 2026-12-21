@@ -138,7 +138,24 @@ while : ; do
   # in the remote's history. That is the refusal the never-force rule is about, shown to work.
   # PUSH_LEASE=0 turns it off and restores the plain push.
   LEASE=""
-  if [ "${PUSH_LEASE:-1}" = "1" ] && [ -z "$BYPASS_WHY" ] && git fetch -q "$REMOTE_ONLY" 2>/dev/null; then
+  # A FAST-FORWARD NEEDS NO LEASE, AND THIS BRANCH FORBIDS ONE. Measured 2026-12-22: the fetched tip was an
+  # ancestor of HEAD and exactly one commit sat on top, so the lease branch fired and sent
+  # --force-with-lease - which GitHub refused with GH013 "Cannot force-push to this branch" while the same
+  # tree would have gone out on a plain push, because a tip that is already in this history is a
+  # fast-forward. The lease was written for a push that has to REPLACE a tip; asking for it on a push that
+  # only extends one buys nothing and costs the whole push. So the fast-forward is detected first and sent
+  # plainly; the lease survives only for the case it was written for, which is a push that cannot be a
+  # fast-forward at all.
+  FF=0
+  if git fetch -q "$REMOTE_ONLY" 2>/dev/null; then
+    FF_TIP=$(git rev-parse "refs/remotes/$REMOTE_ONLY/main" 2>/dev/null || true)
+    if [ -n "$FF_TIP" ] && git merge-base --is-ancestor "$FF_TIP" HEAD 2>/dev/null; then
+      FF=1
+      echo "push.sh: the fetched tip $FF_TIP is in this history, so this push is a fast-forward and is sent without a lease (a force-push is refused by this branch's own rule)."
+    fi
+  fi
+  if [ "$FF" = "1" ]; then LEASE=""; fi
+  if [ "${PUSH_LEASE:-1}" = "1" ] && [ -z "$BYPASS_WHY" ] && [ "$FF" != "1" ] && git fetch -q "$REMOTE_ONLY" 2>/dev/null; then
     LEASE=$(git rev-parse "refs/remotes/$REMOTE_ONLY/main" 2>/dev/null || git rev-parse FETCH_HEAD 2>/dev/null || true)
     if [ -n "$LEASE" ]; then
       # Only a rebase of that exact tip. `merge-base --is-ancestor` proves the tip is in this history; the
@@ -166,6 +183,10 @@ while : ; do
   printf '%s\n' "$OUT"
   [ "$rc" -eq 0 ] && break
   case "$OUT" in
+    *"Cannot force-push"*|*"GH013"*)
+      echo "push.sh: REFUSED by the branch's own rule: it does not accept a force-push, and this attempt was one. Nothing was replaced. That is information, not a race - land this commit as a fast-forward after the next fetch."
+      exit 1
+      ;;
     *"stale info"*|*"force-with-lease"*)
       # THE LEASE FAILED, WHICH MEANS SOMETHING LANDED. That is the rule working, not a race to retry: this
       # script does not re-fetch and try again with a newer lease, because the whole point is that a push
