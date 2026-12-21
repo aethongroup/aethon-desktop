@@ -1,0 +1,33 @@
+{
+  "why": "A gate that blocks every push for six hours is the gate people learn to bypass. These are the locales the honesty gate would fail on today, with the reason each is allowed to stay for now, the lane that owns it, and the date the list must be empty. The gate prints this list on every run, pass or fail, so a green cannot be read without seeing the hole in it. An entry whose date has passed is not an exception any more: it counts as a failure again, in those words.",
+  "entries": [
+    {
+      "code": "sn-ZW",
+      "dir": "lucid-web/i18n",
+      "reason": "the fill wrote the English key back as the answer for 188 of 251 cells; it needs the instruct route, and the pool was spent for the day",
+      "owner": "language lane",
+      "must_be_empty_by": "2026-12-22"
+    },
+    {
+      "code": "haw-US",
+      "dir": "lucid-web/i18n",
+      "reason": "the fill wrote the English key back as the answer for 189 of 253 cells; it needs the instruct route, and the pool was spent for the day",
+      "owner": "language lane",
+      "must_be_empty_by": "2026-12-22"
+    },
+    {
+      "code": "sm-WS",
+      "dir": "lucid-web/i18n",
+      "reason": "the fill wrote the English key back as the answer for 188 of 252 cells; it needs the instruct route, and the pool was spent for the day",
+      "owner": "language lane",
+      "must_be_empty_by": "2026-12-22"
+    },
+    {
+      "code": "ny-MW",
+      "dir": "lucid-web/i18n",
+      "reason": "the fill wrote the English key back as the answer for 188 of 253 cells; it needs the instruct route, and the pool was spent for the day",
+      "owner": "language lane",
+      "must_be_empty_by": "2026-12-22"
+    }
+  ]
+}

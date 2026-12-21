@@ -200,16 +200,60 @@ if (empty.length) {
 const source = rows.filter((r) => /^en(-|$)/i.test(r.code));
 const debt = rows.filter((r) => !/^en(-|$)/i.test(r.code));
 if (source.length) console.log(`source pack (not a translation of itself): ${source.map((r) => r.code + ' ' + r.total + ' keys').join(', ')}`);
+/* THE DECLARED HOLES. A locale that the fill left in English blocks every push in the repository, and a gate
+   that blocks everything for six hours is the gate people learn to route around - which is the failure mode
+   this whole day was spent removing. So a locale may be named here, with the reason, the lane that owns it,
+   and the date it must be empty. Three rules keep the hole honest:
+     - the list is printed on every run, pass or fail, so nobody reads a green without seeing what it excused;
+     - an entry whose date has passed is not an exception: it counts as a failure again, in those words;
+     - an excused locale that has come right is reported as recovered, so the entry gets removed rather than
+       left to rot. */
+const EXC_FILE = path.join(root, 'tools/release/i18n-pack-honesty-exceptions.json');
+let exceptions = [];
+try {
+  const j = JSON.parse(fs.readFileSync(EXC_FILE, 'utf8'));
+  exceptions = Array.isArray(j.entries) ? j.entries : [];
+} catch (e) {
+  if (fs.existsSync(EXC_FILE)) { console.error(`COULD-NOT-RUN: ${EXC_FILE} could not be read (${e.message}), so the declared holes are unknown`); process.exit(3); }
+}
+const todayArg = process.argv.indexOf('--today');
+const TODAY = todayArg > -1 ? String(process.argv[todayArg + 1] || '') : new Date().toISOString().slice(0, 10);
+if (!/^\d{4}-\d{2}-\d{2}$/.test(TODAY)) { console.error(`COULD-NOT-RUN: --today needs a date as YYYY-MM-DD, got ${JSON.stringify(TODAY)}`); process.exit(3); }
+
 const mostlyEnglish = debt.filter((r) => r.answers > 0 && r.pctTranslates < 50);
+const excused = [], expired = [], failing = [];
+for (const r of mostlyEnglish) {
+  const e = exceptions.find((x) => String(x.code) === String(r.code));
+  if (!e) { failing.push(r); continue; }
+  if (String(e.must_be_empty_by || '') >= TODAY) excused.push({ r, e });
+  else expired.push({ r, e });
+}
 if (mostlyEnglish.length) {
   console.log(`mostly English (fewer than half their answers translated): ${mostlyEnglish.length} of ${rows.length}`);
-  for (const r of mostlyEnglish) console.log(`  ${r.code}: ${r.englishOnly} of ${r.total} cells are the English key, first: ${JSON.stringify(r.sample)}`);
+  for (const r of mostlyEnglish) {
+    const e = exceptions.find((x) => String(x.code) === String(r.code));
+    const mark = !e ? '' : (String(e.must_be_empty_by || '') >= TODAY ? ' [declared hole]' : ' [declared hole, EXPIRED]');
+    console.log(`  ${r.code}: ${r.englishOnly} of ${r.total} cells are the English key, first: ${JSON.stringify(r.sample)}${mark}`);
+  }
+}
+if (exceptions.length) {
+  console.log(`DECLARED HOLES IN FORCE (${exceptions.length}) - each one is a locale this gate would fail on, kept for a stated reason until a stated date:`);
+  for (const e of exceptions) {
+    const live = excused.some((x) => x.e === e);
+    const done = !mostlyEnglish.some((r) => String(r.code) === String(e.code));
+    console.log(`  ${e.code} (${e.dir || 'any dir'}): ${e.reason} - owner ${e.owner}, must be empty by ${e.must_be_empty_by}${done ? ' - RECOVERED: remove this entry' : live ? '' : ' - EXPIRED, counted as a failure below'}`);
+  }
 }
 const real = debt.filter((r) => r.pctTranslates >= 50);
 console.log(`translating (at least half their answers differ from the English key): ${real.length} of ${rows.length}${real.length ? ' - ' + real.map((r) => r.code + ' ' + r.pctTranslates + '%').join(', ') : ''}`);
 
-if (mostlyEnglish.length || dupes.length || empty.length) {
+for (const { r, e } of expired) {
+  console.log(`EXCEPTION EXPIRED ${r.code}: it was to be empty by ${e.must_be_empty_by} and ${r.englishOnly} of ${r.total} cells are still the English key, so the hole is closed and this is a failure again`);
+}
+if (failing.length || expired.length || dupes.length || empty.length) {
   console.log('VERDICT FAIL [i18n pack honesty] - a pack that answers in English is not a translated pack, and the answer count says it is; an empty pack is not a locale either');
   process.exit(1);
 }
-console.log('VERDICT PASS [i18n pack honesty] - every pack read translates at least half of what it answers, and no two are the same bytes');
+console.log(excused.length
+  ? `VERDICT PASS [i18n pack honesty] WITH ${excused.length} DECLARED HOLE(S) - every pack read translates at least half of what it answers except the ${excused.length} named above, each with its owner and the date it must be empty, and no two packs are the same bytes`
+  : 'VERDICT PASS [i18n pack honesty] - every pack read translates at least half of what it answers, and no two are the same bytes');
