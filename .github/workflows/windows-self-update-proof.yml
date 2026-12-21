@@ -174,7 +174,18 @@ jobs:
           $v = $r.FileVersion
           if (-not $v) { throw "the installed exe carries no FileVersion resource, so there is no version to compare - could-not-measure" }
           Write-Host ("version before: '{0}'" -f $v)
-          if (-not (Test-VersionSame $v "${{ inputs.from_version }}")) { throw "the installer was ${{ inputs.from_version }} and the installed exe reads '$v'" }
+          if (-not (Test-VersionSame $v "${{ inputs.from_version }}")) {
+            # A release tag can carry a build suffix the exe does not report: cortex-desktop-v5.87.4-r51
+            # installs an exe whose FileVersion is 5.87.4. That is a naming difference, not a wrong
+            # installer, and refusing on it stopped the CORTEX proof before it ever pressed anything
+            # (run 50755979946). Compare the numeric core and say which numbers were compared.
+            $coreFrom = (("${{ inputs.from_version }}" -replace '^v', '') -split '[-+]')[0]
+            if (Test-VersionSame $v $coreFrom) {
+              Write-Host ("note: the release tag says '{0}' and the installed exe reports '{1}' - the tag carries a build suffix the exe does not. Compared the numeric core '{2}'." -f "${{ inputs.from_version }}", $v, $coreFrom)
+            } else {
+              throw "the installer was ${{ inputs.from_version }} and the installed exe reads '$v'"
+            }
+          }
           "APPEXE=$($r.Exe)" | Out-File -FilePath $env:GITHUB_ENV -Append
           "APPREAD=$($r.Dir)" | Out-File -FilePath $env:GITHUB_ENV -Append
           if ($r.Layout -eq 'asar') { "ASAR=$(Join-Path $r.Dir 'resources\app.asar')" | Out-File -FilePath $env:GITHUB_ENV -Append }

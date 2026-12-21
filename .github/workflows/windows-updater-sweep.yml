@@ -144,7 +144,7 @@ jobs:
           RID=""
           for _ in $(seq 1 30); do
             RID=$(gh api "repos/${{ github.repository }}/actions/workflows/windows-self-update-proof.yml/runs?per_page=20" \
-              | jq -r --arg since "$SINCE" --arg l "$LABEL" '[.workflow_runs[] | select(.created_at > $since) | select((.display_title // "") | startswith($l + " "))] | .[0].id // empty')
+              | jq -r --arg since "$SINCE" --arg l "$LABEL" '[.workflow_runs[] | select(.created_at > $since) | select((.display_title // "") | test("(^| )" + $l + " [0-9]"))] | .[0].id // empty')
             [ -n "$RID" ] && break
             sleep 10
           done
@@ -177,6 +177,10 @@ jobs:
           fi
           C="${{ steps.proof.outputs.conclusion }}"
           D="${{ steps.proof.outputs.detail }}"
+          # An empty conclusion is not a blank row: the dispatch step can end without setting one, and
+          # run 50755912743 printed "CORTEX:  ()" for all six products - a red with no verdict in it.
+          if [ -z "${C:-}" ]; then C="could-not-run"; fi
+          if [ -z "${D:-}" ]; then D="the dispatch step ended without a conclusion - see its log"; fi
           echo "| $L | $C | $D |" >> "$GITHUB_STEP_SUMMARY"
           echo "$L: $C ($D)"
           # RED UNLESS PROVEN. Every matrix job prints its own row whether it passes or fails, so all rows are in

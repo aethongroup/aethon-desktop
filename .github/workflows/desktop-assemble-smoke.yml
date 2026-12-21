@@ -79,6 +79,12 @@ jobs:
         run: |
           node --test tools/desktop/shell/test/update-install-authority.test.mjs
           node tools/desktop/shell/test/update-bridge.test.mjs
+          node tools/desktop/shell/test/update-affordance.test.mjs
+          # The Windows self-update proof presses each product's own update control, from
+          # tools/desktop/proof/update-controls.json. This holds that table to the sources that draw
+          # the controls: a renamed button fails here instead of turning into a proof that cannot
+          # press and a red that reads like a product that cannot update (2026-12-21).
+          node tools/desktop/proof/update-press.test.mjs
           bash tools/tests/desktop-updater-assets.sh
 
       # Every refusal in assemble.mjs, fired. The file carried seven of them with no case at all until

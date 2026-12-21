@@ -197,8 +197,11 @@ async function updateCheck() {
         identUpdateLog('the feed row carries no sha256, so the bytes were not checked');
       }
       if (process.platform === 'win32') {
-        spawn(dest, [], { detached: true, stdio: 'ignore' }).unref();
-        identUpdateLog('verified; handing the install to a detached command and quitting');
+        /* /S, not an empty argument list. Without it the NSIS installer opens its own window and waits
+           for a person: on run 50755988683 IDENT downloaded 2.2.70, matched its sha256, handed it over -
+           and was still 2.2.69 ten minutes later, because nothing ever pressed the installer. */
+        spawn(dest, ['/S'], { detached: true, stdio: 'ignore' }).unref();
+        identUpdateLog('verified; handing the install to a detached command with /S and quitting');
         setTimeout(() => app.quit(), 1200);
         return { ok: true, restarting: true };
       }

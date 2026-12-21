@@ -173,24 +173,27 @@ function Press-Dialog {
   try { Add-Type -AssemblyName UIAutomationClient -ErrorAction Stop } catch { Write-Host ("dialog: UI Automation unavailable here (" + $_.Exception.Message + "); a native offer cannot be pressed by name"); return $false }
   try { Add-Type -AssemblyName UIAutomationTypes -ErrorAction Stop } catch {}
   $AE = [System.Windows.Automation.AutomationElement]
+  # Every button this process owns, wherever it is in the tree. The first version of this searched only
+  # the root's top-level children, and on run 50755982948 it found no window with buttons for FERRY while
+  # the app's own log said it had offered the update - Electron's message box is owned by the app window,
+  # not a sibling of it. Searching the whole desktop restricted to this process id costs one walk and
+  # cannot press anyone else's button.
   $byPid = New-Object System.Windows.Automation.PropertyCondition($AE::ProcessIdProperty, $procId)
-  $wins = $AE::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, $byPid)
-  if (-not $wins -or $wins.Count -eq 0) { return $false }
   $byButton = New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
-  foreach ($w in $wins) {
-    $btns = $w.FindAll([System.Windows.Automation.TreeScope]::Descendants, $byButton)
-    if (-not $btns -or $btns.Count -eq 0) { continue }
-    $names = @(); foreach ($b in $btns) { $names += [string]$b.Current.Name }
-    Write-Host ("dialog '" + $w.Current.Name + "' offers: " + ($names -join ' | '))
-    foreach ($b in $btns) {
-      $n = [string]$b.Current.Name
-      if ($n -match '^(Update now|Open the download|تحديث الآن|تحديث|Install|Install update)$') {
-        $pat = $null
-        if ($b.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pat)) {
-          $pat.Invoke()
-          Write-Host ("dialog: pressed '" + $n + "'")
-          return $true
-        }
+  $both = New-Object System.Windows.Automation.AndCondition($byPid, $byButton)
+  $btns = $AE::RootElement.FindAll([System.Windows.Automation.TreeScope]::Descendants, $both)
+  if (-not $btns -or $btns.Count -eq 0) { return $false }
+  $names = @()
+  foreach ($b in $btns) { $names += [string]$b.Current.Name }
+  Write-Host ("dialog: this app's buttons: " + ($names -join ' | '))
+  foreach ($b in $btns) {
+    $n = [string]$b.Current.Name
+    if ($n -match '^(Update now|Open the download|تحديث الآن|تحديث|Install|Install update)$') {
+      $pat = $null
+      if ($b.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pat)) {
+        $pat.Invoke()
+        Write-Host ("dialog: pressed '" + $n + "'")
+        return $true
       }
     }
   }

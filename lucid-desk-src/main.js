@@ -275,7 +275,10 @@ async function updCheck() {
 async function updDownload() {
   if (upd.status !== 'available' || !upd.url) return Object.assign({}, upd);
   upd.status = 'downloading'; upd.progress = 0; upd.error = null; upd.errorKind = null; updPush();
-  const fail = (kind, msg) => { upd.errorKind = kind; throw new Error(msg); };
+  // Every failure is written down. On run 50756013645 the download succeeded and the update then
+  // died with "Failed to parse URL from 9a3021a1...", and nothing in update.log said so - the card
+  // showed it and the file, which is what a proof reads, did not.
+  const fail = (kind, msg) => { upd.errorKind = kind; updLog('failed: ' + kind + ': ' + msg); throw new Error(msg); };
   try {
     const fs = require('fs'), crypto = require('crypto');
     const name = (upd.url.split('/').pop() || 'lucid-update').replace(/[^A-Za-z0-9._-]/g, '_');
@@ -294,8 +297,17 @@ async function updDownload() {
     const got = crypto.createHash('sha256').update(buf).digest('hex');
     let want = '';
     if (upd.sha256Url) {
-      const s = await net.fetch(upd.sha256Url, { signal: AbortSignal.timeout(8000) });
-      if (s.ok) want = (await s.text()).trim().split(/\s+/)[0].toLowerCase();
+      /* The route names the digest itself - 64 hex characters - not a URL to it. Run 50756013645 fetched
+         that string as an address and the update died with "Failed to parse URL from 9a3021a1..." after
+         the download had already succeeded, so a build that could update could not. A route that names a
+         URL to a checksum file still works: the two shapes are told apart by what they are. */
+      const raw = String(upd.sha256Url).trim();
+      if (/^[0-9a-f]{64}$/i.test(raw)) {
+        want = raw.toLowerCase();
+      } else {
+        const s = await net.fetch(raw, { signal: AbortSignal.timeout(8000) });
+        if (s.ok) want = (await s.text()).trim().split(/\s+/)[0].toLowerCase();
+      }
     }
     upd.file = dest; upd.sha256 = got; upd.progress = 100;
     if (!want) fail('nochecksum', 'no published checksum for this artifact: not handing it to the OS');
@@ -318,8 +330,11 @@ async function updDownload() {
       require('child_process').spawn(appimg, [], { detached: true, stdio: 'ignore' }).unref(); upd.handed = true;
     }
     else if (process.platform === 'win32') {
-      updLog('handoff: starting the verified installer ' + dest);
-      require('child_process').spawn(dest, [], { detached: true, stdio: 'ignore' }).unref();
+      updLog('handoff: starting the verified installer ' + dest + ' with /S');
+      /* /S, not an empty argument list. Without it the NSIS installer opens its own window and
+         waits for a person, so an update nobody clicks never lands: IDENT's proof sat on 2.2.69
+         for ten minutes after a verified handoff on run 50755988683 for exactly this reason. */
+      require('child_process').spawn(dest, ['/S'], { detached: true, stdio: 'ignore' }).unref();
       upd.handed = true;
       updLog('handoff: the installer was started; this process is the old version until it exits');
       /* Then get out of the installer's way. NSIS cannot replace the files of a running app: left
