@@ -29,6 +29,7 @@ const ONLY = arg('only', '');
 const FEED_FILE = arg('feed-file', '');
 const PAGE_FILE = arg('page-file', '');
 const RELEASES_FILE = arg('releases-file', '');
+const ROUTES_FILE = arg('routes-file', '');
 const JSON_OUT = process.argv.includes('--json');
 const TOKEN = process.env.GH_TOKEN || process.env.GITHUB_TOKEN || '';
 
@@ -87,9 +88,11 @@ async function main() {
     const viaRule = page.includes(`/dl/${product}/${os}`);
     says.sheet = offered || viaDoor || viaRule ? 'ok' : 'not offered on the sheet';
     /* route: what an installed app reads. */
-    if (!FEED_FILE || process.env.THREE_WAYS_ROUTES) {
+    if (ROUTES_FILE || !FEED_FILE) {
       try {
-        const r = await get(`${ROUTES}/${product}/${os}?cb=${Date.now()}`, 'json');
+        const r = ROUTES_FILE
+          ? (JSON.parse(readFileSync(ROUTES_FILE, 'utf8'))[`${product}/${os}`] || {})
+          : await get(`${ROUTES}/${product}/${os}?cb=${Date.now()}`, 'json');
         const diffs = [];
         for (const f of ['version', 'tag', 'file', 'sha256', 'size']) {
           if ((r[f] ?? null) !== (row[f] ?? null)) diffs.push(`${f} ${JSON.stringify(r[f] ?? null)}`);

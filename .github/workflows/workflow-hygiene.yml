@@ -173,6 +173,11 @@ jobs:
         # The mac lane passed "the feed rebuilt from this release" on a rebuild that had concluded before the
         # release existed. The cases plant the row states that matter, including exactly that one.
         run: bash tests/feed-carries-release-cases.sh
+      - name: The download sheet, the feed and the release name one version
+        # The comparison runs daily in the route alarm; its cases run here on every change, including the one
+        # that says a row the sheet does not offer is not a disagreement and a row it offers at another
+        # version is.
+        run: bash tests/dl-three-ways-cases.sh
       - name: Every keystore-restoring workflow pins its certificate after its build
         run: bash tools/release/check-pin-wiring.sh
 
