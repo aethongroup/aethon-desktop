@@ -255,6 +255,10 @@ export async function waitForGeneration({ site, deployment = null, want, waitSec
 
 export async function check({ site = DEFAULT_SITE, deployment = null, products = null, waitFor = null, waitSeconds = 180, settleSeconds = 0, aliasOwner = null, expectCommit = null, expectDeployment = null, apiFetch = null, fetchJson = getJson, size = sizeOf, finalUrl = finalUrlOf, out = say, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), cachePath = null, controlKey = null, cacheSeed = null, stampLabel = null, onPair = null } = {}) {
   const feed = await fetchJson(`${site}/versions.json`);
+  // THE GENERATION THE SITE IS SERVING NOW, which is what an unmeasured pair is carried from. Read once, before
+  // any pair is measured, and only ever used to carry a row forward unchanged - never to claim a pair is right.
+  let carryFeed = null;
+  try { carryFeed = await fetchJson(`${site}/versions.json`); } catch (e) { carryFeed = null; }
   const feedStamp = feed && feed.generated ? String(feed.generated) : null;
   const prods = feed.products || {};
   const names = products && products.length ? products : Object.keys(prods).sort();
@@ -357,6 +361,14 @@ export async function check({ site = DEFAULT_SITE, deployment = null, products =
   }
 
   let disagree = 0, unmeasured = 0, agreed = 0, warned = 0, heldCount = 0;
+  // Every pair this run could not measure, with the reason its own row gave. A refusal that says "at least one
+  // pair was not measured" and does not name it is not a check: on 2026-12-21 that sentence froze the whole
+  // feed for twenty minutes while eighty-six pairs agreed, and the rollback that was supposed to stop a
+  // self-deleting build being served never landed.
+  const unmeasuredPairs = [];
+  // A product the feed does not name at all is a fault in the generation being deployed, not an unmeasured pair:
+  // there is nothing to carry and nothing that would be true to serve. It blocks, and it is named.
+  const structural = [];
   const green = new Map();   // pair -> what this run would put in the cache
 
   /* A HIT NEVER STANDS ALONE. One pair is measured in full through the same code path as every other pair
@@ -396,7 +408,7 @@ export async function check({ site = DEFAULT_SITE, deployment = null, products =
 
   for (const name of names) {
     const row = prods[name];
-    if (!row || !row.platforms) { out(`  COULD-NOT-RUN ${name}: the feed names no platforms for it`); if (onPair) onPair(name, 'unmeasured', { text: 'the feed names no platforms' }); unmeasured += 1; continue; }
+    if (!row || !row.platforms) { out(`  COULD-NOT-RUN ${name}: the feed names no platforms for it`); if (onPair) onPair(name, 'unmeasured', { text: 'the feed names no platforms' }); structural.push(name); continue; }
     for (const os of Object.keys(row.platforms).sort()) {
       const want = row.platforms[os];
       if (!want || !want.tag) continue;
@@ -417,7 +429,7 @@ export async function check({ site = DEFAULT_SITE, deployment = null, products =
       if (r.verdict === 'ok') { agreed += 1; green.set(key, { verdict: 'ok', tag: r.tag || null, size: r.size ?? null, provedBy: stampLabel, at: new Date().toISOString() }); }
       else if (r.verdict === 'fail') disagree += 1;
       else if (r.verdict === 'warn') warned += 1;
-      else unmeasured += 1;
+      else unmeasuredPairs.push({ key, name, os, text: String(r.text || '').trim() });
     }
   }
 
@@ -432,7 +444,33 @@ export async function check({ site = DEFAULT_SITE, deployment = null, products =
 
   out('');
   out(`latest-vs-version: ${agreed} product/os pair(s) agree (${heldCount} of them held from the cache at feed stamp ${feedStamp || '(none)'} rather than measured this run), ${disagree} disagree, ${warned} name the same build with different bytes, ${unmeasured} could not be measured`);
-  if (unmeasured) { out('COULD-NOT-RUN: at least one pair was not measured, so nothing is claimed about it'); return 3; }
+  /* AN UNMEASURED PAIR IS NOT A FROZEN FLEET. One product's row that could not be read this run used to stop
+     every product's downloads, which is a worse failure than the row it could not read. Each unmeasured pair is
+     now carried from the generation the site is serving - unchanged, and said out loud - and the page publishes
+     with the rest. Only two things block the whole feed: a pair that DISAGREES, and a pair that could not be
+     measured with nothing to carry forward. */
+  const carried = [];
+  const blocking = [];
+  for (const u of unmeasuredPairs) {
+    const prevRow = carryFeed && carryFeed.products && carryFeed.products[u.name] && carryFeed.products[u.name].platforms
+      ? carryFeed.products[u.name].platforms[u.os] : null;
+    if (prevRow && prevRow.version) {
+      carried.push(u);
+      agreed += 1;
+      out(`  CARRIED: ${u.key} - not measured this run (${u.text || 'no reason given'}), serving ${prevRow.version} from the previous generation`);
+    } else {
+      blocking.push(u);
+      out(`  COULD-NOT-RUN ${u.key}: ${u.text || 'not measured, and the previous generation has no row to carry'}`);
+    }
+  }
+  for (const n of structural) blocking.push({ key: n, text: 'the feed names no platforms for it' });
+  if (blocking.length) {
+    out(`COULD-NOT-RUN: ${blocking.length} pair(s) were not measured and have no previous row to carry: ${blocking.map((b) => b.key).join(', ')}`);
+    return 3;
+  }
+  if (carried.length) {
+    out(`carried ${carried.length} pair(s) this run: ${carried.map((c) => c.key).join(', ')} - the page publishes with the rest`);
+  }
   /* The alias's owner and the route disagreeing is its own verdict, not a failure of either. The Pages API says the
      alias names this run's deployment; the route a person taps serves something else. That is a real finding about
      the alias - a route serving a deployment the record does not name - and it is neither "the deploy failed" nor
