@@ -427,6 +427,15 @@ if [ "$(jq -r '.version // empty' "$OUT/version.json")" = "unstamped" ] || [ -z 
 fi
 bash "$(dirname "$0")/jqbody.sh" --file "$OUT/version.json" --arg b "$B" --arg v "$PV" '.build==$b and .product=="prism" and .version==$v' >/dev/null \
   || { echo "FAIL: the built version.json does not carry $B"; cat "$OUT/version.json" 2>/dev/null | head -c 200; echo; exit 1; }
+# WHICH REPOSITORY PUBLISHED THIS PAGE. A document that names a commit and not the repository the commit is
+# in forces every reader to guess one, and on 2026-12-21 a check guessed and reported a page 1604 commits
+# behind a repository it had been published from all along. GITHUB_REPOSITORY is the identity of the job
+# writing this file, so it cannot drift the way a literal can.
+_REPO="${GITHUB_REPOSITORY:-aethongroup/aethon-desktop}"
+jq --arg r "$_REPO" '.repository=$r' "$OUT/version.json" > "$OUT/version.json.tmp" && mv "$OUT/version.json.tmp" "$OUT/version.json"
+echo "version.json: published by $_REPO"
+bash "$(dirname "$0")/jqbody.sh" --file "$OUT/version.json" --arg r "$_REPO" '.repository==$r' >/dev/null \
+  || { echo "FAIL: the built version.json does not name $_REPO as the repository that published it"; exit 1; }
 # ---- the advertised version must have something a person can install -------------------------------
 # A site deploy is the moment a version becomes a claim: /version.json names it and every download button on
 # the page is about it. A payload at that version says the bytes were packed; it does not say anyone can
