@@ -1,0 +1,436 @@
+name: Windows self-update, with what is still holding the exe (diagnostic copy)
+# The run says which product and which pair, so the sweep can find the run it dispatched by
+# reading it, instead of taking the newest run after a timestamp. On 2026-12-21 two products
+# dispatched 44 ms apart and CORTEX's row was given FERRY's run 50751687935 - a real red,
+# filed against the wrong product, while FERRY's own pass (50751687879) was never read.
+run-name: Windows self-update lock probe ${{ inputs.label }} ${{ inputs.from_version }} -> ${{ inputs.to_version }}
+
+# What this proves, on a real machine with the bytes a person downloads: install the older published
+# build, let it notice the newer one, press the button the notice offers, and read the version out of
+# the installed program afterwards. The version is read from the installed exe's own FileVersion, with
+# the packaged app (asar or unpacked) as a cross-check that must agree - never from the window or the
+# registry, because a window that says 1.12.20 can be a 1.12.19 payload, and that is the class of lie
+# this file exists for.
+#
+# The app writes what it did to update.log in its own data directory (which feed it asked and what the
+# feed listed, which version it offered, the sha256 it computed against the one the row named, and the
+# handoff to the installer). This run prints that file whether it passes or fails: a machine that did
+# not update can then say which step it stopped at, instead of the run only saying "no".
+#
+# THE RULE FOR ANYONE ADDING A STEP: never predict where the install put something - ask the install.
+#
+# AND: THE STARTING BUILD HAS TO CONTAIN THE UPDATER. Measured 2026-12-14 on run 49251340138: the proof
+# installed EON 1.12.21 and asked it for 1.12.23, and 1.12.21 predates the updater entirely - the installed
+# archive mentions update.log zero times, nothing was fetched, nothing was offered, nothing was written, and
+# the run could only fail after waiting for a control that does not exist in that build. That is not a defect
+# in the app and no re-run changes it. The first build that carries the updater is named in the guard below
+# and anything older is a COULD-NOT-RUN that says so, because a proof that cannot start is not a failure of
+# the thing it was going to test.
+#
+# Written 2026-12-12 after a batch of eight products in which not one failed and every failure was this
+# file assuming a shape. IDENT, CORTEX, FORGE and REDLINE ship resources\app with no app.asar and the
+# proof demanded an archive; REDLINE installs per-machine and the proof searched only the per-user
+# directory; LUCID writes update.log and the proof watched a directory it had inferred from the label
+# rather than found, so a log the app was writing went unread and the run said the app never offered an
+# update. Each one reads exactly like a product that cannot update. So: the version comes from the exe's
+# own FileVersion, the program is found under every root an installer may use, and the log is found by
+# searching for a log rather than by naming its directory. A path this file chooses is a guess about
+# someone else's packaging, and a guess that is wrong is indistinguishable from a broken product.
+on:
+  workflow_dispatch:
+    inputs:
+      from_url:
+        description: 'Published installer to install first (its release download url)'
+        required: true
+      from_sha256:
+        description: 'sha256 of those bytes'
+        required: true
+      from_version:
+        description: 'The version that installer carries'
+        required: true
+      to_version:
+        description: 'The version the update should reach'
+        required: true
+      expect:
+        description: 'update: the app must take the newer build. none: the feed lists nothing newer and the app must say so - the planted control, where a run that reports an update means the instrument cannot tell the difference'
+        required: false
+        default: 'update'
+        type: choice
+        options:
+          - update
+          - none
+      label:
+        description: 'Product label, for the artifact name'
+        required: true
+        default: 'EON'
+      first_with_updater:
+        # This used to be the literal 1.12.23 in the guard below - EON's first build with an updater - in a
+        # workflow every product uses. On LUCID that literal refuses 1.10.49 as "predates the updater" when
+        # LUCID has had one for dozens of builds, which is a harness saying no to a product that can update.
+        # Left empty, the comparison is not made and the run reads the installed build's own update.log instead
+        # of trusting a number.
+        description: 'The first build of THIS product that carries the updater (empty: do not compare versions)'
+        required: false
+        default: ''
+        type: string
+permissions:
+  contents: read
+concurrency:
+  # Added 2026-12-12: without a group every push started a full new set of this workflow and the old
+  # sets kept running, which is how the runner pool reached 227 in progress and 53 queued. A build or
+  # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
+  # deploy that never re-runs leaves the tree ahead of the site.
+  group: ${{ github.workflow }}-${{ inputs.label }}
+  cancel-in-progress: true
+  # 2026-12-12, after a batch: this workflow is dispatched by hand, one run per product, and a cancelled
+  # proof is a product whose evidence silently never existed. Nine dispatched together came back as seven
+  # "completed / cancelled" and one real run, because every dispatch on the same ref shared one group.
+  # Grouping by the product label keeps one product's run from cancelling another's, and cancel-in-progress
+  # is off because a second run for the same product is a re-measurement, not a duplicate to throw away.
+jobs:
+  update:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: The token this job needs, read before it is used
+        # A lane that cannot read its token must refuse, not report clean. tools/ci/require-secret.sh
+        # exits 3 naming the secret and this reason when the value is empty or its probe fails, and
+        # leaves a marker the last step of this run asserts.
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "the release this job publishes"
+      - name: The starting build has to contain the updater this proof tests
+        shell: bash
+        run: |
+          set -e
+          # The first desktop build whose shell carries the updater and writes update.log. Anything older has
+          # nothing to press and nothing to write, so the proof would wait out its timeout and report a
+          # failure of the app. Measured on 1.12.21, run 49251340138: zero mentions of update.log in the
+          # installed archive.
+          FIRST_WITH_UPDATER="${{ inputs.first_with_updater }}"
+          FROM="${{ inputs.from_version }}"
+          if [ -z "$FIRST_WITH_UPDATER" ]; then
+            echo "no first-with-updater version was given for ${{ inputs.label }}, so the starting build is not refused on its number; the run will read the installed build's own update.log to say whether it carries the updater at all"
+            echo "starting build $FROM (no version guard for this product)"
+            exit 0
+          fi
+          LOWEST=$(printf '%s\n%s\n' "$FIRST_WITH_UPDATER" "$FROM" | sort -V | head -1)
+          if [ "$LOWEST" != "$FIRST_WITH_UPDATER" ]; then
+            echo "COULD-NOT-RUN: the starting build $FROM predates the updater. The first build that carries it is $FIRST_WITH_UPDATER, and a build older than that has no update code to press and writes no update.log, so this proof would time out and blame the app for a build that cannot update at all."
+            echo "                Install $FIRST_WITH_UPDATER or newer and point to_version at a newer build still."
+            exit 3
+          fi
+          echo "starting build $FROM carries the updater (first such build: $FIRST_WITH_UPDATER)"
+
+      - name: Install the older build
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          $url = "${{ inputs.from_url }}"
+          $name = ($url.Split('/')[-1])
+          $out = Join-Path $env:RUNNER_TEMP $name
+          $h = @{ 'Accept' = 'application/octet-stream' }
+          if ($env:GH_TOKEN) { $h['Authorization'] = "Bearer $($env:GH_TOKEN)" }
+          Invoke-WebRequest $url -Headers $h -OutFile $out -MaximumRedirection 10
+          $got = (Get-FileHash $out -Algorithm SHA256).Hash.ToLower()
+          Write-Host ("installer: {0} ({1} bytes), sha256 {2}" -f $name, (Get-Item $out).Length, $got)
+          if ($got -ne "${{ inputs.from_sha256 }}".ToLower()) { throw "the bytes are not the ones this run was told to install" }
+          # What %APPDATA% holds before anything is installed, so the directory the app makes for itself can
+          # be found by name after it first runs instead of being assumed from the label.
+          $before = @(Get-ChildItem $env:APPDATA -Directory -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name)
+          "APPDATA_BEFORE=$($before -join ';')" | Out-File -FilePath $env:GITHUB_ENV -Append
+          Write-Host ("%APPDATA% holds {0} directories before the install" -f $before.Count)
+          $p = Start-Process -FilePath $out -ArgumentList '/S' -PassThru -Wait
+          Write-Host ("installer exit: {0}" -f $p.ExitCode)
+          Start-Sleep -Seconds 5
+
+      - name: Read the installed version, before
+        shell: pwsh
+        run: |
+          # One resolver answers where the install is, which exe is the app's own, and what version it
+          # reports - packed or unpacked, per-user or per-machine, with a vendor binary sitting inside the
+          # app's own directory. Every gate asking its own version of this question is how seven of eight
+          # products came back looking broken on 2026-12-12 when none of them was.
+          . ./tools/release/resolve-install.ps1
+          $r = Resolve-Install -Product "${{ inputs.label }}"
+          if (-not $r.Found) { throw ("no install found for {0} - looked at {1}" -f "${{ inputs.label }}", ($r.Looked -join ', ')) }
+          Write-Host ("installed: " + $r.Exe)
+          Write-Host ("layout: {0}; packaged version: '{1}'; agrees with the exe: {2}" -f $r.Layout, $r.PackagedVersion, $r.Agree)
+          # What the packaged app calls itself, and so which directory it will write to. An app whose
+          # package.json carries no productName writes to whatever the runtime defaults to - IDENT's
+          # published build made a directory called Mozilla - and that is a fleet defect, not a curiosity.
+          $env:READ_IDENTITY = '1'
+          $idJson = (& node tools/release/read-installed-version.mjs $r.Dir 2>&1 | Out-String).Trim()
+          $env:READ_IDENTITY = '0'
+          Write-Host ("packaged identity: {0}" -f $idJson)
+          try {
+            $id = $idJson | ConvertFrom-Json
+            $expectDir = if ($id.productName) { $id.productName } elseif ($id.name) { $id.name } else { '(none - the runtime default)' }
+            Write-Host ("userData directory this build will use: '{0}' (appId '{1}')" -f $expectDir, $id.appId)
+          } catch { Write-Host 'packaged identity: could not be read' }
+          if ($r.Agree -eq $false) { throw "the exe says '$($r.FileVersion)' and the packaged app says '$($r.PackagedVersion)' - two numbers that disagree" }
+          $v = $r.FileVersion
+          if (-not $v) { throw "the installed exe carries no FileVersion resource, so there is no version to compare - could-not-measure" }
+          Write-Host ("version before: '{0}'" -f $v)
+          if (-not (Test-VersionSame $v "${{ inputs.from_version }}")) {
+            # A release tag can carry a build suffix the exe does not report: cortex-desktop-v5.87.4-r51
+            # installs an exe whose FileVersion is 5.87.4. That is a naming difference, not a wrong
+            # installer, and refusing on it stopped the CORTEX proof before it ever pressed anything
+            # (run 50755979946). Compare the numeric core and say which numbers were compared.
+            $coreFrom = (("${{ inputs.from_version }}" -replace '^v', '') -split '[-+]')[0]
+            if (Test-VersionSame $v $coreFrom) {
+              Write-Host ("note: the release tag says '{0}' and the installed exe reports '{1}' - the tag carries a build suffix the exe does not. Compared the numeric core '{2}'." -f "${{ inputs.from_version }}", $v, $coreFrom)
+            } else {
+              throw "the installer was ${{ inputs.from_version }} and the installed exe reads '$v'"
+            }
+          }
+          "APPEXE=$($r.Exe)" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "APPREAD=$($r.Dir)" | Out-File -FilePath $env:GITHUB_ENV -Append
+          if ($r.Layout -eq 'asar') { "ASAR=$(Join-Path $r.Dir 'resources\app.asar')" | Out-File -FilePath $env:GITHUB_ENV -Append }
+          # The app's own data directory is created when the app first runs, not by the installer, so the
+          # log path cannot be settled here. The launch step resolves it from the directory that appears
+          # and prints the name it found: the label input is what we expect, not what we assume.
+
+      - name: This app must be able to say what it did, or nothing here can be measured
+        id: instrument
+        # A missing instrument is not a failed update, and it must not read as one. This step records
+        # whether the installed build can write update.log and carries that forward; when it cannot, the
+        # run ends with a warning naming what could not be measured, not with a red. Run 48900909733
+        # printed the right words under "Process completed with exit code 1" - and a reader takes the exit
+        # code, not the prose.
+        continue-on-error: true
+        shell: pwsh
+        # A proof must be able to produce a positive before its silence counts as a negative. On 1.10.17
+        # this file concluded "the app never reached the update code" from the absence of update.log -
+        # a file written by tools/desktop/shell/main.js, which LUCID's own shell is not. Six product
+        # shells carry their own main.js and none of them writes that log, so for any product built from
+        # one of those this proof can only ever say "no", confidently and wrongly. The installed bytes
+        # are asked directly instead of assumed: if the archive carries no writer, this is could-not-run.
+        #
+        # TWO FACTS, ASKED SEPARATELY, since run 50061353325 (2026-12-17). That run installed EON 1.12.28 and
+        # this step said present=true on a single hit - `const fileName = 'update.log'` inside updatelog.cjs,
+        # the logger's own filename constant. A build that can write a log and a build that records the check
+        # are different instruments: 1.12.28 writes the start line and then nothing before it asks the feed
+        # and nothing when the ask fails, so "no offer line" and "the request hung" were the same one line,
+        # which is no line. An instrument confirming its own filename is not an instrument.
+        #   present    - the build can write update.log at all. This gates printing the log, nothing else.
+        #   checksaid  - the build records the check BEFORE the request goes out (ulog('check ' + checkUrl),
+        #                added in 87beb05, first shipped in 1.12.29). Only then can silence be read.
+        run: |
+          # grep exits 1 when it counts zero, and pwsh 7 turns a native command's non-zero exit into a
+          # terminating error by default - which is how this step reported "Process completed with exit
+          # code 1" after printing COULD-NOT-RUN. The exit code is the verdict a reader takes, so the
+          # native-command preference is turned off here and the outcome is written as an output.
+          $PSNativeCommandUseErrorActionPreference = $false
+          # Packed or unpacked: ask the install where its code is, rather than requiring one layout. IDENT
+          # and CORTEX ship resources\app and no archive, and this step used to end them as unmeasurable.
+          $asar = $env:ASAR
+          $unpacked = Join-Path $env:APPREAD 'resources\app'
+          if (-not $asar -and -not (Test-Path $unpacked)) {
+            Write-Host "COULD-NOT-RUN: the install has neither resources\app.asar nor resources\app, so whether this app logs its update was not measured."
+            "present=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            exit 0
+          }
+          # The pre-fetch line as it appears in the shipped shell source. Matched literally, because it is a
+          # source line and not a message: a build that writes it asked its feed and can say which host it
+          # asked, whether the answer came back, and what the answer listed. A build without it cannot.
+          $checkMarker = "check ' + checkUrl"
+          $writes = 0
+          $records = 0
+          if ($asar -and (Test-Path $asar)) {
+            $h = (& grep -a -c "update.log" $asar 2>&1 | Out-String).Trim()
+            $c = (& grep -a -c $checkMarker $asar 2>&1 | Out-String).Trim()
+            Write-Host ("in the installed archive: update.log mentioned {0} time(s); the pre-fetch check line {1} time(s)" -f $h, $c)
+            if ($h) { $writes += [int]$h }
+            if ($c) { $records += [int]$c }
+          }
+          if (Test-Path $unpacked) {
+            $files = @(Get-ChildItem $unpacked -Recurse -File -Include *.js,*.cjs,*.mjs -ErrorAction SilentlyContinue)
+            $h2 = 0
+            $c2 = 0
+            foreach ($f in $files) {
+              $m = Select-String -Path $f.FullName -Pattern 'update\.log' -SimpleMatch -AllMatches -ErrorAction SilentlyContinue
+              if ($m) { $h2 += @($m).Count }
+              $n = Select-String -Path $f.FullName -Pattern $checkMarker -SimpleMatch -AllMatches -ErrorAction SilentlyContinue
+              if ($n) { $c2 += @($n).Count }
+            }
+            Write-Host ("in the unpacked app ({0} files): update.log mentioned {1} time(s); the pre-fetch check line {2} time(s)" -f $files.Count, $h2, $c2)
+            $writes += $h2
+            $records += $c2
+          }
+          if (-not $writes -or [int]$writes -eq 0) {
+            Write-Host "COULD-NOT-RUN: this product's shell does not write update.log, so this proof cannot measure it."
+            Write-Host "               Nothing here is a verdict about whether the app updates; the instrument is absent."
+            Write-Host "               The shared shell (tools/desktop/shell/main.js) writes it; a product with its own main.js must write its own."
+            Write-Host "               The instrument has to be in the build that RUNS the updater, which is the one installed here, so"
+            Write-Host "               the first measurable pair is ${{ inputs.to_version }} -> the next cut. This pair cannot be measured, ever."
+            "present=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            "checksaid=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            exit 0
+          }
+          "present=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          if (-not $records -or [int]$records -eq 0) {
+            Write-Host "COULD-NOT-RUN: this build writes an update log but does not record the check itself - nothing before it asks the feed, nothing when the ask fails - so its silence after the start line cannot be read as 'the feed listed nothing newer'. On run 50061353325 that was EON 1.12.28: one line in the whole log, and three different states behind it."
+            Write-Host "               Nothing here is a verdict about whether the app updates; the detail of the check is unmeasurable in this build."
+            Write-Host "               The pre-fetch line is in the shared shell (tools/desktop/shell/main.js), added in 87beb05 and first shipped in 1.12.29."
+            Write-Host "               The instrument has to be in the build that RUNS the updater, which is the one installed here, so"
+            Write-Host "               the first measurable pair is ${{ inputs.to_version }} -> the next cut. This pair cannot be measured, ever."
+            "checksaid=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            exit 0
+          }
+          "checksaid=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Press Update now
+        # Not gated on the instrument. The instrument has to be in the build that RUNS, and the updated
+        # build runs after the update; the fact of the update is the version on disk changing. A
+        # from-build that keeps no log costs us the detail of the update - which URL, which hash,
+        # whether it retried - not the fact, and it must not cost us the press. CORTEX's 5.87.4-r51
+        # keeps no log; the old step refused before pressing it, so an unreadable app came back as an
+        # unproven one (run 50751625916).
+        #
+        # The press is tools/desktop/proof/press-update.ps1. It presses the control each product
+        # actually ships (update-controls.json, held to the product sources by update-press.test.mjs)
+        # or the named button of a native dialog, through UI Automation. It does not send ENTER to
+        # whatever has focus: the shared shell's dialog has defaulted to Later since 2022d1ac2, so
+        # ENTER there means "not now" - and on 2026-12-21 that press was read as a product failure.
+        #
+        # Except under the planted control: with expect: none there is nothing to press. The control's
+        # verdict is the version not moving, and the app's own log saying nothing newer was listed.
+        if: ${{ always() && inputs.expect != 'none' }}
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath $env:APPEXE -ArgumentList '--remote-debugging-port=9222' -PassThru
+          Write-Host ("launched pid {0} with a debugging port, so the app can be asked what it is showing" -f $p.Id)
+          # The app's own data directory is created when the app first runs, not by the installer, so
+          # nothing here predicts its name: the script finds update.log by looking under %APPDATA% and
+          # writes UPDATELOG for the steps after this one.
+          pwsh -NoProfile -File tools/desktop/proof/press-update.ps1 -Port 9222 -ProcessId $p.Id -Label "${{ inputs.label }}" -LogPath "$env:UPDATELOG"
+          $rc = $LASTEXITCODE
+          if (-not $p.HasExited) {
+            if (-not $p.WaitForExit(180000)) { Write-Host "the app had not exited 180 s after the press; continuing to read the result" }
+            else { Write-Host "the app exited" }
+          } else { Write-Host "the app had already exited" }
+          if ($rc -ne 0) { Write-Host "::error::no update control was pressed for ${{ inputs.label }} (press script exit $rc)"; exit $rc }
+      - name: The app's own update log, whatever happened
+        # The press step can fail before the log is ever read - it did on the first run of this file, and the
+        # run then said only "no notice appeared", which is the one thing the log would have explained.
+        # Gated on the instrument as well: with no writer in the installed build there is no log to print,
+        # and always() alone would have run this step anyway.
+        if: ${{ always() && steps.instrument.outputs.present == 'true' }}
+        shell: pwsh
+        run: |
+          $p = if ($env:UPDATELOG) { $env:UPDATELOG } else { Join-Path $env:APPDATA "${{ inputs.label }}\update.log" }
+          if (Test-Path $p) { Write-Host "--- $p"; Get-Content $p | ForEach-Object { Write-Host ("  " + $_) } }
+          else { Write-Host "no update.log at $p - the app never reached the update code, so nothing was asked of the feed" }
+
+      - name: What is still holding the exe, and what the installer did
+        # Added 2026-12-21 for FORGE 1.0.52 -> 1.0.53. The proof measured: download ok, sha256 matched, "installing
+        # ... spawning it detached", "the installer started as pid 6560; quitting so it can replace this build", then
+        # the app exited and ten minutes later the version was unchanged. The same bytes install in every shape on a
+        # clean machine (run 50821433498), and with the app running the installer never exits (run 50822385926, step
+        # six sat for nine minutes). This step answers the narrow question that is left: when the app's process is
+        # gone, is anything still holding its exe, and does the installer exit or wait.
+        if: ${{ always() }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $exe = $env:APPEXE
+          $dir = Split-Path -Parent $exe
+          "install dir: $dir"
+          $live = @(Get-Process -Name "${{ inputs.label }}" -ErrorAction SilentlyContinue)
+          "the app's own processes alive now: $($live.Count)"
+          $live | ForEach-Object { "  pid $($_.Id) $($_.ProcessName) started $($_.StartTime)" }
+          $under = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($dir, [StringComparison]::OrdinalIgnoreCase) })
+          "processes running out of the install dir: $($under.Count)"
+          $under | ForEach-Object { "  pid $($_.Id) $($_.ProcessName) $($_.Path)" }
+          try {
+            $fs = [IO.File]::Open($exe, 'Open', 'ReadWrite', 'None')
+            $fs.Close()
+            "the exe is NOT locked by anything"
+          } catch {
+            "the exe is LOCKED: $($_.Exception.Message)"
+          }
+          $setup = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -like '*Setup*' -or $_.ProcessName -like '*setup*' })
+          "installer processes alive now: $($setup.Count)"
+          foreach ($s in $setup) {
+            "  pid $($s.Id) $($s.ProcessName) started $($s.StartTime)"
+            if ($s.WaitForExit(120000)) { "  installer exit code: $($s.ExitCode)" }
+            else { "  the installer was still running 120 s later - it waits, it does not fail" }
+          }
+
+      - name: What the updater did, and the version after
+        if: ${{ always() }}
+        shell: pwsh
+        run: |
+          $ok = $false
+          # The same resolver the before-read used, so the number after the update is read the same way as
+          # the number before it. An exe hunt here would be a second opinion nobody asked for.
+          . ./tools/release/resolve-install.ps1
+          for ($i = 1; $i -le 40; $i++) {
+            Start-Sleep -Seconds 15
+            $r2 = Resolve-Install -Product "${{ inputs.label }}"
+            $v = $r2.FileVersion
+            Write-Host ("check {0}: installed exe now '{1}' (layout {2}, package '{3}')" -f $i, $v, $r2.Layout, $r2.PackagedVersion)
+            if (Test-VersionSame $v "${{ inputs.to_version }}") { $ok = $true; break }
+          }
+          # The log this run learned about, or the newest one on the machine. An empty $env:UPDATELOG is
+          # a fact about the run, not a reason to throw: on run 50751625916 this line handed Test-Path an
+          # empty string ("Value cannot be null. (Parameter 'The provided Path argument was null or an
+          # empty collection')") and the step died before it printed any version at all, so a from-build
+          # with no log was reported as a broken proof instead of an unreadable one.
+          $log = $env:UPDATELOG
+          if (-not $log) {
+            $found = Get-ChildItem $env:APPDATA -Filter 'update.log' -Recurse -File -ErrorAction SilentlyContinue |
+                     Sort-Object LastWriteTime -Descending | Select-Object -First 1
+            if ($found) { $log = $found.FullName; Write-Host ("log: this run was not told the path; read the newest one at " + $log) }
+          }
+          Write-Host "--- the updater's own log ($log)"
+          if ($log -and (Test-Path -LiteralPath $log)) { Get-Content -LiteralPath $log | ForEach-Object { Write-Host ("  " + $_) } }
+          else {
+            Write-Host "COULD-NOT-READ: this run has no update.log to print - the installed from-build keeps none, or the press ended before one was written. Nothing here is a verdict about whether the app updates; the version below is."
+          }
+          $v = (Resolve-Install -Product "${{ inputs.label }}").FileVersion
+          # Both numbers, because one is ambiguous: "after 1.12.21, expected 1.12.23" reads the same whether
+          # the app never updated or never started. Before-and-after with the log's presence tells them apart.
+          Write-Host ("version before: '{0}', version after: '{1}', expected '{2}'" -f "${{ inputs.from_version }}", $v, "${{ inputs.to_version }}")
+          if ("${{ inputs.expect }}" -eq "none") {
+            # The planted control: the feed lists nothing newer, so the app must not move. A run that reports
+            # an update here has an instrument that cannot tell presence from absence.
+            if (Test-VersionSame $v "${{ inputs.from_version }}") {
+              Write-Host "CONTROL PASS: the feed offered nothing newer, the app stayed on ${{ inputs.from_version }}, and this instrument reported no update rather than a success"
+              exit 0
+            }
+            Write-Host ("CONTROL FAIL: the version moved to '{0}' while the feed listed nothing newer, so this instrument cannot tell an update from no update" -f $v)
+            exit 1
+          }
+          if (-not $ok) {
+            Write-Host ("FAIL: pressing Update now did not reach {0} from {1} (version before '{2}', after '{3}')" -f "${{ inputs.to_version }}", "${{ inputs.from_version }}", "${{ inputs.from_version }}", $v)
+            exit 1
+          }
+          # The relaunch: the app must be running again, on the new package.
+          $running = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $env:APPEXE }
+          if (-not $running) { Write-Host "FAIL: the version moved but the app is not running again, so the update did not reopen it"; exit 1 }
+          Write-Host ("relaunched: pid {0} from {1}" -f ($running | Select-Object -First 1).Id, $env:APPEXE)
+          Write-Host "PASS: a person pressed Update now on a one-click install and the app came back on ${{ inputs.to_version }}"
+
+      - name: What the from-build could not tell us
+        # Kept as a note, not a verdict. The update is judged above, by the version on disk changing and
+        # the app coming back; this only says how much detail we lost on the way.
+        # Two different losses, said differently since run 50061353325: a build with no log at all, and a
+        # build with a log that never records the check. The second used to be reported as the first, which
+        # told a reader the app "never reached the update code" when all that was known was that it was quiet.
+        if: ${{ always() && (steps.instrument.outputs.present != 'true' || steps.instrument.outputs.checksaid != 'true') }}
+        shell: pwsh
+        run: |
+          if ('${{ steps.instrument.outputs.present }}' -ne 'true') {
+            Write-Host "note: the installed ${{ inputs.from_version }} build keeps no update.log, so this run cannot say which URL it fetched, which hash it checked or whether it retried. The update itself is judged above by the version on disk and by the line the updated build wrote when it started."
+          } else {
+            Write-Host "note: the installed ${{ inputs.from_version }} build writes an update log but records nothing before it asks the feed and nothing when the ask fails, so this run cannot say which host it asked or whether the request timed out. Its silence is unmeasurable, not a verdict that nothing newer was listed. The update itself is judged above by the version on disk and by the line the updated build wrote when it started."
+          }
+      - name: Every secret this run needed was read through the guard
+        if: always()
+        # The half that survives the next workflow: a run that never called the guard cannot report
+        # success, because this step asks for the marker the guard leaves and exits 3 without it.
+        run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
