@@ -96,7 +96,20 @@ if (has('selftest')) {
   console.log('selftest real:', JSON.stringify(a));
   console.log('selftest echoed:', JSON.stringify(b));
   if (!okA || !okB) { console.log('FAIL the classifier does not separate a real pack from an echoed one'); process.exit(1); }
-  console.log('PASS the classifier counts a translation, a same-word key and an English echo separately');
+  /* The declared-holes list has rules too, and a rule nothing runs is a sentence. An entry with no reason, no
+     tree, no owner or no date is refused; a complete one is not. */
+  const goodEntry = { code: 'sn-ZW', dir: 'lucid-web/i18n', reason: 'the fill wrote the English key back as the answer', owner: 'language lane', must_be_empty_by: '2026-12-22' };
+  const entryCases = [
+    ['a complete entry is usable', entryDefect(goodEntry) === null],
+    ['an entry with no reason is refused', !!entryDefect({ ...goodEntry, reason: '   ' })],
+    ['an entry with no tree is refused, because it would excuse that code everywhere', !!entryDefect({ ...goodEntry, dir: '' })],
+    ['an entry with no owner is refused', !!entryDefect({ ...goodEntry, owner: '' })],
+    ['an entry with no date is refused', !!entryDefect({ ...goodEntry, must_be_empty_by: 'soon' })],
+  ];
+  const badEntries = entryCases.filter(([, ok]) => !ok).map(([what]) => what);
+  console.log('selftest declared holes: ' + entryCases.filter(([, ok]) => ok).length + ' of ' + entryCases.length + ' rules hold');
+  if (badEntries.length) { console.log('FAIL the declared-holes rules do not hold: ' + badEntries.join('; ')); process.exit(1); }
+  console.log('PASS the classifier counts a translation, a same-word key and an English echo separately, and a declared hole needs a reason, a tree, an owner and a date');
   process.exit(0);
 }
 
@@ -220,29 +233,56 @@ const todayArg = process.argv.indexOf('--today');
 const TODAY = todayArg > -1 ? String(process.argv[todayArg + 1] || '') : new Date().toISOString().slice(0, 10);
 if (!/^\d{4}-\d{2}-\d{2}$/.test(TODAY)) { console.error(`COULD-NOT-RUN: --today needs a date as YYYY-MM-DD, got ${JSON.stringify(TODAY)}`); process.exit(3); }
 
+/* AN ENTRY THAT CANNOT SAY WHY IS NOT AN EXCEPTION, AND A TREE IS NOT DECORATION. Two holes were open in the
+   first version of this list: an entry with an empty reason still excused its locale, though the rule this list
+   was created under is that every entry carries the reason it is declared; and matching on the code alone let
+   one entry excuse the same locale in every product tree, because the dir was printed but never compared. An
+   unusable entry now excuses nothing and the run fails until it is fixed, and an entry applies only to the tree
+   it names. */
+function entryDefect(e) {
+  const miss = [];
+  if (!String(e.code || '').trim()) miss.push('no code');
+  if (!String(e.dir || '').trim()) miss.push('no dir: without a tree an entry would excuse that code in every product');
+  if (!String(e.reason || '').trim()) miss.push('no reason');
+  if (!String(e.owner || '').trim()) miss.push('no owner');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(e.must_be_empty_by || ''))) miss.push('no date: must_be_empty_by as YYYY-MM-DD');
+  return miss.length ? miss : null;
+}
+const defective = exceptions.map((e) => ({ e, miss: entryDefect(e) })).filter((x) => x.miss);
+const usable = exceptions.filter((e) => !entryDefect(e));
+/* Without --dir (the --url mode) no tree is known, so an entry cannot be applied and the run says that rather
+   than excusing whatever it happens to find. */
+const sameTree = (e) => !!dir && String(e.dir) === String(dir);
+const matches = (e, r) => sameTree(e) && String(e.code) === String(r.code);
+
 const mostlyEnglish = debt.filter((r) => r.answers > 0 && r.pctTranslates < 50);
 const excused = [], expired = [], failing = [];
 for (const r of mostlyEnglish) {
-  const e = exceptions.find((x) => String(x.code) === String(r.code));
+  const e = usable.find((x) => matches(x, r));
   if (!e) { failing.push(r); continue; }
-  if (String(e.must_be_empty_by || '') >= TODAY) excused.push({ r, e });
+  if (String(e.must_be_empty_by) >= TODAY) excused.push({ r, e });
   else expired.push({ r, e });
 }
 if (mostlyEnglish.length) {
   console.log(`mostly English (fewer than half their answers translated): ${mostlyEnglish.length} of ${rows.length}`);
   for (const r of mostlyEnglish) {
-    const e = exceptions.find((x) => String(x.code) === String(r.code));
-    const mark = !e ? '' : (String(e.must_be_empty_by || '') >= TODAY ? ' [declared hole]' : ' [declared hole, EXPIRED]');
+    const e = usable.find((x) => matches(x, r));
+    const mark = !e ? '' : (String(e.must_be_empty_by) >= TODAY ? ' [declared hole]' : ' [declared hole, EXPIRED]');
     console.log(`  ${r.code}: ${r.englishOnly} of ${r.total} cells are the English key, first: ${JSON.stringify(r.sample)}${mark}`);
   }
 }
 if (exceptions.length) {
-  console.log(`DECLARED HOLES IN FORCE (${exceptions.length}) - each one is a locale this gate would fail on, kept for a stated reason until a stated date:`);
+  console.log(`DECLARED HOLES (${exceptions.length}) - each one is a locale this gate would fail on, kept for a stated reason until a stated date:`);
   for (const e of exceptions) {
+    const miss = entryDefect(e);
     const live = excused.some((x) => x.e === e);
-    const done = !mostlyEnglish.some((r) => String(r.code) === String(e.code));
-    console.log(`  ${e.code} (${e.dir || 'any dir'}): ${e.reason} - owner ${e.owner}, must be empty by ${e.must_be_empty_by}${done ? ' - RECOVERED: remove this entry' : live ? '' : ' - EXPIRED, counted as a failure below'}`);
+    const dead = expired.some((x) => x.e === e);
+    const recovered = !miss && sameTree(e) && !mostlyEnglish.some((r) => matches(e, r));
+    const where = !dir ? ' - no --dir in this run, so no tree to apply it to' : !sameTree(e) ? ` - another tree: this run reads ${dir}` : '';
+    const state = miss ? '' : live ? '' : dead ? ' - EXPIRED, counted as a failure below' : recovered ? ' - RECOVERED: remove this entry' : '';
+    console.log(`  ${e.code || '(no code)'} (${e.dir || 'no dir'}): ${e.reason || '(no reason)'} - owner ${e.owner || '(none)'}, must be empty by ${e.must_be_empty_by || '(none)'}${where}${state}`);
   }
+  for (const { e, miss } of defective) console.log(`EXCEPTION REFUSED ${e.code || '(no code)'} (${e.dir || 'no dir'}): ${miss.join('; ')} - it excuses nothing, and the run fails until it is fixed`);
 }
 const real = debt.filter((r) => r.pctTranslates >= 50);
 console.log(`translating (at least half their answers differ from the English key): ${real.length} of ${rows.length}${real.length ? ' - ' + real.map((r) => r.code + ' ' + r.pctTranslates + '%').join(', ') : ''}`);
@@ -250,7 +290,7 @@ console.log(`translating (at least half their answers differ from the English ke
 for (const { r, e } of expired) {
   console.log(`EXCEPTION EXPIRED ${r.code}: it was to be empty by ${e.must_be_empty_by} and ${r.englishOnly} of ${r.total} cells are still the English key, so the hole is closed and this is a failure again`);
 }
-if (failing.length || expired.length || dupes.length || empty.length) {
+if (failing.length || expired.length || dupes.length || empty.length || defective.length) {
   console.log('VERDICT FAIL [i18n pack honesty] - a pack that answers in English is not a translated pack, and the answer count says it is; an empty pack is not a locale either');
   process.exit(1);
 }
