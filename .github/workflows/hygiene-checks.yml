@@ -376,6 +376,10 @@ jobs:
         # compared nothing must not be able to exit green, whatever the reason, and that is now a finding in the
         # script rather than a hope here.
         run: node tools/release/desk-requires-resolve.mjs --self-test
+      - name: An APK's own two documents are read out of the package, and a contradiction fails
+        # versionName and versionCode from the binary manifest, the version from the identity the build
+        # writes. Added 2026-12-21, after an EON cut could only be checked against a build log.
+        run: python3 tools/release/apk-identity.py --selftest
       - name: A row that states a version is graded against its own bytes, and the readers can fail
         # The two readers added on 2026-12-21 (.deb control Version, PE VS_FIXEDFILEINFO) and the comparison
         # that lets an installer state its version at its own precision. Both directions are planted: a row
