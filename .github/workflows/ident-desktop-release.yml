@@ -306,7 +306,7 @@ jobs:
             # DEBUG=electron-builder prints the generated NSIS script into this log. The script is piped
             # to makensis on stdin and never exists as a file on disk, so the build log is the only place
             # it can be kept from - and the System:: call sites that fault are in it.
-            (cd work && DEBUG=electron-builder npx --no-install electron-builder --win --publish never -c.productName=${{ matrix.p }} -c.nsis.artifactName=${{ matrix.p }}-Payload.exe $NSISCFG) > "payload-build-$a.log" 2>&1
+            (cd work && DEBUG=electron-builder npx --no-install electron-builder --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe $NSISCFG) > "payload-build-$a.log" 2>&1
             rc=$?
             set -e
             if [ "$rc" = "0" ]; then ok=1; break; fi
@@ -764,7 +764,7 @@ jobs:
           if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "direct payload timed out" }
           Start-Sleep 3
           Write-Host "direct payload exit: $($p.ExitCode)"
-          Write-Host "direct payload installed the app exe: $(Test-Path "$d\${{ matrix.p }}.exe")"
+          Write-Host "direct payload installed IDENT.exe: $(Test-Path "$d\${{ matrix.p }}.exe")"
           Get-ChildItem $d -ErrorAction SilentlyContinue | Select-Object -First 6 | ForEach-Object { Write-Host "  " $_.Name }
           if (Test-Path "$env:TEMP\ident-hook.log") { Write-Host "--- hook log"; Get-Content "$env:TEMP\ident-hook.log" -Raw | Write-Host }
           if (Test-Path "$env:TEMP\ident-ps.log") { Write-Host "--- ps log"; Get-Content "$env:TEMP\ident-ps.log" -Raw | Write-Host }
@@ -1148,7 +1148,7 @@ jobs:
           # A silent flag is never passed, so a wizard nobody can see is a live possibility here and the
           # evidence has to be able to tell it apart from a migration that stalled.
           New-Item -ItemType Directory -Force evidence\ident-rename | Out-Null
-          ("new setup command line: `"$PWD\${{ matrix.p }}-Setup.exe`" (no arguments)`nAETHON_SETUP_DIR=$dir`nAETHON_SETUP_AUTO=$($env:AETHON_SETUP_AUTO)`nAETHON_SETUP_NOLAUNCH=$($env:AETHON_SETUP_NOLAUNCH)`nAETHON_SETUP_AUTOCLOSE=$($env:AETHON_SETUP_AUTOCLOSE)") | Set-Content evidence\ident-rename\command-line.txt
+          ("new setup command line: `"$PWD\IDENT-Setup.exe`" (no arguments)`nAETHON_SETUP_DIR=$dir`nAETHON_SETUP_AUTO=$($env:AETHON_SETUP_AUTO)`nAETHON_SETUP_NOLAUNCH=$($env:AETHON_SETUP_NOLAUNCH)`nAETHON_SETUP_AUTOCLOSE=$($env:AETHON_SETUP_AUTOCLOSE)") | Set-Content evidence\ident-rename\command-line.txt
           # The rename hook in installer.nsh runs before the payload extracts, so a plain timeout cannot say
           # whether the installer is slow or the payload is. Poll the hook log and print every stage with the
           # second it appeared, so the minutes land on a named step instead of on "the setup".
@@ -1160,7 +1160,7 @@ jobs:
           }
           "rename run started $((Get-Date).ToString('o')) by the gate step, not by the three-run step above" | Set-Content evidence\ident-rename\run-start.txt
           $t0 = Get-Date
-          $p = Start-Process -FilePath "$PWD\${{ matrix.p }}-Setup.exe" -PassThru
+          $p = Start-Process -FilePath "$PWD\IDENT-Setup.exe" -PassThru
           $n = 0; $m = 0
           # Whether the setup ever put a window on screen is the one field that separates a stalled
           # auto-driver from a wizard nobody can see, so it is sampled while the process is alive.
@@ -1457,7 +1457,7 @@ jobs:
         shell: pwsh
         run: |
           $dir = "$env:RUNNER_TEMP\proof"
-          Get-Process IDENT -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Get-Process ${{ matrix.p }} -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
           Start-Sleep -Seconds 2
           Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Force $dir | Out-Null
@@ -1467,7 +1467,7 @@ jobs:
           $env:AETHON_SETUP_AUTO = "ar"
           $ok = $false
           foreach ($attempt in 1,2,3) {
-            Get-Process IDENT -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+            Get-Process ${{ matrix.p }} -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
             Start-Sleep -Seconds 2
             Remove-Item "$env:TEMP\aethon-setup-log.txt" -Force -ErrorAction SilentlyContinue
             $t0 = Get-Date
