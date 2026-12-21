@@ -1,7 +1,11 @@
 #!/usr/bin/env node
 /* The daily fill: take the next slice of a product's backlog, translate it, prove it, refuse what cannot be proved,
  * and write only what survives. Built to run unattended at the 00:00 UTC reset, because a day that passes without a
- * run is a day of the account's 10,000 neurons spent on nothing.
+ * run is a day of the account's allocation spent on nothing. The allocation is not 10,000 neurons a day: this
+ * account has spent 76,392 in a day (2026-12-10) and was refused with Cloudflare's 4006 on 2026-12-21 at 5,691,
+ * and nobody knows which of those numbers is the limit. So the fill does not assume one. It asks the ration owner
+ * (tools/release/ration.mjs) before it spends, and it records a refusal there so the next fill - of any product -
+ * knows the day is closed.
  *
  * Four rules, each of them a defect that already happened once in this fleet:
  *
@@ -23,7 +27,7 @@
  * refusing); 1 failed.
  */
 import fs from 'node:fs';
-import { execSync } from 'node:child_process';
+import { execSync, execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { verdictTwo, senseWords } from './i18n_roundtrip_prover.mjs';
 import { spend, tokensFromText } from './ai-spend.mjs';
@@ -300,7 +304,39 @@ if (argv.includes('--plan')) {
   process.exit(0);
 }
 if (!queue.length) { console.log('nothing to do: every key of ' + refPath + ' is in all ' + packs.size + ' pack(s)'); process.exit(3); }
+/* The slice is cut to what the ration owner grants. Asking for the whole queue and spending it was the old
+ * behaviour, and it is what made one fill invisible to another. */
+const rationRoute = ROUTE_TAG === 'instruct' ? 'instruct' : 'translate';
+const ration = askRation(queue.length, rationRoute);
+console.log('ration: ' + JSON.stringify({ verdict: ration.verdict, grant_cells: ration.grant_cells, account_day_neurons: ration.account_day_neurons, why: ration.why }));
+if (ration.verdict !== 'grant') {
+  console.error('STOPPED: the ration owner granted nothing - ' + ration.why);
+  process.exit(3);
+}
+if (ration.grant_cells < queue.length) {
+  console.log('slice cut to the ration: ' + queue.length + ' -> ' + ration.grant_cells + ' cell(s)');
+  queue.length = ration.grant_cells;
+}
 console.log('slice: ' + queue.length + ' cell(s), ' + shortKeys.length + ' key(s) short in total, via ' + ROUTE_TAG);
+
+/* ---- the ration ---- */
+/* One owner for the account's day: tools/release/ration.mjs reads the account's own record, holds each product's
+ * portion, and remembers a refusal. A fill that spends without asking it is how two fills discovered each other
+ * through a 4006 at four in the morning. */
+function askRation(cells, route) {
+  const args = [path.join(ROOT, 'tools/release/ration.mjs'), '--product', 'aethon-desktop/' + PRODUCT, '--cells', String(cells), '--route', route];
+  try {
+    return JSON.parse(execFileSync(process.execPath, args, { encoding: 'utf8' }));
+  } catch (e) {
+    const body = String(e.stdout || '');
+    try { return JSON.parse(body); } catch (err) {
+      return { verdict: 'refuse', grant_cells: 0, why: 'the ration owner could not be read, and an unread day is not a grant: ' + String(e.stderr || e.message).slice(0, 200) };
+    }
+  }
+}
+function recordRefusal(why) {
+  try { execFileSync(process.execPath, [path.join(ROOT, 'tools/release/ration.mjs'), '--product', 'aethon-desktop/' + PRODUCT, '--refused', String(why).slice(0, 300)], { encoding: 'utf8' }); } catch (e) {}
+}
 
 /* ---- the route ---- */
 /* Every call names the product it is filling for. Until it did, the whole fleet's fills arrived at the door as
@@ -331,6 +367,7 @@ async function post(route, body) {
           try { const b = await r.json(); why = (b && (b.error || b.code)) || why; if (b && b.message) why += ' - ' + b.message; } catch (e) { /* a 429 with no body is still a 429 */ }
           refusal = 'pool refused: ' + why;
           refusedAll = true;
+          recordRefusal('door refused: ' + why);
           console.error('\nSTOPPED: the door refused with ' + why + ' - this is the account pool, not a verdict on a string.');
           console.error('Nothing further is asked: a retry through a pool refusal is charged and cannot succeed.');
           return null;
@@ -343,7 +380,7 @@ async function post(route, body) {
         inTokens: tokensFromText((body.strings || []).join('\n')),
         outTokens: tokensFromText(res.map((x) => x.out || '').join('\n')),
         note: 'asked ' + (body.strings || []).length + ', got ' + res.filter((x) => x.out).length + ', route ' + BASE + PATHS[route], ms: 0 });
-      if (res.length && res.every((x) => x.rejected === 'account_quota')) { refusedAll = true; await sleep(2000); continue; }
+      if (res.length && res.every((x) => x.rejected === 'account_quota')) { refusedAll = true; recordRefusal('cloudflare 4006: ' + String(res[0] && res[0].message || '').slice(0, 200)); await sleep(2000); continue; }
       return j;
     } catch (e) { await sleep(1000); }
   }

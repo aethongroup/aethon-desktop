@@ -1,0 +1,2 @@
+{"kind":"grant","ts":"2026-12-21T03:26:16.356Z","day":"2000-01-01","product":"test-probe","route":"instruct","cells_asked":10,"granted_cells":10,"account_day_neurons":5691,"ceiling_neurons":40000}
+{"kind":"grant","ts":"2026-12-21T03:26:31.068Z","day":"2026-12-21","product":"nur-fill","route":"instruct","cells_asked":1,"granted_cells":1,"account_day_neurons":5691,"ceiling_neurons":40000}

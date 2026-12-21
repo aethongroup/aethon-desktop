@@ -43,8 +43,12 @@ fs.mkdirSync(path.join(root, 'tools/ci'), { recursive: true });
 fs.writeFileSync(path.join(root, 'tools/ci/ai-day-total.jsonl'), JSON.stringify({ day: new Date().toISOString().slice(0,10), totalNeurons: 0, calls: 0, account: 'fixture', at: new Date().toISOString() })+'\n');
 for (const f of ['i18n-key-parity-prism.json', 'prism-i18n-provenance.json'])
   fs.writeFileSync(path.join(root, 'tools/release', f), '{}');
+/* The ration owner lives beside the fill and the fill asks it before spending, so the fixture tree needs it.
+ * RATION_DAY_NEURONS stubs the account's day at zero so the grant covers the slice and the refusal that this
+ * test is about is the one the door gives - not one the ration owner gave first. */
+fs.copyFileSync(path.join(process.cwd(), 'tools/release/ration.mjs'), path.join(root, 'tools/release/ration.mjs'));
 
-const child = spawn('node', ['tools/release/i18n-daily-fill.mjs', '--root', root, '--product', 'prism', '--url', 'http://127.0.0.1:' + port, '--limit', '1'], { cwd: process.cwd() });
+const child = spawn('node', ['tools/release/i18n-daily-fill.mjs', '--root', root, '--product', 'prism', '--url', 'http://127.0.0.1:' + port, '--limit', '1'], { cwd: process.cwd(), env: { ...process.env, RATION_DAY_NEURONS: '0' } });
 let out = '';
 child.stdout.on('data', (d) => { out += d; });
 child.stderr.on('data', (d) => { out += d; });
