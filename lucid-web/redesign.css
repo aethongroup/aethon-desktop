@@ -76,6 +76,12 @@ html[data-theme="light"] .topbar{background:color-mix(in srgb,#FFFFFF 84%,transp
 .topbar .model-chip{display:none !important}
 .topbar .top-title{display:none !important}
 .topbar #menuBtn{order:3}
+/* The drawer's export row exists only where the header's one cannot: it is display:none everywhere and
+   switched on inside the phone breakpoint below. */
+.sidebar .export-row{display:none;align-items:center;justify-content:center;gap:8px;width:100%;
+  margin:0 0 10px;padding:11px 14px;border-radius:14px;border:1px solid var(--line);
+  background:var(--panel);color:inherit;font:inherit;font-weight:700;font-size:.92rem;cursor:pointer}
+.sidebar .export-row:hover{background:var(--panel2,var(--panel))}
 .topbar .top-actions{order:2}
 /* The account control sits in the header row itself and stays there at every width: .top-actions is
    hidden below 720px, and the drawer's copy is off-canvas at 360, so a control placed in either one
@@ -95,6 +101,18 @@ html[data-theme="light"] .topbar{background:color-mix(in srgb,#FFFFFF 84%,transp
   .topbar .top-actions{display:flex;order:2}
   .topbar .top-actions #exportBtn{display:none}
   .topbar{padding-top:calc(10px + var(--sat))}
+  /* Export, on a phone. The header row above holds the account, the theme and the menu already, so the
+     control lives one tap in, in the drawer, rather than squeezed into a row that has no room for it. */
+  .sidebar .export-row{display:flex}
+  /* A header that scrolls away is a menu a phone user has to scroll to the top of a long transcript to
+     reach. .topbar is already position:sticky (styles.css:163) and did nothing, because .app and .main
+     both clip: a sticky element inside overflow:hidden sticks to that ancestor's scrollport, which never
+     scrolls. The clipping goes at this width only, so the header can pin to the document. */
+  /* overflow:clip, not overflow:visible: the clipping these two do is wanted (the drawer and the
+     composer must not spill), and clip does not create a scroll container the way hidden does, so the
+     header can pin to the document while the layout stays exactly as it was. */
+  .app,.main{overflow:clip}
+  .topbar{position:sticky;top:0;z-index:40}
 }
 
 /* The welcome section is a scroll container, and in RTL its scrollbar paints on the LEFT edge: a 6px

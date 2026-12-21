@@ -2875,6 +2875,9 @@ function wire() {
 
 
   $('#exportBtn').onclick = () => { const c = activeChat(); if (c) exportChat(c); else toast(t('No chat yet')); };
+  // The drawer's export row, the only export route at phone width (the header control is hidden there).
+  // It does the same thing and closes the drawer, so the export sheet is not opened behind it.
+  if ($('#exportChat')) $('#exportChat').onclick = () => { try { closeSidebar(); } catch (e) {} setTimeout(() => { const c = activeChat(); if (c) exportChat(c); else toast(t('No chat yet')); }, 60); };
   $('#exportAll').onclick = async () => { const data = await exportState(); download('lucid-backup-' + todayKey() + '.json', JSON.stringify(data, null, 2), 'application/json'); };
   $('#importAll').onclick = () => $('#importFile').click();
   $('#importFile').onchange = async (e) => {

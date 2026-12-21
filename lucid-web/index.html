@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="en" dir="ltr" data-theme="dark">
 <head>
-<meta name="lucid-build" content="v9b20f56">
-<meta name="build" content="v9b20f56">
+<meta name="lucid-build" content="v3b284c4">
+<meta name="build" content="v3b284c4">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>/* The shell measures the system bars and the keyboard and writes the real insets here; in a
@@ -225,6 +225,11 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
 
     <a class="dl-btn" data-dl href="https://datum-dl.pages.dev/dl/lucid/android" hidden><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span class="dl-t" data-i18n="Download app">Download app</span><small class="dl-os"></small></a>
       <div class="dl-arch" data-dl-arch hidden><a href="https://datum-dl.pages.dev/dl/lucid/mac" data-arch="arm64">Apple silicon</a><a href="https://datum-dl.pages.dev/dl/lucid/mac-intel" data-arch="x86">Intel</a></div>
+    <!-- Export at phone width. The header's export control is hidden below 720px, because that row
+         already carries the account, the theme and the menu; a phone therefore had no route to
+         export a chat at all. This row uses the same handler as #exportBtn, and the label is the
+         string the language packs already carry, so it is translated like everything else. -->
+    <button class="export-row" id="exportChat" data-i18n="Export chat">Export chat</button>
     <div class="side-foot">
       <!-- The interface language, on the screen the app opens on. It lived only inside Settings, so a
            person looking at an Arabic page in a language they could not read had to find a word they
