@@ -404,7 +404,13 @@ grep -q 'const CACHE="prism-static-vunstamped"' "$APP/sw.js" \
 printf '%s' "2/6 stamp and gates" > "$MARKER_FILE"
 echo "== 2/6 stamp and gates"
 rm -rf "$OUT"
-node tools/release/stamp-build.mjs --src "$APP" --out "$OUT" --version-from prism/desk-src/package.json
+# --emit-packs, because the site serves the packs in both shapes and the script-tag shape is generated
+# here: .json is what the app fetches, .js is what a device that loads the script tag reads. On 2026-12-19
+# this step wrote them - "generated 98 pack .js from 98 pack .json in /tmp/deploy-vce948db/i18n (0 .js
+# already there)" - and after stamp-build made the emit opt-in on 2026-12-20 (75b2fa1) this call kept
+# relying on the old default, so vd120999 went live with 98 packs as .json only and every i18n/<lang>.js
+# answered 404 from the deployed origin. Measured 2026-12-21.
+node tools/release/stamp-build.mjs --src "$APP" --out "$OUT" --version-from prism/desk-src/package.json --emit-packs
 node tools/release/page-integrity.mjs "$OUT" --require-stamp
 # The machine-readable answer has to be in the bytes being deployed, and it has to be this build.
 PV=$(jq -r .version prism/desk-src/package.json)
