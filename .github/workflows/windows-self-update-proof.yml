@@ -247,7 +247,16 @@ jobs:
             if ($c) { $records += [int]$c }
           }
           if (Test-Path $unpacked) {
-            $files = @(Get-ChildItem $unpacked -Recurse -File -Include *.js,*.cjs,*.mjs -ErrorAction SilentlyContinue)
+            # Every source file, by extension, NOT with -Include: PowerShell applies -Include to the leaf names of
+            # the path it was given, so on a literal directory it can filter nothing at all. On run 50841670034 this
+            # listed 124 files for CORTEX and found update.log 0 times - while the build's own files list carries
+            # updater.cjs and updatelog.cjs, and updatelog.cjs holds the string 'update.log'. A scan that cannot see
+            # a .cjs file reports "this product writes no log" about a product that writes one, which is the same
+            # blindness as an instrument confirming its own filename.
+            $files = @(Get-ChildItem -Path $unpacked -Recurse -File -ErrorAction SilentlyContinue |
+              Where-Object { $_.Extension -in '.js', '.cjs', '.mjs' })
+            $byExt = ($files | Group-Object Extension | ForEach-Object { "$($_.Name)=$($_.Count)" }) -join ' '
+            Write-Host ("source files under the install: {0} ({1})" -f $files.Count, $byExt)
             $h2 = 0
             $c2 = 0
             foreach ($f in $files) {
