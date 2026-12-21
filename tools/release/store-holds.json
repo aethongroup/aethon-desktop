@@ -4,10 +4,10 @@
   "_not_a_version": "A hold names the version the store is standing on. It is not a version to cut against anything else, and it is not a promise about the product's next version.",
   "holds": {
     "almahdy": {
-      "version": "1.0.43",
-      "since": "2026-12-21T16:17:07+02:00",
-      "reason": "1.0.43 is published (build v2eb5965, page md5 6ddf4c68) and the store does not move again until the 1.0.43 APK is published and verified against this exact page. This is the one move the cleared entry was for: the yard's payment refusal and the data-ready marker are on the page now, and an APK cut against it will wrap what the store serves.",
-      "release_when": "the 1.0.43 APK is published and verified against this exact page"
+      "version": "1.0.44",
+      "since": "2026-12-21T16:42:08+02:00",
+      "reason": "1.0.44 carries the install card, which offers the real APK and names the version the route actually hands over (1.0.32 today) instead of the page's own number. The store stands here while the APK for 1.0.44 is cut and verified against this exact page.",
+      "release_when": "the 1.0.44 APK is published and verified against this page, from a route that can start a runner - not aethongroup/almahdy's Actions, which start no runner at all because private-repo minutes are refused account-wide"
     }
   }
 }
