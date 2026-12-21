@@ -20,6 +20,53 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { idFromSw } from './stamp-id.mjs';
 
+/* --self-test: the gate has to be seen refusing, or a PASS from it is worth nothing.
+ *
+ * This file had twelve refusals and no case that made any of them happen. On 2026-12-21 it printed
+ * VERDICT PASS on a real PRISM deploy whose page label was about to move, and that PASS was the whole
+ * evidence for the page being intact. Each case below is a plausible page with one thing wrong with it -
+ * the right shape, the wrong content - and the case asserts the message, not just the exit code, so a
+ * different rule firing first fails the case instead of quietly standing in for it.
+ */
+if (process.argv.includes('--self-test')) {
+  const { execFileSync, spawnSync } = await import('node:child_process');
+  const os = await import('node:os');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'page-integrity-self-'));
+  const realSw = fs.readFileSync(path.join(process.cwd(), 'prism/desk-src/app/sw.js'), 'utf8');
+  const realId = execFileSync('node', ['tools/release/stamp-id.mjs', '--sw', path.join(process.cwd(), 'prism/desk-src/app/sw.js')], { encoding: 'utf8' }).trim();
+  const write = (name, html, sw = realSw) => {
+    const dir = path.join(tmp, name);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'index.html'), html);
+    fs.writeFileSync(path.join(dir, 'sw.js'), sw);
+    return dir;
+  };
+  let bad = 0;
+  const case_ = (what, args, want, wantExit) => {
+    const r = spawnSync('node', [process.argv[1], ...args], { encoding: 'utf8' });
+    const out = (r.stdout || '') + (r.stderr || '');
+    if (r.status !== wantExit) { bad++; console.error(`SELF-TEST FAIL: ${what} exited ${r.status}, wanted ${wantExit}: ${out.trim().split('\n').pop()}`); return; }
+    if (want && !out.includes(want)) { bad++; console.error(`SELF-TEST FAIL: ${what} was refused, but not by the rule this case names (${want}): ${out.trim().split('\n').filter(l => l.includes('FAIL')).join(' | ')}`); return; }
+    console.log(`case ok      ${what}`);
+  };
+  const good = `<meta name="build" content="${realId}">`;
+  case_('content before the doctype is refused',
+    [write('prefix', '@font-face{font-family:x;src:url(y)}\n<!DOCTYPE html><html><head></head><body></body></html>')],
+    'content before the doctype', 1);
+  case_('an inline script that does not compile is refused',
+    [write('broken', `<!DOCTYPE html><html><head>${good}<script>function ( {</script></head><body></body></html>`)],
+    'FAIL inline script', 1);
+  case_('a stamp that disagrees with the cache name is refused',
+    [write('mismatch', `<!DOCTYPE html><html><head><meta name="build" content="v0000000"></head><body></body></html>`), '--require-stamp'],
+    'build stamp says v0000000 but the service worker cache name is', 1);
+  case_('a stamped page whose stamp matches its cache name passes',
+    [write('good', `<!DOCTYPE html><html><head>${good}<script>var ok = 1;</script></head><body></body></html>`), '--require-stamp'],
+    'VERDICT PASS [page-integrity]', 0);
+  if (bad) { console.error(`page-integrity self-test: ${bad} of 4 cases wrong`); process.exit(1); }
+  console.log('page-integrity self-test: 4 of 4 cases behave');
+  process.exit(0);
+}
+
 const app = process.argv[2] || 'prism/desk-src/app';
 const prevTag = process.argv[3] || '';
 const html = fs.readFileSync(path.join(app, 'index.html'), 'utf8');

@@ -48,6 +48,12 @@ jobs:
       - name: Every inline script compiles, and the cache name is a real build number
         run: node tools/release/page-integrity.mjs prism/desk-src/app
 
+      - name: The page-integrity gate can refuse
+        # A PASS from a gate nobody has seen refuse anything is worth nothing, and this one printed
+        # VERDICT PASS on a real deploy on 2026-12-21 with twelve refusals and no case. Each case is a
+        # plausible page with one thing wrong with it, and each asserts the message, not the exit code.
+        run: node tools/release/page-integrity.mjs --self-test
+
   where-this-would-have-been-caught:
     # A red run should teach the lane something it can use next time. This is the one sentence that turns
     # "the fleet is red again" into "there was a way to know before I pushed" - said at the moment the
