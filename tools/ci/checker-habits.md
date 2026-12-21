@@ -36,3 +36,20 @@ Two defences, both cheap:
 
 The general rule: a parser needs a test case where the data is hostile to the format. A file written
 by someone else is data.
+
+## Ask the CSSOM which rule wins, before changing a rule
+
+2026-12-21, three times in one night on ORBIT's dock. A rule that is not in the stylesheet at all looks
+exactly like a rule that loses, and a rule that loses looks exactly like a rule that was never written:
+
+- a declaration removed from the middle of a rule looked like a layout bug until the computed style showed
+  `left:0` with `transform:translateX(-50%)` still applied;
+- a planted fixture selector lost to the page's own `html[data-tbfloat="1"] #mdock` and the gate stayed
+  green - the plant needed the doubled id, not a different colour;
+- a new rule inserted before a later stylesheet was silently overridden, and a media query with the wrong
+  height bound never applied at all.
+
+The check that settles all three is the same and takes one call: walk `document.styleSheets`, keep the rules
+whose `selectorText` matches the element and whose style sets the property in question, and read them in
+order. If the rule you wrote is not in that list, it is not in the document; if it is in the list but not in
+the computed style, something after it wins. Neither is a matter of opinion.
