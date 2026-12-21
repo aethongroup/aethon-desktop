@@ -22,7 +22,9 @@ on:
     branches: [main]
     paths:
       - 'lucid-web/i18n/**'
+      - 'lucid-web/app.js'
       - 'tools/i18n-pack-gate.mjs'
+      - 'tools/arabic-register-gate.mjs'
       - '.github/workflows/lucid-brand-names.yml'
 
 
@@ -38,6 +40,25 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+
+  arabic-register:
+    # The fusha pack and the Arabic strings baked into app.js, checked by a gate that proves itself on
+    # planted dialect before it reads anything. Wired here 2026-12-21: the gate already existed, was red
+    # on main, and nothing invoked it - so the claim in lucid-web/i18n.js that the pack was "proven by
+    # tools/arabic-register-gate.mjs" was not true, and three Egyptian sentences in app.js that no pack
+    # can override reached an ar-SA reader with nobody watching. The gate exits 3 when it cannot read the
+    # files it needs, so an unreadable tree is COULD-NOT-RUN and never a pass.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: The register gate proves itself on planted dialect, then reads the pack and the bundle
+        run: node tools/arabic-register-gate.mjs
   brand-names:
     runs-on: ubuntu-latest
     timeout-minutes: 10

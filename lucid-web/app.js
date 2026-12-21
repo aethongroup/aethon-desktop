@@ -2064,7 +2064,7 @@ function switchTab(name) {
    eight different lines cannot be compared, and he is judging the voice, not the sentence. */
 const VOICES = [
   { id: 'Kore',          ar: 'كوري',    en: 'Kore',          dAr: 'صوت ست واثقة، مباشرة - الصوت الحالي.',        dEn: 'Confident female, direct - the current voice.' },
-  { id: 'Zubenelgenubi', ar: 'زوبين',   en: 'Zubenelgenubi', dAr: 'صوت راجل هادي، زي صاحبك اللي بيرد عليك في التليفون.', dEn: 'Casual male, like a friend answering the phone.' },
+  { id: 'Zubenelgenubi', ar: 'زوبين',   en: 'Zubenelgenubi', dAr: 'صوت رجل هادئ، كصديق يجيب على الهاتف.', dEn: 'Casual male, like a friend answering the phone.' },
   { id: 'Achird',        ar: 'أتشيرد',  en: 'Achird',        dAr: 'صوت راجل ودود ودافي.',                        dEn: 'Friendly male, warm and approachable.' },
   { id: 'Fenrir',        ar: 'فينرير',  en: 'Fenrir',        dAr: 'صوت شب سريع ومتحمس.',                          dEn: 'Young male, quick and lively.' },
   { id: 'Gacrux',        ar: 'جاكروكس', en: 'Gacrux',        dAr: 'صوت راجل كبير، أهدى وأعمق، بيشرح وهو مطمن.',   dEn: 'Mature male, slower and lower.' },
@@ -2094,7 +2094,7 @@ async function previewVoice(id, btn) {
     voicePreviewEl.src = url;
     await voicePreviewEl.play().catch(() => { throw new Error('audio did not start'); });
   } catch (e) {
-    toast(ar ? 'مش قادر أشغل العينة دلوقتي' : 'Could not play that preview');
+    toast(ar ? 'لا أستطيع تشغيل العينة الآن' : 'Could not play that preview');
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = old; }
   }
