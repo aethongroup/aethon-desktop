@@ -529,7 +529,7 @@ async function main() {
   /* Before anything is written: does another tag already promise this same pair with different bytes? */
   const sib = planSiblings({
     siblings: siblingTags({ releases: await listReleases({ repo, token }), product, build, tag }),
-    wantPair: { build: 'v' + build, server: server || '' },
+    wantPair: { build: 'v' + build, server: server || '', version },
     assetName, wantSha,
   });
   if (sib.refuse) {
