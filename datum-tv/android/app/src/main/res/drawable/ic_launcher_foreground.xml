@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DATUM TV's mark as an ADAPTIVE foreground: the play glyph alone, on the 108dp canvas, with no plate
+     behind it - the plate is the background layer, because a launcher masks the foreground to its own shape
+     and a plate drawn inside the foreground is what gets cut. The glyph sits inside the 33dp safe circle
+     (its furthest point is 25.1dp from the centre), so a circular mask takes none of it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#E8ECF2" android:pathData="M42,32 L78,54 L42,76 Z" />
+</vector>
