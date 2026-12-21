@@ -47,7 +47,7 @@
         "tar.gz"
       ],
       "category": "AudioVideo;Video",
-      "artifactName": "PRISM-Linux-${arch}-${version}.${ext}"
+      "artifactName": "PRISM-Linux-${version}-${arch}.${ext}"
     },
     "mac": {
       "target": [
@@ -55,9 +55,9 @@
         "zip"
       ],
       "category": "public.app-category.video",
-      "artifactName": "PRISM-macOS-${arch}-${version}.${ext}"
+      "artifactName": "PRISM-macOS-${version}-${arch}.${ext}"
     },
-    "artifactName": "PRISM-${os}-${arch}-${version}.${ext}",
+    "artifactName": "PRISM-${os}-${version}-${arch}.${ext}",
     "deb": {
       "afterInstall": "build/after-install.sh"
     }

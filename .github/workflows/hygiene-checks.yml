@@ -109,6 +109,13 @@ jobs:
         run: python3 tools/ci/lint-gate-rules.py --self-test
       - name: Every lane README points at the shared list and carries no rule of its own
         run: python3 tools/ci/lint-gate-rules.py
+      - name: The artefact-name check still catches the order it was written for
+        run: python3 tools/ci/lint-artifact-names.py --self-test
+      - name: An artefact's name puts its version before its architecture
+        # The fleet settled on version first on 2026-12-21: a reader anchored on the product name finds the
+        # version there, and CORTEX and LUCID already shipped that order. The baseline holds the configs that
+        # carry no version at all, a different defect, and can only shrink.
+        run: python3 tools/ci/lint-artifact-names.py
       - name: The unbounded-read ratchet still bites
         # A read with no deadline does not fail slowly, it hangs, and a hung step holds the concurrency
         # group everything behind it needs - measured twice on 2026-12-17. This proves the ratchet

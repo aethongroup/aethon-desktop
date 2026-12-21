@@ -1,0 +1,10 @@
+# Names that were already outside the convention when this check landed (2026-12-21).
+# Each is a config that carries no ${version} at all, which is a different defect: the published name
+# gets its version from somewhere other than this file. Remove a line only by fixing the name.
+almahdy-desk-src/package.json linux
+cortex/desk-src/package.json linux
+cortex/desk-src/package.json nsis
+sentrix-desk-src/package.json deb
+sentrix-desk-src/package.json dmg
+sentrix-desk-src/package.json nsis
+sentrix-desk-src/package.json appImage

@@ -65,7 +65,7 @@
       "icon": "icon.icns",
       "identity": null,
       "category": "public.app-category.productivity",
-      "artifactName": "FORGE-macOS-${arch}-${version}.${ext}"
+      "artifactName": "FORGE-macOS-${version}-${arch}.${ext}"
     },
     "linux": {
       "target": [
@@ -76,7 +76,7 @@
       "category": "Utility;",
       "maintainer": "DATUM <hello@datumhq.pages.dev>",
       "synopsis": "FORGE website builder",
-      "artifactName": "FORGE-Linux-${arch}-${version}.${ext}"
+      "artifactName": "FORGE-Linux-${version}-${arch}.${ext}"
     },
     "deb": {
       "afterInstall": "build/after-install.sh"
