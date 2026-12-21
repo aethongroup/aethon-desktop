@@ -186,6 +186,11 @@ STUB
   meta completed success bbb "Almahdy Android build and gate"
   GIT_DIFF_QUIET_RC=1; GIT_DIFF_FILES="almahdy-android-src/app/build.gradle"; export GIT_DIFF_QUIET_RC GIT_DIFF_FILES
   run_case source-changed "an app that changed between the two commits is a failure, naming the file" 1 "is not the same in the two" $SRC_ARGS
+  # The gate decides what a row means, so a tree whose gate changed is not the measurement that run made. Two paths
+  # are named here, as the workflow names them, and the change is planted in the gate's own script.
+  GIT_DIFF_QUIET_RC=1; GIT_DIFF_FILES="almahdy-android-src/gate/run.sh"; export GIT_DIFF_QUIET_RC GIT_DIFF_FILES
+  run_case source-changed "a gate that changed between the two commits is a failure, naming the file" 1 "is not the same in the two" --repo o/r --run 42 --version 1.2.3 --version-code 12 --store gate.example --commit ccc --source almahdy-android-src/app --source almahdy-android-src/gate
+  GIT_DIFF_QUIET_RC=0; GIT_DIFF_FILES=""; export GIT_DIFF_QUIET_RC GIT_DIFF_FILES
   GIT_DIFF_QUIET_RC=0; GIT_DIFF_FILES=""; export GIT_DIFF_QUIET_RC GIT_DIFF_FILES
 
 
@@ -246,7 +251,7 @@ while [ $# -gt 0 ]; do
     --version-code) CODE=${2:-}; shift 2 ;;
     --store) STORE=${2:-}; shift 2 ;;
     --commit) COMMIT=${2:-}; shift 2 ;;
-    --source) SOURCE=${2:-}; shift 2 ;;
+    --source) SOURCE="${SOURCE} ${2:-}"; shift 2 ;;
     *) echo "COULD-NOT-RUN: $1 is not an argument this reads"; exit 3 ;;
   esac
 done
@@ -315,14 +320,29 @@ if [ "$HEAD" != "$COMMIT" ]; then
     echo "COULD-NOT-RUN: commit $HEAD could not be fetched, so whether $SOURCE is the same in the measured commit and this one is unknown"
     exit 3
   fi
-  if ! "$GIT" diff --quiet "$HEAD" "$COMMIT" -- "$SOURCE" >/dev/null 2>&1; then
-    CHANGED=$("$GIT" diff --name-only "$HEAD" "$COMMIT" -- "$SOURCE" 2>/dev/null | head -8)
+  # EVERY PATH THAT DECIDED THE VERDICT, not just the app: the gate's own scripts decide what a row means, so a
+  # tree whose gate changed is not the measurement that run made. Until 2026-12-21 this loop did not exist and the
+  # comment above claimed the gate was compared while only one path was read - and the three instrument fixes that
+  # day (a permission reading, a camera reading, an opening reading) were exactly the kind of change that would
+  # have slipped through an old gate run.
+  CHANGED=""
+  DIFF_UNREADABLE=0
+  for SRC in $SOURCE; do
+    if ! "$GIT" diff --quiet "$HEAD" "$COMMIT" -- "$SRC" >/dev/null 2>&1; then
+      ONE=$("$GIT" diff --name-only "$HEAD" "$COMMIT" -- "$SRC" 2>/dev/null | head -8)
+      if [ -n "$ONE" ]; then CHANGED="$CHANGED$ONE
+"; else DIFF_UNREADABLE=1; fi
+    fi
+  done
+  if [ -n "$CHANGED" ]; then
     if [ -n "$CHANGED" ]; then
-      echo "FAIL: run $RUN measured commit $HEAD and this publish ships $COMMIT, and $SOURCE is not the same in the two:"
-      printf '%s\n' "$CHANGED" | sed 's/^/    /'
-      echo "  A gate-store verdict is a verdict about the app it built, so it cannot stand for an app that changed under it."
+      echo "FAIL: run $RUN measured commit $HEAD and this publish ships $COMMIT, and the source that decided its verdict is not the same in the two:"
+      printf '%s' "$CHANGED" | sed 's/^/    /'
+      echo "  A gate-store verdict is a verdict about the app it built and the gate that judged it, so it cannot stand for either changing under it."
       exit 1
     fi
+  fi
+  if [ "$DIFF_UNREADABLE" = "1" ]; then
     echo "COULD-NOT-RUN: the difference between $HEAD and $COMMIT could not be read, so whether the app changed is unknown"
     exit 3
   fi

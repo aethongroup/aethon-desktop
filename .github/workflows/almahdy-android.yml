@@ -1189,7 +1189,8 @@ jobs:
             --version-code "${{ inputs.version_code }}" \
             --store "$GATE_STORE" \
             --commit "$GITHUB_SHA" \
-            --source almahdy-android-src
+            --source almahdy-android-src/app \
+            --source almahdy-android-src/gate
 
       - name: Read the gate's verdict before anything is shipped
         shell: bash
