@@ -14,6 +14,9 @@ the matrix context is not offered to jobs.<job_id>.if, so on 2026-12-21 a sweep 
 "<path> / No jobs were run", 0.0s, five times, and this check passed each time because the file was
 valid YAML. A parse check cannot see an expression GitHub will not evaluate; this one rule can.
 
+It also refuses a job that runs a repo script without ever checking the repository out: the script is not in
+the workspace, and the runner's exit 127 reads like a missing file rather than a missing checkout.
+
 It also refuses a secret-guard assertion whose `if:` is broader than the guarded read it asserts on: on a
 proving run the read is skipped, so the assertion has nothing to assert and no checkout to run from, and the
 run goes red at exit 127 for a step that was never needed. Measured on 2026-12-21 in cortex-desk-584.yml.
@@ -161,6 +164,34 @@ def guard_assert_mismatch(doc):
     return found
 
 
+
+# A job with no checkout that calls a repo script fails at 127 with a message that reads like a missing file
+# rather than a missing workspace. On 2026-12-21 the FORGE publish job refused at tools/release/publish-platforms.sh
+# and left forge-desktop-v1.0.50 a draft, and ten prism publish jobs carried the same shape. The fix is the rule
+# already written in tools/release/gate-lessons.md: in a job that stages artifacts the checkout goes first and the
+# downloads go after it, because actions/checkout cleans the workspace by default.
+REPO_SCRIPT_CALL = re.compile(r"^\s*(?:bash|sh|\./)\s+tools/[A-Za-z0-9_./-]+\.(?:sh|py|mjs)\b", re.M)
+
+
+def script_without_checkout(doc):
+    """[(job, first script it calls)] for every job that runs a repo script and never checks the repo out."""
+    found = []
+    for job_name, job in (doc.get("jobs") or {}).items():
+        if not isinstance(job, dict):
+            continue
+        steps = job.get("steps") or []
+        if any(isinstance(s, dict) and str(s.get("uses", "")).startswith("actions/checkout") for s in steps):
+            continue
+        for step in steps:
+            if not isinstance(step, dict):
+                continue
+            m = REPO_SCRIPT_CALL.search(str(step.get("run") or ""))
+            if m:
+                found.append((job_name, m.group(0).strip()))
+                break
+    return found
+
+
 files = sys.argv[1:] or sorted(glob.glob(".github/workflows/*.yml") + glob.glob(".github/workflows/*.yaml"))
 if not files:
     print("NOT RUN: no workflow files to check")
@@ -199,6 +230,16 @@ for f in files:
                   "checkout to run the script from, which is exit 127 on a build that passed everything. "
                   "Gate the assertion exactly like the read it asserts on: `if: always() && <the read's "
                   "condition>`." % (f, job_name, step_name, cond or "nothing", read_cond))
+        continue
+    scriptless = script_without_checkout(doc)
+    if scriptless:
+        bad += 1
+        for job_name, call in scriptless:
+            print("FAIL %s: job %s runs `%s` but never checks the repository out, so the script is not in the "
+                  "workspace and the step dies at exit 127 with a message that reads like a missing file. "
+                  "The FORGE publish job did exactly that on 2026-12-21 and left forge-desktop-v1.0.50 a draft. "
+                  "Add actions/checkout@v4 as the FIRST step - before any artifact download, because the "
+                  "checkout cleans the workspace and would delete what was downloaded." % (f, job_name, call))
         continue
     wipes = wipe_after_wipe(doc)
     if wipes:

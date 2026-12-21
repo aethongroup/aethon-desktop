@@ -52,6 +52,14 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          # STAGING JOB: THE CHECKOUT GOES FIRST, BEFORE ANY ARTIFACT DOWNLOAD. actions/checkout cleans the
+          # workspace by default, so a checkout placed after a download deletes it (gate-lessons.md). Without
+          # it, every step that calls a repo script dies at 127 - "bash: tools/... : No such file or directory"
+          # - which reads like a missing file rather than a missing workspace. Measured 2026-12-21: the FORGE
+          # publish job refused at tools/release/publish-platforms.sh and left forge-desktop-v1.0.50 a draft.
+          ref: ${{ github.sha }}
       - name: The token this job needs, read before it is used
         # This job has no checkout, so tools/ci/require-secret.sh is not in the workspace and the runner would
         # fail at 127 trying to run it. The check below is the same rule inline: refuse on an empty value, name

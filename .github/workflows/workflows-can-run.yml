@@ -141,6 +141,43 @@ jobs:
             echo "FAIL: the checker refused the assertion gated like its read, so it would refuse the fixed shape too"; exit 1
           fi
           echo "PASS: the checker refuses a secret-guard assertion broader than its read and accepts the matching one"
+      - name: A job that runs a repo script must check the repo out
+        # Measured 2026-12-21: the FORGE publish job called tools/release/publish-platforms.sh with no checkout
+        # and died at exit 127, leaving forge-desktop-v1.0.50 a draft - and ten prism publish jobs carried the
+        # same shape. The rule has to refuse the checkoutless case and accept the checkout-first one.
+        run: |
+          set -e
+          tmp=$(mktemp -d)
+          cat > "$tmp/nocheckout.yml" <<'YAML'
+          name: planted-nocheckout
+          on: push
+          jobs:
+            a:
+              runs-on: ubuntu-latest
+              steps:
+                - name: publish
+                  run: bash tools/release/publish-platforms.sh v1
+          YAML
+          sed -i 's/^          //' "$tmp/nocheckout.yml"
+          if python3 tools/ci/check-workflows.py "$tmp/nocheckout.yml" >/dev/null 2>&1; then
+            echo "FAIL: the checker accepted a job that runs a repo script without checking the repo out"; exit 1
+          fi
+          cat > "$tmp/checkout.yml" <<'YAML'
+          name: planted-checkout-ok
+          on: push
+          jobs:
+            a:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v4
+                - name: publish
+                  run: bash tools/release/publish-platforms.sh v1
+          YAML
+          sed -i 's/^          //' "$tmp/checkout.yml"
+          if ! python3 tools/ci/check-workflows.py "$tmp/checkout.yml" >/dev/null 2>&1; then
+            echo "FAIL: the checker refused a job that checks the repo out before running its script"; exit 1
+          fi
+          echo "PASS: the checker refuses a repo script with no checkout and accepts the checkout-first shape"
       - name: The tree-wipe rule can go red
         # The rule that stops a step from following `git rm -rf .`. It has to refuse the planted case, or it is a
         # rule nobody has seen work - and the case it protects against cost a twelve-minute Windows build on

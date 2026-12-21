@@ -424,21 +424,23 @@ jobs:
       # while the release it just created is fine - a verdict that disagrees with reality.
       actions: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          # STAGING JOB: THE CHECKOUT GOES FIRST, BEFORE ANY ARTIFACT DOWNLOAD. actions/checkout cleans the
+          # workspace by default, so a checkout placed after a download deletes it (gate-lessons.md). Without
+          # it, every step that calls a repo script dies at 127 - "bash: tools/... : No such file or directory"
+          # - which reads like a missing file rather than a missing workspace. Measured 2026-12-21: the FORGE
+          # publish job refused at tools/release/publish-platforms.sh and left forge-desktop-v1.0.50 a draft.
+          ref: ${{ github.sha }}
       - name: The token this job needs, read before it is used
-        # This job has no checkout, so tools/ci/require-secret.sh is not in the workspace and the runner would
-        # fail at 127 trying to run it. The check below is the same rule inline: refuse on an empty value, name
-        # the secret and the reason, and leave the same marker so the assertion at the end can read it.
+        # THIS JOB NOW HAS A CHECKOUT, so the shared guard is used rather than a copy of it. Until 2026-12-21 it
+        # carried the same rule written out by hand, because the job had no checkout and the runner died at 127
+        # trying to run tools/ci/require-secret.sh - and that workaround hid the real defect, which was the
+        # missing checkout: the step below calls tools/release/publish-platforms.sh and refused the same way.
+        # One guard, in one place, is the rule this repository wrote down; a second copy is a copy that drifts.
         env:
           RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-        run: |
-          v="${RELEASE_TOKEN-}"
-          if [ -z "$v" ]; then
-            echo "COULD-NOT-RUN: RELEASE_TOKEN is empty or unset, and this run needs it for what this job uses it for. A lane that cannot read its credential must refuse, not report clean." >&2
-            exit 3
-          fi
-          mkdir -p "${RUNNER_TEMP:-/tmp}/secret-guard"
-          printf 'secret=RELEASE_TOKEN\nread_at=%s\nlength=%d\nwhy=what this job uses it for\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${#v}" > "${RUNNER_TEMP:-/tmp}/secret-guard/RELEASE_TOKEN"
-          echo "RELEASE_TOKEN is set (${#v} characters) and the inline guard passed"
+        run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "publishing the FORGE release and asking the download feed to rebuild"
       - name: The version to publish comes from the tree that built these bytes, not from this file
         id: ver
         shell: bash
