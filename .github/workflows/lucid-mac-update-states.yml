@@ -112,15 +112,27 @@ jobs:
               echo "no LUCID support directory at $D, so there is no log to read"
             fi
           }
+          fresh_profile() {
+            # THE STATE UNDER TEST IS THE ROW, NOT A PROFILE. The first run of this workflow launched states 2 and
+            # 3 into the support directory the previous build had already used and both windows came up empty, so
+            # the three states were not comparable. Clearing it here makes the three the same experiment; the
+            # fourth launch below deliberately reuses the profile, because "opens on a profile an older build
+            # left behind" is a state a person can hit and it has to draw something.
+            rm -rf "$HOME/Library/Application Support/LUCID" "$HOME/Library/Caches/LUCID" 2>/dev/null || true
+          }
           launch_and_shoot() {
             NAME="$1"; WAIT="$2"
-            open -a "/Applications/${APP}" || { echo "FAIL: open refused to launch the installed app"; exit 1; }
+            # The devtools port is how this run can ask the page what the row is doing instead of guessing from
+            # pixels. It is a flag on the launch, not a different launch: the app is still opened by `open -a`.
+            open -a "/Applications/${APP}" --args --remote-debugging-port=9333 || { echo "FAIL: open refused to launch the installed app"; exit 1; }
             sleep "$WAIT"
             if ! pgrep -f "${APP}/Contents/MacOS/" >/dev/null; then
               echo "FAIL: no ${APP} process is alive ${WAIT}s after a launch from /Applications"
               ls -t "$HOME/Library/Logs/DiagnosticReports" 2>/dev/null | head -5 || true
               exit 1
             fi
+            echo "== LUCID processes: a window with no renderer under it is the failure this run has to see"
+            pgrep -a -f "LUCID" | sed -n '1,12p' || true
             OUT="$RUNNER_TEMP/proof/shot-${NAME}.png"
             if ! screencapture -x "$OUT" 2>/tmp/screencapture.err; then
               echo "COULD-NOT-RUN: screencapture failed ($(sed -n '1,2p' /tmp/screencapture.err 2>/dev/null)) - there is no window server session to photograph"
@@ -129,7 +141,13 @@ jobs:
             test -s "$OUT" || { echo "COULD-NOT-RUN: screencapture wrote no file"; exit 3; }
             echo "screenshot: $OUT $(stat -f%z "$OUT") bytes"
             python3 tools/mac/shot-mean.py "$OUT"
+            echo "== what the page says about its own row, in $NAME"
+            python3 tools/mac/read-row.py --port 9333 || echo "the page could not be asked (exit $?) - the frame is the only evidence for this state"
             dump_update_log "$NAME"
+            echo "== anything the app or its renderer complained about, in $NAME"
+            ls -t "$HOME/Library/Logs/DiagnosticReports" 2>/dev/null | head -5 || true
+            log show --last 2m --predicate 'process CONTAINS "LUCID"' --style compact 2>/dev/null \
+              | grep -iE "error|crash|fail|denied|unable" | tail -12 || true
           }
           SH
           echo "helpers written to $RUNNER_TEMP/mac-states.sh"
@@ -139,6 +157,7 @@ jobs:
           set -euo pipefail
           . "$RUNNER_TEMP/mac-states.sh"
           install_dmg "$NEW" "${{ inputs.new_version }}" "${{ inputs.new_tag }}"
+          fresh_profile
           launch_and_shoot newest 30
 
       - name: Stop it before the next state
@@ -153,6 +172,7 @@ jobs:
           set -euo pipefail
           . "$RUNNER_TEMP/mac-states.sh"
           install_dmg "$OLD" "${{ inputs.old_version }}" "${{ inputs.old_tag }}"
+          fresh_profile
           launch_and_shoot update-available 45
 
       - name: Stop it, then point the feed host at nowhere
@@ -175,7 +195,18 @@ jobs:
         run: |
           set -euo pipefail
           . "$RUNNER_TEMP/mac-states.sh"
+          fresh_profile
           launch_and_shoot feed-unreachable 45
+
+      - name: 'State 4 - reopened on the profile the last launch left behind'
+        # THE QUESTION THE FIRST RUN COULD NOT ANSWER: does the app draw when it opens on a profile an earlier
+        # launch already wrote? A window that opens and draws nothing is worse than one that refuses to start,
+        # because a person sits and looks at it. No fresh_profile here on purpose - that is the whole point.
+        run: |
+          set -euo pipefail
+          . "$RUNNER_TEMP/mac-states.sh"
+          quit_app
+          launch_and_shoot reopen-same-profile 45
 
       - name: Stop it and put the machine back
         if: always()
@@ -187,20 +218,21 @@ jobs:
           sudo dscacheutil -flushcache || true
           grep datum-dl /etc/hosts || echo "the hosts file no longer names the feed host"
 
-      - name: 'Three states, three different pictures - or this is not evidence of three states'
+      - name: 'Four states, four different pictures - or this is not evidence of four states'
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/proof"
           ls -l shot-*.png
           N=$(ls shot-*.png 2>/dev/null | wc -l | tr -d ' ')
-          [ "$N" = "3" ] || { echo "FAIL: $N of 3 states were photographed"; exit 1; }
+          [ "$N" = "4" ] || { echo "FAIL: $N of 4 states were photographed"; exit 1; }
           SUM=$(shasum -a 256 shot-*.png | awk '{print $1}' | sort -u | wc -l | tr -d ' ')
-          [ "$SUM" = "3" ] || { echo "FAIL: only $SUM distinct picture(s) for 3 states - one frame was photographed twice, so at least one state was never forced"; exit 1; }
-          echo "three frames, three distinct pictures"
+          [ "$SUM" = "4" ] || { echo "FAIL: only $SUM distinct picture(s) for 4 states - one frame was photographed twice, so at least one state was never forced"; exit 1; }
+          echo "four frames, four distinct pictures"
           { echo "LUCID on a Mac, three update states, forced on ${{ inputs.runner }}";
             echo "1 newest: ${{ inputs.new_version }} installed, route serving ${{ inputs.new_version }} -> shot-newest.png";
             echo "2 update available: ${{ inputs.old_version }} installed, route serving ${{ inputs.new_version }} -> shot-update-available.png";
             echo "3 feed unreachable: datum-dl.pages.dev at 127.0.0.1 -> shot-feed-unreachable.png";
+            echo "4 reopened on the profile the last launch left behind -> shot-reopen-same-profile.png";
           } > states.txt
           cat states.txt
 
