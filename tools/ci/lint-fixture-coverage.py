@@ -84,9 +84,18 @@ VERDICT_LINE = re.compile(r'(?:line|why|message|detail|reason)\s*:\s*[`\'"][^`\'
 # changed nothing in the whole-tree run, which is the measurement that makes it safe to delete rather than the
 # claim that it was unused. It is gone so that the next file written with it is counted as having no case, which
 # is the truth - the gate does not read that word.
+# A CASE IS A NAMED ASSERTION, and these are the spellings the fleet uses for one. Two were missing and the
+# record reported their files as having none, which is the blindness-as-absence defect sitting inside the thing
+# that counts the fixtures - the same class this whole record exists to expose:
+#   check('a .txt that is not digest text is still a payload', ...)   assert-published.mjs: 12 of them, and the
+#       record said "0 cases, nobody-runs-it" while running the file printed "selftest: 12/12 case(s) behaved".
+#   echo "self-test ok: ..."                                          check-cortex-routes.sh: the hyphenated
+#       spelling was matched and the two-word one was not.
+# Both are narrow on purpose: `check(` only counts when its first argument is a quoted description, and
+# "self-test ok" only when it is followed by one, so a file that calls check() for something else does not move.
 ASSERT = re.compile(r'(?:PASS self-test|selftest|PASS\b.*self|SELF-TEST FAIL|SELFTEST FAIL|self-test:|'
-                    r'self_test|assert |problems\.append|failures\.push|st_case|st_bad|ap_case|st_ok|'
-                    r'expectPass)', re.I)
+                    r'self-test ok|self_test|assert |problems\.append|failures\.push|st_case|st_bad|ap_case|st_ok|'
+                    r'check\(\s*[\'"`]|expectPass)', re.I)
 # A suite that exists but prints nothing the record recognises is not a suite with no cases: it is one whose
 # count could not be read. That is the same blindness-as-absence defect the gates spent a night clearing,
 # sitting inside the thing that counts the fixtures.
