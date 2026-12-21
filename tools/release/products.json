@@ -314,6 +314,28 @@
     },
     "_note_family_assets": "A family names its own suffixes, as an object with platforms and assets, and that is the rule rather than an option: measured 2026-12-17, only three of the nine families that publish carry files the shared platform_assets list describes. LUCID writes <name>.dmg.sha256 and has no latest.yml, FERRY writes -mac.sha256 and a latest.yml, ident-desktop writes <file>.sha256, forge-mac writes ONE FORGE-macOS.sha256 for every dmg, and forge-web carries a zip and a tarball and nothing else. The shared list is the fallback for a family that names nothing, and a family that copies it without checking what its own legs write is a family that looks declared and can never publish: the gate would require a suffix its lane does not produce, and every release of it would stay a draft.",
     "_note_web_platform": "web is a platform with no shared entry: a release that carries a .zip and a .tar.gz and nothing else is a complete release of a web family, and a vocabulary that cannot say so cannot gate one. It is declared only inside the families that name it.",
+    "prism-desktop": {
+      "_note": "PRISM's three installers, declared 2026-12-21 because the family had no release_platforms entry at all: the publish step refused with 'no release platform set is declared for the family prism-desktop in tools/release/products.json' after all three legs had built. The shape is the one the build produces (prism-build-desktop.yml names .dmg, .exe, .AppImage, .deb and .sha256) and matches lucid-desktop's.",
+      "platforms": [
+        "mac",
+        "windows",
+        "linux"
+      ],
+      "assets": {
+        "mac": [
+          ".dmg",
+          ".dmg.sha256"
+        ],
+        "windows": [
+          ".exe",
+          ".exe.sha256"
+        ],
+        "linux": [
+          ".AppImage",
+          ".deb"
+        ]
+      }
+    },
     "lucid-desktop": {
       "platforms": [
         "mac",
