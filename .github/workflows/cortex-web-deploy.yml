@@ -172,6 +172,26 @@ jobs:
         # the key, so the sync is something the tree demands rather than a step in a runbook.
         run: node cortex/site-src/tools/guard-locale-packs.mjs
 
+      - name: The desktop shell's copy of the site is this commit's site
+        # THE SAME HAZARD AS THE PACKS ABOVE, ONE TREE OVER. cortex/desk-src/app is a hand-kept copy of the site
+        # and it only moves when someone runs tools/release/desk-copy.mjs . --sync, while the site moves on every
+        # release. Measured 2026-12-21: the site tree changed eleven times in a day and the copy moved twice, so
+        # the hourly hygiene run was red on "The desktop shell's copy of the site is the site build" at 12:23,
+        # 13:28, 14:44 and 15:10Z. Every one of those reds was true and every one was fixed hours later, and none
+        # of them landed on the push that caused it - the person who moved the site had moved on. This refuses the
+        # deploy instead, so the copy moves in the same commit as the site and the failure lands on its author.
+        # It compares the two committed trees, never the host: what a host serves is a record, and a record is
+        # the thing that goes stale.
+        shell: bash
+        run: |
+          set +e
+          node tools/release/desk-copy.mjs . > /tmp/desk-copy.log 2>&1
+          rc=$?
+          cat /tmp/desk-copy.log
+          # Through the adapter, like the deploy step below: 3 is could-not-look, and a deploy that could not
+          # compare the two trees has not proved them equal.
+          bash tools/release/gate-exit.sh "the desktop shell's copy of the site" "$rc" /tmp/desk-copy.log
+
       - name: The bytes do not move under a version that did not
         # One version number belongs to the whole product family, so new web bytes under an unchanged label do
         # not fail here and now - they strand the release two steps later, when the payload cut at that number
