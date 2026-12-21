@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-21T15:56:46Z
+commit: bf241495ec32d461b336e9f134a0950ce768a4ff
+branch: main
+reason: declared holes in the i18n honesty gate, printed on every run; proved pass, expired and recovery paths
+rules the gate reported: nothing: the gate reported no failing rule when it was bypassed
