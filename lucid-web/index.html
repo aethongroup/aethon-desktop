@@ -24,7 +24,10 @@ html{background:#06060d}</style>
 (function(){try{
   var d=document.documentElement, s={};
   try{s=JSON.parse(localStorage.getItem('lucid.v1')||'{}')||{}}catch(e){}
-  var th=s.theme||'dark';
+  /* THE SHELL OPENS THIS PAGE WITH ITS OWN THEME: ORBIT frames this app from another origin and cannot
+     read this storage, so it passes ?theme=light|dark, which wins for this load and is not written back. */
+  var q=null;try{q=new URLSearchParams(location.search).get('theme')}catch(e){}
+  var th=(q==='light'||q==='dark')?q:(s.theme||'dark');
   if(th==='system'||th==='auto')th=(window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches)?'light':'dark';
   if(th!=='light'&&th!=='dark')th='dark';
   d.setAttribute('data-theme',th);
@@ -805,5 +808,16 @@ underneath. */
 <script type="module" src="notebook.js"></script>
 <script src="theme/accent-row.js" data-key="lucid.pal" data-default="#7C5CFF" data-default-on="#5B3CE0" data-row="[data-accent-row]" data-palettes="violet,silver,emerald,amber,rose,ocean,glass" data-labels='{"en":{"current":"Lucid\u2019s own violet","violet":"Violet","silver":"Silver","emerald":"Green","amber":"Amber","rose":"Rose","ocean":"Ocean","glass":"Glass"},"ar":{"current":"لون لوسيد الأساسي","violet":"بنفسجي","silver":"فضي","emerald":"أخضر","amber":"كهرماني","rose":"وردي","ocean":"أزرق","glass":"زجاجي"}}'></script>
 <div id="legal-foot" style="text-align:center;padding:18px 12px 22px;font-size:12.5px;line-height:1.8;color:#8b93a7"><span data-datum-legal="lucid"></span></div>
+<script>/* The shell's theme has the last word, and it needs it: the app re-applies its stored theme
+   after this page starts - measured 2026-12-21, ?theme=light ended at data-theme="dark" even with a
+   plain script at the end of the body, because the app's own apply runs later. This holds the attribute
+   for the first four seconds and then stops, so a person who changes the theme inside the app keeps
+   their choice. Without the parameter nothing here runs. */
+(function(){try{var q=new URLSearchParams(location.search).get("theme");if(q!=="light"&&q!=="dark")return;
+var d=document.documentElement,put=function(){if(d.getAttribute("data-theme")!==q)d.setAttribute("data-theme",q)};
+put();addEventListener("load",put);
+var mo=null;try{mo=new MutationObserver(put);mo.observe(d,{attributes:true,attributeFilter:["data-theme"]})}catch(e){}
+setTimeout(function(){put();if(mo)mo.disconnect()},4000);}catch(e){}})()
+</script>
 </body>
 </html>
