@@ -1457,8 +1457,19 @@ jobs:
           # /dl rules are the site's now. With no _worker.js, a /dl/<product>/<os> that has no rule
           # answers the site's HTML 404, which reads to a person as a page rather than as a missing
           # build - so the rules are required, not optional.
-          grep -qE '^/dl/[a-z0-9-]+/[a-z0-9-]+ https://' downloads/_redirects \
-            || { echo "FAIL: no /dl/<product>/<os> rule was written, so a download would land on the HTML 404"; exit 1; }
+          # A DOWNLOAD PATH MUST BE ANSWERED BY SOMETHING, AND SINCE 2026-12-22 THAT IS USUALLY THE CATCH-ALL.
+          # This required at least one /dl/<product>/<os> line, which was right while every pair had one and is
+          # wrong now: the table carries one /dl/* catch-all onto the Worker and no per-pair lines, because a
+          # table that grew one entry per product reached 106 entries and stopped applying everything past the
+          # 100th - the four newest downloads answered 404 while the feed advertised them. What must be true is
+          # that every pair the feed names RESOLVES: its own line, or the catch-all with the path preserved.
+          # That is asserted here by the same check the deploy job runs on the bytes it uploads, so the two
+          # cannot disagree about what "reachable" means.
+          grep -qE '^/dl/\* https://aethon-dl\.aethongroup\.workers\.dev/dl/:splat 302$' downloads/_redirects \
+            || grep -qE '^/dl/[a-z0-9-]+/[a-z0-9-]+ https://' downloads/_redirects \
+            || { echo "FAIL: the table answers no /dl path at all - no catch-all and no pair rule - so every download would land on the HTML 404"; exit 1; }
+          node tools/release/check-dl-rules.mjs --self-test
+          node tools/release/check-dl-rules.mjs --tree downloads
           grep -qE '^/gh/\* https://aethon-dl\.aethongroup\.workers\.dev/gh/:splat 302$' downloads/_redirects \
             || { echo "FAIL: the /gh redirect is missing, so every download link already in someone's hands would 404"; exit 1; }
           if [ -f downloads/_worker.js ]; then echo "FAIL: a _worker.js is in the tree, so the Pages project would be in advanced mode again and every request an invocation"; exit 1; fi
