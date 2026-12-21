@@ -449,7 +449,7 @@ jobs:
           TAG="${{ inputs.tag }}"
           WEBV=$(grep -oE 'const C = "v[0-9a-z]+"' rb/www/sw.js | grep -oE 'v[0-9a-z]+' | head -1)
           test -n "$WEBV" || { echo 'FAIL: the packaged web has no build id in its sw.js, so the release cannot say which build it carries'; exit 1; }
-          node tools/release/desk-identity.mjs --container mac --build "$WEBV" --version "${{ inputs.version }}" --commit "$GITHUB_SHA" --payload "${{ inputs.payload_tag }}" --out build-identity-mac.json
+          node tools/release/desk-identity.mjs --container mac --build "$WEBV" --version "${{ inputs.version }}" --commit "${{ inputs.source_sha }}" --harness-commit "$GITHUB_SHA" --payload "${{ inputs.payload_tag }}" --out build-identity-mac.json
           gh release upload "$TAG" build-identity-mac.json --repo aethongroup/aethon-desktop --clobber
           # THE UPLOAD AND THE READ ARE NOT INSTANT. This check used to run one millisecond after
           # `gh release upload` - measured 2026-12-18 on the mac leg, upload at 03:08:56.3865 and this

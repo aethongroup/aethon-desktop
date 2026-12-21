@@ -13,9 +13,16 @@
  * document that says nothing - a release with an identity document that names no build is worse than one with
  * no document, because it looks measured.
  *
+ * The commit recorded is the one the artifact was BUILT FROM - the sha the build tree was checked out at,
+ * which is the workflow's source_sha input - not $GITHUB_SHA. In a reusable workflow $GITHUB_SHA is the
+ * commit the caller ran from, which is also where tools/ is overlaid from; on 2026-12-21 that difference
+ * put the harness commit into every desktop identity document while the tree built was another sha.
+ * The harness commit is kept beside it, under its own name, so neither fact is lost.
+ *
  * usage:
  *   desk-identity.mjs --container mac --build vf27fe9f --version 1.10.35 \
- *                     --commit "$GITHUB_SHA" --payload lucide-payload-v909 --out build-identity-mac.json
+ *                     --commit "$SOURCE_SHA" --harness-commit "$GITHUB_SHA" \
+ *                     --payload lucide-payload-v909 --out build-identity-mac.json
  */
 import fs from 'node:fs';
 
@@ -29,6 +36,7 @@ const container = arg('container');
 const build = arg('build').trim();
 const version = arg('version').trim();
 const commit = arg('commit').trim();
+const harness = arg('harness-commit').trim();
 const payload = arg('payload').trim();
 const product = arg('product', 'lucid');
 const out = arg('out');
@@ -45,13 +53,26 @@ if (!/^v?[0-9a-zA-Z][0-9a-zA-Z._-]*$/.test(build) || /^[0-9]+\.[0-9]+/.test(buil
       + 'its build would compare a version against a build forever');
 }
 if (!version) die('no --version was given, so the document could not say which version it is');
+// The commit is what every later "this build is that tree" claim rests on, so it is checked here rather than
+// written down as whatever arrived: a short sha, a branch name or an empty value all reach this document and
+// all of them read like a commit once written.
+if (!commit) die('no --commit was given, so the document would name no commit for the tree it packaged');
+if (!/^[0-9a-f]{40}$/.test(commit)) {
+  die('--commit must be a full 40-character lowercase hex commit, got ' + commit.length + ' characters ('
+      + commit + '). The harness commit belongs in --harness-commit.');
+}
+if (harness && !/^[0-9a-f]{40}$/.test(harness)) {
+  die('--harness-commit must be a full 40-character lowercase hex commit, got ' + harness.length + ' characters ('
+      + harness + ')');
+}
 
 const doc = {
   product,
   container,
   build,
   version,
-  source_commit: commit || null,
+  source_commit: commit,
+  harness_commit: harness || null,
   payload: payload || null,
   cut_at: new Date().toISOString(),
   note: 'Written by the leg that built this container, from the sw.js it packaged. Read by '

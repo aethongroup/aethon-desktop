@@ -4447,3 +4447,26 @@ step they share, not in any build.
 The rule: a workflow input that takes a commit validates it before it reaches anything else - forty lowercase hex
 characters, or a refusal that names what it was given ("got 8 characters"). An instrument should say what it could
 not do in terms of the thing it was handed, not in terms of what it did next.
+
+2026-12-21: LUCID's desktop identity documents named the wrong commit. `desk-identity.mjs` was called with
+`--commit "$GITHUB_SHA"` in all three legs, while the tree each leg built was checked out at
+`ref: ${{ inputs.source_sha }}`. In a reusable workflow `$GITHUB_SHA` is the commit the CALLER ran from - main's
+tip, which is also where `tools/release` is overlaid from - so every published `build-identity-*.json` recorded
+the harness commit as `source_commit` while the artifact was built from another sha. The release read:
+
+    source_commit: 8fbca0764101cbdb7049bf6029f964aff5470019   (main tip, the harness)
+    (built from)   376a39bbf3efff67f08933219d9ee88caee99c5e   (the tree the dispatch named)
+
+Both are real commits, both are plausible, and nothing failed: PUBLISH-GATE compares the containers to each other,
+and they all said the same wrong thing. `BUILD-IDENTITY.md` already says what the field means - "the commit it was
+built from" - so the document was wrong against its own spec.
+
+The rule: a field that names the source of an artifact is filled from the tree that was built, never from the
+commit the runner happened to be on. Where both are worth keeping, keep both under names that cannot be mistaken
+for each other - `source_commit` for the tree, `harness_commit` for the run. And the writer refuses a value that
+is not a full 40-character commit, saying what it was given, so a short sha or a branch name cannot be written
+down as a source.
+
+The family this belongs to, all found in one night: a fixture read as a verdict, a flag quoted without its value,
+a truncated sha reaching checkout, and now a provenance field recording the wrong tree. Each one was a green tick
+over a value nobody read.
