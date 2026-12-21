@@ -79,3 +79,20 @@ Two things this reading changed:
 
 Unchanged by this measurement: a row closes when the gate runs in that product's build (step 1-4 above),
 not when the numbers happen to agree on one night.
+
+## 2026-12-21: a wrapper is not a snapshot, so its version cannot be compared to a moving page
+
+Recorded from main, after the Al-Mahdi store moved three times in twenty minutes while an APK was being
+built and verified against it, and the APK lane stopped rather than spend another run on the race.
+
+An APK that wraps a URL is not a snapshot of the page: the page keeps changing after the package is cut,
+and nothing in the package can follow it. So a rule that requires the app's version to equal the version
+the site serves right now will always race a moving site - it is a rule that fails for the healthiest
+possible reason, and the run it fails is a build nobody can finish.
+
+What the check is actually protecting is narrower and worth stating plainly: **the app does not open a
+page nobody checked.** That is an API-compatibility question, not a version-digit question. The honest fix,
+when there is time for it, is for the wrapper to record the page build it was checked against - the
+contract it was verified against, not a number that has to keep matching - and to refuse on an incompatible
+contract. Until then the rule that works is the one main applied today: name the version the site holds,
+freeze it, cut once against it, and only then let the site move again.
