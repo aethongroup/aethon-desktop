@@ -283,7 +283,8 @@ jobs:
           case "$WORD" in
             PASS) echo "the app installed, opened and drew" ;;
             FAIL) echo "::error title=FAIL::${{ inputs.product }} mac install: $(cat "$F")" ;;
-            *)    bash tools/ci/verdict-annotate.sh 3 "${{ inputs.product }} mac install: $(cat "$F")" ;;
+            # NO CHECKOUT IN THIS JOB, so tools/ci/verdict-annotate.sh is not on disk; the annotation is inline.
+            *)    echo "::warning title=COULD-NOT-RUN::${{ inputs.product }} mac install: $(cat "$F")" ;;
           esac
 
       - uses: actions/upload-artifact@v4

@@ -77,7 +77,7 @@ jobs:
           Invoke-WebRequest $url -Headers $h -OutFile $out -MaximumRedirection 10
           $got = (Get-FileHash $out -Algorithm SHA256).Hash.ToLower()
           Write-Host ("installer: {0} ({1} bytes), sha256 {2}" -f $name, (Get-Item $out).Length, $got)
-          if ($got -ne $want.ToLower()) { throw "the bytes are not the bytes this run was told to look at: $got vs $want" }
+          if ($got -ne $want.ToLower()) { New-Item -ItemType Directory -Force -Path ev | Out-Null; "FAIL: the bytes are not the bytes this run was told to look at: $got vs $want" | Out-File ev/verdict.txt -Encoding utf8; throw "the bytes are not the bytes this run was told to look at: $got vs $want" }
           "INSTALLER=$out" | Out-File -FilePath $env:GITHUB_ENV -Append
 
       - name: Launch it with no switches and photograph every page
@@ -107,7 +107,7 @@ jobs:
             if (-not $title) { Start-Sleep -Seconds 2 }
           }
           Write-Host ("window title: '{0}'" -f $title)
-          if (-not $title) { throw "the installer opened no window, so there is nothing to photograph - that is could-not-measure, not a pass" }
+          if (-not $title) { New-Item -ItemType Directory -Force -Path ev | Out-Null; "COULD-NOT-RUN: the installer opened no window, so there is nothing to photograph" | Out-File ev/verdict.txt -Encoding utf8; throw "the installer opened no window, so there is nothing to photograph - that is could-not-measure, not a pass" }
           $n = 1
           Shot $n
           # Walk it: each ENTER takes the default button, and a frame is taken after every one. Six
@@ -135,10 +135,10 @@ jobs:
           # that then installs with no second step: the rule is a wizard - pick the language, pick the folder -
           # and a one-page installer is the thing this row exists to catch. Two consecutive identical frames
           # mean the ENTER moved nothing, which is the same finding.
-          if ($frames.Count -lt 2) { throw ("FAIL: the installer showed " + $frames.Count + " page(s) and the claim is a wizard, so there was no second page to photograph") }
+          if ($frames.Count -lt 2) { "FAIL: the installer showed " + $frames.Count + " page(s) and the claim is a wizard, so there was no second page to photograph" | Out-File ev/verdict.txt -Encoding utf8; throw ("FAIL: the installer showed " + $frames.Count + " page(s) and the claim is a wizard, so there was no second page to photograph") }
           $h1 = (Get-FileHash $frames[0].FullName -Algorithm SHA256).Hash
           $h2 = (Get-FileHash $frames[1].FullName -Algorithm SHA256).Hash
-          if ($h1 -eq $h2) { throw "FAIL: the second frame is identical to the first, so pressing the default button did not change the page" }
+          if ($h1 -eq $h2) { "FAIL: the second frame is identical to the first, so pressing the default button did not change the page" | Out-File ev/verdict.txt -Encoding utf8; throw "FAIL: the second frame is identical to the first, so pressing the default button did not change the page" }
           "PASS: the installer showed " + $frames.Count + " page(s) and the second differs from the first" | Out-File -FilePath ev/verdict.txt -Encoding utf8
 
       - name: The verdict, in a word the caller can read
@@ -153,7 +153,9 @@ jobs:
           case "$(cut -d: -f1 "$F" | tr -d '\r')" in
             PASS) echo "the installer showed a wizard a person sees" ;;
             FAIL) echo "::error title=FAIL::${{ inputs.label }} windows installer: $(cat "$F")" ;;
-            *)    bash tools/ci/verdict-annotate.sh 3 "${{ inputs.label }} windows installer: $(cat "$F")" ;;
+            # NO CHECKOUT IN THIS JOB, so tools/ci/verdict-annotate.sh is not on disk: calling it here was a 127
+            # that turned a could-not-run into a plain red (run 50776573777). The annotation is written inline.
+            *)    echo "::warning title=COULD-NOT-RUN::${{ inputs.label }} windows installer: $(cat "$F")" ;;
           esac
 
       - uses: actions/upload-artifact@v4
