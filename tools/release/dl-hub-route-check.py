@@ -291,8 +291,18 @@ def main():
         print(f"INFO page rows that match no feed product: {', '.join(sorted(unknown))}")
 
     expected = [p for p in sorted(feed_rows) if p not in NOT_ON_PAGE]
+    # The arithmetic has to close. On 2026-12-21 this line read "12 of 16 ... | 5 excluded", which sums
+    # to 17: the excluded count was the whole unlisted list, and datum-tv is still on that list while
+    # its only build row is withheld, so it is not one of the 16. The same fix landed in
+    # page-version-check.py, which prints the same line for the same reason - exclusions are counted
+    # against the products that carry build rows, and an excluded product with no build row today is
+    # named rather than folded into a number it is not part of.
+    excluded_with_rows = sorted(p for p in NOT_ON_PAGE if p in feed_rows)
+    excluded_without_rows = sorted(p for p in NOT_ON_PAGE if p not in feed_rows)
     print(f"EXPECTED: {len(expected)} of {len(feed_rows)} feed product(s) must have a page row | "
-          f"{len(NOT_ON_PAGE)} excluded with a reason")
+          f"{len(excluded_with_rows)} of those {len(feed_rows)} excluded with a reason"
+          + (f" | {len(excluded_without_rows)} excluded product(s) carry no build row today: "
+             f"{', '.join(excluded_without_rows)}" if excluded_without_rows else ""))
     for p in missing_rows(feed_rows, on_page):
         fails.append(f"FAIL page: no row for {p}, while the feed carries {len(feed_rows[p])} build row(s)")
 
