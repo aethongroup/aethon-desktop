@@ -1832,7 +1832,9 @@ BURST_COST=$(sed -n 's/^burst: [a-z]* costs \([^ ]*\) here, so .*/\1/p' /tmp/fad
 # no-fail: an empty value is refused by name a few dozen lines down, where the SurfaceFlinger row checks both it and the layer before judging
 SF_CHECK_MS=$(sed -n 's/^fadeburst: the splash check ran \([0-9][0-9]*\) ms after.*/\1/p' /tmp/fadeburst.txt 2>/dev/null | tail -1 || true)
 # no-fail: printed as ${SF_LAYER:-...} in the row that reads it, and an empty value there is what the refusal above is for
-SF_LAYER=$(sed -n 's/^fadeburst: splash layer at [0-9][0-9]* ms: \(.*\)$/\1/p' /tmp/fadeburst.txt 2>/dev/null | tail -1 || true)
+# Trimmed at the capture: adb leaves a carriage return, and a comparison against the exact string then misses and
+# falls through to the branch that says the opposite of what it printed (run 50861610035).
+SF_LAYER=$(sed -n 's/^fadeburst: splash layer at [0-9][0-9]* ms: \(.*\)$/\1/p' /tmp/fadeburst.txt 2>/dev/null | tr -d '\r' | tail -1 | sed 's/[[:space:]]*$//' || true)
 echo "--- the splash layer, as SurfaceFlinger saw it"
 # no-fail: a diagnostic printed for the record; the rows judge SF_CHECK_MS and SF_LAYER, not the layer list
 SF_LIST=$(adb shell "dumpsys SurfaceFlinger --list" 2>/dev/null | tr -d '\r' || true)
@@ -2078,7 +2080,7 @@ if [ "$NO_COVER" = "1" ]; then
   in_front || fail "the app is not the window in front after the reveal"
   if [ -z "${SF_CHECK_MS:-}" ] || [ -z "${SF_LAYER:-}" ]; then
     row DECLARED "$(inp "SurfaceFlinger check:refused")" "the platform: the app holds no cover on this API level, so the reveal is the window manager's, and no splash check from SurfaceFlinger exists to judge it by - neither the reveal's length nor even its bound is measurable here. Declared: a property of the platform, not a gap in this run"
-  elif [ "$SF_LAYER" = "none in SurfaceFlinger's list" ]; then
+  elif python3 almahdy-android-src/gate/sf-layer-verdict.py --layer "$SF_LAYER" --ms "$SF_CHECK_MS" >/dev/null 2>&1; then
     row PASS "$(inp "SurfaceFlinger check:read")" "the platform splash was gone from SurfaceFlinger's layer list by ${SF_CHECK_MS} ms after the app asked for its reveal, so the reveal is not stalled on this machine. Gone by ${SF_CHECK_MS} ms is a bound, not a length: the splash's last presented frame was not read, and no frame of the burst could land inside a fade this machine cannot photograph"
   else
     row FAIL "$(inp "SurfaceFlinger check:read")" "the platform splash layer was still in SurfaceFlinger's list ${SF_CHECK_MS} ms after the app asked for its reveal (${SF_LAYER}): the reveal is stalled, and on this API level there is no cover of the app's own to blame for it"

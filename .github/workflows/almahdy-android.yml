@@ -241,6 +241,7 @@ jobs:
           bash almahdy-android-src/gate/tests/camera-verdict-test.sh
           bash almahdy-android-src/gate/tests/opening-refused-test.sh
           bash almahdy-android-src/gate/tests/anr-owner-test.sh
+          bash almahdy-android-src/gate/tests/sf-layer-verdict-test.sh
           bash almahdy-android-src/gate/tests/coldstart-verdict-test.sh
           bash almahdy-android-src/gate/tests/strip-env-test.sh
 
