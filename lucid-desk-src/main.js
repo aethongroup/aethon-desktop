@@ -73,7 +73,22 @@ function createWindow() {
     ...(process.platform === 'darwin' ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 14, y: 12 } } : {}),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false }
   });
-  win.loadFile(path.join(__dirname, 'www', 'index.html'));
+  /* A SECOND LAUNCH MUST NEVER SHOW HIM A CHROMIUM ERROR PAGE. Measured on the second-launch rig (run
+     50816264690): the second start's navigation came back as protocol=chrome-error:, title empty, 39 bytes of
+     html - what a person would see is the browser's own error page inside the app's window. Whatever makes a
+     navigation fail, the shell's job is to get its own page on the glass: it loads the app by file URL, and if
+     a load fails it tries again with a cache-busting query, up to three times, logging every attempt. The one
+     reload that used to follow a failure is replaced by this, because a failed page counts as finished and
+     the pair looped about fourteen times a second. */
+  const indexPath = path.join(__dirname, 'www', 'index.html');
+  let loadAttempts = 0;
+  const loadApp = (why) => {
+    loadAttempts += 1;
+    const url = 'file://' + indexPath + (loadAttempts > 1 ? '?fallback=' + loadAttempts : '');
+    try { updLog('window: loading the app (' + (why || 'first load') + '), attempt ' + loadAttempts + ': ' + url); } catch (e) {}
+    return win.loadURL(url).catch((e) => { try { updLog('window: loadURL failed: ' + ((e && e.message) || e)); } catch (e2) {} });
+  };
+  loadApp('first load');
   /* THE PAGE ASKS ONCE AND LISTENS AFTERWARDS. Measured on run 50801340506: the update row was in the document
      with no text and hidden=true, because the page's single state() call landed while the check was still
      running and the push that carried the answer arrived before the page had a listener. A row that is only
@@ -96,13 +111,14 @@ function createWindow() {
      was issued, the failed page counted as finished, and the pair repeated about fourteen times a second - a
      shell burning a core on a blank window. The counter lives for the window, not the page, so a page that
      cannot load is reported once and left alone. */
-  let reloadsAfterFailure = 0;
   win.webContents.on('did-fail-load', (e, code, desc, url, isMain) => {
     updLog('window: the page failed to load (' + code + ' ' + desc + ') for ' + url + (isMain ? '' : ' (not the main frame)'));
     if (!isMain) return;
-    if (reloadsAfterFailure >= 1) { updLog('window: it failed again after one reload; not reloading a second time, so this window stays as it is and the log says why'); return; }
-    reloadsAfterFailure += 1;
-    setTimeout(() => { try { updLog('window: reloading once after the failed load'); win.webContents.reload(); } catch (er) {} }, 800);
+    if (loadAttempts >= 3) {
+      updLog('window: three attempts and the app still has no page; leaving this window as it is rather than looping, and this line is the record of why');
+      return;
+    }
+    setTimeout(() => { loadApp('after a failed load'); }, 800);
   });
   win.webContents.on('render-process-gone', (e, d) => updLog('window: the renderer went away: ' + JSON.stringify(d)));
   // First launch after install: use the language picked in the installer wizard (UI is English or Arabic; reply language follows the pick).
