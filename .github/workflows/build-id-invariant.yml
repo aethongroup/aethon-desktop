@@ -109,6 +109,20 @@ jobs:
           path: .trees/eon
           fetch-depth: 1
           persist-credentials: false
+      - name: The hub's web tree, from the repository that owns it
+        # The same shape as EON above, for the same reason, and it fixes a different defect: hub's tree is in
+        # aethongroup/datum-hub, so carrier-audit below could not measure it and exited 3 on EVERY push with
+        # "COULD-NOT-RUN: 1 ... their tree is not in this checkout: hub". Exit 3 was right for a tree the run
+        # could not find; a tree that is never in this checkout is not a could-not-run, it is a red nobody can
+        # act on, and a job that is red by default is a job people stop reading. Fetching the tree is the
+        # honest fix rather than an exemption: the audit then measures hub like every other product. The
+        # repository is public, so this needs no secret beyond the run's own token; nothing here writes to it.
+        uses: actions/checkout@v4
+        with:
+          repository: aethongroup/datum-hub
+          path: .trees/datum-hub
+          fetch-depth: 1
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
@@ -149,14 +163,14 @@ jobs:
         # Its own cases first, including the v7188a5f meta as the fixture and a run with the findings exit
         # removed that must pass - a check nobody has watched fail is a receipt.
         # A product whose tree lives in another repository is covered only if something fetches it, so EON's
-        # tree - checked out above for the derivation check - is handed over here too. ALMAHDY is not handed
+        # and the hub's trees - both checked out above - are handed over here too. ALMAHDY is not handed
         # over and cannot be: products.json declares it content-addressed with no web.build.served, so
         # build-id.py refuses to derive an id for it at all. That refusal is the finding, and the audit names
         # it and exits 3 rather than reporting four of six products as the fleet.
         run: |
           set -e
           node tools/release/carrier-audit.mjs --selftest
-          node tools/release/carrier-audit.mjs --tree eon=.trees/eon/web/public
+          node tools/release/carrier-audit.mjs --tree eon=.trees/eon/web/public --tree hub=.trees/datum-hub/ui
 
       - name: Every version.json names a commit a reader can resolve
         # Measured 2026-12-15: ident-web/version.json carried f0f32fa4, a throwaway local commit that no clone
