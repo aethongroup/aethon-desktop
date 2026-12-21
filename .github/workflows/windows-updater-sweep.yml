@@ -53,7 +53,10 @@ jobs:
             label: CORTEX
           - family: forge-desktop
             label: FORGE
-          - family: ident-desktop
+          # IDENT publishes its desktop builds under ident-v<version>, not ident-desktop-v: the sweep
+          # asked for a family with zero releases and reported "only 0 published release(s)" as a red
+          # (run 50751625916). The label stays IDENT, because that is what the installed app calls itself.
+          - family: ident
             label: IDENT
     steps:
       - uses: actions/checkout@v4
@@ -133,10 +136,15 @@ jobs:
           # The run this dispatch created, found by asking rather than by assuming: the newest run of that
           # workflow created after now minus a minute.
           SINCE=$(date -u -d '-1 minute' +%Y-%m-%dT%H:%M:%SZ)
+          # The run this job dispatched, found by the name the proof puts on itself ("<LABEL> <from> -> <to>"),
+          # not by "the newest run after a timestamp". On 2026-12-21 six jobs dispatched within 13 s and
+          # two of them read each other's runs: CORTEX's row named FERRY's run 50751687935, and FERRY's own
+          # pass 50751687879 was never read at all. A verdict filed against the wrong product is worse than
+          # no verdict, because it looks measured.
           RID=""
-          for _ in $(seq 1 20); do
-            RID=$(gh api "repos/${{ github.repository }}/actions/workflows/windows-self-update-proof.yml/runs?per_page=10" \
-              | jq -r --arg since "$SINCE" --arg l "$LABEL" '[.workflow_runs[] | select(.created_at > $since)] | .[0].id // empty')
+          for _ in $(seq 1 30); do
+            RID=$(gh api "repos/${{ github.repository }}/actions/workflows/windows-self-update-proof.yml/runs?per_page=20" \
+              | jq -r --arg since "$SINCE" --arg l "$LABEL" '[.workflow_runs[] | select(.created_at > $since) | select((.display_title // "") | startswith($l + " "))] | .[0].id // empty')
             [ -n "$RID" ] && break
             sleep 10
           done

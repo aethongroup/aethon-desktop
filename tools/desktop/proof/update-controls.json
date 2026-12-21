@@ -1,0 +1,63 @@
+{
+  "note": "Where each product's own update offer lives. The proof presses these and nothing else; tools/desktop/proof/update-press.test.mjs holds every entry to the product source that draws it, so a renamed handle breaks the test instead of quietly blinding the proof.",
+  "bridges": [
+    {
+      "product": "LUCID",
+      "global": "aethonDesktop.update"
+    },
+    {
+      "product": "PRISM",
+      "global": "aethonUpdater"
+    },
+    {
+      "product": "PRISM",
+      "global": "PrismNative.installUpdate"
+    },
+    {
+      "product": "FORGE",
+      "global": "aethonUpdater"
+    },
+    {
+      "product": "IDENT",
+      "global": "aethonUpdater"
+    },
+    {
+      "product": "CORTEX",
+      "global": "aethonDesktop.updateApply"
+    }
+  ],
+  "controls": [
+    {
+      "product": "LUCID",
+      "selector": "#otacard.up .ota-go",
+      "source": "lucid-web/index.html",
+      "handle": "class=\"ota-go\""
+    },
+    {
+      "product": "PRISM",
+      "selector": "#otaCard #otaGo",
+      "source": "prism/desk-src/app/ota.js",
+      "handle": "id=\"otaGo\""
+    },
+    {
+      "product": "CORTEX",
+      "selector": ".ota-card.on .ota-go",
+      "source": "cortex/desk-src/app/app.js",
+      "handle": "class=\"ota-go\""
+    },
+    {
+      "product": "FORGE",
+      "selector": "#aethonOtaCard [data-now]",
+      "source": "forge-desk-src/app/ota.js",
+      "handle": "data-now"
+    },
+    {
+      "product": "IDENT",
+      "selector": "#aethonOtaCard [data-now]",
+      "source": "sentrix-desk-src/public/ota.js",
+      "handle": "data-now"
+    }
+  ],
+  "genericText": "update now|install update|install|open the download|تحديث الآن|تحديث|تثبيت",
+  "genericContainers": "[id*=\"ota\" i], [class*=\"ota\" i], [data-ota], [class*=\"update\" i], [id*=\"update\" i]"
+}

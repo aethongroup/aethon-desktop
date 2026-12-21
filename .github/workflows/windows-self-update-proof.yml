@@ -1,4 +1,9 @@
 name: Windows self-update - a person presses Update now and the app comes back newer
+# The run says which product and which pair, so the sweep can find the run it dispatched by
+# reading it, instead of taking the newest run after a timestamp. On 2026-12-21 two products
+# dispatched 44 ms apart and CORTEX's row was given FERRY's run 50751687935 - a real red,
+# filed against the wrong product, while FERRY's own pass (50751687879) was never read.
+run-name: Windows self-update ${{ inputs.label }} ${{ inputs.from_version }} -> ${{ inputs.to_version }}
 
 # What this proves, on a real machine with the bytes a person downloads: install the older published
 # build, let it notice the newer one, press the button the notice offers, and read the version out of
@@ -268,216 +273,35 @@ jobs:
 
       - name: Press Update now
         # Not gated on the instrument. The instrument has to be in the build that RUNS, and the updated
-        # build runs after the update and writes its own line; the fact of the update is the version on
-        # disk changing without a person touching it. A from-build that keeps no log costs us the detail
-        # of the update - which URL, which hash, whether it retried - not the fact.
+        # build runs after the update; the fact of the update is the version on disk changing. A
+        # from-build that keeps no log costs us the detail of the update - which URL, which hash,
+        # whether it retried - not the fact, and it must not cost us the press. CORTEX's 5.87.4-r51
+        # keeps no log; the old step refused before pressing it, so an unreadable app came back as an
+        # unproven one (run 50751625916).
         #
-        # Except under the planted control: with expect: none there is nothing to press, and this step threw
-        # "neither the default button nor the app's own Update control reached the hash check and handoff
-        # within 240 s" on run 49254825705 - the right answer to a question the control does not ask, and a
-        # red that would read as a broken instrument. The control's verdict is the version not moving, and
-        # the app's own log saying which feed it asked and that nothing newer was listed.
+        # The press is tools/desktop/proof/press-update.ps1. It presses the control each product
+        # actually ships (update-controls.json, held to the product sources by update-press.test.mjs)
+        # or the named button of a native dialog, through UI Automation. It does not send ENTER to
+        # whatever has focus: the shared shell's dialog has defaulted to Later since 2022d1ac2, so
+        # ENTER there means "not now" - and on 2026-12-21 that press was read as a product failure.
+        #
+        # Except under the planted control: with expect: none there is nothing to press. The control's
+        # verdict is the version not moving, and the app's own log saying nothing newer was listed.
         if: ${{ always() && inputs.expect != 'none' }}
         shell: pwsh
         run: |
-          # The press is a key, not a UI-automation lookup. On 2026-12-11 two runs of this file reported "no
-          # notice appeared" for a notice the app had logged as offered, and the follow-up that enumerated
-          # every button on the desktop found none at all - the dialog is there (the app's own log says so),
-          # but the runner's UI automation cannot see inside it. The notice's default button IS Update now
-          # (defaultId 0), so a person pressing Enter is the same press, and it needs no automation tree.
-          #
-          # What this step proves is read from the app's log, not from the screen: the line that says the
-          # notice was offered, and then the line that says the bytes were verified and the install handed over.
           $p = Start-Process -FilePath $env:APPEXE -ArgumentList '--remote-debugging-port=9222' -PassThru
-          Write-Host ("launched pid {0} with a debugging port, so a product that offers the update in its own page can be asked for the control; the notice is due 12 s after launch" -f $p.Id)
-          # Which directory did the app just make for itself? A wrong label reads as "no update.log" and
-          # would look like a product failure when it is only a naming difference, so read it, do not
-          # assume it: prefer the expected name, otherwise the one directory that appeared, otherwise say
-          # plainly that it could not be told and carry the expected name forward with that warning.
-          $before = @("$env:APPDATA_BEFORE" -split ';' | Where-Object { $_ })
-          $now = @(Get-ChildItem $env:APPDATA -Directory -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name)
-          $fresh = @($now | Where-Object { $before -notcontains $_ })
-          $expected = "${{ inputs.label }}"
-          if ($fresh -contains $expected) { $found = $expected; $how = "the expected directory appeared" }
-          elseif ($fresh.Count -eq 1) { $found = $fresh[0]; $how = "expected '$expected', the app created '$($fresh[0])' instead - using what it created" }
-          elseif ($now -contains $expected) { $found = $expected; $how = "no new directory, but '$expected' already exists" }
-          # NO FALLBACK TO THE NAME WE HOPED FOR. Until 2026-12-17 the last branch set the label to the expected
-          # name and printed "could not tell ... using the expected 'DATUM'", which is a check that could not run
-          # writing down the answer it expected - and on run 50069266964 it did exactly that (new directories []).
-          # The directory is a fact the app writes down: it puts update.log under the name it calls itself, so the
-          # reader that names it is that file, found below by looking rather than by predicting. When no log ever
-          # appears, this run refuses with COULD-NOT-RUN instead of pressing a button and reporting a version it
-          # assumed.
-          else { $found = ''; $how = "UNMEASURED so far: no new directory appeared and '$expected' does not exist. The app's own update.log names the directory; if it never appears this run refuses rather than assuming '$expected'" }
-          Write-Host ("label: found '{0}' ({1})" -f $(if ($found) { $found } else { '<not yet measured>' }), $how)
-          $log = if ($found) { Join-Path $env:APPDATA "$found\update.log" } else { '' }
-          $script:logPath = $log
-          if ($found) { "LABELFOUND=$found" | Out-File -FilePath $env:GITHUB_ENV -Append }
-          if ($log) { "UPDATELOG=$log" | Out-File -FilePath $env:GITHUB_ENV -Append }
-
-          function Wait-Log($pattern, $seconds) {
-            $end = (Get-Date).AddSeconds($seconds)
-            while ((Get-Date) -lt $end) {
-              # Find the log by looking for it, not by predicting its directory. LUCID's run assumed
-              # %APPDATA%\LUCID and no such directory existed, so a log the app was writing went unread
-              # and the run said the app never offered an update. Any update.log written in the last ten
-              # minutes under %APPDATA% is this session's, and its directory is the product's real name.
-              if (-not $script:logPath -or -not (Test-Path $script:logPath)) {
-                $found = Get-ChildItem $env:APPDATA -Filter 'update.log' -Recurse -File -ErrorAction SilentlyContinue |
-                         Where-Object { $_.LastWriteTime -gt (Get-Date).AddMinutes(-10) } |
-                         Sort-Object LastWriteTime -Descending | Select-Object -First 1
-                if ($found) {
-                  $script:logPath = $found.FullName
-                  Write-Host ("log: found at {0} (directory name '{1}')" -f $found.FullName, $found.Directory.Name)
-                  "UPDATELOG=$($found.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
-                  "LABELFOUND=$($found.Directory.Name)" | Out-File -FilePath $env:GITHUB_ENV -Append
-                }
-              }
-              if ($script:logPath -and (Test-Path $script:logPath)) {
-                if (Select-String -Path $script:logPath -Pattern $pattern -Quiet) { return $true }
-              }
-              Start-Sleep -Seconds 3
-            }
-            return $false
-          }
-
-          # A from-build with no log cannot say it offered, and that must not end the run: the offer is
-          # pressed either way, and the version on disk is what decides.
-          $offered = Wait-Log 'offering ' 40
-          # A build that keeps no log cannot say what it did, and this run will not say it for it. COULD-NOT-RUN
-          # names the instrument: the app wrote no update.log anywhere under %APPDATA% in the ten minutes after
-          # launch, so neither the offer nor the label it names itself by was measured.
-          if (-not $script:logPath -or -not (Test-Path $script:logPath)) {
-            Write-Host ("COULD-NOT-RUN: the app wrote no update.log anywhere under {0} in the ten minutes after launch, so whether it offered the update - and the directory it names itself by - was not measured. Refusing rather than pressing a button and reporting the version this run expected." -f $env:APPDATA)
-            exit 3
-          }
-          if (-not $offered) {
-            Write-Host "the app's log does not say it offered the update (a build with no log cannot):"
-            $p2 = if ($script:logPath) { $script:logPath } else { $log }
-            if (Test-Path $p2) { Get-Content $p2 | ForEach-Object { Write-Host ("  " + $_) } }
-            else { Write-Host ("  (no log at all; looked for the expected " + $log + " and for any update.log under %APPDATA% written in the last ten minutes)") }
-            Write-Host "pressing anyway - the notice is due 12 s after launch and the default button is Update now"
-            Start-Sleep -Seconds 12
-          }
-          # "Offered" is a claim about what the app drew, and a log line saying "available version" is not
-          # that claim. On 2026-12-15 this line said "the app says it offered the update" about a run whose
-          # own page, asked over the debugging port, held no update control at all - so the sentence was
-          # mine, not the app's. It now says which of the two happened, and the DOM probe below decides.
-          if ($offered) {
-            Write-Host "the app's log says it offered the update; pressing the default button"
-          } else {
-            Write-Host "the app's log never said it offered the update, so nothing so far says the notice was drawn. Pressing the default button anyway: the version on disk is what decides, and the DOM probe below is the reader that can tell an offer from a silence."
-          }
-          $ws = New-Object -ComObject WScript.Shell
-          # The window title carries the name the app calls itself, which is the directory its log named.
-          $titleName = if ($script:logPath) { Split-Path (Split-Path $script:logPath -Parent) -Leaf } else { "${{ inputs.label }}" }
-          $title = "$titleName by DATUM"
-          $activated = $ws.AppActivate($title)
-          if (-not $activated -and $titleName -ne "${{ inputs.label }}") { $activated = $ws.AppActivate("${{ inputs.label }} by DATUM") }
-          if (-not $activated) {
-            Start-Sleep -Seconds 2
-            $p.Refresh()
-            $activated = $ws.AppActivate($p.Id)
-          }
-          Write-Host ("focus: AppActivate('" + $title + "') -> " + $activated)
-          if ($activated) {
-            Start-Sleep -Seconds 2
-            $ws.SendKeys('{ENTER}')
-            Write-Host "sent ENTER to the default button"
-          } else {
-            Write-Host "no native window to focus - this product offers the update in its own page, not in a dialog"
-          }
-
-          # Route two, for products whose offer is a control in the app's own page (PRISM, FORGE, IDENT):
-          # find the control and act on it, by what it says - never by a coordinate. The APK lane learned
-          # that the same morning: two different y-coordinates landed on text and tapping the visible label
-          # worked first time. This app was launched with a debugging port, so its page can be asked what
-          # it is showing and told to click the thing that says Update now.
-          function Invoke-CardClick($port) {
-            $targets = $null
-            for ($i = 0; $i -lt 30; $i++) {
-              try { $targets = Invoke-RestMethod "http://127.0.0.1:$port/json" -TimeoutSec 3 } catch { $targets = $null }
-              if ($targets) { break }
-              Start-Sleep -Seconds 2
-            }
-            if (-not $targets) { Write-Host "no debugging endpoint answered on 127.0.0.1:$port"; return $false }
-            $page = @($targets | Where-Object { $_.type -eq 'page' -and $_.webSocketDebuggerUrl }) | Select-Object -First 1
-            if (-not $page) { Write-Host "the app exposed no page to ask"; return $false }
-            $sock = New-Object System.Net.WebSockets.ClientWebSocket
-            try { $sock.ConnectAsync([Uri]$page.webSocketDebuggerUrl, [Threading.CancellationToken]::None).Wait(15000) | Out-Null }
-            catch { Write-Host ("could not open the page's debugging socket: " + $_.Exception.Message); return $false }
-            function Send-Cdp($text) {
-              $bytes = [Text.Encoding]::UTF8.GetBytes($text)
-              $seg = New-Object 'System.ArraySegment[byte]' -ArgumentList @(,$bytes)
-              $sock.SendAsync($seg, [Net.WebSockets.WebSocketMessageType]::Text, $true, [Threading.CancellationToken]::None).Wait(8000) | Out-Null
-            }
-            function Recv-Cdp($ms) {
-              $buf = New-Object byte[] 65536
-              $seg = New-Object 'System.ArraySegment[byte]' -ArgumentList @(,$buf)
-              $t = $sock.ReceiveAsync($seg, [Threading.CancellationToken]::None)
-              if (-not $t.Wait($ms)) { return $null }
-              return [Text.Encoding]::UTF8.GetString($buf, 0, $t.Result.Count)
-            }
-            # The control is found by what the page itself calls it, then by its words. LUCID publishes the
-            # handles in lucid-desk-src/README.md: #otacard.up is the card, #otacard .ota-go is the action,
-            # and window.__lucidOtaLog is the page's own record of what it received. A press has to land
-            # INSIDE the card - a pointerdown anywhere outside it is the dismiss gesture by design - so the
-            # click is dispatched on the button element itself, never at a screen coordinate.
-            #
-            # The probe also reports the two handles it is looking for, because on run 50061353325 it answered
-            # "card=not-up" for EON and that reads like a finding about the offer when it is only a fact about
-            # this probe: EON's offer is a native dialog, not an in-page card, so absence here is expected. A
-            # probe that cannot tell "not there" from "not this product's shape" is the same defect as the
-            # grep that matched its own filename.
-            $expr = "(() => { const log = (window.__lucidOtaLog ? JSON.stringify(window.__lucidOtaLog) : 'no-log');" +
-                    " const card = document.querySelector('#otacard.up');" +
-                    " const go = document.querySelector('#otacard .ota-go');" +
-                    " const ver = document.querySelector('#otacard .ota-txt b');" +
-                    " const vis = e => e && (e.offsetParent !== null || e.getClientRects().length);" +
-                    " const br = (window.aethonDesktop && window.aethonDesktop.update) ? 'present' : 'absent';" +
-                    " const ota = window.__lucidOtaLog ? 'present' : 'absent';" +
-                    " const seen = '|bridge=' + br + '|ota=' + ota + '|log:' + log;" +
-                    " if (vis(go)) { go.click(); return 'clicked-lucid:' + ((go.innerText||'').trim()) + '|offer:' + ((ver&&ver.innerText)||'') + seen; }" +
-                    " const want = /update now|open the download|تحديث/i;" +
-                    " const els = Array.from(document.querySelectorAll('button,[role=button],a,input[type=button],input[type=submit]'));" +
-                    " const hit = els.find(e => want.test(((e.innerText||e.value||'').trim())) && vis(e));" +
-                    " if (hit) { hit.click(); return 'clicked:' + ((hit.innerText||hit.value||'').trim()).slice(0,40) + seen; }" +
-                    " return 'no-control:card=' + (vis(card) ? 'up' : 'not-up') + '|go=' + (go ? 'present-but-hidden' : 'absent') + seen; })()"
-            Send-Cdp (@{ id = 1; method = 'Runtime.evaluate'; params = @{ expression = $expr; returnByValue = $true; awaitPromise = $false } } | ConvertTo-Json -Compress -Depth 6)
-            $reply = Recv-Cdp 15000
-            Write-Host ("the page said: " + $reply)
-            # Why the card is or is not there, in the page's own words rather than as "no control". The three
-            # ways this looks identical from outside are named in the README: the preload never exposed the
-            # bridge, the bridge was there and no state was pushed, or the state arrived and the paint failed.
-            if ($reply -match 'no-control' -and $reply -match 'bridge=absent' -and $reply -match 'ota=absent') {
-              Write-Host "NOT-APPLICABLE: this product's page exposes none of the in-page offer handles this probe knows - no #otacard, no __lucidOtaLog, no aethonDesktop bridge - so its offer is not an in-page card and this absence is not a finding about the offer. The version on disk is the reader here."
-            } elseif ($reply -match 'bridge=absent') {
-              Write-Host "WHY: bridge=absent - the preload did not expose aethonDesktop.update, so the page could not know about any update"
-            } elseif ($reply -match 'bridge=present') {
-              Write-Host "WHY: bridge=present and the page shows no offer control - the main process pushed no available state, or the state arrived and the paint failed; the log above says which"
-            } elseif ($reply -match 'no-control') {
-              Write-Host "WHY: the page never received an available state at all - see the log above for what it did receive"
-            }
-            try { $sock.Dispose() } catch {}
-            return ($reply -and $reply -match 'clicked')
-          }
-
-          if (-not (Wait-Log 'verified; handing' 45)) {
-            Write-Host "the default-button route did not reach the handoff in 45 s; asking the app's own page for the control"
-            $clicked = Invoke-CardClick 9222
-            Write-Host ("in-app card click: " + $clicked)
-          }
-
-          if (-not (Wait-Log 'verified; handing' 240)) {
-            Write-Host "the press did not reach the handoff. The app's log:"
-            $p3 = if ($script:logPath) { $script:logPath } else { $log }
-            if (Test-Path $p3) { Get-Content $p3 | ForEach-Object { Write-Host ("  " + $_) } }
-            throw "neither the default button nor the app's own Update control reached the hash check and handoff within 240 s"
-          }
-          Write-Host "the app verified the bytes and handed the install over; waiting for it to go"
-          if (-not $p.WaitForExit(180000)) { Write-Host "the app had not exited 180 s after the press; continuing to read the result" }
-          else { Write-Host "the app exited" }
-
+          Write-Host ("launched pid {0} with a debugging port, so the app can be asked what it is showing" -f $p.Id)
+          # The app's own data directory is created when the app first runs, not by the installer, so
+          # nothing here predicts its name: the script finds update.log by looking under %APPDATA% and
+          # writes UPDATELOG for the steps after this one.
+          pwsh -NoProfile -File tools/desktop/proof/press-update.ps1 -Port 9222 -ProcessId $p.Id -Label "${{ inputs.label }}" -LogPath "$env:UPDATELOG"
+          $rc = $LASTEXITCODE
+          if (-not $p.HasExited) {
+            if (-not $p.WaitForExit(180000)) { Write-Host "the app had not exited 180 s after the press; continuing to read the result" }
+            else { Write-Host "the app exited" }
+          } else { Write-Host "the app had already exited" }
+          if ($rc -ne 0) { Write-Host "::error::no update control was pressed for ${{ inputs.label }} (press script exit $rc)"; exit $rc }
       - name: The app's own update log, whatever happened
         # The press step can fail before the log is ever read - it did on the first run of this file, and the
         # run then said only "no notice appeared", which is the one thing the log would have explained.
@@ -505,12 +329,21 @@ jobs:
             Write-Host ("check {0}: installed exe now '{1}' (layout {2}, package '{3}')" -f $i, $v, $r2.Layout, $r2.PackagedVersion)
             if (Test-VersionSame $v "${{ inputs.to_version }}") { $ok = $true; break }
           }
-          Write-Host "--- the updater's own log ($env:UPDATELOG)"
-          if (Test-Path $env:UPDATELOG) { Get-Content $env:UPDATELOG | ForEach-Object { Write-Host ("  " + $_) } }
+          # The log this run learned about, or the newest one on the machine. An empty $env:UPDATELOG is
+          # a fact about the run, not a reason to throw: on run 50751625916 this line handed Test-Path an
+          # empty string ("Value cannot be null. (Parameter 'The provided Path argument was null or an
+          # empty collection')") and the step died before it printed any version at all, so a from-build
+          # with no log was reported as a broken proof instead of an unreadable one.
+          $log = $env:UPDATELOG
+          if (-not $log) {
+            $found = Get-ChildItem $env:APPDATA -Filter 'update.log' -Recurse -File -ErrorAction SilentlyContinue |
+                     Sort-Object LastWriteTime -Descending | Select-Object -First 1
+            if ($found) { $log = $found.FullName; Write-Host ("log: this run was not told the path; read the newest one at " + $log) }
+          }
+          Write-Host "--- the updater's own log ($log)"
+          if ($log -and (Test-Path -LiteralPath $log)) { Get-Content -LiteralPath $log | ForEach-Object { Write-Host ("  " + $_) } }
           else {
-            Write-Host "no update.log: the app did not reach the update code at all"
-            # A build from before this log existed writes none; say which case this is.
-            Write-Host "(a package built before the updater kept a log writes no file here)"
+            Write-Host "COULD-NOT-READ: this run has no update.log to print - the installed from-build keeps none, or the press ended before one was written. Nothing here is a verdict about whether the app updates; the version below is."
           }
           $v = (Resolve-Install -Product "${{ inputs.label }}").FileVersion
           # Both numbers, because one is ambiguous: "after 1.12.21, expected 1.12.23" reads the same whether
