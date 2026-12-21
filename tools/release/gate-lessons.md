@@ -4511,3 +4511,19 @@ against the construction. Where the address is genuinely unknown, the row is unp
 not missing, because "missing" is a claim about the thing and "unparsable" is a claim about the reader. The
 cases that pin it: a row that names its own repository resolves; a row whose repository the check had to guess
 is unparsable; and a row the check invented an address for cannot produce a finding at all.
+
+2026-12-21: the harness's own guess, three times in a row. The language probe was dispatched at LUCID three times
+and came back red every time, and the first two reds were the probe persisting the language in a way the app does
+not read: once replacing the whole settings object with {"lang":"de-DE"}, once merging one field into an object
+that did not exist. The app rewrites its settings on load and normalises what it does not recognise, so both runs
+reported "the pack did not reach the screen" about a product nobody had measured.
+
+This is the same class as a check inventing an address and then measuring against the invention, arriving through
+a different door: the instrument's own assumption produced the finding. The distinguishing evidence was in the
+output all along - the stored value came back as "en" rather than "de-DE", which says the write did not survive,
+not that the pack failed to render.
+
+The rule: when a probe writes state before reading it, the first assertion must be that the state it wrote is the
+state that is there afterwards, and a mismatch is a harness finding, not a product one. The third dispatch wrote
+the object the app itself writes, read out of the payload and out of what the app wrote back; only then was the
+red a fact about the app.
