@@ -3,11 +3,12 @@
   "since": "2026-12-21",
   "owner": "the product lanes named below; the language/release lanes do not fix these by editing this file",
   "products": {
-    "ident": "six platforms on one version and android on another; the android build lags its desktop release, no held marker",
-    "cortex": "same shape as ident - the desktop platforms agree and android lags, no held marker",
-    "nur": "same shape, android behind",
-    "alhayat": "same shape, android behind",
-    "alhayat-room": "the product that was 41 hours behind on 2026-12-20; android still behind the desktop version, no held marker",
-    "orion": "same shape, android behind"
-  }
+    "ident": "android 2.2.76 over desktop 2.2.75 - the cut is gated against version_from (ident-android.yml reads it), so this is the desktop leg lagging the owner file (2.2.79), not a detached number",
+    "cortex": "android 5.87.9 under desktop 5.162.19 - the cut took a number from its own gradle that the product did not carry. FIXED in b91023ca5: the gradle reads the owner's 5.162.20 and the cut refuses a number the product does not carry; comes off this list when that cut publishes",
+    "nur": "android 1.0.15 over desktop 0.1.12 - the product declares no version source at all, so tree-version.sh SKIPS it on every leg and the number is checked against nothing. Name the source, then gate the cut",
+    "alhayat": "android 2.7.14 over desktop 2.6.24 - the APK's version is stamped from the web page's build stamp while the desktop legs take the desktop number, so the two legs read different files. No version source declared",
+    "alhayat-room": "android 1.5.58 over desktop 1.5.38 - same shape as alhayat: the cut takes webVersion from app/version.json while the desktop release takes version, and no android workflow calls tree-version.sh",
+    "orion": "android 0.6.6 under desktop 0.6.8 - no version source declared and no desktop tree in this repository, so the android cut's number is checked against nothing"
+  },
+  "_note_shape": "Corrected 2026-12-21 16:53Z: the seeded reasons said 'android behind' for all six, which is wrong for four - ident, nur, alhayat and alhayat-room carry an android number AHEAD of the desktop legs. The defect is not a direction, it is that an android cut's number is compared only with the last android tag, never with the product's own number, while the desktop legs are checked against products.json's version_from by tools/release/tree-version.sh. One gate for the fleet: every android workflow calls that script before it builds."
 }
