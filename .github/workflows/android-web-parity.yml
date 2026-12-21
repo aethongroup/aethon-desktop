@@ -97,15 +97,16 @@ jobs:
           script: "APK=app.apk PKG='${{ inputs.pkg }}' ACT='${{ inputs.act }}' SITE='${{ inputs.site }}' bash tools/release/gate/web-parity-device.sh > /tmp/web-parity.txt 2>&1; rc=$?; cat /tmp/web-parity.txt; bash tools/release/gate-exit.sh 'the page inside the app against the site' \"$rc\" /tmp/web-parity.txt"
 
       - name: The frames and the text, whatever happened
+        # The pictures are the evidence: a parity question is answered with them, and the artifact from
+        # run 50773468678 was 600 bytes of text with the two frames excluded by the patterns below.
+        # Only video stays out, because nothing here produces one and it is the one thing worth not
+        # carrying on every run.
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: web-parity-${{ inputs.pkg }}-evidence
           path: |
             ev/
-            !ev/**/*.png
-            !ev/**/*.jpg
-            !ev/**/*.jpeg
             !ev/**/*.mp4
           if-no-files-found: warn
 
