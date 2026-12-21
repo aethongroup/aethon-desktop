@@ -2267,7 +2267,13 @@ jobs:
             echo "  ${N} disagreeing row(s); the first ten are the annotations above, and the gate's own file names every one"
           fi
           set -e
-          bash tools/release/gate-exit.sh "every /version and /latest pair on the site" "$RB" /tmp/readback-links.txt
+          # THE LABEL MAY NOT SAY "EVERY" ABOUT A SET IT DOES NOT OWN. Measured 2026-12-21 on run 50866913670:
+          # the gate measured 86 pairs, agreed on all of them, and could not read 3 (ferry/android, ferry/mac,
+          # ferry/mac-intel), and gate-exit printed "COULD-NOT-MEASURE: every /version and /latest pair on the
+          # site could not measure what it exists to measure" - a sentence that reads as if nothing was measured,
+          # when 86 of 89 were. The label now names the set the gate actually walked, and the gate's own lines
+          # underneath carry which pairs it could not read.
+          bash tools/release/gate-exit.sh "the /version and /latest pairs the gate walked" "$RB" /tmp/readback-links.txt
 
       - name: The deployed site answers its API as data, not as the shell page
         if: env.ALREADY_COVERED != '1'
