@@ -639,3 +639,4 @@
 {"surface":"orion-2t5","deployment_id":"539b6896-4855-4205-bbc9-b4ffb13245ea","commit":"06b0e40582a56e949851fb1dec58ffd0c226d942","by":"host-watch","deployed_from":"aethongroup/orion-web","run_id":50722216347,"workflow":"heads","at":"2026-12-21T04:21:49.336Z"}
 {"surface":"datum-dl","deployment_id":"f29ae029-e3b6-4960-bef3-f0580dc567e6","commit":"2ab6afa1374f339827d03f201cc08578dd5cd865","run_id":50724845490,"workflow":"downloads-page.yml","at":"2026-12-21T04:24:46.134Z"}
 {"surface":"datum-dl","deployment_id":"e03f815c-0a0b-41db-bed0-366a3378721e","commit":"cf95945d674a6637336e4b342c698a21c9f1330d","run_id":50725313617,"workflow":"downloads-page.yml","at":"2026-12-21T04:29:51.712Z"}
+{"surface":"lucid-aethon","deployment_id":"07cf5f45-40c2-4e21-9900-e4b6464fcbba","commit":"ebf7055859f0991b6295ef78d34b744ffdb2ecf0","run_id":50728847143,"workflow":"lucid-web-deploy.yml","at":"2026-12-21T04:37:41.908Z"}
