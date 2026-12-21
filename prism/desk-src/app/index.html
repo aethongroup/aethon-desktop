@@ -1022,7 +1022,7 @@ setTimeout(function(){var b=document.getElementById("prismOpenBoot");if(b&&b.par
 
 <div id="about" role="dialog" aria-modal="true" aria-labelledby="abT"><div class="box"><div class="big" aria-hidden="true"></div><h2 id="abT">PRISM</h2><p><svg class="abdmk" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="dmA" gradientUnits="userSpaceOnUse" x1="10" y1="8" x2="90" y2="92"><stop offset="0" stop-color="#fff"/><stop offset=".2" stop-color="#bcd3ff"/><stop offset=".4" stop-color="#4d73e0"/><stop offset=".52" stop-color="#0f1c66"/><stop offset=".58" stop-color="#e3edff"/><stop offset=".78" stop-color="#7d9cf0"/><stop offset="1" stop-color="#2b46b8"/></linearGradient><linearGradient id="dmB" gradientUnits="userSpaceOnUse" x1="10" y1="8" x2="90" y2="92"><stop offset="0" stop-color="#e2ecff"/><stop offset=".3" stop-color="#8aa9ef"/><stop offset=".5" stop-color="#1e3490"/><stop offset=".65" stop-color="#a9c2ff"/><stop offset="1" stop-color="#4560d6"/></linearGradient><linearGradient id="dmC" gradientUnits="userSpaceOnUse" x1="10" y1="8" x2="90" y2="92"><stop offset="0" stop-color="#9db8ff"/><stop offset=".35" stop-color="#3f5fd8"/><stop offset=".6" stop-color="#14206a"/><stop offset=".8" stop-color="#6b88f0"/><stop offset="1" stop-color="#b8ccff"/></linearGradient></defs><path d="M14 46V14A32 32 0 0 1 46 46Z" fill="url(#dmA)"/><rect x="54" y="14" width="32" height="32" fill="url(#dmB)"/><circle cx="30" cy="70" r="16" fill="url(#dmC)"/><path d="M54 86V54A32 32 0 0 1 86 86Z" fill="url(#dmA)"/></svg><svg class="abdmkl" viewBox="0 0 100 100" aria-hidden="true"><path d="M14 46V14A32 32 0 0 1 46 46Z" fill="#fff"/><rect x="54" y="14" width="32" height="32" fill="#fff"/><circle cx="30" cy="70" r="16" fill="#fff"/><path d="M54 86V54A32 32 0 0 1 86 86Z" fill="#fff"/></svg><span class="ab-t" data-i="abVideoDesignStudio">Video &amp; Design Studio</span> · <span class="ab-t" data-i="abAProductOfDatum">A Product of DATUM Technology Group</span></p>
 <table><tr><td><kbd>Space</kbd></td><td><span class="ab-t" data-i="abPlayPause">Play / Pause</span></td></tr><tr><td><kbd>S</kbd></td><td><span class="ab-t" data-i="abSplit">Split</span></td></tr><tr><td><kbd>Del</kbd></td><td><span class="ab-t" data-i="abDeleteClip">Delete clip</span></td></tr><tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Y</kbd></td><td><span class="ab-t" data-i="abUndoRedo">Undo / Redo</span></td></tr><tr><td><kbd>Alt</kbd>+<kbd>←</kbd> <kbd>→</kbd></td><td><span class="ab-t" data-i="abNudgeClipShift1">Nudge clip (Shift 1 s, Ctrl shorten / lengthen)</span></td></tr><tr><td><kbd>Alt</kbd>+<kbd>↑</kbd> <kbd>↓</kbd></td><td><span class="ab-t" data-i="abMoveClipToAnother">Move clip to another track</span></td></tr><tr><td><kbd>Alt</kbd>+<kbd>[</kbd> <kbd>]</kbd></td><td><span class="ab-t" data-i="abTrimTheStartShift">Trim the start (Shift 1 s)</span></td></tr><tr><td><kbd>M</kbd></td><td><span class="ab-t" data-i="abMarker">Marker</span></td></tr><tr><td><kbd>L</kbd></td><td><span class="ab-t" data-i="abLoop">Loop</span></td></tr><tr><td><kbd>?</kbd></td><td><span class="ab-t" data-i="abThisPanel">This panel</span></td></tr></table>
-<div id="abBuild" style="font-size:12px;color:var(--dim);margin-bottom:10px"></div><div id="abNet" style="font-size:12px;color:var(--dim);margin-bottom:10px"></div><div id="abLegal" style="font-size:12px;margin:0 0 10px"><span data-datum-legal="prism"></span></div><button id="btnInstall" class="accent" style="display:none"><span class="ab-t" data-i="abInstallApp">Install app</span></button> <button id="btnLic"><span data-i="licences">Licences</span></button> <button id="btnAbClose"><span class="ab-t" data-i="abClose">Close</span></button><pre id="licPre" hidden style="margin:10px 0 0;max-height:34vh;overflow:auto;white-space:pre-wrap;font:11px/1.45 ui-monospace,Menlo,Consolas,monospace;color:var(--dim);text-align:start" dir="ltr"></pre></div></div>
+<div id="abBuild" style="font-size:12px;color:var(--dim);margin-bottom:10px"></div><div id="abNet" style="font-size:12px;color:var(--dim);margin-bottom:10px"></div><div id="abLegal" style="font-size:12px;margin:0 0 10px"><span data-datum-legal="prism"></span></div><button id="btnLic"><span data-i="licences">Licences</span></button> <button id="btnAbClose"><span class="ab-t" data-i="abClose">Close</span></button><pre id="licPre" hidden style="margin:10px 0 0;max-height:34vh;overflow:auto;white-space:pre-wrap;font:11px/1.45 ui-monospace,Menlo,Consolas,monospace;color:var(--dim);text-align:start" dir="ltr"></pre></div></div>
 <script type="text/plain" id="licText">PRISM open-source licences
 
 1. mp4-muxer 5.2.0 (MIT licence), used to write MP4 files
@@ -5744,8 +5744,9 @@ net();
 const _ai2=window.applyI18n;if(typeof _ai2==="function"){window.applyI18n=function(){const r=_ai2.apply(this,arguments);try{net();}catch(e){}return r;};}
 const note=m=>{try{toast(m);}catch(e){}};
 addEventListener("online",()=>{net();note(T("t_backOnline"));});addEventListener("offline",()=>{net();note(T("t_offlineMode"));});
-let dp=null;addEventListener("beforeinstallprompt",e=>{e.preventDefault();dp=e;$("btnInstall").style.display="";});
-$("btnInstall").onclick=async()=>{if(!dp)return;dp.prompt();await dp.userChoice;dp=null;$("btnInstall").style.display="none";};
+/* The browser's install prompt is gone, with the button it fed (2026-12-21). "Download app" above is the
+   install path: a real file for the platform the person is on, from the hub that serves it. */
+const dp=null;
 addEventListener("error",e=>{console.error(e.error||e.message);note(T("t_safe"));});
 addEventListener("unhandledrejection",e=>{console.error(e.reason);note(T("t_safe"));});
 document.addEventListener("keydown",e=>{const t=e.target,g=(t.tagName||"").toLowerCase();
@@ -6763,8 +6764,14 @@ const pop=$("morePop");if(!pop)return;
 let nativeApp=false;
 try{nativeApp=document.body.classList.contains("is-desktop")||!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());}catch(e){}
 if(nativeApp)return;
-const BASE="https://prism-axd.pages.dev/download";
-const OPTS=[["win","Windows","Setup .exe"],["mac-arm","macOS","Apple Silicon .dmg"],["mac-x64","macOS","Intel .dmg"],["linux","Linux","AppImage"],["deb","Linux",".deb"],["apk","Android","APK"]];
+/* THE DOWNLOAD SHEET POINTED AT A ROUTE THAT DOES NOT EXIST.
+   Until 2026-12-21 every option here linked https://prism-axd.pages.dev/download?os=<platform>, and that path
+   answers 404 on the live host for all six - measured 16:36 EET, code 404, a "Not found" page, for win, apk and
+   the rest. So the app's only working install affordance was the browser's install prompt, which is the
+   substitute he refuses; the real one was a menu of dead links. The links now go to the download hub's routes,
+   which serve the published file for each platform and answer with a file, not a page. */
+const BASE="https://datum-dl.pages.dev/dl/prism/";
+const OPTS=[["win","Windows","Setup .exe","windows"],["mac-arm","macOS","Apple Silicon .dmg","mac"],["mac-x64","macOS","Intel .dmg","mac-intel"],["linux","Linux","AppImage","linux"],["deb","Linux",".deb","linux-deb"],["apk","Android","APK","android"]];
 function guess(){const ua=navigator.userAgent||"";
   if(/Android/i.test(ua))return"apk";
   if(/Windows/i.test(ua))return"win";
@@ -6788,7 +6795,7 @@ function open(){
   const list=OPTS.slice().sort((a,c)=>(c[0]===mine)-(a[0]===mine));
   list.forEach(o=>{
     const a=document.createElement("a");
-    a.href=BASE+"?os="+o[0];a.rel="noopener";
+    a.href=BASE+o[3];a.rel="noopener";
     a.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 12px;margin-bottom:8px;border:1px solid "+(o[0]===mine?"var(--acc1)":"var(--line)")+";border-radius:10px;color:var(--txt);text-decoration:none;font-size:13.5px;font-weight:600;min-height:46px";
     const l=document.createElement("span");l.textContent=o[1];
     const r=document.createElement("span");r.textContent=o[2];r.style.cssText="font-size:11.5px;color:var(--dim);font-weight:500";
