@@ -17,6 +17,14 @@ function mount() {
     + '<button class="ota-x" type="button" aria-label="' + t('Close') + '">✕</button>';
   el.querySelector('.ota-x').onclick = dismiss;
   el.querySelector('.ota-go').onclick = () => {
+    // THE PRESS IS THE INSTALL, not a trip to a download page. The shell exposes updateApply (preload.js,
+    // ipcRenderer.invoke('update:apply')), and until 2026-12-21 this button never called it: it opened the release
+    // page in a browser, or reloaded the page, and left the old build installed. A card whose button cannot
+    // install is the same defect as a card nobody can see.
+    try {
+      const bridge = window.aethonDesktop && window.aethonDesktop.updateApply;
+      if (bridge) { bridge(); return; }
+    } catch (e) { /* fall through to the old paths below */ }
     try {
       if (info.url && window.OmniNative && window.OmniNative.openBrowser) { window.OmniNative.openBrowser(info.url); return; }
     } catch (e) { /* fall through */ }

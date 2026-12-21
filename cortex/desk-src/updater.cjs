@@ -83,8 +83,14 @@ function getText(url, depth) {
 //   no build for this OS (404) -> {available:false, noRelease:true}
 //   network refused -> {available:false, offline:true, error}   (no offer)
 async function updateCheckOnce(app) {
+  // The line BEFORE the request, and it names the URL. Without it a log that stops after the start line cannot
+  // be read: "the feed listed nothing newer" and "the request hung" look the same. The proof's instrument step
+  // looks for exactly this source line (`check ' + checkUrl`), and on run 50841670034 CORTEX was reported as a
+  // build that writes no log at all - the scan was blind to .cjs, and this line was missing anyway.
+  const checkUrl = updateBase() + '/version/' + UPDATE_PRODUCT + '/' + updateOs();
+  cortexUpdateLog(app, 'check ' + checkUrl + ' as version ' + app.getVersion());
   try {
-    const j = JSON.parse(await getText(updateBase() + '/version/' + UPDATE_PRODUCT + '/' + updateOs()));
+    const j = JSON.parse(await getText(checkUrl));
     if (!j || !j.version) return {available: false, current: app.getVersion(), noRelease: true};
     if (cmpVer(j.version, app.getVersion()) > 0) {
       return {available: true, version: j.version, url: j.url, sha256: j.sha256, file: j.file};
@@ -182,9 +188,48 @@ function logStartup(app, version, platform) {
   cortexUpdateLog(app, 'start CORTEX ' + version + ' build ' + (process.env.BUILD_ID || 'unlabelled') + ' on ' + platform);
 }
 
+// THE CARD IS THE CONTROL, and until now nothing ever showed it. cortex/site-src/src/ota.js draws an ota-card with
+// an ota-go button and only paints it when something calls check({version, ...}); nothing in this shell called it,
+// so the app could find an update and still present a person with no Update now to press. Measured on 5.162.18:
+// run 50841670034 waited 120 s and reported "no in-page control this proof can press". The page exposes the card
+// as window.__cortexOta (and __aethonOtaState); this offers through it, and only ever offers - the press is still
+// the person's.
+function offerToPage(getWindow, info) {
+  try {
+    const wc = getWindow && getWindow();
+    if (!wc || (wc.isDestroyed && wc.isDestroyed())) return;
+    const payload = JSON.stringify({version: info.version, notes: info.notes || '', url: info.url || ''});
+    const js = '(function(){var o=window.__cortexOta||window.__aethonOtaState;if(!o)return "no-card";o.check(' + payload + ');return o.state;})()';
+    const r = wc.webContents ? wc.webContents.executeJavaScript(js) : wc.executeJavaScript(js);
+    if (r && r.catch) r.catch(() => {});
+  } catch (e) {
+    // A card that cannot be offered must never change the update itself; the log says it was tried.
+  }
+}
+
+// The app notices by itself, which is the standing rule: it checks on start and every six hours. A check that
+// finds something offers the card; a check that finds nothing records what the feed said and offers nothing.
+function startAutoCheck(app, getWindow) {
+  const run = async () => {
+    const info = await updateCheck(app);
+    if (info && info.available) {
+      cortexUpdateLog(app, 'offering ' + info.version + ' (the card says Update now)');
+      offerToPage(getWindow, info);
+    }
+  };
+  setTimeout(run, 8000);
+  const every = setInterval(run, 6 * 60 * 60 * 1000);
+  if (every && every.unref) every.unref();
+}
+
 function installUpdater({app, ipcMain, getWindow}) {
   logFor(app);   // built here, from the app the shell has, so a later log call cannot be the first thing that needs one
-  ipcMain.handle('update:check', () => updateCheck(app));
+  ipcMain.handle('update:check', async () => {
+    const info = await updateCheck(app);
+    if (info && info.available) offerToPage(getWindow, info);
+    return info;
+  });
+  startAutoCheck(app, getWindow);
 
   ipcMain.handle('update:apply', async () => {
     const info = await updateCheck(app);
