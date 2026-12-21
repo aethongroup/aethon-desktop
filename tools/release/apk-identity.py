@@ -108,17 +108,42 @@ def manifest_identity(raw):
 def identity_from_apk(data):
     with zipfile.ZipFile(io.BytesIO(data)) as z:
         names = z.namelist()
-        ident = None
-        for candidate in ("assets/public/version.json", "assets/version.json", "version.json"):
-            if candidate in names:
-                ident = json.loads(z.read(candidate).decode("utf-8", "replace"))
-                break
-        if ident is None:
-            raise ValueError("the APK carries no assets/public/version.json or assets/version.json")
+        # THE SHAPE IS NOT FIXED, SO THE READER DOES NOT ASSUME ONE. Measured 2026-12-21: CORTEX nests the
+        # version under "package", ORION writes assets/www/version.json, and the rest write
+        # assets/public/version.json or assets/version.json. A reader that knows one path reports a gap
+        # that is not there, so it takes the shallowest version.json under assets/ (or at the root) and
+        # says which one it read.
+        candidates = [n for n in names
+                      if n == "version.json" or (n.startswith("assets/") and n.endswith("/version.json"))]
+        if not candidates:
+            raise ValueError("the APK carries no version.json under assets/ and none at its root")
+        candidates.sort(key=lambda n: (n.count("/"), len(n)))
+        where = candidates[0]
+        ident = json.loads(z.read(where).decode("utf-8", "replace"))
+        ident["_identity_path"] = where
         if "AndroidManifest.xml" not in names:
             raise ValueError("the APK carries no AndroidManifest.xml")
         version_name, version_code = manifest_identity(z.read("AndroidManifest.xml"))
     return ident, version_name, version_code
+
+
+def identity_version(ident):
+    """The version a package's identity document states, in either of the two shapes the fleet writes.
+
+    Most products put "version" at the top; CORTEX nests it under "package" beside its own versionCode.
+    Measured 2026-12-21: reading only the top level made a perfectly good CORTEX package look like one
+    contradicting itself, which is the worst kind of false red on this check.
+    """
+    v = ident.get("version")
+    if v is None:
+        pkg = ident.get("package") or {}
+        v = pkg.get("version") if isinstance(pkg, dict) else None
+    return v
+
+
+def identity_version_code(ident):
+    pkg = ident.get("package") or {}
+    return pkg.get("versionCode") if isinstance(pkg, dict) else None
 
 
 def main(argv):
@@ -138,9 +163,11 @@ def main(argv):
     except Exception as e:
         print(f"COULD-NOT-RUN: the APK's own identity could not be read ({e})")
         return 3
-    print(f"version.json   product={ident.get('product')} version={ident.get('version')} build={ident.get('build')}")
+    stated = identity_version(ident)
+    print(f"version.json   {ident.get('_identity_path')} product={ident.get('product')} version={stated} "
+          f"build={ident.get('build')}"
+          + (f" versionCode={identity_version_code(ident)}" if identity_version_code(ident) is not None else ""))
     print(f"manifest       versionName={vname} versionCode={vcode}")
-    stated = ident.get("version")
     if not vname or vcode is None:
         print("COULD-NOT-RUN: the manifest states no versionName or versionCode, so the package's own pair "
               "was not measured")
@@ -155,6 +182,10 @@ def main(argv):
         derived = int(parts[0]) * 10000 + int(parts[1]) * 100 + int(parts[2])
     if derived is not None and int(vcode) != derived:
         print(f"DISAGREE versionName {vname} derives versionCode {derived} and the manifest carries {vcode}")
+        return 1
+    ident_code = identity_version_code(ident)
+    if ident_code is not None and int(ident_code) != int(vcode):
+        print(f"DISAGREE version.json states versionCode {ident_code} and the manifest carries {vcode}")
         return 1
     print(f"AGREE version {stated} and versionCode {vcode} are the package's own pair"
           + (f", and {vcode} is what {stated} derives" if derived is not None else ""))
