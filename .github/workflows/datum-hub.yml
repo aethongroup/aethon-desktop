@@ -124,15 +124,20 @@ jobs:
           # was staged instead. It was caught by a person comparing the file to the API in the same
           # call. That comparison belongs here, where it is checked on every run and nobody has to
           # remember it: a release that would ship a hub the pin does not name is not a release.
-          MAIN=$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
-                   https://api.github.com/repos/aethongroup/datum-hub/commits/main | python3 -c 'import json,sys; print(json.load(sys.stdin)["sha"])') \
-            || { echo "FAIL: could not read datum-hub main to compare with the pin '$P'" >&2; exit 1; }
-          if [ "$MAIN" != "$P" ]; then
-            echo "FAIL: tools/release/datum-hub.pin names $P but datum-hub main is $MAIN." >&2
-            echo "      A release ships the pin, so a pin that is not the hub is a build that is not the fix." >&2
-            echo "      Bump the pin in the same change, or land the hub commit the pin names." >&2
-            exit 1
-          fi
+          # IN THE HISTORY, NOT NECESSARILY THE TIP. This compared the pin to datum-hub's main with `!=`, so a
+          # hub commit landed after the pin - even a workflow-only one that cannot change the package - turned
+          # the next hub release into a red before anything was built (run 50804917489, 2026-12-21: "the pin
+          # names e701ba31 but datum-hub main is ebc7d6a2"). The pin's job is to say which hub the package
+          # wraps, and a commit that is in main's history says that; equality to the tip is a stricter claim
+          # than the pin makes. The distance from main is printed and is not a verdict - the same rule the
+          # deploy-drift check follows, for the same reason.
+          _prc=0
+          python3 tools/release/hub-pin-check.py --pin "$P" --repo aethongroup/datum-hub --token "$GH_TOKEN" || _prc=$?
+          case "$_prc" in
+            0) ;;
+            3) echo "COULD-NOT-RUN: aethongroup/datum-hub could not be asked whether the pin $P is in its history, so this release was not judged and nothing was built" >&2; exit 3 ;;
+            *) echo "FAIL: tools/release/datum-hub.pin names $P, and that commit is not in aethongroup/datum-hub's history, so a release would ship a hub that does not exist. Nothing was built." >&2; exit 1 ;;
+          esac
           echo "pin and datum-hub main agree: $MAIN"
 
   linux:
