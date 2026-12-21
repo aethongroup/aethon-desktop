@@ -160,6 +160,44 @@ jobs:
           rows_on_tag() { # rows_on_tag <product> <tag>  (feed document on stdin)
             jq -r --arg s "$1" --arg t "$2" '(.products[$s].platforms // {}) | to_entries | map(select(.value.tag == $t)) | length'
           }
+          # WHICH RELEASE A ROW IS OWED FOR, and the fact that not every tag is a product. A tag is
+          # <family>-v<version>[-s<source>], where the version is hex or dotted-decimal and the source tail is hex,
+          # so both are stripped by shape rather than by a list of platform words. The list this replaces (strip
+          # -v<digit>, then -android/-desktop/-web/-mac/-linux) resolved neither forge-web-v13f17ca nor
+          # ident-web-veac6a49-s756d5a4, and read forge-payload-v1.0.56 as a product named "forge-payload" - so on
+          # 2026-12-21 run 50893069680 asked the feed for a forge-payload row, found none, and told its reader the
+          # edge was stale while the feed's own forge web row said {state: behind, asset: 1.0.55, app: 1.0.56}.
+          tag_family() { # tag_family <tag>
+            printf '%s\n' "$1" | sed -E 's/-v[0-9a-f][0-9a-f.]*(-s[0-9a-f]+|-r[0-9]+)?$//'
+          }
+          # The families the feed carries a row on, learned from the rows' own tags: the feed is derived from
+          # releases, so its rows name the families a release can move. A family that is not here cannot move a row,
+          # and its tag is judged by build_input_line below instead of being counted against the feed.
+          feed_families() { # feed document on stdin
+            jq -r '.products[]?.platforms[]? | .tag // empty' | while IFS= read -r t; do tag_family "$t"; done | sort -u
+          }
+          # Rows of any product on exactly <tag>, counted by tag and not by version: the 2026-12-14 cortex 5.87.3
+          # case (Windows already on -r45, Linux still 5.87.2) is why this counts tags.
+          rows_on_any_tag() { # rows_on_any_tag <tag>  (feed document on stdin)
+            jq -r --arg t "$1" '[.products[]?.platforms[]? | select(.tag == $t)] | length'
+          }
+          # What a tag in no product family actually is: one sentence naming the tag and the row it does not feed,
+          # or nothing (non-zero) when the tag is not recognised - because a release nobody has a rule for is a
+          # real unknown and must stay a red rather than be excused as a build input.
+          build_input_line() { # build_input_line <tag>
+            local t="$1" fam
+            fam=$(tag_family "$t")
+            case "$fam" in
+              *-payload)
+                printf "%s is a build input for %s's web row - a payload is the bytes that web build is stamped from - so no product row is owed for it, and an unchanged feed is the correct answer" "$t" "${fam%-payload}" ;;
+              packs-*)
+                printf '%s is a language-pack release, which the feed does not carry as a row' "$t" ;;
+              ci-build-*)
+                printf '%s is a CI artifact tag - its own release body says it is not a product release - so no row is owed for it' "$t" ;;
+              *)
+                return 1 ;;
+            esac
+          }
           RULE
           . /tmp/feed-hash.sh
           base=$(jq -nc '{generated:"2026-12-12T08:00:00.000Z",staleAfter:"2026-12-12T09:30:00.000Z",generator:"abc",products:{x:{product:"x",generated:"2026-12-12T08:00:00.000Z",staleAfter:"2026-12-12T09:30:00.000Z",platforms:{windows:{version:"1.0.0",tag:"x-v1.0.0",checkedAt:"2026-12-12T08:00:01.000Z",checkedSha256:"aa"}}}}}')
@@ -181,6 +219,20 @@ jobs:
           [ "$n_stale" = 0 ] || { echo "FAIL: a feed whose only 5.87.3 row is Windows (-r45) counted $n_stale rows on the Linux release tag, so a stale Linux row would read as current"; exit 1; }
           [ "$n_fresh" = 1 ] || { echo "FAIL: a feed whose Linux row is on the release tag counted $n_fresh rows on it, not 1, so a current row would read as stale"; exit 1; }
           echo "the row rule answers both ways: Windows-only at the version counts $n_stale, Linux on the tag counts $n_fresh"
+          # The family rule, on the tags that broke it, plus the one that must stay a red. A payload is a build
+          # input with no row of its own; a tag nobody has a rule for is an unknown and is not excused.
+          [ "$(tag_family forge-payload-v1.0.56)" = forge-payload ] || { echo "FAIL: tag_family read forge-payload-v1.0.56 as $(tag_family forge-payload-v1.0.56), so the payload would be counted against the feed again"; exit 1; }
+          [ "$(tag_family forge-web-v13f17ca)" = forge-web ] || { echo "FAIL: tag_family read forge-web-v13f17ca as $(tag_family forge-web-v13f17ca)"; exit 1; }
+          [ "$(tag_family ident-web-veac6a49-s756d5a4)" = ident-web ] || { echo "FAIL: tag_family read ident-web-veac6a49-s756d5a4 as $(tag_family ident-web-veac6a49-s756d5a4)"; exit 1; }
+          [ "$(tag_family forge-desktop-v1.0.56)" = forge-desktop ] || { echo "FAIL: tag_family read forge-desktop-v1.0.56 as $(tag_family forge-desktop-v1.0.56)"; exit 1; }
+          bi=$(build_input_line forge-payload-v1.0.56) || { echo "FAIL: a payload tag was not recognised as a build input, so the run would keep calling the feed stale over it"; exit 1; }
+          case "$bi" in *forge-payload-v1.0.56*"forge's web row"*) ;; *) echo "FAIL: the build-input line does not name the tag and the row it feeds: $bi"; exit 1;; esac
+          if build_input_line something-nobody-has-a-rule-for-v9.9.9 >/dev/null; then echo "FAIL: an unrecognised tag was excused as a build input, so a release for a product the feed does not carry would pass silently"; exit 1; fi
+          fams=$(printf '%s' "$stale" | feed_families | paste -s -d ' ')
+          [ "$fams" = "cortex-desktop" ] || { echo "FAIL: feed_families read the fixture's families as [$fams]"; exit 1; }
+          n_any=$(printf '%s' "$fresh" | rows_on_any_tag cortex-desktop-v5.87.3)
+          [ "$n_any" = 1 ] || { echo "FAIL: rows_on_any_tag counted $n_any rows on the fixture's tag, not 1"; exit 1; }
+          echo "the family rule answers both ways: payload names the row it feeds, an unknown tag stays a red, families read as [$fams]"
 
       - name: Read the feed before this run can move it
         id: before
@@ -313,24 +365,52 @@ jobs:
             # ran and the row it should have moved did not move, which is a feed that is stale at the edge
             # while every run is green. "the feed did not move" reads as the first and can be the second, so
             # the newest published release and the newest row are compared here and named in the line.
-            newest=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 60 \
-                       --json tagName,publishedAt,isDraft \
-                       --jq '[.[] | select(.isDraft == false)] | sort_by(.publishedAt) | last | .tagName // ""' 2>/dev/null || true)
-            row="unreadable"
-            if [ -s /tmp/feed-after.json ]; then
-              # The tag is <product>-<platform>-v<version>; the feed's row is keyed by product and platform.
-              slug=$(printf '%s' "${newest:-}" | sed 's/-v[0-9].*$//; s/-android$//; s/-desktop$//; s/-web$//; s/-mac$//; s/-linux$//')
-              ver=$(printf '%s' "${newest:-}" | sed 's/.*-v//')
-              if [ -n "$slug" ] && [ -n "$ver" ]; then
-                row=$(rows_on_tag "$slug" "$newest" < /tmp/feed-after.json 2>/dev/null || echo unreadable)
+            # THE NEWEST RELEASE IS NOT ALWAYS A PRODUCT, so the staleness question is asked of the newest
+            # release that can actually move a row: the newest one whose family the feed carries a row on. When
+            # the newest release is a build input (a payload, a language pack, a CI artifact) the line names it
+            # and says what it is, so the next reader does not have to derive the rule again; when it resolves to
+            # nothing anyone has a rule for, that stays a red, because an unknown release is not a payload.
+            rels=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 60 \
+                     --json tagName,publishedAt,isDraft \
+                     --jq '[.[] | select(.isDraft == false)] | sort_by(.publishedAt) | reverse | .[].tagName' 2>/dev/null || true)
+            newest=$(printf '%s\n' "${rels:-}" | head -1)
+            row="unreadable"; cand=""; fam=""; bi=""
+            if [ -s /tmp/feed-after.json ] && [ -n "${newest:-}" ]; then
+              fams=$(feed_families < /tmp/feed-after.json 2>/dev/null || true)
+              for t in ${rels:-}; do
+                if printf '%s\n' "$fams" | grep -qxF "$(tag_family "$t")"; then cand="$t"; break; fi
+              done
+              fam=$(tag_family "$newest")
+              # What the newest release is, when it is not the one that can move a row. Empty means it is a row
+              # family (so the plain sentence below is the right one), and non-empty means it was recognised.
+              if [ "${newest}" != "${cand:-}" ]; then bi=$(build_input_line "$newest" || true); fi
+              if [ -n "${cand:-}" ]; then
+                row=$(rows_on_any_tag "$cand" < /tmp/feed-after.json 2>/dev/null || echo unreadable)
+              else
+                # No release in a family the feed carries a row on: the row question has no tag to be asked of,
+                # which is a different answer from "could not read the feed" and must not wear its sentence.
+                row="no-row-family"
               fi
             fi
             if [ "${row:-unreadable}" = "unreadable" ]; then
               # A comparison that cannot be made is not a pass: it dispatches, which is the rule above.
-              echo "the feed did not move, and whether that is because it was already current could not be read (newest release ${newest:-unknown}, row unreadable): dispatching the router deploy" | tee -a "$GITHUB_STEP_SUMMARY"
-            elif [ "${row:-0}" != "0" ]; then
-              echo "the feed already names the newest release, so there is nothing to rebuild: newest release ${newest}, and ${row} row(s) of the feed are on that tag. The router deploy is not asked." | tee -a "$GITHUB_STEP_SUMMARY"
+              echo "the feed did not move, and whether that is because it was already current could not be read (newest release ${newest:-unknown}, row unreadable${bi:+, and ${bi}}): dispatching the router deploy" | tee -a "$GITHUB_STEP_SUMMARY"
+            elif [ "${row}" = "no-row-family" ] && [ -n "${bi:-}" ]; then
+              # The newest release is a build input and nothing in a row family is newer than it: no row is owed.
+              echo "the feed did not move, and it does not need to: ${bi}. No release in a family the feed carries a row on is newer, so no row is owed and the router deploy is not asked." | tee -a "$GITHUB_STEP_SUMMARY"
               exit 0
+            elif [ "${row}" = "no-row-family" ]; then
+              echo "::error::the newest published release ${newest} resolves to no family the feed carries a row on (${fam:-unreadable}) and is not a recognised build input - a release nobody has a rule for, so whether a row is owed is unknown. Dispatching the router deploy so nothing is served quietly." | tee -a "$GITHUB_STEP_SUMMARY"
+            elif [ "${row:-0}" != "0" ]; then
+              if [ -n "${bi:-}" ]; then
+                echo "the feed did not move, and it does not need to: ${bi}. The newest release that can move a row is ${cand}, and ${row} row(s) of the feed are on that tag, so the router deploy is not asked." | tee -a "$GITHUB_STEP_SUMMARY"
+              else
+                echo "the feed already names the newest release, so there is nothing to rebuild: newest release ${newest}, and ${row} row(s) of the feed are on that tag. The router deploy is not asked." | tee -a "$GITHUB_STEP_SUMMARY"
+              fi
+              exit 0
+            elif [ -n "${bi:-}" ] && [ -n "${cand:-}" ]; then
+              # The newest release cannot move a row, and the one that can is still not named: the edge is stale.
+              echo "::error::the feed did not move AND it does not name ${cand}, the newest release that can move a row - ${bi}. Dispatching the router deploy, and the feed rebuild needs looking at." | tee -a "$GITHUB_STEP_SUMMARY"
             else
               echo "::error::the feed did not move AND it does not name the newest published release ${newest} - a rebuild ran and the row it should have moved did not move, so the edge is stale while this run would go green. Dispatching the router deploy, and the feed rebuild needs looking at." | tee -a "$GITHUB_STEP_SUMMARY"
             fi
