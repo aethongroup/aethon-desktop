@@ -371,5 +371,17 @@
   "new_arabic": "الترجمة التلقائية بالذكاء الاصطناعي مقفولة دلوقتي: حصة الذكاء الاصطناعي المشتركة بتاعت النهاردة خلصت. بترجع لما الحصة تتجدد، والتطبيق مش بيتبلغ امتى ده يحصل. الصوت والترجمة بتوعك ما اتغيروش.",
   "retired": "Auto captions have reached today's shared free limit. It comes back on its own, and trying again later is the only thing that helps. Your audio and captions were not changed.",
   "effect": "The retired key is gone from every pack. The approved key holds English in 99 packs, declared as a fallback, and hand-written Egyptian Arabic in ar.json. The 50 translations of the original wording are preserved under translations_of_old_wording as input for the re-cut."
+ },
+ "wording_change_2026-12-20": {
+  "This project has {n} caption tracks. The": {
+   "old": "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
+   "new": "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "packs": 98
+  },
+  "The caption you see is burned into the v": {
+   "old": "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
+   "new": "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.",
+   "packs": 98
+  }
  }
 }

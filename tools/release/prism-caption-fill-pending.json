@@ -1,16 +1,17 @@
 {
  "what": "Cells that still hold the English source string in a build that asks for them, so a fill has exactly these to replace. Rebuilt on 2026-12-18 against the asked list of the build it sits in, after the night's m2m100 values were reverted: the old quota wording the app no longer asks was dropped, and every cell still reading English is listed here. 2026-12-19: the four updater strings (Up to date, Update ready, No build for this platform, Update check failed) were added to the 60 locales the language lane labelled english-term, so they are declared rather than silently English; the 38 authored locales got values and are not listed.",
- "count": 550,
+ "count": 657,
  "locales": 99,
  "cells": {
   "af": [
-   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "Up to date",
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "am": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
@@ -18,7 +19,9 @@
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "az": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
@@ -26,22 +29,25 @@
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "be": [
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "Up to date",
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "bg": [
-   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "bn": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
@@ -49,17 +55,21 @@
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "bs": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "ca": [
-   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "ceb": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
@@ -67,11 +77,15 @@
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "cs": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "cy": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
@@ -79,72 +93,85 @@
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "da": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "de": [
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "el": [
-   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "eo": [
    "Words per card",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "es": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "et": [
-   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "Up to date",
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "eu": [
    "Words per card",
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "fa": [
-   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "fi": [
-   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "fr": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "fy": [
-   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "Up to date",
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "ga": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
@@ -152,20 +179,25 @@
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "gl": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "gu": [
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "Up to date",
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "ha": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
@@ -173,7 +205,9 @@
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "haw": [
    "Words per card",
@@ -182,27 +216,31 @@
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "he": [
-   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "hi": [
-   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "Up to date",
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "hr": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "ht": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
@@ -210,25 +248,31 @@
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "hu": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "hy": [
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "Up to date",
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "id": [
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "ig": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
@@ -236,56 +280,63 @@
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "is": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "it": [
-   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "ja": [
-   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "ka": [
-   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "Up to date",
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "kk": [
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "Up to date",
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "km": [
-   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "Up to date",
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "ko": [
-   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "ku": [
    "Words per card",
@@ -294,28 +345,31 @@
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "ky": [
    "Words per card",
-   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "Up to date",
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "la": [
    "Words per card",
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "Up to date",
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "lb": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
@@ -323,17 +377,20 @@
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "lo": [
    "Words per card",
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "Up to date",
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "lt": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
@@ -341,16 +398,19 @@
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "lv": [
-   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "Up to date",
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "mg": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
@@ -358,41 +418,45 @@
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "mk": [
-   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "ml": [
-   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "Up to date",
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "mn": [
-   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "Up to date",
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "mr": [
-   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "Up to date",
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "ms": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
@@ -400,7 +464,9 @@
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "mt": [
    "Words per card",
@@ -409,37 +475,42 @@
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "my": [
    "Words per card",
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "Up to date",
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "ne": [
-   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "Up to date",
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "nl": [
-   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "no": [
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "ny": [
    "Words per card",
@@ -448,44 +519,53 @@
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "pa": [
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "Up to date",
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "pl": [
-   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "ps": [
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "Up to date",
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "pt": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "ro": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "ru": [
-   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "rw": [
    "Words per card",
@@ -494,27 +574,29 @@
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "sd": [
-   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "Up to date",
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "si": [
-   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "Up to date",
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "sk": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
@@ -522,11 +604,15 @@
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "sl": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "sm": [
    "Words per card",
@@ -535,7 +621,9 @@
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "sn": [
    "Words per card",
@@ -544,7 +632,9 @@
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "so": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
@@ -552,7 +642,9 @@
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "sq": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
@@ -560,18 +652,22 @@
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "sr": [
    "Words per card",
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "sv": [
-   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "sw": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
@@ -579,156 +675,165 @@
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "ta": [
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "te": [
    "Words per card",
-   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "Up to date",
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "tg": [
    "Words per card",
-   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "Up to date",
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "th": [
-   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "Words per card",
    "Up to date",
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "tl": [
-   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "Words per card",
    "Up to date",
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "tr": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "Words per card",
-   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "uk": [
-   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "Words per card",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "ur": [
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "Words per card",
    "Up to date",
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "uz": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "Words per card",
-   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "Up to date",
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "vi": [
-   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "xh": [
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "Words per card",
    "Up to date",
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "yi": [
    "Words per card",
-   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "Up to date",
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "yo": [
    "Words per card",
-   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "Up to date",
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "zh-CN": [
    "Words per card",
-   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "zh-TW": [
-   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
-   "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "Words per card",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "zu": [
-   "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.",
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
    "Words per card",
    "Up to date",
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "ar": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "kn": [
    "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.",
@@ -736,7 +841,9 @@
    "Update ready",
    "No build for this platform",
    "Update check failed",
-   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed."
+   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.",
+   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.",
+   "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence."
   ],
   "index": [
    "Up to date",
@@ -753,19 +860,19 @@
   ]
  },
  "declared_dates": {
-  "What is on screen is the caption itself: cards of one to three words, burned into the video. The .srt is for other players and editors, so it is written one cue per spoken sentence.": "2026-12-17",
   "Auto captions have reached today's free limit. They come back when it resets at midnight UTC. Your audio and captions were not changed.": "2026-12-17",
   "PRISM sends the audio to Cloudflare Workers AI through our own relay, which records only which product asked, which model ran, how long it took and how many neurons it used - never the audio, the transcript or the prompt - and adds a caption track. Nothing is sent until you press Transcribe.": "2026-12-18",
   "Auto captions have reached today's shared free limit. It usually returns at midnight UTC, and when it does not, it stays off until it does. Your audio and captions were not changed.": "2026-12-18",
   "Words per card": "2026-12-17",
-  "This project has {n} caption tracks, so the export writes one .srt per track, named after the track. A player given one file with two speakers would show both at once.": "2026-12-17",
   "Test": "2026-12-17",
   "Refresh": "2026-12-17",
   "Up to date": "2026-12-19",
   "Update ready": "2026-12-19",
   "No build for this platform": "2026-12-19",
   "Update check failed": "2026-12-19",
-  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": "2026-12-19"
+  "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": "2026-12-19",
+  "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": "2026-12-20",
+  "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": "2026-12-20"
  },
  "declared_window_days": 30,
  "regenerated": "2026-12-18",
