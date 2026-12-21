@@ -82,6 +82,11 @@ rules() {
 # queue. Twice on 14 Dec a workflow was pushed with invalid YAML and cost a run to notice; a duplicate
 # key is the other shape, which PyYAML keeps the last of and GitHub rejects.
 workflow-yaml: a workflow GitHub would refuse|python3 tools/ci/check-workflows.py|.github/workflows/
+# A module that calls a function it never imported still parses, so `node --check` passes it and the run
+# dies at that line: on 2026-12-21 derive-downloads.mjs did exactly that and froze every feed run for hours.
+# This runs the generator and asserts only that it gets past loading its own module, with a planted copy
+# that must go red, so a network failure is not mistaken for a defect and a missing import cannot pass.
+generator-loads: the download generator loads its own module|bash tools/tests/derive-downloads-loads.sh|tools/release/
 # One reference implementation of "ask on the control", copied verbatim into each product. Three
 # implementations with three behaviours is the defect; a copy that drifts from the reference is how it comes
 # back. The check exits 3 when it cannot locate the reference or the manifest, and this runner treats a
