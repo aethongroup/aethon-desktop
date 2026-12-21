@@ -1981,8 +1981,19 @@ const NO_PREVIOUS = process.argv.includes('--no-previous');
 // Read every page of the release list even when the previous generation says where to stop. This exists
 // to prove the stop rule changes nothing: run the generator both ways on the same data and compare the
 // feeds. It is not for publishing.
-const FULL_RELEASE_LIST = process.argv.includes('--full-release-list')
+// THE DEPTH IS A PROPERTY OF THE TREE, NOT OF THE CALLER. A regeneration that must remember to pass a
+// flag will forget the day someone adds a third caller, and that is exactly what happened: measured
+// 2026-12-21, the deploy job regenerated a tree whose duplicate report was a full read, without the
+// flag, and published the previous day's report beside a fresh feed. The rule and its planted cases
+// live in depth-from-tree.mjs. A push's output directory starts empty, so nothing is forced there.
+const OUT_DIR_FOR_DEPTH = String(arg('out', 'downloads'));
+const TREE_DEPTH = depthFromTreeDir(OUT_DIR_FOR_DEPTH);
+const CALLER_ASKED_FULL = process.argv.includes('--full-release-list')
   || process.env.DATUM_FULL_RELEASE_LIST === '1';
+if (TREE_DEPTH === true && !CALLER_ASKED_FULL) {
+  console.log('depth: the tree being replaced already holds a full read, so this run reads the full release list too - a regeneration does not downgrade a full read by omission');
+}
+const FULL_RELEASE_LIST = effectiveFullRead(CALLER_ASKED_FULL, TREE_DEPTH);
 
 // The previous generation decides how much of the release list this run has to read, so it is loaded
 // before the list rather than after it. Anything published since that generation is on the pages read
