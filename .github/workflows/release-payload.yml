@@ -161,12 +161,23 @@ jobs:
             exit 3
           fi
           echo "the site serves build ${SERVED_BUILD:-unknown} at commit $SERVED_COMMIT; this run is at $RUN_COMMIT"
-          git fetch -q --depth=1 origin "$SERVED_COMMIT" 2>/dev/null || git fetch -q origin "$SERVED_COMMIT"
-          for d in "$WEBDIR" "${DESKDIR:-}"; do
-            [ -n "$d" ] || continue
-            git --work-tree=. checkout "$SERVED_COMMIT" -- "$d" || {
-              echo "FAIL: the served commit $SERVED_COMMIT carries no $d, so the tree the site was built from cannot be packed"; exit 1; }
-            echo "packing $d at $SERVED_COMMIT"
+          # A WORKTREE, not a checkout: this chain commits the version bump afterwards and refuses to do it on
+          # a dirty tree, so moving files inside the working tree would stop the run at the next step for a
+          # reason that has nothing to do with the payload. The served trees are materialised beside the
+          # checkout and the product's paths are pointed at them; nothing in this checkout moves.
+          git fetch -q --depth=1 origin "$SERVED_COMMIT" 2>/dev/null || git fetch -q origin "$SERVED_COMMIT" || true
+          WT=/tmp/served-tree
+          rm -rf "$WT"
+          git worktree add --detach "$WT" "$SERVED_COMMIT" >/dev/null 2>&1 || {
+            echo "FAIL: the served commit $SERVED_COMMIT could not be checked out, so the tree the site was built from cannot be packed"; exit 1; }
+          for pair in "WEBDIR:$WEBDIR" "DESKDIR:${DESKDIR:-}"; do
+            name=${pair%%:*}; dir=${pair#*:}
+            [ -n "$dir" ] || continue
+            if [ ! -d "$WT/$dir" ]; then
+              echo "FAIL: the served commit $SERVED_COMMIT carries no $dir, so the tree the site was built from cannot be packed"; exit 1
+            fi
+            echo "packing $dir at $SERVED_COMMIT (from $WT)"
+            echo "$name=$WT/$dir" >> "$GITHUB_ENV"
           done
           echo "PACKED_COMMIT=$SERVED_COMMIT" >> "$GITHUB_ENV"
           echo "PACKED_BUILD=$SERVED_BUILD" >> "$GITHUB_ENV"
