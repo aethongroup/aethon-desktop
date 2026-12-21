@@ -308,6 +308,22 @@ site_shell() {
     # digest - "a8afa09c24fd7f79" - and returning it would compare a stamp with a hash. Everything else
     # (a shell stamp, a plain number like "0.89") is passed through as before.
     if printf '%s' "$sb" | grep -qE '^[0-9a-fA-F]{8,}$'; then sb=""; fi
+    # TWO SURFACES, TWO IDS, AND ONE OF THEM IS NOT A SHELL. Measured 2026-12-21 on alhayat-room at
+    # 1.5.58: the page's own <meta name="build"> said alhayat-room-web-1.5.58 - the shell every package
+    # carries and the body names - while version.json's "build" said vbee7c28, which is the Worker's own
+    # deployment id, not a shell. Reading "build" as the shell compared a shell with a deployment id and
+    # refused a correct release whose three legs were green and whose body agreed with its assets, which
+    # is the same shape as Nur's stamp-vs-digest refusal above: the field is named the same and is not the
+    # same kind of thing. The page's meta is the site's statement of the shell it serves, so it decides;
+    # a version.json build that differs from it is reported by name rather than picked, and a version.json
+    # build that is the only surface naming anything is still used as before.
+    if [ -n "$sb" ]; then
+      _pm=$(curl -fsSL -m 30 "$site/" 2>/dev/null | sed -n 's/.*<meta name="build" content="\([^"]*\)".*/\1/p' | head -1) || _pm=""
+      if [ -n "$_pm" ] && [ "$_pm" != "$sb" ]; then
+        echo "NOTE: $site/version.json names build $sb and its page's build meta names $_pm - the page's meta is the shell the site serves, so that is what the body is compared against; $sb is another surface's identifier (the Worker's own deployment id for this product), not a shell" >&2
+        sb="$_pm"
+      fi
+    fi
     if [ -n "$sb" ]; then
       # A site on a different version is reported, not refused. Every desktop package here carries the
       # shell it was built with and the window loads that copy, never the live site (main.js: loadFile
