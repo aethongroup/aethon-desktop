@@ -26,7 +26,8 @@
       "updatelog.cjs",
       "drive-auth.js",
       "preload.js",
-      "app/**/*"
+      "app/**/*",
+      "tools/**/*"
     ],
     "win": {
       "target": [
