@@ -380,7 +380,22 @@ async function post(route, body) {
         inTokens: tokensFromText((body.strings || []).join('\n')),
         outTokens: tokensFromText(res.map((x) => x.out || '').join('\n')),
         note: 'asked ' + (body.strings || []).length + ', got ' + res.filter((x) => x.out).length + ', route ' + BASE + PATHS[route], ms: 0 });
-      if (res.length && res.every((x) => x.rejected === 'account_quota')) { refusedAll = true; recordRefusal('cloudflare 4006: ' + String(res[0] && res[0].message || '').slice(0, 200)); await sleep(2000); continue; }
+      /* The same refusal can arrive as a 200 whose every result says account_quota, and this branch used to sleep
+       * two seconds and take the next of the three attempts - three refused calls per batch, and a refused call is
+       * not free at the door. Measured by another lane on 2026-12-21: three probes at 12:23Z, 12:50Z and 13:16Z
+       * each came back with an until time exactly fifteen minutes after the probe (12:38, 13:05, 13:31), so the
+       * door's window runs from the last attempt, not from the last real spend. A retry does not wait out the
+       * cooldown, it restarts it, and it restarts it for every other lane too.
+       *
+       * So this returns where it used to continue, and says the same thing the 429 path says. */
+      if (res.length && res.every((x) => x.rejected === 'account_quota')) {
+        refusedAll = true;
+        const why = String((res[0] && res[0].message) || 'account_quota');
+        recordRefusal('cloudflare 4006: ' + why.slice(0, 200));
+        console.error('\nSTOPPED: the door refused with account_quota - ' + why.slice(0, 200) + ' - this is the account pool, not a verdict on a string.');
+        console.error('Nothing further is asked: a retry through a pool refusal is charged and restarts the door cooldown.');
+        return null;
+      }
       return j;
     } catch (e) { await sleep(1000); }
   }

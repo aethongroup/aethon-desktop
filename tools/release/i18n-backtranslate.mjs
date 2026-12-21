@@ -27,7 +27,14 @@ const cells = {
 };
 const provPath = 'tools/release/prism-i18n-provenance.json';
 const prov = JSON.parse(fs.readFileSync(provPath, 'utf8'));
+/* ONE ATTEMPT, THEN NOTHING FOR FIFTEEN MINUTES. The door's cooldown runs from the last attempt rather than from
+ * the last real spend - measured 2026-12-21 by another lane, three probes at 12:23Z, 12:50Z and 13:16Z came back
+ * with until times of 12:38, 13:05 and 13:31 - so asking once per locale after a refusal does not get through
+ * later, it restarts the window once per locale and holds the door shut for every other lane while it does. */
+let refused = null;
+let skipped = 0;
 for (const [code, keys] of Object.entries(cells)) {
+  if (refused) { skipped += 1; continue; }
   const pack = JSON.parse(fs.readFileSync(`${dir}/${code}.json`, 'utf8'));
   const strings = keys.map(k => pack[k]);
   let out = {}, model = null, err = null;
@@ -35,10 +42,10 @@ for (const [code, keys] of Object.entries(cells)) {
     /* This tool reads one tree and that tree is PRISM's, so it can name the product it spends on without asking. */
     const r = await fetch(WORKER, { method:'POST', headers:{'content-type':'application/json',accept:'application/json','user-agent':'aethon-translate-client/1.0 (+https://aethongroup.com)','x-aethon-product':'aethon-desktop/prism'},
       body: JSON.stringify({ source: code, target: 'en', strings }), signal: AbortSignal.timeout(30000) });
-    if (!r.ok) err = 'http ' + r.status;
+    if (!r.ok) { err = 'http ' + r.status; if (r.status === 429 || r.status === 403) refused = err; }
     else { const j = await r.json(); model = j.model || null;
       const quota = (j.results || []).find((res) => res && res.rejected === 'account_quota');
-      if (quota) err = 'account_quota: ' + (quota.message || 'the Workers AI allocation is spent');
+      if (quota) { err = 'account_quota: ' + (quota.message || 'the Workers AI allocation is spent'); refused = err; }
       (j.results || []).forEach((res, i) => { const v = res && typeof res.out === 'string' ? res.out.trim() : ''; if (v) out[strings[i]] = v; else if (!quota) err = (res && res.rejected) || 'empty'; }); }
   } catch (e) { err = String(e.message || e); }
   for (const k of keys) {
@@ -60,6 +67,7 @@ for (const [code, keys] of Object.entries(cells)) {
   }
 }
 fs.writeFileSync(provPath, JSON.stringify(prov, null, 1) + '\n');
+if (refused) console.error(`STOPPED after one attempt: the door refused (${refused}). ${skipped} locale(s) were not asked, because a second attempt restarts the cooldown rather than waiting it out.`);
 
 /* The run's own verdict: a cell with no answer is a fact worth an exit code, because the next run should know
    whether it is looking at a measurement or at a worker that was down. */
