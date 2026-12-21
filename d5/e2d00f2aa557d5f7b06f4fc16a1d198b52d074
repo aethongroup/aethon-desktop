@@ -1,0 +1,5 @@
+gate bypassed at 2026-12-21T15:51:36Z
+commit: d5e2d00f2aa557d5f7b06f4fc16a1d198b52d074
+branch: main
+reason: generation-queue ordering: a release no longer queues behind a push; self-test 14/14
+rules the gate reported: nothing: the gate reported no failing rule when it was bypassed
