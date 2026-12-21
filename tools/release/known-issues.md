@@ -23,6 +23,43 @@ The chain for a CORTEX desktop version, in order, with nothing inferred:
 `node build.mjs` is part of step 1, not an afterthought: `cortex/site-src/public/` is committed, and the deploy
 refuses a tree that is not the build of its own source.
 
+## A bare spawn is the whole defect, and it is in more than one shell (measured 2026-12-21)
+
+FORGE's proof pressed Update now on an installed 1.0.52 and the version did not move. The installer was ruled out
+first: on clean windows-2022 machines the exact bytes the updater downloaded (sha 580c3f63...) exit 0 and install
+under /S alone, /S /D to Program Files, and /S /D to the profile (run 50821433498). The installer's manifest is
+asInvoker, no UAC prompt appears, and nothing holds the exe. What the post-mortem step in
+`windows-updater-lock-probe.yml` printed is the cause in one line: the installer's command line was
+`C:\Users\RUNNER~1\AppData\Local\Temp\FORGE-Setup-1.0.53.exe` with no arguments, and its window title was
+`FORGE Setup ` - it opened its own window and waited for a person. A bare `spawn(dest)` is an installer asking a
+human to click through what was supposed to be silent.
+
+Where each shell stands, read off main on 2026-12-21, with the commit times that decide whether a live build has it:
+
+| product | file:line | spawn | in the live build? | prove |
+| --- | --- | --- | --- | --- |
+| CORTEX | cortex/desk-src/updater.cjs:227 | `['/S','--updated']` | yes - fix 9f2e934 14:06:11Z precedes the 5.162.18 bump a93840b 14:09:22Z | 5.162.18 -> 5.162.19 |
+| FORGE | forge-desk-src/main.js:336 | `['/S','--updated']` | no - fix 099c20c 13:31:17Z comes AFTER the 1.0.53 bump d75f438 13:28:06Z | 1.0.54 -> 1.0.55 |
+| IDENT | sentrix-desk-src/updater.js:212 | `['/S','--updated']` | no - fix 93b8513 14:41:32Z, tree at 2.2.77, live 2.2.75 | 2.2.77 -> 2.2.78 |
+| LUCID | lucid-desk-src/main.js:424 | `['/S','--updated']` | yes - the fix precedes the 1.10.107 bump (12:42:46Z); tree at 1.10.109 | 1.10.108 -> 1.10.109 |
+| PRISM | prism/desk-src/main.js:508 | `spawn(bin, [])` bare | yes, and it works - PRISM 1.0.147 -> 1.0.149 is proven with it | none needed |
+
+PRISM is the row that keeps this honest: a bare spawn is not universally fatal. It depends on what the installer
+does with no arguments, which is why the same defect bit FORGE, IDENT and CORTEX and left PRISM alone. So the
+sweep question is not "does this product spawn bare" but "does its installer need the switch".
+
+One more copy is still bare and is not the shipped CORTEX shell: `cortex/site-src/desk-src/updater.cjs:149`
+spawns `dest` with no arguments and labels itself `UPDATE_PRODUCT = 'omniverse'`. Nothing that ships CORTEX uses
+it today, but a build that packs that tree inherits the defect. Fix it or delete it; leaving it is how this comes
+back a fourth time.
+
+No installer spawn exists in almahdy-desk-src (it only opens external links), alhayat-desktop or nur-desktop (no
+JS shell in this repo, only fetch scripts and contracts), or lucid-desk-agent-src (it spawns powershell for its
+agent, not an installer). There is nothing to fix in those four.
+
+COROLLARY to the two-number rule: the version you cut WITH the fix is not the version you prove FROM - it is the
+one after. FORGE proves 1.0.54 -> 1.0.55, not 1.0.53 -> 1.0.54, because 1.0.53 was cut before its fix.
+
 ## A fix to a self-updater cannot be proved by the build that carries it (measured 2026-12-21)
 
 The code that performs an update is in the build that is RUNNING, not the one being installed. A 1.0.52 install
